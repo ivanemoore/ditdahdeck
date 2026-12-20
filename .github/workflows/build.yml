@@ -1,0 +1,122 @@
+# DitDahDeck CI
+# - Every push and pull request: tests + web build, a debug Android APK and an unsigned Mac DMG (download from the
+#   run's "Artifacts").
+# - Pushing a version tag (v0.23.0): signed Android APK + AAB (for Google Play) and a signed, notarized Mac DMG,
+#   attached to a GitHub Release. Signing needs the repository secrets listed in docs/PUBLISHING.md; without them
+#   the release still gets unsigned builds.
+name: Build DitDahDeck
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: '1' }
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with: { path: dist }
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: '1' }
+      - run: npm run android:sync
+      - name: Debug APK
+        if: "!startsWith(github.ref, 'refs/tags/v')"
+        run: ./gradlew assembleDebug --no-daemon
+        working-directory: android
+      - name: Restore the upload key
+        if: startsWith(github.ref, 'refs/tags/v') && env.HAS_KEY == 'true'
+        run: echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/upload.jks"
+      - name: Signed release APK + AAB
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: ./gradlew assembleRelease bundleRelease --no-daemon
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ env.HAS_KEY == 'true' && format('{0}/upload.jks', runner.temp) || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Name the files
+        run: |
+          V=$(node -p "require('./package.json').version")
+          mkdir -p out
+          for f in android/app/build/outputs/apk/*/*.apk; do cp "$f" "out/DitDahDeck-$V-$(basename "$(dirname "$f")").apk"; done
+          for f in android/app/build/outputs/bundle/*/*.aab; do [ -f "$f" ] && cp "$f" "out/DitDahDeck-$V.aab"; done
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with: { name: DitDahDeck-android, path: out/* }
+
+  mac:
+    needs: test
+    runs-on: macos-latest
+    env:
+      HAS_CERT: ${{ secrets.MAC_CERT_P12_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Signed + notarized DMG
+        if: startsWith(github.ref, 'refs/tags/v') && env.HAS_CERT == 'true'
+        run: npm run mac
+        env:
+          CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      - name: Unsigned DMG
+        if: "!(startsWith(github.ref, 'refs/tags/v') && env.HAS_CERT == 'true')"
+        run: npm run mac:unsigned
+      - uses: actions/upload-artifact@v4
+        with: { name: DitDahDeck-mac, path: release/*.dmg }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist-release, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true            # review the notes, then press Publish on GitHub
+          generate_release_notes: true
+          files: dist-release/*
+
+  pages:
+    if: github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true   # only works once Pages is enabled in the repo settings

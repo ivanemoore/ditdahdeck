@@ -1,0 +1,185 @@
+// Xiegu G90 driver (CI-V). Default address 0x70, 19200 bps, cable to the display head's COMM port.
+// Supported per the Xiegu/Radioddity CI-V table: 03/05 freq, 04/06 mode, 07 VFO, 15 02/11/12 meters,
+// 14 0A power, 1C 00 PTT, 1C 01 tuner. No CW-text keyer over CAT.
+import { emptyState, type Mode, type Radio, type RadioCapabilities, type RadioState, type RigControl, type Transport } from './types';
+import { bcdToFreq, bcdToNum, CivLink, freqToBcd, numToBcd2 } from './civ';
+import { swrFromRaw } from './ft710';
+
+const MODE_TO_CODE: Partial<Record<Mode, number>> = { LSB: 0x00, USB: 0x01, AM: 0x02, CW: 0x03, 'CW-R': 0x07 };
+const CODE_TO_MODE: Record<number, Mode> = { 0x00: 'LSB', 0x01: 'USB', 0x02: 'AM', 0x03: 'CW', 0x05: 'FM', 0x07: 'CW-R' };
+const MAX_W = 20;
+
+/** Icom-style S-meter scale: S0 = 0, S9 = 120, S9+60 = 241. */
+export function civSLabel(raw: number): string {
+  if (raw <= 120) return `S${Math.max(0, Math.min(9, Math.round(raw / 120 * 9)))}`;
+  const over = Math.round(((raw - 120) / 121) * 60 / 5) * 5;
+  return over <= 0 ? 'S9' : `S9+${Math.min(60, over)}`;
+}
+
+export interface G90Options { address?: number; pollMs?: number }
+
+export class G90 implements Radio {
+  readonly caps: RadioCapabilities = {
+    modes: ['LSB', 'USB', 'CW', 'CW-R', 'AM'],
+    maxPowerW: MAX_W, minPowerW: 1, hasTuner: true, hasCwTextSend: false,
+  };
+  state: RadioState = emptyState();
+  onState: ((s: RadioState) => void) | null = null;
+  onLog: ((dir: 'tx' | 'rx' | 'info' | 'err', text: string) => void) | null = null;
+  private link: CivLink;
+  private polling = false;
+  private misses = 0;
+  private holdUntil = 0;
+  private opts: Required<G90Options>;
+
+  constructor(private transport: Transport, opts: G90Options = {}) {
+    this.opts = { address: 0x70, pollMs: 300, ...opts };
+    this.link = new CivLink(transport, this.opts.address);
+    this.link.onLog = (d, t) => this.onLog?.(d, t);
+    transport.onClose = () => { this.polling = false; this.update({ connected: false }); this.onLog?.('err', 'Radio disconnected'); };
+  }
+
+  private update(p: Partial<RadioState>) { Object.assign(this.state, p); this.onState?.({ ...this.state }); }
+  private hold(ms = 300) { this.holdUntil = performance.now() + ms; }
+
+  async connect(): Promise<void> {
+    await this.transport.open();
+    this.onLog?.('info', `Opened ${this.transport.label}`);
+    let freq = 0;
+    for (let i = 0; i < 3 && !freq; i++) { try { freq = bcdToFreq(await this.link.read(0x03)); } catch { /* retry */ } }
+    if (!freq) {
+      await this.transport.close();
+      throw new Error('No reply from the G90. Check the cable goes to the display head\'s COMM port, the baud rate is 19200, and the CI-V address is 0x70.');
+    }
+    this.update({ connected: true, model: 'Xiegu G90', freqHz: freq });
+    try { await this.readMode(); } catch { /* ignore */ }
+    try { const p = bcdToNum(await this.link.read(0x14, 0x0a)); this.update({ powerW: Math.round(p / 255 * MAX_W) }); } catch { /* ignore */ }
+    this.polling = true;
+    void this.pollLoop();
+  }
+
+  private async readMode() {
+    const d = await this.link.read(0x04);
+    this.update({ mode: CODE_TO_MODE[d[0]] ?? 'OTHER' });
+  }
+
+  private async pollLoop() {
+    let n = 0;
+    while (this.polling) {
+      const t0 = performance.now();
+      if (t0 >= this.holdUntil) {
+        try {
+          const f = bcdToFreq(await this.link.read(0x03));
+          if (f) this.update({ freqHz: f });
+          if (n % 3 === 0) await this.readMode();
+          if (this.state.tx) {
+            const po = bcdToNum(await this.link.read(0x15, 0x11));
+            const swr = bcdToNum(await this.link.read(0x15, 0x12));
+            const s = swrFromRaw(swr);
+            this.update({ poMeter: Math.min(1, po / 255), swrMeter: Math.min(1, swr / 255), swrLabel: s >= 9.9 ? '∞' : s.toFixed(1) });
+          } else {
+            const raw = bcdToNum(await this.link.read(0x15, 0x02));
+            if (raw !== 255 || this.state.sMeter !== null) this.update({ sMeter: Math.min(1, raw / 241), sLabel: civSLabel(raw) });
+          }
+          this.misses = 0;
+        } catch (e) {
+          // Back off when the radio goes quiet (powered off/rebooting): heavy polling during G90 power-up
+          // can push it into firmware-update mode.
+          if (++this.misses === 3) this.onLog?.('err', `${(e as Error).message} — slowing down polling`);
+        }
+      }
+      n++;
+      const base = this.misses >= 3 ? 3000 : this.opts.pollMs;
+      await new Promise((r) => setTimeout(r, Math.max(30, base - (performance.now() - t0))));
+    }
+  }
+
+  async disconnect() {
+    this.polling = false;
+    try { if (this.state.tx) await this.link.set(0x1c, [0x00, 0x00]); } catch { /* ignore */ }
+    await this.transport.close();
+    this.update({ connected: false, tx: false });
+  }
+
+  async setFrequency(hz: number) {
+    hz = Math.round(Math.max(500_000, Math.min(30_000_000, hz)));
+    this.hold();
+    this.update({ freqHz: hz });
+    await this.link.set(0x05, freqToBcd(hz));
+  }
+
+  async setMode(m: Mode) {
+    const code = MODE_TO_CODE[m === 'DATA-U' ? 'USB' : m === 'DATA-L' ? 'LSB' : m];
+    if (code === undefined) throw new Error(`Mode ${m} not supported on the G90`);
+    this.hold();
+    this.update({ mode: m === 'DATA-U' ? 'USB' : m === 'DATA-L' ? 'LSB' : m });
+    await this.link.set(0x06, [code]);
+  }
+
+  async setPtt(on: boolean) {
+    await this.link.set(0x1c, [0x00, on ? 0x01 : 0x00]);
+    this.update({ tx: on, ...(on ? {} : { poMeter: null, swrMeter: null }) });
+  }
+
+  async setPower(w: number) {
+    w = Math.max(this.caps.minPowerW, Math.min(MAX_W, Math.round(w)));
+    this.update({ powerW: w });
+    await this.link.set(0x14, [0x0a, ...numToBcd2(Math.round(w / MAX_W * 255))]);
+  }
+
+  async selectVfo(v: 'A' | 'B') {
+    await this.link.set(0x07, [v === 'B' ? 0x01 : 0x00]);
+    this.update({ vfo: v });
+    try { this.update({ freqHz: bcdToFreq(await this.link.read(0x03)) }); } catch { /* ignore */ }
+  }
+
+  async swapVfo() {
+    await this.link.set(0x07, [0xb0]);
+    try { this.update({ freqHz: bcdToFreq(await this.link.read(0x03)) }); } catch { /* ignore */ }
+  }
+
+  async tune() { await this.link.set(0x1c, [0x01, 0x02]); }
+
+  // ---------------- Rig panel controls (from the G90 CI-V table) ----------------
+  private ctl: Record<string, number> = {};
+  controls(): RigControl[] {
+    return [
+      { id: 'pre', label: 'Preamp', kind: 'toggle', group: 'Receive' },
+      { id: 'att', label: 'ATT', kind: 'toggle', group: 'Receive' },
+      { id: 'agc', label: 'AGC', kind: 'select', group: 'Receive', options: [{ v: 0, label: 'Off' }, { v: 1, label: 'Fast' }, { v: 2, label: 'Mid' }, { v: 3, label: 'Slow' }] },
+      { id: 'af', label: 'AF gain', kind: 'range', group: 'Receive', min: 0, max: 100, step: 1, unit: '%' },
+      { id: 'nb', label: 'NB', kind: 'toggle', group: 'Noise' },
+      { id: 'comp', label: 'Compressor', kind: 'toggle', group: 'Transmit' },
+      { id: 'split', label: 'Split', kind: 'toggle', group: 'Transmit', hint: 'The G90 can\'t report split, so this shows what DitDahDeck last set' },
+      { id: 'lock', label: 'Dial lock', kind: 'toggle', group: 'Transmit' },
+    ];
+  }
+  async readControls(): Promise<Record<string, number>> {
+    const r = async (id: string, cmd: number, sub: number | undefined, map: (d: number[]) => number) => {
+      try { this.hold(); this.ctl[id] = map(await this.link.read(cmd, sub)); } catch { /* not supported */ }
+    };
+    await r('pre', 0x16, 0x02, (d) => (d[0] ? 1 : 0));
+    await r('agc', 0x16, 0x12, (d) => d[0] ?? 0);
+    await r('nb', 0x16, 0x22, (d) => (d[0] ? 1 : 0));
+    await r('comp', 0x16, 0x44, (d) => (d[0] ? 1 : 0));
+    await r('lock', 0x16, 0x50, (d) => (d[0] ? 1 : 0));
+    await r('att', 0x11, undefined, (d) => (d[0] ? 1 : 0));
+    await r('af', 0x14, 0x01, (d) => Math.round((bcdToNum(d) / 255) * 100));
+    return { ...this.ctl };
+  }
+  async setControl(id: string, v: number): Promise<void> {
+    this.hold(500);
+    switch (id) {
+      case 'pre': await this.link.set(0x16, [0x02, v ? 0x01 : 0x00]); break;
+      case 'agc': await this.link.set(0x16, [0x12, v]); break;
+      case 'nb': await this.link.set(0x16, [0x22, v ? 1 : 0]); break;
+      case 'comp': await this.link.set(0x16, [0x44, v ? 1 : 0]); break;
+      case 'lock': await this.link.set(0x16, [0x50, v ? 1 : 0]); break;
+      case 'split': await this.link.set(0x0f, [v ? 1 : 0]); break;
+      case 'af': await this.link.set(0x14, [0x01, ...numToBcd2(Math.round((v / 100) * 255))]); break;
+      case 'att': if ((this.ctl.att ?? 0) !== (v ? 1 : 0)) await this.link.set(0x11, [0x00]); break; // 0x11 toggles
+      default: throw new Error(`Unknown control ${id}`);
+    }
+    this.ctl[id] = v;
+  }
+}

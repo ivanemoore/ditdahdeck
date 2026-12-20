@@ -1,0 +1,273 @@
+// FT8 audio engine: capture from the radio's sound card, decode each 15 s slot, transmit on schedule.
+// Decoding uses ft8ts (TypeScript port of WSJT-X, GPL-3.0). Audio is resampled to 12 kHz, the rate the
+// decoder is built for; transmit audio is generated at 12 kHz and played on the chosen output device.
+import { decodeFT4, decodeFT8, encodeFT4, encodeFT8, FT8DecoderPool, FT8History, HashCallBook, type DecodedMessage } from '@e04/ft8ts';
+
+export const SLOT_MS = 15_000;
+export type DigiMode = 'FT8' | 'FT4';
+const FT8_RATE = 12_000;
+// Decoding starts this far into the slot: FT8 signals end at ~13.1 s, FT4 at ~5.5 s.
+const DECODE_AT: Record<DigiMode, number> = { FT8: 13.4, FT4: 5.9 };
+const TX_START_S = 0.5;       // FT8 transmissions start 0.5 s into the slot
+
+export interface Ft8Decode extends DecodedMessage { slot: number }
+export interface AudioDevice { id: string; label: string }
+
+export async function listAudioDevices(): Promise<{ inputs: AudioDevice[]; outputs: AudioDevice[] }> {
+  const all = await navigator.mediaDevices.enumerateDevices();
+  const map = (k: MediaDeviceKind) => all.filter((d) => d.kind === k).map((d, i) => ({ id: d.deviceId, label: d.label || `${k === 'audioinput' ? 'Input' : 'Output'} ${i + 1}` }));
+  return { inputs: map('audioinput'), outputs: map('audiooutput') };
+}
+
+/** Guess the radio's USB sound card. FT-710: "USB Audio CODEC"; G90 via an interface (Digirig etc.): "USB PnP Sound Device";
+ *  QMX: "QMX…" or a generic USB audio name. The radio you're using decides which name wins when several are plugged in. */
+export const guessRadioDevice = (list: AudioDevice[], rig = '') => {
+  const order: RegExp[] = rig === 'g90' ? [/digirig|usb pnp|pnp sound|c-media|usb audio device/i, /usb audio(?! codec)/i, /codec/i]
+    : rig === 'qmx' ? [/qmx/i, /usb audio(?! codec)/i, /usb pnp|digirig/i, /codec/i]
+    : [/usb audio codec|ft-?710|codec/i, /usb audio/i, /digirig|usb pnp/i];
+  for (const re of order) { const hit = list.find((d) => re.test(d.label)); if (hit) return hit.id; }
+  return undefined;
+};
+
+export class Ft8Engine {
+  clockOffsetMs = 0;
+  depth = 2;
+  level = 0.3;
+  running = false;
+  onDecodes: ((slot: number, list: Ft8Decode[], partial?: boolean) => void) | null = null;
+  onTick: ((slot: number, sec: number) => void) | null = null;
+  onPtt: ((on: boolean) => void) | null = null;
+  onTx: ((msg: string | null) => void) | null = null;
+  onError: ((msg: string) => void) | null = null;
+
+  analyser: AnalyserNode | null = null;
+  sampleRate = 48_000;
+  private ctx: AudioContext | null = null;
+  private stream: MediaStream | null = null;
+  private proc: ScriptProcessorNode | null = null;
+  private ring = new Float32Array(0);
+  private written = 0;
+  private lastChunkMs = 0;
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private lastDecoded = -1;
+  private decoding = false;
+  private pool: FT8DecoderPool | null = null;
+  private poolBroken = false;
+  private book = new HashCallBook();
+  private history = new FT8History();
+  private outCtx: AudioContext | null = null;
+  private outId = '';
+  private txSrc: AudioBufferSourceNode | null = null;
+  private txTimers: ReturnType<typeof setTimeout>[] = [];
+  /** Finishes the pending transmit/test promise when it's halted, so callers never wait forever. */
+  private txDone: ((completed: boolean) => void) | null = null;
+
+  now() { return Date.now() + this.clockOffsetMs; }
+  mode: DigiMode = 'FT8';
+  get slotMs() { return this.mode === 'FT4' ? 7_500 : 15_000; }
+  get decodeAtS() { return DECODE_AT[this.mode]; }
+  slotOf(t: number) { return Math.floor(t / this.slotMs) * this.slotMs; }
+  isEven(slot: number) { return Math.floor(slot / this.slotMs) % 2 === 0; }
+
+  async start(inputId?: string) {
+    this.stop();
+    this.stream = await navigator.mediaDevices.getUserMedia({
+      audio: { deviceId: inputId ? { exact: inputId } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
+    });
+    this.ctx = new AudioContext({ latencyHint: 'interactive' });
+    this.sampleRate = this.ctx.sampleRate;
+    const src = this.ctx.createMediaStreamSource(this.stream);
+    this.analyser = this.ctx.createAnalyser();
+    this.analyser.fftSize = 8192;
+    this.analyser.smoothingTimeConstant = 0;
+    src.connect(this.analyser);
+    this.ring = new Float32Array(this.sampleRate * 32);
+    this.written = 0;
+    this.proc = this.ctx.createScriptProcessor(4096, 1, 1);
+    this.proc.onaudioprocess = (e) => {
+      const d = e.inputBuffer.getChannelData(0);
+      const n = this.ring.length;
+      for (let i = 0; i < d.length; i++) this.ring[(this.written + i) % n] = d[i];
+      this.written += d.length;
+      this.lastChunkMs = this.now();
+    };
+    const mute = this.ctx.createGain();
+    mute.gain.value = 0;
+    src.connect(this.proc).connect(mute).connect(this.ctx.destination);
+    if (this.ctx.state === 'suspended') await this.ctx.resume();
+    this.running = true;
+    this.lastDecoded = -1; // decode the current slot too if we started early enough in it
+    this.timer = setInterval(() => this.tick(), 100);
+  }
+
+  stop() {
+    this.running = false;
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    this.haltTx();
+    this.proc?.disconnect();
+    this.stream?.getTracks().forEach((t) => t.stop());
+    void this.ctx?.close();
+    this.ctx = null; this.stream = null; this.proc = null; this.analyser = null;
+  }
+
+  private tick() {
+    const t = this.now();
+    const slot = this.slotOf(t);
+    const sec = (t - slot) / 1000;
+    this.onTick?.(slot, sec);
+    if (sec >= this.decodeAtS && sec < this.slotMs / 1000 && this.lastDecoded !== slot && !this.decoding) void this.decodeSlot(slot);
+  }
+
+  /** Audio captured since `fromMs`, as a Float32Array at the capture rate. */
+  private capture(fromMs: number): Float32Array {
+    const want = Math.round(((this.lastChunkMs - fromMs) / 1000) * this.sampleRate);
+    const len = Math.max(0, Math.min(want, this.written, this.ring.length));
+    const out = new Float32Array(len);
+    const n = this.ring.length;
+    const start = this.written - len;
+    for (let i = 0; i < len; i++) out[i] = this.ring[(start + i) % n];
+    return out;
+  }
+
+  /** Resample to 12 kHz with the browser's own resampler (anti-aliased). */
+  private async to12k(x: Float32Array, rate: number): Promise<Float32Array> {
+    if (rate === FT8_RATE) return x;
+    const outLen = Math.ceil((x.length * FT8_RATE) / rate);
+    const off = new OfflineAudioContext(1, outLen, FT8_RATE);
+    const buf = off.createBuffer(1, x.length, rate);
+    buf.getChannelData(0).set(x);
+    const src = off.createBufferSource();
+    src.buffer = buf;
+    src.connect(off.destination);
+    src.start();
+    return (await off.startRendering()).getChannelData(0);
+  }
+
+  private async decodeSlot(slot: number) {
+    this.decoding = true;
+    this.lastDecoded = slot;
+    try {
+      const raw = this.capture(slot);
+      // Started part-way through the slot: too little audio to decode. Still report, so the UI can say so.
+      const mode = this.mode;
+      if (raw.length < this.sampleRate * (mode === 'FT4' ? 4.5 : 11)) { this.onDecodes?.(slot, [], true); return; }
+      const x = await this.to12k(raw, this.sampleRate);
+      const samples = new Float32Array((FT8_RATE * this.slotMs) / 1000);
+      // The captured audio ends at lastChunkMs; place it at its true position within the slot.
+      const startS = Math.max(0, (this.lastChunkMs - slot) / 1000 - raw.length / this.sampleRate);
+      const at = Math.min(samples.length, Math.round(startS * FT8_RATE));
+      samples.set(x.subarray(0, samples.length - at), at);
+      const opts = { sampleRate: FT8_RATE, depth: this.depth, hashCallBook: this.book, history: this.history, slotStart: slot };
+      let list: DecodedMessage[];
+      if (mode === 'FT4') list = decodeFT4(samples, { sampleRate: FT8_RATE, depth: this.depth, hashCallBook: this.book });
+      else if (!this.poolBroken) {
+        try {
+          this.pool ??= new FT8DecoderPool();
+          // A worker that can't start (e.g. file:// pages) may never answer: give it 10 s.
+          list = await Promise.race([
+            this.pool.decode(samples, opts),
+            new Promise<never>((_, rej) => setTimeout(() => rej(new Error('worker timeout')), 10_000)),
+          ]);
+        } catch (e) {
+          this.poolBroken = true;
+          this.pool?.terminate(); // e.g. workers unavailable: decode on this thread from now on
+          this.onError?.(`Decoder workers unavailable (${(e as Error).message}); decoding on the main thread`);
+          list = decodeFT8(samples, opts);
+        }
+      } else list = decodeFT8(samples, opts);
+      this.onDecodes?.(slot, list.map((d) => ({ ...d, snr: Math.round(d.snr), slot })));
+    } catch (e) {
+      this.onError?.(`Decode failed: ${(e as Error).message}`);
+    } finally {
+      this.decoding = false;
+    }
+  }
+
+  // ---------------- Transmit ----------------
+  async setOutput(id: string) {
+    this.outId = id;
+    if (this.outCtx && 'setSinkId' in this.outCtx) {
+      try { await (this.outCtx as AudioContext & { setSinkId(id: string): Promise<void> }).setSinkId(id); } catch (e) { this.onError?.(`Can't select output: ${(e as Error).message}`); }
+    }
+  }
+
+  private async out(): Promise<AudioContext> {
+    if (!this.outCtx) {
+      this.outCtx = new AudioContext({ latencyHint: 'interactive' });
+      if (this.outId) await this.setOutput(this.outId);
+    }
+    if (this.outCtx.state === 'suspended') await this.outCtx.resume();
+    return this.outCtx;
+  }
+
+  /** Schedule `msg` at `audioHz` for the slot starting at `slot` (ms). Resolves true when it was sent, false if halted. */
+  async transmit(msg: string, audioHz: number, slot: number): Promise<boolean> {
+    this.haltTx();
+    const ctx = await this.out();
+    const wave = (this.mode === 'FT4' ? encodeFT4 : encodeFT8)(msg, { sampleRate: FT8_RATE, baseFrequency: audioHz });
+    const buf = ctx.createBuffer(1, wave.length, FT8_RATE);
+    buf.getChannelData(0).set(wave);
+    const startAt = slot + TX_START_S * 1000;          // epoch ms (corrected clock)
+    const lateS = Math.max(0, (this.now() - startAt) / 1000);
+    if (lateS > (this.mode === 'FT4' ? 1 : 2)) throw new Error('Too late to transmit in this slot');
+    const ts = ctx.getOutputTimestamp();
+    const perfNow = performance.now();
+    const ctxNow = ts.contextTime !== undefined && ts.performanceTime ? ts.contextTime + (perfNow - ts.performanceTime) / 1000 : ctx.currentTime;
+    const when = Math.max(ctx.currentTime + 0.05, ctxNow + (startAt - this.now()) / 1000);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    g.gain.value = this.level;
+    src.connect(g).connect(ctx.destination);
+    const durS = wave.length / FT8_RATE - lateS;
+    const leadMs = Math.max(0, (when - ctx.currentTime) * 1000);
+    this.txSrc = src;
+    // Key the radio ~200 ms before audio, unkey ~150 ms after it ends.
+    this.txTimers.push(setTimeout(() => { this.onPtt?.(true); this.onTx?.(msg); }, Math.max(0, leadMs - 200)));
+    src.start(when, lateS);
+    return new Promise<boolean>((resolve) => {
+      this.txDone = resolve;
+      const end = setTimeout(() => { this.onPtt?.(false); this.onTx?.(null); this.txSrc = null; this.txDone = null; resolve(true); }, leadMs + durS * 1000 + 150);
+      this.txTimers.push(end);
+      src.onended = () => undefined;
+    });
+  }
+
+  /** A steady tone at `audioHz` for `seconds`, with PTT: for checking audio level, power and RF feedback. */
+  async testTone(audioHz: number, seconds: number): Promise<void> {
+    this.haltTx();
+    const ctx = await this.out();
+    const osc = ctx.createOscillator();
+    osc.frequency.value = audioHz;
+    const g = ctx.createGain();
+    g.gain.value = this.level;
+    osc.connect(g).connect(ctx.destination);
+    this.onPtt?.(true);
+    this.onTx?.(`Test tone ${audioHz} Hz`);
+    await new Promise((r) => setTimeout(r, 200));
+    osc.start();
+    await new Promise<void>((resolve) => {
+      this.txDone = () => resolve();
+      const t = setTimeout(() => { try { osc.stop(); } catch { /* */ } this.onPtt?.(false); this.onTx?.(null); this.txDone = null; resolve(); }, seconds * 1000);
+      this.txTimers.push(t);
+      this.txSrc = osc as unknown as AudioBufferSourceNode;
+    });
+  }
+
+  haltTx() {
+    this.txTimers.forEach(clearTimeout);
+    this.txTimers = [];
+    if (this.txSrc) { try { this.txSrc.stop(); } catch { /* not started */ } this.txSrc = null; this.onPtt?.(false); this.onTx?.(null); }
+    const done = this.txDone;
+    this.txDone = null;
+    done?.(false); // a pending transmit/test resolves (not sent) instead of hanging
+  }
+
+  /** Median DT of recent decodes: a clock-error estimate (positive = our clock is ahead of the other stations'). */
+  static medianDt(list: { dt: number }[]): number | null {
+    if (list.length < 3) return null;
+    const s = list.map((d) => d.dt).sort((a, b) => a - b);
+    return s[Math.floor(s.length / 2)];
+  }
+}

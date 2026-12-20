@@ -1,0 +1,145 @@
+// FT8 message parsing and a WSJT-X-style QSO sequencer (pure logic, no audio).
+export type Kind = 'CQ' | 'GRID' | 'CALLS' | 'REPORT' | 'RREPORT' | 'RRR' | 'RR73' | '73' | 'OTHER';
+
+export interface Parsed {
+  raw: string;
+  kind: Kind;
+  to?: string;        // first callsign (or "CQ")
+  from?: string;      // sender
+  grid?: string;
+  report?: number;    // dB in REPORT / RREPORT
+  cqMod?: string;     // e.g. POTA, DX, NA
+}
+
+const strip = (c: string) => c.replace(/^<|>$/g, '');
+export const isGrid = (s: string) => /^[A-R]{2}[0-9]{2}$/.test(s) && s !== 'RR73';
+const isCall = (s: string) => /^<?[A-Z0-9/]{3,}>?$/.test(s) && /\d/.test(s);
+
+export function parse(msg: string): Parsed {
+  const raw = msg.trim().replace(/\s+/g, ' ');
+  const t = raw.toUpperCase().split(' ');
+  if (t[0] === 'CQ') {
+    let i = 1, cqMod: string | undefined;
+    if (t.length >= 3 && !isCall(t[1]) && (/^[A-Z]{1,4}$/.test(t[1]) || /^\d{3}$/.test(t[1]))) { cqMod = t[1]; i = 2; }
+    const from = t[i] ? strip(t[i]) : undefined;
+    const grid = t[i + 1] && isGrid(t[i + 1]) ? t[i + 1] : undefined;
+    return { raw, kind: 'CQ', to: 'CQ', from, grid, cqMod };
+  }
+  if (t.length < 2) return { raw, kind: 'OTHER' };
+  const to = strip(t[0]), from = strip(t[1]), x = t[2];
+  if (x === undefined) return { raw, kind: 'CALLS', to, from };
+  if (x === 'RR73') return { raw, kind: 'RR73', to, from };
+  if (x === 'RRR') return { raw, kind: 'RRR', to, from };
+  if (x === '73') return { raw, kind: '73', to, from };
+  if (/^[+-]\d{2}$/.test(x)) return { raw, kind: 'REPORT', to, from, report: Number(x) };
+  if (/^R[+-]\d{2}$/.test(x)) return { raw, kind: 'RREPORT', to, from, report: Number(x.slice(1)) };
+  if (isGrid(x)) return { raw, kind: 'GRID', to, from, grid: x };
+  return { raw, kind: 'OTHER', to, from };
+}
+
+export const fmtReport = (snr: number) => {
+  const n = Math.max(-30, Math.min(49, Math.round(snr)));
+  return `${n < 0 ? '-' : '+'}${String(Math.abs(n)).padStart(2, '0')}`;
+};
+
+/** What we're about to send. */
+export type Stage = 'idle' | 'cq' | 'call' | 'report' | 'rreport' | 'rr73' | '73' | 'done';
+
+export interface Qso {
+  partner?: string;
+  partnerGrid?: string;
+  sentSnr?: number;      // their signal at our end (the report we send)
+  rcvdReport?: number;   // the report they sent us
+  stage: Stage;
+  cqMode: boolean;       // we called CQ (vs answered someone)
+  repeats: number;       // transmissions of the current stage without progress
+  logReady: boolean;     // both reports exchanged → log it
+  logged: boolean;
+  rxFreq?: number;
+  note?: string;
+}
+
+export const newQso = (): Qso => ({ stage: 'idle', cqMode: false, repeats: 0, logReady: false, logged: false });
+
+export interface Me { call: string; grid: string; cqMod?: string }
+const grid4 = (g: string) => g.slice(0, 4).toUpperCase();
+
+/** The message to transmit for the current stage (null = nothing to send). */
+export function txMessage(q: Qso, me: Me): string | null {
+  const P = q.partner, M = me.call.toUpperCase();
+  switch (q.stage) {
+    case 'cq': return `CQ ${me.cqMod ? `${me.cqMod} ` : ''}${M} ${grid4(me.grid)}`.trim();
+    case 'call': return `${P} ${M} ${grid4(me.grid)}`;
+    case 'report': return `${P} ${M} ${fmtReport(q.sentSnr ?? -10)}`;
+    case 'rreport': return `${P} ${M} R${fmtReport(q.sentSnr ?? -10)}`;
+    case 'rr73': return `${P} ${M} RR73`;
+    case '73': return `${P} ${M} 73`;
+    default: return null;
+  }
+}
+
+/** Start answering a station (click on its CQ or any of its messages). */
+export function answer(p: Parsed, snr: number, freq: number, myCall = ''): Qso {
+  const q = newQso();
+  q.partner = p.from; q.partnerGrid = p.grid; q.sentSnr = snr; q.rxFreq = freq; q.stage = 'call';
+  // If they were already calling us, pick up where they are, like WSJT-X does.
+  if (myCall && p.to === myCall.toUpperCase()) {
+    if (p.kind === 'GRID' || p.kind === 'CALLS') { q.stage = 'report'; q.cqMode = true; }
+    else if (p.kind === 'REPORT') { q.rcvdReport = p.report; q.stage = 'rreport'; }
+    else if (p.kind === 'RREPORT') { q.rcvdReport = p.report; q.stage = 'rr73'; q.cqMode = true; q.logReady = true; }
+  } else if (p.kind === 'REPORT' && !myCall) { q.rcvdReport = p.report; q.stage = 'rreport'; }
+  return q;
+}
+
+export function callCq(): Qso { const q = newQso(); q.stage = 'cq'; q.cqMode = true; return q; }
+
+/**
+ * Feed one decoded message. Returns the updated QSO (same object if nothing relevant happened).
+ * Only messages addressed to us (and, once in a QSO, from our partner) move the sequence.
+ */
+export function onDecode(q: Qso, p: Parsed, snr: number, freq: number, myCall: string): Qso {
+  const me = myCall.toUpperCase();
+  if (p.to !== me || !p.from) return q;
+  if (q.partner && p.from !== q.partner) return q;
+  const n: Qso = { ...q, repeats: 0, partner: p.from, rxFreq: freq };
+  if (n.sentSnr === undefined || q.stage === 'cq') n.sentSnr = snr;
+  switch (p.kind) {
+    case 'GRID': case 'CALLS':
+      n.partnerGrid = p.grid ?? n.partnerGrid;
+      n.stage = 'report';
+      break;
+    case 'REPORT':
+      n.rcvdReport = p.report;
+      n.stage = 'rreport';
+      break;
+    case 'RREPORT':
+      n.rcvdReport = p.report;
+      n.stage = 'rr73';
+      n.logReady = true;
+      break;
+    case 'RRR': case 'RR73':
+      n.stage = '73';
+      n.logReady = n.rcvdReport !== undefined || n.logReady;
+      break;
+    case '73':
+      n.stage = 'done';
+      n.logReady = n.rcvdReport !== undefined || n.logReady;
+      break;
+    default:
+      return q;
+  }
+  if (q.stage === 'cq') n.cqMode = true;
+  return n;
+}
+
+/**
+ * Called after we transmit. Final messages (RR73 / 73) are sent once; anything else repeats until the
+ * partner answers or `maxRepeats` is reached. A CQ caller goes back to CQ when a QSO ends.
+ */
+export function afterTx(q: Qso, maxRepeats: number): Qso {
+  if (q.stage === 'rr73' || q.stage === '73') return { ...q, stage: 'done', repeats: 0 };
+  if (q.stage === 'cq') return { ...q, repeats: q.repeats + 1 };
+  const repeats = q.repeats + 1;
+  if (repeats >= maxRepeats && q.stage !== 'idle' && q.stage !== 'done') return { ...q, stage: 'done', repeats, note: 'No answer — gave up' };
+  return { ...q, repeats };
+}

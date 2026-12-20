@@ -1,0 +1,19 @@
+node_modules/
+dist/
+release/
+.DS_Store
+# Generated copies of the web build inside the native projects
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+# Signing material: never commit
+*.keystore
+*.jks
+android/keystore.properties
+*.p12
+*.mobileprovision
+.env

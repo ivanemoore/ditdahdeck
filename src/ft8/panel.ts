@@ -1,0 +1,936 @@
+// FT8 screen: waterfall, band activity, my activity, TX controls, hunting and the automatic QSO sequence.
+import { bandOf, FT4_FREQS, FT8_FREQS } from '../bands';
+import { dxccOf, loadDxcc } from '../dxcc';
+import type { Qso as LogQso } from '../log/qso';
+import type { Radio, RadioState } from '../radio/types';
+import { rigInfo, type Settings } from '../settings';
+import { Ft8Engine, guessRadioDevice, listAudioDevices, type DigiMode, type Ft8Decode } from './engine';
+import { cqIsForMe, DEFAULT_CUSTOM_HUNT, HUNT_MODES, matches, pickTarget, tagsFor, type HuntCtx, type HuntMode } from './hunt';
+import { level, palette, PALETTES } from '../palettes';
+import { categoryOf, colorCss, colorsWithDefaults } from './colors';
+import { afterTx, answer, callCq, fmtReport, newQso, onDecode, parse, txMessage, type Parsed, type Qso as SeqQso } from './messages';
+
+export interface Ft8Contact { mode: DigiMode; call: string; grid?: string; rstSent: string; rstRcvd: string; freqHz: number; timeOn: string; country?: string }
+export interface Ft8Deps {
+  settings: () => Settings;
+  save: () => void;
+  radio: () => Radio | null;
+  state: () => RadioState;
+  setPtt: (on: boolean) => Promise<void>;
+  log: (dir: string, text: string) => void;
+  flash: (msg: string, bad?: boolean) => void;
+  /** Log a finished contact. Resolves to the record, or null if it was a duplicate of the same QSO. */
+  logContact: (c: Ft8Contact) => Promise<LogQso | null>;
+  /** The whole log (for worked-before checks). */
+  qsos: () => LogQso[];
+  /** Is this call a spotted activator? */
+  activatorOf: (call: string) => { sig: string; refs: string[] } | undefined;
+  /** Resolve the CQ word to use ('' = plain CQ), asking the operator if needed. null = cancelled. */
+  cqWord: () => Promise<string | null>;
+  programs: string[];
+  /** Waterfall colours changed (the main screen's strip follows). */
+  onPalette?: () => void;
+  /** The station the current QSO is with (null when none): shown on the map. */
+  onTarget?: (t: { call: string; grid?: string; stage: string } | null) => void;
+  /** Every decode (for PSK Reporter). */
+  onDecoded?: (list: { msg: string; freq: number; snr: number }[], mode: DigiMode, slot: number) => void;
+}
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const hhmmss = (t: number) => new Date(t).toISOString().slice(11, 19).replace(/:/g, '');
+const MAX_HZ = 3000;
+
+export const ft8Html = (programs: string[]) => `
+<section class="ft8" id="ft8View" hidden>
+  <div class="f8head">
+    <select id="f8Mode" class="sm f8title" aria-label="Mode"><option>FT8</option><option>FT4</option></select>
+    <select id="f8Band" class="sm" aria-label="Band"></select>
+    <div class="spacer"></div>
+    <span class="hint" id="f8Dt" title="Median time offset (DT) of recent decodes">DT —</span>
+    <button class="sm" id="f8Sync" title="Shift DitDahDeck's FT8 clock by the median DT">Sync</button>
+    <div class="dropdown">
+      <button class="sm" id="f8PalBtn" title="Waterfall colours, brightness and contrast">🎨</button>
+      <div class="menu f8palmenu" id="f8PalMenu" hidden>
+        <label>Colours <select id="f8Pal">${PALETTES.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}</select></label>
+        <label>Brightness <input type="range" id="f8Bright" min="-12" max="24" step="1" /></label>
+        <label>Contrast <input type="range" id="f8Contrast" min="12" max="70" step="1" title="Left = more contrast" /></label>
+        <p class="hint">Also used by the Waterfall strip on the main screen.</p>
+      </div>
+    </div>
+    <button class="sm" id="f8Sf" title="Spot filters (they decide which spots the map shows)">Spot Filters ▾</button>
+    <button class="sm" id="f8Back" title="Back to spots and logging">Spots</button>
+    <button class="sm" id="f8Map" title="Show the map beside FT8 (click again to hide)">Map</button>
+    <button class="sm" id="f8Log" title="Show the logbook beside FT8 (click again to hide)">Logbook</button>
+    <button class="sm" id="f8Gear" aria-label="Settings">⚙︎</button>
+  </div>
+  <div class="f8wfwrap">
+    <canvas id="f8Scale" height="18"></canvas>
+    <canvas id="f8Wf" height="120"></canvas>
+  </div>
+  <div class="f8ctl">
+    <div class="grp">
+      <button class="sm" id="f8Cq" title="Call CQ until you click it again (green = calling CQ)">CQ</button>
+      <button class="sm" id="f8Tx" title="Enable or disable transmitting">Enable TX</button>
+      <button class="sm" id="f8Halt" title="Stop transmitting now (also stops CQ and hunting)">Halt</button>
+      <button class="sm" id="f8Skip" title="Give up on this station for a while (Settings → Digital) and move on">Skip</button>
+      <button class="sm" id="f8Clear" title="Clear the current sequence so nothing is sent next">Clear</button>
+      <button class="sm" id="f8Test" title="Transmit a 5-second tone at your Tx offset: check audio level, power, and that the USB connection survives transmitting">Test TX</button>
+    </div>
+    <div class="grp">
+      <label class="hint" title="The program in your CQ, e.g. POTA → CQ POTA K7STY DM43. AUTO uses what you're activating. Blank = plain CQ. DX or NA work too.">CQ Program <input id="f8CqWord" class="sm cqw mono" maxlength="4" autocapitalize="characters" placeholder="POTA" /></label>
+      <label class="hint">Hunt <select id="f8Hunt" class="sm" aria-label="Hunt">${HUNT_MODES.map((m) => `<option value="${m.id}">${m.label}</option>`).join('')}</select></label>
+      <select id="f8HuntProg" class="sm" aria-label="Program"><option value="">Any program</option>${programs.map((p) => `<option>${p}</option>`).join('')}</select>
+      <button class="sm" id="f8HuntEdit" title="Choose what the custom hunt answers" hidden>Edit…</button>
+    </div>
+    <div class="grp">
+      <label class="hint">Tx <input id="f8TxHz" class="sm" inputmode="numeric" /> Hz</label>
+      <select id="f8Even" class="sm" aria-label="Transmit slot"><option value="1">Tx 1st</option><option value="0">Tx 2nd</option></select>
+      <label class="hint" title="Keep your Tx offset when answering"><input type="checkbox" id="f8Hold" /> Hold Tx</label>
+      <label class="hint f8lvlset" title="Transmit audio level: raise until power stops rising (no ALC)">TX level <input type="range" id="f8Level" min="0.02" max="1" step="0.01" /> <span id="f8LevelV" class="mono"></span></label>
+    </div>
+  </div>
+  <div class="f8qso" id="f8Qso"><span class="hint">Click a CQ to answer it, or press CQ.</span></div>
+  <div class="f8statusbar">
+    <span class="f8slot" title="Position in the 15 s slot (red = your transmit slot)"><i id="f8Prog"></i></span>
+    <span class="f8lvl" title="Receive audio level — aim for green"><i id="f8Lvl"></i></span>
+    <span class="hint f8status" id="f8Status">Connect the radio to start listening</span>
+  </div>
+  <div class="f8cols">
+    <div class="f8col">
+      <div class="f8colh"><b>Band activity</b><span class="hint" id="f8BandN"></span><div class="spacer"></div>
+        <select id="f8Show" class="sm" aria-label="Show" title="Which decodes to list (stations calling you always show)"><option value="all">All decodes</option><option value="cq">CQs only</option><option value="cq73">CQs and 73s</option></select><button class="mini" id="f8ClrBand" title="Clear band activity">Clear</button></div>
+      <div class="f8list" id="f8List"><p class="hint pad">Decodes appear here every 15 seconds. Click any station to call it.</p></div>
+    </div>
+    <div class="f8col">
+      <div class="f8colh"><b>My activity</b><span class="hint" id="f8MineN"></span><div class="spacer"></div><button class="mini" id="f8ClrMine" title="Clear my activity">Clear</button></div>
+      <div class="f8list" id="f8Mine"><p class="hint pad">Your transmissions, stations calling you, and logged QSOs.</p></div>
+    </div>
+  </div>
+</section>
+<dialog id="dlgHunt" class="wide">
+  <form method="dialog">
+    <h2 style="margin-top:0">Custom hunt</h2>
+    <p class="hint">Answers a CQ that matches <b>any</b> ticked rule or any list below. Stations in your lists are answered first. Directed CQs not meant for you (CQ DX from your own country, CQ EU…) are still skipped.</p>
+    <h3>Rules</h3>
+    <div class="huntgrid">
+      <label><input type="checkbox" id="hcNewDxcc" /> New DXCC (never worked)</label>
+      <label><input type="checkbox" id="hcNewDxccBand" /> New DXCC on this band</label>
+      <label><input type="checkbox" id="hcNewGrid" /> New grid (never worked)</label>
+      <label><input type="checkbox" id="hcNewGridBand" /> New grid on this band</label>
+      <label><input type="checkbox" id="hcNewCall" /> New callsign (never worked)</label>
+      <label><input type="checkbox" id="hcDx" /> DX (outside my country)</label>
+      <label><input type="checkbox" id="hcAct" /> Activators <select id="hcProg" class="sm"><option value="">any program</option>${programs.map((p) => `<option>${p}</option>`).join('')}</select></label>
+    </div>
+    <h3>Lists <span class="hint">(spaces or commas between entries)</span></h3>
+    <label>Callsigns <span class="hint">— * is a wildcard: VK*, */P, 3Y0J</span><textarea id="hcCalls" rows="2" class="mono" spellcheck="false" autocapitalize="characters"></textarea></label>
+    <label>Countries <span class="hint">— names or prefixes: Japan, JA, VK, Brazil</span><textarea id="hcCountries" rows="2" spellcheck="false"></textarea></label>
+    <label>Grids <span class="hint">— squares or fields: FN31, FN, PM9*</span><textarea id="hcGrids" rows="2" class="mono" spellcheck="false" autocapitalize="characters"></textarea></label>
+    <label>Continents <span class="hint">— NA SA EU AF AS OC AN</span><input id="hcConts" class="mono" autocapitalize="characters" /></label>
+    <h3>Limits</h3>
+    <div class="huntgrid">
+      <label><input type="checkbox" id="hcNotB4" /> Skip stations already worked on this band</label>
+      <label>Only if signal is at least <input id="hcSnr" class="sm" style="width:70px" inputmode="numeric" placeholder="any" /> dB</label>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px">
+      <button value="cancel">Cancel</button>
+      <button value="ok" class="primary" id="hcSave">Save &amp; hunt</button>
+    </div>
+  </form>
+</dialog>`;
+
+export function initFt8(deps: Ft8Deps) {
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const S = () => deps.settings().ft8;
+  const engine = new Ft8Engine();
+  let qso: SeqQso = newQso();
+  let txEnabled = false;
+  let txEven = true;
+  let transmitting = false;
+  let scheduledSlot = -1;
+  let qsoStart = 0;
+  let recentDts: { dt: number }[] = [];
+  let txNow: string | null = null;
+  let visible = false;
+  let sessionQsos = 0;
+  let lastCount = 0;
+  let startedAt = 0;
+  /** QSOs given up after reports started: a late answer from that station picks them back up (30 min). */
+  const unfinished = new Map<string, { q: SeqQso; start: number; even: boolean; at: number }>();
+  const UNFINISHED_MS = 30 * 60_000;
+  const gaveUp = new Map<string, number>(); // call → time we gave up on / skipped it (left alone for skipMin when hunting)
+  const skipMs = () => Math.max(1, S().skipMin ?? 30) * 60_000;
+  /** A station picked on the map: answer it as soon as it's heard calling CQ (or finishing a QSO). */
+  let priority: { call: string; until: number } | null = null;
+  /** Keep a list scrolled to the newest (bottom) entry unless the user scrolled up to read older ones. */
+  const appendStick = (list: HTMLElement, el: HTMLElement, max: number) => {
+    const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+    list.append(el);
+    while (list.children.length > max) list.firstElementChild?.remove();
+    if (atBottom) list.scrollTop = list.scrollHeight;
+  };
+  const placeholders = new Set<string>(['f8List', 'f8Mine']);
+  let cqWordNow = '';
+  const me = () => ({ call: deps.settings().myCall.toUpperCase(), grid: deps.settings().myGrid || 'AA00', cqMod: cqWordNow || undefined });
+
+  engine.mode = S().mode;
+  engine.clockOffsetMs = S().clockMs;
+  engine.depth = S().depth;
+  engine.level = S().level;
+  engine.onError = (m) => deps.log('err', `FT8: ${m}`);
+  engine.onPtt = (on) => { void deps.setPtt(on); };
+  engine.onTx = (m) => { txNow = m; renderQso(); };
+
+  // ---------------- Mode (FT8 / FT4) ----------------
+  const freqs = () => (engine.mode === 'FT4' ? FT4_FREQS : FT8_FREQS);
+  function syncModeUi() {
+    $<HTMLSelectElement>('f8Mode').value = engine.mode;
+    $('f8Band').innerHTML = `<option value="">Band…</option>${Object.entries(freqs()).map(([b, hz]) => `<option value="${b}">${b}m · ${(hz / 1e6).toFixed(4).replace(/0$/, '')}</option>`).join('')}`;
+    const [a, b] = engine.mode === 'FT4' ? [':00 :15 :30 :45', ':07 :22 :37 :52'] : [':00/:30', ':15/:45'];
+    $<HTMLSelectElement>('f8Even').options[0].text = `Tx 1st (${a})`;
+    $<HTMLSelectElement>('f8Even').options[1].text = `Tx 2nd (${b})`;
+  }
+  syncModeUi();
+  $<HTMLSelectElement>('f8Mode').addEventListener('change', async (e) => {
+    const m = (e.target as HTMLSelectElement).value as DigiMode;
+    halt(false);
+    qso = newQso();
+    engine.mode = m;
+    S().mode = m;
+    deps.save();
+    recentDts = [];
+    syncModeUi();
+    renderQso();
+    // Follow the mode on the radio: FT8 <-> FT4 frequency on the same band.
+    const band = bandOf(deps.state().freqHz)?.name;
+    const r = deps.radio();
+    if (band && freqs()[band] && r && deps.state().connected) await r.setFrequency(freqs()[band]).catch(() => undefined);
+  });
+
+  // ---------------- Controls ----------------
+  $<HTMLInputElement>('f8TxHz').value = String(S().txHz);
+  $<HTMLInputElement>('f8Hold').checked = S().holdTx;
+  $<HTMLSelectElement>('f8Hunt').value = S().hunt;
+  $<HTMLSelectElement>('f8HuntProg').value = S().huntProgram;
+  S().autoCall = S().hunt !== 'off'; // picking a Hunt mode means hunting
+  const syncHuntUi = () => {
+    $('f8HuntProg').hidden = S().hunt !== 'activators';
+    $('f8HuntEdit').hidden = S().hunt !== 'custom';
+    $<HTMLSelectElement>('f8Hunt').value = S().hunt;
+    $('f8Hunt').classList.toggle('on', S().hunt !== 'off');
+  };
+  syncHuntUi();
+  $<HTMLInputElement>('f8TxHz').addEventListener('change', (e) => {
+    const v = Math.round(Number((e.target as HTMLInputElement).value));
+    setTxHz(Number.isFinite(v) ? v : 1500);
+  });
+  $<HTMLInputElement>('f8Hold').addEventListener('change', (e) => { S().holdTx = (e.target as HTMLInputElement).checked; deps.save(); });
+  const showLevel = () => { $<HTMLInputElement>('f8Level').value = String(S().level); $('f8LevelV').textContent = `${Math.round(S().level * 100)}%`; };
+  showLevel();
+  $<HTMLInputElement>('f8Level').addEventListener('input', (e) => {
+    S().level = Number((e.target as HTMLInputElement).value) || 0.3;
+    engine.level = S().level;
+    $('f8LevelV').textContent = `${Math.round(S().level * 100)}%`;
+  });
+  $<HTMLInputElement>('f8Level').addEventListener('change', () => deps.save());
+  $<HTMLInputElement>('f8CqWord').value = S().cqMod;
+  $<HTMLInputElement>('f8CqWord').addEventListener('change', (e) => {
+    const el = e.target as HTMLInputElement;
+    S().cqMod = el.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    el.value = S().cqMod;
+    deps.save();
+  });
+  $<HTMLSelectElement>('f8Even').addEventListener('change', (e) => { txEven = (e.target as HTMLSelectElement).value === '1'; renderQso(); });
+  $<HTMLSelectElement>('f8Hunt').addEventListener('change', (e) => {
+    const m = (e.target as HTMLSelectElement).value as HuntMode;
+    // Custom: set it up first (the first time, or when there are no rules yet).
+    if (m === 'custom' && !S().huntCustom) { openCustomHunt(); return; }
+    void setHunt(m);
+  });
+  // ---- Custom hunt dialog ----
+  const dlgHunt = $<HTMLDialogElement>('dlgHunt');
+  const ck = (id: string) => $<HTMLInputElement>(id);
+  function openCustomHunt() {
+    const h = { ...DEFAULT_CUSTOM_HUNT, ...(S().huntCustom ?? {}) };
+    ck('hcNewDxcc').checked = h.newDxcc; ck('hcNewDxccBand').checked = h.newDxccBand; ck('hcNewGrid').checked = h.newGrid;
+    ck('hcNewGridBand').checked = h.newGridBand; ck('hcNewCall').checked = h.newCall; ck('hcDx').checked = h.dx;
+    ck('hcAct').checked = h.activators; $<HTMLSelectElement>('hcProg').value = h.program;
+    $<HTMLTextAreaElement>('hcCalls').value = h.calls; $<HTMLTextAreaElement>('hcCountries').value = h.countries;
+    $<HTMLTextAreaElement>('hcGrids').value = h.grids; ck('hcConts').value = h.continents;
+    ck('hcNotB4').checked = h.notWorkedBand; ck('hcSnr').value = h.minSnr === null ? '' : String(h.minSnr);
+    dlgHunt.showModal();
+  }
+  $('f8HuntEdit').addEventListener('click', openCustomHunt);
+  dlgHunt.addEventListener('close', () => {
+    if (dlgHunt.returnValue !== 'ok') { syncHuntUi(); return; }
+    const snr = ck('hcSnr').value.trim();
+    S().huntCustom = {
+      newDxcc: ck('hcNewDxcc').checked, newDxccBand: ck('hcNewDxccBand').checked, newGrid: ck('hcNewGrid').checked,
+      newGridBand: ck('hcNewGridBand').checked, newCall: ck('hcNewCall').checked, dx: ck('hcDx').checked,
+      activators: ck('hcAct').checked, program: $<HTMLSelectElement>('hcProg').value,
+      calls: $<HTMLTextAreaElement>('hcCalls').value.trim(), countries: $<HTMLTextAreaElement>('hcCountries').value.trim(),
+      grids: $<HTMLTextAreaElement>('hcGrids').value.trim(), continents: ck('hcConts').value.trim(),
+      notWorkedBand: ck('hcNotB4').checked, minSnr: snr === '' || !Number.isFinite(Number(snr)) ? null : Number(snr),
+    };
+    ctxCache = null;
+    void setHunt('custom');
+  });
+  /** Choosing a Hunt mode starts hunting (answers the best matching CQ each slot); Off stops picking new
+   *  stations but lets the current QSO finish. */
+  async function setHunt(mode: HuntMode) {
+    S().hunt = mode;
+    S().autoCall = mode !== 'off';
+    deps.save(); syncHuntUi(); rehighlight();
+    if (mode !== 'off') {
+      if (qso.cqMode) cqOff();
+      if (!engine.running) { if (!checkReadyQuiet()) { renderQso(); return; } await start(); }
+      if (!deps.radio() || !deps.state().connected) deps.flash('Hunting: connect the radio to transmit', true);
+      else mineNote(`Hunting ${HUNT_MODES.find((m) => m.id === mode)?.label.toLowerCase()}: answering the best CQ each slot`);
+    } else if (qso.stage !== 'idle' && qso.stage !== 'done') mineNote('Hunting off — finishing the current QSO');
+    renderQso();
+  }
+  $<HTMLSelectElement>('f8HuntProg').addEventListener('change', (e) => { S().huntProgram = (e.target as HTMLSelectElement).value; deps.save(); rehighlight(); });
+  // Band activity filter: everything, CQs only, or CQs plus stations finishing a QSO (73 / RR73 / RRR).
+  const applyShow = (v: string) => { $('f8List').classList.toggle('cqonly', v === 'cq'); $('f8List').classList.toggle('cq73', v === 'cq73'); };
+  $<HTMLSelectElement>('f8Show').value = S().bandShow ?? 'all';
+  applyShow(S().bandShow ?? 'all');
+  $<HTMLSelectElement>('f8Show').addEventListener('change', (e) => { const v = (e.target as HTMLSelectElement).value as 'all' | 'cq' | 'cq73'; S().bandShow = v; deps.save(); applyShow(v); });
+
+  function setTxHz(hz: number) {
+    S().txHz = Math.max(200, Math.min(2900, hz));
+    $<HTMLInputElement>('f8TxHz').value = String(S().txHz);
+    deps.save();
+    drawScale();
+  }
+
+  // ---------------- Worked-before context ----------------
+  let ctxCache: { key: string; ctx: HuntCtx } | null = null;
+  function huntCtx(): HuntCtx {
+    const qs = deps.qsos();
+    const band = bandOf(deps.state().freqHz)?.name ?? '';
+    const key = `${qs.length}|${band}|${new Date().toISOString().slice(0, 10)}|${S().huntProgram}|${deps.settings().myCall}|${dxccOf('K1A') ? 1 : 0}`;
+    if (ctxCache?.key === key) return ctxCache.ctx;
+    const today = new Date().toISOString().slice(0, 10);
+    const todayOnBand = new Set(qs.filter((q) => q.timeOn.slice(0, 10) === today && bandOf(q.freqHz)?.name === band).map((q) => q.call));
+    const grids = new Set<string>(), gridsBand = new Set<string>(), calls = new Set<string>(), callsBand = new Set<string>();
+    const dx = new Set<number>(), dxBand = new Set<number>();
+    for (const q of qs) {
+      const onBand = bandOf(q.freqHz)?.name === band;
+      const c = q.call.toUpperCase();
+      calls.add(c); if (onBand) callsBand.add(c);
+      const g = (q.grid ?? '').slice(0, 4).toUpperCase();
+      if (g.length === 4) { grids.add(g); if (onBand) gridsBand.add(g); }
+      const d = dxccOf(q.call); if (d) { dx.add(d.dxcc); if (onBand) dxBand.add(d.dxcc); }
+    }
+    const myCall = deps.settings().myCall.toUpperCase();
+    const ctx: HuntCtx = {
+      myCall, myState: deps.settings().myState, me: dxccOf(myCall), dxccOf,
+      workedToday: (c) => todayOnBand.has(c), workedGrids: grids, workedDxcc: dx,
+      workedCalls: calls, workedCallsBand: callsBand, workedGridsBand: gridsBand, workedDxccBand: dxBand, band,
+      activatorOf: deps.activatorOf, program: S().huntProgram, custom: S().huntCustom,
+    };
+    ctxCache = { key, ctx };
+    return ctx;
+  }
+
+  // ---------------- Rig ----------------
+  async function toDataMode() {
+    const r = deps.radio();
+    if (!r || !deps.state().connected) return;
+    const want = rigInfo(deps.settings().rig).dataMode;
+    const m = r.caps.modes.includes(want) ? want : 'USB';
+    if (deps.state().mode !== m) await r.setMode(m).catch((e) => deps.log('err', e.message));
+  }
+  $<HTMLSelectElement>('f8Band').addEventListener('change', async (e) => {
+    const b = (e.target as HTMLSelectElement).value;
+    (e.target as HTMLSelectElement).value = '';
+    const r = deps.radio();
+    if (!b || !r || !deps.state().connected) { if (b) deps.flash('Connect the radio first', true); return; }
+    try { await r.setFrequency(freqs()[b]); await toDataMode(); } catch (er) { deps.log('err', (er as Error).message); }
+  });
+
+  // ---------------- Start / stop (automatic: on the Digital screen while the radio is connected) ----------------
+  let starting = false;
+  async function autoStart() {
+    if (engine.running || starting || !deps.state().connected) return;
+    starting = true;
+    try { await start(); } finally { starting = false; }
+  }
+  async function start() {
+    $('f8Status').textContent = 'Opening audio…';
+    try {
+      let input = S().input;
+      if (!input) {
+        const tmp = await navigator.mediaDevices.getUserMedia({ audio: true });
+        tmp.getTracks().forEach((t) => t.stop());
+        const { inputs, outputs } = await listAudioDevices();
+        input = deps.settings().waterfall?.source || guessRadioDevice(inputs, deps.settings().rig) || '';
+        if (!S().output) { const o = guessRadioDevice(outputs, deps.settings().rig); if (o) S().output = o; }
+        if (input) { S().input = input; deps.save(); }
+      }
+      await engine.start(input || undefined);
+      if (S().output) await engine.setOutput(S().output);
+      startedAt = engine.now();
+      // Start drawing now: the radio commands below can be slow (or never answered) and must not hold up the waterfall.
+      requestAnimationFrame(drawWf);
+      void Promise.race([toDataMode(), new Promise((r) => setTimeout(r, 3000))]);
+      const label = (await listAudioDevices()).inputs.find((d) => d.id === input)?.label;
+      deps.log('info', `FT8 listening on ${label ?? 'default input'} at ${engine.sampleRate} Hz`);
+      silentSince = 0;
+      inputLabel = label ?? 'the default input';
+      if (!input) deps.flash('Listening on the default input — choose the radio\'s USB audio in Settings → Radio', true);
+    } catch (e) {
+      $('f8Status').textContent = `Audio error: ${(e as Error).message}`;
+      deps.flash(`Can't open audio: ${(e as Error).message}`, true);
+      deps.log('err', `FT8 audio: ${(e as Error).message}`);
+    }
+  }
+  function stop() {
+    halt(false);
+    engine.stop();
+    $('f8Status').textContent = 'Connect the radio to start listening';
+  }
+  let inputLabel = '';
+  /** When the input has been silent this long, say so (and how to fix it). */
+  let silentSince = 0;
+  let lastTxAt = 0;
+
+  // ---------------- TX control ----------------
+  function halt(stopAuto = true) {
+    txEnabled = false;
+    scheduledSlot = -1;
+    engine.haltTx();
+    if (stopAuto) {
+      // Halt stops everything: CQ and hunting too.
+      if (S().hunt !== 'off') { S().hunt = 'off'; S().autoCall = false; deps.save(); syncHuntUi(); }
+      if (qso.cqMode) cqOff();
+    }
+    renderQso();
+  }
+  $('f8Halt').addEventListener('click', () => halt());
+  $('f8ClrBand').addEventListener('click', () => { $('f8List').innerHTML = ''; $('f8BandN').textContent = ''; });
+  $('f8ClrMine').addEventListener('click', () => { $('f8Mine').innerHTML = ''; });
+  $('f8Skip').addEventListener('click', () => {
+    const who = qso.partner ?? priority?.call;
+    if (!who) { deps.flash('No station to skip'); return; }
+    gaveUp.set(who, Date.now());
+    if (priority?.call === who) priority = null;
+    mineNote(`Skipped ${who} for ${S().skipMin ?? 30} min`);
+    clearSequence();
+  });
+  $('f8Clear').addEventListener('click', () => { priority = null; clearSequence(); mineNote('Cleared — nothing queued'); });
+  /** Drop the current sequence (and stop a transmission that's queued or under way). Hunting, if on, keeps going. */
+  function clearSequence() {
+    txEnabled = false;
+    scheduledSlot = -1; restartSlot = -1;
+    engine.haltTx();
+    qso = newQso();
+    renderQso(); drawScale();
+  }
+  $('f8Test').addEventListener('click', async () => {
+    if (!deps.radio() || !deps.state().connected) { deps.flash('Connect the radio first', true); return; }
+    if (transmitting) return;
+    if (!engine.running) await start();
+    halt(false);
+    transmitting = true;
+    try { await engine.testTone(S().txHz, 5); mineNote(`Test tone ${S().txHz} Hz, 5 s`); }
+    catch (e) { deps.flash(`Test failed: ${(e as Error).message}`, true); }
+    finally { transmitting = false; renderQso(); }
+  });
+  $('f8Tx').addEventListener('click', () => {
+    if (txEnabled) { halt(false); return; }
+    if (qso.stage === 'idle' || qso.stage === 'done') { deps.flash('Click a station to call it, or press CQ'); return; }
+    enableTx();
+  });
+  /** Stop calling CQ: a QSO in progress finishes, but DitDahDeck won't go back to CQ afterwards. */
+  function cqOff() {
+    if (qso.stage === 'cq') { qso = newQso(); txEnabled = false; }
+    else qso = { ...qso, cqMode: false };
+    renderQso();
+  }
+  $('f8Cq').addEventListener('click', async () => {
+    if (qso.cqMode) { cqOff(); return; } // CQ is a toggle
+    if (!checkReady()) return;
+    if (S().hunt !== 'off') { S().hunt = 'off'; S().autoCall = false; deps.save(); syncHuntUi(); }
+    const w = await deps.cqWord();
+    if (w === null) return;
+    cqWordNow = w;
+    qso = callCq();
+    qsoStart = 0;
+    enableTx();
+  });
+
+  function checkReadyQuiet(): boolean {
+    if (!deps.settings().myCall || !deps.settings().myGrid) { deps.flash('Set your callsign and grid in Settings first', true); return false; }
+    return true;
+  }
+  function checkReady(): boolean {
+    if (!deps.settings().myCall) { deps.flash('Set your callsign in Settings first', true); return false; }
+    if (!deps.settings().myGrid) { deps.flash('Set your grid in Settings first', true); return false; }
+    if (!engine.running) { deps.flash(deps.state().connected ? 'Still opening the radio audio — try again in a moment' : 'Connect the radio first', true); return false; }
+    return true;
+  }
+
+  function enableTx() {
+    txEnabled = true;
+    const t = engine.now();
+    const slot = engine.slotOf(t);
+    if ((t - slot) < 1500 && engine.isEven(slot) === txEven) void sendIn(slot);
+    renderQso();
+  }
+
+  /** The message being sent and its slot, so a late decode can correct it mid-transmission. */
+  let txMsg = '';
+  let txSlot = -1;
+  let restartSlot = -1;
+  async function sendIn(slot: number) {
+    if (!txEnabled || transmitting || scheduledSlot === slot) return;
+    if (!deps.radio() || !deps.state().connected) { deps.flash('Connect the radio to transmit', true); halt(false); return; }
+    const msg = txMessage(qso, me());
+    if (!msg) { txEnabled = false; renderQso(); return; }
+    scheduledSlot = slot;
+    transmitting = true;
+    txMsg = msg; txSlot = slot;
+    try {
+      const sent = await engine.transmit(msg, S().txHz, slot);
+      if (!sent) {
+        // Halted or replaced before it finished: nothing was sent for the sequence.
+        if (scheduledSlot === slot) scheduledSlot = -1;
+        return;
+      }
+      mineRow(slot, `<span class="k tx">TX</span><span class="hz">${S().txHz}</span><span class="msg">${esc(msg)}</span>`, 'mine');
+      const before = qso;
+      qso = afterTx(qso, S().maxRepeats);
+      if (qso.stage === 'done') {
+        if (qso.note && qso.partner) {
+          gaveUp.set(qso.partner, Date.now());
+          // Reports were already being exchanged: remember where we were, in case the answer comes late.
+          if (before.stage === 'report' || before.stage === 'rreport') {
+            unfinished.set(qso.partner, { q: { ...before, repeats: 0 }, start: qsoStart, even: txEven, at: Date.now() });
+            mineNote(`${qso.partner}: ${qso.note} (kept for 30 min — a late answer still completes it)`);
+          } else mineNote(`${qso.partner}: ${qso.note}`);
+        }
+        if (qso.cqMode && txEnabled) { qso = callCq(); qsoStart = 0; }
+        else txEnabled = false;
+      }
+    } catch (e) {
+      deps.log('err', `FT8 TX: ${(e as Error).message}`);
+      mineNote(`Not sent: ${(e as Error).message}`);
+      if (scheduledSlot === slot) scheduledSlot = -1;
+    } finally {
+      transmitting = false;
+      txSlot = -1;
+      renderQso();
+      // A late decode changed what we should say: send the corrected message in the same slot if there's time.
+      if (restartSlot === slot) { restartSlot = -1; void sendIn(slot); }
+    }
+  }
+  /** Start transmitting on time from the clock, not only after a decode (decodes can be slow or skipped). */
+  function txFromClock(slot: number, sec: number) {
+    if (!txEnabled || transmitting) return;
+    const late = engine.mode === 'FT4' ? 0.8 : 1.6;
+    const len = engine.slotMs / 1000;
+    if (sec < late && engine.isEven(slot) === txEven && scheduledSlot !== slot) void sendIn(slot);
+    else if (sec > len - 0.6 && engine.isEven(slot + engine.slotMs) === txEven && scheduledSlot !== slot + engine.slotMs) void sendIn(slot + engine.slotMs);
+  }
+
+  // ---------------- Decodes ----------------
+  engine.onDecodes = (slot, list, partial) => {
+    if (partial) { $('f8Status').textContent = 'Started mid-slot — first full decode next slot'; return; }
+    const my = deps.settings().myCall.toUpperCase();
+    const heard = list.filter((d) => parse(d.msg).from !== my);
+    lastCount = heard.length;
+    deps.onDecoded?.(heard, engine.mode, slot);
+    recentDts = [...heard, ...recentDts].slice(0, 40);
+    const dt = Ft8Engine.medianDt(recentDts);
+    $('f8Dt').textContent = dt === null ? 'DT —' : `DT ${dt >= 0 ? '+' : ''}${dt.toFixed(1)}`;
+    $('f8Dt').classList.toggle('warn', dt !== null && Math.abs(dt) > 0.7);
+    $('f8BandN').textContent = `${heard.length} last slot`;
+    const ctx = huntCtx();
+    const parsed = heard.sort((a, b) => a.freq - b.freq).map((d) => ({ d, p: parse(d.msg) }));
+    for (const { p } of parsed) if (p.from && p.grid && /^[A-R]{2}\d{2}$/i.test(p.grid) && p.grid.toUpperCase() !== 'RR73') heardGrid.set(p.from, p.grid.toUpperCase());
+    if (heardGrid.size > 3000) heardGrid.clear();
+    bandGroup(slot, parsed, ctx);
+
+    // My activity: anything addressed to me, and everything from my current partner.
+    for (const { d, p } of parsed) {
+      if (p.to === my || (qso.partner && p.from === qso.partner && qso.stage !== 'idle')) {
+        mineRow(slot, `<span class="k">${d.snr >= 0 ? '+' : ''}${d.snr}</span><span class="hz">${Math.round(d.freq)}</span><span class="msg">${esc(d.msg)}</span>`, p.to === my ? 'tome' : 'partner',
+          () => pick(d, p));
+      }
+    }
+
+    // A late answer to a QSO we gave up on: pick it back up (or, if we're busy, log it once it's confirmed).
+    for (const [c, u] of unfinished) if (Date.now() - u.at > UNFINISHED_MS) unfinished.delete(c);
+    for (const { p } of parsed) {
+      if (p.to !== my || !p.from || p.from === qso.partner) continue;
+      const u = unfinished.get(p.from);
+      if (!u) continue;
+      const busy = !(qso.stage === 'idle' || qso.stage === 'done' || qso.stage === 'cq');
+      if (!busy) {
+        unfinished.delete(p.from);
+        gaveUp.delete(p.from);
+        const wasCq = qso.cqMode;
+        qso = { ...u.q, cqMode: u.q.cqMode || wasCq };
+        qsoStart = u.start;
+        txEven = u.even;
+        $<HTMLSelectElement>('f8Even').value = txEven ? '1' : '0';
+        if (deps.radio() && deps.state().connected) txEnabled = true;
+        mineNote(`${p.from} answered late — picking the QSO back up`);
+        break;
+      }
+      if ((p.kind === 'RRR' || p.kind === 'RR73' || p.kind === '73') && u.q.rcvdReport !== undefined && !u.q.logged) {
+        unfinished.delete(p.from);
+        finishQso({ ...u.q, logReady: true }, u.start);
+        mineNote(`${p.from} confirmed late (${p.kind}) — logged`);
+      }
+    }
+
+    // Drive the sequence with messages addressed to us.
+    const prev = qso;
+    for (const { d, p } of parsed) {
+      if (p.to !== my) continue;
+      if (qso.stage === 'idle' || (qso.stage === 'done' && !qso.cqMode)) continue;
+      qso = onDecode(qso, p, d.snr, d.freq, my);
+      if (qso !== prev) {
+        if (!qsoStart) qsoStart = slot;
+        if (!S().holdTx && !qso.cqMode) setTxHz(Math.round(d.freq));
+        break;
+      }
+    }
+    if (qso.logReady && !qso.logged) finishQso();
+    // We may already be sending the next slot with the old message: switch to the new one while there's time.
+    const nextSlot = slot + engine.slotMs;
+    if (transmitting && txSlot === nextSlot && txEnabled) {
+      const now = txMessage(qso, me());
+      const into = (engine.now() - nextSlot) / 1000;
+      if (now && now !== txMsg && into < (engine.mode === 'FT4' ? 0.8 : 1.6)) { restartSlot = nextSlot; scheduledSlot = -1; engine.haltTx(); }
+    }
+
+    // Hunting: when free, answer the best matching CQ heard in this slot.
+    const free = qso.stage === 'idle' || (qso.stage === 'done' && !qso.cqMode) || (!txEnabled && !qso.cqMode);
+    if (priority && Date.now() > priority.until) { mineNote(`${priority.call} wasn't heard calling — gave up`); priority = null; }
+    if (priority && free && !transmitting) {
+      const hit = parsed.find(({ p }) => p.from === priority!.call && (p.kind === 'CQ' || p.kind === 'RR73' || p.kind === '73'));
+      if (hit) { const c = priority.call; priority = null; mineNote(`Calling ${c} (picked on the map)`); pick(hit.d, hit.p); renderQso(); }
+    }
+    if (S().hunt !== 'off' && S().autoCall && free && !transmitting) {
+      for (const [c, t] of gaveUp) if (Date.now() - t > skipMs()) gaveUp.delete(c);
+      const target = pickTarget(parsed.map(({ d, p }) => ({ p, snr: d.snr, item: d })), S().hunt, ctx, new Set(gaveUp.keys()));
+      if (target) pick(target.item, target.p, true);
+    }
+
+    renderQso();
+    const next = slot + engine.slotMs;
+    if (txEnabled && engine.isEven(next) === txEven) void sendIn(next);
+  };
+
+  /** Log the current QSO, or (late confirmation while busy with another station) a remembered one. */
+  function finishQso(other?: SeqQso, otherStart?: number) {
+    const q = other ?? qso;
+    if (!other) qso = { ...qso, logged: true };
+    const start = other ? otherStart : qsoStart;
+    const dial = deps.state().freqHz;
+    const call = q.partner!;
+    const c: Ft8Contact = {
+      mode: engine.mode, call, grid: q.partnerGrid, rstSent: fmtReport(q.sentSnr ?? -10), rstRcvd: fmtReport(q.rcvdReport ?? -10),
+      freqHz: dial ? dial + S().txHz : 0, timeOn: new Date(start || engine.now()).toISOString(), country: dxccOf(call)?.name,
+    };
+    void deps.logContact(c).then((logged) => {
+      if (!logged) return;
+      sessionQsos++;
+      $('f8MineN').textContent = `${sessionQsos} QSO${sessionQsos === 1 ? '' : 's'} this session`;
+      ctxCache = null;
+      const extra = [logged.grid, logged.theirRef ? `${logged.theirSig ?? ''} ${logged.theirRef}` : '', logged.country ?? c.country].filter(Boolean).join(' · ');
+      mineRow(engine.now(), `<span class="k ok">✓</span><span class="hz"></span><span class="msg"><b>Logged ${esc(call)}</b> ${esc(c.rstSent)}/${esc(c.rstRcvd)}${extra ? ` <span class="dim">${esc(extra)}</span>` : ''}</span>`, 'logged');
+      rehighlight();
+    }).catch((e) => deps.flash(`Couldn't log ${call}: ${(e as Error).message}`, true));
+  }
+
+  // ---------------- Colours (Settings → Digital → Band activity colours) ----------------
+  const rowColors = () => colorsWithDefaults(S().colors);
+  const colorStyle = document.createElement('style');
+  document.head.append(colorStyle);
+  const applyColors = () => { colorStyle.textContent = colorCss(rowColors()); };
+  applyColors();
+
+  // ---------------- Lists ----------------
+  function clearPlaceholder(id: string) {
+    if (placeholders.has(id)) { $(id).innerHTML = ''; placeholders.delete(id); }
+  }
+  function bandGroup(slot: number, parsed: { d: Ft8Decode; p: Parsed }[], ctx: HuntCtx) {
+    if (!parsed.length) return;
+    clearPlaceholder('f8List');
+    const list = $('f8List');
+    const g = document.createElement('div');
+    g.className = 'f8grp';
+    g.innerHTML = `<div class="f8hdr">${hhmmss(slot)} · ${parsed.length} decode${parsed.length === 1 ? '' : 's'} · ${engine.isEven(slot) ? '1st' : '2nd'}</div>`;
+    const my = ctx.myCall;
+    for (const { d, p } of parsed) {
+      const el = document.createElement('div');
+      el.dataset.msg = d.msg;
+      el.dataset.freq = String(d.freq);
+      el.dataset.snr = String(d.snr);
+      el.dataset.slot = String(slot);
+      el.innerHTML = `<span>${d.snr >= 0 ? '+' : ''}${d.snr}</span><span>${d.dt.toFixed(1)}</span><span>${Math.round(d.freq)}</span>`
+        + `<span class="msg">${esc(d.msg)}${d.ap ? ` <em>${esc(String(d.ap))}</em>` : ''}</span><span class="meta"></span>`;
+      decorate(el, p, ctx);
+      if (p.from && p.from !== my) {
+        el.title = p.kind === 'CQ' ? `Answer ${p.from}` : `Call ${p.from}`;
+        el.addEventListener('click', () => pick({ ...d, slot }, p));
+      }
+      g.append(el);
+    }
+    appendStick(list, g, 60);
+  }
+
+  function decorate(el: HTMLElement, p: Parsed, ctx: HuntCtx) {
+    const tags = tagsFor(p, ctx);
+    const d = p.from ? dxccOf(p.from) : null;
+    const hunting = matches(S().hunt, p, ctx) && cqIsForMe(p, ctx) && !ctx.workedToday(p.from ?? '');
+    const has = (k: string) => tags.some((t) => t.kind === k);
+    const ends = p.kind === '73' || p.kind === 'RR73' || p.kind === 'RRR';
+    const cat = categoryOf({
+      tome: p.to === ctx.myCall, cq: p.kind === 'CQ', ends, activator: has('act'),
+      newdxcc: has('newdxcc'), newdxccband: has('newdxccband'), newgrid: has('newgrid'), newgridband: has('newgridband'),
+      newcall: has('newcall'), wkdband: has('wkdband'), wkd: has('wkd'),
+    }, rowColors());
+    el.className = ['f8row', p.kind === 'CQ' ? 'cq' : '', ends ? 'ends' : '', p.to === ctx.myCall ? 'tome' : '',
+      has('worked') ? 'wkd' : '', hunting ? 'hunt' : '', cat ? `c-${cat}` : 'c-none'].filter(Boolean).join(' ');
+    const meta = el.querySelector('.meta');
+    if (meta) {
+      // Notes: NEW DXCC / NEW GRID (or new on this band), activator, and worked-before (B4 = on this band).
+      meta.innerHTML = tags.filter((t) => t.kind !== 'worked' && t.kind !== 'newcall').map((t) => `<b class="tag ${t.kind}">${esc(t.text)}</b>`).join('')
+        + (d ? `<span class="cty">${esc(d.name)}</span>` : '');
+    }
+  }
+
+  /** Re-apply worked/new/hunt marks after logging or changing the hunt (recent groups only). */
+  function rehighlight() {
+    const ctx = huntCtx();
+    document.querySelectorAll<HTMLElement>('#f8List .f8grp:nth-last-child(-n+8) .f8row').forEach((el) => decorate(el, parse(el.dataset.msg ?? ''), ctx));
+  }
+
+  function mineRow(t: number, inner: string, cls: string, onClick?: () => void) {
+    clearPlaceholder('f8Mine');
+    const el = document.createElement('div');
+    el.className = `f8mrow ${cls}`;
+    el.innerHTML = `<span class="t">${hhmmss(t)}</span>${inner}`;
+    if (onClick) { el.style.cursor = 'pointer'; el.addEventListener('click', onClick); }
+    appendStick($('f8Mine'), el, 300);
+  }
+  function mineNote(text: string) {
+    mineRow(engine.now(), `<span class="k"></span><span class="hz"></span><span class="msg dim">${esc(text)}</span>`, 'note');
+  }
+
+  function pick(d: Ft8Decode, p: Parsed, auto = false) {
+    if (!checkReady()) return;
+    qso = answer(p, d.snr, d.freq, deps.settings().myCall);
+    qsoStart = d.slot;
+    txEven = !engine.isEven(d.slot);
+    $<HTMLSelectElement>('f8Even').value = txEven ? '1' : '0';
+    if (!S().holdTx) setTxHz(Math.round(d.freq));
+    scheduledSlot = -1;
+    restartSlot = -1;
+    engine.haltTx();
+    if (auto) mineNote(`Auto-call: ${p.from}${dxccOf(p.from ?? '')?.name ? ` (${dxccOf(p.from ?? '')!.name})` : ''}`);
+    if (qso.logReady) finishQso();
+    enableTx();
+    drawScale();
+  }
+
+  // Grids heard per call (a reply often has no grid, but its earlier CQ did).
+  const heardGrid = new Map<string, string>();
+  let targetKey = '';
+  function reportTarget() {
+    const q = qso;
+    const active = !!q.partner && q.stage !== 'idle' && q.stage !== 'done' && q.stage !== 'cq';
+    const grid = active ? (q.partnerGrid ?? heardGrid.get(q.partner!)) : undefined;
+    const key = active ? `${q.partner}|${grid ?? ''}|${q.stage}` : '';
+    if (key === targetKey) return;
+    targetKey = key;
+    deps.onTarget?.(active ? { call: q.partner!, grid, stage: q.stage } : null);
+  }
+  function renderQso() {
+    reportTarget();
+    const q = qso;
+    const next = txMessage(q, me());
+    $('f8Cq').classList.toggle('cqon', !!q.cqMode && q.stage !== 'idle');
+    const btn = $('f8Tx');
+    btn.textContent = txEnabled ? 'TX on' : 'Enable TX';
+    btn.classList.toggle('on', txEnabled);
+    const huntTxt = S().hunt !== 'off' ? ` · Hunting ${HUNT_MODES.find((m) => m.id === S().hunt)?.label.toLowerCase()}${S().hunt === 'activators' && S().huntProgram ? ` (${S().huntProgram})` : ''}` : '';
+    let html: string;
+    if (txNow) html = `<b class="txing">TX</b> ${esc(txNow)}`;
+    else if (q.stage === 'idle') html = `<span class="hint">Click a station to call it, or press CQ.${huntTxt}</span>`;
+    else if (q.stage === 'done') html = `${q.partner ? `Done with <b>${esc(q.partner)}</b>` : 'Done'}${q.logged ? ' · logged' : ''}${q.note ? ` · ${esc(q.note)}` : ''}<span class="hint">${huntTxt}</span>`;
+    else html = `${q.cqMode && !q.partner ? 'Calling CQ' : `QSO with <b>${esc(q.partner ?? '')}</b>${q.partnerGrid ? ` ${esc(q.partnerGrid)}` : ''}`}`
+      + `${q.rcvdReport !== undefined ? ` · rcvd ${fmtReport(q.rcvdReport)}` : ''} · next: <code>${esc(next ?? '')}</code>`
+      + `${q.repeats ? ` <span class="hint">(${q.repeats + 1}${q.stage === 'cq' ? '' : `/${S().maxRepeats}`})</span>` : ''}${txEnabled ? '' : ' <span class="hint">— TX off</span>'}`;
+    $('f8Qso').innerHTML = html;
+  }
+
+  // ---------------- Clock + status ----------------
+  $('f8Sync').addEventListener('click', () => {
+    const dt = Ft8Engine.medianDt(recentDts);
+    if (dt === null) { deps.flash('Need a few decodes first'); return; }
+    S().clockMs = Math.round(S().clockMs - dt * 1000);
+    engine.clockOffsetMs = S().clockMs;
+    deps.save();
+    recentDts = [];
+    deps.flash(`FT8 clock shifted ${(-dt).toFixed(1)} s (total ${(S().clockMs / 1000).toFixed(1)} s)`);
+  });
+  engine.onTick = (slot, sec) => {
+    txFromClock(slot, sec);
+    $('f8Prog').style.width = `${Math.min(100, (sec / (engine.slotMs / 1000)) * 100)}%`;
+    $('f8Prog').classList.toggle('txslot', engine.isEven(slot) === txEven && txEnabled);
+    const da = engine.decodeAtS, len = engine.slotMs / 1000;
+    const nextDecode = sec < da ? da - sec : len + da - sec;
+    const status = transmitting && txNow ? 'Transmitting' : engine.now() - startedAt < engine.slotMs + 1000 && !recentDts.length
+      ? `Listening… first decode in ${Math.ceil(nextDecode)} s`
+      : `Listening · ${lastCount} decoded last slot · next in ${Math.ceil(nextDecode)} s`;
+    if (!(silentSince && Date.now() - silentSince > 4000)) $('f8Status').textContent = status;
+  };
+
+  // ---------------- Waterfall ----------------
+  const wf = $<HTMLCanvasElement>('f8Wf');
+  const scale = $<HTMLCanvasElement>('f8Scale');
+  let spec: Float32Array<ArrayBuffer> | null = null;
+  let frame = 0;
+  let floor: number | null = null;
+  // Colours: picked from the 🎨 menu on this screen.
+  const wfPal = () => palette(S().wfPalette ?? 'classic');
+  const fillPal = () => {
+    $<HTMLSelectElement>('f8Pal').value = S().wfPalette ?? 'classic';
+    $<HTMLInputElement>('f8Bright').value = String(S().wfBright ?? 6);
+    $<HTMLInputElement>('f8Contrast').value = String(S().wfContrast ?? 36);
+  };
+  fillPal();
+  $('f8PalBtn').addEventListener('click', (e) => { e.stopPropagation(); const m = $('f8PalMenu'); m.hidden = !m.hidden; });
+  $('f8PalMenu').addEventListener('click', (e) => e.stopPropagation());
+  document.addEventListener('click', () => { $('f8PalMenu').hidden = true; });
+  $('f8PalMenu').addEventListener('input', () => {
+    S().wfPalette = $<HTMLSelectElement>('f8Pal').value;
+    S().wfBright = Number($<HTMLInputElement>('f8Bright').value);
+    S().wfContrast = Number($<HTMLInputElement>('f8Contrast').value);
+    deps.onPalette?.();
+  });
+  $('f8PalMenu').addEventListener('change', () => deps.save());
+  function fit() {
+    const w = Math.max(200, Math.round(wf.clientWidth * (window.devicePixelRatio || 1)));
+    if (wf.width !== w) { wf.width = w; scale.width = w; drawScale(); }
+  }
+  function drawScale() {
+    const c = scale.getContext('2d')!;
+    const w = scale.width, h = scale.height, px = (hz: number) => (hz / MAX_HZ) * w;
+    c.clearRect(0, 0, w, h);
+    c.fillStyle = '#7d8a99'; c.font = '10px system-ui';
+    for (let hz = 500; hz < MAX_HZ; hz += 500) { c.fillRect(px(hz), h - 5, 1, 5); c.fillText(String(hz), px(hz) + 2, 10); }
+    const mark = (hz: number, color: string) => { c.fillStyle = color; c.fillRect(px(hz), h - 6, Math.max(2, px(50)), 6); };
+    if (qso.rxFreq && qso.stage !== 'idle') mark(qso.rxFreq, '#3ddc97');
+    mark(S().txHz, '#ff5d5d');
+  }
+  let wfLoop = false;
+  function drawWf() {
+    if (!engine.running || wfLoop) return;
+    wfLoop = true;
+    requestAnimationFrame(drawWfFrame);
+  }
+  /** One animation loop at a time; an error in one frame doesn't stop the waterfall. */
+  function drawWfFrame() {
+    if (!engine.running) { wfLoop = false; return; }
+    wfLoop = true;
+    requestAnimationFrame(drawWfFrame);
+    try { drawWfRow(); } catch (e) { if (frame % 300 === 0) deps.log('err', `Waterfall: ${(e as Error).message}`); }
+  }
+  function drawWfRow() {
+    if (!visible || !engine.analyser || (frame++ % 3)) return;
+    fit();
+    const a = engine.analyser;
+    if (!spec || spec.length !== a.frequencyBinCount) spec = new Float32Array(a.frequencyBinCount);
+    a.getFloatFrequencyData(spec);
+    const c = wf.getContext('2d')!;
+    const w = wf.width, h = wf.height;
+    c.drawImage(wf, 0, 0, w, h - 1, 0, 1, w, h - 1);
+    const row = c.createImageData(w, 1);
+    const binHz = engine.sampleRate / a.fftSize;
+    const band = Array.from(spec.subarray(Math.round(200 / binHz), Math.round(MAX_HZ / binHz))).sort((x, y) => x - y);
+    const m0 = band[Math.floor(band.length / 2)];
+    const med = Number.isFinite(m0) ? m0 : -140;
+    floor = floor === null ? med : floor * 0.95 + med * 0.05;
+    let sum = 0;
+    const pal = wfPal();
+    for (let x = 0; x < w; x++) {
+      const bin = Math.min(spec.length - 1, Math.round(((x / w) * MAX_HZ) / binHz));
+      const db = spec[bin];
+      sum += Number.isFinite(db) ? db : -140;
+      const v = Number.isFinite(db) ? level(db - floor, S().wfBright ?? 6, S().wfContrast ?? 36) : 0;
+      const [r, g, b] = pal[v] ?? pal[0];
+      row.data.set([r, g, b, 255], x * 4);
+    }
+    c.putImageData(row, 0, 0);
+    const mean = sum / w;
+    // The radio mutes its receive audio while transmitting (and for a moment after): that silence is expected.
+    const txing = transmitting || !!deps.state().tx || !!txNow;
+    if (txing) lastTxAt = Date.now();
+    const quiet = txing || Date.now() - lastTxAt < 3000;
+    if (quiet) { if (silentSince) { silentSince = 0; $('f8Status').classList.remove('warn'); } }
+    else if (mean < -125) {
+      silentSince ||= Date.now();
+      if (Date.now() - silentSince > 4000) {
+        $('f8Status').textContent = `No audio from ${inputLabel || 'this input'} — pick the radio's audio in Settings → Radio`;
+        $('f8Status').classList.add('warn');
+      }
+    } else if (silentSince) { silentSince = 0; $('f8Status').classList.remove('warn'); }
+    $('f8Lvl').style.width = `${Math.max(0, Math.min(100, ((mean + 120) / 60) * 100))}%`;
+    $('f8Lvl').classList.toggle('hot', mean > -70);
+    $('f8Lvl').classList.toggle('low', mean < -110);
+  }
+  const clickHz = (e: MouseEvent) => {
+    const r = (e.target as HTMLCanvasElement).getBoundingClientRect();
+    setTxHz(Math.round((((e.clientX - r.left) / r.width) * MAX_HZ) / 10) * 10);
+  };
+  wf.addEventListener('click', clickHz);
+  scale.addEventListener('click', clickHz);
+
+  return {
+    setVisible(v: boolean) {
+      visible = v;
+      if (v) void autoStart();
+      if (v) { void loadDxcc().then(() => { ctxCache = null; rehighlight(); }); requestAnimationFrame(() => { fit(); drawScale(); }); }
+    },
+    applySettings() {
+      engine.depth = S().depth; engine.level = S().level; engine.clockOffsetMs = S().clockMs; void engine.setOutput(S().output);
+      showLevel(); $<HTMLInputElement>('f8CqWord').value = S().cqMod;
+      applyColors(); rehighlight();
+    },
+    async restartAudio() { if (engine.running) { stop(); await start(); } },
+    /** The radio connected or disconnected: listen automatically on the Digital screen while it's connected. */
+    radioChanged(connected: boolean) {
+      if (connected) { if (visible) void autoStart(); }
+      else if (engine.running) stop();
+    },
+    get running() { return engine.running; },
+    /** Work this station next (picked on the map): answers it the next time it's heard calling CQ or ending a QSO. */
+    async huntCall(call: string): Promise<void> {
+      const c = call.toUpperCase();
+      if (!checkReadyQuiet()) return;
+      if (!engine.running) await start();
+      if (qso.cqMode) cqOff();
+      gaveUp.delete(c);
+      priority = { call: c, until: Date.now() + 15 * 60_000 };
+      // Heard it in the last two slots? Answer now.
+      const recent = [...document.querySelectorAll<HTMLElement>('#f8List .f8grp:nth-last-child(-n+2) .f8row')].reverse()
+        .map((el) => ({ el, p: parse(el.dataset.msg ?? '') })).find(({ p }) => p.from === c && (p.kind === 'CQ' || p.kind === 'RR73' || p.kind === '73'));
+      const free = qso.stage === 'idle' || qso.stage === 'done' || !txEnabled;
+      if (recent && free) {
+        const el = recent.el;
+        priority = null;
+        pick({ msg: el.dataset.msg!, freq: Number(el.dataset.freq), snr: Number(el.dataset.snr), dt: 0, slot: Number(el.dataset.slot) } as Ft8Decode, recent.p);
+        mineNote(`Calling ${c} (picked on the map)`);
+      } else mineNote(`Next: ${c} — will call as soon as it's heard calling CQ (up to 15 min)`);
+      renderQso();
+    },
+    /** The radio link dropped: stop transmitting at once. */
+    linkLost() { halt(false); mineNote('Radio connection lost — transmitting stopped'); },
+  };
+}

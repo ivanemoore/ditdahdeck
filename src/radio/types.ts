@@ -1,0 +1,92 @@
+// Common radio abstraction shared by every driver (FT-710, G90, QMX, ...).
+
+export type Mode =
+  | 'LSB' | 'USB' | 'CW' | 'CW-R' | 'AM' | 'FM'
+  | 'DATA-L' | 'DATA-U' | 'RTTY' | 'RTTY-R' | 'OTHER';
+
+export interface RadioState {
+  connected: boolean;
+  model: string;
+  freqHz: number;
+  mode: Mode;
+  vfo: 'A' | 'B';
+  tx: boolean;
+  powerW: number | null;      // power setting
+  sMeter: number | null;      // 0..1 normalised
+  sLabel: string;             // e.g. "S7", "S9+20"
+  poMeter: number | null;     // 0..1 normalised (TX)
+  poWatts?: number | null;    // measured output in watts, when the radio reports it
+  swrMeter: number | null;    // 0..1 normalised (TX)
+  swrLabel: string;
+  keySpeedWpm: number | null;
+  /** CW pitch (sidetone / receive offset) in Hz, when the radio reports it. */
+  cwPitchHz?: number;
+}
+
+export const emptyState = (): RadioState => ({
+  connected: false, model: '—', freqHz: 0, mode: 'USB', vfo: 'A', tx: false,
+  powerW: null, sMeter: null, sLabel: '', poMeter: null, swrMeter: null,
+  swrLabel: '', keySpeedWpm: null,
+});
+
+export interface RadioCapabilities {
+  modes: Mode[];
+  maxPowerW: number;
+  minPowerW: number;
+  hasTuner: boolean;
+  hasCwTextSend: boolean;
+}
+
+/** Byte-level link to a radio (Web Serial, WebUSB, Bluetooth, simulator). */
+export interface Transport {
+  open(): Promise<void>;
+  close(): Promise<void>;
+  write(data: Uint8Array): Promise<void>;
+  onData: ((chunk: Uint8Array) => void) | null;
+  onClose: (() => void) | null;
+  readonly label: string;
+}
+
+/** A receiver/transmitter setting shown in the rig panel (filters, noise blanker, AGC, split, RIT…). */
+export interface RigControl {
+  id: string;
+  label: string;
+  kind: 'toggle' | 'select' | 'range' | 'button';
+  group: 'Receive' | 'Filter' | 'Noise' | 'Transmit';
+  options?: { v: number; label: string }[];
+  min?: number; max?: number; step?: number; unit?: string;
+  hint?: string;
+}
+
+export interface Radio {
+  readonly caps: RadioCapabilities;
+  readonly state: RadioState;
+  onState: ((s: RadioState) => void) | null;
+  onLog: ((dir: 'tx' | 'rx' | 'info' | 'err', text: string) => void) | null;
+  connect(): Promise<void>;
+  disconnect(): Promise<void>;
+  setFrequency(hz: number): Promise<void>;
+  setMode(m: Mode): Promise<void>;
+  setPtt(on: boolean): Promise<void>;
+  setPower(w: number): Promise<void>;
+  selectVfo(v: 'A' | 'B'): Promise<void>;
+  swapVfo(): Promise<void>;
+  tune(): Promise<void>;
+  sendCw?(text: string): Promise<void>;
+  setKeySpeed?(wpm: number): Promise<void>;
+  /** Play / stop the radio's own voice memory (DVS) channel 1–5. */
+  playVoice?(channel: number): Promise<void>;
+  stopVoice?(): Promise<void>;
+  /** Extra controls for the rig panel (may depend on the current mode). */
+  controls?(): RigControl[];
+  readControls?(): Promise<Record<string, number>>;
+  setControl?(id: string, value: number): Promise<void>;
+}
+
+export interface SerialSettings {
+  baudRate: number;
+  stopBits: 1 | 2;
+  usbVendorIds?: number[];
+  /** Remembered port to use without asking (Android: "vid:pid:port"). */
+  portKey?: string;
+}

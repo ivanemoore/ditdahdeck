@@ -1,0 +1,245 @@
+// Spot aggregation. Primary source: Spothole (spothole.app), which combines POTA, SOTA, WWFF,
+// WWBOTA, LLOTA, Tiles on the Air, GMA, HEMA, ZLOTA, WOTA, BOTA, WWTOTA, DX clusters and RBN.
+// Extra sources (e.g. HOTA) plug in through SpotSource.
+import { httpGetJson } from '../platform';
+
+/** Program names as Spothole uses them (Tiles on the Air is "Tiles"). */
+export const PROGRAMS = ['POTA', 'SOTA', 'WWFF', 'WWBOTA', 'LLOTA', 'HOTA', 'GMA', 'HEMA', 'Tiles', 'PARC', 'DXpedition', 'QRP', 'Satellite', 'Contest'];
+/** Programs you can't activate yourself (they're kinds of spot, not places). */
+export const SPOT_ONLY_PROGRAMS = ['DXpedition', 'QRP', 'Satellite', 'Contest'];
+
+export interface Spot {
+  id: string;
+  call: string;
+  freqHz: number;
+  mode: string;        // CW, SSB, FT8, ...
+  sig: string;         // primary program (POTA, SOTA, ...) or 'DX'
+  sigs: string[];      // all programs on this spot (POTA + WWFF dual activations etc.)
+  refs: { id: string; name?: string; sig?: string }[];
+  time: number;        // epoch ms
+  comment: string;
+  spotter: string;
+  source: string;
+  skimmer: boolean;
+  qrt: boolean;
+  lat?: number;
+  lon?: number;
+  continent?: string;  // EU, NA, SA, AS, AF, OC
+  location?: string;   // state / country text
+  opName?: string;     // operator name when the source knows it
+}
+
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+
+export interface SpotSource {
+  name: string;
+  fetch(): Promise<Spot[]>;
+}
+
+type Raw = Record<string, unknown>;
+
+function parseRefs(v: unknown): Spot['refs'] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((r) => {
+    if (typeof r === 'string') return [{ id: r }];
+    if (r && typeof r === 'object') {
+      const o = r as Raw;
+      const id = String(o.id ?? o.ref ?? o.reference ?? '');
+      return id ? [{ id, name: o.name ? String(o.name) : undefined }] : [];
+    }
+    return [];
+  });
+}
+
+export function normalizeSpothole(raw: Raw): Spot | null {
+  const freq = Number(raw.freq);
+  const call = String(raw.dx_call ?? '');
+  if (!call || !freq) return null;
+  const t = Number(raw.time);
+  // API v3: activities[] + activity_refs[]; older v1: sig + sig_refs[].
+  const acts: string[] = Array.isArray(raw.activities) ? (raw.activities as unknown[]).map(String)
+    : raw.sig ? [String(raw.sig)] : [];
+  const refsRaw = Array.isArray(raw.activity_refs) ? raw.activity_refs : raw.sig_refs;
+  const refs = Array.isArray(refsRaw)
+    ? (refsRaw as unknown[]).flatMap((r) => {
+      if (typeof r === 'string') return [{ id: r }];
+      const o = (r ?? {}) as Raw;
+      const id = String(o.id ?? o.ref ?? '');
+      return id ? [{ id, name: o.name ? String(o.name) : undefined, sig: o.activity ? String(o.activity) : o.sig ? String(o.sig) : undefined }] : [];
+    })
+    : [];
+  const primary = acts.find((a) => PROGRAMS.includes(a)) ?? acts[0];
+  return {
+    id: String(raw.id ?? `${call}-${freq}-${t}`),
+    call,
+    freqHz: freq < 100_000 ? freq * 1000 : freq,
+    mode: String(raw.mode ?? '').toUpperCase(),
+    sig: primary ?? 'DX',
+    sigs: acts.length ? acts : ['DX'],
+    refs,
+    time: t > 1e12 ? t : t * 1000,
+    comment: String(raw.comment ?? ''),
+    spotter: String(raw.de_call ?? ''),
+    source: String(raw.source ?? ''),
+    skimmer: Boolean(raw.from_skimmer),
+    qrt: Boolean(raw.qrt) || isQrt(String(raw.comment ?? '')),
+    lat: num(raw.dx_latitude),
+    lon: num(raw.dx_longitude),
+    continent: raw.dx_continent ? String(raw.dx_continent) : undefined,
+    location: raw.dx_qth && primary ? String(raw.dx_qth) : raw.dx_country ? String(raw.dx_country) : undefined,
+    opName: raw.dx_name ? String(raw.dx_name) : undefined,
+  };
+}
+
+/**
+ * Spothole feed, following its client guidance: one request for all programs (activity filter),
+ * then only spots received since the last poll (received_since). Polled every couple of minutes.
+ */
+export class SpotholeFeed {
+  private store = new Map<string, Spot>();
+  private lastRx = 0;
+  private dx: boolean | null = null;
+
+  reset() { this.store.clear(); this.lastRx = 0; }
+
+  async poll(includeDx: boolean): Promise<Spot[]> {
+    if (includeDx !== this.dx) { this.reset(); this.dx = includeDx; }
+    const p = new URLSearchParams();
+    if (!includeDx) p.set('needs_activity', 'true');
+    if (this.lastRx) p.set('received_since', String(this.lastRx));
+    else p.set('max_age', includeDx ? '1200' : '3600');
+    const data = await httpGetJson(`https://spothole.app/api/v3/spots?${p}`);
+    if (!Array.isArray(data)) throw new Error('Unexpected Spothole response');
+    for (const r of data as Raw[]) {
+      const s = normalizeSpothole(r);
+      if (s) this.store.set(s.id, s);
+      const rx = Number(r.received_time);
+      if (Number.isFinite(rx) && rx > this.lastRx) this.lastRx = rx;
+    }
+    const cutoff = Date.now() - 3_600_000;
+    for (const [id, s] of this.store) if (s.time < cutoff) this.store.delete(id);
+    return [...this.store.values()];
+  }
+}
+
+/** QRT detection as recommended by HOTA for all programs: the word QRT on its own. */
+export const isQrt = (comment: string) => /\bQRT\b/i.test(comment);
+
+/** History on the Air (cqhota.app). Public, no key; docs ask for at most 1 request / 10 s. */
+export function normalizeHota(r: Raw): Spot | null {
+  const call = String(r.callsign ?? '');
+  const khz = Number(r.freq_khz);
+  if (!call || !khz) return null;
+  return {
+    id: `hota-${r.id}`,
+    call,
+    freqHz: Math.round(khz * 1000),
+    mode: String(r.mode ?? '').toUpperCase(),
+    sig: 'HOTA',
+    sigs: ['HOTA'],
+    refs: r.reference ? [{ id: String(r.reference), name: r.reference_name ? String(r.reference_name) : undefined }] : [],
+    time: Date.parse(String(r.created_at ?? '')) || Date.now(),
+    comment: String(r.comment ?? ''),
+    spotter: r.spotter ? String(r.spotter) : call,
+    source: 'HOTA',
+    skimmer: false,
+    qrt: Boolean(r.ended) || isQrt(String(r.comment ?? '')),
+    lat: num(r.lat),
+    lon: num(r.lon),
+    location: r.county ? String(r.county) : undefined,
+  };
+}
+
+export const hotaSource: SpotSource = {
+  name: 'HOTA',
+  async fetch() {
+    const data = await httpGetJson('https://cqhota.app/api/v1/spots?limit=200');
+    const list = Array.isArray(data) ? data : Array.isArray((data as Raw)?.spots) ? (data as Raw).spots as unknown[] : [];
+    return list.map((r) => normalizeHota(r as Raw)).filter((s): s is Spot => s !== null);
+  },
+};
+
+
+/** Fallback if Spothole is unreachable: POTA's official feed. */
+export const potaSource: SpotSource = {
+  name: 'POTA',
+  async fetch() {
+    const data = await httpGetJson('https://api.pota.app/spot/activator');
+    if (!Array.isArray(data)) return [];
+    return (data as Raw[]).map((r) => ({
+      id: `pota-${r.spotId}`,
+      call: String(r.activator ?? ''),
+      freqHz: Number(r.frequency) * 1000,
+      mode: String(r.mode ?? '').toUpperCase(),
+      sig: 'POTA',
+      sigs: ['POTA'],
+      refs: [{ id: String(r.reference ?? ''), name: r.name ? String(r.name) : undefined }],
+      time: Date.parse(String(r.spotTime ?? '') + 'Z'),
+      comment: String(r.comments ?? ''),
+      spotter: String(r.spotter ?? ''),
+      source: 'POTA',
+      skimmer: String(r.spotter ?? '').includes('-#'),
+      qrt: isQrt(String(r.comments ?? '')),
+      lat: num(r.latitude),
+      lon: num(r.longitude),
+      location: r.locationDesc ? String(r.locationDesc) : undefined,
+      continent: undefined as string | undefined,
+    })).filter((s) => s.call && s.freqHz);
+  },
+};
+
+export interface SpotFilter {
+  sigs: Set<string>;      // empty = all xOTA programs
+  includeDx: boolean;
+  band: string | null;    // e.g. '20' or null for all
+  modes: Set<string>;     // empty = all; values CW / SSB / DATA
+  maxAgeMin: number;
+  hideQrt: boolean;
+}
+
+/** Filter key: CW, SSB (all phone modes) or the specific data mode (FT8, FT4, RTTY, PSK, JS8…). */
+export function modeKey(m: string): string {
+  const u = m.toUpperCase();
+  if (u === 'CW') return 'CW';
+  if (['SSB', 'USB', 'LSB', 'AM', 'FM', 'PHONE', 'DV', 'DIGITALVOICE'].includes(u)) return 'SSB';
+  if (u.startsWith('PSK') || u.startsWith('BPSK') || u.startsWith('QPSK')) return 'PSK';
+  if (u.startsWith('RTTY')) return 'RTTY';
+  if (u.startsWith('JS8')) return 'JS8';
+  if (u === 'MFSK') return 'MFSK';
+  return u || 'OTHER';
+}
+export const DATA_MODES = ['FT8', 'FT4', 'JTTY', 'JS8', 'PSK', 'RTTY', 'FSK', 'OLIVIA', 'SSTV'];
+/** Generic labels that aren't a mode you can pick (the individual data modes are listed instead). */
+export const NOT_A_MODE = new Set(['DATA', 'DIGI', 'DIGITAL', 'OTHER', '']);
+
+export const modeClass = (m: string) =>
+  m === 'CW' ? 'CW' : ['SSB', 'USB', 'LSB', 'AM', 'FM', 'PHONE'].includes(m) ? 'SSB' : m ? 'DATA' : 'OTHER';
+
+export function filterSpots(spots: Spot[], f: SpotFilter, bandOfHz: (hz: number) => string | null): Spot[] {
+  const now = Date.now();
+  // Keep only the newest spot per call+sig+rounded frequency.
+  const newest = new Map<string, Spot>();
+  for (const s of spots) {
+    const k = `${s.call}|${s.sig}|${Math.round(s.freqHz / 250_000)}`;
+    const prev = newest.get(k);
+    if (!prev || prev.time < s.time) newest.set(k, s);
+  }
+  return [...newest.values()]
+    .filter((s) => (s.sig === 'DX' ? f.includeDx : f.sigs.size === 0 || s.sigs.some((x) => f.sigs.has(x))))
+    .filter((s) => !f.band || bandOfHz(s.freqHz) === f.band)
+    .filter((s) => f.modes.size === 0 || f.modes.has(modeKey(s.mode)))
+    .filter((s) => now - s.time <= f.maxAgeMin * 60_000)
+    .filter((s) => !(f.hideQrt && s.qrt))
+    .sort((a, b) => b.time - a.time);
+}
+
+/** Suggest the rig mode for a spot. */
+export function rigModeForSpot(s: Spot): 'CW' | 'USB' | 'LSB' | 'DATA-U' | 'AM' | 'FM' | null {
+  const c = modeClass(s.mode);
+  if (c === 'CW') return 'CW';
+  if (s.mode === 'AM') return 'AM';
+  if (s.mode === 'FM') return 'FM';
+  if (c === 'SSB') return s.freqHz < 10_000_000 && !(s.freqHz >= 5_330_000 && s.freqHz <= 5_410_000) ? 'LSB' : 'USB';
+  if (c === 'DATA') return 'DATA-U';
+  return null;
+}

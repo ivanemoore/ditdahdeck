@@ -1,0 +1,46 @@
+// Rig panel controls on the FT-710 and G90 simulators.
+import { Ft710 } from '../src/radio/ft710';
+import { G90 } from '../src/radio/g90';
+import { SimFt710Transport } from '../src/transport/sim-ft710';
+import { SimG90Transport } from '../src/transport/sim-g90';
+
+let failed = 0;
+const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) failed++; };
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const sim = new SimFt710Transport();
+const rig = new Ft710(sim, { cwMemorySlot: 5 });
+await rig.connect();
+await rig.setMode('USB'); await sleep(300);
+let v = await rig.readControls();
+ok(v.pre === 1 && v.agc === 4 && v.width === 13 && v.shift === 0 && v.nbl === 5 && v.notchf === 1000, 'FT-710 reads preamp, AGC, width, shift, NB level, notch freq');
+const ids = rig.controls().map((c) => c.id);
+ok(ids.includes('width') && !ids.includes('apf'), 'SSB: width shown, APF hidden');
+ok(rig.controls().find((c) => c.id === 'width')!.options![13].label === '2400 Hz', 'SSB width table (13 = 2400 Hz)');
+await rig.setControl('width', 20); await rig.setControl('shift', -240); await rig.setControl('nb', 1); await rig.setControl('clar', 120);
+await rig.setControl('att', 2); await rig.setControl('notchf', 1500);
+await sleep(50);
+ok(sim.panel.SH0 === 'SH0020' && sim.panel.IS0 === 'IS00-0240' && sim.panel.NB0 === 'NB01' && sim.panel.CF001 === 'CF001+0120', 'FT-710 sets width SH0020, shift IS00-0240, NB01, clarifier CF001+0120');
+ok(sim.panel.RA0 === 'RA02' && sim.panel.BP01 === 'BP01150', 'ATT RA02 and notch BP01150');
+v = await rig.readControls();
+ok(v.width === 20 && v.shift === -240 && v.clar === 120, 'reads back what was set');
+await rig.setControl('clarclr', 0); await sleep(30);
+ok(sim.panel.CF001 === 'CF001+0000', 'clarifier clear (RC)');
+await rig.setMode('CW'); await sleep(300);
+ok(rig.controls().find((c) => c.id === 'width')!.options![10].label === '500 Hz' && rig.controls().some((c) => c.id === 'apf'), 'CW: CW width table and APF');
+await rig.playVoice(2); await sleep(30);
+ok(sim.panel.PB0 === 'PB02', 'DVS playback PB02');
+await rig.disconnect();
+
+for (const echo of [false, true]) {
+  const gs = new SimG90Transport(); gs.echo = echo;
+  const g = new G90(gs);
+  await g.connect();
+  const gv = await g.readControls();
+  ok(gv.pre === 1 && gv.agc === 3 && gv.nb === 0 && gv.att === 0 && Math.abs(gv.af - 50) <= 1, `G90 reads preamp, AGC, NB, ATT, AF${echo ? ' (bus echo)' : ''}`);
+  await g.setControl('nb', 1); await g.setControl('agc', 1); await g.setControl('att', 1); await g.setControl('att', 1); await g.setControl('split', 1); await g.setControl('af', 75);
+  ok(gs.sw[0x22] === 1 && gs.sw[0x12] === 1 && gs.att === 1 && gs.split === 1 && Math.abs(gs.af - 191) <= 1, 'G90 sets NB, AGC, ATT (toggle only when it changes), split, AF');
+  await g.disconnect();
+}
+console.log(failed ? `\n${failed} FAILED` : '\nAll rig panel tests passed');
+(globalThis as any).process.exit(failed ? 1 : 0);

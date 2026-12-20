@@ -1,0 +1,207 @@
+// CW (Morse) decoder for receive audio: finds the tone, follows the keying envelope, adapts to the speed.
+import { MORSE } from '../sounds';
+
+const REVERSE = new Map<string, string>(Object.entries(MORSE).map(([ch, code]) => [code, ch]));
+// Common prosigns sent as one character.
+for (const [code, txt] of [['-...-', '='], ['.-.-.', '<AR>'], ['...-.-', '<SK>'], ['-.--.', '<KN>'], ['...-.', '<SN>'], ['........', '<HH>'], ['-.-.-', '<KA>']] as const) {
+  if (!REVERSE.has(code)) REVERSE.set(code, txt);
+}
+export const decodeMorse = (code: string) => REVERSE.get(code) ?? (code ? '*' : '');
+
+export interface CwDecoderOpts {
+  sampleRate: number;
+  /** Starting tone (Hz), usually the radio's CW pitch. */
+  toneHz?: number;
+  /** Follow the strongest tone within ± this many Hz of toneHz (0 = stay on toneHz). */
+  afcHz?: number;
+  /** Starting speed guess. */
+  wpm?: number;
+}
+
+export class CwDecoder {
+  onText: ((t: string) => void) | null = null;
+  /** Estimated speed (WPM), tone (Hz) and signal-to-noise (dB) for the display. */
+  wpm: number;
+  tone: number;
+  snrDb = 0;
+  centerHz: number;
+  afcHz: number;
+
+  private rate: number;
+  private block: number;        // samples per envelope step (~5 ms)
+  private stepMs: number;
+  private ph = 0;
+  private i1 = 0; private i2 = 0; private q1 = 0; private q2 = 0;
+  private bufN = 0;
+  // Tone search: recent samples for the AFC.
+  private hist: Float32Array;
+  private histN = 0;
+  private histPos = 0;
+  private histLin: Float32Array | null = null;
+  private sinceAfc = 0;
+  // Envelope.
+  private peak = 0;
+  private noise = 0;
+  private keyDown = false;
+  private runMs = 0;            // length of the current mark or space
+  private code = '';
+  private ditMs: number;
+  private dotMs: number;
+  private dahMs: number;
+  private wordDone = true;
+  private lastMark = 0;
+  private marks: number[] = [];
+  private warmMs = 0;
+  private afcCand = 0;
+
+  constructor(o: CwDecoderOpts) {
+    this.rate = o.sampleRate;
+    this.centerHz = this.tone = o.toneHz ?? 600;
+    this.afcHz = o.afcHz ?? 250;
+    this.wpm = o.wpm ?? 20;
+    this.ditMs = 1200 / this.wpm;
+    this.dotMs = this.ditMs; this.dahMs = this.ditMs * 3;
+    this.block = Math.max(32, Math.round(this.rate * 0.005));
+    this.stepMs = (this.block / this.rate) * 1000;
+    this.hist = new Float32Array(Math.round(this.rate * 0.25)); // 4 Hz resolution
+  }
+
+  setTone(hz: number) { this.centerHz = this.tone = hz; }
+  reset() { this.marks = []; this.code = ''; this.peak = 0; this.noise = 0; this.keyDown = false; this.runMs = 0; this.wordDone = true; }
+
+  process(samples: Float32Array) {
+    const w = (2 * Math.PI * this.tone) / this.rate;
+    // Envelope filter: narrow enough to reject noise, wide enough for the keying at the current speed.
+    const fc = Math.min(80, Math.max(18, 1600 / this.ditMs));
+    const k = 1 - Math.exp((-2 * Math.PI * fc) / this.rate);
+    for (let i = 0; i < samples.length; i++) {
+      const s = samples[i];
+      this.hist[this.histPos] = s;
+      this.histPos = (this.histPos + 1) % this.hist.length;
+      if (this.histN < this.hist.length) this.histN++;
+      // Mix the tone down to 0 Hz and low-pass it (two poles on each of I and Q).
+      this.ph += w; if (this.ph > 6.283185307179586) this.ph -= 6.283185307179586;
+      const c = Math.cos(this.ph), sn = Math.sin(this.ph);
+      this.i1 += k * (s * c - this.i1); this.i2 += k * (this.i1 - this.i2);
+      this.q1 += k * (s * sn - this.q1); this.q2 += k * (this.q1 - this.q2);
+      if (++this.bufN === this.block) { this.step(Math.hypot(this.i2, this.q2)); this.bufN = 0; }
+    }
+  }
+
+  private goertzel(x: Float32Array, n: number, hz: number): number {
+    const w = (2 * Math.PI * hz) / this.rate, c = 2 * Math.cos(w);
+    let s1 = 0, s2 = 0;
+    for (let i = 0; i < n; i++) { const s0 = x[i] + c * s1 - s2; s2 = s1; s1 = s0; }
+    return Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - c * s1 * s2)) / n;
+  }
+
+  private afc() {
+    if (this.afcHz <= 0 || this.histN < this.hist.length) return;
+    const n = this.hist.length;
+    const x = (this.histLin ??= new Float32Array(n));
+    x.set(this.hist.subarray(this.histPos), 0); x.set(this.hist.subarray(0, this.histPos), n - this.histPos);
+    let best = this.tone, bestMag = 0, sum = 0, cnt = 0;
+    for (let f = this.centerHz - this.afcHz; f <= this.centerHz + this.afcHz; f += 5) {
+      if (f < 150) continue;
+      const m = this.goertzel(x, n, f);
+      sum += m; cnt++;
+      if (m > bestMag) { bestMag = m; best = f; }
+    }
+    // Move only to a tone that clearly stands out, and only gradually unless it's far away.
+    if (!cnt || bestMag < (sum / cnt) * 4) { this.afcCand = 0; return; }
+    if (Math.abs(best - this.tone) <= 40) { this.tone = this.tone * 0.7 + best * 0.3; this.afcCand = 0; return; }
+    // A jump to another tone needs to be seen twice in a row (a noise peak won't be).
+    if (this.afcCand && Math.abs(best - this.afcCand) <= 20) { this.tone = best; this.afcCand = 0; this.marks = []; }
+    else this.afcCand = best;
+  }
+
+  private step(mag: number) {
+    if (this.warmMs < 300) { this.warmMs += this.stepMs; this.noise = this.noise ? this.noise * 0.8 + mag * 0.2 : mag; this.peak = Math.max(this.peak, mag); return; }
+    if ((this.sinceAfc += this.stepMs) >= 250) { this.sinceAfc = 0; if (!this.keyDown || this.runMs > 200) this.afc(); }
+    // Peak: quick up, slow down. Noise: average of the key-up level.
+    this.peak = mag > this.peak ? this.peak * 0.6 + mag * 0.4 : this.peak * 0.997 + mag * 0.003;
+    if (this.noise === 0) this.noise = mag;
+    else if (!this.keyDown && mag < (this.noise + this.peak) / 2) this.noise = this.noise * 0.97 + mag * 0.03;
+    else if (mag < this.noise) this.noise = this.noise * 0.9 + mag * 0.1;
+    this.snrDb = this.noise > 0 ? 20 * Math.log10(Math.max(1e-9, this.peak) / this.noise) : 0;
+    const squelched = this.snrDb < 9;
+    const hi = this.noise + (this.peak - this.noise) * 0.5, lo = this.noise + (this.peak - this.noise) * 0.35;
+    const down = squelched ? false : this.keyDown ? mag > lo : mag > hi;
+
+    if (down === this.keyDown) {
+      this.runMs += this.stepMs;
+      if (!down) this.checkGap();
+      return;
+    }
+    const len = this.runMs;
+    // A very short space inside a mark (noise dip): treat as part of the mark.
+    if (!this.keyDown && down && len < Math.min(this.dotMs * 0.3, 20) && this.lastMark > 0) { this.runMs = this.lastMark + len + this.stepMs; this.code = this.code.slice(0, -1); this.keyDown = true; return; }
+    this.runMs = this.stepMs;
+    if (this.keyDown) this.endMark(len);
+    this.keyDown = down;
+  }
+
+  private endMark(ms: number) {
+    this.lastMark = 0;
+    if (ms < Math.max(12, this.dotMs * 0.4)) return; // a click or noise burst
+    this.lastMark = ms;
+    // Two clusters (dots and dahs). Look at the recent marks: the biggest jump in length (sorted) is the split.
+    this.marks.push(ms); if (this.marks.length > 24) this.marks.shift();
+    const sorted = [...this.marks].sort((x, y) => x - y);
+    let gapAt = -1, gapRatio = 1.7;
+    for (let i = 1; i < sorted.length; i++) { const r = sorted[i] / sorted[i - 1]; if (r > gapRatio) { gapRatio = r; gapAt = i; } }
+    if (gapAt > 0 && this.marks.length >= 4) {
+      const lowSet = sorted.slice(0, gapAt), highSet = sorted.slice(gapAt);
+      const med = (a: number[]) => a[Math.floor(a.length / 2)];
+      const d = med(lowSet), h = med(highSet);
+      if (h / d < 4.5) { this.dotMs = this.dotMs * 0.5 + d * 0.5; this.dahMs = this.dahMs * 0.5 + h * 0.5; }
+    }
+    const split = Math.sqrt(this.dotMs * this.dahMs);
+    const isDah = ms > split;
+    // Only one kind seen lately: follow it, keeping dahs three dots long.
+    if (gapAt <= 0 && this.marks.length >= 6) {
+      const m = sorted[Math.floor(sorted.length / 2)];
+      if (m > split) { this.dahMs = this.dahMs * 0.7 + m * 0.3; this.dotMs = this.dahMs / 3; } else { this.dotMs = this.dotMs * 0.7 + m * 0.3; this.dahMs = this.dotMs * 3; }
+    }
+    this.dotMs = Math.min(400, Math.max(15, this.dotMs)); this.dahMs = Math.min(1200, Math.max(45, this.dahMs));
+    this.ditMs = (this.dotMs + this.dahMs / 3) / 2;
+    this.wpm = Math.round(1200 / this.ditMs);
+    this.code += isDah ? '-' : '.';
+    if (this.code.length > 8) this.code = this.code.slice(-8);
+    this.wordDone = false;
+  }
+
+  private checkGap() {
+    const gap = this.runMs;
+    if (this.code && gap > this.ditMs * 2) { this.onText?.(decodeMorse(this.code)); this.code = ''; }
+    if (!this.code && !this.wordDone && gap > this.ditMs * 5) { this.onText?.(' '); this.wordDone = true; }
+  }
+}
+
+/** Keyed CW audio for tests: text at a speed and tone, with optional noise. */
+export function cwAudio(text: string, wpm: number, toneHz: number, rate: number, noise = 0, amp = 0.5): Float32Array {
+  const dit = (1.2 / wpm) * rate;
+  const marks: [number, number][] = [];
+  let t = Math.round(rate * 0.3);
+  for (const word of text.toUpperCase().split(' ')) {
+    for (const ch of word) {
+      const code = MORSE[ch];
+      if (!code) continue;
+      for (const el of code) { const d = (el === '.' ? 1 : 3) * dit; marks.push([t, d]); t += d + dit; }
+      t += 2 * dit;
+    }
+    t += 4 * dit;
+  }
+  const out = new Float32Array(Math.round(t + rate * 0.5));
+  let seed = 12345;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff - 0.5; };
+  for (let i = 0; i < out.length; i++) out[i] = noise * rnd() * 2;
+  const ramp = Math.round(rate * 0.004);
+  for (const [s, d] of marks) {
+    for (let i = 0; i < d; i++) {
+      const env = Math.min(1, i / ramp, (d - i) / ramp);
+      out[Math.round(s) + i] += amp * env * Math.sin((2 * Math.PI * toneHz * i) / rate);
+    }
+  }
+  return out;
+}

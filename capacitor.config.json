@@ -1,0 +1,7 @@
+{
+  "appId": "com.ditdahdeck.app",
+  "appName": "DitDahDeck",
+  "webDir": "dist",
+  "android": { "allowMixedContent": false },
+  "plugins": { "CapacitorHttp": { "enabled": false } }
+}

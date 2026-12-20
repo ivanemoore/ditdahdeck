@@ -1,0 +1,209 @@
+import { defaultLayout, type LayoutSettings } from './layout';
+import { defaultUploads, type UploadSettings } from './net/uploads';
+import { defaultAlerts, type AlertSettings } from './alerts';
+import { defaultHide, type HideOpts } from './spots/hide';
+import type { EventDef } from './events';
+// Small persisted settings store (per device, per browser).
+export interface Settings {
+  myCall: string;
+  myState: string;
+  park: string;
+  baudRate: number;
+  stopBits: 1 | 2;
+  cwSlot: 1 | 2 | 3 | 4 | 5;
+  macros: { label: string; text: string }[];
+  bandMemory: Record<string, { hz: number; mode: string }>;
+  keepAwake: boolean;
+  myGrid: string;
+  mySig: string;          // legacy (pre-0.4); migrated into activations
+  activations: { sig: string; ref: string }[];
+  spotting: { hotaKey: string; spotholeKey: string; gmaPassword: string; tilesPin: string; comment: string; clusterOn: boolean; clusterHost: string; clusterPort: number };
+  display: { base: number; log: number; table: number; freq: number; font: 'system' | 'rounded' | 'mono'; poUnit: 'pct' | 'w'; poFullW: number };
+  filtersCollapsed: boolean;
+  lookup: { primary: string; fallback: string; qrzUser: string; qrzPass: string; hamqthUser: string; hamqthPass: string; hamqthKey: string };
+  udp: { enabled: boolean; host: string; port: number; clientId: string; sendStatus: boolean; sendDecodes?: boolean };
+  spots: { sigs: string[]; includeDx: boolean; currentBandOnly: boolean; modes: string[]; maxAgeMin: number; hideQrt: boolean; hide: HideOpts };
+  events: EventDef[];
+  waterfall: { show: boolean; height: number; source: string };
+  /** CW decoder under the CW keyboard / waterfall. */
+  cwDecode: { on: boolean; afc: boolean };
+  settingsTab: string;
+  companion: { enabled: boolean; wsjtxPort: number; js8Port: number; autoLog: boolean };
+  mapOpts: MapOpts;
+  /** CAT port: auto = use the last port that worked (ask if it's missing or fails), ask = always ask, fixed = the one picked in Settings. */
+  catPort: CatPort;
+  /** How keyboard CW is sent: the radio's keyer memory over CAT, or keying DTR/RTS on a second port. */
+  cwKey: CwKey;
+  rig: RigModel;
+  ft8: Ft8Settings;
+  ft8Mode: boolean;     // FT8 fills the screen
+  esm: boolean;         // CW "Enter sends message"
+  cwRepeatSec: number;  // CW auto-CQ interval (start to start)
+  vk: { source: 'auto' | 'dvs' | 'clips'; labels: string[]; level: number; repeatSec: number };
+  alerts: AlertSettings;
+  psk: { upload: boolean; antenna: string };
+  bandMapZoom: number;
+  profiles: RigProfile[];
+  uploads: UploadSettings;
+  theme: { id: string; accent: string };
+  layout: LayoutSettings;
+  activeProfile: string;
+}
+
+export type RigModel = 'ft710' | 'g90' | 'qmx';
+/** A saved setup: which radio, how it's connected, power and audio. */
+/** What the map shows (Settings → Display). */
+export interface MapOpts {
+  spots: boolean;                 // spot markers
+  spotModes: 'filters' | 'cw' | 'ssb' | 'data' | 'cw+ssb'; // which spots (beyond the spot filters)
+  labels: boolean;                // callsign labels next to markers
+  grids: 'off' | 'worked' | 'unworked' | 'both';
+  qsos: 'off' | 'today' | 'activation' | 'all'; // my logged contacts with a known location
+  range: number;                  // range rings (miles), 0 = off
+}
+export const defaultMapOpts = (): MapOpts => ({ spots: true, spotModes: 'filters', labels: false, grids: 'off', qsos: 'off', range: 0 });
+
+export interface CwKey { method: 'cat' | 'dtr' | 'rts'; key: string; label: string }
+export interface CatPort { mode: 'auto' | 'ask' | 'fixed'; key: string; label: string }
+
+export interface RigProfile {
+  name: string; rig: RigModel; baudRate: number; stopBits: 1 | 2; cwSlot: 1 | 2 | 3 | 4 | 5; powerW?: number;
+  ft8Input: string; ft8Output: string; ft8Level: number; cqMod: string; vkSource: 'auto' | 'dvs' | 'clips';
+  catPort?: CatPort;
+  cwKey?: CwKey;
+}
+export const RIG_MODELS: { id: RigModel; label: string; baud: number; stopBits: 1 | 2; dataMode: 'DATA-U' | 'USB' }[] = [
+  { id: 'ft710', label: 'Yaesu FT-710', baud: 38400, stopBits: 2, dataMode: 'DATA-U' },
+  { id: 'g90', label: 'Xiegu G90', baud: 19200, stopBits: 1, dataMode: 'USB' },
+  { id: 'qmx', label: 'QRP Labs QMX / QMX+', baud: 38400, stopBits: 1, dataMode: 'USB' },
+];
+export const rigInfo = (id: RigModel) => RIG_MODELS.find((r) => r.id === id) ?? RIG_MODELS[0];
+
+export interface Ft8Settings {
+  input: string;        // audio input deviceId ('' = default)
+  output: string;       // audio output deviceId ('' = default)
+  level: number;        // TX audio level 0..1
+  depth: 1 | 2 | 3;     // decoder depth
+  txHz: number;         // TX audio offset
+  holdTx: boolean;      // keep TX offset when answering (don't move to their frequency)
+  maxRepeats: number;   // give up after this many unanswered transmissions
+  autoLog: boolean;     // log automatically when the exchange completes
+  cqMod: string;        // 'AUTO' (the program you're activating), '' (plain CQ), POTA, DX, NA…
+  clockMs: number;      // manual clock correction
+  hunt: import('./ft8/hunt').HuntMode;
+  huntCustom?: import('./ft8/hunt').CustomHunt;
+  huntProgram: string;  // '' = any program (for hunt = activators)
+  autoCall: boolean;    // answer matching CQs automatically
+  mode: 'FT8' | 'FT4';
+  wfPalette: string;    // waterfall colours (also the Waterfall strip)
+  wfBright: number;     // dB added before colouring
+  wfContrast: number;   // dB range from dark to bright
+  skipMin: number;      // how long a skipped / given-up station is left alone when hunting
+  bandShow?: 'all' | 'cq' | 'cq73'; // Band activity filter
+  colors?: Partial<Record<import('./ft8/colors').ColorKey, import('./ft8/colors').ColorRule>>; // Band activity colours
+}
+
+const KEY = 'rigdeck.settings.v1';
+
+export const defaults = (): Settings => ({
+  myCall: '',
+  myState: 'AZ',
+  park: '',
+  baudRate: 38400,
+  stopBits: 2,
+  cwSlot: 5,
+  macros: [
+    { label: 'CQ', text: 'CQ POTA CQ POTA DE {MYCALL} {MYCALL} K' },
+    { label: 'Exch', text: '{CALL} TU 5NN {STATE} {STATE} BK' },
+    { label: 'TU', text: 'TU 73 {MYCALL} POTA' },
+    { label: 'AGN', text: 'AGN?' },
+    { label: '?', text: '?' },
+    { label: 'Call', text: '{MYCALL}' },
+  ],
+  bandMemory: {},
+  keepAwake: true,
+  myGrid: '',
+  mySig: 'POTA',
+  activations: [],
+  spotting: { hotaKey: '', spotholeKey: '', gmaPassword: '', tilesPin: '', comment: '', clusterOn: false, clusterHost: 've7cc.net', clusterPort: 23 },
+  display: { base: 14, log: 14, table: 14, freq: 34, font: 'system', poUnit: 'w', poFullW: 0 },
+  filtersCollapsed: false,
+  lookup: { primary: 'spothole', fallback: 'hamdb', qrzUser: '', qrzPass: '', hamqthUser: '', hamqthPass: '', hamqthKey: '' },
+  udp: { enabled: true, host: '127.0.0.1', port: 2237, clientId: 'DitDahDeck', sendStatus: false },
+  spots: { sigs: [], includeDx: false, currentBandOnly: false, modes: [], maxAgeMin: 30, hideQrt: true, hide: defaultHide() },
+  events: [],
+  waterfall: { show: false, height: 140, source: '' },
+  cwDecode: { on: true, afc: true },
+  settingsTab: 'station',
+  companion: { enabled: false, wsjtxPort: 2238, js8Port: 2242, autoLog: true },
+  mapOpts: defaultMapOpts(),
+  catPort: { mode: 'auto', key: '', label: '' },
+  cwKey: { method: 'cat', key: '', label: '' },
+  rig: 'ft710',
+  ft8Mode: false,
+  esm: true,
+  cwRepeatSec: 20,
+  alerts: defaultAlerts(),
+  psk: { upload: false, antenna: '' },
+  bandMapZoom: 6,
+  profiles: [],
+  uploads: defaultUploads(),
+  theme: { id: 'dark', accent: '' },
+  layout: defaultLayout(),
+  activeProfile: '',
+  vk: { source: 'auto', labels: ['CQ', 'Call', 'TU 73', 'QRZ?', 'Exch'], level: 0.5, repeatSec: 15 },
+  ft8: { input: '', output: '', level: 0.3, depth: 2, txHz: 1500, holdTx: true, maxRepeats: 6, autoLog: true, cqMod: 'AUTO', clockMs: 0, hunt: 'off', huntProgram: '', autoCall: false, mode: 'FT8', wfPalette: 'classic', wfBright: 6, wfContrast: 36, skipMin: 30 },
+});
+
+export function load(): Settings {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const d = defaults();
+      const p = JSON.parse(raw);
+      const out: Settings = { ...d, ...p, udp: { ...d.udp, ...p.udp }, spots: { ...d.spots, ...p.spots }, spotting: { ...d.spotting, ...p.spotting } };
+      if (!Array.isArray(p.activations) && p.park) out.activations = [{ sig: p.mySig || 'POTA', ref: p.park }];
+      out.spots.sigs = out.spots.sigs.map((x) => (x === 'TOTA' ? 'Tiles' : x));
+      out.spots.modes = out.spots.modes.filter((x) => x !== 'DATA');
+      out.spots.hide = { ...d.spots.hide, ...p.spots?.hide };
+      out.waterfall = { ...d.waterfall, ...p.waterfall };
+      out.cwDecode = { ...d.cwDecode, ...p.cwDecode };
+      out.companion = { ...d.companion, ...p.companion };
+      out.mapOpts = { ...d.mapOpts, ...p.mapOpts };
+      out.catPort = { ...d.catPort, ...p.catPort };
+      out.cwKey = { ...d.cwKey, ...p.cwKey };
+      if (out.udp.clientId === 'DitDeck') out.udp.clientId = 'DitDahDeck'; // renamed in 0.17.1
+      if (!Array.isArray(out.events)) out.events = [];
+      out.display = { ...d.display, ...p.display };
+      out.lookup = { ...d.lookup, ...p.lookup };
+      out.ft8 = { ...d.ft8, ...p.ft8 };
+      out.vk = { ...d.vk, ...p.vk };
+      out.alerts = { ...d.alerts, ...p.alerts, sounds: { ...d.alerts.sounds, ...p.alerts?.sounds } };
+      out.psk = { ...d.psk, ...p.psk };
+      out.uploads = { ...d.uploads, ...p.uploads };
+      out.theme = { ...d.theme, ...p.theme };
+      out.layout = { ...d.layout, ...p.layout };
+      if (!RIG_MODELS.some((r) => r.id === out.rig)) out.rig = 'ft710';
+      return out;
+    }
+  } catch { /* storage unavailable */ }
+  return defaults();
+}
+
+export function save(s: Settings) {
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore */ }
+}
+
+export function expandMacro(text: string, s: Settings, vars: Record<string, string>): string {
+  return text.replace(/\{(\w+)\}/g, (_, k: string) => {
+    const key = k.toUpperCase();
+    if (key === 'MYCALL') return s.myCall || 'NOCALL';
+    if (key === 'PARK') return s.activations.map((a) => a.ref).join(' ');
+    if (key === 'STATE') return s.myState;
+    return vars[key] ?? '';
+  });
+}
+
+/** Activation references currently set (what you are activating right now). */
+export const activeRefs = (s: Settings) => s.activations.filter((a) => a.sig && a.ref.trim());
+export const activationLabel = (s: Settings) => activeRefs(s).map((a) => a.ref).join(', ');

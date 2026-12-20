@@ -1,0 +1,83 @@
+{
+  "name": "ditdahdeck",
+  "private": true,
+  "version": "0.23.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "test": "tsx tests/run.ts && tsx tests/proto.ts && tsx tests/spotting.ts && tsx tests/callbook.ts && tsx tests/g90.ts && tsx tests/ft8seq.ts && tsx tests/hunt.ts && tsx tests/adif.ts && tsx tests/hunting2.ts && tsx tests/rigpanel.ts && tsx tests/awards.ts && tsx tests/qmx.ts && tsx tests/psk31.ts && tsx tests/wspr.ts && tsx tests/companion.ts && tsx tests/events.ts && tsx tests/v18.ts && tsx tests/v19.ts && tsx tests/cwdec.ts && tsx tests/actfiles.ts && tsx tests/colors.ts && tsx tests/customhunt.ts",
+    "app": "npm run build && electron .",
+    "mac": "npm run build && electron-builder --mac",
+    "android:sync": "npm run build && cap sync android",
+    "android:open": "cap open android",
+    "mac:unsigned": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac -c.mac.notarize=false",
+    "android:release": "npm run android:sync && cd android && ./gradlew bundleRelease"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@e04/ft8ts": "^0.0.18",
+    "@ham2k/lib-callsigns": "^1.0.2",
+    "@ham2k/lib-country-files": "^1.1.20260530",
+    "@types/leaflet": "^1.9.23",
+    "@types/w3c-web-serial": "^1.0.7",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "leaflet": "^1.9.4",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vite": "^6.0.0"
+  },
+  "description": "Rig control, spots, logging, FT8 and CW for the shack and the park",
+  "author": "Ivan Moore",
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "com.ditdahdeck.app",
+    "productName": "DitDahDeck",
+    "files": [
+      "dist/**",
+      "electron/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.utilities",
+      "hardenedRuntime": true,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "DitDahDeck listens to your radio's audio for FT8 and CW decoding.",
+        "NSLocationUsageDescription": "DitDahDeck can set your grid square from your current location.",
+        "NSLocationWhenInUseUsageDescription": "DitDahDeck can set your grid square from your current location."
+      },
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "notarize": true,
+      "icon": "build/icon.png"
+    },
+    "copyright": "Copyright \u00a9 2026 Ivan Moore",
+    "dmg": {
+      "artifactName": "DitDahDeck-${version}-${arch}.dmg"
+    },
+    "publish": null
+  },
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://ditdahdeck.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ivanemoore/ditdahdeck.git"
+  }
+}

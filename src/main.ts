@@ -1,0 +1,4498 @@
+// DitDahDeck UI — one screen: rig bar (top), spots table + optional map (middle), CW strip and log bar (bottom).
+import './styles.css';
+import 'leaflet/dist/leaflet.css';
+import L from 'leaflet';
+import { BANDS, bandOf, FT4_FREQS, FT8_FREQS } from './bands';
+import { cwDurationMs, Ft710 } from './radio/ft710';
+import { G90 } from './radio/g90';
+import { SimG90Transport } from './transport/sim-g90';
+import { Qmx } from './radio/qmx';
+import { SimQmxTransport } from './transport/sim-qmx';
+import type { Mode, Radio, RadioState, RigControl, Transport } from './radio/types';
+import { emptyState } from './radio/types';
+import { SimFt710Transport } from './transport/sim-ft710';
+import { expandMacro, load, save, rigInfo, RIG_MODELS, type RigModel, type RigProfile, type Settings } from './settings';
+import { AndroidKeyPort, AndroidUsbTransport, WebSerialKeyPort, canSendUdp, listUsbSerial, pickSerial, platform, serialSupported, setUsbChooser, usbKey, usbLabel } from './platform';
+import { adifHeader, adifMode, defaultRst, loadLog, newId, saveLog, toAdifFile, toAdifRecord, type Qso } from './log/qso';
+import { WsjtxBroadcaster } from './net/udplog';
+import { adifToQso, parseAdif } from './log/adif';
+import { addToHistory, clearHistory, loadHistory, type History } from './log/history';
+import { DATA_MODES, filterSpots, hotaSource, modeClass, modeKey, NOT_A_MODE, potaSource, PROGRAMS, rigModeForSpot, SPOT_ONLY_PROGRAMS, SpotholeFeed, type Spot } from './spots/spots';
+import { flushQueue, queuedSpots, queueFailed, routeFor, sendSelfSpots, type SelfSpot, type SpotResult } from './spots/selfspot';
+import { isRecording, loadClip, playClip, saveClip, startRecording, stopClip, stopRecording } from './voice';
+import { cachedRef, lookupRef, nearbyRefs, normGrid, offlineRefSets, saveRefsForOffline, searchRefs, type NearbyRef, type RefInfo } from './spots/refs';
+import { activeRefs, activationLabel } from './settings';
+import { baseCall, lookupCall, PROVIDERS, clearCallbookSession, type CallInfo, type Provider } from './lookup/callbook';
+import { ft8Html, initFt8, type Ft8Contact } from './ft8/panel';
+import { listAudioDevices } from './ft8/engine';
+import { rfToAudio, WaterfallStrip, type WfMarker } from './waterfall';
+import { encodePsk31, Psk31Decoder } from './digi/psk31';
+import { nextWsprStart, wattsToDbm, wsprAudio, WSPR_DIALS, WSPR_POWERS, wsprSymbols } from './digi/wspr';
+import { renderBandMap } from './bandmap';
+import { applyTheme, THEMES } from './themes';
+import { applyLayout, defaultLayout, enableEditing, tagLayout } from './layout';
+import { clublogInsert, confirmKey, eqslInbox, eqslInsert, isUploaded, lotwAdif, lotwConfirmations, markUploaded, qrzInsert, tqslOk, TQSL_CODES, wrlCheck, wrlInsert, wrlLogbooks, type UploadTarget } from './net/uploads';
+import { EVENT_TEMPLATES, eventsFor, isActive, newEvent, progress, progressLabel, stillNeeds, upgradeEvents, type EventDef } from './events';
+import { applyHide, hideCount, type HideCtx, type WorkedScope } from './spots/hide';
+import { playSound, SOUNDS, type SoundId } from './sounds';
+import { LineKeyer, type KeyPort } from './cwkey';
+import { webSerialSupported } from './transport/webserial';
+import { COLOR_CATS, colorsWithDefaults, type ColorKey, type ColorRule } from './ft8/colors';
+import { CwDecoder } from './digi/cwdecode';
+import { QsoForm, type QsoFields, type QsoFormDeps } from './ui/qsoform';
+import { ActivateView, activateHtml } from './activate';
+import { checkPartial, clearOffline, exportOfflineText, gunzipText, gzipText, importOfflineText, loadScp, lookupOffline, offlineMeta, parseScp, saveScp, scpDate, scpSize } from './callsigns';
+import { tqslLocations, tqslSign, udpListen } from './platform';
+import { parseJs8, parseWsjtx } from './net/companion';
+import { parseAdif as parseAdifRecs } from './log/adif';
+import { computeAwards, gridBounds, US_STATES, type ModeClass } from './awards';
+import { activationFile, activationGroups, ACT_GOALS as FILE_GOALS, type ActGroup } from './actfiles';
+import { Alerter, alertReason, notify, parseActivatedParks, parseParkList, reasonKind } from './alerts';
+import { parsePskReports, parseRbnSpots, PskReporter, type HeardBy } from './net/pskreporter';
+import { parse as parseFt8 } from './ft8/messages';
+import { dxccOf, loadDxcc } from './dxcc';
+import { httpGetJson, httpRequest, udpSend } from './platform';
+import { bearing, distanceMiles, gridToLatLon, latLonToGrid, sameGrid } from './geo';
+
+const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const inp = (sel: string) => $(sel) as HTMLInputElement;
+
+// The demo radio is kept for development only (open the app with ?demo).
+const DEV_DEMO = new URLSearchParams(location.search).has('demo');
+let settings: Settings = load();
+let radio: (Radio & { stopCw?: () => void }) | null = null;
+let st: RadioState = emptyState();
+let step = 1000;
+let wakeLock: WakeLockSentinel | null = null;
+let txTimer: ReturnType<typeof setTimeout> | null = null;
+const TX_TIMEOUT_MS = 3 * 60 * 1000;
+const SILABS = 0x10c4;
+const udp = new WsjtxBroadcaster(() => settings.udp);
+let qsos: Qso[] = loadLog();
+let history: History = { qsos: [], files: [] };
+/** DitDahDeck's own log plus imported history: for worked-before, hunting and awards. */
+const allQsos = () => (history.qsos.length ? qsos.concat(history.qsos) : qsos);
+let wbIndex: { n: number; map: Map<string, Qso[]> } | null = null;
+function workedWith(call: string): Qso[] {
+  const all = allQsos();
+  if (!wbIndex || wbIndex.n !== all.length) {
+    const map = new Map<string, Qso[]>();
+    for (const q of all) { const k = baseCall(q.call); (map.get(k) ?? map.set(k, []).get(k)!).push(q); }
+    wbIndex = { n: all.length, map };
+  }
+  return (wbIndex.map.get(baseCall(call)) ?? []).slice().sort((a, b) => b.timeOn.localeCompare(a.timeOn));
+}
+let spots: Spot[] = [];
+let lastSpotFetch = 0;
+let selectedSpot: Spot | null = null;
+const hiddenCalls = new Set<string>();
+type SortKey = 'age' | 'freq' | 'call' | 'dist' | 'sig';
+let sort: { key: SortKey; dir: 1 | -1 } = { key: 'age', dir: 1 };
+const SIGS = PROGRAMS;
+const feed = new SpotholeFeed();
+const DEFAULT_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const SIG_COLORS: Record<string, string> = {
+  POTA: '#3ddc97', SOTA: '#f5a524', WWFF: '#4cc9f0', WWBOTA: '#b388ff', LLOTA: '#5aa9ff', HOTA: '#ff8fab',
+  GMA: '#e9c46a', HEMA: '#c77dff', Tiles: '#90be6d', DX: '#8b9bab',
+  PARC: '#2ec4b6', DXpedition: '#ff595e', QRP: '#ffca3a', Satellite: '#8ac926', Contest: '#f15bb5',
+};
+const RIG_MODES: Mode[] = ['LSB', 'USB', 'CW', 'CW-R', 'AM', 'FM', 'DATA-U', 'DATA-L', 'RTTY'];
+const myLatLon = () => gridToLatLon(settings.myGrid);
+type Pane = 'map' | 'log' | 'band' | 'none';
+const pane = (): Pane => {
+  const st = settings as Settings & { showMap?: boolean; pane?: Pane };
+  if (st.pane) return (st.pane as string) === 'ft8' ? 'map' : st.pane;
+  if (st.showMap !== undefined) return st.showMap ? 'map' : 'none';
+  return window.innerWidth > 760 ? 'map' : 'none';
+};
+const showMap = () => pane() === 'map';
+
+// ======================================================================
+// Layout
+// ======================================================================
+$('#app').innerHTML = `
+<div class="app ${pane() === 'none' ? 'nomap' : ''} pane-${pane()} ${settings.ft8Mode ? 'ft8mode' : ''}" id="shell">
+  <header class="rigbar">
+    <div class="brand"><img src="./icon.svg" alt="" class="logo" /><b><span class="bDit">Dit</span><span class="bDah">Dah</span><span class="bDeck">Deck</span></b></div>
+    <div class="conn">
+      <span class="dot" id="dot"></span>
+      <button id="btnConnect" class="primary sm">Connect</button>
+      <button id="btnDemo" class="sm" hidden>Demo</button>
+      <select id="profSel" class="sm" aria-label="Rig profile" title="Rig profile" hidden></select>
+    </div>
+    <div class="freqwrap">
+      <span class="vfo-tag" id="vfoTag">A</span>
+      <div class="freq" id="freq" title="Scroll, drag, or tap a digit. ↑/↓ tune, ←/→ change step"></div>
+      <div class="stepbtns">
+        <button class="sm" data-tune="1" aria-label="Up">▲</button>
+        <button class="sm" data-tune="-1" aria-label="Down">▼</button>
+      </div>
+    </div>
+    <select id="rigBand" class="sm" aria-label="Band">${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}<option value="" hidden>—</option></select>
+    <select id="rigMode" class="sm" aria-label="Mode">${RIG_MODES.map((m) => `<option>${m}</option>`).join('')}</select>
+    <div class="meters" id="meters" title="S-meter on receive; power and SWR on transmit">
+      <div class="m"><span>S</span><i><b id="mS"></b></i><em id="vS">—</em></div>
+      <div class="m"><span>PO</span><i><b id="mPO"></b></i><em id="vPO">—</em></div>
+      <div class="m"><span>SWR</span><i><b id="mSWR"></b></i><em id="vSWR">—</em></div>
+    </div>
+    <div class="pwr"><input type="range" id="power" min="5" max="100" aria-label="Power" /><span id="powerVal">— W</span></div>
+    <button id="btnTune" class="sm">Tune</button>
+    <button id="btnSpotMe" class="sm" title="Self-spot your activation">Spot me</button>
+    <button id="btnRigPanel" class="sm" title="More rig controls: filters, noise blanker, AGC, split, RIT…">Rig ▾</button>
+    <button id="btnPtt" class="ptt sm">PTT</button>
+    <div class="spacer"></div>
+    <span class="utc" id="utc">--:--:--z</span>
+  </header>
+
+  <div class="rigpanel" id="rigPanel" hidden></div>
+
+  <div class="actstrip" id="actStrip" hidden>
+    <span id="actRefs" class="actrefs"></span>
+    <span class="actcount" title="QSOs today (UTC) for this activation — 10 make a valid POTA activation"><b id="actN">0</b>/10 <i class="actbar"><b id="actBar"></b></i></span>
+    <span class="hint" id="actBands"></span>
+    <span class="hint" id="actTimer"></span>
+    <span class="hint" id="actLast"></span>
+    <span class="warn" id="actQueue"></span>
+    <div class="spacer"></div>
+    <button class="sm" id="btnRespot" title="Spot yourself again on the current frequency">Re-spot</button>
+    <button class="sm" id="btnQrt" title="Send a QRT spot and finish the activation">QRT</button>
+  </div>
+
+  <div class="filters">
+    <div class="dropdown" id="progDrop">
+      <button class="sm progtoggle" id="btnProgToggle" aria-haspopup="true" title="Choose which programs to show"></button>
+      <div class="menu" id="sigChips" hidden></div>
+    </div>
+    <div class="dropdown" id="sfDrop">
+      <button class="sm" id="btnSf" aria-haspopup="true" title="Modes, hide worked, only show…">Spot Filters ▾</button>
+      <div class="menu sfmenu" id="sfMenu" hidden></div>
+    </div>
+    <select id="fBand" class="sm" aria-label="Band filter"><option value="">All bands</option><option value="@rig">Rig's band</option>${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}</select>
+    <select id="fAge" class="sm" aria-label="Max age">${[10, 20, 30, 60].map((m) => `<option value="${m}">≤ ${m} min</option>`).join('')}</select>
+    <input id="fCall" class="sm" placeholder="Find call / ref" autocapitalize="characters" />
+    <span class="hint" id="spStatus"></span>
+    <button id="btnSpRefresh" class="sm" title="Refresh spots">⟳</button>
+    <div class="tools">
+      <button id="btnMap" class="sm ${pane() === 'map' ? 'on' : ''}" title="Show the map on the right (click again to hide)">Map</button>
+      <button id="btnBandMap" class="sm ${pane() === 'band' ? 'on' : ''}" title="Band map: spots on a frequency scale (click again to hide)">Band</button>
+      <button id="btnFt8" class="sm ${settings.ft8Mode ? 'on' : ''}" title="Digital modes (FT8 / FT4) full screen; click again to go back to spots">Digital</button>
+      <button id="btnAct" class="sm" title="Activate: note the calls you hear in a pile-up and log them one by one">Activate</button>
+      <button id="btnCwToggle" class="sm" title="CW keyboard">CW</button>
+      <button id="btnVkToggle" class="sm" title="Voice keyer">Voice</button>
+      <button id="btnWf" class="sm" title="Waterfall across the bottom of the screen (PSK31, WSPR beacon; click a signal to tune)">Waterfall</button>
+      <button id="btnLogbook" class="sm ${pane() === 'log' ? 'on' : ''}" title="Show the logbook on the right (click again to hide)">Logbook <span id="logCount" class="pill">0</span></button>
+      <button id="btnSettings" class="sm" aria-label="Settings">⚙︎</button>
+    </div>
+  </div>
+
+  <main class="body">
+    <section class="spots-pane">
+      <table class="spots">
+        <thead><tr>
+          <th data-sort="age">Age</th><th data-sort="call">Call</th><th data-sort="freq">Freq</th><th>Mode</th>
+          <th data-sort="sig">Program</th><th>Ref</th><th class="wide">Name / Comment</th><th>Location</th><th data-sort="dist">Mi</th><th></th>
+        </tr></thead>
+        <tbody id="spotRows"></tbody>
+      </table>
+      <div id="spotCards" class="cards"></div>
+    </section>
+    <aside class="map-pane">
+      <div class="view-map" id="mapView" ${pane() === 'map' ? '' : 'hidden'}>
+        <div id="map"></div>
+        <div class="heardbox"><button class="sm" id="btnHeard" title="Who's hearing you right now? PSK Reporter (digital) and the Reverse Beacon Network (CW)">Heard me</button><select class="sm" id="heardWin" title="How far back" hidden>${[1, 3, 5, 15, 30, 60].map((m) => `<option value="${m}" ${m === 15 ? 'selected' : ''}>${m}m</option>`).join('')}</select><button class="sm" id="heardRefresh" title="Refresh now (it also refreshes every minute)" hidden>⟳</button><span class="hint" id="heardInfo"></span></div>
+        <table class="activity" id="activity"></table>
+      </div>
+      <div class="view-band" id="bandView" ${pane() === 'band' ? '' : 'hidden'}>
+        <div class="pane-head"><b>Band map</b>
+          <select id="bmBand" class="sm" aria-label="Band"><option value="">Rig's band</option>${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}</select>
+          <span class="hint" id="bmInfo"></span><div class="spacer"></div>
+          <button class="sm" id="bmOut" title="Zoom out">−</button><button class="sm" id="bmIn" title="Zoom in">+</button>
+        </div>
+        <div class="bandmap" id="bandMap"></div>
+      </div>
+      <div class="view-log" id="logView" ${pane() === 'log' ? '' : 'hidden'}>
+        <div class="pane-head">
+          <b>Logbook</b><span class="hint" id="logSummary"></span>
+          <div class="spacer"></div>
+          <button class="sm" id="btnImport" title="Import a logbook (ADIF) for worked-before, hunting and awards">Import</button>
+          <input type="file" id="fImport" accept=".adi,.adif,.ADI,.ADIF,.txt,text/plain" multiple hidden />
+          <button class="sm" id="btnExport">Export ADIF</button>
+          <div class="pmenu-wrap"><button class="sm" id="btnLogMore" aria-label="More">⋯</button>
+            <div class="pmenu" id="logMore" hidden>
+              <button type="button" id="btnPotaFiles">Activation log files…</button>
+              <button type="button" id="btnAwards">Awards progress…</button>
+              <button type="button" id="btnUploadPending">Upload pending to online logbooks</button>
+              <button type="button" id="btnResend">Re-send today's QSOs to the logger</button>
+              <button type="button" id="btnClearHist">Clear imported history</button>
+              <button type="button" id="btnClearLog">Clear DitDahDeck's log</button>
+            </div>
+          </div>
+        </div>
+        <div id="logList" class="loglist"></div>
+      </div>
+    </aside>
+  </main>
+  ${ft8Html(PROGRAMS.filter((p) => p !== 'Tiles'))}
+  ${activateHtml()}
+
+  <section class="cwstrip" id="cwStrip" hidden>
+    <div class="cwlog" id="cwlog"><span class="hint">CW keyboard — radio in CW with BK-IN on.</span></div>
+    <input id="cwText" class="grow" placeholder="Type CW and press Enter" autocapitalize="characters" />
+    <div class="chips" id="macros"></div>
+    <button class="sm" data-wpm="-2">−</button><span class="pill" id="wpm">—</span><button class="sm" data-wpm="2">+</button>
+    <button id="btnCwStop" class="sm">Stop</button>
+    <label class="hint inl" title="Enter in the call box sends CQ / exchange / TU and logs (N1MM-style). F1–F8 send the macros."><input type="checkbox" id="cwEsm" /> ESM</label>
+    <label class="hint inl" title="Send the first macro over and over until you type a call"><input type="checkbox" id="cwRep" /> Repeat CQ every <input id="cwRepSec" class="sm secs" inputmode="numeric" /> s</label>
+  </section>
+
+  <section class="vkstrip" id="vkStrip" hidden>
+    <b class="hint">Voice</b>
+    <div class="chips" id="vkBtns"></div>
+    <button class="sm" id="vkStop">Stop</button>
+    <label class="hint inl"><input type="checkbox" id="vkRep" /> Repeat <span id="vkRepName">CQ</span> every <input id="vkRepSec" class="sm secs" inputmode="numeric" /> s</label>
+    <button class="sm" id="vkRec" title="Record a message from your microphone">● Rec</button>
+    <span class="hint" id="vkNote"></span>
+  </section>
+
+  <section class="wbstrip" id="wbStrip" hidden></section>
+
+  <section class="wfstrip" id="wfStrip" hidden>
+    <div class="wfbar">
+      <select id="wfMode" class="sm" aria-label="Waterfall mode">
+        <option value="">Watch &amp; tune</option><option value="psk">PSK31</option><option value="wspr">WSPR beacon</option>
+      </select>
+      <span class="wfctl" data-wfm="psk"><label class="hint inl"><input type="checkbox" id="pskAfc" checked /> AFC</label><span class="pill mono" id="pskHz">—</span><span class="qbar"><i id="pskQ"></i></span><button class="sm" id="pskClear">Clear</button></span>
+      <span class="wfctl" data-wfm="wspr">
+        <select id="wsprPwr" class="sm" aria-label="Reported power"></select>
+        <label class="hint inl">TX <select id="wsprEvery" class="sm"><option value="1">every cycle</option><option value="3">1 in 3</option><option value="5" selected>1 in 5</option><option value="10">1 in 10</option></select></label>
+        <input id="wsprHz" class="sm secs" inputmode="numeric" value="1500" title="Audio frequency (1400–1600)" />
+        <button class="sm" id="wsprGo">Start beacon</button>
+        <button class="sm" id="wsprHeard" title="Who heard me (wspr.live)">Heard me</button>
+      </span>
+      <span class="hint ell" id="wfInfo"></span>
+      <span class="spacer"></span>
+      <button class="mini" id="wfClose" title="Hide the waterfall">✕</button>
+    </div>
+    <canvas id="wfScale" class="wfscale" height="18"></canvas>
+    <canvas id="wfCanvas" class="wfcanvas"></canvas>
+    <div class="pskrx mono" id="pskRx" data-wfm="psk"></div>
+    <div class="psktx" data-wfm="psk">
+      <input id="pskText" class="grow" placeholder="Type PSK31 text, Enter to send" autocomplete="off" />
+      <div class="chips" id="pskMacros"></div>
+      <button class="sm" id="pskSend">Send</button><button class="sm" id="pskStop">Stop</button>
+    </div>
+  </section>
+
+  <section class="cwrx" id="cwRx" hidden>
+    <div class="cwrxbar">
+      <b class="hint">CW decode</b>
+      <span class="pill mono" id="cwRxWpm" title="Speed of the signal being decoded">— wpm</span>
+      <span class="pill mono" id="cwRxHz" title="Tone being decoded (click a signal in the waterfall to tune to it)">— Hz</span>
+      <span class="qbar" title="Signal strength over noise"><i id="cwRxQ"></i></span>
+      <label class="hint inl" title="Follow the strongest tone near your CW pitch"><input type="checkbox" id="cwRxAfc" /> AFC</label>
+      <span class="hint ell" id="cwRxNote"></span>
+      <span class="spacer"></span>
+      <button class="sm" id="cwRxPause">Pause</button>
+      <button class="sm" id="cwRxClear">Clear</button>
+    </div>
+    <div class="cwrxtext mono" id="cwRxText"></div>
+  </section>
+
+  <footer class="logbar">
+    <input id="qCall" class="call" placeholder="CALLSIGN" autocapitalize="characters" autocomplete="off" spellcheck="false" />
+    <div class="qinfo" id="qInfo"><span class="hint">Tap a spot or type a call</span></div>
+    <select id="qSig" aria-label="Their program"><option value="">—</option>${SIGS.map((x) => `<option>${x}</option>`).join('')}</select>
+    <input id="qRef" class="ref" placeholder="Their ref" autocapitalize="characters" autocomplete="off" />
+    <input id="qFreq" class="freqin" placeholder="kHz" inputmode="decimal" />
+    <select id="qMode" aria-label="Log mode">${['SSB', 'CW', 'FT8', 'FT4', 'AM', 'FM', 'RTTY', 'PSK31', 'JS8', 'JTTY', 'WSPR'].map((m) => `<option>${m}</option>`).join('')}</select>
+    <label class="rst">S<input id="qSent" inputmode="numeric" /></label>
+    <label class="rst">R<input id="qRcvd" inputmode="numeric" /></label>
+    <label class="time">UTC<input id="qTime" inputmode="numeric" /></label>
+    <input id="qNotes" class="notes" placeholder="Notes" />
+    <button id="btnLog" class="primary">Log</button>
+    <div class="logstatus" id="logHint"></div>
+  </footer>
+</div>
+
+
+<dialog id="dlgLoc">
+  <form method="dialog">
+    <h2 style="margin-top:0">Set your location</h2>
+    <p class="warnbox" id="locWhy"></p>
+    <label>Grid square or coordinates <input id="locInput" placeholder="DM43gl  or  33.4639, -111.4820" autocomplete="off" /></label>
+    <p class="hint">…or click your position on the map:</p>
+    <div id="locMap"></div>
+    <p class="hint" id="locPicked"></p>
+    <div class="row" style="justify-content:flex-end;margin-top:10px">
+      <button value="cancel">Cancel</button>
+      <button type="button" class="sm" id="btnLocRetry">Try GPS again</button>
+      <button type="button" class="primary" id="btnLocUse">Use this location</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgPota">
+  <form method="dialog">
+    <h2 style="margin-top:0" id="potaTitle">Activation log files</h2>
+    <p class="hint">One file per reference per UTC day, in each programme's format: POTA ADIF (CALL@PARK-YYYYMMDD.adi), SOTA CSV V2, WWFF ADIF (CALL@REF YYYYMMDD.adi), and ADIF for the others. None of these programmes accepts logs from apps directly, so upload the files on their websites.</p>
+    <div class="row" style="margin:4px 0 8px"><label>Programme <select id="potaSig"><option value="">All</option></select></label><span class="hint" id="potaCount"></span></div>
+    <div id="potaList" class="potalist"></div>
+    <section id="potaUp" class="potaup">
+      <h3>Online logbooks</h3>
+      <p class="hint" id="potaUpNote"></p>
+      <div class="row"><button type="button" class="sm" id="btnPotaUpload">Upload pending now</button></div>
+    </section>
+    <div class="row" style="justify-content:flex-end;margin-top:10px">
+      <button value="cancel">Close</button>
+      <button type="button" id="btnPotaSave" class="primary">Save selected</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgAwards" class="wide">
+  <form method="dialog">
+    <div class="row" style="align-items:center">
+      <h2 style="margin:0">Awards progress</h2><div class="spacer"></div>
+      <select id="awBand" class="sm"><option value="">All bands</option>${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}</select>
+      <select id="awMode" class="sm"><option value="">All modes</option><option value="CW">CW</option><option value="PHONE">Phone</option><option value="DIGITAL">Digital</option></select>
+    </div>
+    <div id="awBody" class="awbody"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px">
+      <button type="button" class="sm" id="btnGridMap">Show worked grids on the map</button>
+      <button value="cancel">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgCqAct">
+  <form method="dialog">
+    <h2 style="margin-top:0">What are you activating?</h2>
+    <p id="cqActText"></p>
+    <div class="row" style="justify-content:flex-end;margin-top:10px;flex-wrap:wrap">
+      <button value="cancel">Cancel</button>
+      <button value="plain">Plain CQ</button>
+      <button value="set" class="primary">Set what I'm activating…</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgNear">
+  <form method="dialog">
+    <h2 style="margin-top:0">Activate from here</h2>
+    <p class="hint" id="nearWhere"></p>
+    <div id="nearList" class="nearlist"></div>
+    <label id="nearGridRow"><span><input type="checkbox" id="nearGrid" checked /> Also set my grid to <b class="mono" id="nearGridVal"></b></span></label>
+    <p class="hint">Distances are to each reference's listed location. Parks are areas, so make sure you're inside the boundary before activating.</p>
+    <div class="row" style="justify-content:flex-end;margin-top:10px">
+      <button value="cancel">Cancel</button>
+      <button type="button" id="btnUseNear" class="primary">Use selected</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgLogQso" class="logdlg">
+  <form method="dialog">
+    <h2>Log QSO <span class="hint" id="lqSub"></span></h2>
+    <div id="lqForm"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px">
+      <button value="cancel" formnovalidate>Cancel</button>
+      <button value="ok" class="primary" id="lqSubmit">Submit</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgSpot">
+  <form method="dialog">
+    <h2 style="margin-top:0">Spot me</h2>
+    <div class="row">
+      <label style="width:120px">Frequency (kHz) <input id="spFreq" inputmode="decimal" /></label>
+      <label style="width:110px">Mode <select id="spMode">${['CW', 'SSB', 'FT8', 'FT4', 'AM', 'FM', 'RTTY'].map((m) => `<option>${m}</option>`).join('')}</select></label>
+      <label class="grow">Comment <input id="spComment" maxlength="120" /></label>
+    </div>
+    <div id="spTargets" class="sptargets"></div>
+    <div id="spResults" class="sptargets"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px">
+      <button value="cancel">Close</button>
+      <button type="button" id="btnSendSpot" class="primary">Send spot</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgChoose">
+  <form method="dialog">
+    <h2 style="margin-top:0" id="chooseTitle">Choose the radio port</h2>
+    <p class="hint" id="chooseHint"></p>
+    <div id="chooseList" style="display:grid;gap:6px"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button value="cancel">Cancel</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgSettings">
+  <form method="dialog">
+    <h2 style="margin-top:0">Settings</h2>
+    <div class="row">
+      <label class="grow">My call <input id="sCall" autocapitalize="characters" /></label>
+      <label style="width:80px">State <input id="sState" autocapitalize="characters" /></label>
+      <label style="width:110px">Grid <input id="sGrid" placeholder="DM43cf" autocapitalize="characters" maxlength="8" /></label>
+      <button type="button" class="sm" id="btnGps" title="Set grid from this device's location">📍 GPS</button>
+    </div>
+    <div id="gridHint" class="gridhint" hidden></div>
+    <div id="actEditorHome"><div id="actEditor">
+    <h3>What I'm activating <span class="hint">(leave empty when hunting from home)</span></h3>
+    <div id="actRows" class="actrows"></div>
+    <div class="row">
+      <button type="button" class="sm" id="btnAddAct">+ Add reference</button>
+      <button type="button" class="sm" id="btnNearMe" title="Use GPS to find parks, summits and sites you can activate here">📍 What can I activate here?</button>
+    </div>
+    </div></div>
+    <h3>Self-spotting</h3>
+    <div class="row">
+      <label class="grow">HOTA integration key <input id="sHotaKey" type="password" placeholder="from cqhota.app → My account" autocomplete="off" /></label>
+      <label class="grow">Spothole API key <input id="sSpotholeKey" type="password" placeholder="optional; for SOTA, WWFF, WWBOTA, LLOTA…" autocomplete="off" /></label>
+    </div>
+    <div class="row">
+      <label class="grow">GMA password <input id="sGmaPw" type="password" autocomplete="off" /></label>
+      <label class="grow">Tiles spot PIN <input id="sTilesPin" type="password" autocomplete="off" /></label>
+      <label class="grow">Default spot comment <input id="sSpotComment" placeholder="e.g. QRP 5W" /></label>
+    </div>
+    <div class="row">
+      <label><span><input type="checkbox" id="sClusterOn" /> Spot other programmes on a DX cluster when there's no Spothole key</span></label>
+      <label class="grow">Cluster <input id="sClusterHost" placeholder="ve7cc.net" autocomplete="off" /></label>
+      <label style="width:90px">Port <input id="sClusterPort" type="number" min="1" max="65535" /></label>
+    </div>
+    <p class="hint">POTA spots need no key. HOTA uses your cqhota.app integration key. For SOTA, WWFF, WWBOTA, GMA and the rest, the easy option is a DX cluster: no key, it logs in with just your callsign and posts e.g. "DX 14062.0 K7STY SOTA W7A/AW-001 CW". Cluster spots show on Spothole, HamAlert, cluster apps and spot maps, but SOTAwatch and the WWFF Spotline only take spots posted to them directly (SOTAwatch needs a SOTA account login; WWFF gives API keys on request). A Spothole key can forward to SOTA, WWFF, WWBOTA and GMA; ask Spothole's owner (M0TRT) for one. Keys are stored only on this device.</p>
+    <h3>Callsign lookup</h3>
+    <div class="row">
+      <label class="grow">Look up with <select id="lkPrimary">${PROVIDERS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}</select></label>
+      <label class="grow">If not found, try <select id="lkFallback">${PROVIDERS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}</select></label>
+      <button type="button" class="sm" id="btnLkTest">Test</button>
+    </div>
+    <p class="hint" id="lkNote"></p>
+    <div class="row lk-qrz">
+      <label class="grow">QRZ.com username <input id="lkQrzUser" autocapitalize="characters" autocomplete="off" /></label>
+      <label class="grow">QRZ.com password <input id="lkQrzPass" type="password" autocomplete="off" /></label>
+    </div>
+    <div class="row lk-hamqth">
+      <label class="grow">HamQTH callsign <input id="lkHqUser" autocapitalize="characters" autocomplete="off" /></label>
+      <label class="grow">HamQTH password <input id="lkHqPass" type="password" autocomplete="off" /></label>
+      <label class="grow">…or HamQTH API key <input id="lkHqKey" type="password" placeholder="hqk_…" autocomplete="off" /></label>
+    </div>
+    <p class="hint" id="lkTestOut"></p>
+    <h3>Offline callsigns</h3>
+    <p class="hint" id="ocNote">Look up US callsigns with no internet, and get call suggestions while you type in a pile-up.</p>
+    <div class="row">
+      <button type="button" class="sm" id="btnOcFcc">Download US database (FCC)</button>
+      <button type="button" class="sm" id="btnOcImport">Import database file…</button>
+      <input type="file" id="fOc" accept=".gz,.txt,.csv,application/gzip,text/plain" hidden />
+      <button type="button" class="sm" id="btnOcExport">Save database file</button>
+      <button type="button" class="sm" id="btnOcClear">Delete</button>
+    </div>
+    <div class="row">
+      <button type="button" class="sm" id="btnScp">Download check-partial list (SCP)</button>
+      <span class="hint" id="scpNote"></span>
+    </div>
+    <p class="hint">The US database comes from the FCC's weekly license file (about 170 MB to download, built on the Mac app; it becomes a ~10 MB file). To use it on your phone, press "Save database file" on the Mac, copy the file over and "Import" it on the phone. Offline lookups are used when the online lookup can't be reached. The check-partial list (supercheckpartial.com) has ~50,000 active contest and DX calls worldwide.</p>
+    <h3>Logging over UDP (WSJT-X protocol, e.g. Ham2K PoLo)</h3>
+    <div class="row">
+      <label><span><input type="checkbox" id="sUdpOn" /> Send logged QSOs</span></label>
+      <label class="grow">Address <input id="sUdpHost" placeholder="127.0.0.1" /></label>
+      <label style="width:100px">Port <input id="sUdpPort" inputmode="numeric" /></label>
+    </div>
+    <div class="row">
+      <label class="grow">Client ID <input id="sUdpId" /></label>
+      <label><span><input type="checkbox" id="sUdpStatus" /> Also send rig status</span></label>
+      <label><span><input type="checkbox" id="sUdpDecodes" /> Send FT8/FT4 decodes (GridTracker)</span></label>
+    </div>
+    <p class="hint" id="udpNote"></p>
+    <h3>Radio</h3>
+    <div class="row">
+      <label class="grow">Profile <span class="profrow"><input id="sProfName" placeholder="e.g. Home FT-710, Field G90" /><button type="button" class="sm" id="btnProfSave">Save</button><button type="button" class="sm" id="btnProfDel">Delete</button></span></label>
+    </div>
+    <p class="hint">A profile remembers the radio, CAT port and its settings, power, audio devices, TX level, CQ program and voice keyer source. Switch profiles from the menu next to Connect.</p>
+    <div class="row">
+      <label class="grow">Radio <select id="sRig">${RIG_MODELS.map((r) => `<option value="${r.id}">${r.label}</option>`).join('')}</select></label>
+      <label class="grow">CAT baud <select id="sBaud">${[4800, 9600, 19200, 38400, 115200].map((b) => `<option>${b}</option>`).join('')}</select></label>
+      <label class="grow">Stop bits <select id="sStop"><option>1</option><option>2</option></select></label>
+      <label class="grow" id="sSlotWrap">CW buffer memory (FT-710) <select id="sSlot">${[1, 2, 3, 4, 5].map((n) => `<option>${n}</option>`).join('')}</select></label>
+    </div>
+    <div class="row">
+      <label class="grow">CAT port <select id="sPort"></select></label>
+      <button type="button" class="sm" id="sPortFind" style="align-self:flex-end">Find ports</button>
+    </div>
+    <p class="hint" id="sPortNote"></p>
+    <div class="row">
+      <label class="grow">CW sending <select id="sCwKey">
+        <option value="cat">Radio's keyer memory, over CAT</option>
+        <option value="dtr">Key the DTR line on a second port</option>
+        <option value="rts">Key the RTS line on a second port</option>
+      </select></label>
+      <label class="grow" id="sKeyPortWrap">Keying port <select id="sKeyPort"></select></label>
+    </div>
+    <p class="hint" id="sCwKeyNote"></p>
+    <div class="row">
+      <label class="grow">Audio from radio <select id="sF8In"><option value="">Default input</option></select></label>
+      <label class="grow">Audio to radio <select id="sF8Out"><option value="">Default output</option></select></label>
+      <button type="button" class="sm" id="sF8Devs" style="align-self:flex-end">Find devices</button>
+    </div>
+    <p class="hint">Audio from/to the radio is used by FT8/FT4, PSK31, WSPR, the voice keyer and the Waterfall strip.</p>
+    <p class="hint" id="rigNote"></p>
+    <label><span><input type="checkbox" id="sAwake" /> Keep screen awake while connected</span></label>
+    <h3>FT8</h3>
+    <div class="row">
+      <label class="grow">Decode depth <select id="sF8Depth"><option value="1">Fast</option><option value="2">Normal</option><option value="3">Deep</option></select></label>
+      <label style="width:110px">Give up after <input id="sF8Rep" inputmode="numeric" /></label>
+      <label style="width:150px" title="How long a skipped (or given-up) station is left alone when hunting">Skip for (min) <input id="sF8Skip" inputmode="numeric" /></label>
+    </div>
+    <div class="row"><button type="button" class="sm" id="btnGpsTime">Set FT8 clock from GPS</button><span class="hint" id="gpsTimeNote">For the field without internet. Works where the device reports satellite time (most Android phones); Macs don't.</span></div>
+    <p class="hint" id="sF8Note"></p>
+    <h3>Band activity colours <span class="hint">(first matching line wins, like WSJT-X)</span></h3>
+    <div class="colortable" id="sF8Colors"></div>
+    <div class="row"><button type="button" class="sm" id="btnF8ColorReset">Reset colours</button></div>
+    <h3>PSK31 and WSPR</h3>
+    <p class="hint">Both run in the Waterfall strip (button in the toolbar) and use the radio audio devices (Settings → Radio) and the TX level on the Digital screen. PSK31: pick "PSK31", click a trace to read it, type to reply. WSPR: pick "WSPR beacon", choose your power and how often to transmit; DitDahDeck moves to the band's WSPR frequency, sends on even minutes, and "Heard me" shows who reported you on wspr.live. DitDahDeck doesn't decode WSPR itself — use WSJT-X for WSPR reception.</p>
+    <h3>Companion apps (JS8Call, WSJT-X / JTTY)</h3>
+    <div class="row">
+      <label><span><input type="checkbox" id="cpOn" /> Log what they log</span></label>
+      <label style="width:150px">WSJT-X port <input id="cpWsjtx" inputmode="numeric" /></label>
+      <label style="width:150px">JS8Call port <input id="cpJs8" inputmode="numeric" /></label>
+    </div>
+    <p class="hint" id="cpNote">JS8 and the new JTTY keyboard mode (WSJT-X 3.2) run in their own apps. Point them at DitDahDeck and their contacts land in your DitDahDeck log, then go on to PoLo, QRZ, Club Log, World Radio League and LoTW. WSJT-X: Settings → Reporting → UDP Server 127.0.0.1, port above (use a different port from PoLo's 2237), and tick "Accept UDP requests". JS8Call: Settings → Reporting → API, UDP server 127.0.0.1 and the port above. The radio's CAT port can only be used by one app: give WSJT-X/JS8Call the FT-710's second (Standard) COM port, or let them use "Hamlib NET rigctl"/none. Mac app (and Android, for apps on your network).</p>
+    <h3>Voice keyer</h3>
+    <div class="row">
+      <label class="grow">Messages from <select id="sVkSrc"><option value="auto">Automatic</option><option value="dvs">Radio's voice memories (FT-710 DVS)</option><option value="clips">Clips recorded in DitDahDeck</option></select></label>
+      <label class="grow">Labels (1–5, comma separated) <input id="sVkLabels" /></label>
+      <label class="grow">Clip level <input type="range" id="sVkLevel" min="0.05" max="1" step="0.01" /></label>
+    </div>
+    <p class="hint">Clips play through "Audio to radio" (above) with PTT keyed over CAT. On the FT-710, clips need SSB audio from USB (rear); the radio's own DVS memories need no setup.</p>
+    <h3>Online logbooks</h3>
+    <div class="row">
+      <label class="grow">QRZ Logbook API key <input id="upQrzKey" type="password" autocomplete="off" placeholder="from qrz.com → Logbook → Settings" /></label>
+      <label><span><input type="checkbox" id="upQrzAuto" /> Upload each QSO</span></label>
+    </div>
+    <div class="row">
+      <label class="grow">Club Log email <input id="upClEmail" autocomplete="off" /></label>
+      <label class="grow">Club Log app password <input id="upClPass" type="password" autocomplete="off" /></label>
+      <label style="width:120px">Callsign <input id="upClCall" autocapitalize="characters" placeholder="(your call)" /></label>
+    </div>
+    <div class="row">
+      <label class="grow">Club Log API key <input id="upClApi" type="password" autocomplete="off" placeholder="application key from Club Log" /></label>
+      <label><span><input type="checkbox" id="upClAuto" /> Upload each QSO</span></label>
+    </div>
+    <p class="hint" id="upNote">Keys stay on this device. Club Log's real-time upload needs an application API key, which Club Log issues on request (helpdesk), plus an app password. Uploads need the Mac or Android app.</p>
+    <h3>World Radio League</h3>
+    <div class="row">
+      <label class="grow">WRL API key <input id="upWrlKey" type="password" autocomplete="off" placeholder="worldradioleague.com → Integrations → Developer API" /></label>
+      <label class="grow">Logbook <select id="upWrlBook"><option value="">Default logbook</option></select></label>
+      <button type="button" class="sm" id="btnWrlBooks" style="align-self:flex-end">Load logbooks</button>
+    </div>
+    <div class="row">
+      <label><span><input type="checkbox" id="upWrlAuto" /> Upload each QSO</span></label>
+      <button type="button" class="sm" id="btnWrlTest">Test key</button><span class="hint" id="wrlNote"></span>
+    </div>
+    <h3>eQSL.cc</h3>
+    <div class="row">
+      <label class="grow">eQSL username (callsign) <input id="upEqUser" autocomplete="off" autocapitalize="characters" /></label>
+      <label class="grow">eQSL password <input id="upEqPass" type="password" autocomplete="off" /></label>
+      <label class="grow" title="Only if your eQSL account has more than one QTH">QTH nickname <input id="upEqNick" autocomplete="off" placeholder="optional" /></label>
+    </div>
+    <div class="row">
+      <label><span><input type="checkbox" id="upEqAuto" /> Upload each QSO</span></label>
+      <button type="button" class="sm" id="btnEqConf">Download eQSLs received</button>
+      <span class="hint" id="eqNote"></span>
+    </div>
+    <p class="hint">eQSL's upload interface doesn't accept some special characters in passwords; if uploads are refused, try a simpler password on eQSL. Uploaded QSOs show <i class="upb">E</i>, confirmed ones <i class="upb conf">E</i>.</p>
+    <h3>LoTW (Logbook of The World)</h3>
+    <div class="row">
+      <label class="grow">TQSL station location <input id="upLotwLoc" placeholder="as named in TQSL, e.g. Home" list="lotwLocs" /></label>
+      <datalist id="lotwLocs"></datalist>
+      <label style="width:150px" title="The callsign certificate to sign with (blank = the one the station location uses)">Certificate <input id="upLotwCall" autocapitalize="characters" placeholder="your call" /></label>
+      <button type="button" class="sm" id="btnLotwFind" style="align-self:flex-end">Read from TQSL</button>
+    </div>
+    <div class="row">
+      <label class="grow" title="Only if you protected your callsign certificate with a password in TQSL">Certificate password <input id="upLotwKeyPw" type="password" autocomplete="off" placeholder="only if you set one in TQSL" /></label>
+      <label class="grow">TQSL program (optional) <input id="upLotwPath" placeholder="found automatically" /></label>
+      <label><span><input type="checkbox" id="upLotwAuto" /> Sign &amp; upload new QSOs every 30 min</span></label>
+    </div>
+    <div class="row">
+      <label class="grow">LoTW website username <input id="upLotwUser" autocomplete="off" autocapitalize="characters" /></label>
+      <label class="grow">LoTW website password <input id="upLotwPass" type="password" autocomplete="off" placeholder="for downloading confirmations" /></label>
+    </div>
+    <div class="row">
+      <button type="button" class="sm" id="btnLotwUp">Sign &amp; upload unsent</button>
+      <button type="button" class="sm" id="btnLotwExport">Export unsent for LoTW (.adi)</button>
+      <button type="button" class="sm" id="btnLotwConf">Download confirmations</button>
+      <span class="hint" id="lotwNote"></span>
+    </div>
+    <p class="hint">LoTW only takes logs signed with your callsign certificate, which lives in ARRL's TQSL program. On the Mac app, DitDahDeck hands the log to TQSL (installed, with a station location set up) to sign and upload. On Android, export the file and sign it with TQSL on a computer. Confirmations show as <i class="upb">L</i> in the logbook and count toward awards.</p>
+    <h3>Alerts</h3>
+    <div class="row">
+      <label class="grow">Watch calls <input id="alCalls" placeholder="VK9XX, 3Y*, W1AW" autocapitalize="characters" /></label>
+      <label class="grow">Watch references <input id="alRefs" placeholder="US-1061, W7A/*, KFF-*" autocapitalize="characters" /></label>
+      <label class="grow">Any spot from <input id="alProgs" placeholder="SOTA, WWBOTA" /></label>
+    </div>
+    <div class="row">
+      <label><span><input type="checkbox" id="alNewPark" /> Parks I haven't hunted</span></label>
+      <label><span><input type="checkbox" id="alNewDxcc" /> New DXCC entities</span></label>
+      <label><span><input type="checkbox" id="alSound" /> Sound</span></label>
+      <label><span><input type="checkbox" id="alNotify" /> Notification when DitDahDeck is in the background</span></label>
+    </div>
+    <div class="row sndrow">
+      ${([['watch', 'Watch list'], ['newOne', 'New park / new DXCC'], ['event', 'Event stations']] as const).map(([k, l]) => `
+      <label class="grow">${l} sound <span class="profrow"><select id="alSnd_${k}">${SOUNDS.map((o) => `<option value="${o.id}">${o.label}</option>`).join('')}</select><button type="button" class="sm" data-sndtest="${k}" title="Play it">▶</button></span></label>`).join('')}
+      <label style="width:150px">Volume <input type="range" id="alVol" min="0.05" max="1" step="0.05" /></label>
+    </div>
+    <div class="row">
+      <button type="button" class="sm" id="btnHunted">Import POTA hunted parks…</button>
+      <input type="file" id="fHunted" accept=".csv,.txt,.adi,.adif,text/csv,text/plain" hidden />
+      <button type="button" class="sm" id="btnHuntedClear" title="Forget the imported hunted-parks list (parks in your log still count)">Clear hunted parks</button>
+      <span class="hint" id="huntedNote"></span>
+    </div>
+    <div class="row">
+      <button type="button" class="sm" id="btnActivated">Import POTA activated parks…</button>
+      <input type="file" id="fActivated" accept=".csv,.txt,text/csv,text/plain" hidden />
+      <button type="button" class="sm" id="btnActivatedClear">Clear activated parks</button>
+      <span class="hint" id="activatedNote"></span>
+    </div>
+    <p class="hint">On pota.app, open My Stats and download your hunter park list (CSV) and your activator park list (CSV), then import them here. Both count in Awards. Parks in your log and imported ADIF count too. Spots for parks you haven't hunted get a NEW PARK tag.</p>
+    <h3>PSK Reporter</h3>
+    <div class="row">
+      <label><span><input type="checkbox" id="pskUp" /> Report the stations I decode on FT8/FT4</span></label>
+      <label class="grow">Antenna (optional) <input id="pskAnt" placeholder="EFHW on POTA33H mast" /></label>
+    </div>
+    <p class="hint" id="pskNote"></p>
+    <h3>Offline (field) use</h3>
+    <div class="row">
+      <button type="button" class="sm" id="btnSaveRefs">Save parks &amp; summits near my grid</button>
+      <span class="hint" id="offRefsNote"></span>
+    </div>
+    <p class="hint">Saves every reference within ~50 km so "What can I activate here?" works without signal. Map tiles you've viewed are kept for 30 days. Self-spots made without signal are queued and sent when you're back online.</p>
+    <h3>Events</h3>
+    <p class="hint">Special-event operations: a list of callsigns and dates. Spots from event stations get a tag, you can show only event stations (Hide ▾ menu), and DitDahDeck tracks how many you've worked.</p>
+    <div id="evList" class="evlist"></div>
+    <div class="row">
+      <select id="evTemplate" class="sm">${EVENT_TEMPLATES.map((t, i) => `<option value="${i}">${t.emoji} ${esc(t.name)}</option>`).join('')}</select>
+      <button type="button" class="sm" id="btnEvAdd">+ Add event</button>
+    </div>
+    <h3>Waterfall strip</h3>
+    <div class="row">
+      <label class="grow">Audio from radio <select id="wfIn"><option value="">Same as FT8</option></select></label>
+      <label style="width:140px">Height <select id="wfH">${[100, 140, 180, 240].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
+    </div>
+    <p class="hint">The Waterfall button shows the radio's receive audio across the bottom of the screen. Click a signal to tune to it. It works with any radio whose audio reaches this device (FT-710 and QMX over USB; G90 through an audio interface). The FT-710 doesn't send its own scope over CAT, so DitDahDeck draws it from the audio.</p>
+    <h3>Display</h3>
+    <div class="row">
+      <label class="grow">Text size <select id="dBase">${[12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
+      <label class="grow">Spot list <select id="dTable">${[12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
+      <label class="grow">Log bar <select id="dLog">${[11, 12, 13, 14, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
+      <label class="grow">Frequency <select id="dFreq">${[26, 30, 34, 40, 48].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
+      <label class="grow">Theme <select id="dTheme">${THEMES.map((t) => `<option value="${t.id}">${t.label}</option>`).join('')}</select></label>
+      <label style="width:130px">Accent <span class="profrow"><input type="color" id="dAccent" style="min-width:44px;padding:2px" /><button type="button" class="sm" id="dAccentReset" title="Use the theme's accent">↺</button></span></label>
+      <label class="grow">Power meter <select id="dPoUnit"><option value="w">Watts</option><option value="pct">Percent</option></select></label>
+      <label style="width:150px" title="Watts at the right-hand end of the PO meter. 0 = the radio's maximum power. Set it so the meter agrees with a wattmeter.">PO full scale W <input id="dPoFull" inputmode="numeric" placeholder="auto" /></label>
+      <label class="grow">Font <select id="dFont"><option value="system">System</option><option value="rounded">Rounded</option><option value="mono">Monospace</option></select></label>
+    </div>
+    <div class="row"><button type="button" class="sm" id="btnEditLayout">Edit layout…</button><span class="hint">Move sections, rig-bar controls and toolbar buttons; hide what you don't use; put the side pane left or right.</span></div>
+    <p class="hint">Changes preview live; Cancel puts them back.</p>
+    <h3>Map</h3>
+    <div class="row">
+      <label><span><input type="checkbox" id="moSpots" /> Spots</span></label>
+      <label class="grow">Spots shown <select id="moModes"><option value="filters">Same as the spot list</option><option value="cw">CW only</option><option value="ssb">Phone only</option><option value="data">Data only</option><option value="cw+ssb">CW and phone</option></select></label>
+      <label><span><input type="checkbox" id="moLabels" /> Callsign labels</span></label>
+    </div>
+    <div class="row">
+      <label class="grow">Grid squares <select id="moGrids"><option value="off">Off</option><option value="worked">Worked grids</option><option value="unworked">Not-worked grids</option><option value="both">Worked and not-worked</option></select></label>
+      <label class="grow">My QSOs <select id="moQsos"><option value="off">Off</option><option value="today">Today</option><option value="activation">This activation</option><option value="all">All</option></select></label>
+      <label style="width:140px">Range ring <select id="moRange"><option value="0">Off</option>${[100, 250, 500, 1000, 2000].map((n) => `<option value="${n}">${n} mi</option>`).join('')}</select></label>
+    </div>
+    <p class="hint">Not-worked grids are drawn for the part of the world on screen (zoom in to see them). In Digital mode the map shows only spots for the digital mode you're on.</p>
+    <label>Map tiles URL <input id="sTiles" placeholder="${DEFAULT_TILES}" /></label>
+    <label>CW macros, one per line as <code>Label | text</code> — {MYCALL} {CALL} {STATE} {PARK}
+      <textarea id="sMacros" rows="5"></textarea>
+    </label>
+    <details><summary class="hint">CAT traffic</summary><div class="console" id="console"></div></details>
+    <p class="hint about">DitDahDeck ${__APP_VERSION__} · © 2026 Ivan Moore</p>
+    <div class="row" style="justify-content:flex-end;margin-top:10px">
+      <button value="cancel">Cancel</button>
+      <button value="ok" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+`;
+
+if (!serialSupported()) {
+  ($('#btnConnect') as HTMLButtonElement).disabled = true;
+  $('#btnConnect').title = 'This browser cannot reach USB serial. Use Chrome/Edge or the DitDahDeck app.';
+}
+
+// ======================================================================
+// CAT traffic log
+// ======================================================================
+const consoleEl = $('#console');
+function log(dir: string, text: string) {
+  const line = document.createElement('div');
+  line.className = dir;
+  line.textContent = `${new Date().toISOString().slice(11, 19)} ${dir === 'tx' ? '→' : dir === 'rx' ? '←' : '•'} ${text}`;
+  consoleEl.append(line);
+  while (consoleEl.childElementCount > 300) consoleEl.firstElementChild!.remove();
+  if (dir === 'err') flash(text, true);
+}
+let flashTimer: ReturnType<typeof setTimeout> | null = null;
+function flash(msg: string, bad = false) {
+  const el = $('#logHint');
+  el.textContent = msg;
+  el.classList.toggle('bad', bad);
+  if (flashTimer) clearTimeout(flashTimer);
+  flashTimer = setTimeout(renderLogHint, 5000);
+}
+
+// ======================================================================
+// Frequency display & tuning
+// ======================================================================
+const freqEl = $('#freq');
+function renderFreq(hz: number) {
+  const s = String(Math.max(0, hz)).padStart(8, '0');
+  const n = s.length;
+  let html = '';
+  let leading = true;
+  [...s].forEach((d, i) => {
+    const place = 10 ** (n - 1 - i);
+    if (d !== '0' || place <= 1_000_000) leading = false;
+    html += `<span class="d${place === step ? ' sel' : ''}${leading ? ' lead' : ''}${place < 100 ? ' small' : ''}" data-place="${place}">${d}</span>`;
+    if (place === 1_000_000 || place === 1000) html += `<span class="sep${leading ? ' lead' : ''}">.</span>`;
+  });
+  freqEl.innerHTML = html;
+}
+async function tuneBy(delta: number) {
+  if (!radio || !st.connected) return;
+  const target = Math.round((st.freqHz + delta) / Math.abs(delta)) * Math.abs(delta) || st.freqHz + delta;
+  await radio.setFrequency(target).catch((e) => log('err', e.message));
+}
+function setStep(s: number) { step = s; renderFreq(st.freqHz); }
+freqEl.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const d = (e.target as HTMLElement).closest<HTMLElement>('.d');
+  void tuneBy((e.deltaY < 0 ? 1 : -1) * (d ? Number(d.dataset.place) : step));
+}, { passive: false });
+let drag: { y: number; place: number; acc: number; moved: boolean } | null = null;
+freqEl.addEventListener('pointerdown', (e) => {
+  const d = (e.target as HTMLElement).closest<HTMLElement>('.d');
+  if (!d) return;
+  freqEl.setPointerCapture(e.pointerId);
+  drag = { y: e.clientY, place: Number(d.dataset.place), acc: 0, moved: false };
+});
+freqEl.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  drag.acc += drag.y - e.clientY;
+  drag.y = e.clientY;
+  while (Math.abs(drag.acc) >= 12) {
+    drag.moved = true;
+    const dir = Math.sign(drag.acc);
+    drag.acc -= dir * 12;
+    void tuneBy(dir * drag.place);
+  }
+});
+freqEl.addEventListener('pointerup', (e) => {
+  if (!drag) return;
+  if (!drag.moved) {
+    const d = (e.target as HTMLElement).closest<HTMLElement>('.d');
+    if (d) {
+      const r = d.getBoundingClientRect();
+      if (drag.place === step) void tuneBy((e.clientY < r.top + r.height / 2 ? 1 : -1) * step);
+      else setStep(drag.place);
+    }
+  }
+  drag = null;
+});
+document.querySelectorAll<HTMLButtonElement>('[data-tune]').forEach((b) =>
+  b.addEventListener('click', () => void tuneBy(Number(b.dataset.tune) * step)));
+document.addEventListener('keydown', (e) => {
+  if ((e.target as HTMLElement).closest('input, textarea, select, dialog')) return;
+  const places = [10_000_000, 1_000_000, 100_000, 10_000, 1000, 100, 10, 1];
+  if (e.key === 'ArrowUp') { e.preventDefault(); void tuneBy(step); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); void tuneBy(-step); }
+  else if (e.key === 'ArrowLeft') setStep(places[Math.max(0, places.indexOf(step) - 1)] ?? 1000);
+  else if (e.key === 'ArrowRight') setStep(places[Math.min(places.length - 1, places.indexOf(step) + 1)] ?? 1000);
+  else if (e.key === '/' || e.key === 'c') { e.preventDefault(); qCall.focus(); }
+});
+
+// ======================================================================
+// Rig bar controls
+// ======================================================================
+$('#rigBand').addEventListener('change', async (e) => {
+  const band = BANDS.find((b) => b.name === (e.target as HTMLSelectElement).value);
+  if (!band) return;
+  const mem = settings.bandMemory[band.name];
+  if (!radio || !st.connected) {
+    // No radio connected: the band menu still sets the band you're on (for the "Rig's band" spot filter,
+    // the log bar frequency and the band map), as if you'd tuned a radio without CAT.
+    render({ ...st, freqHz: mem?.hz ?? band.start, mode: (mem?.mode ?? band.startMode) as Mode });
+    return;
+  }
+  const cur = bandOf(st.freqHz);
+  if (cur) { settings.bandMemory[cur.name] = { hz: st.freqHz, mode: st.mode }; save(settings); }
+  try {
+    await radio.setFrequency(mem?.hz ?? band.start);
+    const mode = (mem?.mode ?? band.startMode) as Mode;
+    if (radio.caps.modes.includes(mode)) await radio.setMode(mode);
+  } catch (err) { log('err', (err as Error).message); }
+});
+$('#rigMode').addEventListener('change', (e) => radio?.setMode((e.target as HTMLSelectElement).value as Mode).catch((er) => log('err', er.message)));
+
+let lastPttOnAt = 0;
+async function setPtt(on: boolean) {
+  if (!radio || !st.connected) return;
+  if (on) lastPttOnAt = Date.now();
+  if (txTimer) { clearTimeout(txTimer); txTimer = null; }
+  if (on) txTimer = setTimeout(() => { log('err', 'TX timeout: PTT released'); void setPtt(false); }, TX_TIMEOUT_MS);
+  await radio.setPtt(on).catch((e) => log('err', e.message));
+}
+$('#btnPtt').addEventListener('click', () => void setPtt(!st.tx));
+$('#power').addEventListener('change', (e) => radio?.setPower(Number((e.target as HTMLInputElement).value)));
+$('#power').addEventListener('input', (e) => { $('#powerVal').textContent = `${(e.target as HTMLInputElement).value} W`; });
+$('#btnTune').addEventListener('click', () => radio?.tune().catch((e) => log('err', e.message)));
+
+// ======================================================================
+// CW strip
+// ======================================================================
+const cwLog = $('#cwlog');
+let cwSeq = 0;
+/** Once CW has finished (and nothing new was sent), make sure the radio has gone back to receive. */
+function releaseAfterCw(seq: number) {
+  setTimeout(() => { if (seq === cwSeq) void (radio as { endLineKeying?: () => Promise<void> } | null)?.endLineKeying?.(); }, 1200);
+}
+async function sendCw(raw: string) {
+  if (!(radio?.sendCw || lineKeying()) || !radio || !st.connected || !raw.trim()) return;
+  const text = expandMacro(raw, settings, { CALL: qCall.value.trim().toUpperCase() });
+  if (cwLog.querySelector('.hint')) cwLog.innerHTML = '';
+  const line = document.createElement('span');
+  line.className = 'sent';
+  line.textContent = `${text.toUpperCase()} `;
+  cwLog.append(line);
+  cwLog.scrollLeft = cwLog.scrollWidth;
+  if (!st.mode.startsWith('CW')) log('err', 'Radio is not in CW mode; the keyer will not transmit.');
+  const seq = ++cwSeq;
+  try {
+    if (lineKeying()) {
+      const k = await getKeyer();
+      await (radio as { prepareLineKeying?: () => Promise<void> }).prepareLineKeying?.();
+      await k.send(text, st.keySpeedWpm ?? 20);
+    } else if (radio.sendCw) await radio.sendCw(text);
+  } catch (e) { log('err', (e as Error).message); flash((e as Error).message, true); }
+  finally { releaseAfterCw(seq); }
+}
+inp('#cwText').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { void sendCw((e.target as HTMLInputElement).value); (e.target as HTMLInputElement).value = ''; }
+});
+$('#btnCwStop').addEventListener('click', () => {
+  radio?.stopCw?.();
+  keyer?.stop();
+  cwSeq++;
+  void (radio as { endLineKeying?: () => Promise<void> } | null)?.endLineKeying?.();
+});
+document.querySelectorAll<HTMLButtonElement>('[data-wpm]').forEach((b) =>
+  b.addEventListener('click', () => radio?.setKeySpeed?.((st.keySpeedWpm ?? 20) + Number(b.dataset.wpm))));
+function renderMacros() {
+  $('#macros').innerHTML = settings.macros.map((m, i) => `<button class="sm" data-macro="${i}" title="${esc(m.text)}">${esc(m.label)}</button>`).join('');
+  document.querySelectorAll<HTMLButtonElement>('[data-macro]').forEach((b) =>
+    b.addEventListener('click', () => void sendCw(settings.macros[Number(b.dataset.macro)].text)));
+}
+// ---- CW "Enter sends message" (ESM), F-keys and repeating CQ ----
+inp('#cwEsm').checked = settings.esm;
+inp('#cwEsm').addEventListener('change', () => { settings.esm = inp('#cwEsm').checked; save(settings); });
+inp('#cwRepSec').value = String(settings.cwRepeatSec);
+inp('#cwRepSec').addEventListener('change', () => { settings.cwRepeatSec = Math.max(5, Number(inp('#cwRepSec').value) || 20); inp('#cwRepSec').value = String(settings.cwRepeatSec); save(settings); });
+const cwReady = () => !!(radio?.sendCw || (radio && lineKeying())) && st.connected && st.mode.startsWith('CW');
+const macroFor = (label: string, idx: number) => settings.macros.find((m) => m.label.toUpperCase() === label) ?? settings.macros[idx];
+let esmSentTo = '';
+/** Enter in the log bar with ESM on: CQ when the call is empty, exchange once a call is typed, then TU + log. */
+function esmEnter(): boolean {
+  if (!settings.esm || !cwReady()) return false;
+  const call = qCall.value.trim().toUpperCase();
+  stopRepeat();
+  if (!call) { const m = macroFor('CQ', 0); if (m) void sendCw(m.text); return true; }
+  if (esmSentTo !== call) {
+    const m = macroFor('EXCH', 1);
+    if (m) void sendCw(m.text.includes('{CALL}') ? m.text : `{CALL} ${m.text}`);
+    esmSentTo = call;
+    return true;
+  }
+  const m = macroFor('TU', 2);
+  if (m) void sendCw(m.text);
+  esmSentTo = '';
+  void logQso();
+  return true;
+}
+document.addEventListener('keydown', (e) => {
+  const n = /^F([1-8])$/.exec(e.key);
+  if (!n) return;
+  if (cwReady() && settings.macros[Number(n[1]) - 1]) { e.preventDefault(); stopRepeat(); void sendCw(settings.macros[Number(n[1]) - 1].text); }
+  else if (vkReady() && Number(n[1]) <= 5) { e.preventDefault(); stopRepeat(); void vkPlay(Number(n[1])); }
+});
+
+// Repeating CQ (CW macro 1 or voice message 1) until the operator types a call or presses Stop.
+let repTimer: ReturnType<typeof setTimeout> | null = null;
+function stopRepeat() {
+  if (repTimer) clearTimeout(repTimer);
+  repTimer = null;
+  inp('#cwRep').checked = false; inp('#vkRep').checked = false;
+}
+function startRepeat(kind: 'cw' | 'voice') {
+  if (repTimer) clearTimeout(repTimer);
+  const once = async () => {
+    let durMs = 0;
+    if (kind === 'cw') {
+      const m = settings.macros[0];
+      if (!m || !cwReady()) { stopRepeat(); return; }
+      const text = expandMacro(m.text, settings, { CALL: '' });
+      durMs = cwDurationMs(text, st.keySpeedWpm ?? 20);
+      void sendCw(m.text);
+    } else {
+      if (!vkReady()) { stopRepeat(); return; }
+      durMs = ((await vkPlay(1)) ?? 0) * 1000;
+    }
+    const every = (kind === 'cw' ? settings.cwRepeatSec : settings.vk.repeatSec) * 1000;
+    repTimer = setTimeout(() => void once(), Math.max(every, durMs + 2500));
+  };
+  void once();
+}
+inp('#cwRep').addEventListener('change', () => (inp('#cwRep').checked ? startRepeat('cw') : stopRepeat()));
+queueMicrotask(() => qCall.addEventListener('input', () => { if (repTimer && qCall.value.trim()) stopRepeat(); }));
+$('#btnCwStop').addEventListener('click', () => stopRepeat());
+
+// ---- Voice keyer: the radio's own voice memories (FT-710 DVS) or clips recorded here ----
+const vkSource = (): 'dvs' | 'clips' => (settings.vk.source === 'auto' ? (radio?.playVoice ? 'dvs' : 'clips') : settings.vk.source === 'dvs' && radio?.playVoice ? 'dvs' : 'clips');
+const vkReady = () => st.connected && !!radio && ['LSB', 'USB', 'AM', 'FM'].includes(st.mode);
+const clipLoaded = new Set<number>();
+async function refreshClips() {
+  clipLoaded.clear();
+  for (let i = 1; i <= 5; i++) if (await loadClip(i).catch(() => undefined)) clipLoaded.add(i);
+  renderVk();
+}
+let vkArmRec = false;
+let vkRecSlot = 0;
+function renderVk() {
+  const src = vkSource();
+  $('#vkBtns').innerHTML = settings.vk.labels.slice(0, 5).map((l, i) => {
+    const n = i + 1;
+    const empty = src === 'clips' && !clipLoaded.has(n);
+    return `<button class="sm ${vkRecSlot === n ? 'on' : ''} ${empty ? 'empty' : ''}" data-vk="${n}" title="F${n}${empty ? ' — nothing recorded yet' : ''}">${n} ${esc(l || `Msg ${n}`)}</button>`;
+  }).join('');
+  ($('#vkRec') as HTMLElement).hidden = src !== 'clips';
+  $('#vkRec').textContent = vkRecSlot ? '■ Stop recording' : vkArmRec ? 'Pick a slot…' : '● Rec';
+  $('#vkRec').classList.toggle('on', vkArmRec || !!vkRecSlot);
+  $('#vkRepName').textContent = settings.vk.labels[0] || 'msg 1';
+  $('#vkNote').textContent = src === 'dvs'
+    ? 'Plays the radio\'s voice memories (record them on the radio: DVS → REC).'
+    : vkRecSlot ? `Recording ${vkRecSlot}… speak now, then press Stop.` : vkArmRec ? 'Now press the slot to record into.' : '';
+}
+async function vkPlay(n: number): Promise<number | null> {
+  if (!radio || !st.connected) { flash('Connect the radio first', true); return null; }
+  if (vkSource() === 'dvs') { await radio.playVoice!(n).catch((e) => log('err', e.message)); return null; }
+  const blob = await loadClip(n);
+  if (!blob) { flash(`Nothing recorded in voice slot ${n} — press ● Rec, then ${n}`, true); return null; }
+  await setPtt(true);
+  await new Promise((r) => setTimeout(r, 150));
+  try {
+    return await playClip(blob, settings.ft8.output, settings.vk.level, () => setTimeout(() => void setPtt(false), 150));
+  } catch (e) { void setPtt(false); flash(`Couldn't play the clip: ${(e as Error).message}`, true); return null; }
+}
+$('#vkBtns').addEventListener('click', async (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-vk]');
+  if (!b) return;
+  const n = Number(b.dataset.vk);
+  if (vkArmRec) {
+    vkArmRec = false;
+    try { await startRecording(); vkRecSlot = n; } catch (err) { flash(`Microphone: ${(err as Error).message}`, true); }
+    renderVk();
+    return;
+  }
+  stopRepeat();
+  void vkPlay(n);
+});
+$('#vkRec').addEventListener('click', async () => {
+  if (vkRecSlot) {
+    const blob = await stopRecording();
+    if (blob && blob.size) { await saveClip(vkRecSlot, blob); clipLoaded.add(vkRecSlot); flash(`Saved voice message ${vkRecSlot}`); }
+    vkRecSlot = 0;
+  } else vkArmRec = !vkArmRec;
+  renderVk();
+});
+$('#vkStop').addEventListener('click', () => {
+  stopRepeat();
+  stopClip();
+  if (vkSource() === 'dvs') void radio?.stopVoice?.();
+  if (st.tx) void setPtt(false);
+});
+inp('#vkRepSec').value = String(settings.vk.repeatSec);
+inp('#vkRepSec').addEventListener('change', () => { settings.vk.repeatSec = Math.max(5, Number(inp('#vkRepSec').value) || 15); inp('#vkRepSec').value = String(settings.vk.repeatSec); save(settings); });
+inp('#vkRep').addEventListener('change', () => (inp('#vkRep').checked ? startRepeat('voice') : stopRepeat()));
+let vkManual: boolean | null = null;
+$('#btnVkToggle').addEventListener('click', () => { vkManual = ($('#vkStrip') as HTMLElement).hidden; updateVkStrip(); });
+function updateVkStrip() {
+  const show = vkManual ?? vkReady();
+  const was = ($('#vkStrip') as HTMLElement).hidden;
+  ($('#vkStrip') as HTMLElement).hidden = !show;
+  $('#btnVkToggle').classList.toggle('on', show);
+  if (show && was) renderVk();
+}
+void refreshClips();
+void isRecording;
+
+let cwManual: boolean | null = null; // null = follow the rig's mode
+$('#btnCwToggle').addEventListener('click', () => { cwManual = !isCwStripShown(); updateCwStrip(); });
+const isCwStripShown = () => !($('#cwStrip') as HTMLElement).hidden;
+function updateCwStrip() {
+  const show = cwManual ?? (st.connected && st.mode.startsWith('CW'));
+  ($('#cwStrip') as HTMLElement).hidden = !show;
+  $('#btnCwToggle').classList.toggle('on', show);
+  updateVkStrip();
+  queueMicrotask(() => void updateCwRx(show)); // after start-up (the waterfall is set up further down)
+}
+
+// ---- CW decoder (shown with the CW keyboard; sits under the waterfall when that's open) ----
+let cwDec: CwDecoder | null = null;
+let cwRxAudio: { ctx: AudioContext; stream: MediaStream; proc: ScriptProcessorNode } | null = null;
+let cwRxTap: ((d: Float32Array, rate: number) => void) | null = null;
+let cwRxStarting = false;
+const cwPitch = () => st.cwPitchHz ?? 600;
+inp('#cwRxAfc').checked = settings.cwDecode.afc;
+inp('#cwRxAfc').addEventListener('change', () => {
+  settings.cwDecode.afc = inp('#cwRxAfc').checked; save(settings);
+  if (cwDec) { cwDec.afcHz = settings.cwDecode.afc ? 250 : 0; if (!settings.cwDecode.afc) cwDec.setTone(cwPitch()); }
+});
+$('#cwRxClear').addEventListener('click', () => { $('#cwRxText').textContent = ''; });
+$('#cwRxPause').addEventListener('click', () => {
+  settings.cwDecode.on = !settings.cwDecode.on; save(settings);
+  updateCwRx(isCwStripShown());
+});
+function cwRxAppend(t: string) {
+  const el = $('#cwRxText');
+  if (t === ' ' && (el.textContent ?? '').endsWith(' ')) return;
+  el.textContent = ((el.textContent ?? '') + t).slice(-2000);
+  el.scrollTop = el.scrollHeight;
+}
+function feedCwDecoder(d: Float32Array, rate: number) {
+  if (!cwDec || (cwDec as unknown as { rate: number }).rate !== rate) {
+    cwDec = new CwDecoder({ sampleRate: rate, toneHz: cwPitch(), afcHz: settings.cwDecode.afc ? 250 : 0, wpm: st.keySpeedWpm ?? 20 });
+    cwDec.onText = cwRxAppend;
+  }
+  // Don't decode our own sending (break-in sidetone / receiver recovering).
+  if (st.tx) { cwDec.reset(); return; }
+  cwDec.process(d);
+}
+async function stopCwRxAudio() {
+  if (cwRxTap) { wf.taps.delete(cwRxTap); cwRxTap = null; }
+  if (cwRxAudio) { cwRxAudio.proc.disconnect(); cwRxAudio.stream.getTracks().forEach((t) => t.stop()); await cwRxAudio.ctx.close().catch(() => undefined); cwRxAudio = null; }
+}
+async function updateCwRx(cwShown: boolean) {
+  const show = cwShown && !settings.ft8Mode;
+  ($('#cwRx') as HTMLElement).hidden = !show;
+  const run = show && settings.cwDecode.on;
+  $('#cwRxPause').textContent = settings.cwDecode.on ? 'Pause' : 'Resume';
+  if (!run) { await stopCwRxAudio(); $('#cwRxNote').textContent = show ? 'Paused' : ''; return; }
+  // Share the waterfall's audio when it's running; otherwise listen to the radio audio directly.
+  if (wf.running) {
+    if (cwRxAudio) await stopCwRxAudio();
+    if (!cwRxTap) { cwRxTap = feedCwDecoder; wf.taps.add(cwRxTap); }
+    $('#cwRxNote').textContent = '';
+    return;
+  }
+  if (cwRxTap) { wf.taps.delete(cwRxTap); cwRxTap = null; }
+  if (cwRxAudio || cwRxStarting) return;
+  cwRxStarting = true;
+  try {
+    const dev = settings.waterfall.source || settings.ft8.input;
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: dev ? { exact: dev } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+    const ctx = new AudioContext();
+    const src = ctx.createMediaStreamSource(stream);
+    const proc = ctx.createScriptProcessor(2048, 1, 1);
+    proc.onaudioprocess = (e) => feedCwDecoder(e.inputBuffer.getChannelData(0), ctx.sampleRate);
+    const mute = ctx.createGain(); mute.gain.value = 0;
+    src.connect(proc).connect(mute).connect(ctx.destination);
+    if (ctx.state === 'suspended') await ctx.resume();
+    cwRxAudio = { ctx, stream, proc };
+    $('#cwRxNote').textContent = '';
+  } catch (e) {
+    $('#cwRxNote').textContent = `No radio audio: ${(e as Error).message}. Pick the radio's audio in Settings → Radio.`;
+  } finally { cwRxStarting = false; }
+}
+setInterval(() => {
+  if (($('#cwRx') as HTMLElement).hidden) return;
+  // The waterfall was opened or closed: move the decoder to the right audio source.
+  if (settings.cwDecode.on && ((wf.running && !cwRxTap) || (!wf.running && !cwRxAudio && !cwRxStarting))) void updateCwRx(isCwStripShown());
+  if (!cwDec) return;
+  $('#cwRxWpm').textContent = `${cwDec.wpm} wpm`;
+  $('#cwRxHz').textContent = `${Math.round(cwDec.tone)} Hz`;
+  if (!settings.cwDecode.afc && Math.abs(cwDec.centerHz - cwPitch()) > 1) cwDec.setTone(cwPitch());
+  ($('#cwRxQ') as HTMLElement).style.width = `${Math.max(0, Math.min(100, (cwDec.snrDb - 6) * 4))}%`;
+}, 500);
+
+// ======================================================================
+// Map + band activity
+// ======================================================================
+/**
+ * Tiles you look at are kept in the device's cache (30 days) and used when there's no signal.
+ * This is ordinary caching of tiles you view; DitDahDeck never bulk-downloads map areas (OSM's tile policy).
+ */
+const TILE_CACHE = 'rigdeck-tiles-v1';
+const CachedTiles = L.TileLayer.extend({
+  createTile(this: L.TileLayer, coords: L.Coords, done: L.DoneCallback) {
+    const img = document.createElement('img');
+    img.alt = '';
+    const url = this.getTileUrl(coords);
+    const fallback = () => { img.onerror = () => done(new Error('tile'), img); img.onload = () => done(undefined, img); img.src = url; };
+    if (!('caches' in window)) { fallback(); return img; }
+    void (async () => {
+      try {
+        const cache = await caches.open(TILE_CACHE);
+        let res = await cache.match(url);
+        const fresh = res && Date.now() - Number(res.headers.get('x-rd-at') ?? 0) < 30 * 86_400_000;
+        if (!res || (!fresh && navigator.onLine)) {
+          const net = await fetch(url, { mode: 'cors' }).catch(() => null);
+          if (net?.ok) {
+            const blob = await net.blob();
+            await cache.put(url, new Response(blob, { headers: { 'content-type': blob.type, 'x-rd-at': String(Date.now()) } }));
+            res = await cache.match(url);
+          }
+        }
+        if (!res) { fallback(); return; }
+        const obj = URL.createObjectURL(await res.blob());
+        img.onload = () => { URL.revokeObjectURL(obj); done(undefined, img); };
+        img.onerror = () => { URL.revokeObjectURL(obj); done(new Error('tile'), img); };
+        img.src = obj;
+      } catch { fallback(); }
+    })();
+    return img;
+  },
+}) as unknown as new (url: string, o: L.TileLayerOptions) => L.TileLayer;
+let map: L.Map | null = null;
+let markers: L.LayerGroup | null = null;
+let homeMarker: L.CircleMarker | null = null;
+let tileLayer: L.TileLayer | null = null;
+function ensureMap() {
+  if (map || !showMap()) return;
+  map = L.map('map', { worldCopyJump: true, zoomControl: true, attributionControl: true }).setView([30, -40], 2);
+  const url = (settings as Settings & { tileUrl?: string }).tileUrl || DEFAULT_TILES;
+  tileLayer = new CachedTiles(url, {
+    maxZoom: 12, subdomains: 'abc', className: url === DEFAULT_TILES ? 'tiles-dark' : '',
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  }).addTo(map);
+  markers = L.layerGroup().addTo(map);
+  map.on('moveend', () => renderUnworked());
+}
+/** On the Digital screen a map click doesn't retune (that would break FT8): it offers to work the station next. */
+async function spotOnMapClicked(sp: Spot) {
+  if (!settings.ft8Mode) { void tuneToSpot(sp); return; }
+  if (!confirm(`Hunt ${sp.call} on ${settings.ft8.mode}? DitDahDeck will call ${sp.call} as soon as it's heard calling CQ.`)) return;
+  const band = bandOf(sp.freqHz)?.name;
+  const dials = settings.ft8.mode === 'FT4' ? FT4_FREQS : FT8_FREQS;
+  if (band && band !== bandOf(st.freqHz)?.name && dials[band] && radio && st.connected) {
+    if (!confirm(`${sp.call} is on ${band} m. Move to the ${band} m ${settings.ft8.mode} frequency?`)) return;
+    await radio.setFrequency(dials[band]).catch((e) => log('err', (e as Error).message));
+  }
+  await ft8.huntCall(sp.call);
+}
+/** Which spots the map shows: map options, and in Digital mode only that digital mode. */
+function mapSpots(list: Spot[]): Spot[] {
+  const mo = settings.mapOpts;
+  if (!mo.spots) return [];
+  if (settings.ft8Mode) return list.filter((sp) => modeKey(sp.mode) === settings.ft8.mode);
+  const cls = (sp: Spot) => modeClass(sp.mode);
+  switch (mo.spotModes) {
+    case 'cw': return list.filter((sp) => cls(sp) === 'CW');
+    case 'ssb': return list.filter((sp) => cls(sp) === 'SSB');
+    case 'data': return list.filter((sp) => cls(sp) === 'DATA');
+    case 'cw+ssb': return list.filter((sp) => cls(sp) !== 'DATA');
+    default: return list;
+  }
+}
+let mapLayersDirty = true;
+let extraLayer: L.LayerGroup | null = null;
+let unworkedLayer: L.LayerGroup | null = null;
+function workedGridSet(): Set<string> {
+  const g = new Set<string>();
+  for (const q of allQsos()) if (q.grid && /^[A-R]{2}\d{2}/i.test(q.grid)) g.add(q.grid.slice(0, 4).toUpperCase());
+  return g;
+}
+/** Grid overlays, my QSOs and range rings. Rebuilt when options or the log change. */
+// ---- The station the Digital QSO is with, on the map ----
+let qsoTarget: { call: string; grid?: string; stage: string } | null = null;
+let targetLayer: L.LayerGroup | null = null;
+function drawQsoTarget() {
+  targetLayer?.remove(); targetLayer = null;
+  if (!map || !qsoTarget) return;
+  const sp = spotOf(qsoTarget.call);
+  const ll: [number, number] | null = qsoTarget.grid ? gridToLatLon(qsoTarget.grid) : sp?.lat !== undefined && sp?.lon !== undefined ? [sp.lat, sp.lon] : null;
+  if (!ll) return;
+  targetLayer = L.layerGroup();
+  const home = myLatLon();
+  if (home) L.polyline([home, ll], { color: '#f5a524', weight: 2, dashArray: '6 6', opacity: 0.9, interactive: false }).addTo(targetLayer);
+  const stage: Record<string, string> = { call: 'calling', report: 'sending report', rreport: 'sending R-report', rr73: 'sending RR73', '73': 'sending 73' };
+  L.marker(ll, {
+    icon: L.divIcon({ className: 'qsotarget', html: `<i></i><b>${esc(qsoTarget.call)}</b>`, iconSize: [18, 18], iconAnchor: [9, 9] }),
+    zIndexOffset: 2000, interactive: true,
+  }).bindTooltip(`QSO with ${esc(qsoTarget.call)}${qsoTarget.grid ? ` · ${esc(qsoTarget.grid)}` : ''} · ${stage[qsoTarget.stage] ?? qsoTarget.stage}`).addTo(targetLayer);
+  targetLayer.addTo(map);
+}
+function renderMapExtras() {
+  if (!map) return;
+  if (qsoTarget && !targetLayer) drawQsoTarget();
+  const mo = settings.mapOpts;
+  const key = `${JSON.stringify(mo)}|${qsos.length}|${settings.myGrid}|${activationLabel(settings)}`;
+  if (!mapLayersDirty && extraLayer && (extraLayer as L.LayerGroup & { key?: string }).key === key) return;
+  mapLayersDirty = false;
+  extraLayer?.remove();
+  extraLayer = L.layerGroup();
+  (extraLayer as L.LayerGroup & { key?: string }).key = key;
+  const worked = workedGridSet();
+  if (mo.grids === 'worked' || mo.grids === 'both') {
+    for (const g of worked) L.rectangle(gridBounds(g), { color: '#3ddc97', weight: 0.6, fillOpacity: 0.22, interactive: false }).addTo(extraLayer);
+  }
+  if (mo.qsos !== 'off') {
+    const today = new Date().toISOString().slice(0, 10);
+    const label = activationLabel(settings);
+    for (const q of qsos) {
+      if (mo.qsos === 'today' && q.timeOn.slice(0, 10) !== today) continue;
+      if (mo.qsos === 'activation' && (q.timeOn.slice(0, 10) !== today || (label && q.myRef !== label))) continue;
+      const pt = q.grid ? gridToLatLon(q.grid) : null;
+      if (!pt) continue;
+      L.circleMarker(pt, { radius: 4, weight: 1, color: '#0f1419', fillColor: '#ffd166', fillOpacity: 0.9 })
+        .bindTooltip(`<b>${esc(q.call)}</b> ${q.timeOn.slice(0, 16).replace('T', ' ')}z ${esc(q.mode)}`).addTo(extraLayer);
+    }
+  }
+  const home = myLatLon();
+  if (home && mo.range > 0) for (let r = mo.range; r <= mo.range * 3; r += mo.range) {
+    L.circle(home, { radius: r * 1609.34, color: '#8b9bab', weight: 1, fill: false, dashArray: '4 6', interactive: false }).bindTooltip(`${r} mi`).addTo(extraLayer);
+  }
+  extraLayer.addTo(map);
+  renderUnworked();
+}
+/** Not-worked grids: only for what's on screen (there are 32,400 grid squares). */
+function renderUnworked() {
+  unworkedLayer?.remove(); unworkedLayer = null;
+  const mo = settings.mapOpts;
+  if (!map || (mo.grids !== 'unworked' && mo.grids !== 'both')) return;
+  const b = map.getBounds();
+  const s0 = Math.max(-90, Math.floor(b.getSouth())), n0 = Math.min(90, Math.ceil(b.getNorth()));
+  const w0 = Math.floor(b.getWest() / 2) * 2, e0 = Math.ceil(b.getEast() / 2) * 2;
+  const cells = ((n0 - s0) * (e0 - w0)) / 2;
+  if (cells > 2500) { $('#map').dataset.gridhint = 'Zoom in to see not-worked grids'; return; }
+  delete $('#map').dataset.gridhint;
+  const worked = workedGridSet();
+  unworkedLayer = L.layerGroup();
+  for (let lat = s0; lat < n0; lat++) for (let lon = w0; lon < e0; lon += 2) {
+    const g = latLonToGrid(lat + 0.5, ((lon + 1 + 540) % 360) - 180).slice(0, 4);
+    if (worked.has(g)) continue;
+    L.rectangle([[lat, lon], [lat + 1, lon + 2]], { color: '#ff8fab', weight: 0.5, fillOpacity: 0.06, dashArray: '2 3', interactive: false }).addTo(unworkedLayer);
+  }
+  unworkedLayer.addTo(map);
+}
+function renderMap(list: Spot[]) {
+  if (!showMap()) return;
+  ensureMap();
+  if (!map || !markers) return;
+  markers.clearLayers();
+  for (const sp of mapSpots(list)) {
+    if (sp.lat === undefined || sp.lon === undefined) continue;
+    const sel = selectedSpot?.id === sp.id;
+    const m = L.circleMarker([sp.lat, sp.lon], {
+      radius: sel ? 9 : 6, weight: sel ? 3 : 1, color: sel ? '#fff' : '#0f1419',
+      fillColor: SIG_COLORS[sp.sig] ?? SIG_COLORS.DX, fillOpacity: 0.9,
+    });
+    m.bindTooltip(`<b>${esc(sp.call)}</b> ${(sp.freqHz / 1000).toFixed(1)} ${esc(sp.mode)}<br>${esc(sp.sig)} ${esc(sp.refs.map((r) => r.id).join(', '))}<br>${esc(sp.refs[0]?.name ?? '')}`,
+      settings.mapOpts.labels ? { permanent: true, direction: 'right', className: 'maplabel', offset: [6, 0] } : undefined);
+    m.on('click', () => void spotOnMapClicked(sp));
+    m.addTo(markers);
+  }
+  const home = myLatLon();
+  if (home) {
+    if (!homeMarker) homeMarker = L.circleMarker(home, { radius: 6, color: '#fff', weight: 2, fillColor: '#e5484d', fillOpacity: 1 }).bindTooltip('You');
+    homeMarker.setLatLng(home).addTo(map);
+  }
+  renderMapExtras();
+}
+function renderActivity(list: Spot[]) {
+  if (!showMap()) return;
+  const conts = ['NA', 'SA', 'EU', 'AF', 'AS', 'OC'];
+  const bands = BANDS.map((b) => b.name);
+  const counts: Record<string, Record<string, number>> = {};
+  for (const sp of list) {
+    const b = bandOf(sp.freqHz)?.name;
+    if (!b || !sp.continent) continue;
+    (counts[sp.continent] ??= {})[b] = ((counts[sp.continent] ??= {})[b] ?? 0) + 1;
+  }
+  const max = Math.max(1, ...Object.values(counts).flatMap((r) => Object.values(r)));
+  const rig = bandOf(st.freqHz)?.name;
+  $('#activity').innerHTML = `<tr><th></th>${bands.map((b) => `<th class="${b === rig ? 'rig' : ''}" data-actband="${b}">${b}</th>`).join('')}</tr>` +
+    conts.map((c) => `<tr><th>${c}</th>${bands.map((b) => {
+      const n = counts[c]?.[b] ?? 0;
+      return `<td style="--a:${n ? 0.15 + 0.85 * (n / max) : 0}" data-actband="${b}">${n || ''}</td>`;
+    }).join('')}</tr>`).join('');
+  document.querySelectorAll<HTMLElement>('[data-actband]').forEach((el) => el.addEventListener('click', () => {
+    (inp('#fBand') as unknown as HTMLSelectElement).value = el.dataset.actband!;
+    renderSpots();
+  }));
+}
+function setPane(p: Pane) {
+  const next: Pane = pane() === p ? 'none' : p;
+  (settings as Settings & { pane?: Pane }).pane = next;
+  save(settings);
+  const shell = $('#shell');
+  shell.classList.toggle('nomap', next === 'none');
+  shell.classList.remove('pane-map', 'pane-log', 'pane-band', 'pane-none');
+  shell.classList.add(`pane-${next}`);
+  ($('#mapView') as HTMLElement).hidden = next !== 'map';
+  ($('#logView') as HTMLElement).hidden = next !== 'log';
+  ($('#bandView') as HTMLElement).hidden = next !== 'band';
+  $('#btnBandMap').classList.toggle('on', next === 'band');
+  placePane();
+  if (next === 'band') renderBand();
+  $('#btnMap').classList.toggle('on', next === 'map');
+  $('#btnLogbook').classList.toggle('on', next === 'log');
+  if (next === 'map') { renderSpots(); setTimeout(() => map?.invalidateSize(), 50); } else { gridLayer?.remove(); gridLayer = null; }
+}
+$('#btnMap').addEventListener('click', () => setPane('map'));
+$('#btnBandMap').addEventListener('click', () => setPane('band'));
+
+// ---- Band map ----
+function bandForMap() {
+  const sel = ($('#bmBand') as HTMLSelectElement).value;
+  return (sel ? BANDS.find((b) => b.name === sel) : null) ?? (st.connected ? bandOf(st.freqHz) : null) ?? BANDS.find((b) => b.name === '20')!;
+}
+function renderBand() {
+  if (pane() !== 'band' || settings.ft8Mode) return;
+  const band = bandForMap();
+  const today = new Date().toISOString().slice(0, 10);
+  const workedToday = new Set(qsos.filter((q) => q.timeOn.slice(0, 10) === today && bandOf(q.freqHz)?.name === band.name).map((q) => q.call));
+  const list = visibleSpots().filter((sp) => sp.freqHz >= band.lo && sp.freqHz <= band.hi);
+  $('#bmInfo').textContent = `${band.name}m · ${list.length} spot${list.length === 1 ? '' : 's'}`;
+  renderBandMap($('#bandMap'), {
+    band, vfoHz: st.connected ? st.freqHz : null, spots: list, pxPerKhz: settings.bandMapZoom, colors: SIG_COLORS,
+    tags: spotTags, worked: (sp) => workedToday.has(sp.call),
+    onTune: (hz) => { if (radio && st.connected) void radio.setFrequency(hz).catch((e) => log('err', e.message)); },
+    onSpot: (sp) => void tuneToSpot(sp),
+  });
+}
+($('#bmBand') as HTMLSelectElement).addEventListener('change', () => renderBand());
+$('#bmIn').addEventListener('click', () => { settings.bandMapZoom = Math.min(40, settings.bandMapZoom * 1.5); save(settings); renderBand(); });
+$('#bmOut').addEventListener('click', () => { settings.bandMapZoom = Math.max(0.5, settings.bandMapZoom / 1.5); save(settings); renderBand(); });
+let lastBandVfo = 0;
+setInterval(() => { if (pane() === 'band' && Math.abs(st.freqHz - lastBandVfo) > 50) { lastBandVfo = st.freqHz; renderBand(); } }, 500);
+
+// ---- Hunted parks + alerts ----
+const HUNTED_KEY = 'rigdeck.huntedParks.v1';
+let importedParks: string[] = (() => { try { return JSON.parse(localStorage.getItem(HUNTED_KEY) ?? '[]'); } catch { return []; } })();
+let huntedCache: { n: number; set: Set<string> } | null = null;
+function huntedParks(): Set<string> {
+  const all = allQsos();
+  if (huntedCache && huntedCache.n === all.length + importedParks.length) return huntedCache.set;
+  const set = new Set(importedParks);
+  for (const q of all) if (q.theirRef && (q.theirSig === 'POTA' || !q.theirSig)) for (const r of q.theirRef.split(',')) set.add(r.trim().toUpperCase());
+  huntedCache = { n: all.length + importedParks.length, set };
+  return set;
+}
+/** A park is "new" only once we know some of your hunting history (imported list or logged POTA contacts). */
+const isNewPark = (ref: string) => { const h = huntedParks(); return h.size > 0 && /^[A-Z0-9]{1,4}-\d{4,5}$/.test(ref) && !h.has(ref.toUpperCase()); };
+let workedDxcc: { n: number; set: Set<number> } | null = null;
+function isNewDxcc(call: string) {
+  const d = dxccOf(call);
+  if (!d) return false;
+  const all = allQsos();
+  if (!workedDxcc || workedDxcc.n !== all.length) {
+    const set = new Set<number>();
+    for (const q of all) { const x = q.dxcc ?? dxccOf(q.call)?.dxcc; if (x) set.add(x); }
+    workedDxcc = { n: all.length, set };
+  }
+  return all.length > 0 && !workedDxcc.set.has(d.dxcc);
+}
+const alertedIds = new Set<string>();
+function spotTags(sp: Spot): string {
+  let t = '';
+  if (alertedIds.has(sp.id)) t += ' <b class="tag alert" title="Matches your watch list">★</b>';
+  const np = sp.sigs.includes('POTA') ? sp.refs.find((r) => isNewPark(r.id)) : undefined;
+  if (np) t += ' <b class="tag newpark">NEW PARK</b>';
+  for (const ev of eventsFor(sp.call, settings.events)) {
+    const pr = progress(ev, allQsos());
+    const done = !stillNeeds(pr, sp.call);
+    const isBonus = (ev.bonus ?? []).includes(sp.call.toUpperCase());
+    t += ` <b class="tag event${done ? ' done' : ''}" title="${esc(ev.name)}${isBonus ? ' (bonus station)' : ''}: ${progressLabel(pr)} worked${done ? ' (you have this one)' : ''}">${ev.emoji}${isBonus ? ' bonus' : ''} ${progressLabel(pr)}</b>`;
+  }
+  return t;
+}
+const alerter = new Alerter();
+const eventAlerted = new Set<string>();
+function checkEventAlerts() {
+  const evs = settings.events.filter((e) => e.alert && isActive(e) && e.calls.length);
+  if (!evs.length) return;
+  const all = allQsos();
+  const hits: { sp: Spot; ev: EventDef }[] = [];
+  for (const sp of spots) {
+    if (Date.now() - sp.time > 15 * 60_000 || eventAlerted.has(sp.id)) continue;
+    const ev = eventsFor(sp.call, evs)[0];
+    if (!ev) continue;
+    eventAlerted.add(sp.id);
+    if (!stillNeeds(progress(ev, all), sp.call)) continue; // already have this one
+    alertedIds.add(sp.id);
+    hits.push({ sp, ev });
+  }
+  if (!hits.length) return;
+  const text = hits.slice(0, 3).map(({ sp, ev }) => `${ev.emoji} ${sp.call} ${(sp.freqHz / 1000).toFixed(1)} ${sp.mode} — ${ev.name}`).join('\n');
+  flash(hits.length === 1 ? text : `${hits.length} event stations on: ${hits.map((h) => h.sp.call).slice(0, 4).join(', ')}`);
+  if (settings.alerts.sound) playSound(settings.alerts.sounds.event, { call: hits[0].sp.call, volume: settings.alerts.volume });
+  if (settings.alerts.notify && (document.visibilityState !== 'visible' || !document.hasFocus())) void notify('DitDahDeck: event station spotted', text);
+}
+function checkAlerts() {
+  checkEventAlerts();
+  const a = settings.alerts;
+  if (!a.calls.length && !a.refs.length && !a.programs.length && !a.newDxcc && !a.newPark) return;
+  if (a.newDxcc) void loadDxcc();
+  const hits = alerter.check(spots.filter((sp) => Date.now() - sp.time < 15 * 60_000), a, { newDxcc: isNewDxcc, newPark: isNewPark }, (hz) => bandOf(hz)?.name ?? '');
+  for (const { sp } of hits) alertedIds.add(sp.id);
+  if (!hits.length) return;
+  const text = hits.slice(0, 3).map(({ sp, why }) => `${sp.call} ${(sp.freqHz / 1000).toFixed(1)} ${sp.mode} — ${why}`).join('\n');
+  flash(`★ ${hits.length === 1 ? text : `${hits.length} alerts: ${hits[0].sp.call}…`}`);
+  if (a.sound) { const k = hits.some((h) => reasonKind(h.why) === 'watch') ? 'watch' : 'newOne'; playSound(a.sounds[k], { call: hits[0].sp.call, volume: a.volume }); }
+  if (a.notify && (document.visibilityState !== 'visible' || !document.hasFocus())) void notify(`DitDahDeck: ${hits.length} spot alert${hits.length === 1 ? '' : 's'}`, text);
+}
+
+// ---- Events editor (Settings → Events) ----
+function renderEvents(list: EventDef[]) {
+  const all = allQsos();
+  $('#evList').innerHTML = list.length ? list.map((e, i) => {
+    const pr = progress(e, all);
+    const live = isActive(e);
+    return `<div class="evrow" data-ev="${i}" data-id="${esc(e.id)}">
+      <div class="row">
+        <input class="evemoji sm" value="${esc(e.emoji)}" maxlength="4" aria-label="Icon" />
+        <input class="evname grow" value="${esc(e.name)}" aria-label="Event name" />
+        <label class="inl">From <input type="date" class="evstart" value="${esc(e.start)}" /></label>
+        <label class="inl">To <input type="date" class="evend" value="${esc(e.end)}" /></label>
+        <label class="inl" title="Stations needed for the certificate (0 = all listed)">Goal <input class="evgoal secs" inputmode="numeric" value="${e.goal || ''}" placeholder="all" /></label>
+        <label class="inl"><input type="checkbox" class="evon" ${e.enabled ? 'checked' : ''} /> On</label>
+        <label class="inl"><input type="checkbox" class="evalert" ${e.alert ? 'checked' : ''} /> Alert</label>
+        <button type="button" class="mini" data-evdel="${i}" title="Remove this event">✕</button>
+      </div>
+      <textarea class="evcalls" rows="2" placeholder="Stations, comma or line separated. * matches anything (W1AW/*). List a call twice if it needs two contacts." autocapitalize="characters">${esc(e.calls.join(', '))}</textarea>
+      <input class="evbonus" placeholder="Bonus stations (optional)" autocapitalize="characters" value="${esc((e.bonus ?? []).join(', '))}" />
+      <p class="hint">${live ? '<b class="ok">On now</b> · ' : ''}${pr.count} of ${pr.total || '?'} worked${pr.bonus.size ? ` + ${pr.bonus.size} bonus` : ''}${pr.done ? ' — <b class="ok">complete!</b>' : ''}${pr.worked.size || pr.bonus.size ? `: ${[...pr.worked.keys(), ...pr.bonus.keys()].slice(0, 20).map(esc).join(' ')}` : ''}${e.note ? ` · ${esc(e.note)}` : ''}</p>
+    </div>`;
+  }).join('') : '<p class="hint">No events yet. Pick one below and add the station list from its announcement.</p>';
+}
+function readEvents(): EventDef[] {
+  return [...document.querySelectorAll<HTMLElement>('#evList .evrow')].map((row) => {
+    const v = (c: string) => (row.querySelector(c) as HTMLInputElement).value;
+    const old = settings.events.find((e) => e.id === row.dataset.id);
+    return {
+      id: row.dataset.id!, name: v('.evname').trim() || 'Event', emoji: v('.evemoji').trim() || '⭐',
+      start: v('.evstart') || new Date().toISOString().slice(0, 10), end: v('.evend') || v('.evstart') || new Date().toISOString().slice(0, 10),
+      calls: v('.evcalls').toUpperCase().split(/[\s,;]+/).map((c) => c.trim()).filter(Boolean),
+      bonus: v('.evbonus').toUpperCase().split(/[\s,;]+/).map((c) => c.trim()).filter(Boolean),
+      goal: Math.max(0, Number(v('.evgoal')) || 0),
+      enabled: (row.querySelector('.evon') as HTMLInputElement).checked, alert: (row.querySelector('.evalert') as HTMLInputElement).checked,
+      note: old?.note ?? '',
+    };
+  });
+}
+$('#btnEvAdd').addEventListener('click', () => {
+  const t = EVENT_TEMPLATES[Number(($('#evTemplate') as HTMLSelectElement).value)] ?? EVENT_TEMPLATES[EVENT_TEMPLATES.length - 1];
+  const list = readEvents();
+  const e = newEvent(t);
+  list.push(e);
+  // readEvents keeps notes by id from saved settings; a new event's note comes from its template
+  renderEvents(list.map((x) => (x.id === e.id ? { ...x, note: t.note } : x)));
+});
+$('#evList').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-evdel]');
+  if (!b) return;
+  const list = readEvents();
+  list.splice(Number(b.dataset.evdel), 1);
+  renderEvents(list);
+});
+
+// ---- Settings tabs ----
+const SETTINGS_TABS: { id: string; label: string; match: RegExp }[] = [
+  { id: 'station', label: 'Station', match: /^What I'm activating/ },
+  { id: 'radio', label: 'Radio', match: /^(Radio|Voice keyer|Waterfall strip)/ },
+  { id: 'digital', label: 'Digital', match: /^(FT8|PSK31|WSPR|Companion apps)/ },
+  { id: 'spots', label: 'Spots & Alerts', match: /^(Self-spotting|Alerts|PSK Reporter)/ },
+  { id: 'events', label: 'Events', match: /^Events/ },
+  { id: 'logging', label: 'Logging', match: /^(Logging over UDP|Online logbooks|World Radio League|LoTW|Callsign lookup)/ },
+  { id: 'display', label: 'Display', match: /^Display/ },
+  { id: 'field', label: 'Field & Advanced', match: /^Offline/ },
+];
+function tabifySettings() {
+  const form = $('#dlgSettings form') as HTMLFormElement;
+  const nav = document.createElement('nav');
+  nav.className = 'stabs';
+  nav.innerHTML = SETTINGS_TABS.map((t) => `<button type="button" data-stab="${t.id}">${t.label}</button>`).join('');
+  const panes = new Map(SETTINGS_TABS.map((t) => { const d = document.createElement('div'); d.className = 'spane'; d.dataset.pane = t.id; return [t.id, d]; }));
+  const kids = [...form.children] as HTMLElement[];
+  const h2 = kids.shift()!;
+  let cur = 'station';
+  for (const el of kids) {
+    if (el.matches('.about') || (el.matches('.row') && el.querySelector('button[value=ok]'))) continue;
+    if (el.tagName === 'DETAILS') { panes.get('field')!.append(el); continue; }
+    if (el.tagName === 'H3') { const t = SETTINGS_TABS.find((x) => x.match.test(el.textContent?.trim() ?? '')); if (t) cur = t.id; }
+    panes.get(cur)!.append(el);
+  }
+  h2.after(nav, ...panes.values());
+  nav.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-stab]');
+    if (b) { showSettingsTab(b.dataset.stab!); settings.settingsTab = b.dataset.stab!; save(settings); }
+  });
+}
+function showSettingsTab(id: string) {
+  if (!SETTINGS_TABS.some((t) => t.id === id)) id = 'station';
+  document.querySelectorAll<HTMLElement>('#dlgSettings [data-stab]').forEach((b) => b.classList.toggle('on', b.dataset.stab === id));
+  document.querySelectorAll<HTMLElement>('#dlgSettings .spane').forEach((p) => { p.hidden = p.dataset.pane !== id; });
+  ($('#dlgSettings form') as HTMLElement).scrollTop = 0;
+}
+tabifySettings();
+if (upgradeEvents(settings.events)) save(settings);
+
+// ---- Heard me: PSK Reporter + RBN ----
+let heardLayer: L.LayerGroup | null = null;
+let heardTimer: ReturnType<typeof setInterval> | null = null;
+let heardLastPsk = 0;
+let heardCache: HeardBy[] = [];
+const heardMin = () => Number(($('#heardWin') as HTMLSelectElement).value) || 15;
+async function refreshHeard() {
+  const call = settings.myCall;
+  const win = heardMin();
+  if (!call) { $('#heardInfo').textContent = 'Set your callsign first'; return; }
+  $('#heardInfo').textContent = 'Checking…';
+  const got: HeardBy[] = [];
+  const notes: string[] = [];
+  try {
+    const rbn = await httpGetJson(`https://spothole.app/api/v3/spots?dx_call_includes=${encodeURIComponent(call)}&max_age=${win * 60}&limit=500`);
+    got.push(...parseRbnSpots(rbn, call));
+  } catch { notes.push('RBN unavailable'); }
+  // PSK Reporter asks clients not to query more than every 5 minutes, so it's fetched for the last hour at most every
+  // 5 minutes and the window is applied here. It also needs the app (no browser access).
+  if (platform === 'web') notes.push('PSK Reporter needs the Mac/Android app');
+  else if (Date.now() - heardLastPsk >= 5 * 60_000) {
+    heardLastPsk = Date.now();
+    try {
+      const r = await httpRequest('GET', `https://retrieve.pskreporter.info/query?senderCallsign=${encodeURIComponent(call)}&flowStartSeconds=-3600&rronly=1&appcontact=rigdeck`);
+      heardCache = r.status === 200 ? parsePskReports(r.text) : heardCache;
+      if (r.status !== 200) notes.push(`PSK Reporter HTTP ${r.status}`);
+    } catch { notes.push('PSK Reporter unavailable'); }
+  }
+  const since = Date.now() - win * 60_000;
+  got.push(...heardCache);
+  plotHeard(got.filter((h) => !h.time || h.time >= since), notes);
+}
+function plotHeard(list: HeardBy[], notes: string[]) {
+  ensureMap();
+  if (!map) return;
+  heardLayer?.remove();
+  heardLayer = L.layerGroup().addTo(map);
+  const home = myLatLon();
+  // One marker per receiver (best SNR).
+  const best = new Map<string, HeardBy>();
+  for (const h of list) { const o = best.get(h.call); if (!o || (h.snr ?? -99) > (o.snr ?? -99)) best.set(h.call, h); }
+  for (const h of best.values()) {
+    const color = h.source === 'RBN' ? '#f5a524' : '#4cc9f0';
+    if (home) L.polyline([home, [h.lat, h.lon]], { color, weight: 1, opacity: 0.45 }).addTo(heardLayer);
+    L.circleMarker([h.lat, h.lon], { radius: 5, color, fillColor: color, fillOpacity: 0.85, weight: 1 })
+      .bindTooltip(`${h.call} · ${h.source} · ${h.snr !== null ? `${h.snr} dB` : ''} ${h.mode} ${(h.freqHz / 1000).toFixed(1)} kHz${home ? ` · ${Math.round(distanceMiles(home, [h.lat, h.lon]))} mi` : ''}`).addTo(heardLayer);
+  }
+  const vals = [...best.values()];
+  const far = home ? vals.reduce<HeardBy | null>((m, h) => (!m || distanceMiles(home, [h.lat, h.lon]) > distanceMiles(home, [m.lat, m.lon]) ? h : m), null) : null;
+  const n = (s: string) => vals.filter((h) => h.source === s).length;
+  $('#heardInfo').textContent = vals.length
+    ? `Heard by ${vals.length} (RBN ${n('RBN')}, PSK ${n('PSK')}) in ${heardMin()} min${far && home ? ` · farthest ${far.call} ${Math.round(distanceMiles(home, [far.lat, far.lon]))} mi` : ''}${notes.length ? ` · ${notes.join(', ')}` : ''}`
+    : `Nobody has reported you in the last ${heardMin()} min${notes.length ? ` · ${notes.join(', ')}` : ''}`;
+}
+$('#btnHeard').addEventListener('click', () => {
+  const on = !$('#btnHeard').classList.contains('on');
+  $('#btnHeard').classList.toggle('on', on);
+  if (heardTimer) clearInterval(heardTimer);
+  heardTimer = null;
+  ($('#heardWin') as HTMLElement).hidden = !on;
+  ($('#heardRefresh') as HTMLElement).hidden = !on;
+  if (on) { void refreshHeard(); heardTimer = setInterval(() => void refreshHeard(), 60_000); }
+  else { heardLayer?.remove(); heardLayer = null; $('#heardInfo').textContent = ''; }
+});
+$('#heardWin').addEventListener('change', () => void refreshHeard());
+$('#heardRefresh').addEventListener('click', () => void refreshHeard());
+
+// ---- PSK Reporter upload of FT8/FT4 decodes ----
+const psk = new PskReporter((data) => udpSend('report.pskreporter.info', 4739, data),
+  () => ({ call: settings.myCall, grid: settings.myGrid, software: `DitDahDeck ${__APP_VERSION__}`, enabled: settings.psk.upload && canSendUdp() }));
+$('#btnFt8').addEventListener('click', () => setFt8Mode(!settings.ft8Mode));
+$('#f8Back').addEventListener('click', () => setFt8Mode(false));
+$('#f8Gear').addEventListener('click', () => $('#btnSettings').click());
+/**
+ * In FT8 mode the right-hand pane (map / logbook) moves into the FT8 screen, beside the waterfall and decodes,
+ * and goes back next to the spots list when you leave FT8.
+ */
+function placePane() {
+  const aside = document.querySelector<HTMLElement>('.map-pane')!;
+  const ft8View = $('#ft8View');
+  const inFt8 = settings.ft8Mode && pane() !== 'none';
+  if (inFt8 && aside.parentElement !== ft8View) ft8View.append(aside);
+  if (!inFt8 && aside.parentElement === ft8View) document.querySelector('main.body')!.append(aside);
+  ft8View.classList.toggle('withpane', inFt8);
+  $('#f8Map').classList.toggle('on', pane() === 'map');
+  $('#f8Log').classList.toggle('on', pane() === 'log');
+  if (pane() === 'map') setTimeout(() => { ensureMap(); map?.invalidateSize(); }, 60);
+}
+$('#f8Map').addEventListener('click', () => setPane('map'));
+$('#f8Log').addEventListener('click', () => setPane('log'));
+function setFt8Mode(on: boolean) {
+  if (on && $('#shell').classList.contains('actmode')) setActMode(false);
+  settings.ft8Mode = on;
+  save(settings);
+  placePane();
+  $('#shell').classList.toggle('ft8mode', on);
+  $('#btnFt8').classList.toggle('on', on);
+  void updateCwRx(isCwStripShown());
+  ($('#ft8View') as HTMLElement).hidden = !on;
+  ft8.setVisible(on);
+  if (!on) setTimeout(() => map?.invalidateSize(), 50);
+  renderSpots(); // the map shows only the digital mode's spots in Digital mode
+}
+$('#f8Mode').addEventListener('change', () => setTimeout(() => renderSpots(), 0));
+
+// ======================================================================
+// Spots
+// ======================================================================
+const ageText = (ms: number) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)}m` : `${Math.round(s / 3600)}h`; };
+const spotDist = (sp: Spot) => {
+  const home = myLatLon();
+  return home && sp.lat !== undefined && sp.lon !== undefined ? distanceMiles(home, [sp.lat, sp.lon]) : null;
+};
+
+async function refreshSpots() {
+  lastSpotFetch = Date.now();
+  $('#spStatus').textContent = 'Loading…';
+  const [main, hota] = await Promise.allSettled([feed.poll(settings.spots.includeDx), hotaSource.fetch()]);
+  const notes: string[] = [];
+  let merged: Spot[] = [];
+  if (main.status === 'fulfilled') merged = main.value;
+  else {
+    try { merged = await potaSource.fetch(); notes.push('Spothole down, POTA only'); }
+    catch { notes.push(`Spothole: ${(main.reason as Error).message}`); }
+  }
+  if (hota.status === 'fulfilled') {
+    const seen = new Set(merged.filter((x) => x.sigs.includes('HOTA')).map((x) => x.call));
+    merged = merged.concat(hota.value.filter((x) => !seen.has(x.call)));
+  } else notes.push('HOTA unavailable');
+  spots = merged;
+  $('#spStatus').dataset.base = notes.join(' · ');
+  checkAlerts();
+  renderSpots();
+}
+
+// ---- Hide ▾ filters ----
+let hideCache: { n: number; day: string; calls: Map<string, Set<string>>; refs: Set<string>; grids: Set<string> } | null = null;
+function hideIndex() {
+  const all = allQsos();
+  const day = new Date().toISOString().slice(0, 10);
+  if (hideCache && hideCache.n === all.length && hideCache.day === day) return hideCache;
+  const calls = new Map<string, Set<string>>(); const refs = new Set<string>(); const grids = new Set<string>();
+  for (const q of all) {
+    const k = baseCall(q.call).toUpperCase();
+    const b = bandOf(q.freqHz)?.name ?? '?';
+    const set = calls.get(k) ?? calls.set(k, new Set()).get(k)!;
+    set.add('ever'); set.add(`b:${b}`);
+    if (q.timeOn.slice(0, 10) === day) { set.add('today'); set.add(`t:${b}`); }
+    for (const r of (q.theirRef ?? '').split(',')) if (r.trim()) refs.add(r.trim().toUpperCase());
+    if (q.grid && q.grid.length >= 4) grids.add(q.grid.slice(0, 4).toUpperCase());
+  }
+  hideCache = { n: all.length, day, calls, refs, grids };
+  return hideCache;
+}
+let myDxccNo: number | null | undefined;
+let dxccReady = false;
+function hideCtx(): HideCtx {
+  const ix = hideIndex();
+  if (settings.spots.hide.dxOnly && (myDxccNo === undefined || (myDxccNo === null && settings.myCall && dxccReady))) {
+    myDxccNo = null;
+    const first = !dxccReady;
+    void loadDxcc().then(() => { dxccReady = true; myDxccNo = settings.myCall ? dxccOf(settings.myCall)?.dxcc ?? null : null; if (first) renderSpots(); });
+  }
+  return {
+    workedCall: (call: string, band: string | null, scope: WorkedScope) => {
+      const set = ix.calls.get(baseCall(call).toUpperCase());
+      if (!set) return false;
+      return scope === 'ever' ? true : scope === 'today' ? set.has('today') : scope === 'band' ? set.has(`b:${band}`) : set.has(`t:${band}`);
+    },
+    workedRef: (ref: string, sig: string) => (sig === 'POTA' && huntedParks().has(ref.toUpperCase())) || ix.refs.has(ref.toUpperCase()),
+    workedGrid: (g: string) => ix.grids.has(g),
+    gridOf: (sp: Spot) => (sp.lat !== undefined && sp.lon !== undefined ? latLonToGrid(sp.lat, sp.lon).slice(0, 4) : null),
+    isDx: (call: string) => {
+      if (!myDxccNo) return null; // not loaded yet, or my call isn't set
+      const d = dxccOf(call);
+      return d ? d.dxcc !== myDxccNo : null;
+    },
+    isEvent: (call: string) => eventsFor(call, settings.events).length > 0,
+    isWatched,
+    bandOf: (hz: number) => bandOf(hz)?.name ?? null,
+  };
+}
+/** On the watch list: a watched call, reference or program (not the "new park / new DXCC" alerts). */
+const isWatched = (sp: Spot) => {
+  const why = alertReason(sp, { ...settings.alerts, newPark: false, newDxcc: false }, { newDxcc: () => false, newPark: () => false });
+  return !!why;
+};
+const sfCount = () => hideCount(settings.spots.hide) + settings.spots.modes.length;
+function spotModesOffered(): string[] {
+  const present = spots.map((sp) => modeKey(sp.mode)).filter((m) => m !== 'CW' && m !== 'SSB' && !NOT_A_MODE.has(m));
+  return [...new Set([...DATA_MODES, ...present, ...settings.spots.modes.filter((m) => m !== 'CW' && m !== 'SSB' && !NOT_A_MODE.has(m))])];
+}
+function renderSfMenu() {
+  const h = settings.spots.hide;
+  const ms = new Set(settings.spots.modes);
+  const n = sfCount();
+  for (const id of ['#btnSf', '#f8Sf']) { $(id).innerHTML = n ? `Spot Filters: <b>${n}</b> ▾` : 'Spot Filters ▾'; $(id).classList.toggle('on', n > 0); }
+  const item = (key: string, label: string, on: boolean, title = '') => `<button class="menuitem ${on ? 'on' : ''}" data-sf="${key}" title="${esc(title)}"><span class="check">${on ? '✓' : ''}</span>${label}</button>`;
+  const chip = (m: string) => `<button class="sm ${ms.has(m) ? 'on' : ''}" data-spmode="${esc(m)}">${esc(m)}</button>`;
+  const scopes: [WorkedScope, string][] = [['bandToday', 'on this band today'], ['today', 'today, any band'], ['band', 'ever, on this band'], ['ever', 'ever, any band']];
+  const activeEvents = settings.events.filter((e) => isActive(e));
+  const watching = settings.alerts.calls.length + settings.alerts.refs.length + settings.alerts.programs.length;
+  $('#sfMenu').innerHTML = `
+    <div class="sfsec"><div class="sfh">Modes <button class="linkbtn" data-sf="allmodes">${ms.size ? 'All modes' : ''}</button></div>
+      <div class="sfchips">${chip('CW')}${chip('SSB')}</div>
+      <div class="sfchips">${spotModesOffered().map(chip).join('')}</div>
+      <p class="hint">${ms.size ? `Showing ${[...ms].join(', ')}` : 'All modes shown. Tap modes to show only those.'}</p></div>
+    <div class="sfsec">${item('dx', 'Include DX cluster / RBN spots', settings.spots.includeDx, 'Also show spots of non-activators from the DX cluster and Reverse Beacon Network')}</div>
+    <div class="sfsec"><div class="sfh">Hide</div>
+      ${item('worked', 'Worked stations', h.worked, 'Hide stations already in your log')}
+      <div class="menusub">${scopes.map(([k, l]) => `<label><input type="radio" name="hideScope" value="${k}" ${h.workedScope === k ? 'checked' : ''}/> ${l}</label>`).join('')}</div>
+      ${item('refs', 'Worked parks / references', h.refs, 'Hide spots whose park/summit/reference you have already worked (POTA uses your hunted list too)')}
+      ${item('grids', 'Worked grids', h.grids, 'Hide spots in grid squares you have already worked (spots with a known location)')}
+    </div>
+    <div class="sfsec"><div class="sfh">Only Show</div>
+      ${item('dxOnly', 'Show DX only', h.dxOnly, 'Only stations outside your own country')}
+      ${item('eventsOnly', `Show Event stations only${activeEvents.length ? '' : ' <span class="dim">(no event on now)</span>'}`, h.eventsOnly, 'Only stations in an active event (Settings → Events)')}
+      ${item('watchOnly', `Show Watch list only${watching ? '' : ' <span class="dim">(list is empty)</span>'}`, h.watchOnly, 'Only spots matching your watch list (★): calls, references and programs in Settings → Spots & Alerts')}
+    </div>
+    ${n ? '<div class="sfsec"><button class="menuitem nocheck" data-sf="none">✕ Clear all spot filters</button></div>' : ''}`;
+}
+// The menu lives on <body> so it also works on the Digital screen (where the filter bar is hidden).
+document.body.append($('#sfMenu'));
+function toggleSfMenu(btn: HTMLElement) {
+  const m = $('#sfMenu') as HTMLElement;
+  m.hidden = !m.hidden;
+  if (!m.hidden) {
+    renderSfMenu();
+    const r = btn.getBoundingClientRect();
+    m.style.top = `${r.bottom + 4}px`;
+    m.style.left = `${Math.max(6, Math.min(r.left, window.innerWidth - 300))}px`;
+    m.style.maxHeight = `${Math.max(200, window.innerHeight - r.bottom - 16)}px`;
+  }
+}
+$('#btnSf').addEventListener('click', (e) => { e.stopPropagation(); toggleSfMenu($('#btnSf')); });
+$('#f8Sf').addEventListener('click', (e) => { e.stopPropagation(); toggleSfMenu($('#f8Sf')); });
+$('#sfMenu').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const t = e.target as HTMLElement;
+  const mb = t.closest<HTMLElement>('[data-spmode]');
+  if (mb) {
+    const set = new Set(settings.spots.modes); const v = mb.dataset.spmode!;
+    set.has(v) ? set.delete(v) : set.add(v);
+    settings.spots.modes = [...set]; save(settings); renderSfMenu(); renderSpots(); return;
+  }
+  const b = t.closest<HTMLElement>('[data-sf]');
+  if (!b) return;
+  const k = b.dataset.sf!;
+  const h = settings.spots.hide;
+  if (k === 'allmodes') settings.spots.modes = [];
+  else if (k === 'dx') { settings.spots.includeDx = !settings.spots.includeDx; save(settings); renderSfMenu(); renderSpots(); void refreshSpots(); return; }
+  else if (k === 'none') { h.worked = h.refs = h.grids = h.dxOnly = h.eventsOnly = h.watchOnly = false; settings.spots.modes = []; }
+  else if (k in h) (h as unknown as Record<string, boolean>)[k] = !(h as unknown as Record<string, boolean>)[k];
+  save(settings); renderSfMenu(); renderSpots();
+});
+$('#sfMenu').addEventListener('change', (e) => {
+  const r = e.target as HTMLInputElement;
+  if (r.name !== 'hideScope') return;
+  settings.spots.hide.workedScope = r.value as WorkedScope; settings.spots.hide.worked = true;
+  save(settings); renderSfMenu(); renderSpots();
+});
+document.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('#sfDrop, #sfMenu, #f8Sf')) ($('#sfMenu') as HTMLElement).hidden = true; });
+
+function renderFilters() {
+  const present = new Set(spots.flatMap((s) => s.sigs).filter((x) => x !== 'DX' && /OTA$/.test(x)));
+  const sigs = [...new Set([...SIGS, ...present])];
+  const sel = new Set(settings.spots.sigs);
+  const label = sel.size === 0 ? 'All' : sel.size <= 2 ? [...sel].join(', ') : `${sel.size} selected`;
+  $('#btnProgToggle').innerHTML = `Programs: <b>${esc(label)}</b> ▾`;
+  { const n = sfCount(); $('#btnSf').innerHTML = n ? `Spot Filters: <b>${n}</b> ▾` : 'Spot Filters ▾'; $('#btnSf').classList.toggle('on', n > 0); }
+  $('#sigChips').innerHTML = `<button class="menuitem ${sel.size === 0 ? 'on' : ''}" data-sig="*"><span class="check">${sel.size === 0 ? '✓' : ''}</span>All programs</button><hr />` +
+    sigs.map((x) => `<button class="menuitem ${sel.has(x) ? 'on' : ''}" data-sig="${esc(x)}"><span class="check">${sel.has(x) ? '✓' : ''}</span><span class="sb" style="--c:${SIG_COLORS[x] ?? '#8b9bab'}">${esc(x)}</span></button>`).join('');
+}
+$('#btnProgToggle').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const m = $('#sigChips') as HTMLElement;
+  m.hidden = !m.hidden;
+  if (!m.hidden) { // fixed position so a scrolling filter row can't clip it
+    const r = $('#btnProgToggle').getBoundingClientRect();
+    m.style.top = `${r.bottom + 4}px`;
+    m.style.left = `${Math.max(6, Math.min(r.left, window.innerWidth - 200))}px`;
+  }
+});
+document.addEventListener('click', (e) => {
+  if (!(e.target as HTMLElement).closest('#progDrop')) ($('#sigChips') as HTMLElement).hidden = true;
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') ($('#sigChips') as HTMLElement).hidden = true; });
+$('#sigChips').addEventListener('click', (e) => {
+  e.stopPropagation(); // keep the menu open so several programs can be ticked
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-sig]');
+  if (!b) return;
+  const v = b.dataset.sig!;
+  if (v === '*') settings.spots.sigs = [];
+  else if (v === 'DX') { settings.spots.includeDx = !settings.spots.includeDx; save(settings); renderSpots(); void refreshSpots(); return; }
+  else { const s = new Set(settings.spots.sigs); s.has(v) ? s.delete(v) : s.add(v); settings.spots.sigs = [...s]; }
+  save(settings); renderSpots();
+});
+$('#fBand').addEventListener('change', () => renderSpots());
+$('#fAge').addEventListener('change', (e) => { settings.spots.maxAgeMin = Number((e.target as HTMLSelectElement).value); save(settings); renderSpots(); });
+inp('#fCall').addEventListener('input', () => renderSpots());
+$('#btnSpRefresh').addEventListener('click', () => void refreshSpots());
+document.querySelectorAll<HTMLElement>('[data-sort]').forEach((th) => th.addEventListener('click', () => {
+  const k = th.dataset.sort as SortKey;
+  sort = sort.key === k ? { key: k, dir: (sort.dir * -1) as 1 | -1 } : { key: k, dir: 1 };
+  renderSpots();
+}));
+
+/** The band the radio is on (nearest band when it's tuned just outside one); null when not connected. */
+function rigBand() {
+  if (!st.connected || !st.freqHz) return null;
+  return bandOf(st.freqHz) ?? BANDS.reduce<(typeof BANDS)[number] | null>((best, b) => {
+    const d = Math.min(Math.abs(st.freqHz - b.lo), Math.abs(st.freqHz - b.hi));
+    return d < st.freqHz * 0.05 && (!best || d < Math.min(Math.abs(st.freqHz - best.lo), Math.abs(st.freqHz - best.hi))) ? b : best;
+  }, null);
+}
+function labelRigBand() {
+  const o = ($('#fBand') as HTMLSelectElement).querySelector('option[value="@rig"]');
+  const rb = rigBand();
+  if (o) o.textContent = `Rig's band${rb ? ` (${rb.name}m)` : st.connected ? '' : ' (not connected)'}`;
+}
+function emptySpotsText(): string {
+  const fb = ($('#fBand') as HTMLSelectElement).value;
+  const rb = rigBand();
+  if (fb === '@rig' && rb) return `No spots on ${rb.name}m (the radio's band, ${(st.freqHz / 1e6).toFixed(3)} MHz) with these filters. ${spots.length} spots on all bands.`;
+  return 'No spots match these filters.';
+}
+function visibleSpots(): Spot[] {
+  const fb = ($('#fBand') as HTMLSelectElement).value;
+  const band = fb === '@rig' ? rigBand()?.name ?? null : fb || null;
+  let list = filterSpots(spots, {
+    sigs: new Set(settings.spots.sigs), includeDx: settings.spots.includeDx, band,
+    modes: new Set(settings.spots.modes), maxAgeMin: settings.spots.maxAgeMin, hideQrt: settings.spots.hideQrt,
+  }, (hz) => bandOf(hz)?.name ?? null).filter((s) => !hiddenCalls.has(s.call));
+  list = applyHide(list, settings.spots.hide, hideCtx());
+  const q = inp('#fCall').value.trim().toUpperCase();
+  if (q) list = list.filter((s) => s.call.includes(q) || s.refs.some((r) => r.id.toUpperCase().includes(q)));
+  const key = (s: Spot): number | string => {
+    switch (sort.key) {
+      case 'age': return -s.time;
+      case 'freq': return s.freqHz;
+      case 'call': return s.call;
+      case 'sig': return s.sig;
+      case 'dist': return spotDist(s) ?? 1e9;
+    }
+  };
+  return list.sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir; });
+}
+
+function renderSpots() {
+  renderFilters();
+  labelRigBand();
+  ($('#fAge') as HTMLSelectElement).value = String(settings.spots.maxAgeMin);
+  const list = visibleSpots();
+  const today = new Date().toISOString().slice(0, 10);
+  const worked = new Set(qsos.filter((q) => q.timeOn.slice(0, 10) === today).map((q) => q.call));
+  const myRefActive = activeRefs(settings).length > 0;
+  document.querySelectorAll<HTMLElement>('[data-sort]').forEach((th) =>
+    th.classList.toggle('sorted', th.dataset.sort === sort.key));
+
+  const rowHtml = (sp: Spot) => {
+    const ref = sp.refs.map((r) => r.id).join(', ');
+    const name = sp.refs[0]?.name || sp.comment;
+    const d = spotDist(sp);
+    const onFreq = st.connected && Math.abs(st.freqHz - sp.freqHz) < 600;
+    const cls = [onFreq ? 'tuned' : '', worked.has(sp.call) ? 'worked' : '', selectedSpot?.id === sp.id ? 'sel' : '',
+      myRefActive && sp.sig !== 'DX' ? 'p2p' : ''].join(' ');
+    return { sp, ref, name, d, cls };
+  };
+  const rows = list.slice(0, 300).map(rowHtml);
+  $('#spotRows').innerHTML = rows.map(({ sp, ref, name, d, cls }) => `
+    <tr class="${cls}" data-spot="${esc(sp.id)}">
+      <td class="mono dim">${ageText(sp.time)}</td>
+      <td class="mono call">${esc(sp.call)}</td>
+      <td class="mono fq">${(sp.freqHz / 1000).toFixed(1)}</td>
+      <td><span class="mb m-${modeClass(sp.mode)}">${esc(sp.mode || '?')}</span></td>
+      <td>${sp.sig !== 'DX' ? sp.sigs.map((x) => `<span class="sb" style="--c:${SIG_COLORS[x] ?? '#8b9bab'}">${esc(x)}</span>`).join(' ') : '<span class="dim">DX</span>'}</td>
+      <td class="mono">${esc(ref)}${spotTags(sp)}</td>
+      <td class="wide ell">${esc(name)}</td>
+      <td class="ell dim">${esc(sp.location ?? '')}</td>
+      <td class="mono dim">${d === null ? '' : Math.round(d)}</td>
+      <td class="acts"><button class="mini logat" data-logspot="${esc(sp.id)}" title="Log a QSO with ${esc(sp.call)}">@</button><button class="mini" data-hide="${esc(sp.call)}" title="Hide ${esc(sp.call)} for this session">✕</button></td>
+    </tr>`).join('') || `<tr><td colspan="10" class="hint" style="padding:16px">${esc(emptySpotsText())}</td></tr>`;
+  $('#spotCards').innerHTML = rows.map(({ sp, ref, name, d, cls }) => `
+    <div class="card ${cls}" data-spot="${esc(sp.id)}" role="button" tabindex="0">
+      <button class="mini logat cardlog" data-logspot="${esc(sp.id)}" title="Log a QSO with ${esc(sp.call)}">@</button>
+      <span class="mono fq">${(sp.freqHz / 1000).toFixed(1)}</span>
+      <b class="mono call">${esc(sp.call)}</b>
+      <span class="mb m-${modeClass(sp.mode)}">${esc(sp.mode || '?')}</span>
+      <span class="dim age">${ageText(sp.time)}</span>
+      <span class="sub">${sp.sig !== 'DX' ? `<span class="sb" style="--c:${SIG_COLORS[sp.sig] ?? '#8b9bab'}">${esc(sp.sig)}</span> ${esc(ref)} · ` : ''}${esc(name)}${d !== null ? ` · ${Math.round(d)} mi` : ''}</span>
+    </div>`).join('') || `<p class="hint" style="padding:16px">${esc(emptySpotsText())}</p>`;
+  const base = $('#spStatus').dataset.base;
+  $('#spStatus').textContent = `${list.length} spots${lastSpotFetch ? ` · ${ageText(lastSpotFetch)} ago` : ''}${base ? ` · ${base}` : ''}`;
+  $('#btnSpRefresh').textContent = `⟳ ${list.length}`;
+  $('#btnSpRefresh').title = $('#spStatus').textContent;
+  renderMap(list);
+  renderActivity(list);
+  renderBand();
+}
+$('.spots-pane').addEventListener('click', (e) => {
+  const lg = (e.target as HTMLElement).closest<HTMLElement>('[data-logspot]');
+  if (lg) { e.stopPropagation(); const sp = spots.find((x) => x.id === lg.dataset.logspot); if (sp) openLogWindow(sp); return; }
+  const hide = (e.target as HTMLElement).closest<HTMLElement>('[data-hide]');
+  if (hide) { e.stopPropagation(); hiddenCalls.add(hide.dataset.hide!); renderSpots(); return; }
+  const row = (e.target as HTMLElement).closest<HTMLElement>('[data-spot]');
+  if (row) { const sp = spots.find((x) => x.id === row.dataset.spot); if (sp) void tuneToSpot(sp); }
+});
+
+async function tuneToSpot(sp: Spot) {
+  selectedSpot = sp;
+  qCall.value = sp.call;
+  qSig.value = SIGS.includes(sp.sig) ? sp.sig : '';
+  qRef.value = sp.refs.map((r) => r.id).join(',');
+  const m = rigModeForSpot(sp);
+  qMode.value = m === 'CW' ? 'CW' : m === 'DATA-U' ? (sp.mode === 'FT4' ? 'FT4' : 'FT8') : m === 'AM' ? 'AM' : m === 'FM' ? 'FM' : 'SSB';
+  qFreqTouched = false;
+  qFreq.value = (sp.freqHz / 1000).toFixed(1);
+  if (radio && st.connected) {
+    try {
+      const mm = (m && !radio.caps.modes.includes(m as Mode) && m.startsWith("DATA") ? "USB" : m) as Mode;
+      if (mm && radio.caps.modes.includes(mm) && mm !== st.mode) await radio.setMode(mm);
+      await radio.setFrequency(sp.freqHz);
+    } catch (e) { log('err', (e as Error).message); }
+  }
+  updateQInfo();
+  scheduleLookup();
+  setRstDefaults(true);
+  renderSpots();
+  if (map && sp.lat !== undefined && sp.lon !== undefined && !map.getBounds().contains([sp.lat, sp.lon])) map.panTo([sp.lat, sp.lon]);
+}
+
+// ======================================================================
+// Log bar
+// ======================================================================
+const qCall = inp('#qCall'), qSent = inp('#qSent'), qRcvd = inp('#qRcvd'), qRef = inp('#qRef'), qFreq = inp('#qFreq');
+const qTime = inp('#qTime'), qNotes = inp('#qNotes');
+const qSig = $('#qSig') as HTMLSelectElement, qMode = $('#qMode') as HTMLSelectElement;
+let qFreqTouched = false, qModeTouched = false, qTimeTouched = false;
+qFreq.addEventListener('input', () => { qFreqTouched = true; });
+qMode.addEventListener('change', () => { qModeTouched = true; setRstDefaults(true); });
+qTime.addEventListener('input', () => { qTimeTouched = true; });
+
+function updateQInfo() {
+  const call = qCall.value.trim().toUpperCase();
+  const sp = selectedSpot && selectedSpot.call === call ? selectedSpot : spots.find((s) => s.call === call) ?? null;
+  const ci = callInfo && callInfo.call === call ? callInfo : null;
+  const parts: string[] = [];
+  if (call && activeRefs(settings).length && ((sp && sp.sig !== 'DX' && sp.refs.length) || qRef.value.trim())) parts.push('<b class="p2p" title="Park-to-park: you are both activating">P2P</b>');
+  const name = ci?.name ?? sp?.opName;
+  if (name) parts.push(`<b>${esc(name)}</b>`);
+  if (sp?.refs[0]?.name) parts.push(esc(sp.refs[0].name));
+  const where = ci ? [ci.qth, ci.country && !/^united states/i.test(ci.country) ? ci.country : ''].filter(Boolean).join(', ') : sp?.location;
+  if (where) parts.push(esc(where));
+  if (ci?.grid) parts.push(`<span class="mono">${esc(ci.grid)}</span>`);
+  const home = myLatLon();
+  // Distance: to the activation site when it's a spot, otherwise to the station's address.
+  const pt: [number, number] | null = sp?.lat !== undefined && sp.lon !== undefined ? [sp.lat, sp.lon]
+    : ci?.lat !== undefined && ci.lon !== undefined ? [ci.lat, ci.lon] : ci?.grid ? gridToLatLon(ci.grid) : null;
+  if (home && pt) parts.push(`${Math.round(distanceMiles(home, pt))} mi`, `${Math.round(bearing(home, pt))}°`);
+  renderWorkedBefore(call);
+  const lk = $('#qInfo').dataset.lk ?? '';
+  const status = !call ? '' : lk === 'pending' ? ' <span class="hint">looking up…</span>'
+    : lk === 'notfound' && !parts.length ? '<span class="hint">Not found in callbook</span>'
+      : lk.startsWith('err:') ? ` <span class="warn" title="${esc(lk.slice(4))}">⚠ lookup failed</span>` : '';
+  const src = ci ? ` <span class="hint">· ${esc(ci.source)}</span>` : '';
+  $('#qInfo').innerHTML = parts.length ? parts.join(' · ') + src + status
+    : status || `<span class="hint">${call ? 'No info' : 'Tap a spot or type a call'}</span>`;
+}
+/** Worked-before strip above the log bar: past QSOs with this station (own log + imported history). */
+function renderWorkedBefore(call: string) {
+  const strip = $('#wbStrip');
+  const prior = call.length >= 3 ? workedWith(call) : [];
+  if (!prior.length) { strip.hidden = true; strip.innerHTML = ''; return; }
+  const bands = [...new Set(prior.map((q) => bandOf(q.freqHz)?.name).filter(Boolean))];
+  const modes = [...new Set(prior.map((q) => q.mode))];
+  const today = new Date().toISOString().slice(0, 10);
+  const curBand = bandOf(st.connected ? st.freqHz : parseFloat(qFreq.value) * 1000 || 0)?.name;
+  const dupe = prior.some((q) => q.timeOn.slice(0, 10) === today && bandOf(q.freqHz)?.name === curBand);
+  strip.hidden = false;
+  strip.innerHTML = `<b class="${dupe ? 'warn' : ''}">${dupe ? '⚠ Worked today on this band · ' : ''}Worked ${esc(baseCall(call))} ${prior.length}×</b>
+    <span class="hint">${esc(bands.map((b) => `${b}m`).join(' '))} · ${esc(modes.join(' '))} · since ${prior[prior.length - 1].timeOn.slice(0, 10)}</span>
+    ${prior.slice(0, 8).map((q) => `<span class="wbq" title="${esc([q.call, q.rstSent && `${q.rstSent}/${q.rstRcvd}`, q.name, q.comment].filter(Boolean).join(' · '))}">${q.timeOn.slice(0, 10)} <b>${bandOf(q.freqHz)?.name ?? '?'}m</b> ${esc(q.mode)}${q.theirRef ? ` <span class="ref">${esc(q.theirRef)}</span>` : ''}</span>`).join('')}
+    ${prior.length > 8 ? `<span class="hint">+${prior.length - 8} more</span>` : ''}`;
+}
+qCall.addEventListener('input', () => {
+  if (selectedSpot && selectedSpot.call !== qCall.value.trim().toUpperCase()) selectedSpot = null;
+  updateQInfo();
+});
+
+// ---- Callsign lookup (QRZ / HamQTH / HamDB / Callook / Spothole) ----
+let callInfo: CallInfo | null = null;
+let lookupSeq = 0;
+let lookupTimer: ReturnType<typeof setTimeout> | null = null;
+const lkCreds = () => ({ qrzUser: settings.lookup.qrzUser, qrzPass: settings.lookup.qrzPass,
+  hamqthUser: settings.lookup.hamqthUser, hamqthPass: settings.lookup.hamqthPass, hamqthKey: settings.lookup.hamqthKey });
+function scheduleLookup() {
+  if (lookupTimer) clearTimeout(lookupTimer);
+  const call = qCall.value.trim().toUpperCase();
+  if (callInfo && callInfo.call !== call) callInfo = null;
+  if (call.length < 3) return;
+  lookupTimer = setTimeout(async () => {
+    const seq = ++lookupSeq;
+    $('#qInfo').dataset.lk = 'pending';
+    updateQInfo();
+    let res: Awaited<ReturnType<typeof lookupCall>> = settings.lookup.primary === 'none' ? { ok: false, notFound: true, error: 'off' }
+      : await lookupCall(call, settings.lookup.primary as Provider, settings.lookup.fallback as Provider, lkCreds());
+    if (!res.ok) { // no internet or not in the callbook: try the offline database
+      const o = await lookupOffline(call).catch(() => null);
+      if (o) res = { ok: true, info: { call, name: o.name, qth: o.qth, state: o.state, country: 'United States', source: 'offline (FCC)' } };
+    }
+    if (seq !== lookupSeq || qCall.value.trim().toUpperCase() !== call) return; // stale
+    callInfo = res.ok ? { ...res.info, call } : null;
+    $('#qInfo').dataset.lk = res.ok ? '' : res.notFound ? 'notfound' : `err:${res.error}`;
+    updateQInfo();
+  }, 550);
+}
+qCall.addEventListener('input', scheduleLookup);
+
+function setRstDefaults(force = false) {
+  const d = defaultRst(qMode.value === 'FT4' ? 'FT8' : qMode.value);
+  if (force || !qSent.value) qSent.placeholder = d;
+  if (force || !qRcvd.value) qRcvd.placeholder = d;
+}
+
+/** Keep frequency, mode and time in the log bar following the rig and the clock until the user edits them. */
+function syncLogBar() {
+  if (st.connected && !qFreqTouched && document.activeElement !== qFreq) qFreq.value = (st.freqHz / 1000).toFixed(1);
+  if (st.connected && !qModeTouched && !selectedSpot) {
+    const m = wfMode === 'psk' && wfShown() ? 'PSK31' : adifMode(st.mode).mode;
+    if (qMode.value !== m && [...qMode.options].some((o) => o.value === m)) { qMode.value = m; setRstDefaults(true); }
+  }
+  if (!qTimeTouched && document.activeElement !== qTime) qTime.value = new Date().toISOString().slice(11, 16).replace(':', '');
+}
+
+function renderLogHint() {
+  const dest = !settings.udp.enabled ? 'UDP off' : canSendUdp() ? `→ ${settings.udp.host}:${settings.udp.port}` : 'saved locally (browser: no UDP)';
+  const today = new Date().toISOString().slice(0, 10);
+  const label = activationLabel(settings);
+  const n = qsos.filter((q) => q.timeOn.slice(0, 10) === today && (!label || q.myRef === label)).length;
+  const me = settings.myCall ? `${settings.myCall}${label ? ` @ ${label}` : ''}` : 'Set your call in ⚙︎';
+  const act = label ? ` · ${n}/10${n >= 10 ? ' ✓' : ''}` : ` · ${n} today`;
+  const el = $('#logHint');
+  el.classList.remove('bad');
+  el.textContent = `${me}${act} · ${dest}`;
+}
+
+const findDup = (q: Qso) => qsos.find((x) => x.call === q.call && x.mode === q.mode && bandOf(x.freqHz)?.name === bandOf(q.freqHz)?.name
+  && x.timeOn.slice(0, 10) === q.timeOn.slice(0, 10) && (x.theirRef ?? '') === (q.theirRef ?? ''));
+async function commitQso(q: Qso) {
+  qsos.push(q);
+  saveLog(qsos);
+  await udp.logQso(q);
+  void autoUpload(q);
+  renderLog();
+  flash(`✓ Logged ${q.call}${q.theirRef ? ` · ${q.theirSig ?? ''} ${q.theirRef}` : ''}`);
+}
+/** The activator program/ref for a call if it's in the current spots. */
+const spotOf = (call: string) => spots.find((sp) => sp.call === call && sp.sig !== 'DX');
+/** An FT8 contact finished by the sequencer → full log record. */
+async function logFt8(c: Ft8Contact): Promise<Qso | null> {
+  if (!settings.myCall) return null;
+  const sp = spotOf(c.call);
+  let info: CallInfo | null = null;
+  try {
+    const r = await Promise.race([lookupCall(c.call, settings.lookup.primary as Provider, settings.lookup.fallback as Provider, settings.lookup, true), new Promise<null>((res) => setTimeout(() => res(null), 4000))]);
+    if (r?.ok) info = r.info;
+  } catch { /* offline */ }
+  const q: Qso = {
+    id: newId(), timeOn: c.timeOn, call: c.call, freqHz: c.freqHz || st.freqHz, mode: c.mode,
+    rstSent: c.rstSent, rstRcvd: c.rstRcvd,
+    name: info?.name ?? sp?.opName, qth: info?.qth, state: info?.state, county: info?.county, country: info?.country ?? c.country,
+    grid: c.grid ?? info?.grid,
+    theirSig: sp?.sig, theirRef: sp?.refs.map((r) => r.id).join(',') || undefined,
+    mySig: activeRefs(settings)[0]?.sig, myRef: activationLabel(settings) || undefined,
+    myActs: activeRefs(settings).length ? activeRefs(settings).map((a) => ({ ...a })) : undefined,
+    myCall: settings.myCall, myGrid: settings.myGrid || undefined, powerW: st.powerW ?? undefined,
+  };
+  // The sequencer can see the same exchange twice (e.g. the partner repeats after our RR73): log once.
+  const dup = findDup(q);
+  if (dup && Math.abs(Date.parse(dup.timeOn) - Date.parse(q.timeOn)) < 10 * 60_000) return null;
+  await commitQso(q);
+  return q;
+}
+async function logQso() {
+  const call = qCall.value.trim().toUpperCase();
+  if (!/^[A-Z0-9/]{3,}$/.test(call)) { qCall.focus(); return; }
+  if (!settings.myCall) { flash('Set your callsign in Settings first', true); return; }
+  const khz = parseFloat(qFreq.value.replace(',', '.'));
+  const freqHz = Number.isFinite(khz) ? (khz < 100 ? khz * 1e6 : khz * 1000) : st.freqHz;
+  const mode = qMode.value;
+  const submode = mode === 'SSB' ? (st.connected && st.mode === 'LSB' ? 'LSB' : st.connected && st.mode === 'USB' ? 'USB' : freqHz < 10e6 ? 'LSB' : 'USB') : undefined;
+  const t = qTime.value.replace(/\D/g, '');
+  const now = new Date();
+  const timeOn = /^\d{4}$/.test(t)
+    ? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), Number(t.slice(0, 2)), Number(t.slice(2)))).toISOString()
+    : now.toISOString();
+  const rst = defaultRst(mode === 'FT4' ? 'FT8' : mode);
+  const q: Qso = {
+    id: newId(), timeOn, call, freqHz, mode, submode,
+    rstSent: qSent.value.trim() || rst, rstRcvd: qRcvd.value.trim() || rst,
+    name: (callInfo?.call === call ? callInfo.name : undefined) ?? (selectedSpot?.call === call ? selectedSpot.opName : undefined),
+    qth: callInfo?.call === call ? callInfo.qth : undefined,
+    state: callInfo?.call === call ? callInfo.state : undefined,
+    county: callInfo?.call === call ? callInfo.county : undefined,
+    country: callInfo?.call === call ? callInfo.country : undefined,
+    grid: callInfo?.call === call ? callInfo.grid : undefined,
+    theirSig: qSig.value || undefined, theirRef: qRef.value.trim().toUpperCase() || undefined,
+    mySig: activeRefs(settings)[0]?.sig, myRef: activationLabel(settings) || undefined,
+    myActs: activeRefs(settings).length ? activeRefs(settings).map((a) => ({ ...a })) : undefined,
+    myCall: settings.myCall, myGrid: settings.myGrid || undefined, powerW: st.powerW ?? undefined,
+    comment: qNotes.value.trim() || undefined,
+  };
+  if (findDup(q) && !confirm(`${call} is already logged today on this band and mode. Log again?`)) return;
+  await commitQso(q);
+  [qCall, qSent, qRcvd, qRef, qNotes].forEach((el) => { el.value = ''; });
+  qSig.value = '';
+  selectedSpot = null;
+  callInfo = null;
+  $('#qInfo').dataset.lk = '';
+  qFreqTouched = qModeTouched = qTimeTouched = false;
+  syncLogBar();
+  updateQInfo();
+  renderLog();
+  renderSpots();
+  qCall.focus();
+}
+$('#btnLog').addEventListener('click', () => void logQso());
+$('.logbar').addEventListener('keydown', (e) => {
+  if ((e as KeyboardEvent).key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { if (!esmEnter()) void logQso(); }
+  if ((e as KeyboardEvent).key === 'Escape') { stopRepeat(); esmSentTo = ''; [qCall, qSent, qRcvd, qRef, qNotes].forEach((el) => { el.value = ''; }); selectedSpot = null; updateQInfo(); }
+});
+udp.onError = (m) => log('err', `UDP: ${m}`);
+
+// ======================================================================
+// Logbook (right pane)
+// ======================================================================
+function renderLog() {
+  $('#logCount').textContent = String(qsos.length);
+  const today = new Date().toISOString().slice(0, 10);
+  const todays = qsos.filter((q) => q.timeOn.slice(0, 10) === today);
+  $('#logSummary').textContent = `${todays.length} today · ${qsos.length} on this device${history.qsos.length ? ` · ${history.qsos.length} imported` : ''}`;
+  const head = `<div class="logrow loghead"><span>UTC</span><span>Call</span><span>kHz</span><span>Mode</span><span>Sent/Rcvd</span><span>Ref · notes</span><span></span></div>`;
+  const rows = qsos.slice(-300).reverse().map((q) => `
+    <div class="logrow${q.timeOn.slice(0, 10) === today ? ' today' : ''}" data-edit="${q.id}" title="Click to edit">
+      <span class="mono dim">${q.timeOn.slice(5, 10)} ${q.timeOn.slice(11, 16)}z</span>
+      <b class="mono lcall">${esc(q.call)}</b>
+      <span class="mono lfq">${(q.freqHz / 1000).toFixed(1)}</span>
+      <span><span class="mb m-${modeClass(q.mode)}">${esc(q.mode)}</span></span>
+      <span class="mono lrst">${esc(q.rstSent)}/${esc(q.rstRcvd)}</span>
+      <span class="ell">${isUploaded('qrz', q.id) ? '<i class="upb" title="In QRZ Logbook">Q</i>' : ''}${isUploaded('clublog', q.id) ? '<i class="upb" title="In Club Log">C</i>' : ''}${isUploaded('wrl', q.id) ? '<i class="upb" title="In World Radio League">W</i>' : ''}${isEqslConfirmed(q) ? '<i class="upb conf" title="eQSL received">E</i>' : isUploaded('eqsl', q.id) ? '<i class="upb" title="Sent to eQSL">E</i>' : ''}${isLotwConfirmed(q) ? '<i class="upb conf" title="Confirmed in LoTW">L</i>' : isUploaded('lotw', q.id) ? '<i class="upb" title="Sent to LoTW">l</i>' : ''}${q.theirRef && q.myActs?.length ? '<b class="p2p">P2P</b> ' : ''}${q.theirRef ? `<span class="sb" style="--c:${SIG_COLORS[q.theirSig ?? ''] ?? '#8b9bab'}">${esc(q.theirSig ?? '')}</span> <span class="mono">${esc(q.theirRef)}</span>` : ''}${q.comment ? ` <span class="dim">${esc(q.comment)}</span>` : ''}</span>
+      <button class="mini" data-del="${q.id}" aria-label="Delete">✕</button>
+    </div>`).join('');
+  $('#logList').innerHTML = rows ? head + rows : '<p class="hint">No QSOs yet.</p>';
+  renderLogHint();
+}
+$('#logList').addEventListener('click', (e) => {
+  if (!(e.target as HTMLElement).closest('[data-del]')) {
+    const row = (e.target as HTMLElement).closest<HTMLElement>('[data-edit]');
+    if (row) { openEditWindow(row.dataset.edit!); return; }
+  }
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-del]');
+  if (!b || !confirm('Delete this QSO from DitDahDeck\'s log? (It stays in your logger if it was already sent.)')) return;
+  qsos = qsos.filter((q) => q.id !== b.dataset.del);
+  saveLog(qsos);
+  renderLog();
+});
+$('#btnLogbook').addEventListener('click', () => setPane('log'));
+// "⋯" menu
+$('#btnLogMore').addEventListener('click', (e) => { e.stopPropagation(); $('#logMore').hidden = !$('#logMore').hidden; });
+document.addEventListener('click', () => { $('#logMore').hidden = true; });
+// ADIF import → history
+$('#btnImport').addEventListener('click', () => inp('#fImport').click());
+inp('#fImport').addEventListener('change', async (e) => {
+  const files = [...((e.target as HTMLInputElement).files ?? [])];
+  (e.target as HTMLInputElement).value = '';
+  let added = 0, read = 0;
+  for (const f of files) {
+    try {
+      const recs = parseAdif(await f.text()).map(adifToQso).filter((q): q is Qso => !!q);
+      read += recs.length;
+      added += await addToHistory(history, recs, f.name);
+    } catch (err) { alert(`Couldn't import ${f.name}: ${(err as Error).message}`); }
+  }
+  wbIndex = null;
+  renderLog(); updateQInfo();
+  alert(read ? `Imported ${added} QSO${added === 1 ? '' : 's'} (${read - added} already there).\n\nThey're used for worked-before, hunting and awards. They aren't sent to your logger or included in DitDahDeck's exports.`
+    : 'No QSOs found in that file. Is it an ADIF (.adi) export?');
+});
+$('#btnClearHist').addEventListener('click', async () => {
+  if (!history.qsos.length) { flash('No imported history'); return; }
+  if (!confirm(`Remove the ${history.qsos.length} imported QSOs? Your DitDahDeck log isn't affected.`)) return;
+  await clearHistory(history); wbIndex = null; renderLog(); updateQInfo();
+});
+void loadHistory().then((h) => { history = h; wbIndex = null; renderLog(); updateQInfo(); });
+async function downloadText(name: string, text: string) {
+  const file = new File([text], name, { type: 'text/plain' });
+  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } } catch { /* fall through */ }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+$('#btnExport').addEventListener('click', async () => {
+  const name = `rigdeck-${activationLabel(settings).replace(/[^A-Z0-9-]+/gi, '_') || 'log'}-${new Date().toISOString().slice(0, 10)}.adi`;
+  const file = new File([toAdifFile(qsos)], name, { type: 'text/plain' });
+  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } } catch { /* fall through */ }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+$('#btnResend').addEventListener('click', async () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const todays = qsos.filter((q) => q.timeOn.slice(0, 10) === today);
+  if (!confirm(`Send today's ${todays.length} QSOs to the logger again? It may create duplicates there.`)) return;
+  for (const q of todays) { await udp.logQso(q); await new Promise((r) => setTimeout(r, 100)); }
+  flash(`Re-sent ${todays.length} QSOs`);
+});
+$('#btnClearLog').addEventListener('click', () => {
+  if (!confirm('Delete all QSOs stored in DitDahDeck on this device? Export first if you need them.')) return;
+  qsos = []; saveLog(qsos); renderLog();
+});
+
+// ======================================================================
+// Rig state → UI
+// ======================================================================
+let lastRenderedBand = '';
+function render(s: RadioState) {
+  st = s;
+  // The "Rig's band" spot filter follows the radio: re-filter as soon as the band changes.
+  const nowBand = `${s.connected}:${bandOf(s.freqHz)?.name ?? ''}`;
+  if (nowBand !== lastRenderedBand) {
+    lastRenderedBand = nowBand;
+    labelRigBand();
+    if (($('#fBand') as HTMLSelectElement).value === '@rig') queueMicrotask(() => renderSpots());
+  }
+  $('#dot').classList.toggle('ok', s.connected);
+  $('#dot').title = s.connected ? s.model : 'Not connected';
+  $('#btnConnect').textContent = s.connected ? 'Disconnect' : 'Connect';
+  $('#btnConnect').classList.toggle('primary', !s.connected);
+  ($('#btnDemo') as HTMLButtonElement).hidden = s.connected || !DEV_DEMO;
+  renderFreq(s.freqHz);
+  $('#vfoTag').textContent = s.vfo;
+  const band = bandOf(s.freqHz);
+  const rb = $('#rigBand') as HTMLSelectElement;
+  if (document.activeElement !== rb) rb.value = band?.name ?? '';
+  rb.classList.toggle('oob', s.connected && !band);
+  const rm = $('#rigMode') as HTMLSelectElement;
+  if (document.activeElement !== rm && RIG_MODES.includes(s.mode)) rm.value = s.mode;
+  $('#btnPtt').classList.toggle('tx', s.tx);
+  $('#btnPtt').textContent = s.tx ? 'TX' : 'PTT';
+  const pct = (v: number | null) => `${Math.round((v ?? 0) * 100)}%`;
+  $('#mS').style.width = s.tx ? '0%' : pct(s.sMeter);
+  $('#vS').textContent = s.tx ? '' : s.sLabel;
+  $('#mPO').style.width = s.tx ? pct(s.poMeter) : '0%';
+  $('#vPO').textContent = s.tx && s.poMeter !== null ? poText(s.poMeter) : '';
+  $('#mSWR').style.width = s.tx ? pct(s.swrMeter) : '0%';
+  $('#vSWR').textContent = s.tx ? s.swrLabel : '';
+  const pw = inp('#power');
+  if (s.powerW !== null && document.activeElement !== pw) { pw.value = String(s.powerW); $('#powerVal').textContent = `${s.powerW} W`; }
+  $('#wpm').textContent = s.keySpeedWpm ? String(s.keySpeedWpm) : '—';
+  updateCwStrip();
+  syncLogBar();
+  if (s.connected) {
+    const um = settings.ft8Mode ? settings.ft8.mode : adifMode(s.mode).mode;
+    udp.status({ dialHz: s.freqHz, mode: um, dxCall: qCall.value.trim().toUpperCase(), report: '', txMode: um, decoding: settings.ft8Mode && ft8.running,
+      txEnabled: s.tx, transmitting: s.tx, deCall: settings.myCall, deGrid: settings.myGrid, dxGrid: '' });
+  }
+}
+// Re-mark the tuned spot when the frequency moves (cheap: only class toggles).
+let lastMarkedHz = 0;
+setInterval(() => {
+  if (Math.abs(st.freqHz - lastMarkedHz) < 50) return;
+  lastMarkedHz = st.freqHz;
+  document.querySelectorAll<HTMLElement>('[data-spot]').forEach((el) => {
+    const sp = spots.find((x) => x.id === el.dataset.spot);
+    el.classList.toggle('tuned', !!sp && st.connected && Math.abs(st.freqHz - sp.freqHz) < 600);
+  });
+}, 400);
+
+// ======================================================================
+// Connect
+// ======================================================================
+// ---- Unexpected disconnects (cable pulled, radio off, or RF getting into the USB) ----
+let userDisconnect = false;
+let lastUsbDev: { dev: import('./platform').UsbDeviceInfo; baudRate: number; stopBits: 1 | 2 } | null = null;
+let reconnecting = false;
+function onRadioState(s: RadioState) {
+  const dropped = st.connected && !s.connected && !userDisconnect;
+  const changed = st.connected !== s.connected;
+  render(s);
+  if (changed) ft8.radioChanged(s.connected);
+  if (dropped) void handleDrop();
+}
+async function handleDrop() {
+  if (txTimer) { clearTimeout(txTimer); txTimer = null; }
+  ft8.linkLost();
+  stopRepeat();
+  const sinceTx = Date.now() - lastPttOnAt;
+  const duringTx = sinceTx < 5000;
+  log('err', `Radio connection lost${duringTx ? ` ${(sinceTx / 1000).toFixed(1)} s after PTT went on` : ''}`);
+  if (duringTx) {
+    rfiWarnings++;
+    const msg = 'The USB connection dropped right after the radio started transmitting. That is almost always RF getting into the USB cable or the phone (common with end-fed antennas). '
+      + 'Try: lower power, ferrite chokes (mix 31) on the USB cable at both ends, a common-mode choke at the antenna feed, a shorter or better-shielded USB cable, and powering the phone from its battery rather than a charger. '
+      + 'Use "Test TX" on the FT8 screen to check after each change. DitDahDeck un-keys the radio when it reconnects.';
+    if (rfiWarnings === 1) alert(msg); else flash('USB dropped while transmitting again — see the CAT traffic log', true);
+    log('err', msg);
+  }
+  // Android: the radio usually comes straight back; reopen it and make sure it isn't left transmitting.
+  if (platform !== 'android' || !lastUsbDev || reconnecting) { if (!duringTx) flash('Radio disconnected', true); return; }
+  reconnecting = true;
+  for (let i = 0; i < 15 && !st.connected && !userDisconnect; i++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    try {
+      const t = await AndroidUsbTransport.reopen(lastUsbDev.dev, { baudRate: lastUsbDev.baudRate, stopBits: lastUsbDev.stopBits });
+      if (!t) continue;
+      lastUsbDev = { ...lastUsbDev, dev: t.dev };
+      if (await attach(makeRadio(t), true)) {
+        await radio?.setPtt(false).catch(() => undefined);
+        flash('Radio reconnected (and un-keyed)');
+        break;
+      }
+    } catch { /* try again */ }
+  }
+  reconnecting = false;
+  if (!st.connected) flash('Could not reconnect to the radio — check the cable and press Connect', true);
+}
+let rfiWarnings = 0;
+
+async function attach(r: Radio & { stopCw?: () => void }, quiet = false): Promise<boolean> {
+  radio = r;
+  r.onState = onRadioState;
+  r.onLog = log;
+  userDisconnect = false;
+  try {
+    await r.connect();
+    applyCaps(r);
+    log('info', `Connected: ${r.state.model}`);
+    flash(`Connected: ${r.state.model}`);
+    if (settings.keepAwake && 'wakeLock' in navigator) { try { wakeLock = await navigator.wakeLock.request('screen'); } catch { /* not allowed */ } }
+    return true;
+  } catch (e) {
+    log('err', (e as Error).message);
+    if (!quiet) alert((e as Error).message);
+    radio = null;
+    render(emptyState());
+    return false;
+  }
+}
+$('#btnConnect').addEventListener('click', async () => {
+  if (radio && st.connected) {
+    userDisconnect = true;
+    await radio.disconnect(); radio = null;
+    await closeKeyer();
+    await wakeLock?.release().catch(() => undefined); wakeLock = null;
+    return;
+  }
+  await connectRadio(false);
+});
+// ---- CAT port: remembered, fixed, or ask ----
+/** Port chosen during this connect attempt (saved once the radio answers). */
+let portChosen: { key: string; label: string; auto: boolean } | null = null;
+let portAskNow = false;
+/** Resolves with the port list instead of connecting (Settings → Find ports on the Mac app). */
+let portListOnly: ((ports: { key: string; label: string }[]) => void) | null = null;
+async function connectRadio(ask: boolean): Promise<void> {
+  const cp = settings.catPort;
+  portAskNow = ask || cp.mode === 'ask';
+  portChosen = null;
+  try {
+    const t = await pickSerial({ baudRate: settings.baudRate, stopBits: settings.stopBits, usbVendorIds: settings.rig === 'ft710' ? [SILABS] : undefined,
+      portKey: portAskNow ? undefined : cp.key || undefined });
+    if (t instanceof AndroidUsbTransport) portChosen = { key: usbKey(t.dev), label: usbLabel(t.dev), auto: t.autoPicked };
+    lastUsbDev = t instanceof AndroidUsbTransport ? { dev: t.dev, baudRate: settings.baudRate, stopBits: settings.stopBits } : null;
+    const ok = await attach(makeRadio(t), !!portChosen?.auto);
+    if (ok && portChosen && cp.mode === 'auto') { settings.catPort = { ...cp, key: portChosen.key, label: portChosen.label }; save(settings); }
+    // The remembered port didn't answer: ask which port to use.
+    if (!ok && portChosen?.auto) { flash(`No answer on ${portChosen.label} — choose the radio's port`, true); await connectRadio(true); }
+  } catch (e) { if ((e as Error).name !== 'NotFoundError') log('err', (e as Error).message); }
+  finally { portAskNow = false; }
+}
+$('#btnDemo').addEventListener('click', () => void attach(makeRadio(settings.rig === 'g90' ? new SimG90Transport() : settings.rig === 'qmx' ? new SimQmxTransport() : new SimFt710Transport())));
+function makeRadio(t: Transport): Radio & { stopCw?: () => void } {
+  return settings.rig === 'g90' ? new G90(t) : settings.rig === 'qmx' ? new Qmx(t) : new Ft710(t, { cwMemorySlot: settings.cwSlot });
+}
+/** Fit the rig bar to what the connected radio can do. */
+function applyCaps(r: Radio) {
+  const pw = inp('#power');
+  pw.min = String(r.caps.minPowerW); pw.max = String(r.caps.maxPowerW);
+  const sel = $('#rigMode') as HTMLSelectElement;
+  sel.innerHTML = RIG_MODES.filter((m) => r.caps.modes.includes(m)).map((m) => `<option>${m}</option>`).join('');
+  sel.value = st.mode;
+  const cw = (!!r.caps.hasCwTextSend && !!r.sendCw) || lineKeying();
+  const b = $('#btnCwToggle') as HTMLButtonElement;
+  b.disabled = !cw;
+  b.title = cw ? 'CW keyboard' : `${r.state.model} has no CAT command for sending CW text`;
+  if (!cw) cwManual = false;
+  updateCwStrip();
+}
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState === 'visible' && st.connected && settings.keepAwake && 'wakeLock' in navigator && !wakeLock) {
+    try { wakeLock = await navigator.wakeLock.request('screen'); } catch { /* ignore */ }
+  }
+});
+
+// Port chooser for Electron and Android.
+const dlgChoose = $('#dlgChoose') as HTMLDialogElement;
+function choose<T>(title: string, hint: string, items: { label: string; sub?: string; value: T }[]): Promise<T | null> {
+  return new Promise((resolve) => {
+    $('#chooseTitle').textContent = title;
+    $('#chooseHint').textContent = hint;
+    const list = $('#chooseList');
+    list.innerHTML = '';
+    let picked: T | null = null;
+    items.forEach((it) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.style.textAlign = 'left';
+      b.innerHTML = `${esc(it.label)}${it.sub ? `<br><span class="hint">${esc(it.sub)}</span>` : ''}`;
+      b.addEventListener('click', () => { picked = it.value; dlgChoose.close(); });
+      list.append(b);
+    });
+    if (!items.length) list.innerHTML = '<p class="hint">No serial ports found. Is the radio on and the USB cable connected?</p>';
+    dlgChoose.addEventListener('close', () => resolve(picked), { once: true });
+    dlgChoose.showModal();
+  });
+}
+const portHint = () => settings.rig === 'g90'
+  ? 'Pick the USB serial adapter plugged into the G90 head\'s COMM port (often CH340 or CP2102).'
+  : settings.rig === 'qmx' ? 'Pick the QMX\'s USB serial port (it appears with a USB sound card; pick the serial one).'
+  : 'The FT-710 shows two ports. Pick the Enhanced COM port (CAT-1), usually the first.';
+if (platform === 'electron') {
+  window.rigdeckNative!.onSerialPortList(async (ports) => {
+    const label = (p: (typeof ports)[number]) => `${p.displayName || p.portName}${p.displayName && p.portName ? ` (${p.portName})` : ''}`;
+    if (portListOnly) { const f = portListOnly; portListOnly = null; f(ports.map((p) => ({ key: p.portName, label: label(p) }))); window.rigdeckNative!.chooseSerialPort(''); return; }
+    if (keyPortPick) {
+      const f = keyPortPick; keyPortPick = null;
+      const kp = ports.find((p) => p.portName === settings.cwKey.key);
+      if (kp) { f({ key: kp.portName, label: label(kp) }); window.rigdeckNative!.chooseSerialPort(kp.portId); return; }
+      const id = await choose('Choose the CW keying port', 'FT-710: the Standard COM port (usually the second of its two ports). Not the CAT port.', ports.map((p) => ({ label: p.displayName || p.portName, sub: p.portName, value: p.portId })));
+      const p = ports.find((x) => x.portId === id);
+      f(p ? { key: p.portName, label: label(p) } : null);
+      window.rigdeckNative!.chooseSerialPort(id ?? '');
+      return;
+    }
+    // Remembered or fixed port present: use it without asking.
+    const cp = settings.catPort;
+    const known = !portAskNow && cp.key ? ports.find((p) => p.portName === cp.key) : undefined;
+    if (known) { portChosen = { key: known.portName, label: label(known), auto: true }; window.rigdeckNative!.chooseSerialPort(known.portId); return; }
+    const id = await choose('Choose the radio port', portHint(), ports.map((p) => ({
+      label: p.displayName || p.portName,
+      sub: `${p.portName}${p.vendorId ? ` · USB ${Number(p.vendorId).toString(16)}:${Number(p.productId).toString(16)}` : ''}`,
+      value: p.portId,
+    })));
+    const p = ports.find((x) => x.portId === id);
+    if (p) portChosen = { key: p.portName, label: label(p), auto: false };
+    window.rigdeckNative!.chooseSerialPort(id ?? '');
+  });
+}
+/** Ports for the Settings list. */
+async function findPorts(): Promise<{ key: string; label: string }[]> {
+  if (platform === 'android') return (await listUsbSerial()).map((d) => ({ key: usbKey(d), label: usbLabel(d) }));
+  if (platform === 'electron') {
+    return new Promise((resolve) => {
+      portListOnly = resolve;
+      navigator.serial.requestPort({}).catch(() => undefined);
+      setTimeout(() => { if (portListOnly === resolve) { portListOnly = null; resolve([]); } }, 4000);
+    });
+  }
+  return [];
+}
+function renderPortSelect(found: { key: string; label: string }[] = []) {
+  const cp = settings.catPort;
+  const sel = $('#sPort') as HTMLSelectElement;
+  const opts = [
+    `<option value="@auto">Automatic: last port that worked${cp.mode === 'auto' && cp.label ? ` (${esc(cp.label)})` : ''}</option>`,
+    '<option value="@ask">Ask every time I connect</option>',
+    ...found.map((f) => `<option value="${esc(f.key)}">${esc(f.label)}</option>`),
+  ];
+  if (cp.mode === 'fixed' && cp.key && !found.some((f) => f.key === cp.key)) opts.push(`<option value="${esc(cp.key)}">${esc(cp.label || cp.key)}</option>`);
+  sel.innerHTML = opts.join('');
+  sel.value = cp.mode === 'fixed' ? cp.key : `@${cp.mode}`;
+  $('#sPortNote').textContent = platform === 'web' ? 'In a browser the browser always asks for the port.'
+    : 'Automatic connects to the port that worked last time and asks only if it is missing or does not answer.';
+}
+$('#sPortFind').addEventListener('click', async () => {
+  $('#sPortNote').textContent = 'Looking for ports…';
+  const found = await findPorts();
+  renderPortSelect(found);
+  // The same list fills the CW keying-port choice.
+  const kv = ($('#sKeyPort') as HTMLSelectElement).value;
+  keyPortsFound = found; renderKeyPortSelect();
+  if (found.some((f) => f.key === kv)) ($('#sKeyPort') as HTMLSelectElement).value = kv;
+  if (!found.length) $('#sPortNote').textContent = 'No serial ports found. Is the radio on and the USB cable connected?';
+  else { ($('#sPort') as HTMLSelectElement).value = found.find((f) => f.key === settings.catPort.key)?.key ?? ($('#sPort') as HTMLSelectElement).value; $('#sPortNote').textContent = `${found.length} port${found.length === 1 ? '' : 's'} found. ${portHint()}`; }
+});
+function readPortSelect(): Settings['catPort'] {
+  const sel = $('#sPort') as HTMLSelectElement;
+  const v = sel.value;
+  if (v === '@ask') return { ...settings.catPort, mode: 'ask' };
+  if (v === '@auto' || !v) return { ...settings.catPort, mode: 'auto' };
+  return { mode: 'fixed', key: v, label: sel.selectedOptions[0]?.textContent ?? v };
+}
+// ---- CW keying on a second port (DTR/RTS) ----
+let keyPortPick: ((p: { key: string; label: string } | null) => void) | null = null;
+let keyer: LineKeyer | null = null;
+let keyerOpening: Promise<LineKeyer> | null = null;
+let keyPortsFound: { key: string; label: string }[] = [];
+const lineKeying = () => settings.cwKey.method !== 'cat';
+function readCwKey(): Settings['cwKey'] {
+  const method = ($('#sCwKey') as HTMLSelectElement).value as Settings['cwKey']['method'];
+  const sel = $('#sKeyPort') as HTMLSelectElement;
+  const key = sel.value === '@ask' ? '' : sel.value;
+  return { method, key, label: key ? sel.selectedOptions[0]?.textContent ?? key : '' };
+}
+function renderKeyPortSelect() {
+  const k = settings.cwKey;
+  const sel = $('#sKeyPort') as HTMLSelectElement;
+  const opts = ['<option value="@ask">Ask the first time I send CW</option>', ...keyPortsFound.map((f) => `<option value="${esc(f.key)}">${esc(f.label)}</option>`)];
+  if (k.key && !keyPortsFound.some((f) => f.key === k.key)) opts.push(`<option value="${esc(k.key)}">${esc(k.label || k.key)}</option>`);
+  sel.innerHTML = opts.join('');
+  sel.value = k.key || '@ask';
+  const m = ($('#sCwKey') as HTMLSelectElement).value;
+  ($('#sKeyPortWrap') as HTMLElement).hidden = m === 'cat';
+  ($('#sSlotWrap') as HTMLElement).style.opacity = m === 'cat' ? '' : '.5';
+  $('#sCwKeyNote').textContent = m === 'cat'
+    ? 'The FT-710 sends text loaded into a CW memory; that memory must be set to TEXT on the radio. If nothing goes out, use DTR keying instead.'
+    : `DitDahDeck makes the dots and dashes and keys the ${m.toUpperCase()} line. FT-710: set the radio's PC KEYING menu (CW settings) to ${m.toUpperCase()}, pick the Standard COM port here (the second port, not the CAT port), and use CW mode with break-in on. Speed follows the speed shown in DitDahDeck.${platform === 'web' ? ' (Browser: needs Chrome or Edge.)' : ''}`;
+}
+$('#sCwKey').addEventListener('change', renderKeyPortSelect);
+async function closeKeyer() { const k = keyer; keyer = null; keyerOpening = null; if (k) await k.close(); }
+async function openKeyer(): Promise<LineKeyer> {
+  const line = settings.cwKey.method === 'rts' ? 'rts' : 'dtr';
+  let port: KeyPort;
+  if (platform === 'android') {
+    const devs = await listUsbSerial();
+    let dev = settings.cwKey.key ? devs.find((d) => usbKey(d) === settings.cwKey.key) : undefined;
+    if (!dev) {
+      const cat = settings.catPort.key;
+      const choices = devs.filter((d) => usbKey(d) !== cat);
+      dev = (await choose('Choose the CW keying port', 'FT-710: the second port (Standard COM). Not the CAT port.', choices.map((d) => ({ label: usbLabel(d), sub: `${d.driver} · USB ${d.vendorId.toString(16)}:${d.productId.toString(16)}`, value: d })))) ?? undefined;
+      if (!dev) throw new Error('No keying port chosen');
+      settings.cwKey = { ...settings.cwKey, key: usbKey(dev), label: usbLabel(dev) }; save(settings);
+    }
+    port = new AndroidKeyPort(dev, line);
+  } else {
+    if (!webSerialSupported()) throw new Error('This browser can\'t use serial ports');
+    let sp: SerialPort;
+    if (platform === 'electron') {
+      const picked = new Promise<{ key: string; label: string } | null>((r) => { keyPortPick = r; });
+      const req = navigator.serial.requestPort({});
+      const p = await picked;
+      if (!p) { await req.catch(() => undefined); throw new Error('No keying port chosen'); }
+      sp = await req;
+      if (p.key !== settings.cwKey.key) { settings.cwKey = { ...settings.cwKey, key: p.key, label: p.label }; save(settings); }
+    } else sp = await navigator.serial.requestPort({});
+    port = new WebSerialKeyPort(sp, line, settings.cwKey.label || 'keying port');
+  }
+  await port.open();
+  log('info', `CW keying on ${port.label} (${line.toUpperCase()})`);
+  return new LineKeyer(port);
+}
+async function getKeyer(): Promise<LineKeyer> {
+  if (keyer) return keyer;
+  keyerOpening ??= openKeyer().then((k) => (keyer = k)).finally(() => { keyerOpening = null; });
+  return keyerOpening;
+}
+setUsbChooser((devices) => choose('Choose the radio port', portHint(), devices.map((d) => ({
+  label: `${d.name} — port ${d.port + 1}`, sub: `${d.driver} · USB ${d.vendorId.toString(16)}:${d.productId.toString(16)}`, value: d,
+}))));
+
+// ======================================================================
+// FT8
+// ======================================================================
+const ft8 = initFt8({
+  settings: () => settings,
+  save: () => save(settings),
+  radio: () => radio,
+  state: () => st,
+  setPtt,
+  log,
+  flash,
+  logContact: logFt8,
+  qsos: allQsos,
+  activatorOf: (call) => { const sp = spotOf(call); return sp ? { sig: sp.sig, refs: sp.refs.map((r) => r.id) } : undefined; },
+  cqWord: resolveCqWord,
+  programs: PROGRAMS,
+  onPalette: () => syncWfLook(),
+  onTarget: (t) => { qsoTarget = t; drawQsoTarget(); },
+  onDecoded: (list, mode, slot) => {
+    if (settings.udp.sendDecodes) {
+      const tms = slot % 86_400_000;
+      for (const d of list) udp.decode({ isNew: true, timeMs: tms, snr: d.snr, dt: (d as { dt?: number }).dt ?? 0, df: d.freq, mode: mode === 'FT4' ? '+' : '~', message: d.msg });
+    }
+    if (!settings.psk.upload || !st.connected) return;
+    for (const d of list) {
+      const p = parseFt8(d.msg);
+      if (!p.from || p.from.startsWith('<')) continue;
+      psk.add({ call: p.from, grid: p.grid, freqHz: st.freqHz + d.freq, snr: d.snr, mode, time: Date.now() });
+    }
+  },
+});
+($('#ft8View') as HTMLElement).hidden = !settings.ft8Mode;
+ft8.setVisible(settings.ft8Mode);
+placePane();
+
+/**
+ * The word for "CQ <word> K7STY DM43". AUTO uses the program you're activating (if it fits FT8's 4 letters).
+ * A program word (POTA, SOTA…) when you aren't activating that program asks you to set your activation first.
+ */
+const FT8_PROGRAM_WORD: Record<string, string> = { POTA: 'POTA', SOTA: 'SOTA', WWFF: 'WWFF', HOTA: 'HOTA', GMA: 'GMA', HEMA: 'HEMA', WWBOTA: 'BOTA' };
+async function resolveCqWord(): Promise<string | null> {
+  const word = settings.ft8.cqMod.trim().toUpperCase();
+  const acts = activeRefs(settings);
+  if (word === 'AUTO' || word === '') {
+    if (word === '') return '';
+    const a = acts.find((x) => FT8_PROGRAM_WORD[x.sig]);
+    return a ? FT8_PROGRAM_WORD[a.sig] : '';
+  }
+  const program = Object.entries(FT8_PROGRAM_WORD).find(([, w]) => w === word)?.[0];
+  if (!program || acts.some((a) => a.sig === program)) return word;
+  // Calling CQ <program> without activating it: ask.
+  const choice = await askActivation(program, word);
+  if (choice === 'plain') return '';
+  if (choice !== 'set') return null;
+  return activeRefs(settings).some((a) => a.sig === program) ? word : null;
+}
+const dlgCqAct = $('#dlgCqAct') as HTMLDialogElement;
+function askActivation(program: string, word: string): Promise<'set' | 'plain' | 'cancel'> {
+  return new Promise((resolve) => {
+    $('#cqActText').innerHTML = `Your FT8 CQ word is <b>${esc(word)}</b>, but you aren't activating a ${esc(program)} reference. Choose what you're activating so spots and logs carry it, or call a plain CQ.`;
+    dlgCqAct.returnValue = '';
+    dlgCqAct.addEventListener('close', () => {
+      const v = dlgCqAct.returnValue;
+      if (v !== 'set') { resolve(v === 'plain' ? 'plain' : 'cancel'); return; }
+      // Open Settings at the activation editor, pre-filled with a row for this program; continue when it closes.
+      $('#btnSettings').click();
+      const rows = readActRows().filter((r) => r.ref);
+      renderActRows([...rows, { sig: program, ref: '' }]);
+      setTimeout(() => {
+        $('#actRows').scrollIntoView({ block: 'center' });
+        const inputs = document.querySelectorAll<HTMLInputElement>('#actRows .actref');
+        inputs[inputs.length - 1]?.focus();
+      }, 50);
+      dlg.addEventListener('close', () => resolve('set'), { once: true });
+    }, { once: true });
+    dlgCqAct.showModal();
+  });
+}
+
+// ======================================================================
+// Settings dialog
+// ======================================================================
+const dlg = $('#dlgSettings') as HTMLDialogElement;
+$('#btnSettings').addEventListener('click', () => {
+  placeActEditor(true);
+  inp('#sCall').value = settings.myCall; inp('#sState').value = settings.myState; inp('#sGrid').value = settings.myGrid;
+  renderActRows(settings.activations);
+  inp('#sHotaKey').value = settings.spotting.hotaKey; inp('#sSpotholeKey').value = settings.spotting.spotholeKey;
+  inp('#sClusterOn').checked = settings.spotting.clusterOn; inp('#sClusterHost').value = settings.spotting.clusterHost; inp('#sClusterPort').value = String(settings.spotting.clusterPort);
+  inp('#sGmaPw').value = settings.spotting.gmaPassword; inp('#sTilesPin').value = settings.spotting.tilesPin;
+  inp('#sSpotComment').value = settings.spotting.comment;
+  inp('#sTiles').value = (settings as Settings & { tileUrl?: string }).tileUrl ?? '';
+  ($('#dBase') as HTMLSelectElement).value = String(settings.display.base);
+  ($('#dTable') as HTMLSelectElement).value = String(settings.display.table);
+  ($('#dLog') as HTMLSelectElement).value = String(settings.display.log);
+  ($('#dFreq') as HTMLSelectElement).value = String(settings.display.freq);
+  ($('#dFont') as HTMLSelectElement).value = settings.display.font;
+  ($('#dPoUnit') as HTMLSelectElement).value = settings.display.poUnit ?? 'w';
+  inp('#dPoFull').value = settings.display.poFullW ? String(settings.display.poFullW) : '';
+  ($('#dTheme') as HTMLSelectElement).value = settings.theme.id;
+  inp('#dAccent').value = settings.theme.accent || (getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#f5a524');
+  accentTouched = !!settings.theme.accent;
+  $('#gridHint').hidden = true;
+  updateGridHint();
+  ($('#lkPrimary') as HTMLSelectElement).value = settings.lookup.primary;
+  ($('#lkFallback') as HTMLSelectElement).value = settings.lookup.fallback;
+  inp('#lkQrzUser').value = settings.lookup.qrzUser; inp('#lkQrzPass').value = settings.lookup.qrzPass;
+  inp('#lkHqUser').value = settings.lookup.hamqthUser; inp('#lkHqPass').value = settings.lookup.hamqthPass; inp('#lkHqKey').value = settings.lookup.hamqthKey;
+  $('#lkTestOut').textContent = '';
+  updateLkNote();
+  inp('#sUdpOn').checked = settings.udp.enabled; inp('#sUdpHost').value = settings.udp.host;
+  inp('#sUdpPort').value = String(settings.udp.port); inp('#sUdpId').value = settings.udp.clientId;
+  inp('#sUdpStatus').checked = settings.udp.sendStatus;
+  inp('#sUdpDecodes').checked = !!settings.udp.sendDecodes;
+  const u = settings.uploads;
+  inp('#upQrzKey').value = u.qrzKey; inp('#upQrzAuto').checked = u.qrzAuto;
+  inp('#upClEmail').value = u.clublogEmail; inp('#upClPass').value = u.clublogPassword; inp('#upClCall').value = u.clublogCall;
+  inp('#upClApi').value = u.clublogApi; inp('#upClAuto').checked = u.clublogAuto;
+  inp('#upWrlKey').value = u.wrlKey; inp('#upWrlAuto').checked = u.wrlAuto;
+  ($('#upWrlBook') as HTMLSelectElement).innerHTML = `<option value="">Default logbook</option>${u.wrlLogbook ? `<option value="${esc(u.wrlLogbook)}">${esc(u.wrlLogbookName || u.wrlLogbook)}</option>` : ''}`;
+  ($('#upWrlBook') as HTMLSelectElement).value = u.wrlLogbook;
+  inp('#upEqUser').value = u.eqslUser; inp('#upEqPass').value = u.eqslPassword; inp('#upEqNick').value = u.eqslNickname; inp('#upEqAuto').checked = u.eqslAuto;
+  inp('#upLotwCall').value = u.lotwCall; inp('#upLotwKeyPw').value = u.lotwKeyPassword;
+  ($('#btnLotwFind') as HTMLElement).hidden = platform !== 'electron';
+  inp('#upLotwLoc').value = u.lotwLocation; inp('#upLotwPath').value = u.lotwTqslPath; inp('#upLotwAuto').checked = u.lotwAuto;
+  inp('#upLotwUser').value = u.lotwUser; inp('#upLotwPass').value = u.lotwPassword;
+  inp('#cpOn').checked = settings.companion.enabled; inp('#cpWsjtx').value = String(settings.companion.wsjtxPort); inp('#cpJs8').value = String(settings.companion.js8Port);
+  ($('#upLotwPath').closest('label') as HTMLElement).hidden = platform !== 'electron';
+  ($('#upLotwAuto').closest('label') as HTMLElement).hidden = platform !== 'electron';
+  ($('#btnLotwUp') as HTMLElement).hidden = platform !== 'electron';
+  $('#lotwNote').textContent = lotwStatus();
+  renderEvents(settings.events.map((e) => ({ ...e, calls: [...e.calls] })));
+  ($('#wfH') as HTMLSelectElement).value = String(settings.waterfall.height);
+  void renderOfflineNote(); renderActivatedNote();
+  renderPortSelect();
+  { const m = settings.mapOpts; inp('#moSpots').checked = m.spots; ($('#moModes') as HTMLSelectElement).value = m.spotModes; inp('#moLabels').checked = m.labels;
+    ($('#moGrids') as HTMLSelectElement).value = m.grids; ($('#moQsos') as HTMLSelectElement).value = m.qsos; ($('#moRange') as HTMLSelectElement).value = String(m.range); }
+  void fillWfDevices();
+  ($('#sRig') as HTMLSelectElement).value = settings.rig;
+  inp('#sProfName').value = settings.activeProfile;
+  updateRigNote();
+  void fillAudio();
+  inp('#alCalls').value = settings.alerts.calls.join(', '); inp('#alRefs').value = settings.alerts.refs.join(', ');
+  inp('#alProgs').value = settings.alerts.programs.join(', ');
+  inp('#alNewPark').checked = settings.alerts.newPark; inp('#alNewDxcc').checked = settings.alerts.newDxcc;
+  inp('#alSound').checked = settings.alerts.sound; inp('#alNotify').checked = settings.alerts.notify;
+  for (const k of ['watch', 'newOne', 'event'] as const) ($(`#alSnd_${k}`) as HTMLSelectElement).value = settings.alerts.sounds[k];
+  inp('#alVol').value = String(settings.alerts.volume);
+  $('#huntedNote').textContent = `${huntedParks().size} parks known as hunted${importedParks.length ? ` (${importedParks.length} imported)` : ''}`;
+  inp('#pskUp').checked = settings.psk.upload; inp('#pskAnt').value = settings.psk.antenna;
+  $('#pskNote').textContent = canSendUdp() ? `Uploads every 5 minutes while FT8/FT4 is decoding.${psk.sent ? ` ${psk.sent} reports sent this session.` : ''}${psk.lastError ? ` Last error: ${psk.lastError}` : ''}` : 'Needs the Mac or Android app (a browser can\'t send UDP).';
+  ($('#sVkSrc') as HTMLSelectElement).value = settings.vk.source;
+  inp('#sVkLabels').value = settings.vk.labels.join(', ');
+  inp('#sVkLevel').value = String(settings.vk.level);
+  const sets = offlineRefSets();
+  $('#offRefsNote').textContent = sets.length ? `Saved: ${sets.map((x) => `${x.count} refs near ${latLonToGrid(x.lat, x.lon).slice(0, 4)} (${x.at.slice(0, 10)})`).join('; ')}` : 'Nothing saved yet.';
+  ($('#sF8Depth') as HTMLSelectElement).value = String(settings.ft8.depth);
+  inp('#sF8Rep').value = String(settings.ft8.maxRepeats);
+  inp('#sF8Skip').value = String(settings.ft8.skipMin ?? 30);
+  renderColorTable(colorsWithDefaults(settings.ft8.colors));
+  $('#sF8Note').textContent = `${settings.rig === 'g90'
+    ? 'G90: use an audio interface (e.g. Digirig) on the G90\'s audio jacks; DitDahDeck keys the radio over CI-V.'
+    : settings.rig === 'qmx' ? 'QMX: pick the QMX USB sound card for input and output. DitDahDeck sets USB mode with USB audio as the source and keys over CAT.'
+    : 'FT-710: set DATA MOD SOURCE to USB. Start with TX level low and raise it until power just stops rising (no ALC).'}${settings.ft8.clockMs ? ` FT8 clock correction: ${(settings.ft8.clockMs / 1000).toFixed(1)} s.` : ''}`;
+  ($('#sBaud') as HTMLSelectElement).value = String(settings.baudRate);
+  ($('#sStop') as HTMLSelectElement).value = String(settings.stopBits);
+  ($('#sSlot') as HTMLSelectElement).value = String(settings.cwSlot);
+  ($('#sCwKey') as HTMLSelectElement).value = settings.cwKey.method;
+  renderKeyPortSelect();
+  inp('#sAwake').checked = settings.keepAwake;
+  ($('#sMacros') as HTMLTextAreaElement).value = settings.macros.map((m) => `${m.label} | ${m.text}`).join('\n');
+  $('#udpNote').textContent = canSendUdp()
+    ? '127.0.0.1 when PoLo runs on this device; a multicast address (224.0.0.1 or 239.255.0.1) for apps elsewhere on your network.'
+    : 'Running in a browser, which cannot send UDP. Use the DitDahDeck app on Mac or Android for logger integration.';
+  showSettingsTab(settings.settingsTab);
+  dlg.showModal();
+});
+dlg.addEventListener('close', () => {
+  if (dlg.returnValue !== 'ok') { applyDisplay(); applyTheme(settings.theme.id, settings.theme.accent); return; }
+  settings.theme = { id: ($('#dTheme') as HTMLSelectElement).value, accent: accentTouched ? inp('#dAccent').value : '' };
+  const site = siteGrid();
+  const gridNow = inp('#sGrid').value.trim();
+  if (site && !(gridNow && sameGrid(gridNow, site.grid))
+    && confirm(`You're activating ${site.ref}${site.name ? ` (${site.name})` : ''}, which is in grid ${site.grid}.\n\nUpdate your grid from ${gridNow || '(none)'} to ${site.grid}?`)) {
+    inp('#sGrid').value = site.grid;
+  }
+  settings.display = readDisplay();
+  const lk = readLookup();
+  if (JSON.stringify(lk) !== JSON.stringify(settings.lookup)) clearCallbookSession();
+  settings.lookup = lk;
+  settings.myCall = inp('#sCall').value.trim().toUpperCase();
+  settings.myState = inp('#sState').value.trim().toUpperCase();
+  settings.myGrid = ((g) => g.slice(0, 4).toUpperCase() + g.slice(4).toLowerCase())(inp('#sGrid').value.trim());
+  settings.activations = readActRows();
+  settings.spotting = {
+    hotaKey: inp('#sHotaKey').value.trim(), spotholeKey: inp('#sSpotholeKey').value.trim(),
+    gmaPassword: inp('#sGmaPw').value, tilesPin: inp('#sTilesPin').value.trim(), comment: inp('#sSpotComment').value.trim(),
+    clusterOn: inp('#sClusterOn').checked, clusterHost: inp('#sClusterHost').value.trim() || 've7cc.net', clusterPort: Number(inp('#sClusterPort').value) || 23,
+  };
+  const tiles = inp('#sTiles').value.trim();
+  if (tiles !== ((settings as Settings & { tileUrl?: string }).tileUrl ?? '')) {
+    (settings as Settings & { tileUrl?: string }).tileUrl = tiles;
+    tileLayer?.setUrl(tiles || DEFAULT_TILES);
+  }
+  settings.udp = {
+    enabled: inp('#sUdpOn').checked, host: inp('#sUdpHost').value.trim() || '127.0.0.1',
+    port: Number(inp('#sUdpPort').value) || 2237, clientId: inp('#sUdpId').value.trim() || 'DitDahDeck',
+    sendStatus: inp('#sUdpStatus').checked, sendDecodes: inp('#sUdpDecodes').checked,
+  };
+  settings.uploads = { qrzKey: inp('#upQrzKey').value.trim(), qrzAuto: inp('#upQrzAuto').checked,
+    clublogEmail: inp('#upClEmail').value.trim(), clublogPassword: inp('#upClPass').value, clublogCall: inp('#upClCall').value.trim().toUpperCase(),
+    clublogApi: inp('#upClApi').value.trim(), clublogAuto: inp('#upClAuto').checked,
+    wrlKey: inp('#upWrlKey').value.trim(), wrlAuto: inp('#upWrlAuto').checked, wrlLogbook: ($('#upWrlBook') as HTMLSelectElement).value,
+    wrlLogbookName: ($('#upWrlBook') as HTMLSelectElement).selectedOptions[0]?.textContent ?? '',
+    eqslUser: inp('#upEqUser').value.trim().toUpperCase(), eqslPassword: inp('#upEqPass').value, eqslNickname: inp('#upEqNick').value.trim(), eqslAuto: inp('#upEqAuto').checked,
+    lotwCall: inp('#upLotwCall').value.trim().toUpperCase(), lotwKeyPassword: inp('#upLotwKeyPw').value,
+    lotwLocation: inp('#upLotwLoc').value.trim(), lotwTqslPath: inp('#upLotwPath').value.trim(), lotwAuto: inp('#upLotwAuto').checked,
+    lotwUser: inp('#upLotwUser').value.trim().toUpperCase(), lotwPassword: inp('#upLotwPass').value };
+  settings.events = readEvents();
+  settings.mapOpts = { spots: inp('#moSpots').checked, spotModes: ($('#moModes') as HTMLSelectElement).value as Settings['mapOpts']['spotModes'], labels: inp('#moLabels').checked,
+    grids: ($('#moGrids') as HTMLSelectElement).value as Settings['mapOpts']['grids'], qsos: ($('#moQsos') as HTMLSelectElement).value as Settings['mapOpts']['qsos'], range: Number(($('#moRange') as HTMLSelectElement).value) || 0 };
+  mapLayersDirty = true;
+  settings.companion = { ...settings.companion, enabled: inp('#cpOn').checked, wsjtxPort: Number(inp('#cpWsjtx').value) || 2238, js8Port: Number(inp('#cpJs8').value) || 2242 };
+  void startCompanions();
+  settings.waterfall = { ...settings.waterfall, source: ($('#wfIn') as HTMLSelectElement).value, height: Number(($('#wfH') as HTMLSelectElement).value) || 140 };
+  applyWaterfallSettings();
+  settings.rig = ($('#sRig') as HTMLSelectElement).value as RigModel;
+  settings.catPort = readPortSelect();
+  { const k = readCwKey(); if (JSON.stringify(k) !== JSON.stringify(settings.cwKey)) { settings.cwKey = k; void closeKeyer(); } }
+  const oldIn = settings.ft8.input;
+  settings.ft8 = {
+    ...settings.ft8,
+    input: ($('#sF8In') as HTMLSelectElement).value, output: ($('#sF8Out') as HTMLSelectElement).value,
+    depth: Number(($('#sF8Depth') as HTMLSelectElement).value) as 1 | 2 | 3,
+    maxRepeats: Math.max(2, Math.min(30, Number(inp('#sF8Rep').value) || 6)),
+    skipMin: Math.max(1, Math.min(720, Number(inp('#sF8Skip').value) || 30)),
+    colors: readColorTable(),
+  };
+  ft8.applySettings();
+  const list = (sel: string) => inp(sel).value.split(',').map((x) => x.trim()).filter(Boolean);
+  settings.alerts = { calls: list('#alCalls').map((x) => x.toUpperCase()), refs: list('#alRefs').map((x) => x.toUpperCase()),
+    programs: list('#alProgs').map((x) => PROGRAMS.find((p) => p.toUpperCase() === x.toUpperCase()) ?? x),
+    newPark: inp('#alNewPark').checked, newDxcc: inp('#alNewDxcc').checked, sound: inp('#alSound').checked, notify: inp('#alNotify').checked,
+    sounds: { watch: ($('#alSnd_watch') as HTMLSelectElement).value as SoundId, newOne: ($('#alSnd_newOne') as HTMLSelectElement).value as SoundId, event: ($('#alSnd_event') as HTMLSelectElement).value as SoundId },
+    volume: Number(inp('#alVol').value) || 0.6 };
+  if (settings.alerts.notify && 'Notification' in window && Notification.permission === 'default') void Notification.requestPermission();
+  settings.psk = { upload: inp('#pskUp').checked, antenna: inp('#pskAnt').value.trim() };
+  settings.vk = { ...settings.vk, source: ($('#sVkSrc') as HTMLSelectElement).value as Settings['vk']['source'],
+    labels: inp('#sVkLabels').value.split(',').map((x) => x.trim()).slice(0, 5), level: Number(inp('#sVkLevel').value) || 0.5 };
+  renderVk();
+  if (oldIn !== settings.ft8.input) void ft8.restartAudio();
+  settings.baudRate = Number(($('#sBaud') as HTMLSelectElement).value);
+  settings.stopBits = Number(($('#sStop') as HTMLSelectElement).value) as 1 | 2;
+  settings.cwSlot = Number(($('#sSlot') as HTMLSelectElement).value) as Settings['cwSlot'];
+  settings.keepAwake = inp('#sAwake').checked;
+  settings.macros = ($('#sMacros') as HTMLTextAreaElement).value.split('\n').map((l) => l.split('|'))
+    .filter((p) => p.length >= 2 && p[0].trim()).map(([label, ...rest]) => ({ label: label.trim(), text: rest.join('|').trim() }));
+  save(settings);
+  renderMacros(); renderLog(); renderSpots(); udp.start();
+  flash('Settings saved');
+});
+
+async function fillAudio(ask = false) {
+  try {
+    if (ask) { const t = await navigator.mediaDevices.getUserMedia({ audio: true }); t.getTracks().forEach((x) => x.stop()); }
+    const { inputs, outputs } = await listAudioDevices();
+    const opts = (list: { id: string; label: string }[], dflt: string, cur: string) =>
+      `<option value="">${dflt}</option>${list.filter((d) => d.id && d.id !== 'default').map((d) => `<option value="${esc(d.id)}" ${d.id === cur ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}`;
+    ($('#sF8In') as HTMLSelectElement).innerHTML = opts(inputs, 'Default input', settings.ft8.input);
+    ($('#sF8Out') as HTMLSelectElement).innerHTML = opts(outputs, 'Default output', settings.ft8.output);
+    if (!ask && inputs.some((d) => d.label.startsWith('Input '))) $('#sF8Note').textContent = 'Press Find devices to see device names (asks for microphone access).';
+  } catch (e) { $('#sF8Note').textContent = `Audio devices: ${(e as Error).message}`; }
+}
+$('#sF8Devs').addEventListener('click', () => void fillAudio(true));
+$('#btnHunted').addEventListener('click', () => inp('#fHunted').click());
+inp('#fHunted').addEventListener('change', async (e) => {
+  const f = (e.target as HTMLInputElement).files?.[0];
+  (e.target as HTMLInputElement).value = '';
+  if (!f) return;
+  const refs = parseParkList(await f.text());
+  if (!refs.length) { alert('No park references (like US-1061) found in that file.'); return; }
+  importedParks = [...new Set([...importedParks, ...refs])];
+  try { localStorage.setItem(HUNTED_KEY, JSON.stringify(importedParks)); } catch { /* full */ }
+  huntedCache = null;
+  $('#huntedNote').textContent = `Imported ${refs.length} parks · ${huntedParks().size} known as hunted`;
+  renderSpots();
+});
+$('#btnSaveRefs').addEventListener('click', async () => {
+  const g = inp('#sGrid').value.trim() || settings.myGrid;
+  const ll = g ? gridToLatLon(g) : null;
+  if (!ll) { alert('Set your grid first (or use 📍 to get it from GPS).'); return; }
+  const b = $('#btnSaveRefs') as HTMLButtonElement;
+  b.disabled = true; b.textContent = 'Downloading…';
+  try {
+    const n = await saveRefsForOffline(ll[0], ll[1], SIGS);
+    $('#offRefsNote').textContent = `Saved ${n} references near ${g.slice(0, 4)}.`;
+  } catch (e) { $('#offRefsNote').textContent = `Couldn't save: ${(e as Error).message}`; }
+  b.disabled = false; b.textContent = 'Save parks & summits near my grid';
+});
+$('#btnGpsTime').addEventListener('click', () => {
+  if (!navigator.geolocation) { $('#gpsTimeNote').textContent = 'No location services on this device.'; return; }
+  if (platform === 'electron') { $('#gpsTimeNote').textContent = 'This computer has no GPS receiver. Use Sync on the FT8 screen (internet time) instead.'; return; }
+  $('#gpsTimeNote').textContent = 'Waiting for a GPS fix…';
+  navigator.geolocation.getCurrentPosition((pos) => {
+    const offset = pos.timestamp - Date.now();
+    // A "fix time" equal to the system clock means the device didn't report satellite time.
+    if (Math.abs(offset) < 30) { $('#gpsTimeNote').textContent = 'This device reports its own clock, not GPS time, so there is nothing to correct. Use Sync on the FT8 screen instead.'; return; }
+    if (Math.abs(offset) > 120_000) { $('#gpsTimeNote').textContent = `GPS time differs by ${(offset / 1000).toFixed(0)} s — too far to trust; check the device's date and time.`; return; }
+    settings.ft8.clockMs = Math.round(offset);
+    save(settings); ft8.applySettings();
+    $('#gpsTimeNote').textContent = `FT8 clock set from GPS: ${(offset / 1000).toFixed(2)} s correction.`;
+  }, (err) => { $('#gpsTimeNote').textContent = `No GPS fix: ${err.message}`; }, { enableHighAccuracy: true, maximumAge: 0, timeout: 60_000 });
+});
+// ---- Band activity colours (Settings → Digital) ----
+function renderColorTable(c: Record<ColorKey, ColorRule>) {
+  $('#sF8Colors').innerHTML = COLOR_CATS.map(({ key, label, hint }) => `
+    <label title="${esc(hint)}"><input type="checkbox" data-cc-on="${key}" ${c[key].on ? 'checked' : ''} /> ${esc(label)}</label>
+    <span class="prev" data-cc-prev="${key}" style="color:${c[key].fg};background:${c[key].bg || 'transparent'}">CQ K7STY DM43</span>
+    <input type="color" data-cc-fg="${key}" value="${c[key].fg}" title="Text colour" />
+    <span><input type="color" data-cc-bg="${key}" value="${c[key].bg || '#000000'}" title="Background (tick to use)" /> <input type="checkbox" data-cc-bgon="${key}" ${c[key].bg ? 'checked' : ''} title="Use a background colour" /></span>`).join('');
+}
+function readColorTable(): Record<ColorKey, ColorRule> {
+  const out = {} as Record<ColorKey, ColorRule>;
+  for (const { key } of COLOR_CATS) {
+    const q = (a: string) => document.querySelector<HTMLInputElement>(`[data-cc-${a}="${key}"]`)!;
+    out[key] = { on: q('on').checked, fg: q('fg').value, bg: q('bgon').checked ? q('bg').value : '' };
+  }
+  return out;
+}
+$('#sF8Colors').addEventListener('input', () => {
+  const c = readColorTable();
+  for (const { key } of COLOR_CATS) { const el = document.querySelector<HTMLElement>(`[data-cc-prev="${key}"]`)!; el.style.color = c[key].fg; el.style.background = c[key].bg || 'transparent'; }
+});
+$('#btnF8ColorReset').addEventListener('click', () => renderColorTable(colorsWithDefaults()));
+function updateRigNote() {
+  const id = ($('#sRig') as HTMLSelectElement).value as RigModel;
+  ($('#sSlotWrap') as HTMLElement).hidden = id !== 'ft710';
+  $('#rigNote').textContent = id === 'g90'
+    ? 'G90: CI-V at 19200 bps, 1 stop bit, address 0x70, cable into the display head\'s COMM port. FT8 uses USB mode; CW text sending is not available over CAT.'
+    : id === 'qmx' ? 'QMX / QMX+: one USB cable gives CAT and audio. Keyboard CW uses the QMX\'s text buffer (KY); output power is set by its supply voltage. Leave "TS-480 KY mode" off in the QMX System menu. Baud rate doesn\'t matter over USB.'
+    : `FT-710: set CAT-1 RATE to match (OPERATION SETTING → GENERAL). For keyboard CW, set CW memory ${($('#sSlot') as HTMLSelectElement).value} to TEXT in the radio's keyer menu (CW SETTING → KEYER); DitDahDeck turns BK-IN on when it sends. FT8 uses DATA-U.`;
+}
+$('#sSlot').addEventListener('change', () => updateRigNote());
+$('#sRig').addEventListener('change', () => {
+  const r = rigInfo(($('#sRig') as HTMLSelectElement).value as RigModel);
+  ($('#sBaud') as HTMLSelectElement).value = String(r.baud);
+  ($('#sStop') as HTMLSelectElement).value = String(r.stopBits);
+  updateRigNote();
+});
+
+// ---- Theme (live preview) ----
+let accentTouched = false;
+($('#dTheme') as HTMLSelectElement).addEventListener('change', () => {
+  accentTouched = false;
+  applyTheme(($('#dTheme') as HTMLSelectElement).value);
+  inp('#dAccent').value = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+});
+inp('#dAccent').addEventListener('input', () => { accentTouched = true; document.documentElement.style.setProperty('--accent', inp('#dAccent').value); });
+$('#dAccentReset').addEventListener('click', () => { accentTouched = false; applyTheme(($('#dTheme') as HTMLSelectElement).value); inp('#dAccent').value = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); });
+
+// ---- Layout editing ----
+document.body.insertAdjacentHTML('beforeend', `
+<div id="layoutBar" hidden>
+  <b>Editing layout</b>
+  <span class="hint grow">Drag anything outlined to move it · tap it to hide or show it</span>
+  <label>Theme <select id="lyTheme" class="sm">${THEMES.map((t) => `<option value="${t.id}">${t.label}</option>`).join('')}</select></label>
+  <label>Side pane <select id="lySide" class="sm"><option value="right">Right</option><option value="left">Left</option></select></label>
+  <label>Width <input type="range" id="lyWidth" min="22" max="60" step="1" /></label>
+  <label>Waterfall <input type="range" id="lyWf" min="40" max="300" step="10" /></label>
+  <label><input type="checkbox" id="lySwap" /> FT8: My activity first</label>
+  <button type="button" class="sm" id="lyMove" title="Move this bar to the other end of the screen">⇅ Move bar</button>
+  <button type="button" class="sm" id="lyReset">Reset</button>
+  <button type="button" class="sm primary" id="lyDone">Done</button>
+</div>`);
+function enterLayoutEdit() {
+  const l = settings.layout;
+  ($('#lyTheme') as HTMLSelectElement).value = settings.theme.id;
+  ($('#lySide') as HTMLSelectElement).value = l.paneSide;
+  inp('#lyWidth').value = String(l.paneWidth); inp('#lyWf').value = String(l.wfHeight); inp('#lySwap').checked = l.ft8Swap;
+  if (pane() === 'none' && !settings.ft8Mode) setPane('map'); // show the side pane so its place and width can be seen
+  $('#shell').classList.add('editing');
+  $('#layoutBar').hidden = false;
+}
+function exitLayoutEdit() {
+  $('#shell').classList.remove('editing');
+  $('#layoutBar').hidden = true;
+  save(settings);
+  setTimeout(() => map?.invalidateSize(), 50);
+  flash('Layout saved');
+}
+const lyChanged = () => { applyLayout(settings.layout); save(settings); setTimeout(() => map?.invalidateSize(), 50); };
+$('#btnEditLayout').addEventListener('click', () => { dlg.close('ok'); setTimeout(enterLayoutEdit, 50); });
+($('#lyTheme') as HTMLSelectElement).addEventListener('change', (e) => { settings.theme = { id: (e.target as HTMLSelectElement).value, accent: '' }; applyTheme(settings.theme.id); save(settings); });
+($('#lySide') as HTMLSelectElement).addEventListener('change', (e) => { settings.layout.paneSide = (e.target as HTMLSelectElement).value as 'left' | 'right'; lyChanged(); });
+inp('#lyWidth').addEventListener('input', () => { settings.layout.paneWidth = Number(inp('#lyWidth').value); lyChanged(); });
+inp('#lyWf').addEventListener('input', () => { settings.layout.wfHeight = Number(inp('#lyWf').value); lyChanged(); });
+inp('#lySwap').addEventListener('change', () => { settings.layout.ft8Swap = inp('#lySwap').checked; lyChanged(); });
+$('#lyReset').addEventListener('click', () => {
+  if (!confirm('Put the layout back to the original?')) return;
+  document.querySelectorAll<HTMLElement>('[data-lid]').forEach((el) => { el.style.order = ''; });
+  settings.layout = defaultLayout(); lyChanged(); enterLayoutEdit();
+});
+$('#lyDone').addEventListener('click', exitLayoutEdit);
+$('#lyMove').addEventListener('click', () => $('#layoutBar').classList.toggle('top'));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#shell').classList.contains('editing')) exitLayoutEdit(); });
+tagLayout();
+applyLayout(settings.layout);
+enableEditing(() => settings.layout, () => save(settings));
+applyTheme(settings.theme.id, settings.theme.accent);
+
+// Display settings → CSS variables
+const FONTS: Record<string, string> = {
+  system: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+  rounded: 'ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif',
+  mono: 'ui-monospace, "SF Mono", "Roboto Mono", Menlo, monospace',
+};
+function applyDisplay(d = settings.display) {
+  const r = document.documentElement.style;
+  r.setProperty('--fs-base', `${d.base}px`);
+  r.setProperty('--fs-table', `${d.table}px`);
+  r.setProperty('--fs-log', `${d.log}px`);
+  r.setProperty('--fs-freq', `${d.freq}px`);
+  r.setProperty('--font-ui', FONTS[d.font] ?? FONTS.system);
+  setTimeout(() => map?.invalidateSize(), 50);
+}
+const readDisplay = (): Settings['display'] => ({
+  base: Number(($('#dBase') as HTMLSelectElement).value), table: Number(($('#dTable') as HTMLSelectElement).value),
+  log: Number(($('#dLog') as HTMLSelectElement).value), freq: Number(($('#dFreq') as HTMLSelectElement).value),
+  font: ($('#dFont') as HTMLSelectElement).value as Settings['display']['font'],
+  poUnit: ($('#dPoUnit') as HTMLSelectElement).value as 'pct' | 'w', poFullW: Number(inp('#dPoFull').value) || 0,
+});
+/** PO meter text: watts (measured if the radio reports it, else meter × full scale) or percent. */
+function poText(frac: number): string {
+  if (settings.display.poUnit === 'pct') return `${Math.round(frac * 100)}%`;
+  if (st.poWatts != null) return `${st.poWatts < 10 ? st.poWatts.toFixed(1) : Math.round(st.poWatts)} W`;
+  const full = settings.display.poFullW || radio?.caps.maxPowerW || 100;
+  const w = frac * full;
+  return `${w < 10 ? w.toFixed(1) : Math.round(w)} W`;
+}
+['#dBase', '#dTable', '#dLog', '#dFreq', '#dFont'].forEach((id) => $(id).addEventListener('change', () => applyDisplay(readDisplay())));
+
+// Grid: offer the activation site's grid, or this device's GPS position.
+function siteGrid(): { grid: string; ref: string; name: string } | null {
+  for (const row of document.querySelectorAll<HTMLElement>('.actrow')) {
+    const sig = (row.querySelector('.actsig') as HTMLSelectElement).value;
+    const ref = (row.querySelector('.actref') as HTMLInputElement).value.trim().toUpperCase();
+    const info = ref ? cachedRef(sig, ref) : undefined;
+    if (info?.status !== 'found') continue;
+    const grid = info.grid && info.grid.length >= 6 ? info.grid.slice(0, 4).toUpperCase() + info.grid.slice(4, 6).toLowerCase()
+      : info.lat !== undefined && info.lon !== undefined ? latLonToGrid(info.lat, info.lon) : '';
+    if (grid) return { grid, ref, name: info.name ?? '' };
+  }
+  return null;
+}
+function updateGridHint() {
+  const site = siteGrid();
+  const cur = inp('#sGrid').value.trim();
+  const el = $('#gridHint');
+  if (!site || (cur && sameGrid(cur, site.grid))) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = `📍 ${esc(site.ref)}${site.name ? ` (${esc(site.name)})` : ''} is in <b class="mono">${esc(site.grid)}</b>${cur ? `, your grid is <span class="mono">${esc(cur)}</span>` : ''}.
+    <button type="button" class="sm" id="btnUseSiteGrid">Use ${esc(site.grid)}</button>`;
+  $('#btnUseSiteGrid').addEventListener('click', () => { inp('#sGrid').value = site.grid; updateGridHint(); });
+}
+inp('#sGrid').addEventListener('input', updateGridHint);
+$('#btnGps').addEventListener('click', async () => {
+  const btn = $('#btnGps') as HTMLButtonElement;
+  btn.disabled = true; btn.textContent = '📍 …';
+  const loc = await getLocation();
+  btn.disabled = false; btn.textContent = '📍 GPS';
+  if (!loc) return;
+  const g = latLonToGrid(loc.lat, loc.lon);
+  inp('#sGrid').value = g;
+  $('#gridHint').hidden = false;
+  $('#gridHint').innerHTML = `📍 ${loc.source === 'gps' ? `Location ${loc.lat.toFixed(4)}, ${loc.lon.toFixed(4)} (±${Math.round(loc.accuracy)} m)` : 'Location set by hand'} → <b class="mono">${esc(g)}</b>`;
+});
+
+// ---- Location: GPS with a retry, then a manual fallback ----
+type Loc = { lat: number; lon: number; accuracy: number; source: 'gps' | 'manual' };
+const geo = (opts: PositionOptions) => new Promise<GeolocationPosition>((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, opts));
+async function getLocation(): Promise<Loc | null> {
+  let why = '';
+  if (!('geolocation' in navigator)) why = 'This device doesn’t offer location.';
+  else {
+    try {
+      // Computers have no GPS: one quick Wi-Fi based fix, then straight to picking it by hand.
+      // Phones: a precise GPS fix, then a short coarse try.
+      const desktop = platform === 'electron' || (platform === 'web' && !/Android|iPhone|iPad/i.test(navigator.userAgent));
+      const p = desktop
+        ? await geo({ enableHighAccuracy: false, timeout: 6000, maximumAge: 30 * 60_000 })
+        : await geo({ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 })
+          .catch((e: GeolocationPositionError) => { if (e.code === e.PERMISSION_DENIED) throw e; return geo({ enableHighAccuracy: false, timeout: 6000, maximumAge: 10 * 60_000 }); });
+      return { lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy, source: 'gps' };
+    } catch (e) {
+      const err = e as GeolocationPositionError;
+      why = err.code === err.PERMISSION_DENIED
+        ? 'Location permission is off for this app. On a Mac: System Settings → Privacy & Security → Location Services, and allow it for DitDahDeck (or Chrome/Electron). On Android: allow Location for DitDahDeck.'
+        : 'Couldn’t get a location fix. A MacBook has no GPS: macOS finds its location from nearby Wi‑Fi networks, so Wi‑Fi must be on (it doesn’t need to be connected) and Location Services allowed for DitDahDeck. In a remote park with no Wi‑Fi around, use your phone, or set the location here.';
+    }
+  }
+  return manualLocation(why);
+}
+const dlgLoc = $('#dlgLoc') as HTMLDialogElement;
+let locMap: L.Map | null = null;
+let locMarker: L.CircleMarker | null = null;
+function parseLoc(text: string): [number, number] | null {
+  const t = text.trim();
+  const m = t.match(/^(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)$/);
+  if (m) { const la = Number(m[1]), lo = Number(m[2]); return Math.abs(la) <= 90 && Math.abs(lo) <= 180 ? [la, lo] : null; }
+  return gridToLatLon(t);
+}
+function manualLocation(why: string): Promise<Loc | null> {
+  return new Promise((resolve) => {
+    let picked: [number, number] | null = parseLoc(inp('#sGrid')?.value ?? '') ?? myLatLon();
+    $('#locWhy').textContent = why;
+    inp('#locInput').value = '';
+    const show = () => {
+      $('#locPicked').textContent = picked ? `Selected ${picked[0].toFixed(4)}, ${picked[1].toFixed(4)} → grid ${latLonToGrid(picked[0], picked[1])}` : '';
+      if (locMap && picked) { (locMarker ??= L.circleMarker(picked, { radius: 7, color: '#fff', weight: 2, fillColor: '#e5484d', fillOpacity: 1 }).addTo(locMap)).setLatLng(picked); }
+    };
+    let result: Loc | null = null;
+    const onUse = () => { if (picked) { result = { lat: picked[0], lon: picked[1], accuracy: 0, source: 'manual' }; dlgLoc.close(); } else inp('#locInput').focus(); };
+    const onInput = () => { const p = parseLoc(inp('#locInput').value); if (p) { picked = p; show(); locMap?.setView(p, Math.max(locMap.getZoom(), 9)); } };
+    const onRetry = async () => { dlgLoc.close(); result = await getLocation(); resolve(result); done = true; };
+    let done = false;
+    $('#btnLocUse').onclick = onUse;
+    $('#btnLocRetry').onclick = onRetry;
+    inp('#locInput').oninput = onInput;
+    dlgLoc.addEventListener('close', () => { if (!done) { done = true; resolve(result); } }, { once: true });
+    dlgLoc.showModal();
+    setTimeout(() => {
+      if (!locMap) {
+        locMap = L.map('locMap', { zoomControl: true }).setView(picked ?? [39, -98], picked ? 9 : 3);
+        L.tileLayer((settings as Settings & { tileUrl?: string }).tileUrl || DEFAULT_TILES, { maxZoom: 15, className: 'tiles-dark', attribution: '© OpenStreetMap contributors' }).addTo(locMap);
+        locMap.on('click', (ev: L.LeafletMouseEvent) => { picked = [ev.latlng.lat, ev.latlng.lng]; show(); });
+      } else { locMap.invalidateSize(); if (picked) locMap.setView(picked, 9); }
+      show();
+    }, 50);
+  });
+}
+
+// Callsign lookup settings
+const readLookup = (): Settings['lookup'] => ({
+  primary: ($('#lkPrimary') as HTMLSelectElement).value, fallback: ($('#lkFallback') as HTMLSelectElement).value,
+  qrzUser: inp('#lkQrzUser').value.trim(), qrzPass: inp('#lkQrzPass').value,
+  hamqthUser: inp('#lkHqUser').value.trim(), hamqthPass: inp('#lkHqPass').value, hamqthKey: inp('#lkHqKey').value.trim(),
+});
+function updateLkNote() {
+  const l = readLookup();
+  const used = new Set([l.primary, l.fallback]);
+  ($('.lk-qrz') as HTMLElement).hidden = !used.has('qrz');
+  ($('.lk-hamqth') as HTMLElement).hidden = !used.has('hamqth');
+  $('#lkNote').textContent = [l.primary, l.fallback].filter((x, i, a) => x !== 'none' && a.indexOf(x) === i)
+    .map((id) => { const p = PROVIDERS.find((x) => x.id === id)!; return `${p.label}: ${p.note}`; }).join(' · ');
+}
+['#lkPrimary', '#lkFallback'].forEach((id) => $(id).addEventListener('change', updateLkNote));
+$('#btnLkTest').addEventListener('click', async () => {
+  const l = readLookup();
+  const call = inp('#sCall').value.trim().toUpperCase() || 'W1AW';
+  $('#lkTestOut').textContent = `Looking up ${call}…`;
+  clearCallbookSession();
+  const res = await lookupCall(call, l.primary as Provider, 'none', { qrzUser: l.qrzUser, qrzPass: l.qrzPass, hamqthUser: l.hamqthUser, hamqthPass: l.hamqthPass, hamqthKey: l.hamqthKey }, false);
+  $('#lkTestOut').textContent = res.ok
+    ? `✓ ${res.info.call}: ${[res.info.name, res.info.qth, res.info.country, res.info.grid].filter(Boolean).join(' · ')} (via ${res.info.source})`
+    : `✕ ${res.error}`;
+});
+
+// "What can I activate here?" — GPS + nearby references
+const dlgNear = $('#dlgNear') as HTMLDialogElement;
+let nearFound: NearbyRef[] = [];
+let nearGridValue = '';
+const fmtDist = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`) + ` (${(m / 1609.344).toFixed(m < 1609 ? 2 : 1)} mi)`;
+$('#btnNearMe').addEventListener('click', async () => {
+  const btn = $('#btnNearMe') as HTMLButtonElement;
+  btn.disabled = true; btn.textContent = '📍 Getting location…';
+  const loc = await getLocation();
+  if (!loc) { btn.disabled = false; btn.textContent = '📍 What can I activate here?'; return; }
+  const { lat, lon, accuracy } = loc;
+  btn.textContent = '📍 Looking up references…';
+  try { nearFound = await nearbyRefs(lat, lon, SIGS); }
+  catch (e) { alert(`Couldn't look up nearby references (${(e as Error).message}). This needs an internet connection.`); nearFound = []; }
+  btn.disabled = false; btn.textContent = '📍 What can I activate here?';
+  if (!nearFound.length) { alert('No references found within 10 km.'); return; }
+  nearGridValue = latLonToGrid(lat, lon);
+  $('#nearWhere').textContent = loc.source === 'gps'
+    ? `You're at ${lat.toFixed(5)}, ${lon.toFixed(5)} (±${Math.round(accuracy)} m), grid ${nearGridValue}.`
+    : `Using the location you set (${lat.toFixed(4)}, ${lon.toFixed(4)}), grid ${nearGridValue}.`;
+  $('#nearGridVal').textContent = nearGridValue;
+  ($('#nearGridRow') as HTMLElement).hidden = sameGrid(inp('#sGrid').value.trim() || 'XX00', nearGridValue);
+  const already = new Set(readActRows().map((a) => `${a.sig}|${a.ref}`));
+  $('#nearList').innerHTML = nearFound.map((r, i) => `
+    <label class="nearitem ${r.likely ? 'likely' : ''}">
+      <input type="checkbox" data-near="${i}" ${r.likely || already.has(`${r.sig}|${r.ref.toUpperCase()}`) ? 'checked' : ''} />
+      <span class="sb" style="--c:${SIG_COLORS[r.sig] ?? '#8b9bab'}">${esc(r.sig)}</span>
+      <b class="mono">${esc(r.ref)}</b>
+      <span class="nm">${esc(r.name)}</span>
+      <span class="hint dist">${r.sig === 'Tiles' ? 'here' : fmtDist(r.distM)}</span>
+      <span class="hint note">${r.likely ? '✓ ' : ''}${esc(r.note)}</span>
+    </label>`).join('');
+  dlgNear.showModal();
+});
+$('#btnUseNear').addEventListener('click', () => {
+  const chosen = [...document.querySelectorAll<HTMLInputElement>('[data-near]')].filter((c) => c.checked).map((c) => nearFound[Number(c.dataset.near)]);
+  if (!chosen.length) { dlgNear.close(); return; }
+  renderActRows(chosen.map((r) => ({ sig: r.sig, ref: r.ref })));
+  if (!($('#nearGridRow') as HTMLElement).hidden && inp('#nearGrid').checked) inp('#sGrid').value = nearGridValue;
+  updateGridHint();
+  dlgNear.close();
+  if (actEditorOnActivate()) {
+    if (!($('#nearGridRow') as HTMLElement).hidden && inp('#nearGrid').checked && nearGridValue) settings.myGrid = nearGridValue;
+    applyActEdits();
+    flash(`Activating ${chosen.map((r) => r.ref).join(', ')}`);
+  } else flash(`Activating ${chosen.map((r) => r.ref).join(', ')} — press Save to keep it`);
+});
+
+// Activation rows in Settings — each reference is looked up so a typo shows immediately.
+const refInfoHtml = (i?: RefInfo, pending = false) => {
+  if (pending) return '<span class="hint">checking…</span>';
+  if (!i) return '';
+  if (i.status === 'found') return `<span class="refok">✓ ${esc(i.name ?? '')}</span>${i.grid && !(i.name ?? '').includes(i.grid) ? ` <span class="hint mono">${esc(i.grid)}</span>` : ''}`;
+  return `<span class="${i.status === 'offline' ? 'hint' : 'refbad'}">${i.status === 'offline' ? '' : '⚠ '}${esc(i.message ?? '')}</span>`;
+};
+function renderActRows(rows: { sig: string; ref: string }[]) {
+  if (!rows.length) { $('#actRows').innerHTML = '<p class="hint actnone">Not activating anything (hunting). Use + Add reference when you head out.</p>'; updateGridHint(); return; }
+  $('#actRows').innerHTML = rows.map((a, i) => `
+    <div class="actrow" data-i="${i}">
+      <select class="actsig">${SIGS.filter((x) => !SPOT_ONLY_PROGRAMS.includes(x)).map((x) => `<option ${x === a.sig ? 'selected' : ''}>${x}</option>`).join('')}</select>
+      <input class="actref mono ${a.sig === 'Tiles' ? 'grid' : ''}" value="${esc(a.ref)}" placeholder="reference" autocapitalize="characters" autocomplete="off" spellcheck="false" list="refsug${i}" maxlength="20" />
+      <datalist id="refsug${i}"></datalist>
+      <span class="actinfo">${a.ref ? refInfoHtml(cachedRef(a.sig, a.ref)) : ''}</span>
+      <button type="button" class="mini actdel" aria-label="Remove">✕</button>
+    </div>`).join('');
+  document.querySelectorAll<HTMLElement>('.actrow').forEach((row) => {
+    const ref = (row.querySelector('.actref') as HTMLInputElement).value;
+    if (ref && cachedRef((row.querySelector('.actsig') as HTMLSelectElement).value, ref)?.status !== 'found') void checkRow(row);
+  });
+}
+const rowTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+async function checkRow(row: HTMLElement) {
+  const sig = (row.querySelector('.actsig') as HTMLSelectElement).value;
+  const input = row.querySelector('.actref') as HTMLInputElement;
+  const ref = input.value.trim().toUpperCase();
+  const out = row.querySelector('.actinfo') as HTMLElement;
+  if (ref.length < 3) { out.innerHTML = ''; return; }
+  out.innerHTML = refInfoHtml(undefined, true);
+  const info = await lookupRef(sig, ref);
+  if (input.value.trim().toUpperCase() === ref) out.innerHTML = refInfoHtml(info); // ignore stale answers
+  updateGridHint();
+}
+async function suggestRow(row: HTMLElement) {
+  const sig = (row.querySelector('.actsig') as HTMLSelectElement).value;
+  const input = row.querySelector('.actref') as HTMLInputElement;
+  const prefix = input.value.trim();
+  const dl = row.querySelector('datalist') as HTMLDataListElement;
+  if (prefix.length < 3 || sig === 'Tiles') { dl.innerHTML = ''; return; }
+  const list = await searchRefs(sig, prefix);
+  dl.innerHTML = list.map((r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
+}
+$('#actRows').addEventListener('input', (e) => {
+  const row = (e.target as HTMLElement).closest<HTMLElement>('.actrow');
+  if (!row) return;
+  clearTimeout(rowTimers.get(row));
+  rowTimers.set(row, setTimeout(() => { void checkRow(row); void suggestRow(row); }, 450));
+});
+$('#actRows').addEventListener('change', (e) => {
+  const row = (e.target as HTMLElement).closest<HTMLElement>('.actrow');
+  if (row) void checkRow(row);
+});
+const readActRows = () => [...document.querySelectorAll<HTMLElement>('.actrow')].map((r) => {
+  const sig = (r.querySelector('.actsig') as HTMLSelectElement).value;
+  const raw = (r.querySelector('.actref') as HTMLInputElement).value.trim();
+  return { sig, ref: sig === 'Tiles' ? normGrid(raw) : raw.toUpperCase() };
+}).filter((a) => a.ref);
+$('#btnAddAct').addEventListener('click', () => {
+  const rows = [...document.querySelectorAll<HTMLElement>('.actrow')].map((r) => ({
+    sig: (r.querySelector('.actsig') as HTMLSelectElement).value, ref: (r.querySelector('.actref') as HTMLInputElement).value,
+  }));
+  rows.push({ sig: rows[rows.length - 1]?.sig ?? 'POTA', ref: '' });
+  // The "Not activating" note isn't a row; renderActRows replaces it.
+  renderActRows(rows);
+  (document.querySelectorAll<HTMLInputElement>('.actref')[rows.length - 1])?.focus();
+});
+$('#actRows').addEventListener('click', (e) => {
+  const del = (e.target as HTMLElement).closest('.actdel');
+  if (del) { del.closest('.actrow')!.remove(); if (!document.querySelector('.actrow')) renderActRows([]); }
+});
+
+// ======================================================================
+// Self-spot
+// ======================================================================
+const dlgSpot = $('#dlgSpot') as HTMLDialogElement;
+$('#btnSpotMe').addEventListener('click', () => {
+  if (!settings.myCall) { flash('Set your callsign in Settings first', true); return; }
+  const acts = activeRefs(settings);
+  inp('#spFreq').value = st.connected ? (st.freqHz / 1000).toFixed(1) : qFreq.value;
+  ($('#spMode') as HTMLSelectElement).value = st.connected ? (adifMode(st.mode).mode === 'SSB' ? 'SSB' : adifMode(st.mode).mode) : qMode.value;
+  inp('#spComment').value = settings.spotting.comment;
+  $('#spResults').innerHTML = '';
+  $('#spTargets').innerHTML = acts.length
+    ? `<p class="hint">Spotting <b>${esc(settings.myCall)}</b> at:</p>` + acts.map((a, i) => {
+      const r = routeFor(a.sig, settings.spotting);
+      return `<label class="sptarget"><span><input type="checkbox" data-act="${i}" ${r.ready ? 'checked' : 'disabled'} />
+        <span class="sb" style="--c:${SIG_COLORS[a.sig] ?? '#8b9bab'}">${esc(a.sig)}</span> <b class="mono">${esc(a.ref)}</b>
+        <span class="hint">${esc(cachedRef(a.sig, a.ref)?.name ?? '')}</span></span>
+        <span class="hint">${r.ready ? `→ ${esc(r.via)}` : `needs ${esc(r.need ?? '')}`}</span></label>`;
+    }).join('')
+    : '<p class="hint">Add what you are activating in ⚙︎ Settings first.</p>';
+  ($('#btnSendSpot') as HTMLButtonElement).disabled = !acts.length;
+  dlgSpot.showModal();
+});
+$('#btnSendSpot').addEventListener('click', async () => {
+  const acts = activeRefs(settings);
+  const chosen = [...document.querySelectorAll<HTMLInputElement>('[data-act]')].filter((c) => c.checked).map((c) => acts[Number(c.dataset.act)]);
+  const khz = parseFloat(inp('#spFreq').value.replace(',', '.'));
+  if (!chosen.length || !Number.isFinite(khz)) return;
+  const btn = $('#btnSendSpot') as HTMLButtonElement;
+  btn.disabled = true; btn.textContent = 'Sending…';
+  let results: SpotResult[] = [];
+  try {
+    results = await sendSelfSpots({ myCall: settings.myCall, freqHz: khz * 1000, mode: ($('#spMode') as HTMLSelectElement).value,
+      comment: inp('#spComment').value.trim(), activations: chosen }, settings.spotting);
+  } catch (e) { results = [{ target: 'Spot', ok: false, message: (e as Error).message }]; }
+  btn.disabled = false; btn.textContent = 'Send spot';
+  $('#spResults').innerHTML = results.map((r) => `<div class="${r.ok ? 'ok' : 'bad'}">${r.ok ? '✓' : '✕'} ${esc(r.target)} — ${esc(r.message)}</div>`).join('');
+  const sp: SelfSpot = { myCall: settings.myCall, freqHz: khz * 1000, mode: ($('#spMode') as HTMLSelectElement).value, comment: inp('#spComment').value.trim(), activations: chosen };
+  const queued = queueFailed(sp, results);
+  if (queued) $('#spResults').innerHTML += `<div class="hint">No signal: ${queued} spot${queued === 1 ? '' : 's'} queued — sent automatically when you're back online (within 20 minutes).</div>`;
+  if (results.some((r) => r.ok)) { flash(`Spotted: ${results.filter((r) => r.ok).map((r) => r.target).join(', ')}`); lastSpotFetch = 0; lastSelfSpotAt = Date.now(); rememberSpot(khz * 1000, ($('#spMode') as HTMLSelectElement).value); }
+});
+
+// ======================================================================
+// Online logbooks, POTA files, awards
+// ======================================================================
+/** Save one or more text files: share sheet where available (Android), otherwise downloads. */
+async function saveFiles(files: { name: string; text: string }[]) {
+  const objs = files.map((f) => new File([f.text], f.name, { type: 'text/plain' }));
+  try { if (navigator.canShare?.({ files: objs })) { await navigator.share({ files: objs, title: files.length === 1 ? files[0].name : `${files.length} files` }); return; } } catch { /* fall back */ }
+  for (const f of objs) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    await new Promise((r) => setTimeout(r, 300));
+  }
+}
+type ApiTarget = 'qrz' | 'clublog' | 'wrl' | 'eqsl';
+const TARGET_NAME: Record<UploadTarget, string> = { qrz: 'QRZ', clublog: 'Club Log', wrl: 'World Radio League', lotw: 'LoTW', eqsl: 'eQSL' };
+const eqCreds = () => ({ user: settings.uploads.eqslUser || settings.myCall, password: settings.uploads.eqslPassword, nickname: settings.uploads.eqslNickname });
+/** Upload failures are shown (once a minute per service) instead of only going to the CAT log. */
+const upErrShown: Record<string, number> = {};
+function showUploadError(where: string, msg: string) {
+  if (Date.now() - (upErrShown[where] ?? 0) < 60_000) return;
+  upErrShown[where] = Date.now();
+  flash(msg, true);
+}
+async function uploadOne(q: Qso, where: ApiTarget): Promise<boolean> {
+  const u = settings.uploads;
+  if (isUploaded(where, q.id)) return true;
+  try {
+    const r = where === 'qrz' ? await qrzInsert(u.qrzKey, q) : where === 'wrl' ? await wrlInsert(u, q) : where === 'eqsl' ? await eqslInsert(eqCreds(), q) : await clublogInsert(u, q);
+    if (r.ok) { markUploaded(where, q.id); return true; }
+    log('err', `${TARGET_NAME[where]} upload of ${q.call}: ${r.message}`);
+    showUploadError(where, `${TARGET_NAME[where]}: ${q.call} not uploaded — ${r.message.replace(/^(World Radio League|eQSL):?\s*/, '')}`);
+  } catch (e) { log('err', `${TARGET_NAME[where]} upload of ${q.call}: ${(e as Error).message}`); showUploadError(where, `${TARGET_NAME[where]} upload failed: ${(e as Error).message}`); }
+  return false;
+}
+async function autoUpload(q: Qso) {
+  if (platform === 'web' || !navigator.onLine) return; // offline: stays pending, uploaded when back online
+  const u = settings.uploads;
+  if (u.qrzAuto && u.qrzKey) await uploadOne(q, 'qrz');
+  if (u.clublogAuto && u.clublogEmail && u.clublogApi) await uploadOne(q, 'clublog');
+  if (u.wrlAuto && u.wrlKey) await uploadOne(q, 'wrl');
+  if (u.eqslAuto && u.eqslPassword) await uploadOne(q, 'eqsl');
+  renderLog();
+}
+async function uploadPending(quiet = false) {
+  const u = settings.uploads;
+  const targets: ApiTarget[] = [];
+  if (u.qrzKey) targets.push('qrz');
+  if (u.clublogEmail && u.clublogApi) targets.push('clublog');
+  if (u.wrlKey) targets.push('wrl');
+  if (u.eqslPassword) targets.push('eqsl');
+  if (!targets.length) { if (!quiet) flash('Add QRZ, Club Log, World Radio League or eQSL details in Settings → Logging first', true); return; }
+  if (platform === 'web') { if (!quiet) flash('Uploads need the Mac or Android app', true); return; }
+  if (!navigator.onLine) { if (!quiet) flash('No internet right now — the QSOs stay pending and go up when you\'re back online', true); return; }
+  let ok = 0, failed = 0;
+  for (const where of targets) {
+    for (const q of qsos.filter((x) => !isUploaded(where, x.id))) { if (await uploadOne(q, where)) ok++; else failed++; await new Promise((r) => setTimeout(r, where === 'wrl' ? 1100 : where === 'eqsl' ? 600 : 250)); }
+  }
+  renderLog();
+  if (!quiet || failed) flash(`Uploaded ${ok}${failed ? `, ${failed} failed (see CAT traffic log)` : ''}`, failed > 0);
+}
+$('#btnUploadPending').addEventListener('click', () => openActFiles({ title: 'Upload to online logbooks' }));
+// Activations logged without signal: catch up when the connection comes back (and shortly after start-up).
+const anyAutoUpload = () => { const u = settings.uploads; return (u.qrzAuto && u.qrzKey) || (u.clublogAuto && u.clublogApi) || (u.wrlAuto && u.wrlKey) || (u.eqslAuto && u.eqslPassword); };
+window.addEventListener('online', () => { setTimeout(() => { if (anyAutoUpload()) void uploadPending(true); }, 5000); });
+setTimeout(() => { if (anyAutoUpload() && navigator.onLine) void uploadPending(true); }, 20_000);
+setInterval(() => { const u = settings.uploads; if ((u.qrzAuto && u.qrzKey) || (u.clublogAuto && u.clublogApi) || (u.wrlAuto && u.wrlKey) || (u.eqslAuto && u.eqslPassword)) void uploadPending(true); }, 10 * 60_000);
+
+// ---- World Radio League logbooks ----
+$('#btnWrlBooks').addEventListener('click', async () => {
+  const key = inp('#upWrlKey').value.trim();
+  if (!key) { $('#wrlNote').textContent = 'Paste your API key first.'; return; }
+  if (platform === 'web') { $('#wrlNote').textContent = 'Needs the Mac or Android app.'; return; }
+  $('#wrlNote').textContent = 'Loading logbooks…';
+  try {
+    const books = await wrlLogbooks(key);
+    const sel = $('#upWrlBook') as HTMLSelectElement;
+    const cur = sel.value || settings.uploads.wrlLogbook;
+    sel.innerHTML = '<option value="">Default logbook</option>' + books.map((b) => `<option value="${esc(b.id)}" ${b.locked ? 'disabled' : ''}>${esc(b.name)}${b.call ? ` (${esc(b.call)})` : ''}${b.locked ? ' — locked' : ''}</option>`).join('');
+    sel.value = books.some((b) => b.id === cur) ? cur : books.length === 1 ? books[0].id : '';
+    $('#wrlNote').textContent = `${books.length} logbook${books.length === 1 ? '' : 's'} found${books.length > 1 ? ' — pick one' : ''}`;
+  } catch (e) { $('#wrlNote').textContent = `Couldn't load logbooks: ${(e as Error).message}`; }
+});
+
+// ---- eQSL received ----
+const EQSL_KEY = 'rigdeck.eqslconf.v1';
+let eqslConf: { since: string; keys: Set<string> } = (() => {
+  try { const j = JSON.parse(localStorage.getItem(EQSL_KEY) ?? '{}'); return { since: j.since ?? '', keys: new Set<string>(j.keys ?? []) }; } catch { return { since: '', keys: new Set<string>() }; }
+})();
+const isEqslConfirmed = (q: Qso) => eqslConf.keys.has(qsoConfKey(q));
+$('#btnEqConf').addEventListener('click', async () => {
+  const c = { user: inp('#upEqUser').value.trim() || settings.myCall, password: inp('#upEqPass').value, nickname: inp('#upEqNick').value.trim() };
+  if (!c.user || !c.password) { $('#eqNote').textContent = 'Enter your eQSL username and password first.'; return; }
+  if (platform === 'web') { $('#eqNote').textContent = 'Needs the Mac or Android app.'; return; }
+  $('#eqNote').textContent = 'Downloading from eQSL…';
+  try {
+    const text = await eqslInbox(c, (eqslConf.since || '19900101').replace(/-/g, ''));
+    let n = 0;
+    for (const r of parseAdifRecs(text)) {
+      const date = r.QSO_DATE;
+      if (!r.CALL || !r.BAND || !date) continue;
+      const k = confirmKey(r.CALL, r.BAND, r.MODE ?? '', `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`);
+      if (!eqslConf.keys.has(k)) { eqslConf.keys.add(k); n++; }
+    }
+    eqslConf.since = new Date().toISOString().slice(0, 10);
+    try { localStorage.setItem(EQSL_KEY, JSON.stringify({ since: eqslConf.since, keys: [...eqslConf.keys] })); } catch { /* full */ }
+    renderLog();
+    $('#eqNote').textContent = `${n} new eQSL${n === 1 ? '' : 's'} · ${eqslConf.keys.size} received in all`;
+  } catch (e) { $('#eqNote').textContent = (e as Error).message; }
+});
+
+// ---- TQSL station locations ----
+$('#btnLotwFind').addEventListener('click', async () => {
+  const r = await tqslLocations();
+  if (!r.found) { $('#lotwNote').textContent = 'Couldn\'t find TQSL\'s station locations. Open TQSL and create one (Station Locations tab).'; return; }
+  $('#lotwLocs').innerHTML = r.locations.map((l) => `<option value="${esc(l.name)}">${esc(l.call)}${l.grid ? ` ${esc(l.grid)}` : ''}</option>`).join('');
+  const cur = inp('#upLotwLoc').value.trim();
+  const pick = r.locations.find((l) => l.name === cur) ?? (r.locations.length === 1 ? r.locations[0] : r.locations.find((l) => l.call.toUpperCase() === settings.myCall.toUpperCase()));
+  if (pick) { inp('#upLotwLoc').value = pick.name; if (!inp('#upLotwCall').value) inp('#upLotwCall').value = pick.call; }
+  $('#lotwNote').textContent = r.locations.length
+    ? `TQSL locations: ${r.locations.map((l) => `${l.name} (${l.call})`).join(', ')}`
+    : 'TQSL has no station locations yet. Create one in TQSL first.';
+});
+
+// ---- World Radio League key test ----
+$('#btnWrlTest').addEventListener('click', async () => {
+  const key = inp('#upWrlKey').value.trim();
+  if (!key) { $('#wrlNote').textContent = 'Paste your API key first.'; return; }
+  if (platform === 'web') { $('#wrlNote').textContent = 'Needs the Mac or Android app (WRL doesn\'t allow web pages to call it).'; return; }
+  $('#wrlNote').textContent = 'Checking…';
+  try { $('#wrlNote').textContent = await wrlCheck(key); } catch (e) { $('#wrlNote').textContent = (e as Error).message; }
+});
+
+// ---- LoTW ----
+const LOTW_CONF_KEY = 'rigdeck.lotwconf.v1';
+let lotwConf: { since: string; keys: Set<string> } = (() => {
+  try { const j = JSON.parse(localStorage.getItem(LOTW_CONF_KEY) ?? '{}'); return { since: j.since ?? '', keys: new Set<string>(j.keys ?? []) }; } catch { return { since: '', keys: new Set<string>() }; }
+})();
+const qsoConfKey = (q: Qso) => confirmKey(q.call, bandOf(q.freqHz)?.name ? `${bandOf(q.freqHz)!.name}m` : '', q.mode, q.timeOn.slice(0, 10));
+const isLotwConfirmed = (q: Qso) => lotwConf.keys.has(qsoConfKey(q));
+function lotwStatus() {
+  const unsent = qsos.filter((q) => !isUploaded('lotw', q.id)).length;
+  return `${unsent} QSO${unsent === 1 ? '' : 's'} not yet sent to LoTW · ${lotwConf.keys.size} confirmation${lotwConf.keys.size === 1 ? '' : 's'}${lotwConf.since ? ` (checked ${lotwConf.since})` : ''}`;
+}
+async function lotwUpload(quiet = false) {
+  const u = { ...settings.uploads, lotwLocation: inp('#upLotwLoc').value.trim() || settings.uploads.lotwLocation, lotwTqslPath: inp('#upLotwPath').value.trim() || settings.uploads.lotwTqslPath,
+    lotwCall: inp('#upLotwCall').value.trim().toUpperCase() || settings.uploads.lotwCall, lotwKeyPassword: inp('#upLotwKeyPw').value || settings.uploads.lotwKeyPassword };
+  const list = qsos.filter((q) => !isUploaded('lotw', q.id));
+  if (!list.length) { if (!quiet) flash('Everything is already sent to LoTW'); return; }
+  if (!u.lotwLocation) { if (!quiet) flash('Set your TQSL station location name in Settings → Logging first', true); return; }
+  $('#lotwNote').textContent = `Signing ${list.length} QSOs with TQSL…`;
+  try {
+    const r = await tqslSign(lotwAdif(list), { location: u.lotwLocation, path: u.lotwTqslPath, call: u.lotwCall || undefined, password: u.lotwKeyPassword || undefined });
+    if (!r.found) { $('#lotwNote').textContent = 'TQSL isn\'t installed (or set its path). Get it from arrl.org/tqsl-download.'; if (!quiet) flash('TQSL not found', true); return; }
+    const msg = TQSL_CODES[r.code] ?? `TQSL exit code ${r.code}`;
+    if (tqslOk(r.code)) { for (const q of list) markUploaded('lotw', q.id); renderLog(); }
+    else log('err', `LoTW: ${msg}. ${r.out}`);
+    const detail = !tqslOk(r.code) ? (r.out.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^TQSL Version/i.test(l)).slice(-2).join(' ') || '') : '';
+    $('#lotwNote').textContent = `${msg}${detail ? `: ${detail}` : ''}. ${lotwStatus()}`;
+    if (!quiet || !tqslOk(r.code)) flash(`LoTW: ${msg}`, !tqslOk(r.code));
+  } catch (e) { $('#lotwNote').textContent = (e as Error).message; if (!quiet) flash((e as Error).message, true); }
+}
+$('#btnLotwUp').addEventListener('click', () => void lotwUpload());
+$('#btnLotwExport').addEventListener('click', async () => {
+  const list = qsos.filter((q) => !isUploaded('lotw', q.id));
+  if (!list.length) { flash('Everything is already sent to LoTW'); return; }
+  await downloadText(`lotw-${(settings.myCall || 'log').replace(/\//g, '-')}-${new Date().toISOString().slice(0, 10)}.adi`, lotwAdif(list));
+  if (confirm(`Saved ${list.length} QSOs for TQSL. Mark them as sent to LoTW? (Choose Cancel if you might not sign this file.)`)) { for (const q of list) markUploaded('lotw', q.id); renderLog(); }
+  $('#lotwNote').textContent = lotwStatus();
+});
+$('#btnLotwConf').addEventListener('click', async () => {
+  const user = inp('#upLotwUser').value.trim(), pass = inp('#upLotwPass').value;
+  if (!user || !pass) { $('#lotwNote').textContent = 'Enter your LoTW website username and password first.'; return; }
+  if (platform === 'web') { $('#lotwNote').textContent = 'Needs the Mac or Android app.'; return; }
+  $('#lotwNote').textContent = 'Downloading confirmations from LoTW…';
+  try {
+    const since = lotwConf.since || '1990-01-01';
+    const text = await lotwConfirmations(user, pass, since);
+    let n = 0;
+    for (const r of parseAdifRecs(text)) {
+      const call = r.CALL, band = r.BAND, mode = r.MODE, date = r.QSO_DATE;
+      if (!call || !band || !date) continue;
+      const k = confirmKey(call, band, mode ?? '', `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`);
+      if (!lotwConf.keys.has(k)) { lotwConf.keys.add(k); n++; }
+    }
+    lotwConf.since = new Date().toISOString().slice(0, 10);
+    try { localStorage.setItem(LOTW_CONF_KEY, JSON.stringify({ since: lotwConf.since, keys: [...lotwConf.keys] })); } catch { /* full */ }
+    renderLog();
+    $('#lotwNote').textContent = `${n} new confirmation${n === 1 ? '' : 's'}. ${lotwStatus()}`;
+  } catch (e) { $('#lotwNote').textContent = (e as Error).message; }
+});
+setInterval(() => { if (platform === 'electron' && settings.uploads.lotwAuto && settings.uploads.lotwLocation) void lotwUpload(true); }, 30 * 60_000);
+
+// Activation log files (every programme) + online-logbook catch-up
+const dlgPota = $('#dlgPota') as HTMLDialogElement;
+let actG: ActGroup[] = [];
+let actPreselect: Set<string> | null = null;
+const groupKey = (g: ActGroup) => `${g.sig}|${g.ref}|${g.date}`;
+function renderActFiles() {
+  const sig = ($('#potaSig') as HTMLSelectElement).value;
+  const list = actG.filter((g) => !sig || g.sig === sig);
+  $('#potaCount').textContent = `${list.length} activation${list.length === 1 ? '' : 's'}`;
+  $('#potaList').innerHTML = list.length ? list.map((g) => {
+    const i = actG.indexOf(g);
+    const goal = FILE_GOALS[g.sig] ?? 0;
+    const okN = !goal || g.qsos.length >= goal;
+    const checked = actPreselect ? actPreselect.has(groupKey(g)) : (i < 4 && g.date === actG[0].date);
+    return `<label class="potarow"><input type="checkbox" data-pg="${i}" ${checked ? 'checked' : ''} />
+      <b class="pill">${esc(g.sig)}</b> <b class="mono">${esc(g.ref)}</b> <span class="mono">${g.date}</span>
+      <span class="${okN ? 'ok' : 'warn'}">${g.qsos.length} QSO${g.qsos.length === 1 ? '' : 's'}${goal ? (okN ? ' ✓' : ` (needs ${goal})`) : ''}</span>
+      <span class="hint">${esc(cachedRef(g.sig, g.ref)?.name ?? '')} · ${esc(activationFile(g, settings.myCall, __APP_VERSION__).how)}</span></label>`;
+  }).join('') : '<p class="hint">No activations in DitDahDeck\'s log yet. Set what you\'re activating before logging.</p>';
+}
+function renderUploadNote() {
+  const u = settings.uploads;
+  const parts: string[] = [];
+  const pend = (w: UploadTarget) => qsos.filter((q) => !isUploaded(w, q.id)).length;
+  if (u.qrzKey) parts.push(`QRZ ${pend('qrz')}`);
+  if (u.clublogEmail && u.clublogApi) parts.push(`Club Log ${pend('clublog')}`);
+  if (u.wrlKey) parts.push(`World Radio League ${pend('wrl')}`);
+  if (u.eqslPassword) parts.push(`eQSL ${pend('eqsl')}`);
+  if (platform === 'electron' && u.lotwLocation) parts.push(`LoTW ${pend('lotw')}`);
+  $('#potaUpNote').textContent = parts.length
+    ? `QSOs not yet uploaded: ${parts.join(' · ')}. QSOs logged without internet stay here until they're uploaded${navigator.onLine ? '.' : ' — you look offline right now.'}`
+    : 'No online logbooks set up (Settings → Logging: QRZ, Club Log, World Radio League, eQSL, LoTW).';
+  ($('#btnPotaUpload') as HTMLButtonElement).disabled = !parts.length;
+}
+function openActFiles(opts: { preselect?: ActGroup[]; title?: string } = {}) {
+  actG = activationGroups(qsos);
+  actPreselect = opts.preselect ? new Set(opts.preselect.map(groupKey)) : null;
+  const sigs = [...new Set(actG.map((g) => g.sig))];
+  ($('#potaSig') as HTMLSelectElement).innerHTML = '<option value="">All</option>' + sigs.map((x) => `<option>${esc(x)}</option>`).join('');
+  $('#potaTitle').textContent = opts.title ?? 'Activation log files';
+  renderActFiles();
+  renderUploadNote();
+  if (!dlgPota.open) dlgPota.showModal();
+}
+$('#btnPotaFiles').addEventListener('click', () => openActFiles());
+$('#potaSig').addEventListener('change', renderActFiles);
+$('#btnPotaSave').addEventListener('click', async () => {
+  const chosen = [...document.querySelectorAll<HTMLInputElement>('[data-pg]')].filter((c) => c.checked).map((c) => actG[Number(c.dataset.pg)]);
+  if (!chosen.length) return;
+  await saveFiles(chosen.map((g) => { const f = activationFile(g, settings.myCall, __APP_VERSION__); return { name: f.name, text: f.text }; }));
+});
+$('#btnPotaUpload').addEventListener('click', async () => {
+  const b = $('#btnPotaUpload') as HTMLButtonElement;
+  b.disabled = true; b.textContent = 'Uploading…';
+  await uploadPending();
+  if (platform === 'electron' && settings.uploads.lotwLocation) await lotwUpload(true);
+  b.textContent = 'Upload pending now';
+  renderUploadNote();
+});
+
+// Awards
+const dlgAwards = $('#dlgAwards') as HTMLDialogElement;
+let gridLayer: L.LayerGroup | null = null;
+async function renderAwards() {
+  $('#awBody').innerHTML = '<p class="hint">Working it out…</p>';
+  await loadDxcc();
+  const a = computeAwards(allQsos(), dxccOf, ($('#awBand') as HTMLSelectElement).value, ($('#awMode') as HTMLSelectElement).value as ModeClass);
+  // pota.app lists (all bands/modes) count too when no band/mode filter is set.
+  const unfiltered = !($('#awBand') as HTMLSelectElement).value && !($('#awMode') as HTMLSelectElement).value;
+  if (unfiltered) {
+    for (const r of importedParks) a.parksHunted.add(r);
+    for (const [r, n] of Object.entries(importedActivated)) a.parksActivated.set(r, Math.max(n, a.parksActivated.get(r) ?? 0));
+  }
+  const conts = ['NA', 'SA', 'EU', 'AF', 'AS', 'OC', 'AN'];
+  const dx = [...a.dxcc.values()].sort((x, y) => x.name.localeCompare(y.name));
+  const act = [...a.parksActivated.entries()].sort((x, y) => y[1] - x[1]);
+  $('#awBody').innerHTML = `
+    <p class="hint">${a.qsos} QSOs counted (your DitDahDeck log plus imported history).</p>
+    ${settings.events.filter((e) => e.calls.length).map((e) => { const pr = progress(e, allQsos()); return `<section><h3>${esc(e.emoji)} ${esc(e.name)} <span class="awn">${progressLabel(pr)}</span>${pr.done ? ' <span class="ok">complete</span>' : ''}</h3>
+      <div class="wasgrid">${e.calls.filter((c) => !c.includes('*')).map((c, i, arr) => { const nth = arr.slice(0, i).filter((x) => x === c).length; return `<span class="${(pr.contexts.get(c)?.size ?? 0) > nth ? 'yes' : ''}">${esc(c)}</span>`; }).join('')}${[...pr.worked.keys()].filter((c) => !e.calls.includes(c)).map((c) => `<span class="yes">${esc(c)}</span>`).join('')}${(e.bonus ?? []).map((c) => `<span class="${pr.bonus.has(c) ? 'yes' : ''}" title="Bonus">${esc(c)}★</span>`).join('')}</div>
+      <p class="hint">${esc(e.start)} → ${esc(e.end)}${isActive(e) ? ' · on now' : ''}</p></section>`; }).join('')}
+    <section><h3>Worked All States <span class="awn">${a.states.size}/50</span></h3>
+      <div class="wasgrid">${US_STATES.map((st2) => `<span class="${a.states.has(st2) ? 'yes' : ''}" title="${a.states.get(st2) ?? 'not yet'}">${st2}</span>`).join('')}</div>
+      ${a.states.size < 50 ? `<p class="hint">Needed: ${US_STATES.filter((x) => !a.states.has(x)).join(' ')}</p>` : '<p class="ok">All 50 worked!</p>'}</section>
+    <section><h3>DXCC <span class="awn">${a.dxcc.size}</span></h3>
+      <p class="hint">${conts.map((c) => `${c} ${dx.filter((d) => d.continent === c).length}`).join(' · ')}</p>
+      <div class="dxlist">${dx.map((d) => `<span title="first ${d.first}">${esc(d.name)}</span>`).join('')}</div></section>
+    <section><h3>Grids <span class="awn">${a.grids.size}</span></h3>
+      <div class="dxlist mono">${[...a.grids.keys()].sort().map((g) => `<span>${g}</span>`).join('')}</div></section>
+    <section><h3>POTA <span class="awn">${a.parksHunted.size} hunted · ${a.parksActivated.size} activated</span></h3>
+      ${act.length ? `<div class="dxlist">${act.map(([p2, n]) => `<span>${esc(p2)}${n > 1 ? ` ×${n}` : ''}</span>`).join('')}</div>` : '<p class="hint">No valid activations (10+ QSOs in a UTC day) logged in DitDahDeck yet.</p>'}
+      <p class="hint">${unfiltered ? 'Includes the hunted and activated park lists imported from pota.app (Settings → Spots &amp; Alerts).' : 'With a band or mode picked, only QSOs in your logs count (pota.app lists have no band/mode).'}</p></section>`;
+  ($('#btnGridMap') as HTMLButtonElement).onclick = () => {
+    if (pane() !== 'map') setPane('map');
+    setTimeout(() => {
+      ensureMap();
+      if (!map) return;
+      gridLayer?.remove();
+      gridLayer = L.layerGroup(  [...a.grids.keys()].map((g) => L.rectangle(gridBounds(g), { color: '#3ddc97', weight: 0.6, fillOpacity: 0.25 }).bindTooltip(g))).addTo(map);
+      flash(`${a.grids.size} worked grids on the map — click Map twice to clear`);
+    }, 100);
+    dlgAwards.close();
+  };
+}
+$('#btnAwards').addEventListener('click', () => { dlgAwards.showModal(); void renderAwards(); });
+($('#awBand') as HTMLSelectElement).addEventListener('change', () => void renderAwards());
+($('#awMode') as HTMLSelectElement).addEventListener('change', () => void renderAwards());
+
+// ======================================================================
+// Rig panel (filters, noise, AGC, split, RIT…) and rig profiles
+// ======================================================================
+let rigVals: Record<string, number> = {};
+let rigTouchedAt = 0;
+let rigPanelTimer: ReturnType<typeof setInterval> | null = null;
+let rigPanelMode = '';
+function renderRigPanel() {
+  const el = $('#rigPanel');
+  const ctrls: RigControl[] = radio?.controls?.() ?? [];
+  if (!radio || !st.connected) { el.innerHTML = `<span class="hint">${st.connected ? 'No extra controls for this radio.' : 'Connect the radio to use these controls.'}</span>`; return; }
+  rigPanelMode = st.mode;
+  const groups = ['Receive', 'Filter', 'Noise', 'Transmit'] as const;
+  const vfo = `<div class="rpgroup"><span class="rplabel">VFO</span><button class="sm" data-vfo="1" title="Switch between VFO A and B">A/B <span class="hint">(on ${esc(st.vfo ?? 'A')})</span></button></div>`;
+  el.innerHTML = vfo + groups.map((g) => {
+    const items = ctrls.filter((c) => c.group === g);
+    if (!items.length) return '';
+    return `<div class="rpgroup"><span class="rplabel">${g}</span>${items.map((c) => {
+      const v = rigVals[c.id];
+      const t = c.hint ? ` title="${esc(c.hint)}"` : '';
+      if (c.kind === 'toggle') return `<button class="sm ${v ? 'on' : ''}" data-rc="${c.id}" data-kind="toggle"${t}>${esc(c.label)}</button>`;
+      if (c.kind === 'button') return `<button class="sm" data-rc="${c.id}" data-kind="button"${t}>${esc(c.label)}</button>`;
+      if (c.kind === 'select') return `<label class="rpsel"${t}>${esc(c.label)} <select class="sm" data-rc="${c.id}">${(c.options ?? []).map((o) => `<option value="${o.v}" ${o.v === v ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}${v === undefined ? '<option selected value="">—</option>' : ''}</select></label>`;
+      return `<label class="rprange"${t}>${esc(c.label)} <input type="range" data-rc="${c.id}" min="${c.min}" max="${c.max}" step="${c.step ?? 1}" value="${v ?? 0}" /><output>${v === undefined ? '—' : `${v}${c.unit ? ` ${c.unit}` : ''}`}</output></label>`;
+    }).join('')}</div>`;
+  }).join('');
+}
+async function refreshRigPanel(force = false) {
+  if (!radio?.readControls || !st.connected || (!force && Date.now() - rigTouchedAt < 3000)) return;
+  try { rigVals = await radio.readControls(); } catch { /* ignore */ }
+  if (!force && Date.now() - rigTouchedAt < 3000) return;
+  renderRigPanel();
+}
+$('#btnRigPanel').addEventListener('click', () => {
+  const open = ($('#rigPanel') as HTMLElement).hidden;
+  ($('#rigPanel') as HTMLElement).hidden = !open;
+  $('#btnRigPanel').classList.toggle('on', open);
+  if (rigPanelTimer) clearInterval(rigPanelTimer);
+  rigPanelTimer = null;
+  if (open) {
+    renderRigPanel();
+    void refreshRigPanel(true);
+    rigPanelTimer = setInterval(() => { if (st.mode !== rigPanelMode) renderRigPanel(); void refreshRigPanel(); }, 5000);
+  }
+});
+$('#rigPanel').addEventListener('click', async (e) => {
+  if ((e.target as HTMLElement).closest('[data-vfo]')) {
+    if (radio) { await radio.selectVfo(st.vfo === 'A' ? 'B' : 'A').catch((err: Error) => log('err', err.message)); setTimeout(renderRigPanel, 400); }
+    return;
+  }
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-rc]');
+  if (!b || !radio?.setControl) return;
+  const id = b.dataset.rc!;
+  const v = b.dataset.kind === 'toggle' ? (rigVals[id] ? 0 : 1) : 0;
+  rigTouchedAt = Date.now();
+  try { await radio.setControl(id, v); rigVals[id] = v; if (id === 'clarclr') rigVals.clar = 0; } catch (err) { flash((err as Error).message, true); }
+  renderRigPanel();
+});
+$('#rigPanel').addEventListener('input', (e) => {
+  const r = e.target as HTMLInputElement;
+  if (r.type !== 'range') return;
+  rigTouchedAt = Date.now();
+  const c = radio?.controls?.().find((x) => x.id === r.dataset.rc);
+  (r.nextElementSibling as HTMLOutputElement).textContent = `${r.value}${c?.unit ? ` ${c.unit}` : ''}`;
+});
+$('#rigPanel').addEventListener('change', async (e) => {
+  const el = e.target as HTMLInputElement | HTMLSelectElement;
+  if (!el.dataset.rc || !radio?.setControl || el.value === '') return;
+  rigTouchedAt = Date.now();
+  const v = Number(el.value);
+  try { await radio.setControl(el.dataset.rc, v); rigVals[el.dataset.rc] = v; } catch (err) { flash((err as Error).message, true); }
+});
+
+// ---- Profiles ----
+function currentProfile(name: string): RigProfile {
+  return { name, rig: settings.rig, baudRate: settings.baudRate, stopBits: settings.stopBits, cwSlot: settings.cwSlot,
+    powerW: st.connected && st.powerW !== null ? st.powerW : undefined, ft8Input: settings.ft8.input, ft8Output: settings.ft8.output,
+    ft8Level: settings.ft8.level, cqMod: settings.ft8.cqMod, vkSource: settings.vk.source, catPort: { ...settings.catPort } };
+}
+function renderProfiles() {
+  const sel = $('#profSel') as HTMLSelectElement;
+  sel.hidden = !settings.profiles.length;
+  sel.innerHTML = `<option value="">Profile…</option>${settings.profiles.map((p) => `<option ${p.name === settings.activeProfile ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}`;
+}
+async function applyProfile(name: string) {
+  const p = settings.profiles.find((x) => x.name === name);
+  if (!p) return;
+  const rigChanged = p.rig !== settings.rig;
+  Object.assign(settings, { rig: p.rig, baudRate: p.baudRate, stopBits: p.stopBits, cwSlot: p.cwSlot, activeProfile: p.name });
+  if (p.cwKey) { settings.cwKey = { ...p.cwKey }; void closeKeyer(); }
+  settings.ft8 = { ...settings.ft8, input: p.ft8Input, output: p.ft8Output, level: p.ft8Level, cqMod: p.cqMod };
+  settings.vk = { ...settings.vk, source: p.vkSource };
+  if (p.catPort) settings.catPort = { ...p.catPort };
+  save(settings);
+  ft8.applySettings();
+  renderProfiles();
+  if (rigChanged && radio && st.connected) {
+    userDisconnect = true;
+    await radio.disconnect(); radio = null;
+    flash(`Profile ${p.name}: press Connect for the ${rigInfo(p.rig).label}`);
+  } else {
+    if (p.powerW && radio && st.connected) await radio.setPower(p.powerW).catch(() => undefined);
+    flash(`Profile: ${p.name}`);
+  }
+}
+($('#profSel') as HTMLSelectElement).addEventListener('change', (e) => void applyProfile((e.target as HTMLSelectElement).value));
+$('#btnProfSave').addEventListener('click', () => {
+  const name = inp('#sProfName').value.trim();
+  if (!name) { inp('#sProfName').focus(); return; }
+  // Save with the values currently in the dialog (so the radio choice in this dialog counts).
+  const p = currentProfile(name);
+  p.rig = ($('#sRig') as HTMLSelectElement).value as RigModel;
+  p.baudRate = Number(($('#sBaud') as HTMLSelectElement).value);
+  p.stopBits = Number(($('#sStop') as HTMLSelectElement).value) as 1 | 2;
+  p.cwSlot = Number(($('#sSlot') as HTMLSelectElement).value) as RigProfile['cwSlot'];
+  p.ft8Input = ($('#sF8In') as HTMLSelectElement).value; p.ft8Output = ($('#sF8Out') as HTMLSelectElement).value;
+  p.ft8Level = settings.ft8.level; p.cqMod = settings.ft8.cqMod;
+  p.catPort = readPortSelect();
+  p.cwKey = readCwKey();
+  p.vkSource = ($('#sVkSrc') as HTMLSelectElement).value as RigProfile['vkSource'];
+  settings.profiles = [...settings.profiles.filter((x) => x.name !== name), p];
+  settings.activeProfile = name;
+  save(settings); renderProfiles();
+  flash(`Saved profile ${name}${p.powerW ? ` (${p.powerW} W)` : ''}`);
+});
+$('#btnProfDel').addEventListener('click', () => {
+  const name = inp('#sProfName').value.trim() || settings.activeProfile;
+  if (!settings.profiles.some((x) => x.name === name)) { flash('Type the name of a saved profile to delete it', true); return; }
+  if (!confirm(`Delete profile "${name}"?`)) return;
+  settings.profiles = settings.profiles.filter((x) => x.name !== name);
+  if (settings.activeProfile === name) settings.activeProfile = '';
+  save(settings); renderProfiles(); inp('#sProfName').value = '';
+});
+renderProfiles();
+
+// ======================================================================
+// Activation dashboard
+// ======================================================================
+let lastSelfSpotAt = 0;
+function activationQsos() {
+  const acts = activeRefs(settings);
+  if (!acts.length) return [];
+  const today = new Date().toISOString().slice(0, 10);
+  const refs = new Set(acts.map((a) => a.ref.toUpperCase()));
+  return qsos.filter((q) => q.timeOn.slice(0, 10) === today
+    && ((q.myActs ?? []).some((a) => refs.has(a.ref.toUpperCase())) || (q.myRef ?? '').split(',').some((r) => refs.has(r.trim().toUpperCase()))));
+}
+const ago = (ms: number) => { const m = Math.floor(ms / 60_000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${m % 60} min ago`; };
+function renderActStrip() {
+  const acts = activeRefs(settings);
+  const strip = $('#actStrip');
+  strip.hidden = !acts.length;
+  if (!acts.length) return;
+  const list = activationQsos();
+  $('#actRefs').innerHTML = acts.map((a) => `<span class="sb" style="--c:${SIG_COLORS[a.sig] ?? '#8b9bab'}">${esc(a.sig)}</span> <b class="mono">${esc(a.ref)}</b>`).join(' ');
+  $('#actN').textContent = String(list.length);
+  ($('#actBar') as HTMLElement).style.width = `${Math.min(100, list.length * 10)}%`;
+  $('#actBar').classList.toggle('done', list.length >= 10);
+  const byBand: Record<string, number> = {};
+  for (const q of list) { const b = bandOf(q.freqHz)?.name ?? '?'; byBand[b] = (byBand[b] ?? 0) + 1; }
+  $('#actBands').textContent = Object.entries(byBand).map(([b, n]) => `${b}m ${n}`).join(' · ');
+  const first = list[0] ? Date.parse(list[0].timeOn) : 0;
+  const last = list.length ? Date.parse(list[list.length - 1].timeOn) : 0;
+  const el = first ? Math.floor((Date.now() - first) / 60_000) : 0;
+  $('#actTimer').textContent = first ? `⏱ ${Math.floor(el / 60)}:${String(el % 60).padStart(2, '0')}` : 'no QSOs yet';
+  $('#actLast').textContent = last ? `last QSO ${ago(Date.now() - last)}` : '';
+  const q = queuedSpots();
+  $('#actQueue').textContent = q ? `${q} spot${q === 1 ? '' : 's'} waiting for signal` : '';
+  // Nudge: quiet for 10 minutes and no spot in the last 10 minutes.
+  const quiet = Date.now() - Math.max(last, lastSelfSpotAt) > 10 * 60_000;
+  $('#btnRespot').classList.toggle('nudge', quiet && st.connected);
+  $('#btnRespot').title = quiet ? 'Quiet for 10 minutes — spot yourself again?' : 'Spot yourself again on the current frequency';
+}
+/** Spot all ready activations on the current frequency, queueing what can't be sent for lack of signal. */
+// The frequency and mode of the last self-spot, so Re-spot and QRT work without the radio connected.
+const LASTSPOT_KEY = 'rigdeck.lastSelfSpot.v1';
+function rememberSpot(freqHz: number, mode: string) { try { localStorage.setItem(LASTSPOT_KEY, JSON.stringify({ freqHz, mode, at: Date.now() })); } catch { /* ignore */ } }
+function lastSpot(): { freqHz: number; mode: string } | null { try { const j = JSON.parse(localStorage.getItem(LASTSPOT_KEY) ?? 'null'); return j && j.freqHz > 0 && Date.now() - j.at < 24 * 3600_000 ? j : null; } catch { return null; } }
+async function quickSpot(comment: string, detailed = false): Promise<void> {
+  const acts = activeRefs(settings).filter((a) => routeFor(a.sig, settings.spotting).ready);
+  if (!acts.length) { flash('Nothing to spot — add your activation (and any keys) in Settings', true); return; }
+  // Frequency: the radio, else the log bar, else your last spot (a QRT goes where you were spotted).
+  const prev = lastSpot();
+  const typed = parseFloat(qFreq.value);
+  let freqHz = st.connected ? st.freqHz : typed > 0 ? typed * 1000 : prev?.freqHz ?? 0;
+  let mode = st.connected ? (adifMode(st.mode).mode === 'SSB' ? 'SSB' : adifMode(st.mode).mode) : typed > 0 ? qMode.value : prev?.mode ?? qMode.value;
+  if (!freqHz) {
+    const ans = prompt('Frequency to spot (kHz)? The radio isn\'t connected and there\'s no earlier spot to use.', '');
+    const k = parseFloat(ans ?? '');
+    if (!(k > 0)) return;
+    freqHz = k * 1000;
+    mode = qMode.value || mode;
+  }
+  const sp: SelfSpot = { myCall: settings.myCall, freqHz, mode, comment, activations: acts };
+  let results: SpotResult[];
+  try { results = await sendSelfSpots(sp, settings.spotting); } catch (e) { results = [{ target: 'Spot', ok: false, message: (e as Error).message, network: true, acts }]; }
+  const queued = queueFailed(sp, results);
+  const ok = results.filter((r) => r.ok);
+  if (ok.length) { lastSelfSpotAt = Date.now(); lastSpotFetch = 0; if (!/\bQRT\b/i.test(comment)) rememberSpot(freqHz, mode); }
+  for (const r of results) log(r.ok ? 'info' : 'err', `Spot ${r.target}: ${r.message}`);
+  // QRT: say what each site answered, so a refused QRT doesn't look like it went out.
+  if (detailed) { alert(results.map((r) => `${r.ok ? '✓' : '✗'} ${r.target}: ${r.message}`).join('\n') || 'Nothing was spotted.'); renderActStrip(); return; }
+  flash(ok.length ? `Spotted: ${ok.map((r) => r.target).join(', ')}${queued ? ` · ${queued} queued` : ''}`
+    : queued ? `No signal — spot queued, it goes out when you're back online` : `Spot failed: ${results.map((r) => r.message).join('; ')}`, !ok.length && !queued);
+  renderActStrip();
+}
+$('#btnRespot').addEventListener('click', () => void quickSpot(settings.spotting.comment));
+$('#btnQrt').addEventListener('click', async () => {
+  const n = activationQsos().length;
+  if (!confirm(`Send a QRT spot for ${activationLabel(settings)}? (${n} QSO${n === 1 ? '' : 's'} today)`)) return;
+  await quickSpot(`QRT${n ? ` 73 thanks for ${n} QSOs` : ' 73'}`, true);
+  if (confirm('Finish this activation? This clears what you\'re activating (your log is kept).')) {
+    const refs = new Set(activeRefs(settings).map((a) => `${a.sig}|${a.ref.toUpperCase()}`));
+    const today = new Date().toISOString().slice(0, 10);
+    settings.activations = []; save(settings); renderActStrip(); updateQInfo();
+    // Offer this session's log files (and uploads) straight away.
+    const session = activationGroups(qsos).filter((g) => g.date === today && refs.has(`${g.sig}|${g.ref}`));
+    if (session.length) openActFiles({ preselect: session, title: 'Activation finished — save your logs' });
+  }
+});
+async function tryFlushSpots() {
+  if (!queuedSpots() || !navigator.onLine) return;
+  const r = await flushQueue(settings.spotting).catch(() => []);
+  if (r.some((x) => x.ok)) { lastSelfSpotAt = Date.now(); flash(`Sent queued spot: ${r.filter((x) => x.ok).map((x) => x.target).join(', ')}`); }
+  renderActStrip();
+}
+window.addEventListener('online', () => void tryFlushSpots());
+setInterval(() => void tryFlushSpots(), 60_000);
+
+
+// ======================================================================
+// Waterfall strip: watch & tune, PSK31, WSPR beacon
+// ======================================================================
+const CW_PITCH = 600;
+let wfMode: '' | 'psk' | 'wspr' = '';
+let pskDec: Psk31Decoder | null = null;
+let pskTx: { ctx: AudioContext; src: AudioBufferSourceNode } | null = null;
+let wsprTimer: ReturnType<typeof setTimeout> | null = null;
+let wsprCycle = 0;
+let wsprTx: { ctx: AudioContext; src: AudioBufferSourceNode } | null = null;
+const wfRig = () => ({ dialHz: st.freqHz, mode: st.mode, connected: st.connected, pitchHz: st.cwPitchHz ?? CW_PITCH });
+const wf: WaterfallStrip = new WaterfallStrip($('#wfCanvas') as HTMLCanvasElement, $('#wfScale') as HTMLCanvasElement, {
+  rig: wfRig,
+  markers: (): WfMarker[] => {
+    if (!st.connected || !st.freqHz) return [];
+    const pitch = st.cwPitchHz ?? CW_PITCH;
+    return visibleSpots().slice(0, 300).map((sp) => {
+      const a = rfToAudio(st.freqHz, st.mode, sp.freqHz, pitch);
+      return { hz: a, label: sp.call, color: SIG_COLORS[sp.sig] ?? '#ffb020' };
+    }).filter((m) => m.hz > 50 && m.hz < wf.maxHz - 50);
+  },
+  cursorHz: () => (wfMode === 'psk' && pskDec ? pskDec.freq : wfMode === 'wspr' ? Number(inp('#wsprHz').value) || 1500 : null),
+  onPick: (rf, audio) => {
+    if (wfMode === 'psk') {
+      const hz = snapPeak(audio, 20);
+      if (!pskDec) startPskDecoder(hz); else pskDec.setFreq(hz);
+      $('#pskHz').textContent = `${Math.round(hz)} Hz`;
+      return;
+    }
+    if (wfMode === 'wspr') return;
+    if (!radio || !st.connected) { $('#wfInfo').textContent = `${(rf / 1000).toFixed(2)} kHz (connect the radio to tune)`; return; }
+    // CW: rf is already the clicked signal's frequency, so tuning the dial there puts it at the pitch (zero beat).
+    if (st.mode.startsWith('CW')) { cwDec?.setTone(cwPitch()); void radio.setFrequency(Math.round(rf / 10) * 10).catch((e) => log('err', e.message)); return; }
+    if (st.mode === 'USB' || st.mode === 'LSB' || st.mode === 'AM') { void radio.setFrequency(rf).catch((e) => log('err', e.message)); return; }
+    qFreq.value = (rf / 1000).toFixed(1); qFreqTouched = true;
+    $('#wfInfo').textContent = `${(rf / 1000).toFixed(3)} kHz (audio ${audio} Hz) put in the log bar`;
+  },
+});
+function syncWfLook() { wf.look = { palette: settings.ft8.wfPalette ?? 'classic', bright: settings.ft8.wfBright ?? 6, contrast: settings.ft8.wfContrast ?? 36 }; }
+syncWfLook();
+function snapPeak(hz: number, span: number) {
+  const a = wf.analyser, ctx = wf.ctx;
+  if (!a || !ctx) return hz;
+  const spec = new Float32Array(a.frequencyBinCount);
+  a.getFloatFrequencyData(spec);
+  const binHz = ctx.sampleRate / a.fftSize;
+  let best = Math.round(hz / binHz);
+  for (let b = Math.round((hz - span) / binHz); b <= Math.round((hz + span) / binHz); b++) if (b > 0 && b < spec.length && spec[b] > spec[best]) best = b;
+  return best * binHz;
+}
+function wfShown() { return !($('#wfStrip') as HTMLElement).hidden; }
+async function showWaterfall(show: boolean) {
+  ($('#wfStrip') as HTMLElement).hidden = !show;
+  $('#btnWf').classList.toggle('on', show);
+  settings.waterfall.show = show; save(settings);
+  if (show && !wf.running) {
+    try { await wf.start(settings.waterfall.source || settings.ft8.input); }
+    catch (e) { $('#wfInfo').textContent = `No audio: ${(e as Error).message}. Pick the radio's audio in Settings → Radio → Waterfall strip.`; }
+  }
+  if (!show && wf.running && !wsprTimer && !pskTx) { wf.stop(); pskDec = null; }
+  applyWaterfallSettings();
+}
+function applyWaterfallSettings() {
+  ($('#wfCanvas') as HTMLElement).style.height = `${settings.waterfall.height}px`;
+  document.querySelectorAll<HTMLElement>('#wfStrip [data-wfm]').forEach((el) => { el.hidden = el.dataset.wfm !== wfMode; });
+}
+async function fillWfDevices() {
+  try {
+    const { inputs } = await listAudioDevices();
+    ($('#wfIn') as HTMLSelectElement).innerHTML = '<option value="">Same as FT8</option>' + inputs.map((d) => `<option value="${esc(d.id)}">${esc(d.label)}</option>`).join('');
+    ($('#wfIn') as HTMLSelectElement).value = settings.waterfall.source;
+  } catch { /* no permission yet */ }
+}
+$('#btnWf').addEventListener('click', () => void showWaterfall(!wfShown()));
+$('#wfClose').addEventListener('click', () => void showWaterfall(false));
+$('#wfMode').addEventListener('change', () => {
+  wfMode = ($('#wfMode') as HTMLSelectElement).value as typeof wfMode;
+  applyWaterfallSettings();
+  if (wfMode === 'psk') {
+    if (radio && st.connected && radio.caps.modes.includes('DATA-U') && st.mode !== 'DATA-U') void radio.setMode('DATA-U').catch(() => undefined);
+    startPskDecoder(pskDec?.freq ?? 1000);
+    $('#wfInfo').textContent = 'Click a PSK31 trace to read it. 20 m PSK31 is around 14.070 MHz.';
+    renderPskMacros();
+  } else { pskDec = null; wf.onSamples = null; }
+  if (wfMode === 'wspr') {
+    const sel = $('#wsprPwr') as HTMLSelectElement;
+    if (!sel.options.length) sel.innerHTML = WSPR_POWERS.map((d) => `<option value="${d}">${d} dBm (${d >= 30 ? `${Math.round(10 ** ((d - 30) / 10))} W` : `${Math.round(10 ** ((d - 30) / 10) * 1000)} mW`})</option>`).join('');
+    sel.value = String(wattsToDbm(st.powerW ?? (settings.rig === 'qmx' ? 5 : 5)));
+    $('#wfInfo').textContent = wsprTimer ? 'Beacon running' : 'Sends your call, grid and power every few even minutes. Check "Heard me" afterwards.';
+  }
+  wf.drawScale();
+});
+
+// ---- PSK31 receive ----
+function startPskDecoder(hz: number) {
+  const rate = wf.ctx?.sampleRate ?? 48000;
+  pskDec = new Psk31Decoder(hz, rate);
+  pskDec.afc = inp('#pskAfc').checked;
+  pskDec.onChar = (ch) => appendPsk(ch, false);
+  wf.onSamples = (d: Float32Array) => { pskDec?.process(d); };
+  $('#pskHz').textContent = `${Math.round(hz)} Hz`;
+}
+let pskLine = '';
+function appendPsk(text: string, mine: boolean) {
+  const box = $('#pskRx');
+  if (mine) { box.insertAdjacentHTML('beforeend', `<span class="mine">${esc(text)}</span>`); }
+  else {
+    pskLine += text;
+    const last = box.lastElementChild as HTMLElement | null;
+    const span = last && last.classList.contains('rx') ? last : box.appendChild(Object.assign(document.createElement('span'), { className: 'rx' }));
+    span.textContent += text === '\r' ? '' : text;
+    if (/\s$/.test(pskLine)) { linkCalls(span); pskLine = ''; }
+  }
+  if (box.childNodes.length > 400) box.firstChild?.remove();
+  box.scrollTop = box.scrollHeight;
+}
+/** Turn callsigns in received text into clickable buttons that fill the log bar. */
+function linkCalls(span: HTMLElement) {
+  const t = span.textContent ?? '';
+  if (!/\b[A-Z0-9]{1,3}[0-9][A-Z]{1,4}\b/i.test(t)) return;
+  span.innerHTML = esc(t).replace(/\b([A-Z0-9]{1,3}[0-9][A-Z]{1,4}(?:\/[A-Z0-9]+)?)\b/gi, (m) => (/^\d+$/.test(m) || m.toUpperCase() === settings.myCall.toUpperCase() ? m : `<button class="pskcall" data-call="${m.toUpperCase()}">${m}</button>`));
+}
+$('#pskRx').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-call]');
+  if (!b) return;
+  inp('#qCall').value = b.dataset.call!; qMode.value = 'PSK31'; qModeTouched = true; setRstDefaults(true);
+  inp('#qCall').dispatchEvent(new Event('input'));
+});
+$('#pskAfc').addEventListener('change', () => { if (pskDec) pskDec.afc = inp('#pskAfc').checked; });
+$('#pskClear').addEventListener('click', () => { $('#pskRx').innerHTML = ''; });
+setInterval(() => {
+  if (wfMode !== 'psk' || !pskDec) return;
+  ($('#pskQ') as HTMLElement).style.width = `${Math.round(Math.max(0, pskDec.quality) * 100)}%`;
+  $('#pskHz').textContent = `${Math.round(pskDec.freq)} Hz`;
+}, 300);
+
+// ---- PSK31 transmit ----
+const PSK_MACROS = () => {
+  const me = settings.myCall || 'MYCALL', c = inp('#qCall').value.trim().toUpperCase() || '{CALL}';
+  return [
+    { label: 'CQ', text: `CQ CQ CQ de ${me} ${me} ${me} pse k` },
+    { label: 'Answer', text: `${c} ${c} de ${me} ${me} k` },
+    { label: 'Exch', text: `${c} de ${me} - thanks for the call. ur RST 599 599. name ${settings.myCall ? 'op' : ''} qth ${settings.myGrid || '?'}. btu ${c} de ${me} k` },
+    { label: '73', text: `${c} tnx fer the qso. 73 de ${me} sk` },
+  ];
+};
+function renderPskMacros() { $('#pskMacros').innerHTML = PSK_MACROS().map((m, i) => `<button class="sm" data-pskm="${i}">${esc(m.label)}</button>`).join(''); }
+$('#pskMacros').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-pskm]');
+  if (b) void pskSend(PSK_MACROS()[Number(b.dataset.pskm)].text);
+});
+async function playTx(samples: Float32Array, rate: number, onEnd: () => void) {
+  const ctx = new AudioContext({ sampleRate: rate });
+  if (settings.ft8.output && 'setSinkId' in ctx) await (ctx as AudioContext & { setSinkId(id: string): Promise<void> }).setSinkId(settings.ft8.output).catch(() => undefined);
+  const buf = ctx.createBuffer(1, samples.length, rate);
+  buf.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const g = ctx.createGain(); g.gain.value = settings.ft8.level;
+  src.connect(g).connect(ctx.destination);
+  src.onended = () => { void ctx.close(); onEnd(); };
+  src.start();
+  return { ctx, src };
+}
+async function pskSend(text: string) {
+  if (!text.trim()) return;
+  if (!radio || !st.connected) { flash('Connect the radio to transmit', true); return; }
+  if (pskTx) { flash('Already sending'); return; }
+  if (radio.caps.modes.includes('DATA-U') && st.mode !== 'DATA-U') await radio.setMode('DATA-U').catch(() => undefined);
+  const hz = pskDec?.freq ?? 1000;
+  const rate = 48000;
+  const audio = encodePsk31(` ${text} `, hz, rate);
+  appendPsk(`\n${text}\n`, true);
+  try {
+    await radio.setPtt(true);
+    pskTx = await playTx(audio, rate, () => { pskTx = null; void radio?.setPtt(false).catch(() => undefined); });
+    if (pskDec) pskDec.afc = false; // don't chase our own signal
+  } catch (e) { pskTx = null; await radio.setPtt(false).catch(() => undefined); flash((e as Error).message, true); }
+  setTimeout(() => { if (pskDec) pskDec.afc = inp('#pskAfc').checked; }, audio.length / rate * 1000 + 500);
+}
+function pskStop() { if (pskTx) { try { pskTx.src.stop(); } catch { /* ended */ } } }
+inp('#pskText').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const t = inp('#pskText').value; inp('#pskText').value = ''; void pskSend(t); } });
+$('#pskSend').addEventListener('click', () => { const t = inp('#pskText').value; inp('#pskText').value = ''; void pskSend(t); });
+$('#pskStop').addEventListener('click', () => pskStop());
+
+// ---- WSPR beacon ----
+function wsprStatus(t: string) { if (wfMode === 'wspr') $('#wfInfo').textContent = t; }
+function scheduleWspr() {
+  const at = nextWsprStart(Date.now() + settings.ft8.clockMs);
+  const every = Number(($('#wsprEvery') as HTMLSelectElement).value) || 5;
+  const mine = wsprCycle % every === 0;
+  wsprStatus(mine ? `Next transmission ${new Date(at).toISOString().slice(11, 16)}z` : `Listening this cycle; transmitting 1 in ${every}`);
+  wsprTimer = setTimeout(() => { wsprCycle++; if (mine) void wsprTransmit(); scheduleWspr(); }, at - Date.now() - settings.ft8.clockMs);
+}
+async function wsprTransmit() {
+  if (!radio || !st.connected) { wsprStatus('Radio not connected — skipped'); return; }
+  const band = bandOf(st.freqHz)?.name;
+  const dial = band ? WSPR_DIALS[band] : undefined;
+  if (!dial) { wsprStatus('No WSPR frequency on this band'); return; }
+  let syms: number[];
+  try { syms = wsprSymbols(settings.myCall, settings.myGrid, Number(($('#wsprPwr') as HTMLSelectElement).value)); } catch (e) { wsprStatus((e as Error).message); stopWspr(); return; }
+  try {
+    if (radio.caps.modes.includes('DATA-U') && st.mode !== 'DATA-U') await radio.setMode('DATA-U');
+    if (Math.abs(st.freqHz - dial) > 10) await radio.setFrequency(dial);
+    const hz = Math.max(1400, Math.min(1600, Number(inp('#wsprHz').value) || 1500));
+    await radio.setPtt(true);
+    wsprStatus(`Transmitting WSPR on ${((dial + hz) / 1e6).toFixed(6)} MHz…`);
+    wsprTx = await playTx(wsprAudio(syms, hz, 12000), 12000, () => { wsprTx = null; void radio?.setPtt(false).catch(() => undefined); wsprStatus('Sent. Check "Heard me" in a few minutes.'); });
+  } catch (e) { wsprTx = null; await radio.setPtt(false).catch(() => undefined); wsprStatus((e as Error).message); }
+}
+function stopWspr() {
+  if (wsprTimer) clearTimeout(wsprTimer);
+  wsprTimer = null;
+  if (wsprTx) { try { wsprTx.src.stop(); } catch { /* ended */ } }
+  $('#wsprGo').textContent = 'Start beacon';
+  $('#wsprGo').classList.remove('on');
+}
+$('#wsprGo').addEventListener('click', () => {
+  if (wsprTimer) { stopWspr(); wsprStatus('Beacon stopped'); return; }
+  try { wsprSymbols(settings.myCall, settings.myGrid, Number(($('#wsprPwr') as HTMLSelectElement).value)); } catch (e) { flash((e as Error).message, true); return; }
+  const band = bandOf(st.freqHz)?.name;
+  if (!st.connected || !band || !WSPR_DIALS[band]) { flash('Connect the radio and pick a band first (DitDahDeck moves to that band\'s WSPR frequency)', true); return; }
+  wsprCycle = 0;
+  $('#wsprGo').textContent = 'Stop beacon'; $('#wsprGo').classList.add('on');
+  scheduleWspr();
+});
+$('#wsprHeard').addEventListener('click', async () => {
+  const call = settings.myCall.toUpperCase();
+  if (!call) { flash('Set your callsign first', true); return; }
+  wsprStatus('Asking wspr.live…');
+  const sql = `SELECT time, rx_sign, rx_loc, distance, snr, band FROM wspr.rx WHERE tx_sign = '${call.replace(/[^A-Z0-9/]/g, '')}' AND time > now() - INTERVAL 2 HOUR ORDER BY distance DESC LIMIT 40 FORMAT JSON`;
+  try {
+    const j = await httpGetJson(`https://db1.wspr.live/?query=${encodeURIComponent(sql)}`) as { data?: { time: string; rx_sign: string; rx_loc: string; distance: number; snr: number }[] };
+    const rows = j.data ?? [];
+    wsprStatus(rows.length ? `Heard by ${rows.length} in 2 h: ${rows.slice(0, 8).map((r) => `${r.rx_sign} ${Math.round(r.distance * 0.621)} mi (${r.snr} dB)`).join(' · ')}` : 'Nobody has reported you in the last 2 hours yet.');
+  } catch (e) { wsprStatus(`wspr.live: ${(e as Error).message}`); }
+});
+applyWaterfallSettings();
+if (settings.waterfall.show) void showWaterfall(true);
+
+
+// ======================================================================
+// Companion apps (WSJT-X incl. JTTY, JS8Call): log what they log
+// ======================================================================
+let companionNote = '';
+async function startCompanions() {
+  const c = settings.companion;
+  if (platform === 'web') return;
+  if (c.wsjtxPort === settings.udp.port && c.enabled) { companionNote = `WSJT-X port ${c.wsjtxPort} is the same as your logging port; pick another (e.g. 2238).`; $('#cpNote').dataset.err = companionNote; flash(companionNote, true); return; }
+  try {
+    const r = await udpListen(c.enabled ? [c.wsjtxPort, c.js8Port] : [], onCompanionPacket);
+    companionNote = r.errors.length ? `Couldn't listen: ${r.errors.join('; ')}` : c.enabled ? `Listening on ${r.listening.join(', ')}` : '';
+    if (r.errors.length) log('err', companionNote);
+  } catch (e) { companionNote = (e as Error).message; log('err', `Companion apps: ${companionNote}`); }
+}
+const companionSeen = new Set<string>();
+async function onCompanionPacket(port: number, data: Uint8Array) {
+  const ev = port === settings.companion.js8Port ? parseJs8(data) : parseWsjtx(data);
+  if (!ev) return;
+  if (ev.kind === 'status') { $('#wfInfo').textContent = `${ev.app}: ${ev.mode} ${(ev.dialHz / 1e6).toFixed(3)} MHz${ev.dxCall ? ` · ${ev.dxCall}` : ''}${ev.transmitting ? ' · TX' : ''}`; return; }
+  if (ev.kind !== 'qso' || !settings.companion.enabled) return;
+  const q = ev.qso;
+  const key = `${q.call}|${q.timeOn.slice(0, 16)}|${q.mode}`;
+  if (companionSeen.has(key)) return;
+  companionSeen.add(key);
+  const sp = spotOf(q.call);
+  const full: Qso = {
+    ...q, id: newId(), myCall: q.myCall || settings.myCall, myGrid: q.myGrid || settings.myGrid || undefined,
+    theirSig: q.theirSig ?? sp?.sig, theirRef: q.theirRef ?? (sp?.refs.map((r) => r.id).join(',') || undefined),
+    mySig: q.mySig ?? activeRefs(settings)[0]?.sig, myRef: q.myRef ?? (activationLabel(settings) || undefined),
+    myActs: q.myActs ?? (activeRefs(settings).length ? activeRefs(settings).map((a) => ({ ...a })) : undefined),
+    powerW: q.powerW ?? st.powerW ?? undefined,
+  };
+  const dup = findDup(full);
+  if (dup && Math.abs(Date.parse(dup.timeOn) - Date.parse(full.timeOn)) < 10 * 60_000) return;
+  await commitQso(full);
+  flash(`✓ Logged ${full.call} (${full.mode}) from ${ev.app}`);
+}
+void startCompanions();
+
+
+// ======================================================================
+// Shared QSO form: the Log window (@ on a spot) and the Activate screen
+// ======================================================================
+document.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-sndtest]');
+  if (!b) return;
+  const k = b.dataset.sndtest as 'watch' | 'newOne' | 'event';
+  playSound(($(`#alSnd_${k}`) as HTMLSelectElement).value as SoundId, { call: settings.myCall || 'K7STY', volume: Number(inp('#alVol').value) || 0.6 });
+});
+
+const LOG_MODES = ['SSB', 'CW', 'FT8', 'FT4', 'AM', 'FM', 'RTTY', 'PSK31', 'JS8', 'JTTY', 'WSPR'];
+/** Callbook first, then the offline database. */
+async function lookupAny(call: string): Promise<{ name?: string; qth?: string; state?: string; grid?: string; source?: string } | null> {
+  if (settings.lookup.primary !== 'none' && navigator.onLine !== false) {
+    try {
+      const r = await lookupCall(call, settings.lookup.primary as Provider, settings.lookup.fallback as Provider, lkCreds());
+      if (r.ok) return { name: r.info.name, qth: r.info.qth, state: r.info.state, grid: r.info.grid, source: r.info.source };
+      if (r.notFound) { const o = await lookupOffline(call); return o ? { name: o.name, qth: o.qth, state: o.state, source: 'offline' } : null; }
+    } catch { /* fall through to offline */ }
+  }
+  const o = await lookupOffline(call);
+  return o ? { name: o.name, qth: o.qth, state: o.state, source: 'offline (FCC)' } : null;
+}
+const callSuggestions = (partial: string) => checkPartial(partial, [...spots.map((sp) => sp.call), ...qsos.slice(-500).map((q) => q.call)]);
+const formDeps = (): QsoFormDeps => ({
+  programs: SIGS,
+  modes: LOG_MODES,
+  defaultRst: (m) => defaultRst(m === 'FT4' ? 'FT8' : m),
+  lookup: lookupAny,
+  workedBefore: (call) => {
+    const prior = workedWith(call);
+    if (!prior.length) return '';
+    const today = new Date().toISOString().slice(0, 10);
+    return `Worked ${prior.length}× (last ${prior[prior.length - 1].timeOn.slice(0, 10)}${prior.some((q) => q.timeOn.slice(0, 10) === today) ? ', today' : ''})`;
+  },
+  suggest: callSuggestions,
+});
+const rigFields = (): Partial<QsoFields> => {
+  const now = new Date();
+  return {
+    freqKhz: st.connected ? (st.freqHz / 1000).toFixed(1) : qFreq.value,
+    mode: st.connected ? (adifMode(st.mode).mode === 'SSB' ? 'SSB' : adifMode(st.mode).mode) : qMode.value,
+    date: now.toISOString().slice(0, 10), time: now.toISOString().slice(11, 16).replace(':', ''),
+  };
+};
+function qsoFromFields(f: QsoFields, base?: Qso): Qso | null {
+  const call = f.call.toUpperCase();
+  if (!/^[A-Z0-9/]{3,}$/.test(call)) return null;
+  const khz = parseFloat(f.freqKhz.replace(',', '.'));
+  const freqHz = Number.isFinite(khz) ? (khz < 100 ? khz * 1e6 : khz * 1000) : st.freqHz;
+  const t = f.time.replace(/\D/g, '').padStart(4, '0').slice(0, 4);
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(f.date) ? f.date : new Date().toISOString().slice(0, 10);
+  const timeOn = new Date(`${d}T${t.slice(0, 2)}:${t.slice(2)}:00Z`).toISOString();
+  const rst = defaultRst(f.mode === 'FT4' ? 'FT8' : f.mode);
+  const mode = f.mode;
+  return {
+    ...(base ?? {
+      id: newId(), mySig: activeRefs(settings)[0]?.sig, myRef: activationLabel(settings) || undefined,
+      myActs: activeRefs(settings).length ? activeRefs(settings).map((a) => ({ ...a })) : undefined,
+      myCall: settings.myCall, myGrid: settings.myGrid || undefined, powerW: st.powerW ?? undefined,
+    }),
+    timeOn, call, freqHz, mode,
+    submode: mode === 'SSB' ? (freqHz < 10e6 && !(freqHz >= 5.33e6 && freqHz <= 5.41e6) ? 'LSB' : 'USB') : undefined,
+    rstSent: f.rstSent || rst, rstRcvd: f.rstRcvd || rst,
+    theirSig: f.sig || undefined, theirRef: f.ref.toUpperCase() || undefined,
+    name: f.name || undefined, qth: f.qth || undefined, state: f.state.toUpperCase() || undefined, grid: f.grid || undefined,
+    comment: f.notes || undefined,
+  } as Qso;
+}
+const qsoToFields = (q: Qso): Partial<QsoFields> => ({
+  call: q.call, date: q.timeOn.slice(0, 10), time: q.timeOn.slice(11, 16).replace(':', ''), freqKhz: (q.freqHz / 1000).toFixed(1),
+  mode: q.mode, rstSent: q.rstSent, rstRcvd: q.rstRcvd, sig: q.theirSig ?? '', ref: q.theirRef ?? '',
+  name: q.name ?? '', qth: q.qth ?? '', state: q.state ?? '', grid: q.grid ?? '', notes: q.comment ?? '',
+});
+async function logFromFields(f: QsoFields, extra: Partial<Qso> = {}): Promise<Qso | null> {
+  if (!settings.myCall) { flash('Set your callsign in Settings first', true); return null; }
+  const q = qsoFromFields(f);
+  if (!q) { flash('Enter a callsign', true); return null; }
+  Object.assign(q, extra);
+  if (findDup(q) && !confirm(`${q.call} is already logged today on this band and mode. Log again?`)) return null;
+  await commitQso(q);
+  renderSpots();
+  return q;
+}
+async function updateQso(id: string, f: QsoFields): Promise<boolean> {
+  const i = qsos.findIndex((q) => q.id === id);
+  if (i < 0) return false;
+  const q = qsoFromFields(f, qsos[i]);
+  if (!q) return false;
+  qsos[i] = q;
+  saveLog(qsos);
+  renderLog();
+  flash(`Updated ${q.call}${isUploaded('qrz', id) || isUploaded('clublog', id) || isUploaded('wrl', id) ? ' (already uploaded: fix it there too)' : ''}`);
+  return true;
+}
+async function removeQso(id: string): Promise<boolean> {
+  qsos = qsos.filter((q) => q.id !== id);
+  saveLog(qsos);
+  renderLog();
+  return true;
+}
+
+// ---- Log window (@) ----
+const dlgLog = $('#dlgLogQso') as HTMLDialogElement;
+let logForm: QsoForm | null = null;
+let logSpot: Spot | null = null;
+let editId: string | null = null;
+/** Edit a logged QSO (click it in the logbook). */
+function openEditWindow(id: string) {
+  const q = qsos.find((x) => x.id === id);
+  if (!q) return;
+  editId = id; logSpot = null;
+  logForm = new QsoForm($('#lqForm'), { ...formDeps(), lookup: undefined }, qsoToFields(q));
+  $('#dlgLogQso h2').firstChild!.textContent = 'Edit QSO ';
+  $('#lqSub').textContent = `logged ${q.timeOn.slice(0, 16).replace('T', ' ')}z`;
+  $('#lqSubmit').textContent = 'Save';
+  dlgLog.showModal();
+  setTimeout(() => logForm?.focus('call'), 30);
+}
+function openLogWindow(sp: Spot | null) {
+  logSpot = sp; editId = null;
+  $('#dlgLogQso h2').firstChild!.textContent = 'Log QSO ';
+  $('#lqSubmit').textContent = 'Submit';
+  const init: Partial<QsoFields> = { ...rigFields() };
+  if (sp) {
+    const m = rigModeForSpot(sp);
+    Object.assign(init, {
+      call: sp.call, freqKhz: (sp.freqHz / 1000).toFixed(1),
+      mode: m === 'CW' ? 'CW' : LOG_MODES.includes(modeKey(sp.mode)) ? modeKey(sp.mode) : modeKey(sp.mode) === 'PSK' ? 'PSK31' : m === 'AM' ? 'AM' : m === 'FM' ? 'FM' : m === 'DATA-U' ? 'FT8' : 'SSB',
+      sig: SIGS.includes(sp.sig) ? sp.sig : '', ref: sp.refs.map((r) => r.id).join(','),
+      name: sp.opName ?? '', qth: sp.location ?? '',
+      notes: sp.refs[0]?.name ? sp.refs[0].name : '',
+    });
+  }
+  logForm = new QsoForm($('#lqForm'), formDeps(), init);
+  $('#lqSub').textContent = sp ? `${sp.sig !== 'DX' ? `${sp.sig} ` : ''}${sp.refs.map((r) => r.id).join(', ')}` : '';
+  dlgLog.showModal();
+  setTimeout(() => logForm?.focus(sp ? 'rstSent' : 'call'), 30);
+}
+$('#lqForm').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); $('#lqSubmit').click(); } });
+dlgLog.addEventListener('close', async () => {
+  if (dlgLog.returnValue !== 'ok' || !logForm) { editId = null; return; }
+  const f = logForm.read();
+  if (editId) { const id = editId; editId = null; await updateQso(id, f); renderSpots(); return; }
+  const q = await logFromFields(f, logSpot?.lat !== undefined && !f.grid && logSpot.lon !== undefined ? { grid: latLonToGrid(logSpot.lat, logSpot.lon).slice(0, 6) } : {});
+  if (!q && f.call) { logForm = null; } // dupe declined or no call: nothing logged
+});
+// The Submit button closes the dialog only if there's a callsign.
+$('#lqSubmit').addEventListener('click', (e) => { if (logForm && !logForm.valid()) { e.preventDefault(); logForm.focus('call'); } });
+
+// ---- Activate screen ----
+const ACT_GOALS: Record<string, number> = { POTA: 10, SOTA: 4, WWFF: 44, WWBOTA: 10, LLOTA: 10, HOTA: 10, GMA: 4, HEMA: 4 };
+const actView = new ActivateView({
+  form: formDeps(),
+  base: rigFields,
+  header: () => {
+    const label = activationLabel(settings);
+    const acts = activeRefs(settings);
+    const today = new Date().toISOString().slice(0, 10);
+    const count = qsos.filter((q) => q.timeOn.slice(0, 10) === today && (!label || q.myRef === label)).length;
+    const goal = Math.max(0, ...acts.map((a) => ACT_GOALS[a.sig] ?? 0));
+    const rig = st.connected ? `${(st.freqHz / 1000).toFixed(1)} kHz ${st.mode}` : 'radio not connected';
+    return { title: label ? `Activating ${label}` : 'Not activating — add a reference below', count, goal, detail: `${settings.myCall || 'no call set'} · ${rig}` };
+  },
+  log: (f) => logFromFields(f),
+  update: updateQso,
+  remove: removeQso,
+  find: (id) => qsos.find((q) => q.id === id),
+  toFields: qsoToFields,
+  recent: () => {
+    const label = activationLabel(settings);
+    const today = new Date().toISOString().slice(0, 10);
+    return qsos.filter((q) => q.timeOn.slice(0, 10) === today && (!label || q.myRef === label)).slice().reverse();
+  },
+  onBack: () => setActMode(false),
+  onSpotMe: () => $('#btnSpotMe').click(),
+  isDupe: (call) => {
+    const b = rigFields();
+    const fq = parseFloat(b.freqKhz ?? '') * 1000;
+    const band = bandOf(fq)?.name;
+    const today = new Date().toISOString().slice(0, 10);
+    return qsos.some((q) => q.call === call && q.timeOn.slice(0, 10) === today && bandOf(q.freqHz)?.name === band && q.mode === b.mode);
+  },
+});
+// The "What I'm activating" editor lives in Settings → Station, and on the Activate screen while that's open
+// (where changes apply straight away).
+const actEditorOnActivate = () => $('#actEditor').parentElement?.id === 'avSetup';
+function placeActEditor(toSettings = false) {
+  const onAct = !toSettings && $('#shell').classList.contains('actmode') && !dlg.open;
+  const home = onAct ? $('#avSetup') : $('#actEditorHome');
+  if ($('#actEditor').parentElement !== home) {
+    home.append($('#actEditor'));
+    if (onAct) renderActRows(settings.activations);
+  }
+}
+function applyActEdits() {
+  if (!actEditorOnActivate()) return;
+  const next = readActRows();
+  if (JSON.stringify(next) === JSON.stringify(settings.activations)) return;
+  settings.activations = next;
+  save(settings);
+  actView.render();
+  renderSpots();
+}
+let actEditTimer: ReturnType<typeof setTimeout> | undefined;
+$('#actEditor').addEventListener('change', () => applyActEdits());
+$('#actEditor').addEventListener('input', () => { clearTimeout(actEditTimer); actEditTimer = setTimeout(applyActEdits, 900); });
+$('#actEditor').addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('.actdel')) setTimeout(applyActEdits, 0); });
+dlg.addEventListener('close', () => placeActEditor());
+function setActMode(on: boolean) {
+  (settings as Settings & { actMode?: boolean }).actMode = on;
+  save(settings);
+  if (on && settings.ft8Mode) setFt8Mode(false);
+  $('#shell').classList.toggle('actmode', on);
+  $('#btnAct').classList.toggle('on', on);
+  ($('#actView') as HTMLElement).hidden = !on;
+  placeActEditor();
+  if (on) actView.show();
+  else setTimeout(() => map?.invalidateSize(), 50);
+}
+$('#btnAct').addEventListener('click', () => setActMode(!$('#shell').classList.contains('actmode')));
+setInterval(() => { if ($('#shell').classList.contains('actmode')) { actView.refreshBase(); actView.render(); } }, 5000);
+if ((settings as Settings & { actMode?: boolean }).actMode) setActMode(true);
+
+// ---- Offline callsigns ----
+async function renderOfflineNote() {
+  const m = await offlineMeta();
+  $('#ocNote').textContent = m ? `${m.count.toLocaleString()} US callsigns stored (${m.source}, ${m.date}).` : 'No offline callsign database yet.';
+  const d = await scpDate();
+  $('#scpNote').textContent = scpSize() ? `${scpSize().toLocaleString()} calls${d ? ` (${d})` : ''}` : '';
+  ($('#btnOcFcc') as HTMLElement).hidden = platform !== 'electron';
+}
+void loadScp();
+$('#btnOcFcc').addEventListener('click', async () => {
+  const fn = window.rigdeckNative?.buildFcc;
+  if (!fn) { flash('Building the FCC database needs the Mac app', true); return; }
+  if (!confirm('Download the FCC amateur license file (about 170 MB) and build the offline callsign database? This takes a few minutes.')) return;
+  ($('#btnOcFcc') as HTMLButtonElement).disabled = true;
+  window.rigdeckNative?.onFccProgress?.((m) => { $('#ocNote').textContent = m; });
+  try {
+    const r = await fn();
+    $('#ocNote').textContent = 'Saving…';
+    const n = await importOfflineText(await gunzipText(r.gz), 'FCC', (m) => { $('#ocNote').textContent = m; });
+    flash(`Offline database ready: ${n.toLocaleString()} US callsigns`);
+  } catch (e) { $('#ocNote').textContent = `FCC download failed: ${(e as Error).message}`; }
+  finally { ($('#btnOcFcc') as HTMLButtonElement).disabled = false; void renderOfflineNote(); }
+});
+$('#btnOcImport').addEventListener('click', () => inp('#fOc').click());
+inp('#fOc').addEventListener('change', async (e) => {
+  const f = (e.target as HTMLInputElement).files?.[0];
+  (e.target as HTMLInputElement).value = '';
+  if (!f) return;
+  $('#ocNote').textContent = 'Reading…';
+  try {
+    const n = await importOfflineText(await gunzipText(new Uint8Array(await f.arrayBuffer())), 'imported file', (m) => { $('#ocNote').textContent = m; });
+    flash(`Imported ${n.toLocaleString()} callsigns`);
+  } catch (err) { flash(`Import failed: ${(err as Error).message}`, true); }
+  void renderOfflineNote();
+});
+$('#btnOcExport').addEventListener('click', async () => {
+  if (!(await offlineMeta())) { flash('No offline database to save yet', true); return; }
+  $('#ocNote').textContent = 'Packing…';
+  const gz = await gzipText(await exportOfflineText());
+  const file = new File([gz as Uint8Array<ArrayBuffer>], `ditdahdeck-callsigns-${new Date().toISOString().slice(0, 10)}.txt.gz`, { type: 'application/gzip' });
+  try { if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }); else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); } }
+  catch { /* cancelled */ }
+  void renderOfflineNote();
+});
+$('#btnOcClear').addEventListener('click', async () => {
+  if (!confirm('Delete the offline callsign database from this device?')) return;
+  await clearOffline(); void renderOfflineNote();
+});
+$('#btnScp').addEventListener('click', async () => {
+  $('#scpNote').textContent = 'Downloading…';
+  try {
+    const r = await httpRequest('GET', 'https://www.supercheckpartial.com/MASTER.SCP');
+    if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
+    const list = parseScp(r.text);
+    if (list.length < 1000) throw new Error('unexpected file');
+    await saveScp(list);
+  } catch (e) { $('#scpNote').textContent = `Couldn't download: ${(e as Error).message}`; return; }
+  void renderOfflineNote();
+});
+
+// ---- POTA parks: clear hunted, import/clear activated ----
+const ACTIVATED_KEY = 'rigdeck.activatedParks.v1';
+let importedActivated: Record<string, number> = (() => { try { return JSON.parse(localStorage.getItem(ACTIVATED_KEY) ?? '{}'); } catch { return {}; } })();
+const renderActivatedNote = () => { $('#activatedNote').textContent = Object.keys(importedActivated).length ? `${Object.keys(importedActivated).length} activated parks imported` : ''; };
+$('#btnActivated').addEventListener('click', () => inp('#fActivated').click());
+inp('#fActivated').addEventListener('change', async (e) => {
+  const f = (e.target as HTMLInputElement).files?.[0];
+  (e.target as HTMLInputElement).value = '';
+  if (!f) return;
+  const parks = parseActivatedParks(await f.text());
+  if (!Object.keys(parks).length) { flash('No park references found in that file', true); return; }
+  importedActivated = parks;
+  try { localStorage.setItem(ACTIVATED_KEY, JSON.stringify(parks)); } catch { /* full */ }
+  renderActivatedNote();
+  flash(`Imported ${Object.keys(parks).length} activated parks`);
+});
+$('#btnActivatedClear').addEventListener('click', () => {
+  if (!Object.keys(importedActivated).length || !confirm('Clear the imported activated-parks list?')) return;
+  importedActivated = {}; localStorage.removeItem(ACTIVATED_KEY); renderActivatedNote();
+});
+$('#btnHuntedClear').addEventListener('click', () => {
+  if (!importedParks.length) { flash('No imported hunted parks to clear'); return; }
+  if (!confirm(`Clear the ${importedParks.length} imported hunted parks? Parks in your log still count.`)) return;
+  importedParks = []; localStorage.removeItem(HUNTED_KEY); huntedCache = null;
+  $('#huntedNote').textContent = `${huntedParks().size} parks known as hunted`;
+  renderSpots();
+});
+
+// ======================================================================
+// Clock, polling, start
+// ======================================================================
+setInterval(() => {
+  $('#utc').textContent = `${new Date().toISOString().slice(11, 19)}z`;
+  syncLogBar();
+  renderActStrip();
+}, 1000);
+setInterval(() => {
+  if (document.visibilityState === 'visible' && Date.now() - lastSpotFetch >= 120_000) void refreshSpots();
+  else if (spots.length) $('#spStatus').textContent = $('#spStatus').textContent!.replace(/· \d+[smh] ago/, `· ${ageText(lastSpotFetch)} ago`);
+}, 5_000);
+if (platform === 'web' && 'serviceWorker' in navigator && import.meta.env.PROD) {
+  navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+}
+
+applyDisplay();
+render(st);
+renderMacros();
+renderLog();
+setRstDefaults(true);
+void refreshSpots();

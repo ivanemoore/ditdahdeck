@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#18222e"/><stop offset="1" stop-color="#0a0f15"/></linearGradient>
+  <linearGradient id="amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc857"/><stop offset="1" stop-color="#e88a00"/></linearGradient>
+  <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b6b7d"/><stop offset="1" stop-color="#2e3a47"/></linearGradient>
+  <linearGradient id="knob" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4654"/><stop offset="1" stop-color="#0d1217"/></linearGradient>
+</defs><rect width="1024" height="1024" rx="228" fill="url(#bg)"/><rect x="8" y="8" width="1008" height="1008" rx="222" fill="none" stroke="#2a3644" stroke-width="4"/><g transform="translate(0 -24)"><g id="mark">
+  <!-- radio waves from the knob (the "CAT" side: the signal going out) -->
+  <g fill="none" stroke="#3ddc97" stroke-linecap="round" stroke-width="36">
+    <path d="M 391.8 247.8 A 200 200 0 0 1 515.4 363.1"/>
+    <path d="M 408.6 164.0 A 285 285 0 0 1 597.8 340.5" opacity=".6"/>
+    <path d="M 425.8 80.6 A 370 370 0 0 1 679.8 317.5" opacity=".3"/>
+  </g>
+  <!-- straight key: base -->
+  <rect x="170" y="664" width="684" height="74" rx="26" fill="url(#steel)"/>
+  <rect x="170" y="664" width="684" height="14" rx="7" fill="#7d8ea1" opacity=".55"/>
+  <!-- pivot yoke -->
+  <path d="M 600 664 L 640 560 L 700 560 L 740 664 Z" fill="url(#amber)"/>
+  <circle cx="670" cy="574" r="20" fill="#0d1217"/>
+  <!-- contact -->
+  <rect x="306" y="626" width="48" height="40" rx="8" fill="url(#amber)"/>
+  <!-- lever -->
+  <path d="M 250 572 L 820 548 Q 846 547 846 572 Q 846 596 820 596 L 250 614 Q 226 614 226 593 Q 226 572 250 572 Z" fill="url(#amber)"/>
+  <!-- tension screw at the back -->
+  <rect x="772" y="480" width="34" height="72" rx="8" fill="url(#steel)"/>
+  <rect x="756" y="466" width="66" height="26" rx="10" fill="#7d8ea1"/>
+  <!-- knob -->
+  <rect x="310" y="468" width="40" height="110" rx="10" fill="url(#steel)"/>
+  <path d="M 218 470 Q 218 392 330 386 Q 442 392 442 470 Q 442 492 330 494 Q 218 492 218 470 Z" fill="url(#knob)" stroke="url(#amber)" stroke-width="18"/>
+  <ellipse cx="300" cy="418" rx="52" ry="14" fill="#ffffff" opacity=".14"/>
+  <!-- Morse D (dah-dit-dit) -->
+  <g fill="#3ddc97"><rect x="388" y="792" width="128" height="40" rx="20"/><rect x="536" y="792" width="40" height="40" rx="20"/><rect x="596" y="792" width="40" height="40" rx="20"/></g>
+</g></g></svg>
