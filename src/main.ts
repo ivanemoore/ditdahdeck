@@ -2370,8 +2370,20 @@ async function handleDrop() {
     if (rfiWarnings === 1) alert(msg); else flash('USB dropped while transmitting again — see the CAT traffic log', true);
     log('err', msg);
   }
+  // Release the radio's USB audio while the link is down (it shares the USB connection); it reopens afterwards.
+  await stopCwRxAudio();
   // Android: the radio usually comes straight back; reopen it and make sure it isn't left transmitting.
   if (platform !== 'android' || !lastUsbDev || reconnecting) { if (!duringTx) flash('Radio disconnected', true); return; }
+  // Keeps dropping straight after reconnecting? Stop retrying instead of flickering on and off.
+  dropTimes = [...dropTimes.filter((t) => Date.now() - t < 90_000), Date.now()];
+  if (dropTimes.length >= 3) {
+    dropTimes = [];
+    const msg = 'The radio keeps disconnecting, so DitDahDeck stopped reconnecting. Unplug the USB cable, turn the radio off and on, plug it back in and press Connect. '
+      + 'If it happens again, note what was running (CW decoder, waterfall, FT8) and send the CAT traffic log (Settings → Field & Advanced).';
+    log('err', msg);
+    alert(msg);
+    return;
+  }
   reconnecting = true;
   for (let i = 0; i < 15 && !st.connected && !userDisconnect; i++) {
     await new Promise((r) => setTimeout(r, 2000));
@@ -2382,6 +2394,8 @@ async function handleDrop() {
       if (await attach(makeRadio(t), true)) {
         await radio?.setPtt(false).catch(() => undefined);
         flash('Radio reconnected (and un-keyed)');
+        // Reopen the radio audio a little later, once the USB connection has settled.
+        setTimeout(() => void updateCwRx(isCwStripShown()), 3000);
         break;
       }
     } catch { /* try again */ }
@@ -2390,6 +2404,7 @@ async function handleDrop() {
   if (!st.connected) flash('Could not reconnect to the radio — check the cable and press Connect', true);
 }
 let rfiWarnings = 0;
+let dropTimes: number[] = [];
 
 async function attach(r: Radio & { stopCw?: () => void }, quiet = false): Promise<boolean> {
   radio = r;

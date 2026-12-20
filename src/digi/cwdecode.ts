@@ -34,7 +34,6 @@ export class CwDecoder {
   private rate: number;
   private block: number;        // samples per envelope step (~5 ms)
   private stepMs: number;
-  private ph = 0;
   private i1 = 0; private i2 = 0; private q1 = 0; private q2 = 0;
   private bufN = 0;
   // Tone search: recent samples for the AFC.
@@ -42,6 +41,12 @@ export class CwDecoder {
   private histN = 0;
   private histPos = 0;
   private histLin: Float32Array | null = null;
+  private dec = 1;
+  private histRate = 0;
+  private decAcc = 0;
+  private decN = 0;
+  // Local oscillator as a rotating phasor (no sin/cos per sample).
+  private oc = 1; private os = 0; private oTone = 0; private rc = 1; private rs = 0;
   private sinceAfc = 0;
   // Envelope.
   private peak = 0;
@@ -68,33 +73,47 @@ export class CwDecoder {
     this.dotMs = this.ditMs; this.dahMs = this.ditMs * 3;
     this.block = Math.max(32, Math.round(this.rate * 0.005));
     this.stepMs = (this.block / this.rate) * 1000;
-    this.hist = new Float32Array(Math.round(this.rate * 0.25)); // 4 Hz resolution
+    // The tone search works on a decimated copy (CW tones are below 1.5 kHz), so it stays cheap on phones.
+    this.dec = Math.max(1, Math.floor(this.rate / 6000));
+    this.histRate = this.rate / this.dec;
+    this.hist = new Float32Array(Math.round(this.histRate * 0.25)); // 4 Hz resolution
   }
 
   setTone(hz: number) { this.centerHz = this.tone = hz; }
   reset() { this.marks = []; this.code = ''; this.peak = 0; this.noise = 0; this.keyDown = false; this.runMs = 0; this.wordDone = true; }
 
   process(samples: Float32Array) {
-    const w = (2 * Math.PI * this.tone) / this.rate;
+    if (this.oTone !== this.tone) { const w = (2 * Math.PI * this.tone) / this.rate; this.rc = Math.cos(w); this.rs = Math.sin(w); this.oTone = this.tone; }
+    const rc = this.rc, rs = this.rs, dec = this.dec;
     // Envelope filter: narrow enough to reject noise, wide enough for the keying at the current speed.
     const fc = Math.min(80, Math.max(18, 1600 / this.ditMs));
     const k = 1 - Math.exp((-2 * Math.PI * fc) / this.rate);
     for (let i = 0; i < samples.length; i++) {
       const s = samples[i];
-      this.hist[this.histPos] = s;
-      this.histPos = (this.histPos + 1) % this.hist.length;
-      if (this.histN < this.hist.length) this.histN++;
+      // Decimated history for the tone search (box average, then keep every dec-th value).
+      this.decAcc += s;
+      if (++this.decN === dec) {
+        this.hist[this.histPos] = this.decAcc / dec;
+        this.histPos = (this.histPos + 1) % this.hist.length;
+        if (this.histN < this.hist.length) this.histN++;
+        this.decAcc = 0; this.decN = 0;
+      }
       // Mix the tone down to 0 Hz and low-pass it (two poles on each of I and Q).
-      this.ph += w; if (this.ph > 6.283185307179586) this.ph -= 6.283185307179586;
-      const c = Math.cos(this.ph), sn = Math.sin(this.ph);
+      const nc = this.oc * rc - this.os * rs, ns = this.os * rc + this.oc * rs;
+      this.oc = nc; this.os = ns;
+      const c = nc, sn = ns;
       this.i1 += k * (s * c - this.i1); this.i2 += k * (this.i1 - this.i2);
       this.q1 += k * (s * sn - this.q1); this.q2 += k * (this.q1 - this.q2);
-      if (++this.bufN === this.block) { this.step(Math.hypot(this.i2, this.q2)); this.bufN = 0; }
+      if (++this.bufN === this.block) {
+        // Keep the phasor on the unit circle (rounding drift).
+        const m = 1 / Math.sqrt(this.oc * this.oc + this.os * this.os); this.oc *= m; this.os *= m;
+        this.step(Math.hypot(this.i2, this.q2)); this.bufN = 0;
+      }
     }
   }
 
   private goertzel(x: Float32Array, n: number, hz: number): number {
-    const w = (2 * Math.PI * hz) / this.rate, c = 2 * Math.cos(w);
+    const w = (2 * Math.PI * hz) / this.histRate, c = 2 * Math.cos(w);
     let s1 = 0, s2 = 0;
     for (let i = 0; i < n; i++) { const s0 = x[i] + c * s1 - s2; s2 = s1; s1 = s0; }
     return Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - c * s1 * s2)) / n;
@@ -106,7 +125,7 @@ export class CwDecoder {
     const x = (this.histLin ??= new Float32Array(n));
     x.set(this.hist.subarray(this.histPos), 0); x.set(this.hist.subarray(0, this.histPos), n - this.histPos);
     let best = this.tone, bestMag = 0, sum = 0, cnt = 0;
-    for (let f = this.centerHz - this.afcHz; f <= this.centerHz + this.afcHz; f += 5) {
+    for (let f = this.centerHz - this.afcHz; f <= this.centerHz + this.afcHz; f += 8) {
       if (f < 150) continue;
       const m = this.goertzel(x, n, f);
       sum += m; cnt++;
