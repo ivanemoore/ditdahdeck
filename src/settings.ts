@@ -26,7 +26,7 @@ export interface Settings {
   events: EventDef[];
   waterfall: { show: boolean; height: number; source: string };
   /** CW decoder under the CW keyboard / waterfall. */
-  cwDecode: { on: boolean; afc: boolean };
+  cwDecode: { on: boolean; afc: boolean; squelch?: number };
   settingsTab: string;
   companion: { enabled: boolean; wsjtxPort: number; js8Port: number; autoLog: boolean };
   mapOpts: MapOpts;

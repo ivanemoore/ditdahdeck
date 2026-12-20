@@ -60,6 +60,10 @@ export class LineKeyer {
     this.busy = this.busy.then(run, run);
     return this.busy;
   }
+  /** Key down for a while (Test key). */
+  async hold(ms: number) {
+    try { await this.port.set(true); await new Promise((r) => setTimeout(r, ms)); } finally { await this.port.set(false).catch(() => undefined); }
+  }
   stop() { this.abort = true; void this.port.set(false).catch(() => undefined); }
   async close() { this.stop(); await this.port.close().catch(() => undefined); }
 }

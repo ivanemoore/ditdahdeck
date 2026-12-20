@@ -16,6 +16,8 @@ export interface CwDecoderOpts {
   afcHz?: number;
   /** Starting speed guess. */
   wpm?: number;
+  /** Squelch in dB (see CwDecoder.squelchDb). */
+  squelchDb?: number;
 }
 
 export class CwDecoder {
@@ -24,6 +26,8 @@ export class CwDecoder {
   wpm: number;
   tone: number;
   snrDb = 0;
+  /** Signal must stand this many dB above the noise before anything is decoded (higher = less garbage, misses weak signals). */
+  squelchDb = 14;
   centerHz: number;
   afcHz: number;
 
@@ -59,6 +63,7 @@ export class CwDecoder {
     this.centerHz = this.tone = o.toneHz ?? 600;
     this.afcHz = o.afcHz ?? 250;
     this.wpm = o.wpm ?? 20;
+    if (o.squelchDb !== undefined) this.squelchDb = o.squelchDb;
     this.ditMs = 1200 / this.wpm;
     this.dotMs = this.ditMs; this.dahMs = this.ditMs * 3;
     this.block = Math.max(32, Math.round(this.rate * 0.005));
@@ -124,7 +129,7 @@ export class CwDecoder {
     else if (!this.keyDown && mag < (this.noise + this.peak) / 2) this.noise = this.noise * 0.97 + mag * 0.03;
     else if (mag < this.noise) this.noise = this.noise * 0.9 + mag * 0.1;
     this.snrDb = this.noise > 0 ? 20 * Math.log10(Math.max(1e-9, this.peak) / this.noise) : 0;
-    const squelched = this.snrDb < 9;
+    const squelched = this.snrDb < this.squelchDb;
     const hi = this.noise + (this.peak - this.noise) * 0.5, lo = this.noise + (this.peak - this.noise) * 0.35;
     const down = squelched ? false : this.keyDown ? mag > lo : mag > hi;
 

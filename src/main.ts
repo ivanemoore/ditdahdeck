@@ -291,6 +291,7 @@ $('#app').innerHTML = `
       <span class="pill mono" id="cwRxHz" title="Tone being decoded (click a signal in the waterfall to tune to it)">— Hz</span>
       <span class="qbar" title="Signal strength over noise"><i id="cwRxQ"></i></span>
       <label class="hint inl" title="Follow the strongest tone near your CW pitch"><input type="checkbox" id="cwRxAfc" /> AFC</label>
+      <label class="hint inl" title="How far above the noise a signal must be before it's decoded. Raise it if noise turns into letters; lower it for weak signals.">Squelch <input type="range" id="cwRxSq" min="6" max="30" step="1" style="width:90px" /> <span id="cwRxSqV" class="mono"></span></label>
       <span class="hint ell" id="cwRxNote"></span>
       <span class="spacer"></span>
       <button class="sm" id="cwRxPause">Pause</button>
@@ -528,6 +529,7 @@ $('#app').innerHTML = `
         <option value="rts">Key the RTS line on a second port</option>
       </select></label>
       <label class="grow" id="sKeyPortWrap">Keying port <select id="sKeyPort"></select></label>
+      <button type="button" class="sm" id="btnKeyTest" style="align-self:flex-end" title="Key the transmitter for 2 seconds (radio in CW mode): power should show">Test key</button>
     </div>
     <p class="hint" id="sCwKeyNote"></p>
     <div class="row">
@@ -1057,6 +1059,13 @@ let cwRxTap: ((d: Float32Array, rate: number) => void) | null = null;
 let cwRxStarting = false;
 const cwPitch = () => st.cwPitchHz ?? 600;
 inp('#cwRxAfc').checked = settings.cwDecode.afc;
+const cwSquelch = () => settings.cwDecode.squelch ?? 14;
+inp('#cwRxSq').value = String(cwSquelch()); $('#cwRxSqV').textContent = `${cwSquelch()} dB`;
+inp('#cwRxSq').addEventListener('input', () => {
+  settings.cwDecode.squelch = Number(inp('#cwRxSq').value); save(settings);
+  $('#cwRxSqV').textContent = `${cwSquelch()} dB`;
+  if (cwDec) cwDec.squelchDb = cwSquelch();
+});
 inp('#cwRxAfc').addEventListener('change', () => {
   settings.cwDecode.afc = inp('#cwRxAfc').checked; save(settings);
   if (cwDec) { cwDec.afcHz = settings.cwDecode.afc ? 250 : 0; if (!settings.cwDecode.afc) cwDec.setTone(cwPitch()); }
@@ -1074,7 +1083,7 @@ function cwRxAppend(t: string) {
 }
 function feedCwDecoder(d: Float32Array, rate: number) {
   if (!cwDec || (cwDec as unknown as { rate: number }).rate !== rate) {
-    cwDec = new CwDecoder({ sampleRate: rate, toneHz: cwPitch(), afcHz: settings.cwDecode.afc ? 250 : 0, wpm: st.keySpeedWpm ?? 20 });
+    cwDec = new CwDecoder({ sampleRate: rate, toneHz: cwPitch(), afcHz: settings.cwDecode.afc ? 250 : 0, wpm: st.keySpeedWpm ?? 20, squelchDb: cwSquelch() });
     cwDec.onText = cwRxAppend;
   }
   // Don't decode our own sending (break-in sidetone / receiver recovering).
@@ -1126,6 +1135,8 @@ setInterval(() => {
   $('#cwRxHz').textContent = `${Math.round(cwDec.tone)} Hz`;
   if (!settings.cwDecode.afc && Math.abs(cwDec.centerHz - cwPitch()) > 1) cwDec.setTone(cwPitch());
   ($('#cwRxQ') as HTMLElement).style.width = `${Math.max(0, Math.min(100, (cwDec.snrDb - 6) * 4))}%`;
+  // Green once the signal is above the squelch (being decoded), grey below it.
+  ($('#cwRxQ') as HTMLElement).style.background = cwDec.snrDb >= cwDec.squelchDb ? 'var(--good)' : 'var(--dim)';
 }, 500);
 
 // ======================================================================
@@ -2573,12 +2584,27 @@ function renderKeyPortSelect() {
   sel.value = k.key || '@ask';
   const m = ($('#sCwKey') as HTMLSelectElement).value;
   ($('#sKeyPortWrap') as HTMLElement).hidden = m === 'cat';
+  ($('#btnKeyTest') as HTMLElement).hidden = m === 'cat';
   ($('#sSlotWrap') as HTMLElement).style.opacity = m === 'cat' ? '' : '.5';
   $('#sCwKeyNote').textContent = m === 'cat'
     ? 'The FT-710 sends text loaded into a CW memory; that memory must be set to TEXT on the radio. If nothing goes out, use DTR keying instead.'
-    : `DitDahDeck makes the dots and dashes and keys the ${m.toUpperCase()} line. FT-710: set the radio's PC KEYING menu (CW settings) to ${m.toUpperCase()}, pick the Standard COM port here (the second port, not the CAT port), and use CW mode with break-in on. Speed follows the speed shown in DitDahDeck.${platform === 'web' ? ' (Browser: needs Chrome or Edge.)' : ''}`;
+    : `DitDahDeck makes the dots and dashes and keys the ${m.toUpperCase()} line of the Standard COM port (the second port, not the CAT port). FT-710 menus: PC KEYING = ${m.toUpperCase()}, and RPTT SELECT must NOT be ${m.toUpperCase()} (set it to OFF — DitDahDeck switches transmit over CAT). If the radio clicks in and out of transmit but sends nothing, that line is working the radio's PTT instead of its CW key: fix RPTT SELECT / PC KEYING. Use CW mode with break-in on; speed follows DitDahDeck's WPM. "Test key" holds the key down for 2 seconds: you should see power out.${platform === 'web' ? ' (Browser: needs Chrome or Edge.)' : ''}`;
 }
 $('#sCwKey').addEventListener('change', renderKeyPortSelect);
+$('#btnKeyTest').addEventListener('click', async () => {
+  const k = readCwKey();
+  if (k.method === 'cat') { flash('Test key is for DTR / RTS keying', true); return; }
+  if (!radio || !st.connected) { flash('Connect the radio first', true); return; }
+  if (!st.mode.startsWith('CW')) { flash('Put the radio in CW mode first', true); return; }
+  if (JSON.stringify(k) !== JSON.stringify(settings.cwKey)) { settings.cwKey = k; save(settings); await closeKeyer(); }
+  try {
+    const kr = await getKeyer();
+    await (radio as { prepareLineKeying?: () => Promise<void> }).prepareLineKeying?.();
+    flash(`Key down 2 s on ${kr.label} (${k.method.toUpperCase()}) — watch the PO meter`);
+    await kr.hold(2000);
+    setTimeout(() => { void (radio as { endLineKeying?: () => Promise<void> } | null)?.endLineKeying?.(); }, 800);
+  } catch (e) { flash((e as Error).message, true); }
+});
 async function closeKeyer() { const k = keyer; keyer = null; keyerOpening = null; if (k) await k.close(); }
 async function openKeyer(): Promise<LineKeyer> {
   const line = settings.cwKey.method === 'rts' ? 'rts' : 'dtr';
