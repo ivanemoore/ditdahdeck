@@ -12,7 +12,7 @@
     "mac": "npm run build && electron-builder --mac",
     "android:sync": "npm run build && cap sync android",
     "android:open": "cap open android",
-    "mac:unsigned": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac -c.mac.identity=- -c.mac.notarize=false",
+    "mac:unsigned": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false",
     "android:release": "npm run android:sync && cd android && ./gradlew bundleRelease"
   },
   "devDependencies": {
