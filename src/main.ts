@@ -209,7 +209,7 @@ $('#app').innerHTML = `
       </table>
       <div id="spotCards" class="cards"></div>
     </section>
-    <aside class="map-pane ${pane() === 'map' && logShown() ? 'dual' : ''}">
+    <aside class="map-pane ${pane() === 'map' && logShown() ? 'dual' : ''} ${settings.logView.place === 'below' ? 'stack' : ''}">
       <div class="view-map" id="mapView" ${pane() === 'map' ? '' : 'hidden'}>
         <div id="map"></div>
         <div class="heardbox"><button class="sm" id="btnHeard" title="Who's hearing you right now? PSK Reporter (digital) and the Reverse Beacon Network (CW)">Heard me</button><select class="sm" id="heardWin" title="How far back" hidden>${[1, 3, 5, 15, 30, 60].map((m) => `<option value="${m}" ${m === 15 ? 'selected' : ''}>${m}m</option>`).join('')}</select><button class="sm" id="heardRefresh" title="Refresh now (it also refreshes every minute)" hidden>⟳</button><span class="hint" id="heardInfo"></span></div>
@@ -228,6 +228,7 @@ $('#app').innerHTML = `
           <b>Logbook</b><span class="hint" id="logSummary"></span>
           <div class="spacer"></div>
           <span class="hint" id="logSelN"></span>
+          <button class="sm" id="btnLogPlace" ${pane() === 'map' && logShown() ? '' : 'hidden'} title="Put the logbook below the map or to its right">${settings.logView.place === 'below' ? '⇥ Right' : '⤓ Below'}</button>
           <button class="sm" id="btnLogStats" title="Statistics: programs, countries, states, events">Stats</button>
           <button class="sm" id="btnLogContests" title="Contests: what's on, your QSOs in each, Cabrillo logs">Contests</button>
           <div class="pmenu-wrap"><button class="sm" id="btnLogMore" aria-label="More" title="Import, export, upload, columns…">⋯</button>
@@ -744,7 +745,10 @@ $('#app').innerHTML = `
       <label class="grow">Distances <select id="dUnits"><option value="mi">Miles</option><option value="km">Kilometres</option></select></label>
       <label class="grow">Font <select id="dFont"><option value="system">System</option><option value="rounded">Rounded</option><option value="mono">Monospace</option></select></label>
     </div>
-    <label><span><input type="checkbox" id="dTogether" /> Map and Logbook side by side (each button shows or hides its half; the map then shows the logbook's QSOs)</span></label>
+    <div class="row">
+      <label><span><input type="checkbox" id="dTogether" /> Map and Logbook together (each button shows or hides its half; the map then shows the logbook's QSOs)</span></label>
+      <label style="width:190px">Logbook goes <select id="dLogPlace"><option value="right">to the right of the map</option><option value="below">below the map</option></select></label>
+    </div>
     <div class="row"><button type="button" class="sm" id="btnEditLayout">Edit layout…</button><span class="hint">Move sections, rig-bar controls and toolbar buttons; hide what you don't use; put the side pane left or right.</span></div>
     <p class="hint">Changes preview live; Cancel puts them back.</p>
     <h3>Map</h3>
@@ -1458,6 +1462,8 @@ function applyPane() {
   shell.classList.add(`pane-${next}`);
   const dual = next === 'map' && logShown();
   document.querySelector('.map-pane')!.classList.toggle('dual', dual);
+  document.querySelector('.map-pane')!.classList.toggle('stack', settings.logView.place === 'below');
+  ($('#btnLogPlace') as HTMLElement).hidden = !dual;
   ($('#mapView') as HTMLElement).hidden = next !== 'map';
   ($('#logView') as HTMLElement).hidden = !logShown();
   ($('#bandView') as HTMLElement).hidden = next !== 'band';
@@ -3081,6 +3087,7 @@ $('#btnSettings').addEventListener('click', () => {
   ($('#dFont') as HTMLSelectElement).value = settings.display.font;
   ($('#dUnits') as HTMLSelectElement).value = settings.units;
   inp('#dTogether').checked = settings.logView.together;
+  ($('#dLogPlace') as HTMLSelectElement).value = settings.logView.place ?? 'right';
   ($('#dPoUnit') as HTMLSelectElement).value = settings.display.poUnit ?? 'w';
   inp('#dPoFull').value = settings.display.poFullW ? String(settings.display.poFullW) : '';
   ($('#dTheme') as HTMLSelectElement).value = settings.theme.id;
@@ -3240,6 +3247,8 @@ dlg.addEventListener('close', () => {
   renderVk();
   if (oldIn !== settings.ft8.input) void ft8.restartAudio();
   settings.baudRate = Number(($('#sBaud') as HTMLSelectElement).value);
+  { const pl = ($('#dLogPlace') as HTMLSelectElement).value === 'below' ? 'below' : 'right';
+    if (pl !== (settings.logView.place ?? 'right')) { settings.logView.place = pl; $('#btnLogPlace').textContent = pl === 'below' ? '⇥ Right' : '⤓ Below'; queueMicrotask(applyPane); } }
   if (inp('#dTogether').checked !== settings.logView.together) {
     settings.logView.together = inp('#dTogether').checked;
     if (!settings.logView.together && settings.logView.dualLog) settings.logView.dualLog = false;
@@ -3411,6 +3420,7 @@ function applySplits() {
   const sh = $('#shell'), sp = settings.splits;
   const set = (k: string, v: string | null) => (v === null ? sh.style.removeProperty(k) : sh.style.setProperty(k, v));
   set('--maplog', sp.maplog ? `${sp.maplog}%` : null);
+  set('--maplog-v', sp.maplogv ? `${sp.maplogv}%` : null);
   set('--f8a', sp.f8a ? `${sp.f8a}%` : null);
   set('--cwrx-h', sp.cwrx ? `${sp.cwrx}px` : null);
   set('--wf-hm', sp.wfm ? `${sp.wfm}px` : null);
@@ -3439,6 +3449,16 @@ const splitSaved = () => { save(settings); setTimeout(() => map?.invalidateSize(
   addSplitter({ host: $('#logView'), edge: 'left', title: 'Drag to share the space between the map and the logbook',
     move: (x) => { const box = aside.getBoundingClientRect(); settings.splits.maplog = Math.round(clamp(((x - box.left) / box.width) * 100, 15, 85)); applySplits(); map?.invalidateSize(); },
     done: splitSaved, reset: () => { delete settings.splits.maplog; applySplits(); } });
+  // Map above the Logbook (stacked).
+  addSplitter({ host: $('#logView'), edge: 'top', title: 'Drag to share the space between the map and the logbook',
+    move: (_x, y) => { const box = aside.getBoundingClientRect(); settings.splits.maplogv = Math.round(clamp(((y - box.top) / box.height) * 100, 15, 85)); applySplits(); map?.invalidateSize(); },
+    done: splitSaved, reset: () => { delete settings.splits.maplogv; applySplits(); } });
+  $('#btnLogPlace').addEventListener('click', () => {
+    settings.logView.place = settings.logView.place === 'below' ? 'right' : 'below';
+    $('#btnLogPlace').textContent = settings.logView.place === 'below' ? '⇥ Right' : '⤓ Below';
+    ($('#dLogPlace') as HTMLSelectElement).value = settings.logView.place;
+    save(settings); applyPane();
+  });
   // Digital: Band activity | My activity.
   const cols = document.querySelector<HTMLElement>('.f8cols')!;
   addSplitter({ host: cols, edge: 'var-x', left: 'var(--f8a, 60%)', title: 'Drag to resize the Band activity and My activity columns',

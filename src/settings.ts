@@ -73,6 +73,8 @@ export interface LogViewSettings {
   dualLog: boolean;
   /** Duplicates must also match band and mode. */
   dupBandMode: boolean;
+  /** With Map + Logbook together: the logbook to the right of the map, or below it. */
+  place?: 'right' | 'below';
 }
 export const defaultLogView = (): LogViewSettings => ({
   cols: ['time', 'call', 'freq', 'mode', 'sent', 'rcvd', 'dist', 'ref', 'status', 'notes'], together: true, dualLog: false, dupBandMode: false,
