@@ -10,6 +10,10 @@
 Free, open-source rig control, spots, logging, FT8/FT4 and CW for amateur radio — in the shack and in the park.
 Works with the **Yaesu FT-710**, **Xiegu G90** and **QRP Labs QMX/QMX+**, on a Mac and on Android.
 
+This exists because I wanted something that worked for me with the things I wanted it to have.  There are some things that I haven't seen elsewhere and a lot of things that everyone else is doing.  No real re-invention of anything here.  I put it up on github in case there are others that line up with what I like and use.  I personally have a FT-710 and a Xiegu G90 and a QMX on the way so those are the radios this will support to begin with. I have some ideas of other things I want to do but for now I'm focusing on these with primary on the FT-710 and G90.   
+
+Expect it to have issues here and there.  
+
 ## Download
 - **Mac:** download the `.dmg` from the [latest release](../../releases/latest) (Apple silicon: `arm64`, Intel: `x64`).
   Drag DitDahDeck to Applications. The first time, macOS refuses to open it (it isn't from the App Store): go to
