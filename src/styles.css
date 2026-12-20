@@ -631,7 +631,7 @@ td.acts .mini + .mini { margin-left: 2px; }
 .cqw { width: 64px; text-transform: uppercase; }
 .qform label { display: flex; flex-direction: column; align-items: stretch; gap: 3px; font-size: 12px; color: var(--dim); }
 .qform label input, .qform label select { width: 100%; color: var(--text); }
-.dropdown .menu.f8palmenu { right: 0; left: auto; top: calc(100% + 4px); position: absolute; min-width: 230px; padding: 10px; display: grid; gap: 8px; z-index: 60; }
+.dropdown .menu.f8palmenu { right: 0; left: auto; top: calc(100% + 4px); position: absolute; min-width: 230px; padding: 10px; display: grid; gap: 8px; z-index: 1600; }
 .f8palmenu label { display: grid; gap: 3px; font-size: 12px; color: var(--dim); margin: 0; }
 .f8palmenu .hint { margin: 0; font-size: 11px; }
 #f8Cq.cqon { background: var(--good); border-color: var(--good); color: #04170e; font-weight: 700; }
@@ -721,3 +721,5 @@ td.acts .mini + .mini { margin-left: 2px; }
 .f8queue .qchip .mini { padding: 0 5px; min-height: 0; }
 /* Band activity always fills the last row, whether or not the waiting line is shown. */
 .ft8 > .f8cols { grid-row: -2 / -1; }
+/* The Digital header's menus open over the map (Leaflet's layers sit at z-index 400–1000). */
+.f8head { position: relative; z-index: 1100; }
