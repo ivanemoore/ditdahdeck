@@ -58,7 +58,6 @@ export const CONTAINERS: Container[] = [
       { sel: '#btnCwToggle', id: 'tCw', label: 'CW' },
       { sel: '#btnWf', id: 'tWf', label: 'Waterfall' },
       { sel: '#btnLogbook', id: 'tLog', label: 'Logbook' },
-      { sel: '#btnContests', id: 'tContests', label: 'Contests' },
       { sel: '#btnSettings', id: 'tSettings', label: 'Settings', locked: true },
     ],
   },

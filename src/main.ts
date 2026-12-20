@@ -194,7 +194,6 @@ $('#app').innerHTML = `
       <button id="btnVkToggle" class="sm" hidden title="Voice keyer">Voice</button>
       <button id="btnWf" class="sm" title="Waterfall across the bottom of the screen (PSK31, WSPR beacon; click a signal to tune)">Waterfall</button>
       <button id="btnLogbook" class="sm ${logShown() ? 'on' : ''}" title="Show the logbook on the right (click again to hide)">Logbook <span id="logCount" class="pill">0</span></button>
-      <button id="btnContests" class="sm" title="Contests: what's on now and coming up, with links, your QSOs in each and Cabrillo logs">Contests</button>
       <button id="btnSettings" class="sm" aria-label="Settings">⚙︎</button>
     </div>
   </div>
@@ -231,6 +230,7 @@ $('#app').innerHTML = `
           <span class="hint" id="logSelN"></span>
           <button class="sm" id="btnLogPlace" ${pane() === 'map' && logShown() ? '' : 'hidden'} title="Put the logbook below the map or to its right">${settings.logView.place === 'below' ? '⇥ Right' : '⤓ Below'}</button>
           <button class="sm" id="btnLogStats" title="Statistics: programs, countries, states, events">Stats</button>
+          <button class="sm" id="btnLogContests" title="Contests: what's on, your QSOs in each, Cabrillo logs">Contests</button>
           <div class="pmenu-wrap"><button class="sm" id="btnLogMore" aria-label="More" title="Import, export, upload, columns…">⋯</button>
             <div class="pmenu" id="logMore" hidden>
               <b class="pmh">Selected <span id="logMoreSelN"></span></b>
@@ -245,6 +245,7 @@ $('#app').innerHTML = `
               <button type="button" id="btnLogCols">Columns…</button>
               <button type="button" id="btnFindDupes">Find duplicates</button>
               <button type="button" id="btnAwards">Statistics…</button>
+              <button type="button" id="btnContests">Contests…</button>
               <button type="button" id="btnPotaFiles">Activation log files…</button>
               <button type="button" id="btnUploadPending">Upload pending to online logbooks</button>
               <button type="button" id="btnResend">Re-send today's QSOs to the logger</button>
@@ -2603,6 +2604,7 @@ const openContestsNow = () => void openContestsUi({
   me: () => ({ call: settings.myCall, grid: settings.myGrid, state: settings.myState, name: '', powerW: st.powerW ?? null }),
   version: __APP_VERSION__, save: downloadText,
 });
+$('#btnLogContests').addEventListener('click', openContestsNow);
 $('#btnContests').addEventListener('click', openContestsNow);
 $('#btnLogbook').addEventListener('click', () => setPane('log'));
 // "⋯" menu
