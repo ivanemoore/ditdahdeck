@@ -14,10 +14,10 @@ const log = [
   q('KD7S', '2026-12-20T02:00:00Z'), q('KD7S', '2026-12-20T03:00:00Z'),
 ];
 const d = findDuplicates(log);
-ok(d.size === 2, `two duplicate groups (same park same day; no program same day): ${d.size}`);
+ok(d.size === 1, `one duplicate group (no program, same day, band and mode): ${d.size}`);
+ok(![...d.values()].flat().includes(log[1].id), 'the same park on 20m and 40m the same day is not a duplicate');
 ok(![...d.values()].flat().includes(log[2].id), 'a different park the same day is not a duplicate');
 ok(![...d.values()].flat().includes(log[4].id), 'the next UTC day is not a duplicate');
-ok(findDuplicates(log, true).size === 1, 'band/mode rule: 20m and 40m are separate');
 ok(log.filter((x) => matchesFilter(x, { sig: 'LLOTA', ref: 'us-0042' })).length === 2, 'filter by program and reference (theirs)');
 ok(log.filter((x) => matchesFilter(x, { ref: 'US-1061' })).length === 2, 'filter by my activation reference');
 ok(programsIn(log).join() === 'LLOTA,POTA', 'programs listed');

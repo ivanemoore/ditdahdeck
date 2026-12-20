@@ -33,15 +33,15 @@ const refsOf = (s?: string) => (s ?? '').split(',').map((x) => x.trim().toUpperC
 const myRefsOf = (q: Qso) => (q.myActs?.length ? q.myActs.map((a) => a.ref) : (q.myRef ?? '').split(',')).map((x) => x.trim().toUpperCase()).filter(Boolean).sort().join(',');
 
 /**
- * Duplicates: the same call on the same UTC day for the same place — their reference(s) and my activation
- * (several parks in a day are separate contacts). With `bandMode`, band and mode must match too.
+ * Duplicates: the same call on the same UTC day, band and mode, for the same place — their reference(s) and
+ * my activation (several parks in a day, or another band or mode, are separate contacts).
  * Returns the ids of every QSO that has a twin, grouped.
  */
-export function findDuplicates(list: Qso[], bandMode = false): Map<string, string[]> {
+export function findDuplicates(list: Qso[]): Map<string, string[]> {
   const groups = new Map<string, string[]>();
   for (const q of list) {
     const k = [q.call.toUpperCase(), q.timeOn.slice(0, 10), refsOf(q.theirRef), myRefsOf(q),
-      bandMode ? `${bandOf(q.freqHz)?.name ?? ''}|${q.mode}` : ''].join('#');
+      `${bandOf(q.freqHz)?.name ?? ''}|${q.mode}`].join('#');
     (groups.get(k) ?? groups.set(k, []).get(k)!).push(q.id);
   }
   for (const [k, ids] of groups) if (ids.length < 2) groups.delete(k);

@@ -258,7 +258,7 @@ $('#app').innerHTML = `
           <select id="lfSig" class="sm" aria-label="Program"><option value="">All programs</option></select>
           <input id="lfRef" class="sm" placeholder="Reference" autocapitalize="characters" title="Shows contacts where you or they were at this reference (part of it is enough)" />
           <input id="lfText" class="sm" placeholder="Call / name / notes" autocapitalize="characters" />
-          <button class="sm" id="lfDupes" title="Show only duplicates: same call, same UTC day, same place">Dupes</button>
+          <button class="sm" id="lfDupes" title="Show only duplicates: same call, UTC day, band and mode for the same place">Dupes</button>
           <button class="mini" id="lfClear" title="Clear the filters" hidden>✕</button>
         </div>
         <div id="logDupNote" class="dupnote" hidden></div>
@@ -2496,15 +2496,13 @@ const selectedQsos = () => qsos.filter((q) => logSel.has(q.id));
 $('#lfClear').addEventListener('click', () => { ($('#lfSig') as HTMLSelectElement).value = ''; inp('#lfRef').value = ''; inp('#lfText').value = ''; renderLog(); });
 function toggleDupes(on = !logDupes) {
   if (!on) { logDupes = null; ($('#logDupNote') as HTMLElement).hidden = true; renderLog(); return; }
-  const groups = findDuplicates(qsos, settings.logView.dupBandMode);
+  const groups = findDuplicates(qsos);
   logDupes = new Set([...groups.values()].flat());
   const n = groups.size;
-  $('#logDupNote').innerHTML = `${n ? `<b>${n}</b> set${n === 1 ? '' : 's'} of duplicates (${logDupes.size} QSOs): the same call on the same UTC day for the same place. Select the extra ones and use ⋯ → Delete selected, or edit them.` : 'No duplicates found.'}
-    <label class="hint inl"><input type="checkbox" id="dupBM" ${settings.logView.dupBandMode ? 'checked' : ''} /> Only when band and mode match too</label>
+  $('#logDupNote').innerHTML = `${n ? `<b>${n}</b> set${n === 1 ? '' : 's'} of duplicates (${logDupes.size} QSOs): the same call, UTC day, band and mode for the same place. Select the extra ones and use ⋯ → Delete selected, or edit them.` : 'No duplicates found.'}
     <button class="mini" id="dupSelExtra" title="Select all but the first QSO of each set" ${n ? '' : 'hidden'}>Select extras</button>
     <button class="mini" id="dupClose">Done</button>`;
   ($('#logDupNote') as HTMLElement).hidden = false;
-  inp('#dupBM').onchange = () => { settings.logView.dupBandMode = inp('#dupBM').checked; save(settings); toggleDupes(true); };
   $('#dupClose').onclick = () => toggleDupes(false);
   $('#dupSelExtra').onclick = () => {
     for (const ids of groups.values()) {
