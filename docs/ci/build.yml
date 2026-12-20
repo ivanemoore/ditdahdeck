@@ -58,15 +58,17 @@ jobs:
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: '1' }
       - run: npm run android:sync
       - name: Debug APK
-        # Also for releases without a signing key: an unsigned release APK can't be installed.
-        if: env.IS_RELEASE != 'true' || env.HAS_KEY != 'true'
+        # Only without a signing key. Each CI run makes its own throwaway debug key, so these can't be installed
+        # over each other: uninstall first. With the key set up every build is signed the same way.
+        if: env.HAS_KEY != 'true'
         run: ./gradlew assembleDebug --no-daemon
         working-directory: android
       - name: Restore the upload key
-        if: env.IS_RELEASE == 'true' && env.HAS_KEY == 'true'
+        if: env.HAS_KEY == 'true'
         run: echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/upload.jks"
       - name: Signed release APK + AAB
-        if: env.IS_RELEASE == 'true' && env.HAS_KEY == 'true'
+        # Every build once the key is set up, so each new APK installs over the last one.
+        if: env.HAS_KEY == 'true'
         run: ./gradlew assembleRelease bundleRelease --no-daemon
         working-directory: android
         env:
