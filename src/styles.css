@@ -301,7 +301,7 @@ dialog .row > label { min-width: 0; }
 .ft8mode .filters { display: none !important; }
 .app > * { flex: none; min-width: 0; }
 .app > .body, .app > .ft8 { flex: 1 1 0; min-height: 0; }
-.ft8 { display: grid; grid-template-rows: auto auto auto auto auto minmax(0, 1fr); min-height: 0; background: var(--panel); }
+.ft8 { display: grid; grid-template-rows: auto auto auto auto auto auto minmax(0, 1fr); min-height: 0; background: var(--panel); }
 .ft8[hidden] { display: none !important; }
 .f8head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border-bottom: 1px solid var(--line); }
 .f8head .sm { padding: 4px 9px; font-size: 13px; }
@@ -482,7 +482,7 @@ dialog.wide { width: min(900px, 96vw); }
 .ft8.withpane > .map-pane { grid-column: 2; grid-row: 2 / -1; min-height: 0; border-top: 0; }
 #f8Map.on, #f8Log.on { background: var(--accent); color: #111; border-color: var(--accent); }
 @media (max-width: 760px) {
-  .ft8.withpane { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 26dvh auto auto auto auto auto minmax(0, 1fr); }
+  .ft8.withpane { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 26dvh auto auto auto auto auto auto minmax(0, 1fr); }
   .ft8.withpane #f8Wf { height: 48px; }
   .ft8.withpane > .map-pane { grid-column: 1; grid-row: 2; border-left: 0; border-bottom: 1px solid var(--line); }
   .ft8.withpane > .f8head { grid-row: 1; grid-column: 1; }
@@ -712,3 +712,12 @@ td.acts .mini + .mini { margin-left: 2px; }
 .view-log .logrow { grid-template-columns: 86px 84px 62px 46px minmax(0, 1fr) 24px; }
 .view-log .logrow > :first-child { white-space: nowrap; font-size: 12px; }
 .loglist .logrow { padding-left: 8px; }
+
+/* FT8 callers waiting in line */
+.f8queue { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 10px; border-bottom: 1px solid var(--line); background: var(--tint-accent); }
+.f8queue[hidden] { display: none; }
+.f8queue .qchip { display: inline-flex; align-items: center; gap: 4px; font: 600 13px var(--font-mono, monospace); color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 1px 4px 1px 9px; cursor: pointer; }
+.f8queue .qchip em { font-style: normal; color: var(--dim); font-weight: 400; font-size: 11px; }
+.f8queue .qchip .mini { padding: 0 5px; min-height: 0; }
+/* Band activity always fills the last row, whether or not the waiting line is shown. */
+.ft8 > .f8cols { grid-row: -2 / -1; }

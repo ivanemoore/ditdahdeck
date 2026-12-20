@@ -100,6 +100,7 @@ export interface Ft8Settings {
   wfContrast: number;   // dB range from dark to bright
   skipMin: number;      // how long a skipped / given-up station is left alone when hunting
   bandShow?: 'all' | 'cq' | 'cq73'; // Band activity filter
+  queueCallers?: boolean; // work stations that call while busy, in turn (default on)
   colors?: Partial<Record<import('./ft8/colors').ColorKey, import('./ft8/colors').ColorRule>>; // Band activity colours
 }
 

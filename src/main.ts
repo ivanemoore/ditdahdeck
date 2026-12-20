@@ -546,6 +546,7 @@ $('#app').innerHTML = `
       <label style="width:110px">Give up after <input id="sF8Rep" inputmode="numeric" /></label>
       <label style="width:150px" title="How long a skipped (or given-up) station is left alone when hunting">Skip for (min) <input id="sF8Skip" inputmode="numeric" /></label>
     </div>
+    <div class="row"><label><span><input type="checkbox" id="sF8Queue" /> Work everyone who calls: stations calling while I'm in a QSO wait in line and are answered in turn</span></label></div>
     <div class="row"><button type="button" class="sm" id="btnGpsTime">Set FT8 clock from GPS</button><span class="hint" id="gpsTimeNote">For the field without internet. Works where the device reports satellite time (most Android phones); Macs don't.</span></div>
     <p class="hint" id="sF8Note"></p>
     <h3>Band activity colours <span class="hint">(first matching line wins, like WSJT-X)</span></h3>
@@ -2805,6 +2806,7 @@ $('#btnSettings').addEventListener('click', () => {
   ($('#sF8Depth') as HTMLSelectElement).value = String(settings.ft8.depth);
   inp('#sF8Rep').value = String(settings.ft8.maxRepeats);
   inp('#sF8Skip').value = String(settings.ft8.skipMin ?? 30);
+  inp('#sF8Queue').checked = settings.ft8.queueCallers !== false;
   renderColorTable(colorsWithDefaults(settings.ft8.colors));
   $('#sF8Note').textContent = `${settings.rig === 'g90'
     ? 'G90: use an audio interface (e.g. Digirig) on the G90\'s audio jacks; DitDahDeck keys the radio over CI-V.'
@@ -2883,6 +2885,7 @@ dlg.addEventListener('close', () => {
     maxRepeats: Math.max(2, Math.min(30, Number(inp('#sF8Rep').value) || 6)),
     skipMin: Math.max(1, Math.min(720, Number(inp('#sF8Skip').value) || 30)),
     colors: readColorTable(),
+    queueCallers: inp('#sF8Queue').checked,
   };
   ft8.applySettings();
   const list = (sel: string) => inp(sel).value.split(',').map((x) => x.trim()).filter(Boolean);

@@ -90,6 +90,7 @@ export const ft8Html = (programs: string[]) => `
     </div>
   </div>
   <div class="f8qso" id="f8Qso"><span class="hint">Click a CQ to answer it, or press CQ.</span></div>
+  <div class="f8queue" id="f8Queue" hidden></div>
   <div class="f8statusbar">
     <span class="f8slot" title="Position in the 15 s slot (red = your transmit slot)"><i id="f8Prog"></i></span>
     <span class="f8lvl" title="Receive audio level — aim for green"><i id="f8Lvl"></i></span>
@@ -179,6 +180,8 @@ export function initFt8(deps: Ft8Deps) {
   engine.onError = (m) => deps.log('err', `FT8: ${m}`);
   engine.onPtt = (on) => { void deps.setPtt(on); };
   engine.onTx = (m) => { txNow = m; renderQso(); };
+  // Development (?demo): feed decodes by hand to test the sequencer.
+  if (new URLSearchParams(location.search).has('demo')) (window as unknown as { __ft8feed?: unknown }).__ft8feed = (slot: number, list: Ft8Decode[]) => engine.onDecodes?.(slot, list, false);
 
   // ---------------- Mode (FT8 / FT4) ----------------
   const freqs = () => (engine.mode === 'FT4' ? FT4_FREQS : FT8_FREQS);
@@ -509,7 +512,8 @@ export function initFt8(deps: Ft8Deps) {
             mineNote(`${qso.partner}: ${qso.note} (kept for 30 min — a late answer still completes it)`);
           } else mineNote(`${qso.partner}: ${qso.note}`);
         }
-        if (qso.cqMode && txEnabled) { qso = callCq(); qsoStart = 0; }
+        if (txEnabled && takeNext()) { /* work the next caller in line */ }
+        else if (qso.cqMode && txEnabled) { qso = callCq(); qsoStart = 0; }
         else txEnabled = false;
       }
     } catch (e) {
@@ -598,6 +602,13 @@ export function initFt8(deps: Ft8Deps) {
       }
     }
     if (qso.logReady && !qso.logged) finishQso();
+    // Anyone else calling us joins the line; the line is worked when the current QSO ends.
+    pruneQueue(parsed);
+    for (const { d, p } of parsed) {
+      if (p.to !== my || !p.from || p.from === qso.partner || !CALLING_KINDS.has(p.kind) || unfinished.has(p.from)) continue;
+      queueCaller(d, p);
+    }
+    if (txEnabled && waiting.length && (qso.stage === 'done' || qso.stage === 'cq')) takeNext();
     // We may already be sending the next slot with the old message: switch to the new one while there's time.
     const nextSlot = slot + engine.slotMs;
     if (transmitting && txSlot === nextSlot && txEnabled) {
@@ -721,6 +732,58 @@ export function initFt8(deps: Ft8Deps) {
   function mineNote(text: string) {
     mineRow(engine.now(), `<span class="k"></span><span class="hz"></span><span class="msg dim">${esc(text)}</span>`, 'note');
   }
+
+  // ---------------- Callers waiting: stations that call while we're in another QSO are worked in turn ----------------
+  interface Waiting { call: string; p: Parsed; snr: number; freq: number; slot: number; at: number }
+  const waiting: Waiting[] = [];
+  const WAIT_MS = 3 * 60_000; // a caller not heard for 3 minutes has probably moved on
+  const CALLING_KINDS = new Set(['GRID', 'CALLS', 'REPORT', 'RREPORT']);
+  const queueOn = () => S().queueCallers !== false;
+  function queueCaller(d: Ft8Decode, p: Parsed) {
+    if (!queueOn() || !p.from) return;
+    const w = waiting.find((x) => x.call === p.from);
+    if (w) { Object.assign(w, { p, snr: d.snr, freq: d.freq, slot: d.slot, at: Date.now() }); renderQueue(); return; }
+    waiting.push({ call: p.from, p, snr: d.snr, freq: d.freq, slot: d.slot, at: Date.now() });
+    mineNote(`${p.from} called — waiting (${waiting.length} in line)`);
+    renderQueue();
+  }
+  function pruneQueue(parsed: { p: Parsed }[] = []) {
+    const my = deps.settings().myCall.toUpperCase();
+    for (let i = waiting.length - 1; i >= 0; i--) {
+      const w = waiting[i];
+      // Gone quiet, now in a QSO with someone else, or calling CQ themselves: they've moved on.
+      const movedOn = parsed.some(({ p }) => p.from === w.call && ((p.to && p.to !== my) || p.kind === 'CQ'));
+      if (Date.now() - w.at > WAIT_MS || movedOn || w.call === qso.partner) waiting.splice(i, 1);
+    }
+    renderQueue();
+  }
+  /** Start the QSO with the next waiting caller. Keeps our slot and offset (they call us in our slot's partner slot). */
+  function takeNext(): boolean {
+    pruneQueue();
+    const w = waiting.shift();
+    if (!w) { renderQueue(); return false; }
+    const wasCq = qso.cqMode;
+    qso = answer(w.p, w.snr, w.freq, deps.settings().myCall);
+    qso.cqMode = wasCq || qso.cqMode;
+    qsoStart = w.slot;
+    mineNote(`Next in line: ${w.call}${waiting.length ? ` (${waiting.length} still waiting)` : ''}`);
+    if (qso.logReady) finishQso();
+    renderQueue();
+    return true;
+  }
+  function renderQueue() {
+    const el = $('f8Queue');
+    el.hidden = !waiting.length;
+    el.innerHTML = waiting.length ? `<span class="hint">Waiting:</span>${waiting.map((w, i) =>
+      `<span class="qchip" data-qi="${i}" title="Click to work ${esc(w.call)} next">${esc(w.call)} <em>${w.snr >= 0 ? '+' : ''}${w.snr}</em><button class="mini" data-qdel="${i}" aria-label="Remove">✕</button></span>`).join('')}` : '';
+  }
+  $('f8Queue').addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const del = t.closest<HTMLElement>('[data-qdel]');
+    if (del) { waiting.splice(Number(del.dataset.qdel), 1); renderQueue(); return; }
+    const chip = t.closest<HTMLElement>('[data-qi]');
+    if (chip) { const [w] = waiting.splice(Number(chip.dataset.qi), 1); waiting.unshift(w); renderQueue(); mineNote(`${w.call} moved to the front of the line`); }
+  });
 
   function pick(d: Ft8Decode, p: Parsed, auto = false) {
     if (!checkReady()) return;
