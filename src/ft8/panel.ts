@@ -377,7 +377,7 @@ export function initFt8(deps: Ft8Deps) {
       requestAnimationFrame(drawWf);
       void Promise.race([toDataMode(), new Promise((r) => setTimeout(r, 3000))]);
       const label = (await listAudioDevices()).inputs.find((d) => d.id === input)?.label;
-      deps.log('info', `FT8 listening on ${label ?? 'default input'} at ${engine.sampleRate} Hz`);
+      deps.log('info', `FT8 listening on ${label ?? 'default input'} at ${engine.sampleRate} Hz${engine.deviceRate && engine.deviceRate !== engine.sampleRate ? ` (device reports ${engine.deviceRate} Hz)` : ''}`);
       silentSince = 0;
       inputLabel = label ?? 'the default input';
       if (!input) deps.flash('Listening on the default input — choose the radio\'s USB audio in Settings → Radio', true);

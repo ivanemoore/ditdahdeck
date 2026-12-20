@@ -70,11 +70,15 @@ export class Ft8Engine {
   slotOf(t: number) { return Math.floor(t / this.slotMs) * this.slotMs; }
   isEven(slot: number) { return Math.floor(slot / this.slotMs) % 2 === 0; }
 
+  /** The rate the audio device reports (0 if unknown); the decoder runs at sampleRate. */
+  deviceRate = 0;
+
   async start(inputId?: string) {
     this.stop();
     const a = await openRadioInput(inputId);
     this.stream = a.stream;
     this.ctx = a.ctx;
+    this.deviceRate = this.stream.getAudioTracks()[0]?.getSettings().sampleRate ?? 0;
     this.sampleRate = this.ctx.sampleRate;
     const src = this.ctx.createMediaStreamSource(this.stream);
     this.analyser = this.ctx.createAnalyser();
