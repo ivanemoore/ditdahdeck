@@ -36,15 +36,11 @@ keys. Your log, settings and passwords are never in the project folder (they liv
 
 ## 2. Making a release (Mac DMG + Android APK on GitHub)
 
-1. Set the version in `package.json` (`"version": "0.24.0"`). Android's version code follows automatically.
-2. Commit, then tag and push:
-   ```bash
-   git commit -am "DitDahDeck 0.24.0"
-   git tag v0.24.0
-   git push && git push --tags
-   ```
-3. The workflow builds everything and creates a **draft release** with the files attached. Open **Releases**,
-   edit the notes, press **Publish release**.
+1. Set the version in `package.json` (`"version": "0.24.0"`) and push that change to `main`. Android's version
+   code follows automatically.
+2. On GitHub: **Actions → Build DitDahDeck → Run workflow**, tick **Make a draft release**, press **Run workflow**.
+3. About 15 minutes later a **draft release** `v0.24.0` appears under **Releases** with the files attached. Edit the
+   notes and press **Publish release** (that creates the `v0.24.0` tag).
 
 ### Mac: unsigned or signed?
 - **Unsigned (free):** the app is "ad-hoc" signed so Apple silicon Macs will run it, but macOS blocks the first
