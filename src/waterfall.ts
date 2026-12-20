@@ -1,3 +1,4 @@
+import { openRadioInput } from './audiorate';
 // Full-width audio waterfall strip (under the spots, above the log bar).
 // Draws the radio's receive audio, marks spots inside the passband, and turns a click into a frequency.
 export interface WfMarker { hz: number; label: string; color?: string }
@@ -65,10 +66,9 @@ export class WaterfallStrip {
 
   async start(deviceId: string) {
     this.stop();
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: { deviceId: deviceId ? { exact: deviceId } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
-    });
-    this.ctx = new AudioContext({ latencyHint: 'interactive' });
+    const a = await openRadioInput(deviceId || undefined);
+    this.stream = a.stream;
+    this.ctx = a.ctx;
     this.source = this.ctx.createMediaStreamSource(this.stream);
     this.analyser = this.ctx.createAnalyser();
     this.analyser.fftSize = 8192;

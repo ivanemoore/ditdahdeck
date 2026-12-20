@@ -1,3 +1,4 @@
+import { openRadioInput, makeContext } from '../audiorate';
 // FT8 audio engine: capture from the radio's sound card, decode each 15 s slot, transmit on schedule.
 // Decoding uses ft8ts (TypeScript port of WSJT-X, GPL-3.0). Audio is resampled to 12 kHz, the rate the
 // decoder is built for; transmit audio is generated at 12 kHz and played on the chosen output device.
@@ -71,10 +72,9 @@ export class Ft8Engine {
 
   async start(inputId?: string) {
     this.stop();
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: { deviceId: inputId ? { exact: inputId } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
-    });
-    this.ctx = new AudioContext({ latencyHint: 'interactive' });
+    const a = await openRadioInput(inputId);
+    this.stream = a.stream;
+    this.ctx = a.ctx;
     this.sampleRate = this.ctx.sampleRate;
     const src = this.ctx.createMediaStreamSource(this.stream);
     this.analyser = this.ctx.createAnalyser();
@@ -194,7 +194,7 @@ export class Ft8Engine {
 
   private async out(): Promise<AudioContext> {
     if (!this.outCtx) {
-      this.outCtx = new AudioContext({ latencyHint: 'interactive' });
+      this.outCtx = makeContext();
       if (this.outId) await this.setOutput(this.outId);
     }
     if (this.outCtx.state === 'suspended') await this.outCtx.resume();

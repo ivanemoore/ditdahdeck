@@ -22,6 +22,7 @@ import { flushQueue, queuedSpots, queueFailed, routeFor, sendSelfSpots, type Sel
 import { isRecording, loadClip, playClip, saveClip, startRecording, stopClip, stopRecording } from './voice';
 import { cachedRef, lookupRef, nearbyRefs, normGrid, offlineRefSets, saveRefsForOffline, searchRefs, type NearbyRef, type RefInfo } from './spots/refs';
 import { activeRefs, activationLabel } from './settings';
+import { setAudioRate, openRadioInput } from './audiorate';
 import { baseCall, lookupCall, PROVIDERS, clearCallbookSession, type CallInfo, type Provider } from './lookup/callbook';
 import { ft8Html, initFt8, type Ft8Contact } from './ft8/panel';
 import { listAudioDevices } from './ft8/engine';
@@ -61,6 +62,7 @@ const inp = (sel: string) => $(sel) as HTMLInputElement;
 // The demo radio is kept for development only (open the app with ?demo).
 const DEV_DEMO = new URLSearchParams(location.search).has('demo');
 let settings: Settings = load();
+setAudioRate(settings.audioRate);
 let radio: (Radio & { stopCw?: () => void }) | null = null;
 let st: RadioState = emptyState();
 let step = 1000;
@@ -513,6 +515,7 @@ $('#app').innerHTML = `
     <p class="hint">A profile remembers the radio, CAT port and its settings, power, audio devices, TX level, CQ program and voice keyer source. Switch profiles from the menu next to Connect.</p>
     <div class="row">
       <label class="grow">Radio <select id="sRig">${RIG_MODELS.map((r) => `<option value="${r.id}">${r.label}</option>`).join('')}</select></label>
+      <label class="grow" title="Sample rate for the radio's USB audio. Auto lets the phone or computer choose; the FT-710 may need 44100 Hz.">Audio rate <select id="sARate"><option value="0">Auto</option><option value="44100">44100 Hz</option><option value="48000">48000 Hz</option></select></label>
       <label class="grow">CAT baud <select id="sBaud">${[4800, 9600, 19200, 38400, 115200].map((b) => `<option>${b}</option>`).join('')}</select></label>
       <label class="grow">Stop bits <select id="sStop"><option>1</option><option>2</option></select></label>
       <label class="grow" id="sSlotWrap">CW buffer memory (FT-710) <select id="sSlot">${[1, 2, 3, 4, 5].map((n) => `<option>${n}</option>`).join('')}</select></label>
@@ -1113,8 +1116,7 @@ async function updateCwRx(cwShown: boolean) {
   cwRxStarting = true;
   try {
     const dev = settings.waterfall.source || settings.ft8.input;
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: dev ? { exact: dev } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
-    const ctx = new AudioContext();
+    const { stream, ctx } = await openRadioInput(dev || undefined);
     const src = ctx.createMediaStreamSource(stream);
     const proc = ctx.createScriptProcessor(2048, 1, 1);
     proc.onaudioprocess = (e) => feedCwDecoder(e.inputBuffer.getChannelData(0), ctx.sampleRate);
@@ -2828,6 +2830,7 @@ $('#btnSettings').addEventListener('click', () => {
     : settings.rig === 'qmx' ? 'QMX: pick the QMX USB sound card for input and output. DitDahDeck sets USB mode with USB audio as the source and keys over CAT.'
     : 'FT-710: set DATA MOD SOURCE to USB. Start with TX level low and raise it until power just stops rising (no ALC).'}${settings.ft8.clockMs ? ` FT8 clock correction: ${(settings.ft8.clockMs / 1000).toFixed(1)} s.` : ''}`;
   ($('#sBaud') as HTMLSelectElement).value = String(settings.baudRate);
+  ($('#sARate') as HTMLSelectElement).value = String(settings.audioRate || 0);
   ($('#sStop') as HTMLSelectElement).value = String(settings.stopBits);
   ($('#sSlot') as HTMLSelectElement).value = String(settings.cwSlot);
   ($('#sCwKey') as HTMLSelectElement).value = settings.cwKey.method;
@@ -2916,6 +2919,8 @@ dlg.addEventListener('close', () => {
   renderVk();
   if (oldIn !== settings.ft8.input) void ft8.restartAudio();
   settings.baudRate = Number(($('#sBaud') as HTMLSelectElement).value);
+  { const r = Number(($('#sARate') as HTMLSelectElement).value) || 0;
+    if (r !== settings.audioRate) { settings.audioRate = r; setAudioRate(r); void restartRadioAudio(); } }
   settings.stopBits = Number(($('#sStop') as HTMLSelectElement).value) as 1 | 2;
   settings.cwSlot = Number(($('#sSlot') as HTMLSelectElement).value) as Settings['cwSlot'];
   settings.keepAwake = inp('#sAwake').checked;
@@ -3974,6 +3979,13 @@ function snapPeak(hz: number, span: number) {
   let best = Math.round(hz / binHz);
   for (let b = Math.round((hz - span) / binHz); b <= Math.round((hz + span) / binHz); b++) if (b > 0 && b < spec.length && spec[b] > spec[best]) best = b;
   return best * binHz;
+}
+/** Reopen every radio audio stream (after the audio rate changes). */
+async function restartRadioAudio() {
+  await ft8.restartAudio();
+  if (wf.running) { wf.stop(); try { await wf.start(settings.waterfall.source || settings.ft8.input); } catch { /* shown on next open */ } }
+  await stopCwRxAudio();
+  void updateCwRx(isCwStripShown());
 }
 function wfShown() { return !($('#wfStrip') as HTMLElement).hidden; }
 async function showWaterfall(show: boolean) {

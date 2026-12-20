@@ -9,6 +9,8 @@ export interface Settings {
   myState: string;
   park: string;
   baudRate: number;
+  /** Radio USB audio sample rate in Hz; 0 = automatic. */
+  audioRate: number;
   stopBits: 1 | 2;
   cwSlot: 1 | 2 | 3 | 4 | 5;
   macros: { label: string; text: string }[];
@@ -111,6 +113,7 @@ export const defaults = (): Settings => ({
   myState: 'AZ',
   park: '',
   baudRate: 38400,
+  audioRate: 0,
   stopBits: 2,
   cwSlot: 5,
   macros: [
