@@ -41,3 +41,27 @@ export function sameGrid(a: string, b: string): boolean {
   const n = Math.min(a.length, b.length, 6);
   return n >= 4 && a.slice(0, n).toUpperCase() === b.slice(0, n).toUpperCase();
 }
+
+/** Points along the great circle from a to b (longitudes unwrapped so lines don't jump across the map). */
+export function greatCircle(a: [number, number], b: [number, number], n = 24): [number, number][] {
+  const r = Math.PI / 180;
+  const [la1, lo1, la2, lo2] = [a[0] * r, a[1] * r, b[0] * r, b[1] * r];
+  const d = 2 * Math.asin(Math.sqrt(Math.sin((la2 - la1) / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin((lo2 - lo1) / 2) ** 2));
+  if (d < 1e-6) return [a, b];
+  const steps = Math.max(2, Math.min(n, Math.ceil(d / r / 3)));
+  const out: [number, number][] = [];
+  let prev = a[1];
+  for (let i = 0; i <= steps; i++) {
+    const f = i / steps;
+    const A = Math.sin((1 - f) * d) / Math.sin(d), B = Math.sin(f * d) / Math.sin(d);
+    const x = A * Math.cos(la1) * Math.cos(lo1) + B * Math.cos(la2) * Math.cos(lo2);
+    const y = A * Math.cos(la1) * Math.sin(lo1) + B * Math.cos(la2) * Math.sin(lo2);
+    const z = A * Math.sin(la1) + B * Math.sin(la2);
+    let lon = Math.atan2(y, x) / r;
+    while (lon - prev > 180) lon -= 360;
+    while (lon - prev < -180) lon += 360;
+    prev = lon;
+    out.push([Math.atan2(z, Math.hypot(x, y)) / r, lon]);
+  }
+  return out;
+}

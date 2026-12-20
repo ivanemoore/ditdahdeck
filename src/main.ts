@@ -14,6 +14,7 @@ import { SimFt710Transport } from './transport/sim-ft710';
 import { expandMacro, load, save, rigInfo, RIG_MODELS, type RigModel, type RigProfile, type Settings } from './settings';
 import { AndroidKeyPort, AndroidUsbTransport, WebSerialKeyPort, canSendUdp, listUsbSerial, pickSerial, platform, serialSupported, setUsbChooser, usbKey, usbLabel } from './platform';
 import { adifHeader, adifMode, defaultRst, loadLog, newId, saveLog, toAdifFile, toAdifRecord, type Qso } from './log/qso';
+import { backfillDistance, dayLabel, findDuplicates, groupByDay, matchesFilter, programsIn, qsoLatLon, qsoMiles, roleText, type LogFilter } from './log/logview';
 import { WsjtxBroadcaster } from './net/udplog';
 import { adifToQso, parseAdif } from './log/adif';
 import { addToHistory, clearHistory, loadHistory, type History } from './log/history';
@@ -21,7 +22,7 @@ import { DATA_MODES, filterSpots, hotaSource, modeClass, modeKey, NOT_A_MODE, po
 import { flushQueue, queuedSpots, queueFailed, routeFor, sendSelfSpots, type SelfSpot, type SpotResult } from './spots/selfspot';
 import { isRecording, loadClip, playClip, saveClip, startRecording, stopClip, stopRecording } from './voice';
 import { cachedRef, lookupRef, nearbyRefs, normGrid, offlineRefSets, saveRefsForOffline, searchRefs, type NearbyRef, type RefInfo } from './spots/refs';
-import { activeRefs, activationLabel } from './settings';
+import { activeRefs, activationLabel, defaultLogView, LOG_COLUMNS } from './settings';
 import { setAudioRate, openRadioInput, setAudioLog } from './audiorate';
 import { baseCall, lookupCall, PROVIDERS, clearCallbookSession, type CallInfo, type Provider } from './lookup/callbook';
 import { ft8Html, initFt8, type Ft8Contact } from './ft8/panel';
@@ -53,7 +54,12 @@ import { parsePskReports, parseRbnSpots, PskReporter, type HeardBy } from './net
 import { parse as parseFt8 } from './ft8/messages';
 import { dxccOf, loadDxcc } from './dxcc';
 import { httpGetJson, httpRequest, udpSend } from './platform';
-import { bearing, distanceMiles, gridToLatLon, latLonToGrid, sameGrid } from './geo';
+import { bearing, distanceMiles, greatCircle, gridToLatLon, latLonToGrid, sameGrid } from './geo';
+import { fmtDist, toUnit, unitMetres } from './units';
+import { addSplitter, clamp } from './ui/splitter';
+import { openCallCard as openCallCardUi } from './ui/callcard';
+import { openStats as openStatsUi, type StatsDeps } from './ui/stats';
+import { openContests as openContestsUi } from './ui/contests';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -74,6 +80,7 @@ const SILABS = 0x10c4;
 const udp = new WsjtxBroadcaster(() => settings.udp);
 let qsos: Qso[] = loadLog();
 let history: History = { qsos: [], files: [] };
+if (backfillDistance(qsos, settings.myGrid)) saveLog(qsos);
 /** DitDahDeck's own log plus imported history: for worked-before, hunting and awards. */
 const allQsos = () => (history.qsos.length ? qsos.concat(history.qsos) : qsos);
 let wbIndex: { n: number; map: Map<string, Qso[]> } | null = null;
@@ -110,6 +117,8 @@ const pane = (): Pane => {
   return window.innerWidth > 760 ? 'map' : 'none';
 };
 const showMap = () => pane() === 'map';
+/** Logbook visible: on its own, or beside the map when Map + Logbook together is on. */
+const logShown = () => pane() === 'log' || (pane() === 'map' && settings.logView.together && settings.logView.dualLog);
 
 // ======================================================================
 // Layout
@@ -141,7 +150,7 @@ $('#app').innerHTML = `
     </div>
     <div class="pwr"><input type="range" id="power" min="5" max="100" aria-label="Power" /><span id="powerVal">— W</span></div>
     <button id="btnTune" class="sm">Tune</button>
-    <button id="btnSpotMe" class="sm" title="Self-spot your activation">Spot me</button>
+    <button id="btnSpotMe" class="sm" hidden title="Self-spot your activation">Spot me</button>
     <button id="btnRigPanel" class="sm" title="More rig controls: filters, noise blanker, AGC, split, RIT…">Rig ▾</button>
     <button id="btnPtt" class="ptt sm">PTT</button>
     <div class="spacer"></div>
@@ -182,9 +191,9 @@ $('#app').innerHTML = `
       <button id="btnFt8" class="sm ${settings.ft8Mode ? 'on' : ''}" title="Digital modes (FT8 / FT4) full screen; click again to go back to spots">Digital</button>
       <button id="btnAct" class="sm" title="Activate: note the calls you hear in a pile-up and log them one by one">Activate</button>
       <button id="btnCwToggle" class="sm" title="CW keyboard">CW</button>
-      <button id="btnVkToggle" class="sm" title="Voice keyer">Voice</button>
+      <button id="btnVkToggle" class="sm" hidden title="Voice keyer">Voice</button>
       <button id="btnWf" class="sm" title="Waterfall across the bottom of the screen (PSK31, WSPR beacon; click a signal to tune)">Waterfall</button>
-      <button id="btnLogbook" class="sm ${pane() === 'log' ? 'on' : ''}" title="Show the logbook on the right (click again to hide)">Logbook <span id="logCount" class="pill">0</span></button>
+      <button id="btnLogbook" class="sm ${logShown() ? 'on' : ''}" title="Show the logbook on the right (click again to hide)">Logbook <span id="logCount" class="pill">0</span></button>
       <button id="btnSettings" class="sm" aria-label="Settings">⚙︎</button>
     </div>
   </div>
@@ -194,13 +203,13 @@ $('#app').innerHTML = `
       <table class="spots">
         <thead><tr>
           <th data-sort="age">Age</th><th data-sort="call">Call</th><th data-sort="freq">Freq</th><th>Mode</th>
-          <th data-sort="sig">Program</th><th>Ref</th><th class="wide">Name / Comment</th><th>Location</th><th data-sort="dist">Mi</th><th></th>
+          <th data-sort="sig">Program</th><th>Ref</th><th class="wide">Name / Comment</th><th>Location</th><th data-sort="dist" id="thDist">${settings.units === 'km' ? 'Km' : 'Mi'}</th><th class="acth">Log</th><th class="acth">Hide</th>
         </tr></thead>
         <tbody id="spotRows"></tbody>
       </table>
       <div id="spotCards" class="cards"></div>
     </section>
-    <aside class="map-pane">
+    <aside class="map-pane ${pane() === 'map' && logShown() ? 'dual' : ''}">
       <div class="view-map" id="mapView" ${pane() === 'map' ? '' : 'hidden'}>
         <div id="map"></div>
         <div class="heardbox"><button class="sm" id="btnHeard" title="Who's hearing you right now? PSK Reporter (digital) and the Reverse Beacon Network (CW)">Heard me</button><select class="sm" id="heardWin" title="How far back" hidden>${[1, 3, 5, 15, 30, 60].map((m) => `<option value="${m}" ${m === 15 ? 'selected' : ''}>${m}m</option>`).join('')}</select><button class="sm" id="heardRefresh" title="Refresh now (it also refreshes every minute)" hidden>⟳</button><span class="hint" id="heardInfo"></span></div>
@@ -214,24 +223,45 @@ $('#app').innerHTML = `
         </div>
         <div class="bandmap" id="bandMap"></div>
       </div>
-      <div class="view-log" id="logView" ${pane() === 'log' ? '' : 'hidden'}>
+      <div class="view-log" id="logView" ${logShown() ? '' : 'hidden'}>
         <div class="pane-head">
           <b>Logbook</b><span class="hint" id="logSummary"></span>
           <div class="spacer"></div>
-          <button class="sm" id="btnImport" title="Import a logbook (ADIF) for worked-before, hunting and awards">Import</button>
-          <input type="file" id="fImport" accept=".adi,.adif,.ADI,.ADIF,.txt,text/plain" multiple hidden />
-          <button class="sm" id="btnExport">Export ADIF</button>
-          <div class="pmenu-wrap"><button class="sm" id="btnLogMore" aria-label="More">⋯</button>
+          <span class="hint" id="logSelN"></span>
+          <button class="sm" id="btnLogStats" title="Statistics: programs, countries, states, events">Stats</button>
+          <button class="sm" id="btnLogContests" title="Contests: what's on, your QSOs in each, Cabrillo logs">Contests</button>
+          <div class="pmenu-wrap"><button class="sm" id="btnLogMore" aria-label="More" title="Import, export, upload, columns…">⋯</button>
             <div class="pmenu" id="logMore" hidden>
+              <b class="pmh">Selected <span id="logMoreSelN"></span></b>
+              <button type="button" id="btnSelLogger" data-needsel>Send selected to the logger (UDP)</button>
+              <button type="button" id="btnSelUpload" data-needsel>Send selected to online logbooks</button>
+              <button type="button" id="btnSelExport" data-needsel>Export selected as ADIF</button>
+              <button type="button" id="btnSelDelete" data-needsel>Delete selected</button>
+              <button type="button" id="btnSelClear" data-needsel>Clear the selection</button>
+              <b class="pmh">Logbook</b>
+              <button type="button" id="btnImport">Import ADIF…</button>
+              <button type="button" id="btnExport">Export ADIF (what's shown)</button>
+              <button type="button" id="btnLogCols">Columns…</button>
+              <button type="button" id="btnFindDupes">Find duplicates</button>
+              <button type="button" id="btnAwards">Statistics…</button>
+              <button type="button" id="btnContests">Contests…</button>
               <button type="button" id="btnPotaFiles">Activation log files…</button>
-              <button type="button" id="btnAwards">Awards progress…</button>
               <button type="button" id="btnUploadPending">Upload pending to online logbooks</button>
               <button type="button" id="btnResend">Re-send today's QSOs to the logger</button>
               <button type="button" id="btnClearHist">Clear imported history</button>
               <button type="button" id="btnClearLog">Clear DitDahDeck's log</button>
             </div>
           </div>
+          <input type="file" id="fImport" accept=".adi,.adif,.ADI,.ADIF,.txt,text/plain" multiple hidden />
         </div>
+        <div class="logfilt">
+          <select id="lfSig" class="sm" aria-label="Program"><option value="">All programs</option></select>
+          <input id="lfRef" class="sm" placeholder="Reference" autocapitalize="characters" title="Shows contacts where you or they were at this reference (part of it is enough)" />
+          <input id="lfText" class="sm" placeholder="Call / name / notes" autocapitalize="characters" />
+          <button class="sm" id="lfDupes" title="Show only duplicates: same call, same UTC day, same place">Dupes</button>
+          <button class="mini" id="lfClear" title="Clear the filters" hidden>✕</button>
+        </div>
+        <div id="logDupNote" class="dupnote" hidden></div>
         <div id="logList" class="loglist"></div>
       </div>
     </aside>
@@ -350,6 +380,18 @@ $('#app').innerHTML = `
     <div class="row" style="justify-content:flex-end;margin-top:10px">
       <button value="cancel">Close</button>
       <button type="button" id="btnPotaSave" class="primary">Save selected</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgCols">
+  <form method="dialog">
+    <h2 style="margin-top:0">Logbook columns</h2>
+    <p class="hint">Pick what the logbook shows. Everything is still stored and exported.</p>
+    <div id="colList" class="collist"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px">
+      <button type="button" class="sm" id="colReset">Defaults</button><div class="spacer"></div>
+      <button value="cancel">Cancel</button><button value="ok" class="primary">OK</button>
     </div>
   </form>
 </dialog>
@@ -565,13 +607,13 @@ $('#app').innerHTML = `
       <label style="width:150px">JS8Call port <input id="cpJs8" inputmode="numeric" /></label>
     </div>
     <p class="hint" id="cpNote">JS8 and the new JTTY keyboard mode (WSJT-X 3.2) run in their own apps. Point them at DitDahDeck and their contacts land in your DitDahDeck log, then go on to PoLo, QRZ, Club Log, World Radio League and LoTW. WSJT-X: Settings → Reporting → UDP Server 127.0.0.1, port above (use a different port from PoLo's 2237), and tick "Accept UDP requests". JS8Call: Settings → Reporting → API, UDP server 127.0.0.1 and the port above. The radio's CAT port can only be used by one app: give WSJT-X/JS8Call the FT-710's second (Standard) COM port, or let them use "Hamlib NET rigctl"/none. Mac app (and Android, for apps on your network).</p>
-    <h3>Voice keyer</h3>
-    <div class="row">
+    <h3 hidden>Voice keyer</h3>
+    <div class="row" hidden>
       <label class="grow">Messages from <select id="sVkSrc"><option value="auto">Automatic</option><option value="dvs">Radio's voice memories (FT-710 DVS)</option><option value="clips">Clips recorded in DitDahDeck</option></select></label>
       <label class="grow">Labels (1–5, comma separated) <input id="sVkLabels" /></label>
       <label class="grow">Clip level <input type="range" id="sVkLevel" min="0.05" max="1" step="0.01" /></label>
     </div>
-    <p class="hint">Clips play through "Audio to radio" (above) with PTT keyed over CAT. On the FT-710, clips need SSB audio from USB (rear); the radio's own DVS memories need no setup.</p>
+    <p class="hint" hidden>Clips play through "Audio to radio" (above) with PTT keyed over CAT. On the FT-710, clips need SSB audio from USB (rear); the radio's own DVS memories need no setup.</p>
     <h3>Online logbooks</h3>
     <div class="row">
       <label class="grow">QRZ Logbook API key <input id="upQrzKey" type="password" autocomplete="off" placeholder="from qrz.com → Logbook → Settings" /></label>
@@ -586,6 +628,8 @@ $('#app').innerHTML = `
       <label class="grow">Club Log API key <input id="upClApi" type="password" autocomplete="off" placeholder="application key from Club Log" /></label>
       <label><span><input type="checkbox" id="upClAuto" /> Upload each QSO</span></label>
     </div>
+    <label><span><input type="checkbox" id="upHold" /> Hold new QSOs for review: don't send them to online logbooks automatically</span></label>
+    <p class="hint">With this on, tidy the log first, then use Logbook ⋯ → Upload pending, or select QSOs and ⋯ → Send selected to online logbooks. The UDP logger still gets each QSO straight away.</p>
     <p class="hint" id="upNote">Keys stay on this device. Club Log's real-time upload needs an application API key, which Club Log issues on request (helpdesk), plus an app password. Uploads need the Mac or Android app.</p>
     <h3>World Radio League</h3>
     <div class="row">
@@ -697,8 +741,10 @@ $('#app').innerHTML = `
       <label style="width:130px">Accent <span class="profrow"><input type="color" id="dAccent" style="min-width:44px;padding:2px" /><button type="button" class="sm" id="dAccentReset" title="Use the theme's accent">↺</button></span></label>
       <label class="grow">Power meter <select id="dPoUnit"><option value="w">Watts</option><option value="pct">Percent</option></select></label>
       <label style="width:150px" title="Watts at the right-hand end of the PO meter. 0 = the radio's maximum power. Set it so the meter agrees with a wattmeter.">PO full scale W <input id="dPoFull" inputmode="numeric" placeholder="auto" /></label>
+      <label class="grow">Distances <select id="dUnits"><option value="mi">Miles</option><option value="km">Kilometres</option></select></label>
       <label class="grow">Font <select id="dFont"><option value="system">System</option><option value="rounded">Rounded</option><option value="mono">Monospace</option></select></label>
     </div>
+    <label><span><input type="checkbox" id="dTogether" /> Map and Logbook side by side (each button shows or hides its half; the map then shows the logbook's QSOs)</span></label>
     <div class="row"><button type="button" class="sm" id="btnEditLayout">Edit layout…</button><span class="hint">Move sections, rig-bar controls and toolbar buttons; hide what you don't use; put the side pane left or right.</span></div>
     <p class="hint">Changes preview live; Cancel puts them back.</p>
     <h3>Map</h3>
@@ -710,7 +756,7 @@ $('#app').innerHTML = `
     <div class="row">
       <label class="grow">Grid squares <select id="moGrids"><option value="off">Off</option><option value="worked">Worked grids</option><option value="unworked">Not-worked grids</option><option value="both">Worked and not-worked</option></select></label>
       <label class="grow">My QSOs <select id="moQsos"><option value="off">Off</option><option value="today">Today</option><option value="activation">This activation</option><option value="all">All</option></select></label>
-      <label style="width:140px">Range ring <select id="moRange"><option value="0">Off</option>${[100, 250, 500, 1000, 2000].map((n) => `<option value="${n}">${n} mi</option>`).join('')}</select></label>
+      <label style="width:140px">Range ring <select id="moRange"><option value="0">Off</option>${[100, 250, 500, 1000, 2000].map((n) => `<option value="${n}">${n} ${settings.units}</option>`).join('')}</select></label>
     </div>
     <p class="hint">Not-worked grids are drawn for the part of the world on screen (zoom in to see them). In Digital mode the map shows only spots for the digital mode you're on.</p>
     <label>Map tiles URL <input id="sTiles" placeholder="${DEFAULT_TILES}" /></label>
@@ -1036,8 +1082,10 @@ inp('#vkRepSec').addEventListener('change', () => { settings.vk.repeatSec = Math
 inp('#vkRep').addEventListener('change', () => (inp('#vkRep').checked ? startRepeat('voice') : stopRepeat()));
 let vkManual: boolean | null = null;
 $('#btnVkToggle').addEventListener('click', () => { vkManual = ($('#vkStrip') as HTMLElement).hidden; updateVkStrip(); });
+/** The voice keyer is switched off for now (it may come back); its code stays. */
+const VOICE_KEYER = false;
 function updateVkStrip() {
-  const show = vkManual ?? vkReady();
+  const show = VOICE_KEYER && (vkManual ?? vkReady());
   const was = ($('#vkStrip') as HTMLElement).hidden;
   ($('#vkStrip') as HTMLElement).hidden = !show;
   $('#btnVkToggle').classList.toggle('on', show);
@@ -1250,8 +1298,47 @@ function drawQsoTarget() {
   }).bindTooltip(`QSO with ${esc(qsoTarget.call)}${qsoTarget.grid ? ` · ${esc(qsoTarget.grid)}` : ''} · ${stage[qsoTarget.stage] ?? qsoTarget.stage}`).addTo(targetLayer);
   targetLayer.addTo(map);
 }
+// ---- Logbook on the map: a line from where I was to each QSO shown in the logbook ----
+let logMapLayer: L.LayerGroup | null = null;
+const logMapItems = new Map<string, { line: L.Polyline; dot: L.CircleMarker }>();
+const LOG_LINE = { color: '#ffd166', weight: 1.2, opacity: 0.45 };
+const LOG_SEL = { color: '#ff4fa3', weight: 3, opacity: 1 };
+function drawLogOnMap() {
+  logMapLayer?.remove(); logMapLayer = null; logMapItems.clear();
+  if (!map || pane() !== 'map' || !logShown()) return;
+  logMapLayer = L.layerGroup();
+  const list = filteredLog().sort((a, b) => b.timeOn.localeCompare(a.timeOn)).slice(0, 1500);
+  for (const q of list) {
+    const to = qsoLatLon(q), from = gridToLatLon(q.myGrid || settings.myGrid);
+    if (!to || !from) continue;
+    const pts = greatCircle(from, to);
+    const line = L.polyline(pts, { ...LOG_LINE, interactive: false });
+    const dot = L.circleMarker(pts.at(-1)!, { radius: 4, weight: 1, color: '#0f1419', fillColor: '#ffd166', fillOpacity: 0.95 })
+      .bindTooltip(`<b>${esc(q.call)}</b> ${q.timeOn.slice(0, 16).replace('T', ' ')}z · ${esc(q.mode)} · ${(q.freqHz / 1000).toFixed(1)} kHz${q.theirRef ? ` · ${esc(q.theirSig ?? '')} ${esc(q.theirRef)}` : ''}`)
+      .on('click', () => { selectLog(q.id, 'only'); document.querySelector(`#logList tr[data-id="${q.id}"]`)?.scrollIntoView({ block: 'nearest' }); });
+    line.addTo(logMapLayer); dot.addTo(logMapLayer);
+    logMapItems.set(q.id, { line, dot });
+  }
+  logMapLayer.addTo(map);
+  styleLogMap();
+}
+function styleLogMap() {
+  for (const [id, it] of logMapItems) {
+    const on = logSel.has(id);
+    it.line.setStyle(on ? LOG_SEL : LOG_LINE);
+    it.dot.setStyle(on ? { fillColor: '#ff4fa3', radius: 7 } : { fillColor: '#ffd166', radius: 4 });
+    if (on) { it.line.bringToFront(); it.dot.bringToFront(); }
+  }
+}
+function focusQsoOnMap(id: string) {
+  const it = logMapItems.get(id);
+  if (!map || !it) return;
+  const b = it.line.getBounds();
+  if (!map.getBounds().contains(b)) map.fitBounds(b.pad(0.3), { maxZoom: 6, animate: true });
+}
 function renderMapExtras() {
   if (!map) return;
+  if (logShown() && !logMapLayer) drawLogOnMap();
   if (qsoTarget && !targetLayer) drawQsoTarget();
   const mo = settings.mapOpts;
   const key = `${JSON.stringify(mo)}|${qsos.length}|${settings.myGrid}|${activationLabel(settings)}`;
@@ -1278,7 +1365,7 @@ function renderMapExtras() {
   }
   const home = myLatLon();
   if (home && mo.range > 0) for (let r = mo.range; r <= mo.range * 3; r += mo.range) {
-    L.circle(home, { radius: r * 1609.34, color: '#8b9bab', weight: 1, fill: false, dashArray: '4 6', interactive: false }).bindTooltip(`${r} mi`).addTo(extraLayer);
+    L.circle(home, { radius: unitMetres(r, settings.units), color: '#8b9bab', weight: 1, fill: false, dashArray: '4 6', interactive: false }).bindTooltip(`${r} ${settings.units}`).addTo(extraLayer);
   }
   extraLayer.addTo(map);
   renderUnworked();
@@ -1350,21 +1437,36 @@ function renderActivity(list: Spot[]) {
   }));
 }
 function setPane(p: Pane) {
-  const next: Pane = pane() === p ? 'none' : p;
+  const cur = pane(), lv = settings.logView;
+  let next: Pane = cur === p ? 'none' : p;
+  if (lv.together) {
+    // Map and Logbook can share the side pane: each button shows or hides its own half.
+    if (p === 'log' && cur === 'map') { lv.dualLog = !lv.dualLog; next = 'map'; if (lv.dualLog && settings.layout.paneWidth < 48) { settings.layout.paneWidth = 55; applyLayout(settings.layout); } }
+    else if (p === 'map' && cur === 'map' && lv.dualLog) { lv.dualLog = false; next = 'log'; }
+    else if (p === 'map' && cur === 'log') { lv.dualLog = true; next = 'map'; if (settings.layout.paneWidth < 48) { settings.layout.paneWidth = 55; applyLayout(settings.layout); } }
+    else if (p === 'log') lv.dualLog = false;
+  }
   (settings as Settings & { pane?: Pane }).pane = next;
   save(settings);
+  applyPane();
+}
+function applyPane() {
+  const next = pane();
   const shell = $('#shell');
   shell.classList.toggle('nomap', next === 'none');
   shell.classList.remove('pane-map', 'pane-log', 'pane-band', 'pane-none');
   shell.classList.add(`pane-${next}`);
+  const dual = next === 'map' && logShown();
+  document.querySelector('.map-pane')!.classList.toggle('dual', dual);
   ($('#mapView') as HTMLElement).hidden = next !== 'map';
-  ($('#logView') as HTMLElement).hidden = next !== 'log';
+  ($('#logView') as HTMLElement).hidden = !logShown();
   ($('#bandView') as HTMLElement).hidden = next !== 'band';
   $('#btnBandMap').classList.toggle('on', next === 'band');
   placePane();
   if (next === 'band') renderBand();
   $('#btnMap').classList.toggle('on', next === 'map');
-  $('#btnLogbook').classList.toggle('on', next === 'log');
+  $('#btnLogbook').classList.toggle('on', logShown());
+  if (logShown()) renderLog(); else drawLogOnMap();
   if (next === 'map') { renderSpots(); setTimeout(() => map?.invalidateSize(), 50); } else { gridLayer?.remove(); gridLayer = null; }
 }
 $('#btnMap').addEventListener('click', () => setPane('map'));
@@ -1611,13 +1713,13 @@ function plotHeard(list: HeardBy[], notes: string[]) {
     const color = h.source === 'RBN' ? '#f5a524' : '#4cc9f0';
     if (home) L.polyline([home, [h.lat, h.lon]], { color, weight: 1, opacity: 0.45 }).addTo(heardLayer);
     L.circleMarker([h.lat, h.lon], { radius: 5, color, fillColor: color, fillOpacity: 0.85, weight: 1 })
-      .bindTooltip(`${h.call} · ${h.source} · ${h.snr !== null ? `${h.snr} dB` : ''} ${h.mode} ${(h.freqHz / 1000).toFixed(1)} kHz${home ? ` · ${Math.round(distanceMiles(home, [h.lat, h.lon]))} mi` : ''}`).addTo(heardLayer);
+      .bindTooltip(`${h.call} · ${h.source} · ${h.snr !== null ? `${h.snr} dB` : ''} ${h.mode} ${(h.freqHz / 1000).toFixed(1)} kHz${home ? ` · ${fmtDist(distanceMiles(home, [h.lat, h.lon]), settings.units)}` : ''}`).addTo(heardLayer);
   }
   const vals = [...best.values()];
   const far = home ? vals.reduce<HeardBy | null>((m, h) => (!m || distanceMiles(home, [h.lat, h.lon]) > distanceMiles(home, [m.lat, m.lon]) ? h : m), null) : null;
   const n = (s: string) => vals.filter((h) => h.source === s).length;
   $('#heardInfo').textContent = vals.length
-    ? `Heard by ${vals.length} (RBN ${n('RBN')}, PSK ${n('PSK')}) in ${heardMin()} min${far && home ? ` · farthest ${far.call} ${Math.round(distanceMiles(home, [far.lat, far.lon]))} mi` : ''}${notes.length ? ` · ${notes.join(', ')}` : ''}`
+    ? `Heard by ${vals.length} (RBN ${n('RBN')}, PSK ${n('PSK')}) in ${heardMin()} min${far && home ? ` · farthest ${far.call} ${fmtDist(distanceMiles(home, [far.lat, far.lon]), settings.units)}` : ''}${notes.length ? ` · ${notes.join(', ')}` : ''}`
     : `Nobody has reported you in the last ${heardMin()} min${notes.length ? ` · ${notes.join(', ')}` : ''}`;
 }
 $('#btnHeard').addEventListener('click', () => {
@@ -1651,7 +1753,7 @@ function placePane() {
   if (!inFt8 && aside.parentElement === ft8View) document.querySelector('main.body')!.append(aside);
   ft8View.classList.toggle('withpane', inFt8);
   $('#f8Map').classList.toggle('on', pane() === 'map');
-  $('#f8Log').classList.toggle('on', pane() === 'log');
+  $('#f8Log').classList.toggle('on', logShown());
   if (pane() === 'map') setTimeout(() => { ensureMap(); map?.invalidateSize(); }, 60);
 }
 $('#f8Map').addEventListener('click', () => setPane('map'));
@@ -1945,9 +2047,10 @@ function renderSpots() {
       <td class="mono">${esc(ref)}${spotTags(sp)}</td>
       <td class="wide ell">${esc(name)}</td>
       <td class="ell dim">${esc(sp.location ?? '')}</td>
-      <td class="mono dim">${d === null ? '' : Math.round(d)}</td>
-      <td class="acts"><button class="mini logat" data-logspot="${esc(sp.id)}" title="Log a QSO with ${esc(sp.call)}">@</button><button class="mini" data-hide="${esc(sp.call)}" title="Hide ${esc(sp.call)} for this session">✕</button></td>
-    </tr>`).join('') || `<tr><td colspan="10" class="hint" style="padding:16px">${esc(emptySpotsText())}</td></tr>`;
+      <td class="mono dim">${d === null ? '' : Math.round(toUnit(d, settings.units))}</td>
+      <td class="acts"><button class="mini logat" data-logspot="${esc(sp.id)}" title="Log a QSO with ${esc(sp.call)}">@</button></td>
+      <td class="acts"><button class="mini" data-hide="${esc(sp.call)}" title="Hide ${esc(sp.call)} for this session">✕</button></td>
+    </tr>`).join('') || `<tr><td colspan="11" class="hint" style="padding:16px">${esc(emptySpotsText())}</td></tr>`;
   $('#spotCards').innerHTML = rows.map(({ sp, ref, name, d, cls }) => `
     <div class="card ${cls}" data-spot="${esc(sp.id)}" role="button" tabindex="0">
       <button class="mini logat cardlog" data-logspot="${esc(sp.id)}" title="Log a QSO with ${esc(sp.call)}">@</button>
@@ -1955,7 +2058,7 @@ function renderSpots() {
       <b class="mono call">${esc(sp.call)}</b>
       <span class="mb m-${modeClass(sp.mode)}">${esc(sp.mode || '?')}</span>
       <span class="dim age">${ageText(sp.time)}</span>
-      <span class="sub">${sp.sig !== 'DX' ? `<span class="sb" style="--c:${SIG_COLORS[sp.sig] ?? '#8b9bab'}">${esc(sp.sig)}</span> ${esc(ref)} · ` : ''}${esc(name)}${d !== null ? ` · ${Math.round(d)} mi` : ''}</span>
+      <span class="sub">${sp.sig !== 'DX' ? `<span class="sb" style="--c:${SIG_COLORS[sp.sig] ?? '#8b9bab'}">${esc(sp.sig)}</span> ${esc(ref)} · ` : ''}${esc(name)}${d !== null ? ` · ${fmtDist(d, settings.units)}` : ''}</span>
     </div>`).join('') || `<p class="hint" style="padding:16px">${esc(emptySpotsText())}</p>`;
   const base = $('#spStatus').dataset.base;
   $('#spStatus').textContent = `${list.length} spots${lastSpotFetch ? ` · ${ageText(lastSpotFetch)} ago` : ''}${base ? ` · ${base}` : ''}`;
@@ -2024,7 +2127,7 @@ function updateQInfo() {
   // Distance: to the activation site when it's a spot, otherwise to the station's address.
   const pt: [number, number] | null = sp?.lat !== undefined && sp.lon !== undefined ? [sp.lat, sp.lon]
     : ci?.lat !== undefined && ci.lon !== undefined ? [ci.lat, ci.lon] : ci?.grid ? gridToLatLon(ci.grid) : null;
-  if (home && pt) parts.push(`${Math.round(distanceMiles(home, pt))} mi`, `${Math.round(bearing(home, pt))}°`);
+  if (home && pt) parts.push(fmtDist(distanceMiles(home, pt), settings.units), `${Math.round(bearing(home, pt))}°`);
   renderWorkedBefore(call);
   const lk = $('#qInfo').dataset.lk ?? '';
   const status = !call ? '' : lk === 'pending' ? ' <span class="hint">looking up…</span>'
@@ -2115,6 +2218,7 @@ function renderLogHint() {
 const findDup = (q: Qso) => qsos.find((x) => x.call === q.call && x.mode === q.mode && bandOf(x.freqHz)?.name === bandOf(q.freqHz)?.name
   && x.timeOn.slice(0, 10) === q.timeOn.slice(0, 10) && (x.theirRef ?? '') === (q.theirRef ?? ''));
 async function commitQso(q: Qso) {
+  backfillDistance([q], settings.myGrid);
   qsos.push(q);
   saveLog(qsos);
   await udp.logQso(q);
@@ -2137,7 +2241,7 @@ async function logFt8(c: Ft8Contact): Promise<Qso | null> {
     id: newId(), timeOn: c.timeOn, call: c.call, freqHz: c.freqHz || st.freqHz, mode: c.mode,
     rstSent: c.rstSent, rstRcvd: c.rstRcvd,
     name: info?.name ?? sp?.opName, qth: info?.qth, state: info?.state, county: info?.county, country: info?.country ?? c.country,
-    grid: c.grid ?? info?.grid,
+    grid: c.grid ?? info?.grid, lat: c.grid ? undefined : info?.lat, lon: c.grid ? undefined : info?.lon,
     theirSig: sp?.sig, theirRef: sp?.refs.map((r) => r.id).join(',') || undefined,
     mySig: activeRefs(settings)[0]?.sig, myRef: activationLabel(settings) || undefined,
     myActs: activeRefs(settings).length ? activeRefs(settings).map((a) => ({ ...a })) : undefined,
@@ -2172,6 +2276,7 @@ async function logQso() {
     county: callInfo?.call === call ? callInfo.county : undefined,
     country: callInfo?.call === call ? callInfo.country : undefined,
     grid: callInfo?.call === call ? callInfo.grid : undefined,
+    lat: callInfo?.call === call ? callInfo.lat : undefined, lon: callInfo?.call === call ? callInfo.lon : undefined,
     theirSig: qSig.value || undefined, theirRef: qRef.value.trim().toUpperCase() || undefined,
     mySig: activeRefs(settings)[0]?.sig, myRef: activationLabel(settings) || undefined,
     myActs: activeRefs(settings).length ? activeRefs(settings).map((a) => ({ ...a })) : undefined,
@@ -2202,36 +2307,254 @@ udp.onError = (m) => log('err', `UDP: ${m}`);
 // ======================================================================
 // Logbook (right pane)
 // ======================================================================
+// ---- Callsign page ----
+let ccMarker: L.Layer | null = null;
+function openCallCard(call: string) {
+  return openCallCardUi(call, {
+    myGrid: () => settings.myGrid, units: () => settings.units,
+    lookup: () => ({ primary: settings.lookup.primary, fallback: settings.lookup.fallback, qrzUser: settings.lookup.qrzUser, qrzPass: settings.lookup.qrzPass,
+      hamqthUser: settings.lookup.hamqthUser, hamqthPass: settings.lookup.hamqthPass, hamqthKey: settings.lookup.hamqthKey }),
+    qsos: allQsos, isImported: (q) => !qsos.includes(q),
+    confirmed: (q) => ({ lotw: isLotwConfirmed(q), eqsl: isEqslConfirmed(q) }),
+    dxcc: (c) => dxccOf(c), sigColor: (sig) => SIG_COLORS[sig] ?? '#8b9bab',
+    spotted: (c) => { const sp = spots.find((x) => x.call === c); return sp ? { sig: sp.sig, ref: sp.refs.map((r) => r.id).join(','), freqHz: sp.freqHz, mode: sp.mode } : null; },
+    toLogBar: (c) => { qCall.value = c; qCall.dispatchEvent(new Event('input', { bubbles: true })); qCall.focus(); },
+    showOnMap: (c, ll) => {
+      if (pane() !== 'map') setPane('map');
+      setTimeout(() => {
+        ensureMap(); if (!map) return;
+        ccMarker?.remove();
+        ccMarker = L.marker(ll, { icon: L.divIcon({ className: 'qsotarget', html: `<i></i><b>${esc(c)}</b>`, iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(map);
+        map.setView(ll, Math.max(map.getZoom(), 5));
+        setTimeout(() => { ccMarker?.remove(); ccMarker = null; }, 60_000);
+      }, 120);
+    },
+    online: () => navigator.onLine,
+  });
+}
+
+// Selection, filters and paging for the logbook.
+const logSel = new Set<string>();
+let logAnchor = '';
+let logLimit = 400;
+let logDupes: Set<string> | null = null;
+const logFilter = (): LogFilter => ({
+  sig: ($('#lfSig') as HTMLSelectElement).value, ref: inp('#lfRef').value, text: inp('#lfText').value, ids: logDupes ?? undefined,
+});
+const filteredLog = () => { const f = logFilter(); return qsos.filter((q) => matchesFilter(q, f)); };
+const uploadBadges = (q: Qso) => `${isUploaded('qrz', q.id) ? '<i class="upb" title="In QRZ Logbook">Q</i>' : ''}${isUploaded('clublog', q.id) ? '<i class="upb" title="In Club Log">C</i>' : ''}${isUploaded('wrl', q.id) ? '<i class="upb" title="In World Radio League">W</i>' : ''}${isEqslConfirmed(q) ? '<i class="upb conf" title="eQSL received">E</i>' : isUploaded('eqsl', q.id) ? '<i class="upb" title="Sent to eQSL">E</i>' : ''}${isLotwConfirmed(q) ? '<i class="upb conf" title="Confirmed in LoTW">L</i>' : isUploaded('lotw', q.id) ? '<i class="upb" title="Sent to LoTW">l</i>' : ''}`;
+const sigBadge = (sig: string, ref: string) => `<span class="sb" style="--c:${SIG_COLORS[sig] ?? '#8b9bab'}">${esc(sig)}</span> <span class="mono">${esc(ref)}</span>`;
+/** One logbook cell. */
+function logCell(col: string, q: Qso): string {
+  switch (col) {
+    case 'date': return `<td class="mono dim">${q.timeOn.slice(0, 10)}</td>`;
+    case 'time': return `<td class="mono dim">${q.timeOn.slice(11, 16)}z</td>`;
+    case 'call': return `<td><a class="mono lcall" href="#" data-call="${esc(q.call)}" title="Details for ${esc(q.call)}">${esc(q.call)}</a></td>`;
+    case 'freq': return `<td class="mono lfq">${(q.freqHz / 1000).toFixed(1)}</td>`;
+    case 'band': return `<td class="mono">${bandOf(q.freqHz)?.name ? `${bandOf(q.freqHz)!.name}m` : ''}</td>`;
+    case 'mode': return `<td><span class="mb m-${modeClass(q.mode)}">${esc(q.mode)}</span></td>`;
+    case 'sent': return `<td class="mono">${esc(q.rstSent)}</td>`;
+    case 'rcvd': return `<td class="mono">${esc(q.rstRcvd)}</td>`;
+    case 'power': return `<td class="mono dim">${q.powerW ? `${Math.round(q.powerW)} W` : ''}</td>`;
+    case 'grid': return `<td class="mono">${esc(q.grid ?? '')}</td>`;
+    case 'state': return `<td>${esc(q.state ?? '')}</td>`;
+    case 'country': return `<td class="ell">${esc(q.country ?? '')}</td>`;
+    case 'name': return `<td class="ell">${esc(q.name ?? '')}</td>`;
+    case 'dist': { const mi = qsoMiles(q, settings.myGrid); return `<td class="mono dim num">${mi === null ? '' : Math.round(toUnit(mi, settings.units)).toLocaleString()}</td>`; }
+    case 'ref': return `<td class="ell">${q.theirRef && q.myActs?.length ? '<b class="p2p">P2P</b> ' : ''}${q.theirRef ? sigBadge(q.theirSig ?? '', q.theirRef) : ''}</td>`;
+    case 'myref': return `<td class="ell">${(q.myActs ?? []).map((a) => sigBadge(a.sig, a.ref)).join(' ') || (q.myRef ? sigBadge(q.mySig ?? '', q.myRef) : '')}</td>`;
+    case 'status': return `<td class="nowrap">${uploadBadges(q)}</td>`;
+    case 'notes': return `<td class="ell dim">${esc(q.comment ?? '')}</td>`;
+    default: return '<td></td>';
+  }
+}
+function renderLogFilters() {
+  const sel = $('#lfSig') as HTMLSelectElement, cur = sel.value;
+  const progs = programsIn(qsos);
+  const html = '<option value="">All programs</option>' + progs.map((x) => `<option>${esc(x)}</option>`).join('');
+  if (sel.dataset.h !== html) { sel.innerHTML = html; sel.dataset.h = html; sel.value = progs.includes(cur) ? cur : ''; }
+}
 function renderLog() {
   $('#logCount').textContent = String(qsos.length);
   const today = new Date().toISOString().slice(0, 10);
   const todays = qsos.filter((q) => q.timeOn.slice(0, 10) === today);
-  $('#logSummary').textContent = `${todays.length} today · ${qsos.length} on this device${history.qsos.length ? ` · ${history.qsos.length} imported` : ''}`;
-  const head = `<div class="logrow loghead"><span>UTC</span><span>Call</span><span>kHz</span><span>Mode</span><span>Sent/Rcvd</span><span>Ref · notes</span><span></span></div>`;
-  const rows = qsos.slice(-300).reverse().map((q) => `
-    <div class="logrow${q.timeOn.slice(0, 10) === today ? ' today' : ''}" data-edit="${q.id}" title="Click to edit">
-      <span class="mono dim">${q.timeOn.slice(5, 10)} ${q.timeOn.slice(11, 16)}z</span>
-      <b class="mono lcall">${esc(q.call)}</b>
-      <span class="mono lfq">${(q.freqHz / 1000).toFixed(1)}</span>
-      <span><span class="mb m-${modeClass(q.mode)}">${esc(q.mode)}</span></span>
-      <span class="mono lrst">${esc(q.rstSent)}/${esc(q.rstRcvd)}</span>
-      <span class="ell">${isUploaded('qrz', q.id) ? '<i class="upb" title="In QRZ Logbook">Q</i>' : ''}${isUploaded('clublog', q.id) ? '<i class="upb" title="In Club Log">C</i>' : ''}${isUploaded('wrl', q.id) ? '<i class="upb" title="In World Radio League">W</i>' : ''}${isEqslConfirmed(q) ? '<i class="upb conf" title="eQSL received">E</i>' : isUploaded('eqsl', q.id) ? '<i class="upb" title="Sent to eQSL">E</i>' : ''}${isLotwConfirmed(q) ? '<i class="upb conf" title="Confirmed in LoTW">L</i>' : isUploaded('lotw', q.id) ? '<i class="upb" title="Sent to LoTW">l</i>' : ''}${q.theirRef && q.myActs?.length ? '<b class="p2p">P2P</b> ' : ''}${q.theirRef ? `<span class="sb" style="--c:${SIG_COLORS[q.theirSig ?? ''] ?? '#8b9bab'}">${esc(q.theirSig ?? '')}</span> <span class="mono">${esc(q.theirRef)}</span>` : ''}${q.comment ? ` <span class="dim">${esc(q.comment)}</span>` : ''}</span>
-      <button class="mini" data-del="${q.id}" aria-label="Delete">✕</button>
-    </div>`).join('');
-  $('#logList').innerHTML = rows ? head + rows : '<p class="hint">No QSOs yet.</p>';
   renderLogHint();
+  for (const id of [...logSel]) if (!qsos.some((q) => q.id === id)) logSel.delete(id);
+  updateLogSelUi();
+  if (!logShown()) return;
+  renderLogFilters();
+  const list = filteredLog();
+  const filtered = list.length !== qsos.length;
+  ($('#lfClear') as HTMLElement).hidden = !filtered || !!logDupes;
+  $('#lfDupes').classList.toggle('on', !!logDupes);
+  $('#logSummary').textContent = filtered
+    ? `${list.length} of ${qsos.length} shown`
+    : `${todays.length} today · ${qsos.length} on this device${history.qsos.length ? ` · ${history.qsos.length} imported` : ''}`;
+  const cols = settings.logView.cols.filter((c) => LOG_COLUMNS.some((x) => x.id === c));
+  const head = `<thead><tr><th class="lsel"><input type="checkbox" id="logSelAll" title="Select all shown" /></th>${cols.map((c) => {
+    const l = c === 'dist' ? (settings.units === 'km' ? 'Km' : 'Mi') : c === 'sent' ? 'Sent' : c === 'rcvd' ? 'Rcvd' : c === 'freq' ? 'kHz' : c === 'ref' ? 'Their ref' : c === 'status' ? 'Up' : LOG_COLUMNS.find((x) => x.id === c)!.label;
+    return `<th class="lc-${c}">${esc(l)}</th>`; }).join('')}<th></th></tr></thead>`;
+  const groups = groupByDay(list);
+  let shown = 0;
+  const body: string[] = [];
+  for (const g of groups) {
+    if (shown >= logLimit) break;
+    const refs = [...new Set(g.qsos.flatMap((q) => (q.myActs ?? []).map((a) => `${a.sig} ${a.ref}`)))];
+    body.push(`<tr class="logday${g.date === today ? ' today' : ''}"><td colspan="${cols.length + 2}"><span class="ldate">${esc(dayLabel(g.date))}</span>
+      <span class="hint">${g.qsos.length} QSO${g.qsos.length === 1 ? '' : 's'}${refs.length ? ` · ${esc(refs.join(', '))}` : ''}</span>
+      <span class="ldayacts"><button class="mini" data-dsel="${g.date}" title="Select this day's QSOs">Select</button><button class="mini" data-dexp="${g.date}" title="Export this day's QSOs (ADIF, or the activation files)">Export</button></span></td></tr>`);
+    for (const q of g.qsos) {
+      if (shown++ >= logLimit) break;
+      const cls = [logSel.has(q.id) ? 'sel' : '', logDupes?.has(q.id) ? 'dupe' : ''].join(' ');
+      body.push(`<tr class="logr ${cls}" data-id="${q.id}"><td class="lsel"><input type="checkbox" data-pick="${q.id}" ${logSel.has(q.id) ? 'checked' : ''} aria-label="Select" /><button class="mini ledit" data-edit="${q.id}" title="Edit this QSO">✎</button></td>${cols.map((c) => logCell(c, q)).join('')}
+        <td class="lacts"><button class="mini" data-del="${q.id}" title="Delete this QSO">✕</button></td></tr>`);
+    }
+  }
+  const more = list.length > logLimit ? `<div class="logmore"><button class="sm" id="logMoreRows">Show ${Math.min(400, list.length - logLimit)} more (${list.length - logLimit} older)</button></div>` : '';
+  $('#logList').innerHTML = list.length ? `<table class="logtbl">${head}<tbody>${body.join('')}</tbody></table>${more}`
+    : `<p class="hint">${qsos.length ? (logDupes ? 'No duplicates found.' : 'Nothing matches the filters.') : 'No QSOs yet.'}</p>`;
+  const all = document.querySelector<HTMLInputElement>('#logSelAll');
+  if (all) { all.checked = list.length > 0 && list.every((q) => logSel.has(q.id)); all.indeterminate = !all.checked && list.some((q) => logSel.has(q.id)); }
+  drawLogOnMap();
+}
+function updateLogSelUi() {
+  const n = logSel.size;
+  $('#logSelN').textContent = n ? `${n} selected` : '';
+  $('#logMoreSelN').textContent = n ? `(${n})` : '(none)';
+  document.querySelectorAll<HTMLButtonElement>('#logMore [data-needsel]').forEach((b) => { b.disabled = !n; });
+}
+/** Re-mark selected rows without rebuilding the table. */
+function refreshLogSel() {
+  document.querySelectorAll<HTMLElement>('#logList tr.logr').forEach((tr) => {
+    const on = logSel.has(tr.dataset.id!);
+    tr.classList.toggle('sel', on);
+    const cb = tr.querySelector<HTMLInputElement>('[data-pick]'); if (cb) cb.checked = on;
+  });
+  updateLogSelUi();
+  styleLogMap();
+}
+function selectLog(id: string, how: 'only' | 'toggle' | 'range') {
+  if (how === 'range' && logAnchor) {
+    const ids = [...document.querySelectorAll<HTMLElement>('#logList tr.logr')].map((tr) => tr.dataset.id!);
+    const a = ids.indexOf(logAnchor), b = ids.indexOf(id);
+    if (a >= 0 && b >= 0) { for (const x of ids.slice(Math.min(a, b), Math.max(a, b) + 1)) logSel.add(x); refreshLogSel(); return; }
+  }
+  if (how === 'toggle') { if (logSel.has(id)) logSel.delete(id); else logSel.add(id); }
+  else { const was = logSel.size === 1 && logSel.has(id); logSel.clear(); if (!was) logSel.add(id); }
+  logAnchor = id;
+  refreshLogSel();
+  if (logSel.has(id)) focusQsoOnMap(id);
 }
 $('#logList').addEventListener('click', (e) => {
-  if (!(e.target as HTMLElement).closest('[data-del]')) {
-    const row = (e.target as HTMLElement).closest<HTMLElement>('[data-edit]');
-    if (row) { openEditWindow(row.dataset.edit!); return; }
+  const t = e.target as HTMLElement;
+  const callA = t.closest<HTMLElement>('[data-call]');
+  if (callA) { e.preventDefault(); void openCallCard(callA.dataset.call!); return; }
+  const ed = t.closest<HTMLElement>('[data-edit]');
+  if (ed) { openEditWindow(ed.dataset.edit!); return; }
+  const del = t.closest<HTMLElement>('[data-del]');
+  if (del) {
+    if (!confirm('Delete this QSO from DitDahDeck\'s log? (It stays in your logger if it was already sent.)')) return;
+    qsos = qsos.filter((q) => q.id !== del.dataset.del); logSel.delete(del.dataset.del!);
+    saveLog(qsos); renderLog(); return;
   }
-  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-del]');
-  if (!b || !confirm('Delete this QSO from DitDahDeck\'s log? (It stays in your logger if it was already sent.)')) return;
-  qsos = qsos.filter((q) => q.id !== b.dataset.del);
-  saveLog(qsos);
-  renderLog();
+  const pick = t.closest<HTMLInputElement>('[data-pick]');
+  if (pick) { selectLog(pick.dataset.pick!, (e as MouseEvent).shiftKey ? 'range' : 'toggle'); return; }
+  if (t.id === 'logSelAll') {
+    const list = filteredLog();
+    if ((t as HTMLInputElement).checked) list.forEach((q) => logSel.add(q.id)); else list.forEach((q) => logSel.delete(q.id));
+    refreshLogSel(); return;
+  }
+  const ds = t.closest<HTMLElement>('[data-dsel]');
+  if (ds) { filteredLog().filter((q) => q.timeOn.startsWith(ds.dataset.dsel!)).forEach((q) => logSel.add(q.id)); refreshLogSel(); return; }
+  const dx = t.closest<HTMLElement>('[data-dexp]');
+  if (dx) { void exportDay(dx.dataset.dexp!); return; }
+  if (t.id === 'logMoreRows') { logLimit += 400; renderLog(); return; }
+  const row = t.closest<HTMLElement>('tr.logr');
+  if (row) { const me = e as MouseEvent; selectLog(row.dataset.id!, me.shiftKey ? 'range' : me.metaKey || me.ctrlKey ? 'toggle' : 'only'); }
 });
+$('#logList').addEventListener('dblclick', (e) => {
+  const row = (e.target as HTMLElement).closest<HTMLElement>('tr.logr');
+  if (row && !(e.target as HTMLElement).closest('a,button,input')) openEditWindow(row.dataset.id!);
+});
+/** A day's QSOs: the activation files when it was an activation, otherwise one ADIF file. */
+async function exportDay(date: string) {
+  const day = filteredLog().filter((q) => q.timeOn.startsWith(date));
+  const groups = activationGroups(day);
+  if (groups.length) { openActFiles({ preselect: groups, title: `Export ${dayLabel(date)}` }); return; }
+  await saveAdif(day, `${(settings.myCall || 'log').replace(/\//g, '-')}-${date}.adi`);
+}
+async function saveAdif(list: Qso[], name: string) {
+  if (!list.length) { flash('Nothing to export'); return; }
+  const file = new File([toAdifFile(list)], name, { type: 'text/plain' });
+  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } } catch { /* fall through */ }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const selectedQsos = () => qsos.filter((q) => logSel.has(q.id));
+['#lfSig', '#lfRef', '#lfText'].forEach((id) => $(id).addEventListener(id === '#lfSig' ? 'change' : 'input', () => { logLimit = 400; renderLog(); }));
+$('#lfClear').addEventListener('click', () => { ($('#lfSig') as HTMLSelectElement).value = ''; inp('#lfRef').value = ''; inp('#lfText').value = ''; renderLog(); });
+function toggleDupes(on = !logDupes) {
+  if (!on) { logDupes = null; ($('#logDupNote') as HTMLElement).hidden = true; renderLog(); return; }
+  const groups = findDuplicates(qsos, settings.logView.dupBandMode);
+  logDupes = new Set([...groups.values()].flat());
+  const n = groups.size;
+  $('#logDupNote').innerHTML = `${n ? `<b>${n}</b> set${n === 1 ? '' : 's'} of duplicates (${logDupes.size} QSOs): the same call on the same UTC day for the same place. Select the extra ones and use ⋯ → Delete selected, or edit them.` : 'No duplicates found.'}
+    <label class="hint inl"><input type="checkbox" id="dupBM" ${settings.logView.dupBandMode ? 'checked' : ''} /> Only when band and mode match too</label>
+    <button class="mini" id="dupSelExtra" title="Select all but the first QSO of each set" ${n ? '' : 'hidden'}>Select extras</button>
+    <button class="mini" id="dupClose">Done</button>`;
+  ($('#logDupNote') as HTMLElement).hidden = false;
+  inp('#dupBM').onchange = () => { settings.logView.dupBandMode = inp('#dupBM').checked; save(settings); toggleDupes(true); };
+  $('#dupClose').onclick = () => toggleDupes(false);
+  $('#dupSelExtra').onclick = () => {
+    for (const ids of groups.values()) {
+      const sorted = ids.map((id) => qsos.find((q) => q.id === id)!).sort((a, b) => a.timeOn.localeCompare(b.timeOn));
+      sorted.slice(1).forEach((q) => logSel.add(q.id));
+    }
+    refreshLogSel();
+  };
+  renderLog();
+}
+$('#lfDupes').addEventListener('click', () => toggleDupes());
+$('#btnFindDupes').addEventListener('click', () => { if (!logShown()) setPane('log'); toggleDupes(true); });
+$('#btnSelClear').addEventListener('click', () => { logSel.clear(); refreshLogSel(); });
+$('#btnSelExport').addEventListener('click', () => void saveAdif(selectedQsos(), `${(settings.myCall || 'log').replace(/\//g, '-')}-selected-${new Date().toISOString().slice(0, 10)}.adi`));
+$('#btnSelDelete').addEventListener('click', () => {
+  const list = selectedQsos();
+  if (!list.length || !confirm(`Delete ${list.length} selected QSO${list.length === 1 ? '' : 's'} from DitDahDeck's log? (They stay in your logger and online logbooks if already sent.)`)) return;
+  qsos = qsos.filter((q) => !logSel.has(q.id)); logSel.clear(); saveLog(qsos); renderLog();
+  if (logDupes) toggleDupes(true);
+});
+$('#btnSelLogger').addEventListener('click', async () => {
+  const list = selectedQsos();
+  if (!settings.udp.enabled) { flash('Logging over UDP is off (Settings → Logging)', true); return; }
+  if (!confirm(`Send ${list.length} selected QSO${list.length === 1 ? '' : 's'} to the logger (${settings.udp.host}:${settings.udp.port})? It may create duplicates there.`)) return;
+  for (const q of list) { await udp.logQso(q); await new Promise((r) => setTimeout(r, 100)); }
+  flash(`Sent ${list.length} QSOs to the logger`);
+});
+$('#btnSelUpload').addEventListener('click', () => void uploadSelected(selectedQsos()));
+$('#btnLogCols').addEventListener('click', () => {
+  $('#colList').innerHTML = LOG_COLUMNS.map((c) => `<label class="colpick"><input type="checkbox" value="${c.id}" ${settings.logView.cols.includes(c.id) ? 'checked' : ''} /> ${esc(c.label)}</label>`).join('');
+  ($('#dlgCols') as HTMLDialogElement).showModal();
+});
+$('#dlgCols').addEventListener('close', () => {
+  if (($('#dlgCols') as HTMLDialogElement).returnValue !== 'ok') return;
+  const picked = [...document.querySelectorAll<HTMLInputElement>('#colList input:checked')].map((c) => c.value);
+  settings.logView.cols = picked.length ? picked : ['time', 'call'];
+  save(settings); renderLog();
+});
+$('#colReset').addEventListener('click', () => {
+  const d = defaultLogView().cols;
+  document.querySelectorAll<HTMLInputElement>('#colList input').forEach((c) => { c.checked = d.includes(c.value); });
+});
+$('#btnLogStats').addEventListener('click', () => $('#btnAwards').click());
+const openContestsNow = () => void openContestsUi({
+  qsos: allQsos, http: (url) => httpRequest('GET', url, { Accept: 'application/rss+xml, text/xml' }), canFetch: () => platform !== 'web',
+  me: () => ({ call: settings.myCall, grid: settings.myGrid, state: settings.myState, name: '', powerW: st.powerW ?? null }),
+  version: __APP_VERSION__, save: downloadText,
+});
+$('#btnLogContests').addEventListener('click', openContestsNow);
+$('#btnContests').addEventListener('click', openContestsNow);
 $('#btnLogbook').addEventListener('click', () => setPane('log'));
 // "⋯" menu
 $('#btnLogMore').addEventListener('click', (e) => { e.stopPropagation(); $('#logMore').hidden = !$('#logMore').hidden; });
@@ -2267,13 +2590,9 @@ async function downloadText(name: string, text: string) {
   a.href = URL.createObjectURL(file); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
-$('#btnExport').addEventListener('click', async () => {
+$('#btnExport').addEventListener('click', () => {
   const name = `rigdeck-${activationLabel(settings).replace(/[^A-Z0-9-]+/gi, '_') || 'log'}-${new Date().toISOString().slice(0, 10)}.adi`;
-  const file = new File([toAdifFile(qsos)], name, { type: 'text/plain' });
-  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } } catch { /* fall through */ }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file); a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  void saveAdif(filteredLog(), name);
 });
 $('#btnResend').addEventListener('click', async () => {
   const today = new Date().toISOString().slice(0, 10);
@@ -2762,6 +3081,8 @@ $('#btnSettings').addEventListener('click', () => {
   ($('#dLog') as HTMLSelectElement).value = String(settings.display.log);
   ($('#dFreq') as HTMLSelectElement).value = String(settings.display.freq);
   ($('#dFont') as HTMLSelectElement).value = settings.display.font;
+  ($('#dUnits') as HTMLSelectElement).value = settings.units;
+  inp('#dTogether').checked = settings.logView.together;
   ($('#dPoUnit') as HTMLSelectElement).value = settings.display.poUnit ?? 'w';
   inp('#dPoFull').value = settings.display.poFullW ? String(settings.display.poFullW) : '';
   ($('#dTheme') as HTMLSelectElement).value = settings.theme.id;
@@ -2789,6 +3110,7 @@ $('#btnSettings').addEventListener('click', () => {
   inp('#upEqUser').value = u.eqslUser; inp('#upEqPass').value = u.eqslPassword; inp('#upEqNick').value = u.eqslNickname; inp('#upEqAuto').checked = u.eqslAuto;
   inp('#upLotwCall').value = u.lotwCall; inp('#upLotwKeyPw').value = u.lotwKeyPassword;
   ($('#btnLotwFind') as HTMLElement).hidden = platform !== 'electron';
+  inp('#upHold').checked = !!u.hold;
   inp('#upLotwLoc').value = u.lotwLocation; inp('#upLotwPath').value = u.lotwTqslPath; inp('#upLotwAuto').checked = u.lotwAuto;
   inp('#upLotwUser').value = u.lotwUser; inp('#upLotwPass').value = u.lotwPassword;
   inp('#cpOn').checked = settings.companion.enabled; inp('#cpWsjtx').value = String(settings.companion.wsjtxPort); inp('#cpJs8').value = String(settings.companion.js8Port);
@@ -2883,7 +3205,7 @@ dlg.addEventListener('close', () => {
     wrlLogbookName: ($('#upWrlBook') as HTMLSelectElement).selectedOptions[0]?.textContent ?? '',
     eqslUser: inp('#upEqUser').value.trim().toUpperCase(), eqslPassword: inp('#upEqPass').value, eqslNickname: inp('#upEqNick').value.trim(), eqslAuto: inp('#upEqAuto').checked,
     lotwCall: inp('#upLotwCall').value.trim().toUpperCase(), lotwKeyPassword: inp('#upLotwKeyPw').value,
-    lotwLocation: inp('#upLotwLoc').value.trim(), lotwTqslPath: inp('#upLotwPath').value.trim(), lotwAuto: inp('#upLotwAuto').checked,
+    lotwLocation: inp('#upLotwLoc').value.trim(), lotwTqslPath: inp('#upLotwPath').value.trim(), lotwAuto: inp('#upLotwAuto').checked, hold: inp('#upHold').checked,
     lotwUser: inp('#upLotwUser').value.trim().toUpperCase(), lotwPassword: inp('#upLotwPass').value };
   settings.events = readEvents();
   settings.mapOpts = { spots: inp('#moSpots').checked, spotModes: ($('#moModes') as HTMLSelectElement).value as Settings['mapOpts']['spotModes'], labels: inp('#moLabels').checked,
@@ -2920,6 +3242,13 @@ dlg.addEventListener('close', () => {
   renderVk();
   if (oldIn !== settings.ft8.input) void ft8.restartAudio();
   settings.baudRate = Number(($('#sBaud') as HTMLSelectElement).value);
+  if (inp('#dTogether').checked !== settings.logView.together) {
+    settings.logView.together = inp('#dTogether').checked;
+    if (!settings.logView.together && settings.logView.dualLog) settings.logView.dualLog = false;
+    queueMicrotask(applyPane);
+  }
+  { const u = ($('#dUnits') as HTMLSelectElement).value === 'km' ? 'km' : 'mi';
+    if (u !== settings.units) { settings.units = u; $('#thDist').textContent = u === 'km' ? 'Km' : 'Mi'; mapLayersDirty = true; queueMicrotask(() => { renderSpots(); renderLog(); }); } }
   { const r = Number(($('#sARate') as HTMLSelectElement).value) || 0;
     if (r !== settings.audioRate) { settings.audioRate = r; setAudioRate(r); void restartRadioAudio(); } }
   settings.stopBits = Number(($('#sStop') as HTMLSelectElement).value) as 1 | 2;
@@ -3078,6 +3407,63 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#shel
 tagLayout();
 applyLayout(settings.layout);
 enableEditing(() => settings.layout, () => save(settings));
+
+// ---- Draggable borders (sizes saved per device) ----
+function applySplits() {
+  const sh = $('#shell'), sp = settings.splits;
+  const set = (k: string, v: string | null) => (v === null ? sh.style.removeProperty(k) : sh.style.setProperty(k, v));
+  set('--maplog', sp.maplog ? `${sp.maplog}%` : null);
+  set('--f8a', sp.f8a ? `${sp.f8a}%` : null);
+  set('--cwrx-h', sp.cwrx ? `${sp.cwrx}px` : null);
+  set('--wf-hm', sp.wfm ? `${sp.wfm}px` : null);
+  set('--pane-h', sp.paneh ? `${sp.paneh}px` : null);
+  sh.classList.toggle('paneh', !!sp.paneh);
+}
+applySplits();
+const splitSaved = () => { save(settings); setTimeout(() => map?.invalidateSize(), 30); };
+{
+  const aside = document.querySelector<HTMLElement>('.map-pane')!;
+  // Side pane width (left edge when the pane is on the right).
+  addSplitter({ host: aside, edge: 'left', title: 'Drag to change the width of the side pane',
+    move: (x) => {
+      const box = aside.parentElement!.getBoundingClientRect();
+      const left = settings.layout.paneSide === 'left';
+      const pct = left ? ((x - box.left) / box.width) * 100 : ((box.right - x) / box.width) * 100;
+      settings.layout.paneWidth = Math.round(clamp(pct, 18, 80));
+      applyLayout(settings.layout); map?.invalidateSize();
+    },
+    done: splitSaved, reset: () => { settings.layout.paneWidth = defaultLayout().paneWidth; applyLayout(settings.layout); } });
+  // Phone: height of the map / logbook above the spots.
+  addSplitter({ host: aside, edge: 'bottom', title: 'Drag to change the height of the map / logbook',
+    move: (_x, y) => { settings.splits.paneh = Math.round(clamp(y - aside.getBoundingClientRect().top, 120, window.innerHeight * 0.8)); applySplits(); map?.invalidateSize(); },
+    done: splitSaved, reset: () => { delete settings.splits.paneh; applySplits(); } });
+  // Map | Logbook when both are shown.
+  addSplitter({ host: $('#logView'), edge: 'left', title: 'Drag to share the space between the map and the logbook',
+    move: (x) => { const box = aside.getBoundingClientRect(); settings.splits.maplog = Math.round(clamp(((x - box.left) / box.width) * 100, 15, 85)); applySplits(); map?.invalidateSize(); },
+    done: splitSaved, reset: () => { delete settings.splits.maplog; applySplits(); } });
+  // Digital: Band activity | My activity.
+  const cols = document.querySelector<HTMLElement>('.f8cols')!;
+  addSplitter({ host: cols, edge: 'var-x', left: 'var(--f8a, 60%)', title: 'Drag to resize the Band activity and My activity columns',
+    move: (x) => { const box = cols.getBoundingClientRect(); settings.splits.f8a = Math.round(clamp(((x - box.left) / box.width) * 100, 20, 80)); applySplits(); },
+    done: () => save(settings), reset: () => { delete settings.splits.f8a; applySplits(); } });
+  // Digital waterfall height.
+  const f8wf = document.querySelector<HTMLElement>('.f8wfwrap')!;
+  addSplitter({ host: f8wf, edge: 'bottom', title: 'Drag to change the waterfall height',
+    move: (_x, y) => {
+      const h = Math.round(clamp(y - ($('#f8Wf') as HTMLElement).getBoundingClientRect().top, 40, 400));
+      if (window.innerWidth <= 760) settings.splits.wfm = h; else settings.layout.wfHeight = h;
+      applyLayout(settings.layout); applySplits();
+    },
+    done: () => save(settings), reset: () => { delete settings.splits.wfm; settings.layout.wfHeight = defaultLayout().wfHeight; applyLayout(settings.layout); applySplits(); } });
+  // Waterfall strip height (top edge).
+  addSplitter({ host: $('#wfStrip'), edge: 'top', title: 'Drag to change the waterfall height',
+    move: (_x, y) => { const c = $('#wfCanvas') as HTMLElement; settings.waterfall.height = Math.round(clamp(c.getBoundingClientRect().bottom - y - 40, 40, 500)); applyWaterfallSettings(); },
+    done: () => save(settings), reset: () => { settings.waterfall.height = 140; applyWaterfallSettings(); } });
+  // CW decoder text height (top edge).
+  addSplitter({ host: $('#cwRx'), edge: 'top', title: 'Drag to change the height of the decoded text',
+    move: (_x, y) => { const t = $('#cwRxText') as HTMLElement; settings.splits.cwrx = Math.round(clamp(t.getBoundingClientRect().bottom - y - 30, 30, 500)); applySplits(); },
+    done: () => save(settings), reset: () => { delete settings.splits.cwrx; applySplits(); } });
+}
 applyTheme(settings.theme.id, settings.theme.accent);
 
 // Display settings → CSS variables
@@ -3241,7 +3627,9 @@ $('#btnLkTest').addEventListener('click', async () => {
 const dlgNear = $('#dlgNear') as HTMLDialogElement;
 let nearFound: NearbyRef[] = [];
 let nearGridValue = '';
-const fmtDist = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`) + ` (${(m / 1609.344).toFixed(m < 1609 ? 2 : 1)} mi)`;
+const fmtNear = (m: number) => (settings.units === 'km'
+  ? (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`)
+  : (m < 1609 ? `${Math.round(m * 1.0936)} yd` : `${(m / 1609.344).toFixed(1)} mi`));
 $('#btnNearMe').addEventListener('click', async () => {
   const btn = $('#btnNearMe') as HTMLButtonElement;
   btn.disabled = true; btn.textContent = '📍 Getting location…';
@@ -3266,7 +3654,7 @@ $('#btnNearMe').addEventListener('click', async () => {
       <span class="sb" style="--c:${SIG_COLORS[r.sig] ?? '#8b9bab'}">${esc(r.sig)}</span>
       <b class="mono">${esc(r.ref)}</b>
       <span class="nm">${esc(r.name)}</span>
-      <span class="hint dist">${r.sig === 'Tiles' ? 'here' : fmtDist(r.distM)}</span>
+      <span class="hint dist">${r.sig === 'Tiles' ? 'here' : fmtNear(r.distM)}</span>
       <span class="hint note">${r.likely ? '✓ ' : ''}${esc(r.note)}</span>
     </label>`).join('');
   dlgNear.showModal();
@@ -3436,6 +3824,7 @@ async function uploadOne(q: Qso, where: ApiTarget): Promise<boolean> {
   return false;
 }
 async function autoUpload(q: Qso) {
+  if (settings.uploads.hold) return; // held for review: sent with "Upload pending" or "Send selected"
   if (platform === 'web' || !navigator.onLine) return; // offline: stays pending, uploaded when back online
   const u = settings.uploads;
   if (u.qrzAuto && u.qrzKey) await uploadOne(q, 'qrz');
@@ -3462,11 +3851,34 @@ async function uploadPending(quiet = false) {
   if (!quiet || failed) flash(`Uploaded ${ok}${failed ? `, ${failed} failed (see CAT traffic log)` : ''}`, failed > 0);
 }
 $('#btnUploadPending').addEventListener('click', () => openActFiles({ title: 'Upload to online logbooks' }));
+/** Send (or send again) the chosen QSOs to every online logbook that's set up. */
+async function uploadSelected(list: Qso[]) {
+  if (!list.length) return;
+  const u = settings.uploads;
+  const targets: ApiTarget[] = [];
+  if (u.qrzKey) targets.push('qrz');
+  if (u.clublogEmail && u.clublogApi) targets.push('clublog');
+  if (u.wrlKey) targets.push('wrl');
+  if (u.eqslPassword) targets.push('eqsl');
+  const lotw = platform === 'electron' && !!u.lotwLocation;
+  if (!targets.length && !lotw) { flash('Add QRZ, Club Log, World Radio League, eQSL or LoTW details in Settings → Logging first', true); return; }
+  if (platform === 'web') { flash('Uploads need the Mac or Android app', true); return; }
+  if (!navigator.onLine) { flash('No internet right now', true); return; }
+  const names = [...targets.map((t) => TARGET_NAME[t]), ...(lotw ? ['LoTW'] : [])].join(', ');
+  if (!confirm(`Send ${list.length} QSO${list.length === 1 ? '' : 's'} to ${names}? QSOs already there are sent again (the services ignore exact duplicates).`)) return;
+  let ok = 0, failed = 0;
+  for (const where of targets) {
+    for (const q of list) { if (await uploadOne(q, where)) ok++; else failed++; await new Promise((r) => setTimeout(r, where === 'wrl' ? 1100 : where === 'eqsl' ? 600 : 250)); }
+  }
+  if (lotw) await lotwUpload(true, list);
+  renderLog();
+  flash(`Sent ${ok}${failed ? `, ${failed} failed (see CAT traffic log)` : ''}${lotw ? ' · LoTW signed with TQSL' : ''}`, failed > 0);
+}
 // Activations logged without signal: catch up when the connection comes back (and shortly after start-up).
-const anyAutoUpload = () => { const u = settings.uploads; return (u.qrzAuto && u.qrzKey) || (u.clublogAuto && u.clublogApi) || (u.wrlAuto && u.wrlKey) || (u.eqslAuto && u.eqslPassword); };
+const anyAutoUpload = () => { const u = settings.uploads; return !u.hold && (u.qrzAuto && u.qrzKey) || (u.clublogAuto && u.clublogApi) || (u.wrlAuto && u.wrlKey) || (u.eqslAuto && u.eqslPassword); };
 window.addEventListener('online', () => { setTimeout(() => { if (anyAutoUpload()) void uploadPending(true); }, 5000); });
 setTimeout(() => { if (anyAutoUpload() && navigator.onLine) void uploadPending(true); }, 20_000);
-setInterval(() => { const u = settings.uploads; if ((u.qrzAuto && u.qrzKey) || (u.clublogAuto && u.clublogApi) || (u.wrlAuto && u.wrlKey) || (u.eqslAuto && u.eqslPassword)) void uploadPending(true); }, 10 * 60_000);
+setInterval(() => { const u = settings.uploads; if (!u.hold && (u.qrzAuto && u.qrzKey) || (u.clublogAuto && u.clublogApi) || (u.wrlAuto && u.wrlKey) || (u.eqslAuto && u.eqslPassword)) void uploadPending(true); }, 10 * 60_000);
 
 // ---- World Radio League logbooks ----
 $('#btnWrlBooks').addEventListener('click', async () => {
@@ -3544,10 +3956,10 @@ function lotwStatus() {
   const unsent = qsos.filter((q) => !isUploaded('lotw', q.id)).length;
   return `${unsent} QSO${unsent === 1 ? '' : 's'} not yet sent to LoTW · ${lotwConf.keys.size} confirmation${lotwConf.keys.size === 1 ? '' : 's'}${lotwConf.since ? ` (checked ${lotwConf.since})` : ''}`;
 }
-async function lotwUpload(quiet = false) {
+async function lotwUpload(quiet = false, only?: Qso[]) {
   const u = { ...settings.uploads, lotwLocation: inp('#upLotwLoc').value.trim() || settings.uploads.lotwLocation, lotwTqslPath: inp('#upLotwPath').value.trim() || settings.uploads.lotwTqslPath,
     lotwCall: inp('#upLotwCall').value.trim().toUpperCase() || settings.uploads.lotwCall, lotwKeyPassword: inp('#upLotwKeyPw').value || settings.uploads.lotwKeyPassword };
-  const list = qsos.filter((q) => !isUploaded('lotw', q.id));
+  const list = only ?? qsos.filter((q) => !isUploaded('lotw', q.id));
   if (!list.length) { if (!quiet) flash('Everything is already sent to LoTW'); return; }
   if (!u.lotwLocation) { if (!quiet) flash('Set your TQSL station location name in Settings → Logging first', true); return; }
   $('#lotwNote').textContent = `Signing ${list.length} QSOs with TQSL…`;
@@ -3591,7 +4003,7 @@ $('#btnLotwConf').addEventListener('click', async () => {
     $('#lotwNote').textContent = `${n} new confirmation${n === 1 ? '' : 's'}. ${lotwStatus()}`;
   } catch (e) { $('#lotwNote').textContent = (e as Error).message; }
 });
-setInterval(() => { if (platform === 'electron' && settings.uploads.lotwAuto && settings.uploads.lotwLocation) void lotwUpload(true); }, 30 * 60_000);
+setInterval(() => { if (platform === 'electron' && !settings.uploads.hold && settings.uploads.lotwAuto && settings.uploads.lotwLocation) void lotwUpload(true); }, 30 * 60_000);
 
 // Activation log files (every programme) + online-logbook catch-up
 const dlgPota = $('#dlgPota') as HTMLDialogElement;
@@ -3697,7 +4109,23 @@ async function renderAwards() {
     dlgAwards.close();
   };
 }
-$('#btnAwards').addEventListener('click', () => { dlgAwards.showModal(); void renderAwards(); });
+$('#btnAwards').addEventListener('click', () => void openStatsUi(statsDeps()));
+const statsDeps = (): StatsDeps => ({
+  qsos: allQsos, confirmed: (q) => isLotwConfirmed(q) || isEqslConfirmed(q), dxccOf, loadDxcc,
+  miles: (q) => qsoMiles(q, settings.myGrid), units: () => settings.units, events: () => settings.events,
+  sigColor: (sig) => SIG_COLORS[sig] ?? '#8b9bab',
+  importedPota: () => ({ hunted: importedParks, activated: importedActivated }),
+  showGrids: (grids) => {
+    if (pane() !== 'map') setPane('map');
+    setTimeout(() => {
+      ensureMap(); if (!map) return;
+      gridLayer?.remove();
+      gridLayer = L.layerGroup(grids.map((g) => L.rectangle(gridBounds(g), { color: '#3ddc97', weight: 0.6, fillOpacity: 0.25 }).bindTooltip(g))).addTo(map);
+      flash(`${grids.length} worked grids on the map — click Map twice to clear`);
+    }, 100);
+  },
+  openCall: (c) => void openCallCard(c),
+});
 ($('#awBand') as HTMLSelectElement).addEventListener('change', () => void renderAwards());
 ($('#awMode') as HTMLSelectElement).addEventListener('change', () => void renderAwards());
 
@@ -4308,6 +4736,8 @@ async function updateQso(id: string, f: QsoFields): Promise<boolean> {
   if (i < 0) return false;
   const q = qsoFromFields(f, qsos[i]);
   if (!q) return false;
+  if (q.grid !== qsos[i].grid || q.call !== qsos[i].call) { delete q.distKm; delete q.lat; delete q.lon; }
+  backfillDistance([q], settings.myGrid);
   qsos[i] = q;
   saveLog(qsos);
   renderLog();

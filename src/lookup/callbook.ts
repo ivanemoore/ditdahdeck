@@ -14,6 +14,12 @@ export const PROVIDERS: { id: Provider; label: string; note: string }[] = [
 export interface CallInfo {
   call: string; name?: string; qth?: string; state?: string; county?: string; country?: string;
   grid?: string; lat?: number; lon?: number; source: string;
+  /** Extra details for the callsign page (QRZ gives most of them). */
+  licClass?: string; image?: string; address?: string[]; aliases?: string; nickname?: string;
+  qslVia?: string; lotw?: boolean; eqsl?: boolean; mail?: boolean;
+  gmtOffset?: number; cqZone?: string; ituZone?: string; dxcc?: number; email?: string; url?: string; born?: string;
+  /** Looked up with all the details (not an older, short cache entry). */
+  full?: boolean;
 }
 export interface Creds { qrzUser: string; qrzPass: string; hamqthUser: string; hamqthPass: string; hamqthKey: string }
 export type LookupResult = { ok: true; info: CallInfo } | { ok: false; notFound?: boolean; error: string };
@@ -53,7 +59,25 @@ async function qrz(call: string, c: Creds, retry = true): Promise<LookupResult> 
     call: xmlTag(cs, 'call')?.toUpperCase() ?? call, name: nameFmt ?? join(fname, lname)?.replace(', ', ' '),
     qth: join(title(xmlTag(cs, 'addr2')), state), state, county: xmlTag(cs, 'county'), country: xmlTag(cs, 'country') ?? xmlTag(cs, 'land'),
     grid: xmlTag(cs, 'grid'), lat: num(xmlTag(cs, 'lat')), lon: num(xmlTag(cs, 'lon')), source: 'QRZ.com',
+    ...qrzExtras(cs),
   } };
+}
+
+const QRZ_CLASS: Record<string, string> = { E: 'Amateur Extra', A: 'Advanced', G: 'General', T: 'Technician', N: 'Novice', P: 'Technician Plus' };
+const yes = (v?: string) => (v === undefined ? undefined : v === '1' || /^y/i.test(v));
+/** The detail fields of a QRZ <Callsign> record. */
+export function qrzExtras(cs: string): Partial<CallInfo> {
+  const cls = xmlTag(cs, 'class');
+  const fname = xmlTag(cs, 'fname'), lname = xmlTag(cs, 'name');
+  const line2 = [xmlTag(cs, 'addr2'), [xmlTag(cs, 'state'), xmlTag(cs, 'zip')].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  const addr = [[fname, lname].filter(Boolean).join(' '), xmlTag(cs, 'attn'), xmlTag(cs, 'addr1'), line2, xmlTag(cs, 'country')].filter((x): x is string => !!x);
+  return {
+    licClass: cls ? QRZ_CLASS[cls.toUpperCase()] ?? cls : undefined, image: xmlTag(cs, 'image'), address: addr.length > 1 ? addr : undefined,
+    aliases: xmlTag(cs, 'aliases'), nickname: xmlTag(cs, 'nickname'), qslVia: xmlTag(cs, 'qslmgr'),
+    lotw: yes(xmlTag(cs, 'lotw')), eqsl: yes(xmlTag(cs, 'eqsl')), mail: yes(xmlTag(cs, 'mqsl')),
+    gmtOffset: num(xmlTag(cs, 'GMTOffset')), cqZone: xmlTag(cs, 'cqzone'), ituZone: xmlTag(cs, 'ituzone'),
+    dxcc: num(xmlTag(cs, 'dxcc')), email: xmlTag(cs, 'email'), url: xmlTag(cs, 'url'), born: xmlTag(cs, 'born'), full: true,
+  };
 }
 
 // ---------- HamQTH (API v2) ----------
@@ -95,6 +119,7 @@ async function hamdb(call: string): Promise<LookupResult> {
   return { ok: true, info: {
     call: String(c.call).toUpperCase(), name, qth: join(title(clean(c.addr2)), clean(c.state)), state: clean(c.state), country: clean(c.country),
     grid: clean(c.grid), lat: num(c.lat), lon: num(c.lon), source: 'HamDB',
+    licClass: QRZ_CLASS[String(c.class ?? '').toUpperCase()] ?? clean(c.class), full: true,
   } };
 }
 
@@ -109,6 +134,7 @@ async function callook(call: string): Promise<LookupResult> {
     call: String(d.current?.callsign ?? call).toUpperCase(), name: clean(d.name),
     qth: m ? `${title(m[1])}, ${m[2]}` : title(clean(line2)), state: m?.[2], country: 'United States',
     grid: clean(d.location?.gridsquare), lat: num(d.location?.latitude), lon: num(d.location?.longitude), source: 'Callook',
+    licClass: clean(d.current?.operClass) ? title(String(d.current.operClass)) : undefined, full: true,
   } };
 }
 

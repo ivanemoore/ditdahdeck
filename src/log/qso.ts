@@ -26,6 +26,9 @@ export interface Qso {
   powerW?: number;
   comment?: string;
   dxcc?: number;        // DXCC entity number, when known (from imports)
+  lat?: number;         // their position from the callbook (more exact than the grid)
+  lon?: number;
+  distKm?: number;      // distance from me, for the logbook (not exported)
 }
 
 /** The ADIF MODE/SUBMODE pair for a logged QSO (FT4, JS8, JTTY → MFSK; PSK31 → PSK). */

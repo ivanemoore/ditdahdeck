@@ -49,6 +49,7 @@ export function upgradeEvents(list: EventDef[]): boolean {
   return changed;
 }
 
+export const eventMatch = (pat: string, call: string) => glob(pat, call);
 const glob = (pat: string, call: string) => {
   const p = pat.trim().toUpperCase();
   if (!p) return false;

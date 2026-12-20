@@ -1,0 +1,35 @@
+import { cabrillo, fullWeekendSaturday, matchDef, nextWeekly, parseCalendarRss, runQsos, runsBetween, yearlyRuns, CONTESTS } from '../src/contests';
+import type { Qso } from '../src/log/qso';
+let failed = 0;
+const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) failed++; };
+const iso = (d: Date) => d.toISOString().slice(0, 16);
+const def = (k: string, m?: number) => CONTESTS.find((c) => c.key === k && (m === undefined || c.month === m))!;
+ok(fullWeekendSaturday(2026, 11, -1).toISOString().slice(0, 10) === '2026-11-28', 'last full weekend of Nov 2026');
+ok(iso(yearlyRuns(def('CQ-WW-CW'), 2026)[0].start) === '2026-11-28T00:00', 'CQ WW CW 2026 starts 28 Nov 0000Z');
+ok(iso(yearlyRuns(def('ARRL-SS-CW'), 2026)[0].start) === '2026-11-07T21:00', 'Sweepstakes CW 2026: 7 Nov 2100Z');
+ok(iso(yearlyRuns(def('ARRL-FD'), 2026)[0].start) === '2026-06-27T18:00', 'Field Day 2026: 27 Jun 1800Z');
+ok(iso(yearlyRuns(def('ARRL-160'), 2026)[0].start) === '2026-12-04T22:00', 'ARRL 160 starts Friday 4 Dec 2200Z');
+ok(iso(yearlyRuns(def('NAQP-CW', 1), 2026)[0].start) === '2026-01-10T18:00', 'NAQP CW Jan 2026: 10 Jan');
+const cwt = nextWeekly(def('CWOPS-CWT'), new Date('2026-12-20T12:00:00Z'))!;
+ok(iso(cwt.start) === '2026-12-23T13:00', `next CWT after Sunday is Wednesday 1300Z: ${iso(cwt.start)}`);
+const r = runsBetween(new Date('2026-12-01T00:00:00Z'), new Date('2026-12-31T00:00:00Z'));
+ok(r.some((x) => x.def?.key === 'ARRL-10') && r.filter((x) => x.def?.key === 'CWOPS-CWT').length === 1, 'December: ARRL 10m, one CWT entry');
+const rss = `<rss><channel><item><title>ARRL Rookie Roundup, CW</title><link>https://x/1</link><description>1800Z-2359Z, Dec 20</description></item>
+<item><title>9A DX Contest</title><link>https://x/2</link><description>1400Z, Dec 19 to 1400Z, Dec 20</description></item>
+<item><title>ZL Sprint</title><link>https://x/3</link><description>0800Z-0829Z (CW), Apr 15 and 0830Z-0859Z (SSB), Apr 15</description></item></channel></rss>`;
+const live = parseCalendarRss(rss, new Date('2026-12-18T00:00:00Z'));
+ok(live.length === 3 && iso(live[0].end) === '2026-12-21T00:00', `RSS windows parsed (${live.map((x) => iso(x.end)).join(' ')})`);
+ok(live[1].start.toISOString().startsWith('2026-12-19T14'), '"to" ranges');
+ok(live[2].start.getUTCFullYear() === 2027 && iso(live[2].end) === '2027-04-15T09:00', 'next spring, joined windows');
+ok(matchDef('CQ Worldwide DX Contest, CW') === null || matchDef('CQ WW DX Contest, CW')?.key === 'CQ-WW-CW', 'name matching');
+ok(matchDef('ARRL 10-Meter Contest')?.key === 'ARRL-10', 'match ARRL 10m');
+const q = (call: string, t: string, mode: string, extra: Partial<Qso> = {}) => ({ id: call, call, timeOn: t, freqHz: 7025000, mode, rstSent: '599', rstRcvd: '579', myCall: 'K7STY', ...extra }) as Qso;
+const log = [q('W1AW', '2026-11-28T01:02:00Z', 'CW', { comment: '5' }), q('K1ABC', '2026-11-28T02:00:00Z', 'SSB'), q('N0X', '2026-11-30T01:00:00Z', 'CW')];
+const run = yearlyRuns(def('CQ-WW-CW'), 2026)[0];
+const inRun = runQsos(run, log);
+ok(inRun.length === 1 && inRun[0].call === 'W1AW', 'QSOs in the contest window and mode');
+const cab = cabrillo(inRun, { call: 'K7STY', contest: 'CQ-WW-CW', sentExch: '{RST} 3', power: 'LOW', operator: 'K7STY', version: '1', mode: 'CW' });
+ok(/QSO: 7025  CW 2026-11-28 0102 K7STY {9}599 3 {10}W1AW {10}579 5/.test(cab), `Cabrillo QSO line: ${cab.split('\r\n').find((l) => l.startsWith('QSO'))}`);
+ok(cab.startsWith('START-OF-LOG: 3.0') && cab.includes('END-OF-LOG:'), 'Cabrillo header/footer');
+console.log(failed ? `${failed} FAILED` : 'All contest tests passed');
+process.exit(failed ? 1 : 0);

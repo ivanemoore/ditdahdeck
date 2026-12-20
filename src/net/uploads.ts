@@ -11,6 +11,8 @@ export interface UploadSettings {
   eqslUser: string; eqslPassword: string; eqslNickname: string; eqslAuto: boolean;
   lotwCall: string; lotwKeyPassword: string;
   lotwLocation: string; lotwTqslPath: string; lotwAuto: boolean; lotwUser: string; lotwPassword: string;
+  /** Hold new QSOs for review: nothing goes to the online logbooks until you upload. */
+  hold?: boolean;
 }
 export const defaultUploads = (): UploadSettings => ({
   qrzKey: '', qrzAuto: false, clublogEmail: '', clublogPassword: '', clublogCall: '', clublogApi: '', clublogAuto: false,

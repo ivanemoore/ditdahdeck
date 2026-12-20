@@ -50,7 +50,33 @@ export interface Settings {
   theme: { id: string; accent: string };
   layout: LayoutSettings;
   activeProfile: string;
+  /** Distances in miles or kilometres. */
+  units: 'mi' | 'km';
+  /** Logbook view: columns shown, map side by side, duplicate rule. */
+  logView: LogViewSettings;
+  /** Sizes of draggable borders (key → % or px), saved per device. */
+  splits: Record<string, number>;
 }
+
+export const LOG_COLUMNS: { id: string; label: string }[] = [
+  { id: 'date', label: 'Date' }, { id: 'time', label: 'Time' }, { id: 'call', label: 'Callsign' }, { id: 'freq', label: 'Frequency' },
+  { id: 'band', label: 'Band' }, { id: 'mode', label: 'Mode' }, { id: 'sent', label: 'Sent RST' }, { id: 'rcvd', label: 'Rcvd RST' },
+  { id: 'power', label: 'Power' }, { id: 'grid', label: 'Grid' }, { id: 'state', label: 'State' }, { id: 'country', label: 'Country' },
+  { id: 'name', label: 'Name' }, { id: 'dist', label: 'Distance' }, { id: 'ref', label: 'Program / Ref' }, { id: 'myref', label: 'My activation' },
+  { id: 'status', label: 'Uploads' }, { id: 'notes', label: 'Notes' },
+];
+export interface LogViewSettings {
+  cols: string[];
+  /** Map and Logbook can be shown side by side. */
+  together: boolean;
+  /** Logbook currently shown beside the map. */
+  dualLog: boolean;
+  /** Duplicates must also match band and mode. */
+  dupBandMode: boolean;
+}
+export const defaultLogView = (): LogViewSettings => ({
+  cols: ['time', 'call', 'freq', 'mode', 'sent', 'rcvd', 'dist', 'ref', 'status', 'notes'], together: true, dualLog: false, dupBandMode: false,
+});
 
 export type RigModel = 'ft710' | 'g90' | 'qmx';
 /** A saved setup: which radio, how it's connected, power and audio. */
@@ -155,6 +181,9 @@ export const defaults = (): Settings => ({
   theme: { id: 'dark', accent: '' },
   layout: defaultLayout(),
   activeProfile: '',
+  units: 'mi',
+  logView: defaultLogView(),
+  splits: {},
   vk: { source: 'auto', labels: ['CQ', 'Call', 'TU 73', 'QRZ?', 'Exch'], level: 0.5, repeatSec: 15 },
   ft8: { input: '', output: '', level: 0.3, depth: 2, txHz: 1500, holdTx: true, maxRepeats: 6, autoLog: true, cqMod: 'AUTO', clockMs: 0, hunt: 'off', huntProgram: '', autoCall: false, mode: 'FT8', wfPalette: 'classic', wfBright: 6, wfContrast: 36, skipMin: 30 },
 });
@@ -174,6 +203,8 @@ export function load(): Settings {
       out.cwDecode = { ...d.cwDecode, ...p.cwDecode };
       out.companion = { ...d.companion, ...p.companion };
       out.mapOpts = { ...d.mapOpts, ...p.mapOpts };
+      out.logView = { ...d.logView, ...p.logView };
+      out.splits = { ...d.splits, ...p.splits };
       out.catPort = { ...d.catPort, ...p.catPort };
       out.cwKey = { ...d.cwKey, ...p.cwKey };
       if (out.udp.clientId === 'DitDeck') out.udp.clientId = 'DitDahDeck'; // renamed in 0.17.1
