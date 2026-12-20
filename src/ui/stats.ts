@@ -19,7 +19,7 @@ export interface StatsDeps {
   openCall: (call: string) => void;
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const TABS = [['overview', 'Overview'], ['programs', 'Programs'], ['states', 'States'], ['dxcc', 'Countries'], ['grids', 'Grids'], ['events', 'Events']] as const;
 type Tab = typeof TABS[number][0];
 let tab: Tab = 'overview';

@@ -36,7 +36,7 @@ export interface Ft8Deps {
   onDecoded?: (list: { msg: string; freq: number; snr: number }[], mode: DigiMode, slot: number) => void;
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const hhmmss = (t: number) => new Date(t).toISOString().slice(11, 19).replace(/:/g, '');
 const MAX_HZ = 3000;
 

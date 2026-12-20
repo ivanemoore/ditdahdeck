@@ -13,7 +13,7 @@ export interface ContestDeps {
   save: (name: string, text: string) => Promise<void>;
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const FEED = 'https://www.contestcalendar.com/calendar.rss';
 const CACHE = 'ditdahdeck.contestrss.v1';
 const RANGES = [['now', 'On now'], ['7', 'Next 7 days'], ['30', 'Next 30 days'], ['365', 'Next 12 months'], ['past', 'Past 12 months']] as const;

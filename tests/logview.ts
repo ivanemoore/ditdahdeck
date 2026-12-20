@@ -1,4 +1,4 @@
-import { backfillDistance, findDuplicates, groupByDay, matchesFilter, programsIn, qsoMiles, roleText } from '../src/log/logview';
+import { dateRange, backfillDistance, findDuplicates, groupByDay, matchesFilter, programsIn, qsoMiles, roleText } from '../src/log/logview';
 import type { Qso } from '../src/log/qso';
 let failed = 0;
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) failed++; };
@@ -28,5 +28,7 @@ ok(mi !== null && mi > 300 && mi < 700, `distance from grids ${mi?.toFixed(0)} m
 ok(backfillDistance(log, 'DM43cf') >= 1 && typeof log[3].distKm === 'number', 'distance stored');
 ok(/They were activating LLOTA US-0042/.test(roleText(log[3])), 'role: hunter');
 ok(/You were activating POTA US-1061/.test(roleText(log[0])), 'role: activator');
+ok(log.filter((x) => matchesFilter(x, { ...dateRange('today', new Date('2026-12-20T12:00:00Z')) })).length === 3, 'date range: today');
+ok(log.filter((x) => matchesFilter(x, { band: '40' })).length === 1, 'band filter');
 console.log(failed ? `${failed} FAILED` : 'All logbook tests passed');
 process.exit(failed ? 1 : 0);

@@ -16,7 +16,7 @@ export interface QsoFormDeps {
   suggest?: (prefix: string) => string[];
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 let seq = 0;
 const AUTO = ['name', 'qth', 'state', 'grid'] as const;
 

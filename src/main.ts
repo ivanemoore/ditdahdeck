@@ -14,10 +14,10 @@ import { SimFt710Transport } from './transport/sim-ft710';
 import { expandMacro, load, save, rigInfo, RIG_MODELS, type RigModel, type RigProfile, type Settings } from './settings';
 import { AndroidKeyPort, AndroidUsbTransport, WebSerialKeyPort, canSendUdp, listUsbSerial, pickSerial, platform, serialSupported, setUsbChooser, usbKey, usbLabel } from './platform';
 import { adifHeader, adifMode, defaultRst, loadLog, newId, saveLog, toAdifFile, toAdifRecord, type Qso } from './log/qso';
-import { backfillDistance, dayLabel, findDuplicates, groupByDay, matchesFilter, programsIn, qsoLatLon, qsoMiles, roleText, type LogFilter } from './log/logview';
+import { backfillDistance, dateRange, dayLabel, findDuplicates, groupByDay, matchesFilter, programsIn, qsoLatLon, qsoMiles, roleText, type LogFilter } from './log/logview';
 import { WsjtxBroadcaster } from './net/udplog';
 import { adifToQso, parseAdif } from './log/adif';
-import { addToHistory, clearHistory, loadHistory, type History } from './log/history';
+import { addToHistory, clearHistory, loadHistory, saveHistory, type History } from './log/history';
 import { DATA_MODES, filterSpots, hotaSource, modeClass, modeKey, NOT_A_MODE, potaSource, PROGRAMS, rigModeForSpot, SPOT_ONLY_PROGRAMS, SpotholeFeed, type Spot } from './spots/spots';
 import { flushQueue, queuedSpots, queueFailed, routeFor, sendSelfSpots, type SelfSpot, type SpotResult } from './spots/selfspot';
 import { isRecording, loadClip, playClip, saveClip, startRecording, stopClip, stopRecording } from './voice';
@@ -62,7 +62,7 @@ import { openStats as openStatsUi, type StatsDeps } from './ui/stats';
 import { openContests as openContestsUi } from './ui/contests';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const inp = (sel: string) => $(sel) as HTMLInputElement;
 
 // The demo radio is kept for development only (open the app with ?demo).
@@ -256,6 +256,12 @@ $('#app').innerHTML = `
           <input type="file" id="fImport" accept=".adi,.adif,.ADI,.ADIF,.txt,text/plain" multiple hidden />
         </div>
         <div class="logfilt">
+          <select id="lfWhen" class="sm" aria-label="When"><option value="">All dates</option><option value="today">Today (UTC)</option><option value="yesterday">Yesterday</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="year">This year</option><option value="lastyear">Last year</option><option value="custom">Dates…</option></select>
+          <input type="date" id="lfFrom" class="sm" aria-label="From (UTC)" hidden />
+          <input type="date" id="lfTo" class="sm" aria-label="To (UTC)" hidden />
+          <select id="lfSrc" class="sm" aria-label="Which QSOs" title="Your DitDahDeck log, imported ADIF files, or both"><option value="">All logs</option><option value="mine">DitDahDeck log</option><option value="imported">Imported</option></select>
+          <select id="lfBand" class="sm" aria-label="Band"><option value="">All bands</option>${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}</select>
+          <select id="lfMode" class="sm" aria-label="Mode"><option value="">All modes</option></select>
           <select id="lfSig" class="sm" aria-label="Program"><option value="">All programs</option></select>
           <input id="lfRef" class="sm" placeholder="Reference" autocapitalize="characters" title="Shows contacts where you or they were at this reference (part of it is enough)" />
           <input id="lfText" class="sm" placeholder="Call / name / notes" autocapitalize="characters" />
@@ -2346,9 +2352,20 @@ let logLimit = 400;
 let logDupes: Set<string> | null = null;
 const logFilter = (): LogFilter => ({
   sig: ($('#lfSig') as HTMLSelectElement).value, ref: inp('#lfRef').value, text: inp('#lfText').value, ids: logDupes ?? undefined,
+  band: ($('#lfBand') as HTMLSelectElement).value, mode: ($('#lfMode') as HTMLSelectElement).value,
+  ...dateRange(($('#lfWhen') as HTMLSelectElement).value, new Date(), inp('#lfFrom').value, inp('#lfTo').value),
 });
-const filteredLog = () => { const f = logFilter(); return qsos.filter((q) => matchesFilter(q, f)); };
-const uploadBadges = (q: Qso) => `${isUploaded('qrz', q.id) ? '<i class="upb" title="In QRZ Logbook">Q</i>' : ''}${isUploaded('clublog', q.id) ? '<i class="upb" title="In Club Log">C</i>' : ''}${isUploaded('wrl', q.id) ? '<i class="upb" title="In World Radio League">W</i>' : ''}${isEqslConfirmed(q) ? '<i class="upb conf" title="eQSL received">E</i>' : isUploaded('eqsl', q.id) ? '<i class="upb" title="Sent to eQSL">E</i>' : ''}${isLotwConfirmed(q) ? '<i class="upb conf" title="Confirmed in LoTW">L</i>' : isUploaded('lotw', q.id) ? '<i class="upb" title="Sent to LoTW">l</i>' : ''}`;
+/** Imported QSOs (from ADIF files), by id. */
+let histIds = new Set<string>();
+const isImportedQso = (q: Qso) => histIds.has(q.id);
+/** The QSOs the logbook draws from: both logs by default. */
+const logSource = (): Qso[] => {
+  const src = ($('#lfSrc') as HTMLSelectElement).value;
+  return src === 'mine' ? qsos : src === 'imported' ? history.qsos : allQsos();
+};
+const filteredLog = () => { const f = logFilter(); return logSource().filter((q) => matchesFilter(q, f)); };
+const findQso = (id: string) => qsos.find((q) => q.id === id) ?? history.qsos.find((q) => q.id === id);
+const uploadBadges = (q: Qso) => `${isImportedQso(q) ? '<i class="upb imp" title="Imported from an ADIF file">I</i>' : ''}${isUploaded('qrz', q.id) ? '<i class="upb" title="In QRZ Logbook">Q</i>' : ''}${isUploaded('clublog', q.id) ? '<i class="upb" title="In Club Log">C</i>' : ''}${isUploaded('wrl', q.id) ? '<i class="upb" title="In World Radio League">W</i>' : ''}${isEqslConfirmed(q) ? '<i class="upb conf" title="eQSL received">E</i>' : isUploaded('eqsl', q.id) ? '<i class="upb" title="Sent to eQSL">E</i>' : ''}${isLotwConfirmed(q) ? '<i class="upb conf" title="Confirmed in LoTW">L</i>' : isUploaded('lotw', q.id) ? '<i class="upb" title="Sent to LoTW">l</i>' : ''}`;
 const sigBadge = (sig: string, ref: string) => `<span class="sb" style="--c:${SIG_COLORS[sig] ?? '#8b9bab'}">${esc(sig)}</span> <span class="mono">${esc(ref)}</span>`;
 /** One logbook cell. */
 function logCell(col: string, q: Qso): string {
@@ -2376,7 +2393,12 @@ function logCell(col: string, q: Qso): string {
 }
 function renderLogFilters() {
   const sel = $('#lfSig') as HTMLSelectElement, cur = sel.value;
-  const progs = programsIn(qsos);
+  const src = logSource();
+  const progs = programsIn(src);
+  const ms = $('#lfMode') as HTMLSelectElement, mcur = ms.value;
+  const modes = [...new Set(src.map((q) => q.mode))].sort();
+  const mhtml = '<option value="">All modes</option>' + modes.map((m) => `<option>${esc(m)}</option>`).join('');
+  if (ms.dataset.h !== mhtml) { ms.innerHTML = mhtml; ms.dataset.h = mhtml; ms.value = modes.includes(mcur) ? mcur : ''; }
   const html = '<option value="">All programs</option>' + progs.map((x) => `<option>${esc(x)}</option>`).join('');
   if (sel.dataset.h !== html) { sel.innerHTML = html; sel.dataset.h = html; sel.value = progs.includes(cur) ? cur : ''; }
 }
@@ -2385,16 +2407,18 @@ function renderLog() {
   const today = new Date().toISOString().slice(0, 10);
   const todays = qsos.filter((q) => q.timeOn.slice(0, 10) === today);
   renderLogHint();
-  for (const id of [...logSel]) if (!qsos.some((q) => q.id === id)) logSel.delete(id);
+  histIds = new Set(history.qsos.map((q) => q.id));
+  for (const id of [...logSel]) if (!findQso(id)) logSel.delete(id);
   updateLogSelUi();
   if (!logShown()) return;
   renderLogFilters();
   const list = filteredLog();
-  const filtered = list.length !== qsos.length;
+  const total = qsos.length + history.qsos.length;
+  const filtered = list.length !== total;
   ($('#lfClear') as HTMLElement).hidden = !filtered || !!logDupes;
   $('#lfDupes').classList.toggle('on', !!logDupes);
   $('#logSummary').textContent = filtered
-    ? `${list.length} of ${qsos.length} shown`
+    ? `${list.length.toLocaleString()} of ${total.toLocaleString()} shown`
     : `${todays.length} today · ${qsos.length} on this device${history.qsos.length ? ` · ${history.qsos.length} imported` : ''}`;
   const cols = settings.logView.cols.filter((c) => LOG_COLUMNS.some((x) => x.id === c));
   const head = `<thead><tr><th class="lsel"><input type="checkbox" id="logSelAll" title="Select all shown" /></th>${cols.map((c) => {
@@ -2418,7 +2442,7 @@ function renderLog() {
   }
   const more = list.length > logLimit ? `<div class="logmore"><button class="sm" id="logMoreRows">Show ${Math.min(400, list.length - logLimit)} more (${list.length - logLimit} older)</button></div>` : '';
   $('#logList').innerHTML = list.length ? `<table class="logtbl">${head}<tbody>${body.join('')}</tbody></table>${more}`
-    : `<p class="hint">${qsos.length ? (logDupes ? 'No duplicates found.' : 'Nothing matches the filters.') : 'No QSOs yet.'}</p>`;
+    : `<p class="hint">${total ? (logDupes ? 'No duplicates found.' : 'Nothing matches the filters.') : 'No QSOs yet.'}</p>`;
   const all = document.querySelector<HTMLInputElement>('#logSelAll');
   if (all) { all.checked = list.length > 0 && list.every((q) => logSel.has(q.id)); all.indeterminate = !all.checked && list.some((q) => logSel.has(q.id)); }
   drawLogOnMap();
@@ -2460,8 +2484,10 @@ $('#logList').addEventListener('click', (e) => {
   const del = t.closest<HTMLElement>('[data-del]');
   if (del) {
     if (!confirm('Delete this QSO from DitDahDeck\'s log? (It stays in your logger if it was already sent.)')) return;
-    qsos = qsos.filter((q) => q.id !== del.dataset.del); logSel.delete(del.dataset.del!);
-    saveLog(qsos); renderLog(); return;
+    const id = del.dataset.del!;
+    if (histIds.has(id)) { history.qsos = history.qsos.filter((q) => q.id !== id); void saveHistory(history); wbIndex = null; }
+    else { qsos = qsos.filter((q) => q.id !== id); saveLog(qsos); }
+    logSel.delete(id); renderLog(); return;
   }
   const pick = t.closest<HTMLInputElement>('[data-pick]');
   if (pick) { selectLog(pick.dataset.pick!, (e as MouseEvent).shiftKey ? 'range' : 'toggle'); return; }
@@ -2485,7 +2511,7 @@ $('#logList').addEventListener('dblclick', (e) => {
 /** A day's QSOs: the activation files when it was an activation, otherwise one ADIF file. */
 async function exportDay(date: string) {
   const day = filteredLog().filter((q) => q.timeOn.startsWith(date));
-  const groups = activationGroups(day);
+  const groups = activationGroups(day.filter((q) => !histIds.has(q.id)));
   if (groups.length) { openActFiles({ preselect: groups, title: `Export ${dayLabel(date)}` }); return; }
   await saveAdif(day, `${(settings.myCall || 'log').replace(/\//g, '-')}-${date}.adi`);
 }
@@ -2497,12 +2523,23 @@ async function saveAdif(list: Qso[], name: string) {
   a.href = URL.createObjectURL(file); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
-const selectedQsos = () => qsos.filter((q) => logSel.has(q.id));
-['#lfSig', '#lfRef', '#lfText'].forEach((id) => $(id).addEventListener(id === '#lfSig' ? 'change' : 'input', () => { logLimit = 400; renderLog(); }));
-$('#lfClear').addEventListener('click', () => { ($('#lfSig') as HTMLSelectElement).value = ''; inp('#lfRef').value = ''; inp('#lfText').value = ''; renderLog(); });
+const selectedQsos = () => allQsos().filter((q) => logSel.has(q.id));
+['#lfSig', '#lfSrc', '#lfBand', '#lfMode', '#lfFrom', '#lfTo'].forEach((id) => $(id).addEventListener('change', () => { logLimit = 400; renderLog(); }));
+['#lfRef', '#lfText'].forEach((id) => $(id).addEventListener('input', () => { logLimit = 400; renderLog(); }));
+$('#lfWhen').addEventListener('change', () => {
+  const custom = ($('#lfWhen') as HTMLSelectElement).value === 'custom';
+  ($('#lfFrom') as HTMLElement).hidden = !custom; ($('#lfTo') as HTMLElement).hidden = !custom;
+  logLimit = 400; renderLog();
+});
+$('#lfClear').addEventListener('click', () => {
+  ['#lfSig', '#lfSrc', '#lfBand', '#lfMode', '#lfWhen'].forEach((id) => { ($(id) as HTMLSelectElement).value = ''; });
+  inp('#lfRef').value = ''; inp('#lfText').value = ''; inp('#lfFrom').value = ''; inp('#lfTo').value = '';
+  ($('#lfFrom') as HTMLElement).hidden = true; ($('#lfTo') as HTMLElement).hidden = true;
+  renderLog();
+});
 function toggleDupes(on = !logDupes) {
   if (!on) { logDupes = null; ($('#logDupNote') as HTMLElement).hidden = true; renderLog(); return; }
-  const groups = findDuplicates(qsos);
+  const groups = findDuplicates(logSource());
   logDupes = new Set([...groups.values()].flat());
   const n = groups.size;
   $('#logDupNote').innerHTML = `${n ? `<b>${n}</b> set${n === 1 ? '' : 's'} of duplicates (${logDupes.size} QSOs): the same call, UTC day, band and mode for the same place. Select the extra ones and use ⋯ → Delete selected, or edit them.` : 'No duplicates found.'}
@@ -2512,7 +2549,7 @@ function toggleDupes(on = !logDupes) {
   $('#dupClose').onclick = () => toggleDupes(false);
   $('#dupSelExtra').onclick = () => {
     for (const ids of groups.values()) {
-      const sorted = ids.map((id) => qsos.find((q) => q.id === id)!).sort((a, b) => a.timeOn.localeCompare(b.timeOn));
+      const sorted = ids.map((id) => findQso(id)!).sort((a, b) => a.timeOn.localeCompare(b.timeOn));
       sorted.slice(1).forEach((q) => logSel.add(q.id));
     }
     refreshLogSel();
@@ -2526,7 +2563,10 @@ $('#btnSelExport').addEventListener('click', () => void saveAdif(selectedQsos(),
 $('#btnSelDelete').addEventListener('click', () => {
   const list = selectedQsos();
   if (!list.length || !confirm(`Delete ${list.length} selected QSO${list.length === 1 ? '' : 's'} from DitDahDeck's log? (They stay in your logger and online logbooks if already sent.)`)) return;
-  qsos = qsos.filter((q) => !logSel.has(q.id)); logSel.clear(); saveLog(qsos); renderLog();
+  const hadImported = history.qsos.some((q) => logSel.has(q.id));
+  qsos = qsos.filter((q) => !logSel.has(q.id)); saveLog(qsos);
+  if (hadImported) { history.qsos = history.qsos.filter((q) => !logSel.has(q.id)); void saveHistory(history); wbIndex = null; }
+  logSel.clear(); renderLog();
   if (logDupes) toggleDupes(true);
 });
 $('#btnSelLogger').addEventListener('click', async () => {
@@ -4750,6 +4790,15 @@ async function logFromFields(f: QsoFields, extra: Partial<Qso> = {}): Promise<Qs
   return q;
 }
 async function updateQso(id: string, f: QsoFields): Promise<boolean> {
+  const hi = history.qsos.findIndex((q) => q.id === id);
+  if (hi >= 0) {
+    const q = qsoFromFields(f, history.qsos[hi]);
+    if (!q) return false;
+    if (q.grid !== history.qsos[hi].grid || q.call !== history.qsos[hi].call) { delete q.distKm; delete q.lat; delete q.lon; }
+    history.qsos[hi] = q; await saveHistory(history); wbIndex = null;
+    renderLog(); flash(`Updated ${q.call} (imported QSO)`);
+    return true;
+  }
   const i = qsos.findIndex((q) => q.id === id);
   if (i < 0) return false;
   const q = qsoFromFields(f, qsos[i]);
@@ -4763,6 +4812,7 @@ async function updateQso(id: string, f: QsoFields): Promise<boolean> {
   return true;
 }
 async function removeQso(id: string): Promise<boolean> {
+  if (history.qsos.some((q) => q.id === id)) { history.qsos = history.qsos.filter((q) => q.id !== id); await saveHistory(history); wbIndex = null; renderLog(); return true; }
   qsos = qsos.filter((q) => q.id !== id);
   saveLog(qsos);
   renderLog();
@@ -4776,7 +4826,7 @@ let logSpot: Spot | null = null;
 let editId: string | null = null;
 /** Edit a logged QSO (click it in the logbook). */
 function openEditWindow(id: string) {
-  const q = qsos.find((x) => x.id === id);
+  const q = qsos.find((x) => x.id === id) ?? history.qsos.find((x) => x.id === id);
   if (!q) return;
   editId = id; logSpot = null;
   logForm = new QsoForm($('#lqForm'), { ...formDeps(), lookup: undefined }, qsoToFields(q));

@@ -34,6 +34,8 @@ export async function addToHistory(h: History, incoming: Qso[], fileName: string
   return added;
 }
 
+export async function saveHistory(h: History) { await put(KEY, h); }
+
 export async function clearHistory(h: History) {
   h.qsos = []; h.files = [];
   await put(KEY, h);

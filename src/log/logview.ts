@@ -48,7 +48,12 @@ export function findDuplicates(list: Qso[]): Map<string, string[]> {
   return groups;
 }
 
-export interface LogFilter { sig?: string; ref?: string; text?: string; ids?: Set<string> }
+export interface LogFilter {
+  sig?: string; ref?: string; text?: string; ids?: Set<string>;
+  /** UTC dates, inclusive (YYYY-MM-DD). */
+  from?: string; to?: string;
+  band?: string; mode?: string;
+}
 /** Programs in the log (theirs and mine), for the filter list. */
 export function programsIn(list: Qso[]): string[] {
   const s = new Set<string>();
@@ -62,6 +67,11 @@ export function programsIn(list: Qso[]): string[] {
 /** Does the QSO involve this program / reference, on either side? */
 export function matchesFilter(q: Qso, f: LogFilter): boolean {
   if (f.ids && !f.ids.has(q.id)) return false;
+  const d = q.timeOn.slice(0, 10);
+  if (f.from && d < f.from) return false;
+  if (f.to && d > f.to) return false;
+  if (f.band && bandOf(q.freqHz)?.name !== f.band) return false;
+  if (f.mode && q.mode !== f.mode) return false;
   const sig = f.sig?.toUpperCase() ?? '';
   const ref = f.ref?.trim().toUpperCase() ?? '';
   if (sig || ref) {
@@ -87,6 +97,21 @@ export function groupByDay(list: Qso[]): DayGroup[] {
   }
   return out;
 }
+/** A preset date range → UTC from/to dates. */
+export function dateRange(preset: string, now = new Date(), from = '', to = ''): { from?: string; to?: string } {
+  const day = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString().slice(0, 10);
+  switch (preset) {
+    case 'today': return { from: day(0), to: day(0) };
+    case 'yesterday': return { from: day(1), to: day(1) };
+    case '7': return { from: day(6) };
+    case '30': return { from: day(29) };
+    case 'year': return { from: `${now.getUTCFullYear()}-01-01` };
+    case 'lastyear': return { from: `${now.getUTCFullYear() - 1}-01-01`, to: `${now.getUTCFullYear() - 1}-12-31` };
+    case 'custom': return { from: from || undefined, to: to || undefined };
+    default: return {};
+  }
+}
+
 /** "Sat 19 Dec 2026" */
 export function dayLabel(date: string): string {
   const d = new Date(`${date}T12:00:00Z`);

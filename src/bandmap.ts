@@ -13,7 +13,7 @@ export interface BandMapOpts {
   onSpot: (sp: Spot) => void;
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const LABEL_H = 18;
 
 // Simplified US band plan: [startKhz, endKhz, kind]. Everything else on the band counts as phone.

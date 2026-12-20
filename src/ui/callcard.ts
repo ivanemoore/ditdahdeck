@@ -22,7 +22,7 @@ export interface CallCardDeps {
   online: () => boolean;
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 let dlg: HTMLDialogElement | null = null;
 let clock: ReturnType<typeof setInterval> | null = null;
 

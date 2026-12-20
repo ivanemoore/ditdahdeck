@@ -908,3 +908,4 @@ button.on .pill { background: #111; color: var(--accent); }
 .map-pane.dual.stack { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(120px, var(--maplog-v, 50%)) minmax(160px, 1fr); }
 .map-pane.dual.stack > .view-log { border-left: 0; border-top: 1px solid var(--line); }
 .map-pane.dual.stack > .view-log > .sp-left, .map-pane:not(.stack) > .view-log > .sp-top { display: none; }
+.upb.imp { background: var(--panel2); color: var(--dim); }
