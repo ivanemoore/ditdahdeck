@@ -47,8 +47,10 @@ keys. Your log, settings and passwords are never in the project folder (they liv
    edit the notes, press **Publish release**.
 
 ### Mac: unsigned or signed?
-- **Unsigned (free):** works, but macOS blocks the first launch. Users open it once with right-click → **Open**,
-  or System Settings → Privacy & Security → **Open Anyway**. Say so in the release notes.
+- **Unsigned (free):** the app is "ad-hoc" signed so Apple silicon Macs will run it, but macOS blocks the first
+  launch because it isn't from an identified developer. Users open it once: double-click (it refuses), then
+  System Settings → Privacy & Security → scroll down → **Open Anyway**. Or in Terminal:
+  `xattr -dr com.apple.quarantine /Applications/DitDahDeck.app`. Put this in the release notes.
 - **Signed and notarized (recommended, $99/year Apple Developer Program):** opens normally, no warnings.
   1. Join at developer.apple.com/programs (as an individual).
   2. Xcode → Settings → Accounts → your team → **Manage Certificates → + → Developer ID Application**.

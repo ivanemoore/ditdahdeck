@@ -12,6 +12,8 @@ Works with the **Yaesu FT-710**, **Xiegu G90** and **QRP Labs QMX/QMX+**, on a M
 
 ## Download
 - **Mac:** download the `.dmg` from the [latest release](../../releases/latest) (Apple silicon: `arm64`, Intel: `x64`).
+  Drag DitDahDeck to Applications. The first time, macOS refuses to open it (it isn't from the App Store): go to
+  System Settings → Privacy & Security and press **Open Anyway**.
 - **Android:** from Google Play (coming soon), or the `.apk` on the [latest release](../../releases/latest).
 - **Web:** runs in Chrome or Edge for rig control and spots (no UDP logging).
 
