@@ -1,5 +1,7 @@
 /** Radio audio sample rate. 0 = let the phone/computer choose. */
 let wanted = 0;
+let audioLog: ((dir: 'info' | 'err', text: string) => void) | null = null;
+export function setAudioLog(f: typeof audioLog) { audioLog = f; }
 export function setAudioRate(hz: number) { wanted = hz > 0 ? hz : 0; }
 export function audioRate() { return wanted; }
 
@@ -11,6 +13,12 @@ export async function openRadioInput(deviceId?: string): Promise<{ stream: Media
   };
   if (wanted) audio.sampleRate = { ideal: wanted };
   const stream = await navigator.mediaDevices.getUserMedia({ audio });
+  const tr = stream.getAudioTracks()[0];
+  if (tr) {
+    const st = tr.getSettings();
+    audioLog?.('info', `Audio opened: ${tr.label || 'input'} ${st.sampleRate ?? '?'} Hz`);
+    tr.addEventListener('ended', () => audioLog?.('err', `Audio input ended by the system: ${tr.label || 'input'}`));
+  }
   const ctx = makeContext();
   try {
     ctx.createMediaStreamSource(stream).disconnect();

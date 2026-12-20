@@ -35,6 +35,28 @@ public class RigSerialPlugin extends Plugin implements SerialInputOutputManager.
     private UsbSerialPort keyPort;
     private SerialInputOutputManager io;
 
+    private BroadcastReceiver usbWatch;
+
+    /** Report USB plug/unplug events so the CAT log shows whether the whole radio dropped off the USB bus. */
+    @Override public void load() {
+        usbWatch = new BroadcastReceiver() {
+            @Override public void onReceive(Context ctx, Intent intent) {
+                UsbDevice d = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);
+                JSObject o = new JSObject();
+                o.put("event", UsbManager.ACTION_USB_DEVICE_DETACHED.equals(intent.getAction()) ? "detached" : "attached");
+                if (d != null) {
+                    String n = d.getProductName();
+                    o.put("name", (n != null ? n : d.getDeviceName()) + String.format(" [%04x:%04x]", d.getVendorId(), d.getProductId()));
+                }
+                notifyListeners("usb", o);
+            }
+        };
+        IntentFilter f = new IntentFilter();
+        f.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
+        f.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
+        ContextCompat.registerReceiver(getContext(), usbWatch, f, ContextCompat.RECEIVER_NOT_EXPORTED);
+    }
+
     private UsbManager usb() { return (UsbManager) getContext().getSystemService(Context.USB_SERVICE); }
 
     @PluginMethod
@@ -181,8 +203,13 @@ public class RigSerialPlugin extends Plugin implements SerialInputOutputManager.
 
     @Override public void onRunError(Exception e) {
         closePort();
-        notifyListeners("closed", new JSObject());
+        JSObject o = new JSObject();
+        o.put("reason", e == null ? "unknown" : e.getClass().getSimpleName() + ": " + e.getMessage());
+        notifyListeners("closed", o);
     }
 
-    @Override protected void handleOnDestroy() { closePort(); }
+    @Override protected void handleOnDestroy() {
+        closePort();
+        if (usbWatch != null) { try { getContext().unregisterReceiver(usbWatch); } catch (Exception ignored) {} usbWatch = null; }
+    }
 }

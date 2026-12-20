@@ -115,6 +115,16 @@ export async function listUsbSerial(): Promise<UsbDeviceInfo[]> {
   return ((await plugin.list()) as { devices: UsbDeviceInfo[] }).devices;
 }
 
+/** Where Android USB diagnostics go (the CAT traffic log). */
+let usbLog: ((dir: 'info' | 'err', text: string) => void) | null = null;
+let usbHooked = false;
+export async function watchAndroidUsb(log: (dir: 'info' | 'err', text: string) => void) {
+  usbLog = log;
+  if (usbHooked) return;
+  usbHooked = true;
+  try { await capPlugin('RigSerial').addListener('usb', (ev: { event: string; name?: string }) => usbLog?.(ev.event === 'detached' ? 'err' : 'info', `USB device ${ev.event}: ${ev.name ?? '?'}`)); } catch { /* not Android */ }
+}
+
 export class AndroidUsbTransport implements Transport {
   /** Opened the remembered port without asking. */
   autoPicked = false;
@@ -151,7 +161,7 @@ export class AndroidUsbTransport implements Transport {
   async open() {
     const plugin = capPlugin('RigSerial');
     this.listeners.push(await plugin.addListener('data', (ev: { data: string }) => this.onData?.(unb64(ev.data))));
-    this.listeners.push(await plugin.addListener('closed', () => this.onClose?.()));
+    this.listeners.push(await plugin.addListener('closed', (ev: { reason?: string }) => { usbLog?.('err', `USB serial read stopped: ${ev?.reason ?? 'no reason given'}`); this.onClose?.(); }));
     await plugin.open({
       deviceId: this.dev.deviceId, port: this.dev.port,
       baudRate: this.settings.baudRate, stopBits: this.settings.stopBits,
