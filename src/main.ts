@@ -256,7 +256,7 @@ $('#app').innerHTML = `
           <input type="file" id="fImport" accept=".adi,.adif,.ADI,.ADIF,.txt,text/plain" multiple hidden />
         </div>
         <div class="logfilt">
-          <select id="lfWhen" class="sm" aria-label="When"><option value="">All dates</option><option value="today">Today (UTC)</option><option value="yesterday">Yesterday</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="year">This year</option><option value="lastyear">Last year</option><option value="custom">Dates…</option></select>
+          <select id="lfWhen" class="sm" aria-label="When"><option value="">All dates</option><option value="act" id="lfWhenAct">Current activation</option><option value="today">Today (UTC)</option><option value="yesterday">Yesterday</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="year">This year</option><option value="lastyear">Last year</option><option value="custom">Dates…</option></select>
           <input type="date" id="lfFrom" class="sm" aria-label="From (UTC)" hidden />
           <input type="date" id="lfTo" class="sm" aria-label="To (UTC)" hidden />
           <select id="lfSrc" class="sm" aria-label="Which QSOs" title="Your DitDahDeck log, imported ADIF files, or both"><option value="">All logs</option><option value="mine">DitDahDeck log</option><option value="imported">Imported</option></select>
@@ -2355,6 +2355,7 @@ const logFilter = (): LogFilter => ({
   sig: ($('#lfSig') as HTMLSelectElement).value, ref: inp('#lfRef').value, text: inp('#lfText').value, ids: logDupes ?? undefined,
   band: ($('#lfBand') as HTMLSelectElement).value, mode: ($('#lfMode') as HTMLSelectElement).value,
   role: ($('#lfRole') as HTMLSelectElement).value as LogFilter['role'],
+  ...(($('#lfWhen') as HTMLSelectElement).value === 'act' ? { act: activeRefs(settings) } : {}),
   ...dateRange(($('#lfWhen') as HTMLSelectElement).value, new Date(), inp('#lfFrom').value, inp('#lfTo').value),
 });
 /** Imported QSOs (from ADIF files), by id. */
@@ -2407,6 +2408,8 @@ function renderLogFilters() {
   if (ms.dataset.h !== mhtml) { ms.innerHTML = mhtml; ms.dataset.h = mhtml; ms.value = modes.includes(mcur) ? mcur : ''; }
   const html = '<option value="">All programs</option>' + progs.map((x) => `<option>${esc(x)}</option>`).join('');
   if (sel.dataset.h !== html) { sel.innerHTML = html; sel.dataset.h = html; sel.value = progs.includes(cur) ? cur : ''; }
+  { const lbl = activationLabel(settings);
+    $('#lfWhenAct').textContent = lbl ? `Current activation (${lbl}, today)` : 'Current activation (none set)'; }
   ($('#lfRole') as HTMLElement).hidden = !sel.value && !inp('#lfRef').value.trim();
 }
 function renderLog() {

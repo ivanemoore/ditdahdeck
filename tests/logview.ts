@@ -33,5 +33,8 @@ ok(log.filter((x) => matchesFilter(x, { band: '40' })).length === 1, 'band filte
 const odd = [q('A1A', '2026-12-19T01:00:00Z', { myActs: [{ sig: 'LLOTA', ref: '' }] }), q('B1B', '2026-12-19T01:00:00Z', { theirRef: 'US-0001' })];
 ok(!programsIn(odd).length && !odd.some((x) => matchesFilter(x, { sig: 'LLOTA' })), 'program without a reference is ignored');
 ok(log.filter((x) => matchesFilter(x, { sig: 'POTA', role: 'hunted' })).length === 0 && log.filter((x) => matchesFilter(x, { sig: 'POTA', role: 'activated' })).length === 3, 'role: hunted vs activated');
+const t0 = new Date().toISOString().slice(0, 10);
+const cur = [q('C1A', `${t0}T00:30:00Z`, { myActs: [{ sig: 'POTA', ref: 'US-1061' }] }), q('C1B', `${t0}T00:40:00Z`, { myActs: [{ sig: 'POTA', ref: 'US-0001' }] }), q('C1C', '2020-01-01T00:00:00Z', { myActs: [{ sig: 'POTA', ref: 'US-1061' }] })];
+ok(cur.filter((x) => matchesFilter(x, { act: [{ sig: 'POTA', ref: 'US-1061' }] })).map((x) => x.call).join() === 'C1A', 'current activation: today at this reference');
 console.log(failed ? `${failed} FAILED` : 'All logbook tests passed');
 process.exit(failed ? 1 : 0);

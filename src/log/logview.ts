@@ -55,6 +55,8 @@ export interface LogFilter {
   band?: string; mode?: string;
   /** Which side the program/reference must be on: 'hunted' = theirs, 'activated' = mine. */
   role?: '' | 'hunted' | 'activated';
+  /** Current activation: QSOs logged today (UTC) at all of these references. */
+  act?: { sig: string; ref: string }[];
 }
 const split = (s?: string) => (s ?? '').split(',').map((x) => x.trim()).filter(Boolean);
 /** My activation references (only ones with a reference). */
@@ -75,6 +77,11 @@ export function matchesFilter(q: Qso, f: LogFilter): boolean {
   if (f.to && d > f.to) return false;
   if (f.band && bandOf(q.freqHz)?.name !== f.band) return false;
   if (f.mode && q.mode !== f.mode) return false;
+  if (f.act) {
+    if (!f.act.length || d !== new Date().toISOString().slice(0, 10)) return false;
+    const mine = myActsOf(q).map((a) => `${a.sig}|${a.ref}`.toUpperCase());
+    if (!f.act.every((a) => mine.includes(`${a.sig}|${a.ref.trim()}`.toUpperCase()))) return false;
+  }
   const sig = f.sig?.toUpperCase() ?? '';
   const ref = f.ref?.trim().toUpperCase() ?? '';
   if (sig || ref) {
@@ -109,6 +116,7 @@ export function dateRange(preset: string, now = new Date(), from = '', to = ''):
     case '30': return { from: day(29) };
     case 'year': return { from: `${now.getUTCFullYear()}-01-01` };
     case 'lastyear': return { from: `${now.getUTCFullYear() - 1}-01-01`, to: `${now.getUTCFullYear() - 1}-12-31` };
+    case 'act': return {};
     case 'custom': return { from: from || undefined, to: to || undefined };
     default: return {};
   }
