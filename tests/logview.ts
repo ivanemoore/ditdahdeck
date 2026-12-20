@@ -30,5 +30,8 @@ ok(/They were activating LLOTA US-0042/.test(roleText(log[3])), 'role: hunter');
 ok(/You were activating POTA US-1061/.test(roleText(log[0])), 'role: activator');
 ok(log.filter((x) => matchesFilter(x, { ...dateRange('today', new Date('2026-12-20T12:00:00Z')) })).length === 3, 'date range: today');
 ok(log.filter((x) => matchesFilter(x, { band: '40' })).length === 1, 'band filter');
+const odd = [q('A1A', '2026-12-19T01:00:00Z', { myActs: [{ sig: 'LLOTA', ref: '' }] }), q('B1B', '2026-12-19T01:00:00Z', { theirRef: 'US-0001' })];
+ok(!programsIn(odd).length && !odd.some((x) => matchesFilter(x, { sig: 'LLOTA' })), 'program without a reference is ignored');
+ok(log.filter((x) => matchesFilter(x, { sig: 'POTA', role: 'hunted' })).length === 0 && log.filter((x) => matchesFilter(x, { sig: 'POTA', role: 'activated' })).length === 3, 'role: hunted vs activated');
 console.log(failed ? `${failed} FAILED` : 'All logbook tests passed');
 process.exit(failed ? 1 : 0);

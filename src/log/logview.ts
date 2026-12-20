@@ -53,15 +53,18 @@ export interface LogFilter {
   /** UTC dates, inclusive (YYYY-MM-DD). */
   from?: string; to?: string;
   band?: string; mode?: string;
+  /** Which side the program/reference must be on: 'hunted' = theirs, 'activated' = mine. */
+  role?: '' | 'hunted' | 'activated';
 }
+const split = (s?: string) => (s ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+/** My activation references (only ones with a reference). */
+export const myActsOf = (q: Qso) => (q.myActs?.length ? q.myActs.filter((a) => a.sig && a.ref?.trim()) : split(q.myRef).map((ref) => ({ sig: q.mySig ?? '', ref })).filter((a) => a.sig));
+/** Their references (only when the program is known). */
+export const theirActsOf = (q: Qso) => (q.theirSig ? split(q.theirRef).map((ref) => ({ sig: q.theirSig!, ref })) : []);
 /** Programs in the log (theirs and mine), for the filter list. */
 export function programsIn(list: Qso[]): string[] {
   const s = new Set<string>();
-  for (const q of list) {
-    if (q.theirSig && q.theirRef) s.add(q.theirSig);
-    for (const a of q.myActs ?? []) s.add(a.sig);
-    if (!q.myActs?.length && q.mySig && q.myRef) s.add(q.mySig);
-  }
+  for (const q of list) for (const a of [...theirActsOf(q), ...myActsOf(q)]) s.add(a.sig.toUpperCase());
   return [...s].sort();
 }
 /** Does the QSO involve this program / reference, on either side? */
@@ -75,9 +78,8 @@ export function matchesFilter(q: Qso, f: LogFilter): boolean {
   const sig = f.sig?.toUpperCase() ?? '';
   const ref = f.ref?.trim().toUpperCase() ?? '';
   if (sig || ref) {
-    const mine = q.myActs?.length ? q.myActs : q.myRef ? q.myRef.split(',').map((r) => ({ sig: q.mySig ?? '', ref: r.trim() })) : [];
-    const theirs = q.theirRef ? q.theirRef.split(',').map((r) => ({ sig: q.theirSig ?? '', ref: r.trim() })) : [];
-    const hit = [...mine, ...theirs].some((x) => (!sig || x.sig.toUpperCase() === sig) && (!ref || x.ref.toUpperCase().includes(ref)));
+    const pool = f.role === 'hunted' ? theirActsOf(q) : f.role === 'activated' ? myActsOf(q) : [...theirActsOf(q), ...myActsOf(q)];
+    const hit = pool.some((x) => (!sig || x.sig.toUpperCase() === sig) && (!ref || x.ref.toUpperCase().includes(ref)));
     if (!hit) return false;
   }
   const t = f.text?.trim().toUpperCase() ?? '';

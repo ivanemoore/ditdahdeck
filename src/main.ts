@@ -14,7 +14,7 @@ import { SimFt710Transport } from './transport/sim-ft710';
 import { expandMacro, load, save, rigInfo, RIG_MODELS, type RigModel, type RigProfile, type Settings } from './settings';
 import { AndroidKeyPort, AndroidUsbTransport, WebSerialKeyPort, canSendUdp, listUsbSerial, pickSerial, platform, serialSupported, setUsbChooser, usbKey, usbLabel } from './platform';
 import { adifHeader, adifMode, defaultRst, loadLog, newId, saveLog, toAdifFile, toAdifRecord, type Qso } from './log/qso';
-import { backfillDistance, dateRange, dayLabel, findDuplicates, groupByDay, matchesFilter, programsIn, qsoLatLon, qsoMiles, roleText, type LogFilter } from './log/logview';
+import { myActsOf, theirActsOf, backfillDistance, dateRange, dayLabel, findDuplicates, groupByDay, matchesFilter, programsIn, qsoLatLon, qsoMiles, roleText, type LogFilter } from './log/logview';
 import { WsjtxBroadcaster } from './net/udplog';
 import { adifToQso, parseAdif } from './log/adif';
 import { addToHistory, clearHistory, loadHistory, saveHistory, type History } from './log/history';
@@ -263,6 +263,7 @@ $('#app').innerHTML = `
           <select id="lfBand" class="sm" aria-label="Band"><option value="">All bands</option>${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}</select>
           <select id="lfMode" class="sm" aria-label="Mode"><option value="">All modes</option></select>
           <select id="lfSig" class="sm" aria-label="Program"><option value="">All programs</option></select>
+          <select id="lfRole" class="sm" aria-label="Which side" title="Match the program/reference on their side (you hunted), your side (you activated) or either" hidden><option value="">Hunted or activated</option><option value="hunted">I hunted (their ref)</option><option value="activated">I activated (my ref)</option></select>
           <input id="lfRef" class="sm" placeholder="Reference" autocapitalize="characters" title="Shows contacts where you or they were at this reference (part of it is enough)" />
           <input id="lfText" class="sm" placeholder="Call / name / notes" autocapitalize="characters" />
           <button class="sm" id="lfDupes" title="Show only duplicates: same call, UTC day, band and mode for the same place">Dupes</button>
@@ -2353,6 +2354,7 @@ let logDupes: Set<string> | null = null;
 const logFilter = (): LogFilter => ({
   sig: ($('#lfSig') as HTMLSelectElement).value, ref: inp('#lfRef').value, text: inp('#lfText').value, ids: logDupes ?? undefined,
   band: ($('#lfBand') as HTMLSelectElement).value, mode: ($('#lfMode') as HTMLSelectElement).value,
+  role: ($('#lfRole') as HTMLSelectElement).value as LogFilter['role'],
   ...dateRange(($('#lfWhen') as HTMLSelectElement).value, new Date(), inp('#lfFrom').value, inp('#lfTo').value),
 });
 /** Imported QSOs (from ADIF files), by id. */
@@ -2384,7 +2386,11 @@ function logCell(col: string, q: Qso): string {
     case 'country': return `<td class="ell">${esc(q.country ?? '')}</td>`;
     case 'name': return `<td class="ell">${esc(q.name ?? '')}</td>`;
     case 'dist': { const mi = qsoMiles(q, settings.myGrid); return `<td class="mono dim num">${mi === null ? '' : Math.round(toUnit(mi, settings.units)).toLocaleString()}</td>`; }
-    case 'ref': return `<td class="ell">${q.theirRef && q.myActs?.length ? '<b class="p2p">P2P</b> ' : ''}${q.theirRef ? sigBadge(q.theirSig ?? '', q.theirRef) : ''}</td>`;
+    case 'ref': {
+      // Theirs (you hunted), and where you were (you activated) so a program filter's matches are visible.
+      const t = theirActsOf(q), m = myActsOf(q);
+      return `<td class="ell">${t.length && m.length ? '<b class="p2p">P2P</b> ' : ''}${t.length ? sigBadge(q.theirSig!, t.map((a) => a.ref).join(',')) : ''}${m.length ? ` <span class="myat" title="You were activating">you @ ${m.map((a) => `${esc(a.sig)} ${esc(a.ref)}`).join(', ')}</span>` : ''}</td>`;
+    }
     case 'myref': return `<td class="ell">${(q.myActs ?? []).map((a) => sigBadge(a.sig, a.ref)).join(' ') || (q.myRef ? sigBadge(q.mySig ?? '', q.myRef) : '')}</td>`;
     case 'status': return `<td class="nowrap">${uploadBadges(q)}</td>`;
     case 'notes': return `<td class="ell dim">${esc(q.comment ?? '')}</td>`;
@@ -2401,6 +2407,7 @@ function renderLogFilters() {
   if (ms.dataset.h !== mhtml) { ms.innerHTML = mhtml; ms.dataset.h = mhtml; ms.value = modes.includes(mcur) ? mcur : ''; }
   const html = '<option value="">All programs</option>' + progs.map((x) => `<option>${esc(x)}</option>`).join('');
   if (sel.dataset.h !== html) { sel.innerHTML = html; sel.dataset.h = html; sel.value = progs.includes(cur) ? cur : ''; }
+  ($('#lfRole') as HTMLElement).hidden = !sel.value && !inp('#lfRef').value.trim();
 }
 function renderLog() {
   $('#logCount').textContent = String(qsos.length);
@@ -2524,7 +2531,7 @@ async function saveAdif(list: Qso[], name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 const selectedQsos = () => allQsos().filter((q) => logSel.has(q.id));
-['#lfSig', '#lfSrc', '#lfBand', '#lfMode', '#lfFrom', '#lfTo'].forEach((id) => $(id).addEventListener('change', () => { logLimit = 400; renderLog(); }));
+['#lfSig', '#lfRole', '#lfSrc', '#lfBand', '#lfMode', '#lfFrom', '#lfTo'].forEach((id) => $(id).addEventListener('change', () => { logLimit = 400; renderLog(); }));
 ['#lfRef', '#lfText'].forEach((id) => $(id).addEventListener('input', () => { logLimit = 400; renderLog(); }));
 $('#lfWhen').addEventListener('change', () => {
   const custom = ($('#lfWhen') as HTMLSelectElement).value === 'custom';
@@ -2532,7 +2539,7 @@ $('#lfWhen').addEventListener('change', () => {
   logLimit = 400; renderLog();
 });
 $('#lfClear').addEventListener('click', () => {
-  ['#lfSig', '#lfSrc', '#lfBand', '#lfMode', '#lfWhen'].forEach((id) => { ($(id) as HTMLSelectElement).value = ''; });
+  ['#lfSig', '#lfRole', '#lfSrc', '#lfBand', '#lfMode', '#lfWhen'].forEach((id) => { ($(id) as HTMLSelectElement).value = ''; });
   inp('#lfRef').value = ''; inp('#lfText').value = ''; inp('#lfFrom').value = ''; inp('#lfTo').value = '';
   ($('#lfFrom') as HTMLElement).hidden = true; ($('#lfTo') as HTMLElement).hidden = true;
   renderLog();
