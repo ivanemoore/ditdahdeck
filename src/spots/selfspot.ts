@@ -2,10 +2,13 @@
 // which needs an API key from the spothole.app owner (its public form uses a CAPTCHA).
 import { clusterTelnet } from '../platform';
 import { httpPostJson } from '../platform';
+import { spotOnSpottedHam } from './spottedham';
 
 export interface Activation { sig: string; ref: string }
 export interface SelfSpot { myCall: string; freqHz: number; mode: string; comment: string; activations: Activation[] }
-export interface SpotKeys { hotaKey: string; spotholeKey: string; gmaPassword: string; tilesPin: string; clusterOn?: boolean; clusterHost?: string; clusterPort?: number }
+export interface SpotKeys { hotaKey: string; spotholeKey: string; gmaPassword: string; tilesPin: string; clusterOn?: boolean; clusterHost?: string; clusterPort?: number;
+  /** Also spot on Spotted Ham (spottedham.com) with this "sh_" API key. */
+  spottedHamKey?: string; spottedHamOn?: boolean }
 export interface SpotResult { target: string; ok: boolean; message: string; network?: boolean; acts?: Activation[] }
 
 /** Where each program's spot is sent, and what it needs. */
@@ -104,6 +107,8 @@ export async function sendSelfSpots(sp: SelfSpot, k: SpotKeys): Promise<SpotResu
       } catch (e) { results.push({ target: label, ok: false, message: (e as Error).message, network: true, acts: rest }); }
     }
   }
+  // Spotted Ham: one more board, on top of the program's own spot (not when re-sending queued spots: acts empty).
+  if (k.spottedHamOn && k.spottedHamKey) results.push(await spotOnSpottedHam(sp, k.spottedHamKey));
   return results;
 }
 

@@ -79,6 +79,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <select id="fAge" class="sm" aria-label="Max age">${[10, 20, 30, 60].map((m) => `<option value="${m}">≤ ${m} min</option>`).join('')}</select>
     <input id="fCall" class="sm" placeholder="Find call / ref" autocapitalize="characters" />
     <span class="hint" id="spStatus"></span>
+    <a class="hint spcredit" id="spCredit" href="https://www.spottedham.com/" target="_blank" rel="noopener" hidden title="Some spots come from SpottedHam.com">+ Spotted Ham</a>
     <button id="btnSpRefresh" class="sm" title="Refresh spots">⟳</button>
     <div class="tools">
       <button id="btnMap" class="sm ${pane() === 'map' ? 'on' : ''}" title="Show the map on the right (click again to hide)">Map</button>
@@ -421,7 +422,12 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow">Cluster <input id="sClusterHost" placeholder="ve7cc.net" autocomplete="off" /></label>
       <label style="width:90px">Port <input id="sClusterPort" type="number" min="1" max="65535" /></label>
     </div>
-    <p class="hint">POTA spots need no key. HOTA uses your cqhota.app integration key. For SOTA, WWFF, WWBOTA, GMA and the rest, the easy option is a DX cluster: no key, it logs in with just your callsign and posts e.g. "DX 14062.0 K7STY SOTA W7A/AW-001 CW". Cluster spots show on Spothole, HamAlert, cluster apps and spot maps, but SOTAwatch and the WWFF Spotline only take spots posted to them directly (SOTAwatch needs a SOTA account login; WWFF gives API keys on request). A Spothole key can forward to SOTA, WWFF, WWBOTA and GMA; ask Spothole's owner (M0TRT) for one. Keys are stored only on this device.</p>
+    <div class="row">
+      <label><span><input type="checkbox" id="sShOn" /> Also spot me on <a href="https://www.spottedham.com/" target="_blank" rel="noopener">Spotted Ham</a></span></label>
+      <label class="grow">Spotted Ham API key <input id="sShKey" type="password" placeholder="sh_… (spottedham.com → API Keys)" autocomplete="off" /></label>
+      <label><span><input type="checkbox" id="sShFeed" /> Show Spotted Ham spots</span></label>
+    </div>
+    <p class="hint">POTA spots need no key. HOTA uses your cqhota.app integration key. For SOTA, WWFF, WWBOTA, GMA and the rest, the easy option is a DX cluster: no key, it logs in with just your callsign and posts e.g. "DX 14062.0 K7STY SOTA W7A/AW-001 CW". Cluster spots show on Spothole, HamAlert, cluster apps and spot maps, but SOTAwatch and the WWFF Spotline only take spots posted to them directly (SOTAwatch needs a SOTA account login; WWFF gives API keys on request). A Spothole key can forward to SOTA, WWFF, WWBOTA and GMA; ask Spothole's owner (M0TRT) for one. Spotted Ham is a general spotting board: with its key (sign in at spottedham.com, then API Keys in the callsign menu) every Spot me also goes there, with your first reference and the others in the comment. Its members' spots appear in the spot list when "Show Spotted Ham spots" is on. Keys are stored only on this device.</p>
     <h3>Callsign lookup</h3>
     <div class="row">
       <label class="grow">Look up with <select id="lkPrimary">${PROVIDERS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}</select></label>

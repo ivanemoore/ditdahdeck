@@ -22,7 +22,7 @@ export interface Settings {
   myGrid: string;
   mySig: string;          // legacy (pre-0.4); migrated into activations
   activations: { sig: string; ref: string }[];
-  spotting: { hotaKey: string; spotholeKey: string; gmaPassword: string; tilesPin: string; comment: string; clusterOn: boolean; clusterHost: string; clusterPort: number };
+  spotting: { hotaKey: string; spotholeKey: string; gmaPassword: string; tilesPin: string; comment: string; clusterOn: boolean; clusterHost: string; clusterPort: number; spottedHamKey?: string; spottedHamOn?: boolean; spottedHamFeed?: boolean };
   display: { base: number; log: number; table: number; freq: number; font: 'system' | 'rounded' | 'mono'; poUnit: 'pct' | 'w'; poFullW: number };
   filtersCollapsed: boolean;
   lookup: { primary: string; fallback: string; qrzUser: string; qrzPass: string; hamqthUser: string; hamqthPass: string; hamqthKey: string };
@@ -172,7 +172,7 @@ export const defaults = (): Settings => ({
   myGrid: '',
   mySig: 'POTA',
   activations: [],
-  spotting: { hotaKey: '', spotholeKey: '', gmaPassword: '', tilesPin: '', comment: '', clusterOn: false, clusterHost: 've7cc.net', clusterPort: 23 },
+  spotting: { hotaKey: '', spotholeKey: '', gmaPassword: '', tilesPin: '', comment: '', clusterOn: false, clusterHost: 've7cc.net', clusterPort: 23, spottedHamKey: '', spottedHamOn: false, spottedHamFeed: true },
   display: { base: 14, log: 14, table: 14, freq: 34, font: 'system', poUnit: 'w', poFullW: 0 },
   filtersCollapsed: false,
   lookup: { primary: 'spothole', fallback: 'hamdb', qrzUser: '', qrzPass: '', hamqthUser: '', hamqthPass: '', hamqthKey: '' },

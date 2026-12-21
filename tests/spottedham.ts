@@ -1,0 +1,17 @@
+import { normalizeSpottedHam, programOfRef, spottedHamBody } from '../src/spots/spottedham';
+let fail = 0;
+const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail++; };
+ok(programOfRef('US-1234') === 'POTA' && programOfRef('K-0001') === 'POTA' && programOfRef('W6/CT-001') === 'SOTA' && programOfRef('CM97') === '', 'ref → program');
+const b = spottedHamBody({ myCall: 'K7STY', freqHz: 14_244_000, mode: 'SSB', comment: 'QRP 5w', activations: [{ sig: 'POTA', ref: 'US-1234' }, { sig: 'POTA', ref: 'US-5678' }] });
+ok(b.ref === 'US-1234' && b.frequency === 14244 && b.mode === 'SSB' && b.callsign === 'K7STY', 'self-spot fields');
+ok(b.comment === 'Also US-5678. QRP 5w' && b.client === 'DitDahDeck', `n-fer refs in comment: ${b.comment}`);
+const nb = spottedHamBody({ myCall: 'K7STY', freqHz: 7_030_000, mode: 'CW', comment: 'QRV', activations: [] });
+ok(!('ref' in nb) && nb.comment === 'QRV', 'no activation: no ref');
+ok((spottedHamBody({ myCall: 'K7STY', freqHz: 1, mode: 'CW', comment: 'x'.repeat(300), activations: [] }).comment as string).length === 120, 'comment limited to 120');
+const s = normalizeSpottedHam({ id: 42, callsign: 'n0call', frequency_mhz: 14.0745, band: '20m', mode: 'ssb', ref: 'US-0001', comment: 'cq pota', qth: 'Ohio', net_name: null, spotter: 'N0CALL', source: 'member', spotted_utc: '2026-12-20T18:00:00Z' })!;
+ok(s.call === 'N0CALL' && s.freqHz === 14_074_500 && s.sig === 'POTA' && s.refs[0].id === 'US-0001' && s.source === 'Spotted Ham' && s.location === 'Ohio', 'feed spot');
+ok(normalizeSpottedHam({ id: 1, callsign: 'W1AW', frequency_mhz: 0, mode: 'ECHOLINK' }) === null, 'VoIP spots skipped');
+const n = normalizeSpottedHam({ id: 2, callsign: 'W1AW', frequency_mhz: 3.9, mode: 'SSB', ref: 'FN31', net_name: 'Evening Net', comment: 'check-ins' })!;
+ok(n.sig === 'DX' && n.comment === 'NET Evening Net check-ins FN31', `net spot: ${n.comment}`);
+console.log(fail ? `${fail} FAILED` : 'All Spotted Ham tests passed');
+process.exit(fail ? 1 : 0);

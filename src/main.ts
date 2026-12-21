@@ -63,6 +63,7 @@ import { bearing, distanceMiles, greatCircle, gridToLatLon, latLonToGrid, sameGr
 import { fmtDist, toUnit, unitMetres } from './units';
 import { addSplitter, clamp } from './ui/splitter';
 import { initBackup } from './ui/backup';
+import { spottedHamSource } from './spots/spottedham';
 import { initDigiStrip, radioAudioDevice } from './ui/digistrip';
 import { hubState, useRadioAudio, type AudioUse } from './audiohub';
 import { appHtml, DEFAULT_TILES, RIG_MODES, type Pane } from './ui/markup';
@@ -1148,7 +1149,8 @@ const spotDist = (sp: Spot) => {
 async function refreshSpots() {
   lastSpotFetch = Date.now();
   $('#spStatus').textContent = 'Loading…';
-  const [main, hota] = await Promise.allSettled([feed.poll(settings.spots.includeDx), hotaSource.fetch()]);
+  const shOn = settings.spotting.spottedHamFeed !== false;
+  const [main, hota, sham] = await Promise.allSettled([feed.poll(settings.spots.includeDx), hotaSource.fetch(), shOn ? spottedHamSource.fetch() : Promise.resolve([] as Spot[])]);
   const notes: string[] = [];
   let merged: Spot[] = [];
   if (main.status === 'fulfilled') merged = main.value;
@@ -1160,6 +1162,9 @@ async function refreshSpots() {
     const seen = new Set(merged.filter((x) => x.sigs.includes('HOTA')).map((x) => x.call));
     merged = merged.concat(hota.value.filter((x) => !seen.has(x.call)));
   } else notes.push('HOTA unavailable');
+  if (sham.status === 'fulfilled') merged = merged.concat(sham.value);
+  else if (shOn) notes.push('Spotted Ham unavailable');
+  ($('#spCredit') as HTMLElement).hidden = !(sham.status === 'fulfilled' && sham.value.length);
   spots = merged;
   $('#spStatus').dataset.base = notes.join(' · ');
   checkAlerts();
@@ -2520,6 +2525,7 @@ $('#btnSettings').addEventListener('click', () => {
   renderActRows(settings.activations);
   inp('#sHotaKey').value = settings.spotting.hotaKey; inp('#sSpotholeKey').value = settings.spotting.spotholeKey;
   inp('#sClusterOn').checked = settings.spotting.clusterOn; inp('#sClusterHost').value = settings.spotting.clusterHost; inp('#sClusterPort').value = String(settings.spotting.clusterPort);
+  inp('#sShOn').checked = !!settings.spotting.spottedHamOn; inp('#sShKey').value = settings.spotting.spottedHamKey ?? ''; inp('#sShFeed').checked = settings.spotting.spottedHamFeed !== false;
   inp('#sGmaPw').value = settings.spotting.gmaPassword; inp('#sTilesPin').value = settings.spotting.tilesPin;
   inp('#sSpotComment').value = settings.spotting.comment;
   inp('#sTiles').value = (settings as Settings & { tileUrl?: string }).tileUrl ?? '';
@@ -2635,6 +2641,7 @@ dlg.addEventListener('close', () => {
   settings.spotting = {
     hotaKey: inp('#sHotaKey').value.trim(), spotholeKey: inp('#sSpotholeKey').value.trim(),
     gmaPassword: inp('#sGmaPw').value, tilesPin: inp('#sTilesPin').value.trim(), comment: inp('#sSpotComment').value.trim(),
+    spottedHamOn: inp('#sShOn').checked && !!inp('#sShKey').value.trim(), spottedHamKey: inp('#sShKey').value.trim(), spottedHamFeed: inp('#sShFeed').checked,
     clusterOn: inp('#sClusterOn').checked, clusterHost: inp('#sClusterHost').value.trim() || 've7cc.net', clusterPort: Number(inp('#sClusterPort').value) || 23,
   };
   const tiles = inp('#sTiles').value.trim();
@@ -3233,7 +3240,7 @@ $('#btnSpotMe').addEventListener('click', () => {
         <span class="sb" style="--c:${SIG_COLORS[a.sig] ?? '#8b9bab'}">${esc(a.sig)}</span> <b class="mono">${esc(a.ref)}</b>
         <span class="hint">${esc(cachedRef(a.sig, a.ref)?.name ?? '')}</span></span>
         <span class="hint">${r.ready ? `→ ${esc(r.via)}` : `needs ${esc(r.need ?? '')}`}</span></label>`;
-    }).join('')
+    }).join('') + (settings.spotting.spottedHamOn && settings.spotting.spottedHamKey ? '<p class="hint">Also → Spotted Ham (spottedham.com)</p>' : '')
     : '<p class="hint">Add what you are activating in ⚙︎ Settings first.</p>';
   ($('#btnSendSpot') as HTMLButtonElement).disabled = !acts.length;
   dlgSpot.showModal();
