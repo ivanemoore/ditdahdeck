@@ -2,7 +2,7 @@
 import './styles.css';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
-import { BANDS, bandOf, CW_SEGMENTS, FT4_FREQS, FT8_FREQS, inPhoneSegment } from './bands';
+import { BANDS, bandOf, CW_SEGMENTS, FT4_FREQS, FT8_FREQS, inPhoneSegment, otherFreqs } from './bands';
 import { cwDurationMs, Ft710 } from './radio/ft710';
 import { G90 } from './radio/g90';
 import { SimG90Transport } from './transport/sim-g90';
@@ -259,6 +259,15 @@ $('#rigBand').addEventListener('change', async (e) => {
     return;
   }
   const cur = bandOf(st.freqHz);
+  // With the CW panel open, a band change stays in CW: where CW was last used on that band, or its usual CW spot.
+  if (isCwStripShown() && !settings.ft8Mode) {
+    if (cur && st.mode.startsWith('CW')) settings.cwFreqs = { ...settings.cwFreqs, [cur.name]: st.freqHz };
+    freqBeforeCw = 0;
+    const hz = settings.cwFreqs?.[band.name] ?? CW_SEGMENTS[band.name]?.start ?? band.start;
+    try { await radio.setFrequency(hz); await radio.setMode(cwFor(hz, radio)); } catch (err) { log('err', (err as Error).message); }
+    save(settings);
+    return;
+  }
   if (cur && !settings.ft8Mode && !isData(st.mode)) { settings.bandMemory[cur.name] = { hz: st.freqHz, mode: st.mode }; save(settings); }
   try {
     await radio.setFrequency(mem?.hz ?? band.start);
@@ -1657,6 +1666,70 @@ $('.spots-pane').addEventListener('click', (e) => {
   if (row) { const sp = spotById(row.dataset.spot); if (sp) void tuneToSpot(sp); }
 });
 
+/** The Digital screen's mode for a spot, if DitDahDeck runs that mode ('' = not one of ours). */
+function digiModeForSpot(sp: Spot): string {
+  const u = sp.mode.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (u === 'FT8' || u === 'FT4' || u === 'RTTY' || u === 'WSPR') return u;
+  if (u.startsWith('RTTY')) return 'RTTY';
+  const psk = u.match(/^B?PSK(31|63|125)/);
+  if (psk) return `PSK${psk[1]}`;
+  if (u.startsWith('OLIVIA')) return 'OLIVIA';
+  if (u.includes('HELL')) return 'HELL';
+  return '';
+}
+/**
+ * Go where a clicked spot is, on the right screen: a digital spot in a mode DitDahDeck runs opens the Digital
+ * screen in that mode (FT8/FT4: the band's dial frequency, and call the station when it's heard; keyboard modes:
+ * the signal on the waterfall); a CW spot opens the CW panel in CW / CW-R; a phone spot closes both and sets
+ * USB/LSB/AM/FM.
+ */
+async function goToSpot(sp: Spot, r: Radio, m: ReturnType<typeof rigModeForSpot>) {
+  const dm = digiModeForSpot(sp);
+  const closeCw = () => { if (isCwStripShown()) { cwManual = false; modeBeforeCw = null; freqBeforeCw = 0; updateCwStrip(); void updateCwRx(false); } };
+  if (dm) {
+    closeCw();
+    const sel = $('#f8Mode') as HTMLSelectElement;
+    if (digiMode() !== dm) { sel.value = dm; sel.dispatchEvent(new Event('change')); await new Promise((res) => setTimeout(res, 50)); }
+    if (!settings.ft8Mode) setFt8Mode(true, false);
+    const band = bandOf(sp.freqHz)?.name;
+    const want = rigInfo(settings.rig).dataMode;
+    const dataMode: Mode = r.caps.modes.includes(want) ? want : 'USB';
+    digiRestoringUntil = Date.now() + 2000;
+    if (dm === 'FT8' || dm === 'FT4') {
+      const dials = dm === 'FT4' ? FT4_FREQS : FT8_FREQS;
+      await r.setFrequency(band && dials[band] ? dials[band] : sp.freqHz);
+      await r.setMode(dataMode);
+      void ft8.huntCall(sp.call);
+    } else {
+      // Keyboard modes: the dial below the signal, so it sits at the mode's usual audio frequency on the waterfall.
+      const audio = otherFreqs(dm)?.audioHz ?? 1500;
+      await r.setFrequency(Math.round(sp.freqHz - audio));
+      await r.setMode(dataMode);
+      if (strip.KBD_MODES.includes(dm as typeof strip.wfMode)) strip.startKbdDecoder(audio);
+    }
+    return;
+  }
+  if (m === 'CW') {
+    if (settings.ft8Mode) setFt8Mode(false, false);
+    if (!isCwStripShown()) {
+      cwManual = true;
+      // Closing the panel puts back what the radio had before (on the same band).
+      if (!st.mode.startsWith('CW')) modeBeforeCw = st.mode === 'DATA-U' || st.mode === 'DATA-L' ? ssbFor(st.freqHz) : st.mode;
+      freqBeforeCw = 0;
+      updateCwStrip();
+      void updateCwRx(true);
+    }
+    await r.setFrequency(sp.freqHz);
+    await r.setMode(cwFor(sp.freqHz, r));
+    return;
+  }
+  // Phone (and digital modes DitDahDeck doesn't run): off the CW panel and the Digital screen.
+  closeCw();
+  if (settings.ft8Mode) setFt8Mode(false, false);
+  const mm = (m && !r.caps.modes.includes(m as Mode) && m.startsWith('DATA') ? 'USB' : m) as Mode;
+  await r.setFrequency(sp.freqHz);
+  if (mm && r.caps.modes.includes(mm)) await r.setMode(mm);
+}
 async function tuneToSpot(sp: Spot) {
   selectedSpot = sp;
   qCall.value = sp.call;
@@ -1666,12 +1739,8 @@ async function tuneToSpot(sp: Spot) {
   qMode.value = m === 'CW' ? 'CW' : m === 'DATA-U' ? (sp.mode === 'FT4' ? 'FT4' : 'FT8') : m === 'AM' ? 'AM' : m === 'FM' ? 'FM' : 'SSB';
   qFreqTouched = false;
   qFreq.value = (sp.freqHz / 1000).toFixed(1);
-  if (radio && st.connected) {
-    try {
-      const mm = (m && !radio.caps.modes.includes(m as Mode) && m.startsWith("DATA") ? "USB" : m) as Mode;
-      if (mm && radio.caps.modes.includes(mm) && mm !== st.mode) await radio.setMode(mm);
-      await radio.setFrequency(sp.freqHz);
-    } catch (e) { log('err', (e as Error).message); }
+  if (radio && st.connected && !st.tx) {
+    try { await goToSpot(sp, radio, m); } catch (e) { log('err', (e as Error).message); }
   }
   updateQInfo();
   scheduleLookup();
