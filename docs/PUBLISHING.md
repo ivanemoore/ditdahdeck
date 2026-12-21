@@ -9,8 +9,11 @@ Step by step: the GitHub repository, releases with the Mac and Android apps, and
 The project lives at **github.com/ivanemoore/ditdahdeck** (private for now). The working copy on the Mac is
 `~/ditdahdeck`; bring it up to date with `git pull`.
 
-- Every push to `main` builds the apps (Actions → **Build DitDahDeck**, about 15 minutes). The run's
-  **Artifacts** hold the Android APK/AAB and the Mac DMGs.
+- Every push to `main` runs the tests and builds the web version only. To build the apps, go to Actions →
+  **Build DitDahDeck** → **Run workflow**, tick Android and/or Mac (about 15 minutes); the run's **Artifacts** hold
+  the Android APK/AAB and the Mac DMGs. Releases ("Make a draft release") always build both. This keeps the
+  private repository inside GitHub Free's monthly Actions minutes, since Mac builds count 10× (once the repository is
+  public, Actions minutes are free).
 - When you're ready to make it public: **Settings → General → Danger Zone → Change visibility → Public**.
 - Optional: **Settings → Pages → Source: GitHub Actions** publishes the web version.
 

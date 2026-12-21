@@ -108,8 +108,8 @@ npm run app      # build and run the Mac app straight away
 npm run mac      # or build the DMG in release/
 ```
 **Android:** install Android Studio, then `npm run android:sync` and `npm run android:open`, and press Run. Or let
-GitHub build it: every push runs `.github/workflows/build.yml`, which builds the APK, the Mac DMGs and the web
-version. [docs/PUBLISHING.md](docs/PUBLISHING.md) covers releases and signing.
+GitHub build it: Actions → Build DitDahDeck → Run workflow builds the APK and the Mac DMGs (every push only runs the
+tests and the web build). [docs/PUBLISHING.md](docs/PUBLISHING.md) covers releases and signing.
 
 ## Project layout
 ```

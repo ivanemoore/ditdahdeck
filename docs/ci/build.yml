@@ -1,6 +1,8 @@
 # DitDahDeck CI
-# - Every push and pull request: tests + web build, a debug Android APK and an unsigned Mac DMG (download from the
-#   run's "Artifacts").
+# - Every push and pull request: the tests and the web build only (Linux, cheap on Actions minutes).
+# - The Android and Mac apps are built only when asked: Actions → Build DitDahDeck → Run workflow (tick which apps;
+#   download them from the run's "Artifacts"), or for a release. Mac builds use Actions minutes 10× faster than
+#   Linux ones while the repository is private, so they don't run on every push.
 # - Actions → Build DitDahDeck → Run workflow → tick "Make a draft release": Android APK + AAB (for Google Play)
 #   and the Mac DMGs, attached to a draft GitHub Release tagged v<version in package.json>. Publishing the draft
 #   creates the tag. Signing needs the repository secrets listed in docs/PUBLISHING.md; without them
@@ -12,8 +14,16 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      android:
+        description: 'Build the Android app'
+        type: boolean
+        default: true
+      mac:
+        description: 'Build the Mac app'
+        type: boolean
+        default: true
       release:
-        description: 'Make a draft release (tag v<version from package.json>)'
+        description: 'Make a draft release (tag v<version from package.json>; builds both apps)'
         type: boolean
         default: false
 
@@ -44,6 +54,8 @@ jobs:
         with: { path: dist }
 
   android:
+    # Only when asked for (Run workflow) or for a release; not on every push.
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && (inputs.android || inputs.release))
     needs: test
     runs-on: ubuntu-latest
     env:
@@ -89,6 +101,8 @@ jobs:
         with: { name: DitDahDeck-android, path: out/* }
 
   mac:
+    # Only when asked for (Run workflow) or for a release: macOS minutes count 10× on a private repository.
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && (inputs.mac || inputs.release))
     needs: test
     runs-on: macos-latest
     env:
