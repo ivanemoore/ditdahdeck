@@ -30,6 +30,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     </div>
     <div class="freqwrap">
       <span class="vfo-tag" id="vfoTag">A</span>
+      <span class="splitbadge" id="splitBadge" hidden title="The radio is in split: it transmits on the other VFO">SPLIT</span>
       <div class="freq" id="freq" title="Scroll, drag, or tap a digit. ↑/↓ tune, ←/→ change step"></div>
       <div class="stepbtns">
         <button class="sm" data-tune="1" aria-label="Up">▲</button>
@@ -208,7 +209,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
         <label class="hint inl" title="Swap mark and space (for signals sent upside down)"><input type="checkbox" id="rtRev" /> Rev</label>
       </span>
       <span class="wfctl" data-wfm="olivia"><select id="olMode" class="sm" aria-label="Olivia tones/bandwidth" title="Tones / bandwidth (8/250 is the most common on HF)"></select></span>
-      <span class="wfctl" data-wfm="psk rtty olivia hell"><label class="hint inl" data-wfm="psk rtty"><input type="checkbox" id="pskAfc" checked /> AFC</label><span class="pill mono" id="pskHz">—</span><span class="qbar" title="Signal quality"><i id="pskQ"></i></span><button class="sm" id="pskClear">Clear</button></span>
+      <span class="wfctl" data-wfm="psk rtty olivia hell"><label class="hint inl" data-wfm="psk rtty"><input type="checkbox" id="pskAfc" checked /> AFC</label><span class="pill mono" id="pskHz">—</span><span class="qbar" title="Signal quality"><i id="pskQ"></i></span><button class="sm" id="kbdLane" title="Move to the clearest spot on the waterfall (no signals there for the last half minute) to call CQ">Clear spot</button><button class="sm" id="pskClear">Clear</button></span>
       <span class="wfctl" data-wfm="wspr">
         <select id="wsprPwr" class="sm" aria-label="Reported power"></select>
         <label class="hint inl">TX <select id="wsprEvery" class="sm"><option value="1">every cycle</option><option value="3">1 in 3</option><option value="5" selected>1 in 5</option><option value="10">1 in 10</option></select></label>

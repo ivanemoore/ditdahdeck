@@ -70,6 +70,8 @@ export interface Settings {
   backup: BackupSettings;
   /** First-run setup finished or skipped. */
   setupDone?: boolean;
+  /** Auto-tune on band change and power per mode (rigauto.ts). */
+  rigAuto?: import('./rigauto').RigAutoSettings;
 }
 
 export const LOG_COLUMNS: { id: string; label: string }[] = [
@@ -145,6 +147,9 @@ export interface Ft8Settings {
   wfContrast: number;   // dB range from dark to bright
   skipMin: number;      // how long a skipped / given-up station is left alone when hunting
   bandShow?: 'all' | 'cq' | 'cq73'; // Band activity filter
+  roster?: boolean;       // Band activity as a call roster (one line per station)
+  rosterExpMin?: number;  // roster: drop stations not heard for this long
+  rosterSort?: string; rosterDir?: 1 | -1;
   queueCallers?: boolean; // work stations that call while busy, in turn (default on)
   followBand?: boolean;   // keep Band activity scrolled to the newest decodes
   followMine?: boolean;   // keep My activity scrolled to the newest line

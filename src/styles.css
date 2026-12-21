@@ -959,3 +959,27 @@ button.on .pill { background: #111; color: var(--accent); }
 .batt.low { background: var(--tint-bad); color: var(--bad-text); border-color: var(--bad); font-weight: 700; }
 /* Battery voltage and the field-mode button follow the clock. */
 .fieldbtn { font-size: 16px; }
+
+/* Split indicator next to the VFO letter. */
+.splitbadge { align-self: center; padding: 1px 6px; border-radius: 5px; font: 700 11px var(--mono); letter-spacing: .05em;
+  background: var(--tint-accent); color: var(--accent-text); border: 1px solid var(--accent); }
+.wraprow { flex-wrap: wrap; }
+/* Keyboard modes on the Digital screen are logged by hand: keep the log bar there. */
+.ft8mode.kbdlog .logbar { display: flex !important; }
+/* Call roster (Digital screen → Band activity → Roster) */
+.f8roster .rhdr, .f8roster .rrow { display: grid; grid-template-columns: 10ch 5ch 14ch 5ch 4ch 6ch 6ch minmax(0, 1fr); gap: 8px; padding: 2px 10px; align-items: baseline; white-space: nowrap; }
+.f8roster .rhdr { position: sticky; top: 0; z-index: 1; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 11px; color: var(--dim); }
+.f8roster .rhdr .mini { padding: 0; min-height: 0; text-align: left; font-size: 11px; }
+.f8roster .rhdr .mini.on { background: none; color: var(--accent); }
+.f8roster .rrow { cursor: pointer; }
+.f8roster .rrow .rc { font-weight: 700; }
+.f8roster .rrow > span:nth-child(5), .f8roster .rrow > span:nth-child(6) { text-align: right; color: var(--dim); }
+.f8roster .rrow .meta .cty { display: none; }
+.f8roster .hrd { color: var(--good); }
+.f8roster .ell { overflow: hidden; text-overflow: ellipsis; }
+.f8roster .rrow > span { text-align: left; color: inherit; overflow: hidden; text-overflow: ellipsis; }
+.f8roster .rrow > span:nth-child(5), .f8roster .rrow > span:nth-child(6) { text-align: right; color: var(--dim); }
+.f8roster .rrow .meta { justify-content: flex-start; }
+.f8roster .rhdr > *:nth-child(5), .f8roster .rhdr > *:nth-child(6) { text-align: right; }
+.f8roster .rhdr > * { white-space: nowrap; }
+.f8roster .rrow > span:nth-child(7) { text-align: center; }

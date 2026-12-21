@@ -3,6 +3,7 @@
 // main.ts creates it once with initDigiStrip() and talks to it through the object that returns.
 import { bandOf } from '../bands';
 import { reopen as reopenAudio } from '../audiohub';
+import { bestSpot, freeLanes, occupancy } from '../digi/lanes';
 import type { Radio, RadioState } from '../radio/types';
 import { save as saveSettings, type Settings } from '../settings';
 import { platform } from '../platform';
@@ -244,6 +245,35 @@ const rttyOpts = () => ({ shift: Number(($('#rtShift') as HTMLSelectElement).val
 const kbdLogMode = () => (wfMode === 'psk' ? ($('#pskBaud') as HTMLSelectElement).value : wfMode === 'rtty' ? 'RTTY' : wfMode === 'olivia' ? 'OLIVIA' : 'HELL');
 
 // ---- Keyboard modes: receive ----
+// ---- Clear spot for the keyboard modes: the quietest stretch of the waterfall wide enough for the signal ----
+let kbdEnergy: Float32Array | null = null;
+let kbdBin = 0;
+setInterval(() => {
+  const a = wf.analyser, ctx = wf.ctx;
+  if (!a || !ctx || !KBD_MODES.includes(wfMode)) return;
+  const spec = new Float32Array(a.frequencyBinCount);
+  a.getFloatFrequencyData(spec);
+  if (!kbdEnergy || kbdEnergy.length !== spec.length) kbdEnergy = new Float32Array(spec.length);
+  kbdBin = ctx.sampleRate / a.fftSize;
+  for (let k = 0; k < spec.length; k++) { const p = Number.isFinite(spec[k]) ? 10 ** (spec[k] / 10) : 0; kbdEnergy[k] = kbdEnergy[k] * 0.97 + p * 0.03; }
+}, 250);
+/** How wide this mode's signal is (Hz). */
+function kbdWidth(): number {
+  if (wfMode === 'rtty') return rttyOpts().shift + 2 * rttyOpts().baud + 40;
+  if (wfMode === 'olivia') return oliviaMode().bw + 40;
+  if (wfMode === 'hell') return 280;
+  return Math.round((PSK_BAUDS[($('#pskBaud') as HTMLSelectElement).value] ?? 31.25) * 2 + 40);
+}
+$('#kbdLane').addEventListener('click', () => {
+  if (!kbdEnergy) { flash('Give the waterfall a few seconds first', true); return; }
+  const o = { width: kbdWidth(), guard: 20, min: 300, max: 2700 };
+  const now = (pskDec?.freq ?? 1500) - o.width / 2;
+  const spot = bestSpot(freeLanes(occupancy([], o, kbdEnergy, kbdBin), o), o, now);
+  if (!spot) { flash('No clear spot right now: the band is full', true); return; }
+  const centre = spot.hz + Math.round(o.width / 2);
+  startKbdDecoder(centre);
+  flash(`Moved to ${centre} Hz: clear from ${spot.lane.lo} to ${spot.lane.hi} Hz`);
+});
 function startKbdDecoder(hz: number) {
   const rate = wf.ctx?.sampleRate ?? 48000;
   if (wfMode === 'rtty') {

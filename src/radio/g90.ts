@@ -175,7 +175,7 @@ export class G90 implements Radio {
       case 'nb': await this.link.set(0x16, [0x22, v ? 1 : 0]); break;
       case 'comp': await this.link.set(0x16, [0x44, v ? 1 : 0]); break;
       case 'lock': await this.link.set(0x16, [0x50, v ? 1 : 0]); break;
-      case 'split': await this.link.set(0x0f, [v ? 1 : 0]); break;
+      case 'split': await this.link.set(0x0f, [v ? 1 : 0]); this.update({ split: !!v }); break;
       case 'af': await this.link.set(0x14, [0x01, ...numToBcd2(Math.round((v / 100) * 255))]); break;
       case 'att': if ((this.ctl.att ?? 0) !== (v ? 1 : 0)) await this.link.set(0x11, [0x00]); break; // 0x11 toggles
       default: throw new Error(`Unknown control ${id}`);

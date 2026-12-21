@@ -17,6 +17,8 @@ export interface RadioState {
   poMeter: number | null;     // 0..1 normalised (TX)
   poWatts?: number | null;    // measured output in watts, when the radio reports it
   supplyV?: number | null;    // supply (battery) voltage, when the radio reports it
+  /** Split (transmit on the other VFO). G90: what DitDahDeck last set, since it can't report it. */
+  split?: boolean;
   swrMeter: number | null;    // 0..1 normalised (TX)
   swrLabel: string;
   keySpeedWpm: number | null;

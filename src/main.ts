@@ -18,7 +18,7 @@ import { myActsOf, theirActsOf, backfillDistance, dateRange, dayLabel, findDupli
 import { WsjtxBroadcaster } from './net/udplog';
 import { adifToQso, parseAdif } from './log/adif';
 import { addToHistory, clearHistory, loadHistory, saveHistory, type History } from './log/history';
-import { DATA_MODES, filterSpots, hotaSource, modeClass, modeKey, NOT_A_MODE, potaSource, PROGRAMS, rigModeForSpot, SPOT_ONLY_PROGRAMS, SpotholeFeed, type Spot } from './spots/spots';
+import { COMMENT_PROGRAMS, DATA_MODES, filterSpots, hotaSource, modeClass, modeKey, NOT_A_MODE, potaSource, PROGRAMS, rigModeForSpot, SPOT_ONLY_PROGRAMS, SpotholeFeed, type Spot } from './spots/spots';
 import { flushQueue, queuedSpots, queueFailed, routeFor, sendSelfSpots, type SelfSpot, type SpotResult } from './spots/selfspot';
 import { isRecording, loadClip, playClip, saveClip, startRecording, stopClip, stopRecording } from './voice';
 import { cachedRef, lookupRef, nearbyRefs, normGrid, offlineRefSets, saveRefsForOffline, searchRefs, type NearbyRef, type RefInfo } from './spots/refs';
@@ -63,6 +63,7 @@ import { bearing, distanceMiles, greatCircle, gridToLatLon, latLonToGrid, sameGr
 import { fmtDist, toUnit, unitMetres } from './units';
 import { addSplitter, clamp } from './ui/splitter';
 import { initBackup } from './ui/backup';
+import { initRigAuto, opModeKey } from './rigauto';
 import { CachedTiles, clearTileCache, tileCacheStats } from './maptiles';
 import { spottedHamSource } from './spots/spottedham';
 import { initDigiStrip, radioAudioDevice } from './ui/digistrip';
@@ -93,6 +94,12 @@ let txTimer: ReturnType<typeof setTimeout> | null = null;
 const TX_TIMEOUT_MS = 3 * 60 * 1000;
 const SILABS = 0x10c4;
 const udp = new WsjtxBroadcaster(() => settings.udp);
+/** Auto-tune on band change, and the power for each mode on each radio (rigauto.ts). */
+const rigAuto = initRigAuto({
+  settings: () => settings, save: () => save(settings), radio: () => radio, st: () => st,
+  opMode: () => opModeKey(settings.ft8Mode, settings.ft8.other || settings.ft8.mode, st.mode),
+  flash: (m, bad) => flash(m, bad), log: (dir, t) => log(dir, t),
+});
 let qsos: Qso[] = loadLog();
 let history: History = { qsos: [], files: [] };
 if (backfillDistance(qsos, settings.myGrid)) saveLog(qsos);
@@ -119,7 +126,7 @@ const feed = new SpotholeFeed();
 const SIG_COLORS: Record<string, string> = {
   POTA: '#3ddc97', SOTA: '#f5a524', WWFF: '#4cc9f0', WWBOTA: '#b388ff', LLOTA: '#5aa9ff', HOTA: '#ff8fab',
   GMA: '#e9c46a', HEMA: '#c77dff', Tiles: '#90be6d', DX: '#8b9bab',
-  PARC: '#2ec4b6', DXpedition: '#ff595e', QRP: '#ffca3a', Satellite: '#8ac926', Contest: '#f15bb5',
+  PARC: '#2ec4b6', DTMBA: '#e76f51', JCC: '#f4a6c0', DXpedition: '#ff595e', QRP: '#ffca3a', Satellite: '#8ac926', Contest: '#f15bb5',
 };
 const myLatLon = () => gridToLatLon(settings.myGrid);
 const pane = (): Pane => {
@@ -268,7 +275,7 @@ async function setPtt(on: boolean) {
 $('#btnPtt').addEventListener('click', () => void setPtt(!st.tx));
 $('#power').addEventListener('change', (e) => radio?.setPower(Number((e.target as HTMLInputElement).value)));
 $('#power').addEventListener('input', (e) => { $('#powerVal').textContent = `${(e.target as HTMLInputElement).value} W`; });
-$('#btnTune').addEventListener('click', () => radio?.tune().catch((e) => log('err', e.message)));
+$('#btnTune').addEventListener('click', () => void rigAuto.tune());
 
 // ======================================================================
 // CW strip
@@ -1000,6 +1007,34 @@ if (upgradeEvents(settings.events)) save(settings);
 // ---- Heard me: PSK Reporter + RBN ----
 let heardLayer: L.LayerGroup | null = null;
 let heardTimer: ReturnType<typeof setInterval> | null = null;
+/** US states for the call roster, from the offline callsign database (looked up once per call). */
+const stateCache = new Map<string, string>();
+function rosterState(call: string): string | undefined {
+  const c = baseCall(call).toUpperCase();
+  if (stateCache.has(c)) return stateCache.get(c) || undefined;
+  stateCache.set(c, '');
+  void lookupOffline(c).then((r) => { if (r?.state) stateCache.set(c, r.state); }).catch(() => undefined);
+  return undefined;
+}
+/**
+ * Who has heard us lately (PSK Reporter receivers, last hour), for the roster's "Hrd me" column. Fetched at most
+ * every 5 minutes, PSK Reporter's limit (shared with the map's Heard me), while the roster is showing.
+ */
+let rosterHeardSet = new Set<string>();
+function rosterHeard(): Set<string> {
+  if (platform !== 'web' && settings.myCall && Date.now() - heardLastPsk >= 5 * 60_000) {
+    heardLastPsk = Date.now();
+    void httpRequest('GET', `https://retrieve.pskreporter.info/query?senderCallsign=${encodeURIComponent(settings.myCall)}&flowStartSeconds=-3600&rronly=1&appcontact=rigdeck`)
+      .then((r) => { if (r.status === 200) heardCache = parsePskReports(r.text); })
+      .catch(() => undefined);
+  }
+  if (heardCache !== rosterHeardFrom) {
+    rosterHeardFrom = heardCache;
+    rosterHeardSet = new Set(heardCache.filter((h) => h.source === 'PSK').flatMap((h) => [h.call.toUpperCase(), baseCall(h.call).toUpperCase()]));
+  }
+  return rosterHeardSet;
+}
+let rosterHeardFrom: HeardBy[] | null = null;
 let heardLastPsk = 0;
 let heardCache: HeardBy[] = [];
 const heardMin = () => Number(($('#heardWin') as HTMLSelectElement).value) || 15;
@@ -1088,6 +1123,14 @@ function placePane() {
 }
 $('#f8Map').addEventListener('click', () => setPane('map'));
 $('#f8Log').addEventListener('click', () => setPane('log'));
+/**
+ * The keyboard modes (PSK, RTTY, Olivia, Feld Hell) are logged by hand, so the log bar stays at the bottom of the
+ * Digital screen for them. FT8/FT4 log by themselves and WSPR makes no QSOs.
+ */
+function syncKbdLog() {
+  const o = settings.ft8.other ?? '';
+  $('#shell').classList.toggle('kbdlog', settings.ft8Mode && (o.startsWith('PSK') || o === 'RTTY' || o === 'OLIVIA' || o === 'HELL'));
+}
 function setFt8Mode(on: boolean) {
   if (on && $('#shell').classList.contains('actmode')) setActMode(false);
   settings.ft8Mode = on;
@@ -1098,10 +1141,12 @@ function setFt8Mode(on: boolean) {
   void updateCwRx(isCwStripShown());
   ($('#ft8View') as HTMLElement).hidden = !on;
   ft8.setVisible(on);
+  rigAuto.check();
+  syncKbdLog();
   if (!on) setTimeout(() => map?.invalidateSize(), 50);
   renderSpots(); // the map shows only the digital mode's spots in Digital mode
 }
-$('#f8Mode').addEventListener('change', () => setTimeout(() => renderSpots(), 0));
+$('#f8Mode').addEventListener('change', () => setTimeout(() => { renderSpots(); rigAuto.check(); }, 0));
 
 // ======================================================================
 // Spots
@@ -1116,7 +1161,7 @@ async function refreshSpots() {
   lastSpotFetch = Date.now();
   $('#spStatus').textContent = 'Loading…';
   const shOn = settings.spotting.spottedHamFeed !== false;
-  const [main, hota, sham] = await Promise.allSettled([feed.poll(settings.spots.includeDx), hotaSource.fetch(), shOn ? spottedHamSource.fetch() : Promise.resolve([] as Spot[])]);
+  const [main, hota, sham] = await Promise.allSettled([feed.poll(settings.spots.includeDx || settings.spots.sigs.some((x) => COMMENT_PROGRAMS.includes(x))), hotaSource.fetch(), shOn ? spottedHamSource.fetch() : Promise.resolve([] as Spot[])]);
   const notes: string[] = [];
   let merged: Spot[] = [];
   if (main.status === 'fulfilled') merged = main.value;
@@ -1270,10 +1315,11 @@ function renderFilters() {
   const sigs = [...new Set([...SIGS, ...present])];
   const sel = new Set(settings.spots.sigs);
   const label = sel.size === 0 ? 'All' : sel.size <= 2 ? [...sel].join(', ') : `${sel.size} selected`;
-  $('#btnProgToggle').innerHTML = `Programs: <b>${esc(label)}</b> ▾`;
+  $('#btnProgToggle').innerHTML = `Programs: <b>${esc(label)}${settings.spots.includeDx ? ' + DX' : ''}</b> ▾`;
   { const n = sfCount(); $('#btnSf').innerHTML = n ? `Spot Filters: <b>${n}</b> ▾` : 'Spot Filters ▾'; $('#btnSf').classList.toggle('on', n > 0); }
   $('#sigChips').innerHTML = `<button class="menuitem ${sel.size === 0 ? 'on' : ''}" data-sig="*"><span class="check">${sel.size === 0 ? '✓' : ''}</span>All programs</button><hr />` +
-    sigs.map((x) => `<button class="menuitem ${sel.has(x) ? 'on' : ''}" data-sig="${esc(x)}"><span class="check">${sel.has(x) ? '✓' : ''}</span><span class="sb" style="--c:${SIG_COLORS[x] ?? '#8b9bab'}">${esc(x)}</span></button>`).join('');
+    sigs.map((x) => `<button class="menuitem ${sel.has(x) ? 'on' : ''}" data-sig="${esc(x)}"><span class="check">${sel.has(x) ? '✓' : ''}</span><span class="sb" style="--c:${SIG_COLORS[x] ?? '#8b9bab'}">${esc(x)}</span></button>`).join('') +
+    `<hr /><button class="menuitem ${settings.spots.includeDx ? 'on' : ''}" data-sig="DX" title="DX cluster and Reverse Beacon Network spots of stations that aren't activating a program"><span class="check">${settings.spots.includeDx ? '✓' : ''}</span><span class="sb" style="--c:${SIG_COLORS.DX}">DX</span> <span class="hint">cluster / RBN</span></button>`;
 }
 $('#btnProgToggle').addEventListener('click', (e) => {
   e.stopPropagation();
@@ -1295,7 +1341,7 @@ $('#sigChips').addEventListener('click', (e) => {
   if (!b) return;
   const v = b.dataset.sig!;
   if (v === '*') settings.spots.sigs = [];
-  else if (v === 'DX') { settings.spots.includeDx = !settings.spots.includeDx; save(settings); renderSpots(); void refreshSpots(); return; }
+  else if (v === 'DX') { settings.spots.includeDx = !settings.spots.includeDx; save(settings); renderSfMenu(); renderSpots(); void refreshSpots(); return; }
   else { const s = new Set(settings.spots.sigs); s.has(v) ? s.delete(v) : s.add(v); settings.spots.sigs = [...s]; }
   save(settings); renderSpots();
 });
@@ -2041,6 +2087,8 @@ function renderBattery(s: RadioState) {
 }
 function render(s: RadioState) {
   renderBattery(s);
+  rigAuto.check();
+  ($('#splitBadge') as HTMLElement).hidden = !(s.connected && s.split);
   st = s;
   // The "Rig's band" spot filter follows the radio: re-filter as soon as the band changes.
   const nowBand = `${s.connected}:${bandOf(s.freqHz)?.name ?? ''}`;
@@ -2430,7 +2478,9 @@ const ft8 = initFt8({
   activatorOf: (call) => { const sp = spotOf(call); return sp ? { sig: sp.sig, refs: sp.refs.map((r) => r.id) } : undefined; },
   cqWord: resolveCqWord,
   powerOk: () => powerOk('digital'),
-  onOther: (m) => { setTimeout(() => void strip.setDigiOther(m), 0); },
+  stateOf: (call) => rosterState(call),
+  heardMe: () => rosterHeard(),
+  onOther: (m) => { setTimeout(() => { void strip.setDigiOther(m); syncKbdLog(); }, 0); },
   onOtherTune: (hz) => { if (strip.KBD_MODES.includes(strip.wfMode)) strip.startKbdDecoder(hz); },
   programs: PROGRAMS,
   onPalette: () => strip.syncWfLook(),
@@ -4278,4 +4328,13 @@ if (new URLSearchParams(location.search).has('demo')) (window as unknown as { __
   };
   $('#btnSettings').addEventListener('click', () => void note());
   $('#btnTileClear').addEventListener('click', async () => { if (!confirm('Delete the map tiles kept on this device? Maps will need a signal until you view them again.')) return; await clearTileCache(); void note(); });
+}
+
+// ---- Tuning and power per mode (Settings → Radio) ----
+{
+  const box = document.createElement('div');
+  settingsPane('radio').append(box);
+  rigAuto.bind(box);
+  $('#btnSettings').addEventListener('click', () => rigAuto.bind(box));
+  $('#sRig').addEventListener('change', () => rigAuto.bind(box, ($('#sRig') as HTMLSelectElement).value));
 }

@@ -76,8 +76,18 @@ In **Settings → Radio**:
 - **Ask above (W):** before a digital or CW transmission above this power, DitDahDeck asks first (blank = half
   the radio's maximum). You can lower the power from the prompt.
 - **Profiles** save all of this per radio, so you can switch between the FT-710 at home and the G90 in the field.
+- **Tuning and power per mode:**
+  - **Tune the tuner when the band changes** starts the radio's tuner by itself after you change band (FT-710 and
+    G90; the QMX has no tuner).
+  - **Tune at the lowest power** drops to the radio's minimum (5 W on the FT-710, 1 W on the G90) while it tunes,
+    then puts your power back. It's used for the **Tune** button too, and if the radio doesn't take the lower
+    setting nothing is keyed.
+  - **Power per mode** sets the power when you change mode, on the radio or on the Digital screen. Each radio
+    model has its own list: for example G90 SSB 20 W with CW and data 10 W, and FT-710 SSB 100 W, RTTY 40 W, WSPR
+    5 W. Leave a box empty to leave the power alone for that mode.
 
-Then press **Connect** on the rig bar.
+Then press **Connect** on the rig bar. **SPLIT** appears next to the VFO letter while the radio is in split
+(the G90 can't report split, so there it shows what DitDahDeck last set).
 
 **FT-710 menu settings**
 - CAT uses the **Enhanced** COM port (the first of the two). **CAT-1 RATE** must match DitDahDeck (38400).
@@ -125,6 +135,10 @@ whether you've worked them before.
 - **@** on a spot opens a full Log QSO window filled in from the spot, for when you want to check everything
   first.
 - **✕** hides a station for the session.
+- **Programs ▾** picks which programs to show. Besides POTA, SOTA, WWFF and the rest it has **DTMBA** (an Italian
+  award, references like I-1616 RM) and **JCC** (Japan Century Cities, city numbers like 1001). These have no spot
+  site of their own, so DitDahDeck finds them in DX cluster spot comments ("DTMBA I-1616 RM", "JCC 1001").
+  **DX** at the bottom shows ordinary DX cluster and RBN spots.
 - **Spot Filters ▾** chooses modes, DX cluster/RBN spots, and what to hide (worked stations, worked parks,
   worked grids) or show only (DX, event stations, your watch list).
 - **Alerts** (Settings → Spots & Alerts): watch calls and references, new parks, new countries; you get a ★, a
@@ -166,6 +180,9 @@ top left picks FT8 or FT4 (described first) or one of the [other digital modes](
 - **DT** is the average timing of the decodes. If it stays above about ±0.5 s, press **Sync**.
 - Click the waterfall to set your transmit offset. The red line is where you transmit; the dashed green line
   is the station you're working. **Hold Tx** keeps your offset when you answer someone.
+- **Clear spot** moves your Tx offset to the clearest open lane, judged from everything decoded in the last
+  minute and anything showing on the waterfall, and turns on Hold Tx. The thin green marks along the scale are
+  the open lanes.
 
 **Activating with FT8 (CQ)**
 1. Set what you're activating (above). **CQ Program** set to **AUTO** sends `CQ POTA K7STY DM43` when you're at
@@ -188,6 +205,14 @@ top left picks FT8 or FT4 (described first) or one of the [other digital modes](
   show NEW DXCC, NEW GRID and the activator's park. Colours can be changed in Settings → Digital.
 - Band activity and My activity each have **Clear**, **⤓** (jump to the newest line) and **Follow** (keep
   jumping to the newest).
+- **Roster** turns Band activity into a call roster like GridTracker's: one line per station instead of every
+  decode.
+  - **Columns:** callsign, grid, country, US state (from the offline callsign database, Settings → Field &
+    Advanced), signal, how long ago it was heard, and ✓ under **Hrd me** if it reported hearing you to PSK Reporter
+    in the last hour (Mac and Android apps; checked at most every 5 minutes).
+  - **Colours and tags** are the same as Band activity: NEW DXCC, NEW GRID, the park for activators.
+  - **Using it:** click a heading to sort and a line to call that station. Stations drop off when they haven't
+    been heard for the time you pick (2–30 minutes), and the CQ filter works here too.
 - **Halt** stops transmitting, CQ and hunting. **Skip** gives up on the current station. **Clear** empties the
   sequence.
 - You're still the control operator: stay at the radio while it runs.
@@ -206,10 +231,13 @@ again to go back.
 | **WSPR** | power, **Start beacon**, **Decode**, **Upload** | **Decode** records every even minute and lists the stations heard (call, grid, power, SNR, distance). Click a call for its page. **Upload** reports them to WSPRnet (needs your callsign and grid; leave it off if WSJT-X is already uploading from this radio). |
 
 For the keyboard modes, type in the box and press Enter or **Send**; **CQ**, **Answer**, **Exch** and **73** are
-macros, and **Stop** stops sending. Before sending, the app switches the radio to DATA-U if it has that mode, and
+macros, and **Stop** stops sending. The log bar stays at the bottom of the screen in these modes, since
+they're logged by hand (FT8 and FT4 log themselves). Before sending, the app switches the radio to DATA-U if it has that mode, and
 the power check runs as it does for FT8. Drag the border under the waterfall to make it taller or shorter. The
 Digital screen remembers the mode you last used.
 
+- **Clear spot** finds the quietest stretch of the waterfall wide enough for the mode's signal and moves there,
+  ready to call CQ.
 - **Band…** lists each mode's usual frequencies (PSK31 14.070, RTTY 14.080, Olivia 14.0715, Feld Hell 14.062,
   WSPR 14.0956 and so on) and puts the receiver where signals usually sit. These are customs, not channels: listen
   first.

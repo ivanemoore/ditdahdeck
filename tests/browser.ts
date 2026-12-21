@@ -86,6 +86,38 @@ async function main() {
       await pg.keyboard.press('Escape');
       await pg.context().close();
     }
+    // ---- Rig automation, split, Programs menu ----
+    {
+      const pg = await page({ ...READY, rigAuto: { tuneOnBand: true, tuneLow: true, modePower: { ft710: { SSB: 100 } } } });
+      await pg.click('#btnDemo'); await pg.waitForTimeout(2500);
+      await pg.selectOption('#rigMode', 'USB'); await pg.waitForTimeout(2500);
+      ok((await pg.textContent('#powerVal')) === '100 W', 'SSB power from the per-mode list');
+      await pg.selectOption('#rigBand', '40'); await pg.waitForTimeout(2200);
+      ok(JSON.stringify(await pg.evaluate(() => (globalThis as { __simTunes?: number[] }).__simTunes)) === '[5]', 'band change tunes at the lowest power');
+      await pg.waitForTimeout(4500);
+      ok((await pg.textContent('#powerVal')) === '100 W', 'power put back after tuning');
+      await pg.click('#btnRigPanel'); await pg.waitForTimeout(800); await pg.click('[data-rc=split]'); await pg.waitForTimeout(600);
+      ok(await pg.isVisible('#splitBadge'), 'SPLIT shows when split is on');
+      await pg.click('#btnProgToggle');
+      const progs = await pg.$$eval('#sigChips [data-sig]', (b) => b.map((x) => (x as HTMLElement).dataset.sig).join(','));
+      ok(progs.includes('DTMBA') && progs.includes('JCC') && progs.endsWith(',DX'), 'Programs list has DTMBA, JCC and DX');
+      await pg.context().close();
+    }
+    // ---- FT8: roster and clear spot ----
+    {
+      const pg = await page({ ...READY, ft8Mode: true, ft8: { txHz: 800 } });
+      await pg.click('#btnDemo'); await pg.waitForTimeout(2500);
+      await pg.click('#f8RosterTgl');
+      const slot = await pg.evaluate(() => Math.floor(Date.now() / 15000) * 15000);
+      const decs = [...Array(12)].map((_, i) => ({ msg: `CQ W${i}AB FN31`, freq: 300 + i * 100, snr: -10, dt: 0.1 })).concat([{ msg: 'CQ JA1ABC PM95', freq: 2500, snr: -15, dt: 0.1 }]);
+      await pg.evaluate(([s, d]) => (window as unknown as { __ft8feed: (s: number, d: unknown) => void }).__ft8feed(s as number, d), [slot, decs] as const);
+      await pg.waitForTimeout(2500);
+      ok((await pg.$$('#f8Roster .rrow')).length === 13 && (await pg.textContent('#f8Roster'))!.includes('Japan'), 'roster: one line per station with country');
+      await pg.click('#f8Lane');
+      const tx = Number(await pg.inputValue('#f8TxHz'));
+      ok(tx >= 1450 && tx + 50 <= 2485, `clear spot between the signals (${tx} Hz)`);
+      await pg.context().close();
+    }
     // ---- Digital screen: modes, RTTY decode, resizing ----
     {
       const pg = await page(READY);
@@ -96,6 +128,7 @@ async function main() {
       await pg.selectOption('#f8Mode', 'RTTY'); await pg.waitForTimeout(600);
       ok(await pg.evaluate(() => document.querySelector('#wfStrip')!.parentElement!.id === 'ft8View'), 'RTTY runs inside the Digital screen');
       ok(!(await pg.isVisible('.f8cols')) && await pg.isVisible('#rtShift'), 'FT8 parts hidden, RTTY controls shown');
+      ok(await pg.isVisible('.logbar'), 'log bar shown for RTTY');
       const box = (await pg.$('#wfCanvas'))!; const bb = (await box.boundingBox())!;
       await pg.mouse.click(bb.x + bb.width / 3, bb.y + bb.height / 2);
       await pg.waitForTimeout(16000);

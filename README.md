@@ -35,9 +35,10 @@ logbook and uploads, with screenshots.
 
 ## What it does
 - **Rig control:** frequency, band, mode, VFO A/B, power, tuner, PTT (with a 3-minute safety release), live
-  S/PO/SWR meters, and a **Rig ▾** panel with the radio's filters, noise reduction, notch, split and RIT/XIT.
-  Profiles remember a radio's port, power and audio settings.
-- **Spots:** POTA, SOTA, WWFF, HOTA, WWBOTA, LLOTA, Tiles on the Air, GMA, HEMA and more through
+  S/PO/SWR meters, a SPLIT indicator, and a **Rig ▾** panel with the radio's filters, noise reduction, notch, split
+  and RIT/XIT. Profiles remember a radio's port, power and audio settings. Optional tuning on band change (at the
+  lowest power, then the power goes back) and a power setting per mode for each radio.
+- **Spots:** POTA, SOTA, WWFF, HOTA, WWBOTA, LLOTA, Tiles on the Air, GMA, HEMA, DTMBA, JCC and more through
   [Spothole](https://spothole.app), plus DX cluster/RBN and [Spotted Ham](https://www.spottedham.com/). Duplicate spots from different sources are merged.
   Click a spot to tune the radio and fill in the log bar. Filters, alerts, a band map and a map view.
 - **Logging:** a log bar that's always there, callsign lookup (QRZ, HamQTH, HamDB, Callook, Spothole), a local
@@ -50,8 +51,9 @@ logbook and uploads, with screenshots.
 - **Activating:** set what you're activating (n-fers welcome), self-spot (also to Spotted Ham with its API key), Re-spot and QRT, a full-screen
   **Activate** page for pile-ups, and activation log files in each program's own format.
 - **FT8 / FT4:** built-in decoder and transmitter, auto-sequencing, CQ with the program word (CQ POTA),
-  hunting with auto-call, a Waiting list so everyone who calls gets worked, automatic logging, and a power
-  check before transmitting.
+  hunting with auto-call, a Waiting list so everyone who calls gets worked, automatic logging, a power
+  check before transmitting, **Clear spot** to find an open lane, and a GridTracker-style call roster (call, grid,
+  country, state, signal, age, and whether they heard you on PSK Reporter).
 - **CW:** keyboard sending (through the radio's memory or by keying a line on the second USB port), macros,
   Enter-sends-message, and a CW decoder.
 - **Keyboard modes and WSPR:** the Digital screen also reads and sends PSK31/63/125, RTTY (45.45–75 baud,

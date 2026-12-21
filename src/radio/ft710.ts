@@ -131,6 +131,9 @@ export class Ft710 implements Radio {
       case 'KS':
         this.update({ keySpeedWpm: parseInt(body, 10) });
         break;
+      case 'ST':
+        if (body) this.update({ split: body !== '0' });
+        break;
       case 'KP': { // CW pitch: 00–75 = 300–1050 Hz in 10 Hz steps
         const n = parseInt(body, 10);
         if (!Number.isNaN(n) && n >= 0 && n <= 75) this.update({ cwPitchHz: 300 + n * 10 });
@@ -195,7 +198,7 @@ export class Ft710 implements Radio {
           } else {
             await this.link.query('SM0;', 'SM');
           }
-          if (this.pollCount % 10 === 0) { await this.link.query('PC;'); await this.link.query('VS;'); await this.link.query('RM8;', 'RM8'); }
+          if (this.pollCount % 10 === 0) { await this.link.query('PC;'); await this.link.query('VS;'); await this.link.query('RM8;', 'RM8'); await this.link.query('ST;', 'ST'); }
           if (this.pollCount % 25 === 0) await this.link.query('KS;');
         } catch (e) {
           if (this.polling) this.onLog?.('err', (e as Error).message);
@@ -407,6 +410,7 @@ export class Ft710 implements Radio {
     this.hold();
     await this.link.send(c());
     this.ctl[id] = id === 'clarclr' ? 0 : v;
+    if (id === 'split') this.update({ split: !!v });
     if (id === 'clarclr') this.ctl.clar = 0;
   }
 

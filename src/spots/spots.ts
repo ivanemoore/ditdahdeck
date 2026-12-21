@@ -4,7 +4,12 @@
 import { httpGetJson } from '../platform';
 
 /** Program names as Spothole uses them (Tiles on the Air is "Tiles"). */
-export const PROGRAMS = ['POTA', 'SOTA', 'WWFF', 'WWBOTA', 'LLOTA', 'HOTA', 'GMA', 'HEMA', 'Tiles', 'PARC', 'DXpedition', 'QRP', 'Satellite', 'Contest'];
+export const PROGRAMS = ['POTA', 'SOTA', 'WWFF', 'WWBOTA', 'LLOTA', 'HOTA', 'GMA', 'HEMA', 'Tiles', 'PARC', 'DTMBA', 'JCC', 'DXpedition', 'QRP', 'Satellite', 'Contest'];
+/**
+ * Programs with no spotting site of their own: their spots are DX cluster spots that name them in the comment
+ * ("DTMBA I-1616 RM", "JCC 1001"), picked out by commentPrograms().
+ */
+export const COMMENT_PROGRAMS = ['DTMBA', 'JCC'];
 /** Programs you can't activate yourself (they're kinds of spot, not places). */
 export const SPOT_ONLY_PROGRAMS = ['DXpedition', 'QRP', 'Satellite', 'Contest'];
 
@@ -72,7 +77,7 @@ export function normalizeSpothole(raw: Raw): Spot | null {
     })
     : [];
   const primary = acts.find((a) => PROGRAMS.includes(a)) ?? acts[0];
-  return {
+  return commentPrograms({
     id: String(raw.id ?? `${call}-${freq}-${t}`),
     call,
     freqHz: freq < 100_000 ? freq * 1000 : freq,
@@ -91,7 +96,25 @@ export function normalizeSpothole(raw: Raw): Spot | null {
     continent: raw.dx_continent ? String(raw.dx_continent) : undefined,
     location: raw.dx_qth && primary ? String(raw.dx_qth) : raw.dx_country ? String(raw.dx_country) : undefined,
     opName: raw.dx_name ? String(raw.dx_name) : undefined,
+  });
+}
+
+/**
+ * DTMBA (Italian award: references like I-1616, often with the province, "DTMBA I-1616 RM") and JCC (Japan Century
+ * Cities, JARL: 4–6 digit city numbers, "JCC 1001") from a spot's comment. The spot keeps its other programs.
+ */
+export function commentPrograms(s: Spot): Spot {
+  const c = s.comment.toUpperCase();
+  const add = (sig: string, id: string) => {
+    if (!s.refs.some((r) => r.id === id)) s.refs = [...s.refs, { id, sig }];
+    if (!s.sigs.includes(sig)) s.sigs = s.sigs.filter((x) => x !== 'DX').concat(sig);
+    if (s.sig === 'DX') s.sig = sig;
   };
+  const d = /\bDTMBA\b[\s:#.-]*(?:I\s*-?\s*)?(\d{1,4})(?:\s*[-.]?\s*([A-Z]{2})\b)?/.exec(c);
+  if (d) add('DTMBA', `I-${d[1].padStart(4, '0')}${d[2] && d[2] !== 'QS' ? ` ${d[2]}` : ''}`);
+  const j = /\bJCC\b[\s:#.-]*(\d{4,6})\b/.exec(c);
+  if (j) add('JCC', j[1]);
+  return s;
 }
 
 /**

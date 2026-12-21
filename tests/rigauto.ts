@@ -1,0 +1,14 @@
+import { defaultRigAuto, opModeKey, powerFor } from '../src/rigauto';
+let fail = 0;
+const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail++; };
+ok(opModeKey(false, 'FT8', 'USB') === 'SSB' && opModeKey(false, '', 'LSB') === 'SSB', 'phone on the main screen');
+ok(opModeKey(false, 'FT8', 'CW-R') === 'CW' && opModeKey(false, '', 'DATA-U') === 'DATA' && opModeKey(false, '', 'RTTY') === 'RTTY', 'CW, data, RTTY');
+ok(opModeKey(true, 'FT8', 'DATA-U') === 'FT8' && opModeKey(true, 'PSK63', 'DATA-U') === 'PSK' && opModeKey(true, 'WSPR', 'USB') === 'WSPR', 'Digital screen mode wins');
+const a = { ...defaultRigAuto(), modePower: { g90: { SSB: 20, CW: 10, FT8: 15 }, ft710: { SSB: 100, RTTY: 40, WSPR: 5, CW: 400 } } };
+const g90 = { minPowerW: 1, maxPowerW: 20 }, ft = { minPowerW: 5, maxPowerW: 100 };
+ok(powerFor(a, 'g90', 'SSB', g90) === 20 && powerFor(a, 'g90', 'CW', g90) === 10 && powerFor(a, 'g90', 'FT8', g90) === 15, 'G90 powers');
+ok(powerFor(a, 'ft710', 'SSB', ft) === 100 && powerFor(a, 'ft710', 'RTTY', ft) === 40 && powerFor(a, 'ft710', 'WSPR', ft) === 5, 'FT-710 powers');
+ok(powerFor(a, 'ft710', 'CW', ft) === 100, 'clamped to the radio maximum');
+ok(powerFor(a, 'ft710', 'FT8', ft) === null && powerFor(a, 'qmx', 'SSB', { minPowerW: 0, maxPowerW: 5 }) === null, 'unset: leave power alone');
+console.log(fail ? `${fail} FAILED` : 'All rig automation tests passed');
+process.exit(fail ? 1 : 0);

@@ -10,7 +10,7 @@ export class SimFt710Transport implements Transport {
   private buf = '';
   private open_ = false;
   // radio state
-  fa = 14_074_000; fb = 7_074_000; mode = 'C'; tx = 0; pc = 50; vs = 0; ks = 22;
+  fa = 14_074_000; fb = 7_074_000; mode = 'C'; tx = 0; pc = 50; vs = 0; ks = 22; st = 0;
   keyer: Record<string, string> = {};
   played: string[] = [];
   bkin = false;
@@ -58,6 +58,15 @@ export class SimFt710Transport implements Transport {
       case 'PC': if (p) { this.pc = +p; return; } return this.reply(`PC${String(this.pc).padStart(3, '0')};`);
       case 'VS': if (p) { this.vs = +p; return; } return this.reply(`VS${this.vs};`);
       case 'SV': [this.fa, this.fb] = [this.fb, this.fa]; return;
+      case 'ST': if (p) { this.st = +p; return; } return this.reply(`ST${this.st};`);
+      case 'AC':
+        // Tuner: AC002 starts a tune. Like the radio, it transmits for a couple of seconds.
+        if (p === '002') {
+          (globalThis as { __simTunes?: number[] }).__simTunes = [...((globalThis as { __simTunes?: number[] }).__simTunes ?? []), this.pc];
+          this.tx = 1; setTimeout(() => { this.tx = 0; }, 2000);
+          return;
+        }
+        return this.reply('AC001;');
       case 'KS': if (p) { this.ks = +p; return; } return this.reply(`KS${String(this.ks).padStart(3, '0')};`);
       case 'KM':
         if (p.length === 1) { this.reply(`KM${p}${this.keyer[p] ?? ''}};`); return; }

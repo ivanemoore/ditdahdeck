@@ -1,6 +1,8 @@
 // FT8 screen: waterfall, band activity, my activity, TX controls, hunting and the automatic QSO sequence.
 import { bandOf, FT4_FREQS, FT8_FREQS, otherFreqs } from '../bands';
 import { WSPR_DIALS } from '../digi/wspr';
+import { bestSpot, freeLanes, occupancy, type Lane } from '../digi/lanes';
+import { ageText, Roster, type RosterSort } from './roster';
 import { dxccOf, loadDxcc } from '../dxcc';
 import type { Qso as LogQso } from '../log/qso';
 import type { Radio, RadioState } from '../radio/types';
@@ -39,6 +41,10 @@ export interface Ft8Deps {
   onOther?: (mode: string | null) => void;
   /** A band was picked in a keyboard mode: move the receiver to this audio frequency. */
   onOtherTune?: (audioHz: number) => void;
+  /** US state for a callsign, when it's known (offline database); undefined while looking it up. */
+  stateOf?: (call: string) => string | undefined;
+  /** Stations that have reported hearing us (PSK Reporter, last hour). */
+  heardMe?: () => Set<string>;
   /** Every decode (for PSK Reporter). */
   onDecoded?: (list: { msg: string; freq: number; snr: number }[], mode: DigiMode, slot: number) => void;
 }
@@ -95,6 +101,7 @@ export const ft8Html = (programs: string[]) => `
     <div class="grp">
       <label class="hint">Tx <input id="f8TxHz" class="sm" inputmode="numeric" /> Hz</label>
       <select id="f8Even" class="sm" aria-label="Transmit slot"><option value="1">Tx 1st</option><option value="0">Tx 2nd</option></select>
+      <button class="sm" id="f8Lane" title="Move your Tx offset to the clearest spot: no signals decoded there in the last minute and nothing showing on the waterfall. The green marks on the scale are the open lanes.">Clear spot</button>
       <label class="hint" title="Keep your Tx offset when answering"><input type="checkbox" id="f8Hold" /> Hold Tx</label>
       <label class="hint f8lvlset" title="Transmit audio level: raise until power stops rising (no ALC)">TX level <input type="range" id="f8Level" min="0.02" max="1" step="0.01" /> <span id="f8LevelV" class="mono"></span></label>
     </div>
@@ -109,8 +116,9 @@ export const ft8Html = (programs: string[]) => `
   <div class="f8cols">
     <div class="f8col">
       <div class="f8colh"><b>Band activity</b><span class="hint" id="f8BandN"></span><div class="spacer"></div>
-        <select id="f8Show" class="sm" aria-label="Show" title="Which decodes to list (stations calling you always show)"><option value="all">All decodes</option><option value="cq">CQs only</option><option value="cq73">CQs and 73s</option></select><button class="mini" id="f8ClrBand" title="Clear band activity">Clear</button><button class="mini" id="f8EndBand" title="Jump to the newest decodes">⤓</button><label class="f8follow" title="Keep jumping to the newest decodes"><input type="checkbox" id="f8FollowBand" /> Follow</label></div>
+        <select id="f8Show" class="sm" aria-label="Show" title="Which decodes to list (stations calling you always show)"><option value="all">All decodes</option><option value="cq">CQs only</option><option value="cq73">CQs and 73s</option></select><button class="mini" id="f8RosterTgl" title="Call roster: one line per station heard (call, grid, country, state, signal, how long ago, whether they heard you), instead of every decode">Roster</button><select id="f8RosterExp" class="sm" aria-label="Keep stations" title="Drop a station from the roster when it hasn't been heard for this long" hidden>${[2, 5, 10, 15, 30].map((m) => `<option value="${m}">${m} min</option>`).join('')}</select><button class="mini" id="f8ClrBand" title="Clear band activity">Clear</button><button class="mini" id="f8EndBand" title="Jump to the newest decodes">⤓</button><label class="f8follow" title="Keep jumping to the newest decodes"><input type="checkbox" id="f8FollowBand" /> Follow</label></div>
       <div class="f8list" id="f8List"><p class="hint pad">Decodes appear here every 15 seconds. Click a station's line to call it now, or click its callsign to add it to the Waiting list.</p></div>
+      <div class="f8list f8roster" id="f8Roster" hidden><p class="hint pad">Stations appear here as they're heard, one line each. Click one to call it.</p></div>
     </div>
     <div class="f8col">
       <div class="f8colh"><b>My activity</b><span class="hint" id="f8MineN"></span><div class="spacer"></div><button class="mini" id="f8ClrMine" title="Clear my activity">Clear</button><button class="mini" id="f8EndMine" title="Jump to the newest line">⤓</button><label class="f8follow" title="Keep jumping to the newest line"><input type="checkbox" id="f8FollowMine" /> Follow</label></div>
@@ -319,11 +327,34 @@ export function initFt8(deps: Ft8Deps) {
   }
   $<HTMLSelectElement>('f8HuntProg').addEventListener('change', (e) => { S().huntProgram = (e.target as HTMLSelectElement).value; deps.save(); rehighlight(); });
   // Band activity filter: everything, CQs only, or CQs plus stations finishing a QSO (73 / RR73 / RRR).
-  const applyShow = (v: string) => { $('f8List').classList.toggle('cqonly', v === 'cq'); $('f8List').classList.toggle('cq73', v === 'cq73'); };
+  const applyShow = (v: string) => { for (const id of ['f8List', 'f8Roster']) { $(id).classList.toggle('cqonly', v === 'cq'); $(id).classList.toggle('cq73', v === 'cq73'); } };
   $<HTMLSelectElement>('f8Show').value = S().bandShow ?? 'all';
   applyShow(S().bandShow ?? 'all');
   $<HTMLSelectElement>('f8Show').addEventListener('change', (e) => { const v = (e.target as HTMLSelectElement).value as 'all' | 'cq' | 'cq73'; S().bandShow = v; deps.save(); applyShow(v); });
 
+  // ---------------- Open lanes (clear spots to transmit) ----------------
+  /** Signals decoded recently (lower edge, slot), and the waterfall's average energy, for finding clear spots. */
+  let laneSigs: { hz: number; slot: number }[] = [];
+  let energy: Float32Array | null = null;
+  let energyBin = 0;
+  let lanes: Lane[] = [];
+  const sigWidth = () => (engine.mode === 'FT4' ? 83 : 50);
+  function updateLanes() {
+    const now = engine.slotOf(engine.now());
+    laneSigs = laneSigs.filter((x) => now - x.slot <= 4 * engine.slotMs); // the last minute (FT8), half a minute (FT4)
+    const o = { width: sigWidth() + 10, guard: 15, min: 200, max: 2900 };
+    lanes = freeLanes(occupancy(laneSigs.map((x) => ({ hz: x.hz, width: sigWidth() })), o, energy ?? undefined, energyBin), o);
+    drawScale();
+  }
+  function clearSpot() {
+    updateLanes();
+    const o = { width: sigWidth() + 10, min: 200, max: 2900 };
+    const b = bestSpot(lanes, o, S().txHz);
+    if (!b) { deps.flash('No clear spot right now: the band is full', true); return; }
+    setTxHz(b.hz);
+    if (!S().holdTx) { S().holdTx = true; $<HTMLInputElement>('f8Hold').checked = true; deps.save(); }
+    mineNote(`Tx moved to ${b.hz} Hz: clear from ${b.lane.lo} to ${b.lane.hi} Hz (Hold Tx on, so answering doesn't move it)`);
+  }
   function setTxHz(hz: number) {
     S().txHz = Math.max(200, Math.min(2900, hz));
     $<HTMLInputElement>('f8TxHz').value = String(S().txHz);
@@ -438,8 +469,9 @@ export function initFt8(deps: Ft8Deps) {
     }
     renderQso();
   }
+  $('f8Lane').addEventListener('click', clearSpot);
   $('f8Halt').addEventListener('click', () => halt());
-  $('f8ClrBand').addEventListener('click', () => { $('f8List').innerHTML = ''; $('f8BandN').textContent = ''; });
+  $('f8ClrBand').addEventListener('click', () => { $('f8List').innerHTML = ''; $('f8BandN').textContent = ''; roster.clear(); renderRoster(); });
   $('f8ClrMine').addEventListener('click', () => { $('f8Mine').innerHTML = ''; });
   const toEnd = (id: string) => { const l = $(id); l.scrollTop = l.scrollHeight; };
   $('f8EndBand').addEventListener('click', () => toEnd('f8List'));
@@ -588,11 +620,15 @@ export function initFt8(deps: Ft8Deps) {
     $('f8Dt').textContent = dt === null ? 'DT —' : `DT ${dt >= 0 ? '+' : ''}${dt.toFixed(1)}`;
     $('f8Dt').classList.toggle('warn', dt !== null && Math.abs(dt) > 0.7);
     $('f8BandN').textContent = `${heard.length} last slot`;
+    laneSigs = laneSigs.concat(list.map((d) => ({ hz: d.freq, slot })));
+    updateLanes();
     const ctx = huntCtx();
     const parsed = heard.sort((a, b) => a.freq - b.freq).map((d) => ({ d, p: parse(d.msg) }));
     for (const { p } of parsed) if (p.from && p.grid && /^[A-R]{2}\d{2}$/i.test(p.grid) && p.grid.toUpperCase() !== 'RR73') heardGrid.set(p.from, p.grid.toUpperCase());
     if (heardGrid.size > 3000) heardGrid.clear();
     bandGroup(slot, parsed, ctx);
+    roster.add(slot, parsed.map(({ d, p }) => ({ d: { ...d, slot }, p })), my);
+    renderRoster();
 
     // My activity: anything addressed to me, and everything from my current partner.
     for (const { d, p } of parsed) {
@@ -738,6 +774,63 @@ export function initFt8(deps: Ft8Deps) {
     }
     appendStick(list, g, 60);
   }
+
+  // ---------------- Call roster ----------------
+  const roster = new Roster();
+  const rosterOn = () => S().roster === true;
+  const rosterExp = () => (S().rosterExpMin ?? 10) * 60_000;
+  function applyRosterUi() {
+    $('f8List').hidden = rosterOn();
+    $('f8Roster').hidden = !rosterOn();
+    $('f8RosterExp').hidden = !rosterOn();
+    $('f8RosterTgl').classList.toggle('on', rosterOn());
+    $('f8EndBand').hidden = rosterOn();
+    (document.querySelector('label:has(#f8FollowBand)') as HTMLElement | null)?.toggleAttribute('hidden', rosterOn());
+    $<HTMLSelectElement>('f8RosterExp').value = String(S().rosterExpMin ?? 10);
+    renderRoster();
+  }
+  const COLS: { k: RosterSort | ''; label: string; title?: string }[] = [
+    { k: 'call', label: 'Call' }, { k: 'grid', label: 'Grid' }, { k: 'dxcc', label: 'Country' }, { k: '', label: 'State' },
+    { k: 'snr', label: 'dB' }, { k: 'last', label: 'Ago', title: 'How long ago it was last heard' },
+    { k: '', label: 'Hrd me', title: 'This station reported hearing you to PSK Reporter in the last hour' }, { k: '', label: '' },
+  ];
+  function renderRoster() {
+    if (!rosterOn() || !visible) return;
+    roster.prune(rosterExp());
+    const box = $('f8Roster');
+    const sortK = (S().rosterSort ?? 'last') as RosterSort, dir = S().rosterDir ?? 1;
+    const rows = roster.rows(sortK, dir, (c) => dxccOf(c)?.name ?? '');
+    $('f8BandN').textContent = `${rows.length} station${rows.length === 1 ? '' : 's'}`;
+    if (!rows.length) { box.innerHTML = '<p class="hint pad">Stations appear here as they\'re heard, one line each. Click one to call it.</p>'; return; }
+    const keep = box.scrollTop;
+    const ctx = huntCtx(), heard = deps.heardMe?.() ?? new Set<string>(), now = Date.now(), exp = rosterExp();
+    box.innerHTML = `<div class="rhdr">${COLS.map((c) => c.k ? `<button class="mini${c.k === sortK ? ' on' : ''}" data-rsort="${c.k}"${c.title ? ` title="${c.title}"` : ''}>${c.label}${c.k === sortK ? (dir === 1 ? ' ▾' : ' ▴') : ''}</button>` : `<span${c.title ? ` title="${c.title}"` : ''}>${c.label}</span>`).join('')}</div>`;
+    for (const e of rows) {
+      const el = document.createElement('div');
+      el.innerHTML = `<span class="rc">${esc(e.call)}</span><span>${esc(e.grid ?? '')}</span><span class="ell">${esc(dxccOf(e.call)?.name ?? '')}</span>`
+        + `<span>${esc(deps.stateOf?.(e.call) ?? '')}</span><span>${e.snr >= 0 ? '+' : ''}${e.snr}</span><span>${ageText(now - e.last)}</span>`
+        + `<span>${heard.has(e.call) ? '<b class="hrd" title="Heard you (PSK Reporter)">✓</b>' : ''}</span><span class="meta"></span>`;
+      decorate(el, e.p, ctx);
+      el.classList.add('rrow');
+      el.style.opacity = String(Math.max(0.45, 1 - ((now - e.last) / exp) * 0.55));
+      el.title = `${e.call}: ${e.d.msg} (${Math.round(e.freq)} Hz, heard ${e.n}×). Click to ${e.p.kind === 'CQ' ? 'answer' : 'call'}.`;
+      el.addEventListener('click', () => pick(e.d, e.p));
+      box.append(el);
+    }
+    box.scrollTop = keep;
+  }
+  $('f8RosterTgl').addEventListener('click', () => { S().roster = !rosterOn(); deps.save(); applyRosterUi(); });
+  $('f8RosterExp').addEventListener('change', (e) => { S().rosterExpMin = Number((e.target as HTMLSelectElement).value); deps.save(); renderRoster(); });
+  $('f8Roster').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-rsort]');
+    if (!b) return;
+    e.stopPropagation();
+    const k = b.dataset.rsort!;
+    if (S().rosterSort === k) S().rosterDir = (S().rosterDir === -1 ? 1 : -1); else { S().rosterSort = k; S().rosterDir = 1; }
+    deps.save(); renderRoster();
+  });
+  setInterval(renderRoster, 2000);
+  applyRosterUi();
 
   function decorate(el: HTMLElement, p: Parsed, ctx: HuntCtx) {
     const tags = tagsFor(p, ctx);
@@ -959,6 +1052,9 @@ export function initFt8(deps: Ft8Deps) {
     c.clearRect(0, 0, w, h);
     c.fillStyle = '#7d8a99'; c.font = '10px system-ui';
     for (let hz = 500; hz < MAX_HZ; hz += 500) { c.fillRect(px(hz), h - 5, 1, 5); c.fillText(String(hz), px(hz) + 2, 10); }
+    // Open lanes: thin green bars along the bottom of the scale.
+    c.fillStyle = 'rgba(61, 220, 151, 0.45)';
+    for (const l of lanes) c.fillRect(px(l.lo), h - 2, Math.max(1, px(l.hi) - px(l.lo)), 2);
     const mark = (hz: number, color: string) => { c.fillStyle = color; c.fillRect(px(hz), h - 6, Math.max(2, px(50)), 6); };
     const rxOn = !!qso.rxFreq && qso.stage !== 'idle' && qso.stage !== 'done';
     if (rxOn) mark(qso.rxFreq!, '#3ddc97');
@@ -988,6 +1084,10 @@ export function initFt8(deps: Ft8Deps) {
     const a = engine.analyser;
     if (!spec || spec.length !== a.frequencyBinCount) spec = new Float32Array(a.frequencyBinCount);
     a.getFloatFrequencyData(spec);
+    // Average energy for the lane finder (catches signals too weak or too new to decode).
+    if (!energy || energy.length !== spec.length) energy = new Float32Array(spec.length);
+    energyBin = engine.sampleRate / a.fftSize;
+    for (let k = 0; k < spec.length; k++) { const p = Number.isFinite(spec[k]) ? 10 ** (spec[k] / 10) : 0; energy[k] = energy[k] * 0.98 + p * 0.02; }
     const c = wf.getContext('2d')!;
     const w = wf.width, h = wf.height;
     c.drawImage(wf, 0, 0, w, h - 1, 0, 1, w, h - 1);
@@ -1035,6 +1135,7 @@ export function initFt8(deps: Ft8Deps) {
   return {
     setVisible(v: boolean) {
       visible = v;
+      if (v) setTimeout(renderRoster, 0);
       if (other) deps.onOther?.(v ? other : null);
       if (v) void autoStart();
       if (v) { void loadDxcc().then(() => { ctxCache = null; rehighlight(); }); requestAnimationFrame(() => { fit(); drawScale(); }); }

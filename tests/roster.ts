@@ -1,0 +1,17 @@
+import { parse } from '../src/ft8/messages';
+import { ageText, Roster } from '../src/ft8/roster';
+let fail = 0;
+const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail++; };
+const dec = (msg: string, snr: number, freq: number) => ({ d: { msg, snr, freq, dt: 0.1, slot: 0 } as never, p: parse(msg) });
+const r = new Roster();
+r.add(0, [dec('CQ W1AW FN31', -10, 1000), dec('CQ K7STY DM43', 0, 800), dec('K7ABC W9XYZ R-05', -3, 1500)], 'K7STY', 1000);
+ok(r.size === 2, 'own call left out, one line per station');
+r.add(15000, [dec('K1ABC W1AW RR73', -4, 1000)], 'K7STY', 16000);
+const w = r.rows().find((e) => e.call === 'W1AW')!;
+ok(w.grid === 'FN31' && w.snr === -4 && w.n === 2 && w.p.kind === 'RR73', 'latest message, grid kept from the CQ');
+ok(r.rows('last')[0].call === 'W1AW' && r.rows('snr')[0].call === 'W9XYZ' && r.rows('call')[0].call === 'W1AW', 'sorting');
+r.prune(10_000, 22_000);
+ok(r.size === 1 && r.rows()[0].call === 'W1AW', 'stations not heard lately drop off');
+ok(ageText(12_000) === '12 s' && ageText(185_000) === '3 m', 'age text');
+console.log(fail ? `${fail} FAILED` : 'All roster tests passed');
+process.exit(fail ? 1 : 0);

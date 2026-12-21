@@ -64,6 +64,7 @@ export class Qmx implements Radio {
         const f = parseQmxIf(body);
         if (!f || this.held()) break;
         this.split = f.split;
+        if (this.state.split !== f.split) this.update({ split: f.split });
         if (f.mode !== 'USB') this.digi = false;
         this.update({ freqHz: f.freqHz, tx: f.tx, mode: this.uiMode(f.mode), vfo: f.vfo });
         break;
@@ -232,7 +233,7 @@ export class Qmx implements Radio {
     return { ...this.ctl };
   }
   async setControl(id: string, v: number): Promise<void> {
-    if (id === 'split') await this.link.send(`SP${v ? 1 : 0};`);
+    if (id === 'split') { await this.link.send(`SP${v ? 1 : 0};`); this.update({ split: !!v }); }
     else if (id === 'ss') await this.link.send(`SS${v};`);
     else throw new Error(`Unknown control ${id}`);
     this.ctl[id] = v;
