@@ -1,0 +1,30 @@
+import { baudotCodes, encodeRtty, RttyDecoder } from '../src/digi/rtty';
+let failed = 0;
+const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) failed++; };
+let seed = 5; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+function run(text: string, txHz: number, rxHz: number, rate: number, noise: number, opts = {}) {
+  const sig = encodeRtty(text, txHz, rate, opts, 0.5);
+  const x = new Float32Array(sig.length + rate);
+  for (let i = 0; i < x.length; i++) x[i] = (i < sig.length ? sig[i] : 0) + noise * gauss();
+  const d = new RttyDecoder(rxHz, rate, opts);
+  let out = '';
+  d.onChar = (c) => { out += c; };
+  for (let i = 0; i < x.length; i += 2048) d.process(x.subarray(i, i + 2048));
+  return out.replace(/\s+/g, ' ').trim();
+}
+ok(baudotCodes('A1').join(',') === '31,31,3,27,23', 'Baudot with FIGS shift');
+const msg = 'CQ CQ DE K7STY K7STY 599 AZ PSE K';
+let o = run(msg, 1500, 1500, 48000, 0.05);
+ok(o.includes(msg), `clean: "${o}"`);
+o = run(msg, 1508, 1500, 44100, 0.3);
+ok(o.includes('K7STY 599 AZ'), `8 Hz off, noisy, 44.1 kHz: "${o}"`);
+o = run('RYRYRY THE QUICK BROWN FOX 1234567890', 1000, 1000, 8000, 0.1, { reverse: true });
+ok(o.includes('THE QUICK BROWN FOX 1234567890'), `reverse: "${o}"`);
+const silent = new RttyDecoder(1500, 8000); let junk = '';
+silent.onChar = (c) => { junk += c; };
+const nz = new Float32Array(8000 * 10); for (let i = 0; i < nz.length; i++) nz[i] = 0.3 * gauss();
+silent.process(nz);
+ok(junk.length < 15, `noise mostly squelched (${junk.length} chars)`);
+console.log(failed ? `${failed} FAILED` : 'All RTTY tests passed');
+process.exit(failed ? 1 : 0);

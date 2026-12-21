@@ -28,7 +28,12 @@ import { baseCall, lookupCall, PROVIDERS, clearCallbookSession, type CallInfo, t
 import { ft8Html, initFt8, type Ft8Contact } from './ft8/panel';
 import { listAudioDevices } from './ft8/engine';
 import { rfToAudio, WaterfallStrip, type WfMarker } from './waterfall';
-import { encodePsk31, Psk31Decoder } from './digi/psk31';
+import { encodePsk31, Psk31Decoder, PSK_BAUDS } from './digi/psk31';
+import { encodeRtty, RttyDecoder } from './digi/rtty';
+import { encodeOlivia, OliviaDecoder, OLIVIA_MODES, oliviaName } from './digi/olivia';
+import { encodeHell, HellDecoder, HELL_ROWS } from './digi/hell';
+import type { WsprSpot } from './digi/wsprdec';
+import WsprWorker from './digi/wspr.worker.ts?worker&inline';
 import { nextWsprStart, wattsToDbm, wsprAudio, WSPR_DIALS, WSPR_POWERS, wsprSymbols } from './digi/wspr';
 import { renderBandMap } from './bandmap';
 import { applyTheme, THEMES } from './themes';
@@ -192,7 +197,7 @@ $('#app').innerHTML = `
       <button id="btnAct" class="sm" title="Activate: note the calls you hear in a pile-up and log them one by one">Activate</button>
       <button id="btnCwToggle" class="sm" title="CW keyboard">CW</button>
       <button id="btnVkToggle" class="sm" hidden title="Voice keyer">Voice</button>
-      <button id="btnWf" class="sm" title="Waterfall across the bottom of the screen (PSK31, WSPR beacon; click a signal to tune)">Waterfall</button>
+      <button id="btnWf" class="sm" title="Waterfall across the bottom of the screen (PSK, RTTY, Olivia, Feld Hell, WSPR; click a signal to tune)">Waterfall</button>
       <button id="btnLogbook" class="sm ${logShown() ? 'on' : ''}" title="Show the logbook on the right (click again to hide)">Logbook <span id="logCount" class="pill">0</span></button>
       <button id="btnSettings" class="sm" aria-label="Settings">⚙︎</button>
     </div>
@@ -301,14 +306,22 @@ $('#app').innerHTML = `
   <section class="wfstrip" id="wfStrip" hidden>
     <div class="wfbar">
       <select id="wfMode" class="sm" aria-label="Waterfall mode">
-        <option value="">Watch &amp; tune</option><option value="psk">PSK31</option><option value="wspr">WSPR beacon</option>
+        <option value="">Watch &amp; tune</option><option value="psk">PSK</option><option value="rtty">RTTY</option><option value="olivia">Olivia</option><option value="hell">Feld Hell</option><option value="wspr">WSPR</option>
       </select>
-      <span class="wfctl" data-wfm="psk"><label class="hint inl"><input type="checkbox" id="pskAfc" checked /> AFC</label><span class="pill mono" id="pskHz">—</span><span class="qbar"><i id="pskQ"></i></span><button class="sm" id="pskClear">Clear</button></span>
+      <span class="wfctl" data-wfm="psk"><select id="pskBaud" class="sm" aria-label="PSK speed"><option value="PSK31">PSK31</option><option value="PSK63">PSK63</option><option value="PSK125">PSK125</option></select></span>
+      <span class="wfctl" data-wfm="rtty">
+        <select id="rtShift" class="sm" aria-label="Shift" title="Shift between the tones"><option value="170">170 Hz</option><option value="200">200 Hz</option><option value="425">425 Hz</option><option value="850">850 Hz</option></select>
+        <select id="rtBaud" class="sm" aria-label="Speed"><option value="45.45">45.45 bd</option><option value="50">50 bd</option><option value="75">75 bd</option></select>
+        <label class="hint inl" title="Swap mark and space (for signals sent upside down)"><input type="checkbox" id="rtRev" /> Rev</label>
+      </span>
+      <span class="wfctl" data-wfm="olivia"><select id="olMode" class="sm" aria-label="Olivia tones/bandwidth" title="Tones / bandwidth (8/250 is the most common on HF)"></select></span>
+      <span class="wfctl" data-wfm="psk rtty olivia hell"><label class="hint inl" data-wfm="psk rtty"><input type="checkbox" id="pskAfc" checked /> AFC</label><span class="pill mono" id="pskHz">—</span><span class="qbar" title="Signal quality"><i id="pskQ"></i></span><button class="sm" id="pskClear">Clear</button></span>
       <span class="wfctl" data-wfm="wspr">
         <select id="wsprPwr" class="sm" aria-label="Reported power"></select>
         <label class="hint inl">TX <select id="wsprEvery" class="sm"><option value="1">every cycle</option><option value="3">1 in 3</option><option value="5" selected>1 in 5</option><option value="10">1 in 10</option></select></label>
         <input id="wsprHz" class="sm secs" inputmode="numeric" value="1500" title="Audio frequency (1400–1600)" />
         <button class="sm" id="wsprGo">Start beacon</button>
+        <label class="hint inl" title="Decode WSPR signals every 2 minutes"><input type="checkbox" id="wsprDec" checked /> Decode</label>
         <button class="sm" id="wsprHeard" title="Who heard me (wspr.live)">Heard me</button>
       </span>
       <span class="hint ell" id="wfInfo"></span>
@@ -317,9 +330,11 @@ $('#app').innerHTML = `
     </div>
     <canvas id="wfScale" class="wfscale" height="18"></canvas>
     <canvas id="wfCanvas" class="wfcanvas"></canvas>
-    <div class="pskrx mono" id="pskRx" data-wfm="psk"></div>
-    <div class="psktx" data-wfm="psk">
-      <input id="pskText" class="grow" placeholder="Type PSK31 text, Enter to send" autocomplete="off" />
+    <div class="pskrx mono" id="pskRx" data-wfm="psk rtty olivia"></div>
+    <div class="hellrx" data-wfm="hell"><canvas id="hellCanvas" height="84"></canvas></div>
+    <div class="wsprrx" id="wsprRx" data-wfm="wspr"></div>
+    <div class="psktx" data-wfm="psk rtty olivia hell">
+      <input id="pskText" class="grow" placeholder="Type text, Enter to send" autocomplete="off" />
       <div class="chips" id="pskMacros"></div>
       <button class="sm" id="pskSend">Send</button><button class="sm" id="pskStop">Stop</button>
     </div>
@@ -347,7 +362,7 @@ $('#app').innerHTML = `
     <select id="qSig" aria-label="Their program"><option value="">—</option>${SIGS.map((x) => `<option>${x}</option>`).join('')}</select>
     <input id="qRef" class="ref" placeholder="Their ref" autocapitalize="characters" autocomplete="off" />
     <input id="qFreq" class="freqin" placeholder="kHz" inputmode="decimal" />
-    <select id="qMode" aria-label="Log mode">${['SSB', 'CW', 'FT8', 'FT4', 'AM', 'FM', 'RTTY', 'PSK31', 'JS8', 'JTTY', 'WSPR'].map((m) => `<option>${m}</option>`).join('')}</select>
+    <select id="qMode" aria-label="Log mode">${['SSB', 'CW', 'FT8', 'FT4', 'AM', 'FM', 'RTTY', 'PSK31', 'PSK63', 'PSK125', 'OLIVIA', 'HELL', 'JS8', 'JTTY', 'WSPR'].map((m) => `<option>${m}</option>`).join('')}</select>
     <label class="rst">S<input id="qSent" inputmode="numeric" /></label>
     <label class="rst">R<input id="qRcvd" inputmode="numeric" /></label>
     <label class="time">UTC<input id="qTime" inputmode="numeric" /></label>
@@ -4485,8 +4500,12 @@ setInterval(() => void tryFlushSpots(), 60_000);
 // Waterfall strip: watch & tune, PSK31, WSPR beacon
 // ======================================================================
 const CW_PITCH = 600;
-let wfMode: '' | 'psk' | 'wspr' = '';
-let pskDec: Psk31Decoder | null = null;
+type WfMode = '' | 'psk' | 'rtty' | 'olivia' | 'hell' | 'wspr';
+let wfMode: WfMode = '';
+/** The keyboard-mode receiver in use (PSK, RTTY, Olivia or Hell). */
+interface KbdRx { readonly freq: number; quality: number; afc?: boolean; setFreq(hz: number): void; process(x: Float32Array): void }
+let pskDec: KbdRx | null = null;
+const KBD_MODES: WfMode[] = ['psk', 'rtty', 'olivia', 'hell'];
 let pskTx: { ctx: AudioContext; src: AudioBufferSourceNode } | null = null;
 let wsprTimer: ReturnType<typeof setTimeout> | null = null;
 let wsprCycle = 0;
@@ -4502,11 +4521,13 @@ const wf: WaterfallStrip = new WaterfallStrip($('#wfCanvas') as HTMLCanvasElemen
       return { hz: a, label: sp.call, color: SIG_COLORS[sp.sig] ?? '#ffb020' };
     }).filter((m) => m.hz > 50 && m.hz < wf.maxHz - 50);
   },
-  cursorHz: () => (wfMode === 'psk' && pskDec ? pskDec.freq : wfMode === 'wspr' ? Number(inp('#wsprHz').value) || 1500 : null),
+  cursorHz: () => (KBD_MODES.includes(wfMode) && pskDec ? pskDec.freq : wfMode === 'wspr' ? Number(inp('#wsprHz').value) || 1500 : null),
   onPick: (rf, audio) => {
-    if (wfMode === 'psk') {
-      const hz = snapPeak(audio, 20);
-      if (!pskDec) startPskDecoder(hz); else pskDec.setFreq(hz);
+    if (KBD_MODES.includes(wfMode)) {
+      // PSK/Hell: snap to the trace. RTTY: the click is between the two tones. Olivia: the middle of the signal.
+      const baud = PSK_BAUDS[($('#pskBaud') as HTMLSelectElement).value] ?? 31.25;
+      const hz = wfMode === 'psk' ? snapCentre(audio, baud * 1.3) : wfMode === 'hell' ? snapPeak(audio, 20) : audio;
+      if (!pskDec) startKbdDecoder(hz); else pskDec.setFreq(hz);
       $('#pskHz').textContent = `${Math.round(hz)} Hz`;
       return;
     }
@@ -4531,6 +4552,19 @@ function snapPeak(hz: number, span: number) {
   for (let b = Math.round((hz - span) / binHz); b <= Math.round((hz + span) / binHz); b++) if (b > 0 && b < spec.length && spec[b] > spec[best]) best = b;
   return best * binHz;
 }
+/** Centre of the energy near a click (a PSK signal has two humps either side of its centre). */
+function snapCentre(hz: number, span: number) {
+  const a = wf.analyser, ctx = wf.ctx;
+  if (!a || !ctx) return hz;
+  const spec = new Float32Array(a.frequencyBinCount);
+  a.getFloatFrequencyData(spec);
+  const binHz = ctx.sampleRate / a.fftSize;
+  let num = 0, den = 0, floor = Infinity;
+  const lo = Math.max(1, Math.round((hz - span) / binHz)), hi = Math.min(spec.length - 1, Math.round((hz + span) / binHz));
+  for (let b = lo; b <= hi; b++) floor = Math.min(floor, spec[b]);
+  for (let b = lo; b <= hi; b++) { const p = 10 ** ((spec[b] - floor) / 10) - 1; num += p * b * binHz; den += p; }
+  return den > 0 ? num / den : hz;
+}
 /** Reopen every radio audio stream (after the audio rate changes). */
 async function restartRadioAudio() {
   await ft8.restartAudio();
@@ -4544,15 +4578,19 @@ async function showWaterfall(show: boolean) {
   $('#btnWf').classList.toggle('on', show);
   settings.waterfall.show = show; save(settings);
   if (show && !wf.running) {
-    try { await wf.start(settings.waterfall.source || settings.ft8.input); }
-    catch (e) { $('#wfInfo').textContent = `No audio: ${(e as Error).message}. Pick the radio's audio in Settings → Radio → Waterfall strip.`; }
+    try {
+      await wf.start(settings.waterfall.source || settings.ft8.input);
+      // Receivers chosen before the audio was open: start them now, at the real sample rate.
+      if (KBD_MODES.includes(wfMode)) startKbdDecoder(pskDec?.freq ?? 1000);
+      if (wfMode === 'wspr' && inp('#wsprDec').checked) startWsprRx();
+    } catch (e) { $('#wfInfo').textContent = `No audio: ${(e as Error).message}. Pick the radio's audio in Settings → Radio → Waterfall strip.`; }
   }
-  if (!show && wf.running && !wsprTimer && !pskTx) { wf.stop(); pskDec = null; }
+  if (!show && wf.running && !wsprTimer && !pskTx) { stopWsprRx(); wf.stop(); pskDec = null; }
   applyWaterfallSettings();
 }
 function applyWaterfallSettings() {
   ($('#wfCanvas') as HTMLElement).style.height = `${settings.waterfall.height}px`;
-  document.querySelectorAll<HTMLElement>('#wfStrip [data-wfm]').forEach((el) => { el.hidden = el.dataset.wfm !== wfMode; });
+  document.querySelectorAll<HTMLElement>('#wfStrip [data-wfm]').forEach((el) => { el.hidden = !el.dataset.wfm!.split(' ').includes(wfMode); });
 }
 async function fillWfDevices() {
   try {
@@ -4563,32 +4601,84 @@ async function fillWfDevices() {
 }
 $('#btnWf').addEventListener('click', () => void showWaterfall(!wfShown()));
 $('#wfClose').addEventListener('click', () => void showWaterfall(false));
+const KBD_HINT: Record<string, string> = {
+  psk: 'Click a PSK trace to read it. 20 m PSK31 is around 14.070 MHz.',
+  rtty: 'Click between the two RTTY tones. 20 m RTTY is around 14.080–14.090 MHz.',
+  olivia: 'Click the middle of an Olivia signal (8/250 is the usual one, e.g. 14.072 or 7.072 MHz).',
+  hell: 'Click a Feld Hell trace. The text is painted, not decoded: read it in the strip below.',
+};
 $('#wfMode').addEventListener('change', () => {
-  wfMode = ($('#wfMode') as HTMLSelectElement).value as typeof wfMode;
+  wfMode = ($('#wfMode') as HTMLSelectElement).value as WfMode;
+  settings.waterfall.mode = wfMode; save(settings);
   applyWaterfallSettings();
-  if (wfMode === 'psk') {
+  stopWsprRx();
+  if (KBD_MODES.includes(wfMode)) {
     if (radio && st.connected && radio.caps.modes.includes('DATA-U') && st.mode !== 'DATA-U') void radio.setMode('DATA-U').catch(() => undefined);
-    startPskDecoder(pskDec?.freq ?? 1000);
-    $('#wfInfo').textContent = 'Click a PSK31 trace to read it. 20 m PSK31 is around 14.070 MHz.';
+    startKbdDecoder(pskDec?.freq ?? (wfMode === 'olivia' ? 1500 : 1000));
+    $('#wfInfo').textContent = KBD_HINT[wfMode];
     renderPskMacros();
   } else { pskDec = null; wf.onSamples = null; }
   if (wfMode === 'wspr') {
     const sel = $('#wsprPwr') as HTMLSelectElement;
     if (!sel.options.length) sel.innerHTML = WSPR_POWERS.map((d) => `<option value="${d}">${d} dBm (${d >= 30 ? `${Math.round(10 ** ((d - 30) / 10))} W` : `${Math.round(10 ** ((d - 30) / 10) * 1000)} mW`})</option>`).join('');
     sel.value = String(wattsToDbm(st.powerW ?? (settings.rig === 'qmx' ? 5 : 5)));
-    $('#wfInfo').textContent = wsprTimer ? 'Beacon running' : 'Sends your call, grid and power every few even minutes. Check "Heard me" afterwards.';
+    $('#wfInfo').textContent = wsprTimer ? 'Beacon running' : 'Decodes WSPR every 2 minutes; the beacon sends your call, grid and power. Check "Heard me" afterwards.';
+    if (inp('#wsprDec').checked) startWsprRx();
   }
   wf.drawScale();
 });
+['#pskBaud', '#rtShift', '#rtBaud', '#rtRev', '#olMode'].forEach((id) => $(id).addEventListener('change', () => {
+  settings.waterfall.kbd = { psk: ($('#pskBaud') as HTMLSelectElement).value, shift: Number(($('#rtShift') as HTMLSelectElement).value), baud: Number(($('#rtBaud') as HTMLSelectElement).value), rev: inp('#rtRev').checked, olivia: ($('#olMode') as HTMLSelectElement).value };
+  save(settings);
+  if (KBD_MODES.includes(wfMode)) startKbdDecoder(pskDec?.freq ?? 1000);
+}));
+($('#olMode') as HTMLSelectElement).innerHTML = OLIVIA_MODES.map((m) => `<option value="${oliviaName(m)}">${oliviaName(m)}</option>`).join('');
+{
+  const k = settings.waterfall.kbd;
+  if (k) {
+    ($('#pskBaud') as HTMLSelectElement).value = k.psk; ($('#rtShift') as HTMLSelectElement).value = String(k.shift);
+    ($('#rtBaud') as HTMLSelectElement).value = String(k.baud); inp('#rtRev').checked = k.rev; ($('#olMode') as HTMLSelectElement).value = k.olivia;
+  } else ($('#olMode') as HTMLSelectElement).value = '8/250';
+}
+const oliviaMode = () => { const [t, b] = ($('#olMode') as HTMLSelectElement).value.split('/').map(Number); return { tones: t || 8, bw: b || 250 }; };
+const rttyOpts = () => ({ shift: Number(($('#rtShift') as HTMLSelectElement).value) || 170, baud: Number(($('#rtBaud') as HTMLSelectElement).value) || 45.45, reverse: inp('#rtRev').checked });
+/** The mode name for the log bar and ADIF. */
+const kbdLogMode = () => (wfMode === 'psk' ? ($('#pskBaud') as HTMLSelectElement).value : wfMode === 'rtty' ? 'RTTY' : wfMode === 'olivia' ? 'OLIVIA' : 'HELL');
 
-// ---- PSK31 receive ----
-function startPskDecoder(hz: number) {
+// ---- Keyboard modes: receive ----
+function startKbdDecoder(hz: number) {
   const rate = wf.ctx?.sampleRate ?? 48000;
-  pskDec = new Psk31Decoder(hz, rate);
-  pskDec.afc = inp('#pskAfc').checked;
-  pskDec.onChar = (ch) => appendPsk(ch, false);
+  if (wfMode === 'rtty') {
+    const d = new RttyDecoder(hz, rate, rttyOpts());
+    d.afc = inp('#pskAfc').checked; d.onChar = (ch) => appendPsk(ch, false); pskDec = d;
+  } else if (wfMode === 'olivia') {
+    const d = new OliviaDecoder(hz, rate, oliviaMode());
+    d.onChar = (ch) => appendPsk(ch, false); pskDec = d;
+  } else if (wfMode === 'hell') {
+    const d = new HellDecoder(hz, rate);
+    d.onColumn = drawHellColumn; pskDec = d;
+  } else {
+    const d = new Psk31Decoder(hz, rate, PSK_BAUDS[($('#pskBaud') as HTMLSelectElement).value] ?? 31.25);
+    d.afc = inp('#pskAfc').checked; d.onChar = (ch) => appendPsk(ch, false); pskDec = d;
+  }
   wf.onSamples = (d: Float32Array) => { pskDec?.process(d); };
   $('#pskHz').textContent = `${Math.round(hz)} Hz`;
+}
+/** Feld Hell: paint each column twice, one above the other (so slanted text stays readable). */
+function drawHellColumn(col: Float32Array) {
+  const cv = $('#hellCanvas') as HTMLCanvasElement, c = cv.getContext('2d')!;
+  if (cv.width !== cv.clientWidth && cv.clientWidth > 0) cv.width = cv.clientWidth;
+  const px = 3, W = 2;
+  c.drawImage(cv, -W, 0);
+  const dark = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#000';
+  c.fillStyle = dark; c.fillRect(cv.width - W, 0, W, cv.height);
+  for (let copy = 0; copy < 2; copy++) {
+    for (let r = 0; r < HELL_ROWS; r++) {
+      const v = Math.round(col[r] * 255);
+      c.fillStyle = `rgb(${v},${v},${Math.min(255, v + 20)})`;
+      c.fillRect(cv.width - W, cv.height - (copy * HELL_ROWS + r + 1) * px, W, px);
+    }
+  }
 }
 let pskLine = '';
 function appendPsk(text: string, mine: boolean) {
@@ -4613,13 +4703,13 @@ function linkCalls(span: HTMLElement) {
 $('#pskRx').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-call]');
   if (!b) return;
-  inp('#qCall').value = b.dataset.call!; qMode.value = 'PSK31'; qModeTouched = true; setRstDefaults(true);
+  inp('#qCall').value = b.dataset.call!; qMode.value = kbdLogMode(); qModeTouched = true; setRstDefaults(true);
   inp('#qCall').dispatchEvent(new Event('input'));
 });
-$('#pskAfc').addEventListener('change', () => { if (pskDec) pskDec.afc = inp('#pskAfc').checked; });
-$('#pskClear').addEventListener('click', () => { $('#pskRx').innerHTML = ''; });
+$('#pskAfc').addEventListener('change', () => { if (pskDec && 'afc' in pskDec) pskDec.afc = inp('#pskAfc').checked; });
+$('#pskClear').addEventListener('click', () => { $('#pskRx').innerHTML = ''; const cv = $('#hellCanvas') as HTMLCanvasElement; cv.getContext('2d')!.clearRect(0, 0, cv.width, cv.height); });
 setInterval(() => {
-  if (wfMode !== 'psk' || !pskDec) return;
+  if (!KBD_MODES.includes(wfMode) || !pskDec) return;
   ($('#pskQ') as HTMLElement).style.width = `${Math.round(Math.max(0, pskDec.quality) * 100)}%`;
   $('#pskHz').textContent = `${Math.round(pskDec.freq)} Hz`;
 }, 300);
@@ -4660,19 +4750,102 @@ async function pskSend(text: string) {
   if (radio.caps.modes.includes('DATA-U') && st.mode !== 'DATA-U') await radio.setMode('DATA-U').catch(() => undefined);
   const hz = pskDec?.freq ?? 1000;
   const rate = 48000;
-  const audio = encodePsk31(` ${text} `, hz, rate);
-  appendPsk(`\n${text}\n`, true);
+  const audio = wfMode === 'rtty' ? encodeRtty(text, hz, rate, rttyOpts())
+    : wfMode === 'olivia' ? encodeOlivia(` ${text} `, oliviaMode(), hz, rate)
+    : wfMode === 'hell' ? encodeHell(text, hz, rate)
+    : encodePsk31(` ${text} `, hz, rate, 0.8, 24, PSK_BAUDS[($('#pskBaud') as HTMLSelectElement).value] ?? 31.25);
+  if (wfMode !== 'hell') appendPsk(`\n${text}\n`, true);
   try {
     await radio.setPtt(true);
     pskTx = await playTx(audio, rate, () => { pskTx = null; void radio?.setPtt(false).catch(() => undefined); });
-    if (pskDec) pskDec.afc = false; // don't chase our own signal
+    if (pskDec && 'afc' in pskDec) pskDec.afc = false; // don't chase our own signal
   } catch (e) { pskTx = null; await radio.setPtt(false).catch(() => undefined); flash((e as Error).message, true); }
-  setTimeout(() => { if (pskDec) pskDec.afc = inp('#pskAfc').checked; }, audio.length / rate * 1000 + 500);
+  setTimeout(() => { if (pskDec && 'afc' in pskDec) pskDec.afc = inp('#pskAfc').checked; }, audio.length / rate * 1000 + 500);
 }
 function pskStop() { if (pskTx) { try { pskTx.src.stop(); } catch { /* ended */ } } }
 inp('#pskText').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const t = inp('#pskText').value; inp('#pskText').value = ''; void pskSend(t); } });
 $('#pskSend').addEventListener('click', () => { const t = inp('#pskText').value; inp('#pskText').value = ''; void pskSend(t); });
 $('#pskStop').addEventListener('click', () => pskStop());
+
+// ---- WSPR receive: record each even-minute cycle at 12 kHz and decode it in a worker ----
+interface WsprRec { buf: Float32Array; n: number; start: number; dial: number; acc: number; accN: number; pos: number; ratio: number; tx: boolean }
+let wsprRec: WsprRec | null = null;
+let wsprRxTap: ((d: Float32Array, rate: number) => void) | null = null;
+let wsprWorker: Worker | null = null;
+let wsprJob = 0;
+let wsprBusy = false;
+const wsprHeard: (WsprSpot & { utc: string })[] = [];
+function startWsprRx() {
+  stopWsprRx();
+  if (!wf.running) { $('#wsprRx').innerHTML = '<p class="hint">No radio audio yet: pick it in Settings → Radio.</p>'; return; }
+  wsprRxTap = feedWspr;
+  wf.taps.add(wsprRxTap);
+  renderWsprRx();
+}
+function stopWsprRx() { if (wsprRxTap) wf.taps.delete(wsprRxTap); wsprRxTap = null; wsprRec = null; }
+function feedWspr(d: Float32Array, rate: number) {
+  const now = Date.now() + settings.ft8.clockMs;
+  if (!wsprRec) {
+    const into = now % 120_000;
+    if (into > 1500) return; // wait for the next even minute
+    wsprRec = { buf: new Float32Array(12000 * 116), n: Math.round((into / 1000) * 12000), start: now - into, dial: st.freqHz, acc: 0, accN: 0, pos: 0, ratio: rate / 12000, tx: !!wsprTx };
+    renderWsprRx();
+  }
+  const r = wsprRec;
+  for (let k = 0; k < d.length; k++) {
+    r.acc += d[k]; r.accN++; r.pos += 1;
+    if (r.pos >= r.ratio) { r.pos -= r.ratio; if (r.n < r.buf.length) r.buf[r.n++] = r.acc / r.accN; r.acc = 0; r.accN = 0; }
+  }
+  if (wsprTx) r.tx = true;
+  if (r.n >= r.buf.length) {
+    wsprRec = null;
+    // Skip cycles we transmitted in, or where the radio changed band.
+    if (!r.tx && Math.abs(st.freqHz - r.dial) < 500) void decodeWsprCycle(r);
+  }
+}
+async function decodeWsprCycle(r: WsprRec) {
+  if (wsprBusy) return;
+  wsprBusy = true; renderWsprRx();
+  const utc = new Date(r.start).toISOString().slice(11, 16).replace(':', '');
+  const done = (spots: WsprSpot[]) => {
+    wsprBusy = false;
+    for (const s of spots) wsprHeard.unshift({ ...s, utc });
+    wsprHeard.splice(300);
+    renderWsprRx(spots.length);
+  };
+  try {
+    if (!wsprWorker) wsprWorker = new WsprWorker();
+    const id = ++wsprJob;
+    const res = await new Promise<{ spots?: WsprSpot[]; error?: string }>((resolve) => {
+      const on = (e: MessageEvent) => { if (e.data?.id === id) { wsprWorker!.removeEventListener('message', on); resolve(e.data); } };
+      wsprWorker!.addEventListener('message', on);
+      wsprWorker!.postMessage({ samples: r.buf, rate: 12000, dialHz: r.dial, id }, [r.buf.buffer]);
+    });
+    if (res.error) throw new Error(res.error);
+    done(res.spots ?? []);
+  } catch (e) {
+    // No worker (or it failed): decode here instead. The screen pauses for a moment.
+    try { const m = await import('./digi/wsprdec'); const bb = m.toBaseband(r.buf, 12000); done(m.decodeWspr(bb.i, bb.q, r.dial)); }
+    catch { wsprBusy = false; log('err', `WSPR decode: ${(e as Error).message}`); renderWsprRx(); }
+  }
+}
+function renderWsprRx(found?: number) {
+  const home = myLatLon();
+  const next = new Date(Math.ceil((Date.now() + settings.ft8.clockMs) / 120_000) * 120_000).toISOString().slice(11, 16);
+  const status = !wsprRxTap ? 'Decoding is off.' : wsprBusy ? 'Decoding…' : wsprRec ? `Listening since ${new Date(wsprRec.start).toISOString().slice(11, 16)}z; decode in about ${Math.max(0, Math.round((wsprRec.start + 116_000 - Date.now()) / 1000))} s.`
+    : `Waiting for the next even minute (${next}z).`;
+  $('#wsprRx').innerHTML = `<div class="hint wsprstat">${esc(status)}${found !== undefined ? ` Last cycle: ${found} decoded.` : ''}</div>
+    ${wsprHeard.length ? `<table class="wsprtbl"><thead><tr><th>UTC</th><th>dB</th><th>DT</th><th>MHz</th><th>Drift</th><th>Call</th><th>Grid</th><th>Power</th><th>${settings.units === 'km' ? 'Km' : 'Mi'}</th></tr></thead><tbody>
+    ${wsprHeard.map((s) => { const ll = gridToLatLon(s.grid); const d = home && ll ? Math.round(toUnit(distanceMiles(home, ll), settings.units)) : '';
+      return `<tr><td class="mono">${s.utc}</td><td class="mono">${s.snr}</td><td class="mono">${s.dt.toFixed(1)}</td><td class="mono">${(s.freqHz / 1e6).toFixed(6)}</td><td class="mono">${s.drift}</td><td><a href="#" class="mono" data-wcall="${esc(s.call)}">${esc(s.call)}</a></td><td class="mono">${esc(s.grid)}</td><td class="mono">${s.dbm} dBm</td><td class="mono">${d.toLocaleString()}</td></tr>`; }).join('')}
+    </tbody></table>` : ''}`;
+}
+$('#wsprRx').addEventListener('click', (e) => {
+  const a = (e.target as HTMLElement).closest<HTMLElement>('[data-wcall]');
+  if (a) { e.preventDefault(); void openCallCard(a.dataset.wcall!); }
+});
+$('#wsprDec').addEventListener('change', () => { if (inp('#wsprDec').checked && wfMode === 'wspr') startWsprRx(); else { stopWsprRx(); renderWsprRx(); } });
+setInterval(() => { if (wfMode === 'wspr' && wfShown() && !wsprBusy) renderWsprRx(); }, 10_000);
 
 // ---- WSPR beacon ----
 function wsprStatus(t: string) { if (wfMode === 'wspr') $('#wfInfo').textContent = t; }
@@ -4727,7 +4900,11 @@ $('#wsprHeard').addEventListener('click', async () => {
   } catch (e) { wsprStatus(`wspr.live: ${(e as Error).message}`); }
 });
 applyWaterfallSettings();
-if (settings.waterfall.show) void showWaterfall(true);
+if (settings.waterfall.show) void showWaterfall(true).then(() => {
+  // Back to the mode used last time (receive only; nothing is sent).
+  const m = settings.waterfall.mode;
+  if (m && m !== wfMode) { ($('#wfMode') as HTMLSelectElement).value = m; $('#wfMode').dispatchEvent(new Event('change')); }
+});
 
 
 // ======================================================================

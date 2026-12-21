@@ -1,0 +1,32 @@
+import { encodeBlock, encodeOlivia, OliviaDecoder, oliviaLayout } from '../src/digi/olivia';
+let failed = 0;
+const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) failed++; };
+let seed = 9; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+const L = oliviaLayout({ tones: 8, bw: 250 }, 1500);
+ok(L.symLen === 512 && L.toneHz === 31.25 && L.firstCarrier === 89, `8/250 layout like fldigi (${JSON.stringify(L)})`);
+ok(oliviaLayout({ tones: 32, bw: 1000 }, 1500).symLen === 512, '32/1000 symbol length');
+ok(encodeBlock([65, 66, 67], 3).every((v) => v >= 0 && v < 8), 'block encodes to tone numbers');
+function run(text: string, tones: number, bw: number, txHz: number, rxHz: number, rate: number, noise: number) {
+  const m = { tones, bw };
+  const sig = encodeOlivia(text, m, txHz, rate, 0.5);
+  const x = new Float32Array(sig.length + rate * 3);
+  const off = rate;
+  for (let i = 0; i < x.length; i++) x[i] = (i >= off && i - off < sig.length ? sig[i - off] : 0) + noise * gauss();
+  const d = new OliviaDecoder(rxHz, rate, m);
+  let out = '';
+  d.onChar = (c) => { out += c; };
+  for (let i = 0; i < x.length; i += 2048) d.process(x.subarray(i, i + 2048));
+  return out;
+}
+const msg = 'CQ CQ de K7STY K7STY pse k';
+let o = run(msg, 8, 250, 1500, 1500, 8000, 0.02);
+ok(o.includes('K7STY K7STY'), `8/250 clean: "${o}"`);
+o = run(msg, 8, 250, 1520, 1500, 48000, 0.5);
+ok(o.includes('K7STY'), `8/250, 20 Hz off, noisy, 48 kHz: "${o}"`);
+o = run(msg, 16, 500, 1500, 1500, 44100, 0.3);
+ok(o.includes('K7STY K7STY'), `16/500 at 44.1 kHz: "${o}"`);
+o = run(msg, 32, 1000, 1500, 1500, 8000, 0.2);
+ok(o.includes('K7STY'), `32/1000: "${o}"`);
+console.log(failed ? `${failed} FAILED` : 'All Olivia tests passed');
+process.exit(failed ? 1 : 0);

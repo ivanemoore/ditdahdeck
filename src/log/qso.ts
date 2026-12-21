@@ -34,7 +34,8 @@ export interface Qso {
 /** The ADIF MODE/SUBMODE pair for a logged QSO (FT4, JS8, JTTY → MFSK; PSK31 → PSK). */
 export function adifModeOf(q: Pick<Qso, 'mode' | 'submode'>): { mode: string; submode?: string } {
   if (q.mode === 'FT4' || q.mode === 'JS8' || q.mode === 'JTTY') return { mode: 'MFSK', submode: q.mode };
-  if (q.mode === 'PSK31' || q.mode === 'PSK63') return { mode: 'PSK', submode: q.mode };
+  if (q.mode === 'PSK31' || q.mode === 'PSK63' || q.mode === 'PSK125') return { mode: 'PSK', submode: q.mode };
+  if (q.mode.startsWith('OLIVIA')) return { mode: 'OLIVIA', submode: q.mode.includes(' ') ? q.mode : q.submode };
   return { mode: q.mode, submode: q.submode };
 }
 
@@ -52,7 +53,7 @@ export function adifMode(rigMode: string): { mode: string; submode?: string } {
   }
 }
 
-export const defaultRst = (mode: string) => (mode === 'CW' || mode === 'RTTY' ? '599' : mode === 'FT8' || mode === 'FT4' ? '-10' : '59');
+export const defaultRst = (mode: string) => (mode === 'CW' || mode === 'RTTY' || mode.startsWith('PSK') || mode.startsWith('OLIVIA') || mode === 'HELL' ? '599' : mode === 'FT8' || mode === 'FT4' ? '-10' : '59');
 
 const f = (tag: string, v: string | number | undefined | null) => {
   if (v === undefined || v === null || v === '') return '';

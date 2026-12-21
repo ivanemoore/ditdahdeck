@@ -29,7 +29,7 @@ logbook and uploads, with screenshots.
 
 | | What you get |
 |---|---|
-| **Mac app** | USB serial, radio audio for FT8/FT4/CW/PSK31/WSPR, UDP logging (PoLo, Log4OM…), spots, online logbook uploads, LoTW signing with TQSL |
+| **Mac app** | USB serial, radio audio for FT8/FT4/CW/PSK/RTTY/Olivia/Hell/WSPR, UDP logging (PoLo, Log4OM…), spots, online logbook uploads, LoTW signing with TQSL |
 | **Android app** | USB serial over OTG, radio audio, UDP logging to PoLo on the same device, spots, online logbook uploads |
 | Web (Chrome) | rig control and spots only (browsers can't send UDP) |
 
@@ -54,7 +54,10 @@ logbook and uploads, with screenshots.
   check before transmitting.
 - **CW:** keyboard sending (through the radio's memory or by keying a line on the second USB port), macros,
   Enter-sends-message, and a CW decoder.
-- **Also:** waterfall strip, PSK31, a WSPR beacon, JS8Call/WSJT-X companion logging, statistics (programs,
+- **Keyboard modes and WSPR:** a waterfall strip that reads and sends PSK31/63/125, RTTY (45.45–75 baud,
+  170–850 Hz shift), Olivia (4/125 to 32/1000) and Feld Hell, a WSPR beacon, and a WSPR decoder that lists
+  everything heard each two-minute cycle.
+- **Also:** JS8Call/WSJT-X companion logging, statistics (programs,
   states by band and mode, DXCC, grids, events such as 12 Days of Christmas), a contest calendar with
   Cabrillo export, special-event tracking, offline callsign database, and miles or kilometres.
 
@@ -72,10 +75,16 @@ The [How-To guide](docs/HOWTO.md#3-set-up-your-radio) has the details.
 - The G90 power and S-meter scales, and the QMX in general (written from QRP Labs' CAT manual and tested
   against a simulator).
 - FT-710 meter calibration and some Rig ▾ panel commands (taken from the FTDX10 CAT manual, the same family).
-- PSK31 and WSPR on the air, PSK Reporter upload, and the QRZ / Club Log / World Radio League / eQSL / LoTW
+- PSK, RTTY, Olivia, Feld Hell and WSPR (send and decode) on the air: they're tested against generated signals
+  with noise, not yet against real stations. WSPR decoding is a little less sensitive than WSJT-X (about −25 dB
+  against −28 dB).
+- PSK Reporter upload, and the QRZ / Club Log / World Radio League / eQSL / LoTW
   uploads against the live services.
 - Android: some phones drop the radio's USB connection while its audio is streaming. See
   [Troubleshooting](docs/HOWTO.md#13-troubleshooting).
+
+## Future features
+FT2 and JTTY are on hold for now; [docs/FUTURE.md](docs/FUTURE.md) explains why and lists other ideas.
 
 ## Build it yourself
 Needs Node.js **24 or newer**.
@@ -96,7 +105,7 @@ version. [docs/PUBLISHING.md](docs/PUBLISHING.md) covers releases and signing.
 src/radio/          radio interface; FT-710 (Yaesu CAT), G90 (CI-V) and QMX drivers
 src/transport/      Web Serial, Android USB and simulated radios
 src/ft8/            FT8/FT4 audio engine, message sequencer, hunting, the Digital screen
-src/digi/           CW decoder, PSK31, WSPR
+src/digi/           CW decoder, PSK31/63/125, RTTY, Olivia, Feld Hell, WSPR beacon and decoder
 src/spots/          Spothole/POTA/HOTA sources, filters and merging, self-spotting
 src/log/            QSO model and ADIF, imported history, logbook filters, statistics
 src/lookup/         callsign lookup services

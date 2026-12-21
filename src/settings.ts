@@ -28,7 +28,12 @@ export interface Settings {
   udp: { enabled: boolean; host: string; port: number; clientId: string; sendStatus: boolean; sendDecodes?: boolean };
   spots: { sigs: string[]; includeDx: boolean; currentBandOnly: boolean; modes: string[]; maxAgeMin: number; hideQrt: boolean; hide: HideOpts };
   events: EventDef[];
-  waterfall: { show: boolean; height: number; source: string };
+  waterfall: {
+    show: boolean; height: number; source: string;
+    /** Last mode used on the strip, and the keyboard modes' options. */
+    mode?: string;
+    kbd?: { psk: string; shift: number; baud: number; rev: boolean; olivia: string };
+  };
   /** CW decoder under the CW keyboard / waterfall. */
   cwDecode: { on: boolean; afc: boolean; squelch?: number };
   settingsTab: string;

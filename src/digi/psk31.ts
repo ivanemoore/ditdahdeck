@@ -1,5 +1,7 @@
-// PSK31 (BPSK31): 31.25 baud, varicode, cosine-shaped phase reversals. Encoder and a small decoder with AFC.
+// BPSK31 / BPSK63 / BPSK125: varicode, cosine-shaped phase reversals. Encoder and a small decoder with AFC.
 export const PSK31_BAUD = 31.25;
+/** Baud rates of the BPSK modes. */
+export const PSK_BAUDS: Record<string, number> = { PSK31: 31.25, PSK63: 62.5, PSK125: 125 };
 
 // G3PLX varicode, ASCII 0–127. No code contains "00"; characters are separated by "00".
 const VARICODE = [
@@ -32,9 +34,10 @@ export function pskBits(text: string, preamble = 32): string {
 }
 
 /** Generate PSK31 audio: preamble, text, carrier tail with a smooth ramp at both ends. */
-export function encodePsk31(text: string, audioHz: number, sampleRate: number, amp = 0.8, tailSymbols = 24): Float32Array {
-  const bits = pskBits(text) + '1'.repeat(tailSymbols);
-  const sps = sampleRate / PSK31_BAUD;
+export function encodePsk31(text: string, audioHz: number, sampleRate: number, amp = 0.8, tailSymbols = 24, baud = PSK31_BAUD): Float32Array {
+  const k = Math.round(baud / PSK31_BAUD); // faster modes: longer preamble/tail in symbols
+  const bits = pskBits(text, 32 * k) + '1'.repeat(tailSymbols * k);
+  const sps = sampleRate / baud;
   const total = Math.ceil((bits.length + 1) * sps);
   const out = new Float32Array(total);
   const w = (2 * Math.PI * audioHz) / sampleRate;
@@ -57,7 +60,7 @@ export function encodePsk31(text: string, audioHz: number, sampleRate: number, a
   return out.subarray(0, n);
 }
 
-/** Streaming PSK31 receiver at one audio frequency. */
+/** Streaming BPSK receiver (PSK31/63/125) at one audio frequency. */
 export class Psk31Decoder {
   freq: number;
   onChar: ((ch: string) => void) | null = null;
@@ -76,9 +79,9 @@ export class Psk31Decoder {
   private bits = '';
   private q2r = 0; private q2i = 0;
 
-  constructor(freq: number, private rate: number) {
+  constructor(freq: number, private rate: number, readonly baud = PSK31_BAUD) {
     this.freq = freq;
-    this.subLen = rate / PSK31_BAUD / 16;
+    this.subLen = rate / baud / 16;
   }
 
   setFreq(hz: number) { this.freq = hz; this.bits = ''; this.quality = 0; }
@@ -123,7 +126,7 @@ export class Psk31Decoder {
     this.q2i = this.q2i * 0.92 + 0.08 * Math.sin(2 * d);
     this.quality = Math.hypot(this.q2r, this.q2i);
     const drift = Math.atan2(this.q2i, this.q2r) / 2;
-    if (this.afc && this.quality > 0.5) this.freq += (drift / (2 * Math.PI)) * PSK31_BAUD * 0.1;
+    if (this.afc && this.quality > 0.5) this.freq += (drift / (2 * Math.PI)) * this.baud * 0.1;
     let rel = d - drift;
     if (rel > Math.PI) rel -= 2 * Math.PI; else if (rel < -Math.PI) rel += 2 * Math.PI;
     const bit = Math.abs(rel) < Math.PI / 2 ? '1' : '0';
