@@ -50,8 +50,10 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <button id="btnRigPanel" class="sm" title="More rig controls: filters, noise blanker, AGC, split, RIT…">Rig ▾</button>
     <button id="btnPtt" class="ptt sm">PTT</button>
     <div class="spacer"></div>
-    <span class="utc" id="utc">--:--:--z</span>
-    <span class="batt mono" id="batt" hidden title="Radio supply voltage"></span>
+    <div class="clockbatt">
+      <span class="utc" id="utc">--:--:--z</span>
+      <span class="batt mono" id="batt" hidden title="Radio supply voltage"></span>
+    </div>
   </header>
 
   <div class="rigpanel" id="rigPanel" hidden></div>

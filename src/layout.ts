@@ -46,8 +46,7 @@ export const CONTAINERS: Container[] = [
       { sel: '#btnRigPanel', id: 'rigbtn', label: 'Rig ▾' },
       { sel: '#btnPtt', id: 'ptt', label: 'PTT' },
       { sel: '.rigbar > .spacer', id: 'spacer', label: 'Spacer' },
-      { sel: '#utc', id: 'utc', label: 'UTC clock' },
-      { sel: '#batt', id: 'batt', label: 'Battery voltage' },
+      { sel: '.rigbar > .clockbatt', id: 'utc', label: 'UTC clock and voltage' },
     ],
   },
   {
