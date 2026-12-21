@@ -1180,6 +1180,36 @@ function modeForScreen(digital: boolean) {
     void r.setMode(ssbFor(st.freqHz)).catch((e: Error) => log('err', e.message));
   }
 }
+/**
+ * On the Digital screen, its own band and mode menus (FT8/RTTY…, and bands at their digital frequencies) take the
+ * place of the rig bar's band and mode menus, so there's one place to change them and it sets the radio properly.
+ */
+let digiSelHome: { parent: Node; next: Node | null } | null = null;
+function placeDigiSelectors(on: boolean) {
+  const mode = $('#f8Mode'), band = $('#f8Band'), rigMode = $('#rigMode');
+  if (!mode || !band || !rigMode) return;
+  if (!digiSelHome) digiSelHome = { parent: mode.parentNode!, next: band.nextSibling };
+  ($('#rigBand') as HTMLElement).hidden = on;
+  rigMode.hidden = on;
+  if (on && mode.parentNode !== rigMode.parentNode) {
+    rigMode.after(mode, band);
+  } else if (!on && mode.parentNode === rigMode.parentNode) {
+    digiSelHome.parent.insertBefore(mode, digiSelHome.next);
+    digiSelHome.parent.insertBefore(band, digiSelHome.next);
+  }
+  mode.classList.toggle('inbar', on); band.classList.toggle('inbar', on);
+  // The rig bar is ordered with CSS order (Edit layout): take the place of its mode menu.
+  mode.style.order = band.style.order = on ? rigMode.style.order : '';
+  syncDigiBand();
+}
+/** The Digital band menu shows the band the radio is on (it's the only band menu on that screen). */
+function syncDigiBand() {
+  const sel = $('#f8Band') as HTMLSelectElement | null;
+  if (!sel || document.activeElement === sel) return;
+  const b = st.connected ? bandOf(st.freqHz)?.name ?? '' : '';
+  const v = [...sel.options].some((o) => o.value === b) ? b : '';
+  if (sel.value !== v) sel.value = v;
+}
 function setFt8Mode(on: boolean) {
   if (on && $('#shell').classList.contains('actmode')) setActMode(false);
   if (on !== settings.ft8Mode) modeForScreen(on);
@@ -1190,6 +1220,7 @@ function setFt8Mode(on: boolean) {
   $('#btnFt8').classList.toggle('on', on);
   void updateCwRx(isCwStripShown());
   ($('#ft8View') as HTMLElement).hidden = !on;
+  placeDigiSelectors(on);
   ft8.setVisible(on);
   rigAuto.check();
   syncKbdLog();
@@ -2199,6 +2230,7 @@ function render(s: RadioState) {
   const rb = $('#rigBand') as HTMLSelectElement;
   if (document.activeElement !== rb) rb.value = band?.name ?? '';
   rb.classList.toggle('oob', s.connected && !band);
+  if (settings.ft8Mode) syncDigiBand();
   const rm = $('#rigMode') as HTMLSelectElement;
   if (document.activeElement !== rm && RIG_MODES.includes(s.mode)) rm.value = s.mode;
   $('#btnPtt').classList.toggle('tx', s.tx);
@@ -2601,6 +2633,9 @@ const ft8 = initFt8({
   },
 });
 ($('#ft8View') as HTMLElement).hidden = !settings.ft8Mode;
+placeDigiSelectors(settings.ft8Mode);
+// Again once the toolbar layout has been applied (it can rebuild the rig bar).
+setTimeout(() => placeDigiSelectors(settings.ft8Mode), 0);
 ft8.setVisible(settings.ft8Mode);
 placePane();
 

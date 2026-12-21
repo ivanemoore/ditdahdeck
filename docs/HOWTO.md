@@ -89,7 +89,9 @@ In **Settings → Radio**:
 Then press **Connect** on the rig bar. The radio's mode follows the screen: the Digital screen puts it in its data
 mode (DATA-U on the FT-710, U-D on the G90 — that needs G90 firmware 1.8 or later, otherwise plain USB), the Digital screen also
 goes back to the band and frequency where you last used it (20 m FT8 last time → 14.074 MHz again, in the data mode),
-including when DitDahDeck starts on the Digital screen. Going back
+including when DitDahDeck starts on the Digital screen. On the Digital screen, its mode menu (FT8, RTTY…) and band menu
+(bands at their digital frequencies) take the place of the rig bar's band and mode menus, so there's one place to
+change them. Going back
 to the main screen puts a data mode back to USB or LSB for the band, and opening the **CW** panel puts it in CW (and
 back to the previous mode when you close it). On radios that can't send CW over CAT (the G90), the CW panel is the
 decoder only, unless you set up a keying line in Settings → Radio → CW keying. **SPLIT** appears next to the VFO letter while the radio is in split

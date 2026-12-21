@@ -306,6 +306,8 @@ dialog .row > label { min-width: 0; }
 .f8head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border-bottom: 1px solid var(--line); }
 .f8head .sm { padding: 4px 9px; font-size: 13px; }
 .f8title { font-size: 15px; letter-spacing: .04em; margin-right: 2px; }
+/* The Digital screen's mode and band menus, moved into the rig bar in place of its own. */
+#f8Mode.inbar { font-size: inherit; letter-spacing: normal; margin-right: 0; font-weight: 600; }
 .f8status { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46ch; }
 .f8slot, .f8lvl { position: relative; display: inline-block; width: 70px; height: 8px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
 .f8lvl { width: 44px; }
