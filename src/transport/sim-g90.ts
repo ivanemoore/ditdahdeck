@@ -14,6 +14,8 @@ export class SimG90Transport implements Transport {
   att = 0; af = 128; split = 0; data = 0;
   /** Pretend to be older firmware without command 0x26. */
   noData26 = false;
+  /** Pretend the radio takes U-D / L-D but can't report it (no 0x26 read). */
+  noRead26 = false;
 
   async open() { this.open_ = true; }
   async close() { this.open_ = false; }
@@ -44,6 +46,7 @@ export class SimG90Transport implements Transport {
       case 0x26:
         if (this.noData26) return this.nak();
         if (d.length >= 4) { this.mode = d[1]; this.data = d[2]; return this.ack(); }
+        if (this.noRead26) return this.nak();
         return this.reply(0x26, [0x00, this.mode, this.data, 0x01]);
       case 0x07: if (d[0] === 0xb0) { /* swap */ } else this.vfo = d[0]; return this.ack();
       case 0x16: if (d.length > 1) { this.sw[d[0]] = d[1]; return this.ack(); } if (d[0] === 0x44) return this.reply(0x16, [0x44, 0]); return this.reply(0x16, [d[0], this.sw[d[0]] ?? 0]); // like the G90: COMP always reads off

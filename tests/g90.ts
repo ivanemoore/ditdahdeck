@@ -42,6 +42,21 @@ for (const echo of [false, true]) {
   await rig.disconnect();
 }
 
+// Takes U-D / L-D but can't report it: the data mode is kept as set, and USB really turns it off.
+{
+  const sim = new SimG90Transport();
+  sim.noRead26 = true;
+  const rig = new G90(sim, { pollMs: 40 });
+  await rig.connect();
+  await rig.setMode('DATA-U');
+  await sleep(1100);
+  ok(sim.data === 1 && rig.state.mode === 'DATA-U', 'no 0x26 read: still shows U-D after polling');
+  await rig.setMode('USB');
+  await sleep(1100);
+  ok(sim.data === 0 && rig.state.mode === 'USB', 'no 0x26 read: USB turns U-D off');
+  await rig.disconnect();
+}
+
 // Older firmware (before 1.8) has no command 0x26: data modes fall back to USB/LSB.
 {
   const sim = new SimG90Transport();

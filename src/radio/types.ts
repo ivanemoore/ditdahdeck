@@ -34,6 +34,8 @@ export const emptyState = (): RadioState => ({
 
 export interface RadioCapabilities {
   modes: Mode[];
+  /** What the radio itself calls a mode, when it differs (G90: U-D / L-D for the data modes). */
+  modeLabels?: Partial<Record<Mode, string>>;
   maxPowerW: number;
   minPowerW: number;
   hasTuner: boolean;

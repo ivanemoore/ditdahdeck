@@ -21,6 +21,7 @@ export interface G90Options { address?: number; pollMs?: number }
 export class G90 implements Radio {
   readonly caps: RadioCapabilities = {
     modes: ['LSB', 'USB', 'CW', 'CW-R', 'AM', 'DATA-U', 'DATA-L'],
+    modeLabels: { 'DATA-U': 'U-D', 'DATA-L': 'L-D' },
     maxPowerW: MAX_W, minPowerW: 1, hasTuner: true, hasCwTextSend: false,
   };
   state: RadioState = emptyState();
@@ -33,6 +34,10 @@ export class G90 implements Radio {
   private opts: Required<G90Options>;
   /** Whether the radio takes command 0x26 (mode + data: U-D / L-D), firmware 1.8 and later. null = not known yet. */
   private data26: boolean | null = null;
+  /** Whether the radio can report U-D / L-D (command 0x26 read); setting it can work when reading doesn't. */
+  private read26: boolean | null = null;
+  /** The data mode as last set here, for when the radio can't report it. */
+  private dataOn = false;
 
   constructor(private transport: Transport, opts: G90Options = {}) {
     this.opts = { address: 0x70, pollMs: 300, ...opts };
@@ -62,17 +67,26 @@ export class G90 implements Radio {
 
   /** The mode, including U-D / L-D (command 0x26 on firmware 1.8+; plain 0x04 before that). */
   private async readMode() {
-    if (this.data26 !== false) {
+    if (this.read26 !== false) {
       try {
         const d = await this.link.read(0x26, 0x00); // [mode, data on/off, filter]
-        this.data26 = true;
-        const base = CODE_TO_MODE[d[0]] ?? 'OTHER';
-        this.update({ mode: d[1] && (base === 'USB' || base === 'LSB') ? (base === 'USB' ? 'DATA-U' : 'DATA-L') : base });
-        return;
-      } catch { if (this.data26 === null) this.data26 = false; }
+        if (d.length >= 2) {
+          this.read26 = true;
+          const base = CODE_TO_MODE[d[0]] ?? 'OTHER';
+          this.dataOn = !!d[1] && (base === 'USB' || base === 'LSB');
+          this.update({ mode: this.dataOn ? (base === 'USB' ? 'DATA-U' : 'DATA-L') : base });
+          return;
+        }
+        this.read26 = false;
+      } catch { if (this.read26 === null) this.read26 = false; }
     }
+    // The plain mode read can't tell USB from U-D: keep the data mode as it was set here, while the sideband matches.
     const d = await this.link.read(0x04);
-    this.update({ mode: CODE_TO_MODE[d[0]] ?? 'OTHER' });
+    const base = CODE_TO_MODE[d[0]] ?? 'OTHER';
+    if (base !== 'USB' && base !== 'LSB') this.dataOn = false;
+    const cur = this.state.mode;
+    const keep = this.dataOn && ((base === 'USB' && cur === 'DATA-U') || (base === 'LSB' && cur === 'DATA-L'));
+    this.update({ mode: keep ? cur : base });
   }
 
   private async pollLoop() {
@@ -131,6 +145,7 @@ export class G90 implements Radio {
       try {
         await this.link.set(0x26, [0x00, code, 0x01, 0x01]);
         this.data26 = true;
+        this.dataOn = true;
         this.update({ mode: m });
         return;
       } catch {
@@ -139,6 +154,7 @@ export class G90 implements Radio {
       }
     }
     // Plain modes (and data modes on older firmware): command 0x06, which also turns the data mode off.
+    this.dataOn = false;
     this.update({ mode: data ? (m === 'DATA-U' ? 'USB' : 'LSB') : m });
     await this.link.set(0x06, [code]);
   }

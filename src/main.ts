@@ -1169,8 +1169,10 @@ function modeForScreen(digital: boolean) {
     }
     const want = rigInfo(settings.rig).dataMode;
     const m: Mode = r.caps.modes.includes(want) ? want : 'USB';
-    if (st.mode !== m && st.mode !== 'DATA-L') void r.setMode(m).catch((e: Error) => log('err', e.message));
-  } else if (st.mode === 'DATA-U' || st.mode === 'DATA-L') {
+    // Always sent (not only when the mode looks different): some radios can't report their data mode.
+    if (st.mode !== 'DATA-L' || !r.caps.modes.includes('DATA-L')) void r.setMode(m).catch((e: Error) => log('err', e.message));
+  } else if (['DATA-U', 'DATA-L', 'USB', 'LSB'].includes(st.mode)) {
+    // Back to USB/LSB for the band: sent even if it already reads USB/LSB, to be sure the data mode is off.
     void r.setMode(ssbFor(st.freqHz)).catch((e: Error) => log('err', e.message));
   }
 }
@@ -2361,7 +2363,7 @@ function applyCaps(r: Radio) {
   const pw = inp('#power');
   pw.min = String(r.caps.minPowerW); pw.max = String(r.caps.maxPowerW);
   const sel = $('#rigMode') as HTMLSelectElement;
-  sel.innerHTML = RIG_MODES.filter((m) => r.caps.modes.includes(m)).map((m) => `<option>${m}</option>`).join('');
+  sel.innerHTML = RIG_MODES.filter((m) => r.caps.modes.includes(m)).map((m) => `<option value="${m}">${r.caps.modeLabels?.[m] ?? m}</option>`).join('');
   sel.value = st.mode;
   // The CW panel is always available: the decoder works on any radio. Sending needs CAT CW (FT-710, QMX) or a
   // keying line (Settings → Radio → CW keying); without one the panel says so.
