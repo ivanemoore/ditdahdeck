@@ -1148,6 +1148,9 @@ function syncKbdLog() {
   const o = settings.ft8.other ?? '';
   $('#shell').classList.toggle('kbdlog', settings.ft8Mode && (o.startsWith('PSK') || o === 'RTTY' || o === 'OLIVIA' || o === 'HELL'));
 }
+/** While going back to the Digital screen's frequency, don't record the old one as its last frequency. */
+let digiRestoringUntil = 0;
+let lastFreqSave: ReturnType<typeof setTimeout> | undefined;
 /** SSB sideband by band: LSB below 10 MHz except 60 m, USB above. */
 const ssbFor = (hz: number): Mode => (hz < 10_000_000 && !(hz >= 5_000_000 && hz < 5_500_000) ? 'LSB' : 'USB');
 /**
@@ -1158,6 +1161,12 @@ function modeForScreen(digital: boolean) {
   if (!radio || !st.connected || st.tx) return;
   const r = radio;
   if (digital) {
+    // Back to where the Digital screen was last used (its mode, FT8, RTTY…, is remembered by the screen itself).
+    const back = settings.ft8.lastFreqHz;
+    if (back && Math.abs(back - st.freqHz) > 50) {
+      digiRestoringUntil = Date.now() + 3000;
+      void r.setFrequency(back).then(() => flash(`Back to ${(back / 1e6).toFixed(3)} MHz, where you last used ${settings.ft8.other || settings.ft8.mode}`)).catch((e: Error) => log('err', e.message));
+    }
     const want = rigInfo(settings.rig).dataMode;
     const m: Mode = r.caps.modes.includes(want) ? want : 'USB';
     if (st.mode !== m && st.mode !== 'DATA-L') void r.setMode(m).catch((e: Error) => log('err', e.message));
@@ -2158,6 +2167,11 @@ function renderBattery(s: RadioState) {
 }
 function render(s: RadioState) {
   renderBattery(s);
+  // Remember where the Digital screen is used (band menu, tuning, clicking a spot), to come back to it next time.
+  if (settings.ft8Mode && s.connected && s.freqHz && !s.tx && Date.now() > digiRestoringUntil && s.freqHz !== settings.ft8.lastFreqHz && bandOf(s.freqHz)) {
+    settings.ft8.lastFreqHz = s.freqHz;
+    clearTimeout(lastFreqSave); lastFreqSave = setTimeout(() => save(settings), 2000);
+  }
   rigAuto.check();
   ($('#splitBadge') as HTMLElement).hidden = !(s.connected && s.split);
   st = s;
@@ -2282,9 +2296,18 @@ async function attach(r: Radio & { stopCw?: () => void }, quiet = false): Promis
   r.onState = onRadioState;
   r.onLog = log;
   userDisconnect = false;
+  // Opened on the Digital screen: don't record where the radio is until it has gone back to the last frequency.
+  if (settings.ft8Mode) digiRestoringUntil = Date.now() + 15000;
   try {
     await r.connect();
     applyCaps(r);
+    // Opened on the Digital screen: go to where it was last used.
+    if (settings.ft8Mode) {
+      // Wait for the first reading of the radio, then go back (and don't record where it was before that).
+      let tries = 0;
+      const go = () => { if (st.connected && st.freqHz) { digiRestoringUntil = Date.now() + 3000; modeForScreen(true); } else if (++tries < 20) setTimeout(go, 300); else digiRestoringUntil = 0; };
+      setTimeout(go, 300);
+    }
     log('info', `Connected: ${r.state.model}`);
     flash(`Connected: ${r.state.model}`);
     if (settings.keepAwake && 'wakeLock' in navigator) { try { wakeLock = await navigator.wakeLock.request('screen'); } catch { /* not allowed */ } }

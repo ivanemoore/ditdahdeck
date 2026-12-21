@@ -126,6 +126,8 @@ export const RIG_MODELS: { id: RigModel; label: string; baud: number; stopBits: 
 export const rigInfo = (id: RigModel) => RIG_MODELS.find((r) => r.id === id) ?? RIG_MODELS[0];
 
 export interface Ft8Settings {
+  /** Where the radio was the last time the Digital screen was used: going back there returns to it. */
+  lastFreqHz?: number;
   other?: string;       // Digital screen in a keyboard/beacon mode (PSK31, RTTY, OLIVIA, HELL, WSPR); '' = FT8/FT4
   input: string;        // audio input deviceId ('' = default)
   output: string;       // audio output deviceId ('' = default)
