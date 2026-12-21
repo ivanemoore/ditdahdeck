@@ -126,7 +126,7 @@ const feed = new SpotholeFeed();
 const SIG_COLORS: Record<string, string> = {
   POTA: '#3ddc97', SOTA: '#f5a524', WWFF: '#4cc9f0', WWBOTA: '#b388ff', LLOTA: '#5aa9ff', HOTA: '#ff8fab',
   GMA: '#e9c46a', HEMA: '#c77dff', Tiles: '#90be6d', DX: '#8b9bab',
-  PARC: '#2ec4b6', DTMBA: '#e76f51', JCC: '#f4a6c0', DXpedition: '#ff595e', QRP: '#ffca3a', Satellite: '#8ac926', Contest: '#f15bb5',
+  PARC: '#2ec4b6', DTMBA: '#e76f51', JCC: '#f4a6c0', DFCF: '#a8dadc', DXpedition: '#ff595e', QRP: '#ffca3a', Satellite: '#8ac926', Contest: '#f15bb5',
 };
 const myLatLon = () => gridToLatLon(settings.myGrid);
 const pane = (): Pane => {

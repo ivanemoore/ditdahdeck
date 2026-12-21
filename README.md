@@ -38,7 +38,7 @@ logbook and uploads, with screenshots.
   S/PO/SWR meters, a SPLIT indicator, and a **Rig ▾** panel with the radio's filters, noise reduction, notch, split
   and RIT/XIT. Profiles remember a radio's port, power and audio settings. Optional tuning on band change (at the
   lowest power, then the power goes back) and a power setting per mode for each radio.
-- **Spots:** POTA, SOTA, WWFF, HOTA, WWBOTA, LLOTA, Tiles on the Air, GMA, HEMA, DTMBA, JCC and more through
+- **Spots:** POTA, SOTA, WWFF, HOTA, WWBOTA, LLOTA, Tiles on the Air, GMA, HEMA, DTMBA, JCC, DFCF and more through
   [Spothole](https://spothole.app), plus DX cluster/RBN and [Spotted Ham](https://www.spottedham.com/). Duplicate spots from different sources are merged.
   Click a spot to tune the radio and fill in the log bar. Filters, alerts, a band map and a map view.
 - **Logging:** a log bar that's always there, callsign lookup (QRZ, HamQTH, HamDB, Callook, Spothole), a local

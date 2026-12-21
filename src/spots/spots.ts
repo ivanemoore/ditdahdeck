@@ -4,12 +4,12 @@
 import { httpGetJson } from '../platform';
 
 /** Program names as Spothole uses them (Tiles on the Air is "Tiles"). */
-export const PROGRAMS = ['POTA', 'SOTA', 'WWFF', 'WWBOTA', 'LLOTA', 'HOTA', 'GMA', 'HEMA', 'Tiles', 'PARC', 'DTMBA', 'JCC', 'DXpedition', 'QRP', 'Satellite', 'Contest'];
+export const PROGRAMS = ['POTA', 'SOTA', 'WWFF', 'WWBOTA', 'LLOTA', 'HOTA', 'GMA', 'HEMA', 'Tiles', 'PARC', 'DTMBA', 'JCC', 'DFCF', 'DXpedition', 'QRP', 'Satellite', 'Contest'];
 /**
  * Programs with no spotting site of their own: their spots are DX cluster spots that name them in the comment
  * ("DTMBA I-1616 RM", "JCC 1001"), picked out by commentPrograms().
  */
-export const COMMENT_PROGRAMS = ['DTMBA', 'JCC'];
+export const COMMENT_PROGRAMS = ['DTMBA', 'JCC', 'DFCF'];
 /** Programs you can't activate yourself (they're kinds of spot, not places). */
 export const SPOT_ONLY_PROGRAMS = ['DXpedition', 'QRP', 'Satellite', 'Contest'];
 
@@ -100,7 +100,7 @@ export function normalizeSpothole(raw: Raw): Spot | null {
 }
 
 /**
- * DTMBA (Italian award: references like I-1616, often with the province, "DTMBA I-1616 RM") and JCC (Japan Century
+ * DFCF (French castles) too. DTMBA (Italian award: references like I-1616, often with the province, "DTMBA I-1616 RM") and JCC (Japan Century
  * Cities, JARL: 4–6 digit city numbers, "JCC 1001") from a spot's comment. The spot keeps its other programs.
  */
 export function commentPrograms(s: Spot): Spot {
@@ -114,6 +114,9 @@ export function commentPrograms(s: Spot): Spot {
   if (d) add('DTMBA', `I-${d[1].padStart(4, '0')}${d[2] && d[2] !== 'QS' ? ` ${d[2]}` : ''}`);
   const j = /\bJCC\b[\s:#.-]*(\d{4,6})\b/.exec(c);
   if (j) add('JCC', j[1]);
+  // DFCF (French castles and fortifications): "DFCF-42044", "DFCF 11126", older "DFCF 37-095".
+  const f = /\bDFCF\b[\s:#.-]*(\d{2,3})(\s*-\s*)?(\d{3})\b/.exec(c);
+  if (f) add('DFCF', f[2] ? `${f[1]}-${f[3]}` : `${f[1]}${f[3]}`);
   return s;
 }
 
