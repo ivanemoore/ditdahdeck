@@ -151,6 +151,8 @@ whether you've worked them before.
 - **@** on a spot opens a full Log QSO window filled in from the spot, for when you want to check everything
   first.
 - **✕** hides a station for the session.
+- **Spot Filters → Hide → Bands the radio doesn't have** (on by default) hides spots your radio can't work, such as
+  6 m and 2 m on the G90, or 2 m on the FT-710. The QMX shows every band, since its bands depend on the model.
 - If the list is empty, it says which filters are hiding the spots. **Spot Filters → Reset all spot filters**
   goes back to all programs, modes and bands.
 - **Programs ▾** picks which programs to show. Besides POTA, SOTA, WWFF and the rest it has **DTMBA** (an Italian

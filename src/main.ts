@@ -1393,6 +1393,7 @@ function renderSfMenu() {
       <div class="menusub">${scopes.map(([k, l]) => `<label><input type="radio" name="hideScope" value="${k}" ${h.workedScope === k ? 'checked' : ''}/> ${l}</label>`).join('')}</div>
       ${item('refs', 'Worked parks / references', h.refs, 'Hide spots whose park/summit/reference you have already worked (POTA uses your hunted list too)')}
       ${item('grids', 'Worked grids', h.grids, 'Hide spots in grid squares you have already worked (spots with a known location)')}
+      ${item('rigBands', `Bands the ${esc(rigInfo(settings.rig).label)} doesn't have`, settings.spots.rigBandsOnly !== false, 'Hide spots on bands your radio can\'t work (for example 6 m and 2 m on the G90)')}
     </div>
     <div class="sfsec"><div class="sfh">Only Show</div>
       ${item('dxOnly', 'Show DX only', h.dxOnly, 'Only stations outside your own country')}
@@ -1435,6 +1436,7 @@ $('#sfMenu').addEventListener('click', (e) => {
     save(settings); renderSfMenu(); renderSpots(); void refreshSpots(); return;
   }
   if (k === 'allmodes') settings.spots.modes = [];
+  else if (k === 'rigBands') { settings.spots.rigBandsOnly = settings.spots.rigBandsOnly === false; save(settings); renderSfMenu(); renderSpots(); return; }
   else if (k === 'dx') { settings.spots.includeDx = !settings.spots.includeDx; save(settings); renderSfMenu(); renderSpots(); void refreshSpots(); return; }
   else if (k === 'none') { h.worked = h.refs = h.grids = h.dxOnly = h.eventsOnly = h.watchOnly = false; settings.spots.modes = []; }
   else if (k in h) (h as unknown as Record<string, boolean>)[k] = !(h as unknown as Record<string, boolean>)[k];
@@ -1518,17 +1520,30 @@ function spotFilterOpts() {
     modes: new Set(settings.spots.modes), maxAgeMin: settings.spots.maxAgeMin, hideQrt: settings.spots.hideQrt,
   };
 }
+/** The radio's bands (the connected radio, else the radio picked in Settings), or null when it has them all. */
+function radioBandList(): string[] | null {
+  if (settings.spots.rigBandsOnly === false) return null;
+  return (radio && st.connected ? radio.caps.bands : undefined) ?? rigInfo(settings.rig).bands ?? null;
+}
+/** Spot filter: on a band the radio has (Spot Filters → Hide → Bands the radio doesn't have). */
+function onRadioBand(sp: Spot): boolean {
+  const list = radioBandList();
+  if (!list) return true;
+  const b = bandOf(sp.freqHz)?.name;
+  return !!b && list.includes(b);
+}
 /** Why the list is empty: which filters hide the spots there are. */
 function emptySpotsText(): string {
   if (!spots.length) return lastSpotFetch ? 'No spots right now.' : 'Loading spots…';
   const o = spotFilterOpts();
   const bandFn = (hz: number) => bandOf(hz)?.name ?? null;
-  const n = (x: typeof o) => filterSpots(spots, x, bandFn).filter((sp) => !hiddenCalls.has(sp.call)).length;
+  const n = (x: typeof o, rb = true) => filterSpots(spots, x, bandFn).filter((sp) => !hiddenCalls.has(sp.call) && (!rb || onRadioBand(sp))).length;
   const why: string[] = [];
   if (o.sigs.size && n({ ...o, sigs: new Set() })) why.push(`Programs (${[...o.sigs].join(', ')})`);
   if (o.band && n({ ...o, band: null })) why.push(`band ${o.band} m${($('#fBand') as HTMLSelectElement).value === '@rig' ? ' (the radio\'s band)' : ''}`);
   if (o.modes.size && n({ ...o, modes: new Set() })) why.push(`modes (${[...o.modes].join(', ')})`);
   if (n({ ...o, maxAgeMin: 100_000 })) why.push(`age (last ${o.maxAgeMin} min)`);
+  if (radioBandList() && n(o, false)) why.push(`bands the ${rigInfo(settings.rig).label} doesn't have`);
   if (o.hideQrt && n({ ...o, hideQrt: false })) why.push('hiding QRT');
   if (!why.length && n(o)) why.push(inp('#fCall').value.trim() ? 'the search box' : 'Spot Filters → Hide / Only show');
   if (!why.length && o.sigs.size && !n({ ...o, sigs: new Set(), band: null, modes: new Set(), maxAgeMin: 100_000 })) why.push('the filters together');
@@ -1587,7 +1602,7 @@ const spotById = (id?: string) => (id ? shownSpots.get(id) ?? spots.find((x) => 
 function visibleSpots(): Spot[] {
   const fb = ($('#fBand') as HTMLSelectElement).value;
   const band = fb === '@rig' ? rigBand()?.name ?? null : fb || null;
-  let list = filterSpots(spots, { ...spotFilterOpts(), band }, (hz) => bandOf(hz)?.name ?? null).filter((s) => !hiddenCalls.has(s.call));
+  let list = filterSpots(spots, { ...spotFilterOpts(), band }, (hz) => bandOf(hz)?.name ?? null).filter((s) => !hiddenCalls.has(s.call) && onRadioBand(s));
   for (const sp of list) shownSpots.set(sp.id, sp);
   if (shownSpots.size > 3000) { shownSpots.clear(); for (const sp of list) shownSpots.set(sp.id, sp); }
   list = applyHide(list, settings.spots.hide, hideCtx());
