@@ -7,8 +7,15 @@ developer does not collect, receive or store any of your data.
 
 ## What stays on your device
 Your log, settings, callsign, grid square, activation references and any keys or passwords you enter
-(QRZ, Club Log, World Radio League, eQSL, LoTW, HOTA, Spothole…) are stored only on your device. Uninstalling
-the app removes them.
+(QRZ, Club Log, World Radio League, eQSL, LoTW, HOTA, Spothole, Spotted Ham…) are stored only on your device.
+Uninstalling the app removes them.
+
+- **Log backups** (Mac app) are ADIF files written to a folder you choose on your own computer (Documents/DitDahDeck
+  Backups unless you pick another). If that folder is in iCloud Drive or Dropbox, that service keeps a copy.
+- **Errors** the app runs into are kept in a list on your device for bug reports. The **diagnostics report** is a
+  file saved where you choose; it leaves out passwords, API keys and email addresses, and it goes nowhere unless you
+  send it yourself.
+- **Map tiles** you view are kept on your device for 90 days so the map works without signal.
 
 ## Permissions
 - **Microphone / audio input:** to hear your radio's receive audio for FT8, FT4, CW, PSK, RTTY, Olivia, Feld Hell and
@@ -21,11 +28,14 @@ the app removes them.
 
 ## Data sent to other services, only when you use them
 DitDahDeck connects directly from your device to the services you turn on, using your own accounts:
-- **Spotting:** POTA, HOTA (cqhota.app), Spothole, DX clusters — your callsign, frequency, mode, reference and
-  comment when you spot yourself. Spot lists are downloaded from POTA, SOTA, WWFF, Spothole, cqhota.app and others.
+- **Spotting:** POTA, HOTA (cqhota.app), Spothole, DX clusters and, if you add its key, Spotted Ham
+  (spottedham.com) — your callsign, frequency, mode, reference and comment when you spot yourself. Spot lists are
+  downloaded from POTA, SOTA, WWFF, Spothole, cqhota.app, Spotted Ham and others.
 - **Callsign lookup:** QRZ.com, HamQTH, HamDB, callook.info or Spothole (whichever you choose) receive the callsign you look up.
 - **Logbooks:** QRZ Logbook, Club Log, World Radio League, eQSL and ARRL LoTW receive the QSOs you upload.
-- **PSK Reporter** receives the stations you decode, if you turn on reporting.
+- **PSK Reporter** receives the stations you decode (FT8/FT4, and stations identifying themselves in PSK, RTTY or
+  Olivia), with your callsign and grid, if you turn on reporting.
+- **WSPRnet** receives the WSPR stations you decode, with your callsign, grid and frequency, if you tick Upload.
 - **Map tiles** are loaded from OpenStreetMap (or a tile server you choose).
 
 Each of these services has its own privacy policy. DitDahDeck sends them nothing beyond what is needed for the

@@ -16,6 +16,7 @@ export interface RadioState {
   sLabel: string;             // e.g. "S7", "S9+20"
   poMeter: number | null;     // 0..1 normalised (TX)
   poWatts?: number | null;    // measured output in watts, when the radio reports it
+  supplyV?: number | null;    // supply (battery) voltage, when the radio reports it
   swrMeter: number | null;    // 0..1 normalised (TX)
   swrLabel: string;
   keySpeedWpm: number | null;

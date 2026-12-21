@@ -47,6 +47,7 @@ export const CONTAINERS: Container[] = [
       { sel: '#btnPtt', id: 'ptt', label: 'PTT' },
       { sel: '.rigbar > .spacer', id: 'spacer', label: 'Spacer' },
       { sel: '#utc', id: 'utc', label: 'UTC clock' },
+      { sel: '#batt', id: 'batt', label: 'Battery voltage' },
     ],
   },
   {
@@ -58,6 +59,7 @@ export const CONTAINERS: Container[] = [
       { sel: '#btnCwToggle', id: 'tCw', label: 'CW' },
       { sel: '#btnWf', id: 'tWf', label: 'Waterfall' },
       { sel: '#btnLogbook', id: 'tLog', label: 'Logbook' },
+      { sel: '#btnField', id: 'tField', label: 'Field mode ☀︎' },
       { sel: '#btnSettings', id: 'tSettings', label: 'Settings', locked: true },
     ],
   },

@@ -146,6 +146,8 @@ export class Ft710 implements Radio {
         const raw = parseInt(body.slice(1, 4), 10);
         if (Number.isNaN(raw)) break;
         if (meter === '5') this.update({ poMeter: raw / 255 });
+        // VDD: Hamlib's FT-710 calibration, 192 = 13.8 V (linear from 0).
+        if (meter === '8') this.update({ supplyV: Math.round((raw * 13.8 / 192) * 10) / 10 });
         if (meter === '6') {
           const swr = swrFromRaw(raw);
           this.update({ swrMeter: raw / 255, swrLabel: swr >= 9.9 ? '∞' : swr.toFixed(1) });
@@ -193,7 +195,7 @@ export class Ft710 implements Radio {
           } else {
             await this.link.query('SM0;', 'SM');
           }
-          if (this.pollCount % 10 === 0) { await this.link.query('PC;'); await this.link.query('VS;'); }
+          if (this.pollCount % 10 === 0) { await this.link.query('PC;'); await this.link.query('VS;'); await this.link.query('RM8;', 'RM8'); }
           if (this.pollCount % 25 === 0) await this.link.query('KS;');
         } catch (e) {
           if (this.polling) this.onLog?.('err', (e as Error).message);

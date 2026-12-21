@@ -2,7 +2,7 @@
 
 A walk-through of DitDahDeck, from installing it to uploading your log after an activation. The screenshots
 come from the Mac app connected to an FT-710 during a POTA activation. The phone layout is shown in
-[section 12](#12-on-a-phone).
+[section 13](#13-on-a-phone).
 
 **Contents**
 1. [Install](#1-install)
@@ -16,8 +16,9 @@ come from the Mac app connected to an FT-710 during a POTA activation. The phone
 9. [The logbook](#9-the-logbook)
 10. [After the activation: log files and uploads](#10-after-the-activation-log-files-and-uploads)
 11. [Statistics and contests](#11-statistics-and-contests)
-12. [On a phone](#12-on-a-phone)
-13. [Troubleshooting](#13-troubleshooting)
+12. [In the field](#12-in-the-field)
+13. [On a phone](#13-on-a-phone)
+14. [Troubleshooting](#14-troubleshooting)
 
 ---
 
@@ -41,6 +42,9 @@ come from the Mac app connected to an FT-710 during a POTA activation. The phone
 > the file.
 
 ## 2. Set up your station
+
+The first time DitDahDeck opens, a short **setup** asks for your callsign and grid, your radio and its audio
+devices. You can run it again from the bottom of Settings. Everything it sets is also in **⚙︎ Settings**:
 
 Open **⚙︎ Settings**. Settings are split into tabs (Station, Radio, Digital, Spots & Alerts, Events, Logging,
 Display, Field & Advanced), and DitDahDeck reopens the tab you used last.
@@ -131,8 +135,9 @@ whether you've worked them before.
 
 1. **Settings → Station → What I'm activating:** add your references (or use **📍 What can I activate here?**).
 2. Pick a frequency and **Spot me** (on the Activate page). POTA spots go straight to pota.app and HOTA to
-   cqhota.app; the other programs go through Spothole (it needs a Spothole API key). Self-spots made without
-   signal are sent when you're back online.
+   cqhota.app; the other programs go through Spothole (it needs a Spothole API key). With a Spotted Ham API key
+   (Settings → Spots & Alerts → Self-spotting; get it at spottedham.com → API Keys), every Spot me also goes to
+   Spotted Ham. Self-spots made without signal are sent when you're back online.
 3. Work your hunters: on the Activate page for phone and CW, or on the Digital screen for FT8/FT4.
 4. **Re-spot** when it goes quiet. **QRT** sends a QRT spot to every program and offers to finish the
    activation (log files and uploads, [section 10](#10-after-the-activation-log-files-and-uploads)).
@@ -198,12 +203,20 @@ again to go back.
 | **RTTY** | shift (170 Hz usual), speed (45.45 baud usual), **Rev** | Click between the two tones. Tick **Rev** if you get gibberish. |
 | **Olivia** | tones/bandwidth (8/250 usual) | Click the middle of the signal. Text comes out a block at a time, a few seconds behind. |
 | **Feld Hell** | – | Click the trace. Hell isn't decoded: the text is painted, usually twice, one above the other. Read it there. |
-| **WSPR** | power, **Start beacon**, **Decode** | **Decode** records every even minute and lists the stations heard (call, grid, power, SNR, distance). Click a call for its page. |
+| **WSPR** | power, **Start beacon**, **Decode**, **Upload** | **Decode** records every even minute and lists the stations heard (call, grid, power, SNR, distance). Click a call for its page. **Upload** reports them to WSPRnet (needs your callsign and grid; leave it off if WSJT-X is already uploading from this radio). |
 
 For the keyboard modes, type in the box and press Enter or **Send**; **CQ**, **Answer**, **Exch** and **73** are
 macros, and **Stop** stops sending. Before sending, the app switches the radio to DATA-U if it has that mode, and
 the power check runs as it does for FT8. Drag the border under the waterfall to make it taller or shorter. The
 Digital screen remembers the mode you last used.
+
+- **Band…** lists each mode's usual frequencies (PSK31 14.070, RTTY 14.080, Olivia 14.0715, Feld Hell 14.062,
+  WSPR 14.0956 and so on) and puts the receiver where signals usually sit. These are customs, not channels: listen
+  first.
+- **Click a callsign** in the received text to put it in the log bar with the mode and their frequency. If they
+  sent a report, name, QTH or grid ("UR RST 579", "NAME IS BOB"), those fill in too.
+- With **PSK Reporter** on (Settings → Spots & Alerts), stations that identify themselves ("DE K7ABC") are
+  reported once every 10 minutes, with the signal-to-noise ratio measured on the waterfall.
 
 The **Waterfall** button in the main toolbar still shows a plain waterfall at the bottom of the main screen: click a
 signal to tune the radio to it.
@@ -266,6 +279,10 @@ Press **QRT** and finish the activation, or use Logbook ⋯ → **Activation log
   pending**, or select QSOs and **Send selected to online logbooks**.
 - QSOs logged without signal wait, and go up when the connection comes back.
 - **UDP logging** (Settings → Logging over UDP) sends each QSO to Ham2K PoLo or another logger as you log it.
+- **Log backups** (Settings → Logging): the Mac app saves your log as ADIF files once a day (when it changed) and
+  when you press QRT, in Documents/DitDahDeck Backups or a folder you choose (put it in iCloud Drive to keep a copy
+  off the computer). On a phone, Logbook ⋯ → **Back up the log now** saves through the share sheet, and you can turn
+  on a weekly reminder. Restore with Logbook ⋯ → Import ADIF.
 
 ## 11. Statistics and contests
 
@@ -286,14 +303,26 @@ each QSO's notes.
 
 ![Contests](howto/12-contests.png)
 
-## 12. On a phone
+## 12. In the field
+
+- **☀︎** (next to ⚙︎) switches to field mode: text a quarter bigger and higher contrast, for sunlight. Click again
+  for normal.
+- **Battery:** with the FT-710, the radio's supply voltage shows next to the clock. Set **Low battery below V** in
+  Settings → Display to have it turn red and warn you (it's judged on receive, since voltage dips while
+  transmitting). The G90 and QMX don't report their voltage over CAT.
+- **Maps without signal:** map tiles you've looked at are kept for 90 days. Before you leave, look at the park's
+  map, zoomed the way you'll want it. DitDahDeck doesn't bulk-download maps, because OpenStreetMap's
+  volunteer-run servers ask apps not to. Settings → Field & Advanced shows how much is kept and can clear it.
+- **Parks and summits near you** and the **offline callsign database** are in Settings → Field & Advanced.
+
+## 13. On a phone
 
 ![DitDahDeck on a phone](howto/14-phone.png)
 
 On a phone the frequency is at the top, spots are cards, the map is a strip above them (drag its bottom edge to
 make it taller), and the log bar is pinned to the bottom. Everything else works the same.
 
-## 13. Troubleshooting
+## 14. Troubleshooting
 
 - **The Mac says DitDahDeck "is damaged" or can't be opened:** System Settings → Privacy & Security →
   **Open Anyway**.
@@ -310,5 +339,8 @@ make it taller), and the log bar is pinned to the bottom. Everything else works 
 - **Spots don't show:** check the filters (Programs, Spot Filters, band, age). The status next to the refresh
   button shows if a source is down.
 - **Uploads fail:** the logbook's badges show what went; the CAT traffic log shows the error from the service.
+- **Reporting a bug:** Settings → Field & Advanced → **Save diagnostics report…** saves one text file with the app
+  version, your radio and audio devices, recent errors, the CAT log and your settings (passwords, API keys and
+  email addresses are taken out). Attach it to the bug report.
 
 Questions and bug reports are welcome on the project's GitHub issues page.

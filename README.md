@@ -38,7 +38,7 @@ logbook and uploads, with screenshots.
   S/PO/SWR meters, and a **Rig ▾** panel with the radio's filters, noise reduction, notch, split and RIT/XIT.
   Profiles remember a radio's port, power and audio settings.
 - **Spots:** POTA, SOTA, WWFF, HOTA, WWBOTA, LLOTA, Tiles on the Air, GMA, HEMA and more through
-  [Spothole](https://spothole.app), plus DX cluster/RBN. Duplicate spots from different sources are merged.
+  [Spothole](https://spothole.app), plus DX cluster/RBN and [Spotted Ham](https://www.spottedham.com/). Duplicate spots from different sources are merged.
   Click a spot to tune the radio and fill in the log bar. Filters, alerts, a band map and a map view.
 - **Logging:** a log bar that's always there, callsign lookup (QRZ, HamQTH, HamDB, Callook, Spothole), a local
   log, UDP logging in the WSJT-X format (Ham2K PoLo and others), and uploads to QRZ, Club Log, World Radio
@@ -47,7 +47,7 @@ logbook and uploads, with screenshots.
   current activation, program, reference, band, mode), duplicate finding, per-row editing, multi-select actions,
   distance, and the QSOs drawn on the map beside it. Click a callsign for its page: callbook details, beam
   heading, their local time and every contact you've had with them.
-- **Activating:** set what you're activating (n-fers welcome), self-spot, Re-spot and QRT, a full-screen
+- **Activating:** set what you're activating (n-fers welcome), self-spot (also to Spotted Ham with its API key), Re-spot and QRT, a full-screen
   **Activate** page for pile-ups, and activation log files in each program's own format.
 - **FT8 / FT4:** built-in decoder and transmitter, auto-sequencing, CQ with the program word (CQ POTA),
   hunting with auto-call, a Waiting list so everyone who calls gets worked, automatic logging, and a power
@@ -56,7 +56,13 @@ logbook and uploads, with screenshots.
   Enter-sends-message, and a CW decoder.
 - **Keyboard modes and WSPR:** the Digital screen also reads and sends PSK31/63/125, RTTY (45.45–75 baud,
   170–850 Hz shift), Olivia (4/125 to 32/1000) and Feld Hell, a WSPR beacon, and a WSPR decoder that lists
-  everything heard each two-minute cycle.
+  everything heard each two-minute cycle (with optional WSPRnet upload). The Band menu knows each mode's usual
+  frequencies, clicking a callsign in received text fills in the log bar, and PSK Reporter gets keyboard-mode
+  stations too.
+- **In the field:** automatic daily log backups (Mac), map tiles kept for use without signal, the radio's supply
+  voltage with a low-battery warning (FT-710), and ☀︎ field mode (bigger text, higher contrast for sunlight).
+- **Getting started and help:** a first-run setup (callsign, grid, radio, audio) and a diagnostics report for bug
+  reports (Settings → Field & Advanced), with passwords and keys taken out.
 - **Also:** a waterfall strip, JS8Call/WSJT-X companion logging, statistics (programs,
   states by band and mode, DXCC, grids, events such as 12 Days of Christmas), a contest calendar with
   Cabrillo export, special-event tracking, offline callsign database, and miles or kilometres.
@@ -78,10 +84,12 @@ The [How-To guide](docs/HOWTO.md#3-set-up-your-radio) has the details.
 - PSK, RTTY, Olivia, Feld Hell and WSPR (send and decode) on the air: they're tested against generated signals
   with noise, not yet against real stations. WSPR decoding is a little less sensitive than WSJT-X (about −25 dB
   against −28 dB).
-- PSK Reporter upload, and the QRZ / Club Log / World Radio League / eQSL / LoTW uploads against the live
-  services.
+- PSK Reporter, WSPRnet and Spotted Ham uploads, and the QRZ / Club Log / World Radio League / eQSL / LoTW
+  uploads against the live services (tested against recorded API formats).
+- The FT-710 supply voltage (meter 8, scaled the way Hamlib does) and the shared audio input on Android.
+- The Mac app's backup folder and diagnostics Save dialog (the Electron side couldn't be run here).
 - Android: some phones drop the radio's USB connection while its audio is streaming. See
-  [Troubleshooting](docs/HOWTO.md#13-troubleshooting).
+  [Troubleshooting](docs/HOWTO.md#14-troubleshooting).
 
 ## Future features
 FT2 and JTTY are on hold for now; [docs/FUTURE.md](docs/FUTURE.md) explains why and lists other ideas.
@@ -93,6 +101,7 @@ git clone https://github.com/ivanemoore/ditdahdeck.git
 cd ditdahdeck
 npm install
 npm test         # all the test suites
+npm run build && npm run test:browser   # browser checks (needs Chromium: npx playwright install chromium)
 npm run app      # build and run the Mac app straight away
 npm run mac      # or build the DMG in release/
 ```
@@ -106,6 +115,8 @@ src/radio/          radio interface; FT-710 (Yaesu CAT), G90 (CI-V) and QMX driv
 src/transport/      Web Serial, Android USB and simulated radios
 src/ft8/            FT8/FT4 audio engine, message sequencer, hunting, the Digital screen
 src/digi/           CW decoder, PSK31/63/125, RTTY, Olivia, Feld Hell, WSPR beacon and decoder
+src/ui/             page markup, Digital-screen strip, setup, backups, logbook pages, dialogs
+src/audiohub.ts     one shared radio audio input for FT8, the waterfall and the decoders
 src/spots/          Spothole/POTA/HOTA sources, filters and merging, self-spotting
 src/log/            QSO model and ADIF, imported history, logbook filters, statistics
 src/lookup/         callsign lookup services

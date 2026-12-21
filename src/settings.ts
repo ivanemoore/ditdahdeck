@@ -23,7 +23,9 @@ export interface Settings {
   mySig: string;          // legacy (pre-0.4); migrated into activations
   activations: { sig: string; ref: string }[];
   spotting: { hotaKey: string; spotholeKey: string; gmaPassword: string; tilesPin: string; comment: string; clusterOn: boolean; clusterHost: string; clusterPort: number; spottedHamKey?: string; spottedHamOn?: boolean; spottedHamFeed?: boolean };
-  display: { base: number; log: number; table: number; freq: number; font: 'system' | 'rounded' | 'mono'; poUnit: 'pct' | 'w'; poFullW: number };
+  display: { base: number; log: number; table: number; freq: number; font: 'system' | 'rounded' | 'mono'; poUnit: 'pct' | 'w'; poFullW: number;
+    /** Field mode: bigger text and higher contrast, for sunlight. */ field?: boolean;
+    /** Warn when the radio's supply voltage drops below this (V); 0 = off. */ lowVolts?: number };
   filtersCollapsed: boolean;
   lookup: { primary: string; fallback: string; qrzUser: string; qrzPass: string; hamqthUser: string; hamqthPass: string; hamqthKey: string };
   udp: { enabled: boolean; host: string; port: number; clientId: string; sendStatus: boolean; sendDecodes?: boolean };

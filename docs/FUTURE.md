@@ -27,9 +27,13 @@ QSOs still land in DitDahDeck's log.
 ## Other ideas
 - **JS8 built in.** Today JS8Call runs alongside and DitDahDeck logs its QSOs. A native JS8 decoder is a large
   port (JS8 is a fork of the FT8 code with its own message layer and heartbeat/relay features).
-- **WSPRnet upload** of the WSPR spots DitDahDeck decodes. Needs care so the same spot isn't reported twice
-  when WSJT-X is also running.
 - **WSPR Type 2 and 3 messages** (compound callsigns such as KH6/K7STY, and 6-character grids). The decoder
   only reads the normal Type 1 message today; the others are skipped.
 - **More fldigi modes:** Contestia, MFSK16/32, DominoEX, THOR, and Hell variants other than Feld Hell.
 - **An fldigi bridge** (its XML-RPC interface) so any fldigi mode can use DitDahDeck's rig control and log.
+- **Battery voltage on the QMX and G90.** Neither reports its supply voltage over CAT (the QMX CAT manual has no
+  voltage command; Hamlib has none for the G90), so only the FT-710 shows it.
+- **Saving a map area for offline use.** Today the map keeps the tiles you've viewed. A "download this area" button
+  would need a tile provider that allows it, since OpenStreetMap's servers ask apps not to bulk-download.
+- **Splitting the rest of main.ts.** The page markup and the Digital-screen strip are in their own files now; the
+  settings dialog, spots table and logbook wiring are next.

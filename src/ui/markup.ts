@@ -50,6 +50,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <button id="btnPtt" class="ptt sm">PTT</button>
     <div class="spacer"></div>
     <span class="utc" id="utc">--:--:--z</span>
+    <span class="batt mono" id="batt" hidden title="Radio supply voltage"></span>
   </header>
 
   <div class="rigpanel" id="rigPanel" hidden></div>
@@ -90,6 +91,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button id="btnVkToggle" class="sm" hidden title="Voice keyer">Voice</button>
       <button id="btnWf" class="sm" title="Waterfall across the bottom of the screen: click a signal to tune the radio to it. PSK, RTTY, Olivia, Feld Hell and WSPR are on the Digital screen.">Waterfall</button>
       <button id="btnLogbook" class="sm ${logShown() ? 'on' : ''}" title="Show the logbook on the right (click again to hide)">Logbook <span id="logCount" class="pill">0</span></button>
+      <button id="btnField" class="sm fieldbtn" title="Field mode: bigger text and higher contrast for sunlight (click again for normal)">☀︎</button>
       <button id="btnSettings" class="sm" aria-label="Settings">⚙︎</button>
     </div>
   </div>
@@ -638,7 +640,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button type="button" class="sm" id="btnSaveRefs">Save parks &amp; summits near my grid</button>
       <span class="hint" id="offRefsNote"></span>
     </div>
-    <p class="hint">Saves every reference within ~50 km so "What can I activate here?" works without signal. Map tiles you've viewed are kept for 30 days. Self-spots made without signal are queued and sent when you're back online.</p>
+    <p class="hint">Saves every reference within ~50 km so "What can I activate here?" works without signal. Map tiles you've viewed are kept for 90 days, so look at a park's map (zoomed the way you'll want it) before you leave; DitDahDeck doesn't bulk-download maps, because OpenStreetMap's volunteer-run servers ask apps not to. Self-spots made without signal are queued and sent when you're back online.</p>
     <h3>Events</h3>
     <p class="hint">Special-event operations: a list of callsigns and dates. Spots from event stations get a tag, you can show only event stations (Hide ▾ menu), and DitDahDeck tracks how many you've worked.</p>
     <div id="evList" class="evlist"></div>
@@ -662,6 +664,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label style="width:130px">Accent <span class="profrow"><input type="color" id="dAccent" style="min-width:44px;padding:2px" /><button type="button" class="sm" id="dAccentReset" title="Use the theme's accent">↺</button></span></label>
       <label class="grow">Power meter <select id="dPoUnit"><option value="w">Watts</option><option value="pct">Percent</option></select></label>
       <label style="width:150px" title="Watts at the right-hand end of the PO meter. 0 = the radio's maximum power. Set it so the meter agrees with a wattmeter.">PO full scale W <input id="dPoFull" inputmode="numeric" placeholder="auto" /></label>
+      <label style="width:150px" title="Shows the radio's supply voltage in the top bar (radios that report it over CAT: FT-710) and warns when it drops below this. Blank = no warning.">Low battery below V <input id="dLowV" inputmode="decimal" placeholder="e.g. 11.8" /></label>
       <label class="grow">Distances <select id="dUnits"><option value="mi">Miles</option><option value="km">Kilometres</option></select></label>
       <label class="grow">Font <select id="dFont"><option value="system">System</option><option value="rounded">Rounded</option><option value="mono">Monospace</option></select></label>
     </div>

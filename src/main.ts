@@ -36,7 +36,7 @@ import type { WsprSpot } from './digi/wsprdec';
 import WsprWorker from './digi/wspr.worker.ts?worker&inline';
 import { nextWsprStart, wattsToDbm, wsprAudio, WSPR_DIALS, WSPR_POWERS, wsprSymbols } from './digi/wspr';
 import { renderBandMap } from './bandmap';
-import { applyTheme, THEMES } from './themes';
+import { applyFieldColors, applyTheme, THEMES } from './themes';
 import { applyLayout, defaultLayout, enableEditing, tagLayout } from './layout';
 import { clublogInsert, confirmKey, eqslInbox, eqslInsert, isUploaded, lotwAdif, lotwConfirmations, markUploaded, qrzInsert, tqslOk, TQSL_CODES, wrlCheck, wrlInsert, wrlLogbooks, type UploadTarget } from './net/uploads';
 import { EVENT_TEMPLATES, eventsFor, isActive, newEvent, progress, progressLabel, stillNeeds, upgradeEvents, type EventDef } from './events';
@@ -63,6 +63,7 @@ import { bearing, distanceMiles, greatCircle, gridToLatLon, latLonToGrid, sameGr
 import { fmtDist, toUnit, unitMetres } from './units';
 import { addSplitter, clamp } from './ui/splitter';
 import { initBackup } from './ui/backup';
+import { CachedTiles, clearTileCache, tileCacheStats } from './maptiles';
 import { spottedHamSource } from './spots/spottedham';
 import { initDigiStrip, radioAudioDevice } from './ui/digistrip';
 import { hubState, useRadioAudio, type AudioUse } from './audiohub';
@@ -542,41 +543,6 @@ setInterval(() => {
 // ======================================================================
 // Map + band activity
 // ======================================================================
-/**
- * Tiles you look at are kept in the device's cache (30 days) and used when there's no signal.
- * This is ordinary caching of tiles you view; DitDahDeck never bulk-downloads map areas (OSM's tile policy).
- */
-const TILE_CACHE = 'rigdeck-tiles-v1';
-const CachedTiles = L.TileLayer.extend({
-  createTile(this: L.TileLayer, coords: L.Coords, done: L.DoneCallback) {
-    const img = document.createElement('img');
-    img.alt = '';
-    const url = this.getTileUrl(coords);
-    const fallback = () => { img.onerror = () => done(new Error('tile'), img); img.onload = () => done(undefined, img); img.src = url; };
-    if (!('caches' in window)) { fallback(); return img; }
-    void (async () => {
-      try {
-        const cache = await caches.open(TILE_CACHE);
-        let res = await cache.match(url);
-        const fresh = res && Date.now() - Number(res.headers.get('x-rd-at') ?? 0) < 30 * 86_400_000;
-        if (!res || (!fresh && navigator.onLine)) {
-          const net = await fetch(url, { mode: 'cors' }).catch(() => null);
-          if (net?.ok) {
-            const blob = await net.blob();
-            await cache.put(url, new Response(blob, { headers: { 'content-type': blob.type, 'x-rd-at': String(Date.now()) } }));
-            res = await cache.match(url);
-          }
-        }
-        if (!res) { fallback(); return; }
-        const obj = URL.createObjectURL(await res.blob());
-        img.onload = () => { URL.revokeObjectURL(obj); done(undefined, img); };
-        img.onerror = () => { URL.revokeObjectURL(obj); done(new Error('tile'), img); };
-        img.src = obj;
-      } catch { fallback(); }
-    })();
-    return img;
-  },
-}) as unknown as new (url: string, o: L.TileLayerOptions) => L.TileLayer;
 let map: L.Map | null = null;
 let markers: L.LayerGroup | null = null;
 let homeMarker: L.CircleMarker | null = null;
@@ -2059,7 +2025,22 @@ $('#btnClearLog').addEventListener('click', () => {
 // Rig state → UI
 // ======================================================================
 let lastRenderedBand = '';
+let lowWarned = false;
+/** Supply voltage in the top bar (FT-710 reports it), red below the warning level, with a one-time warning. */
+function renderBattery(s: RadioState) {
+  const el = $('#batt');
+  const v = s.connected ? s.supplyV : null;
+  el.hidden = v == null || v <= 0;
+  if (el.hidden) return;
+  const warnAt = settings.display.lowVolts ?? 0;
+  const low = warnAt > 0 && v! < warnAt && !s.tx; // voltage sags while transmitting: judge it on receive
+  el.textContent = `${v!.toFixed(1)} V`;
+  el.classList.toggle('low', low);
+  if (low && !lowWarned) { lowWarned = true; flash(`Low battery: ${v!.toFixed(1)} V (warning below ${warnAt} V)`, true); }
+  if (!low && warnAt > 0 && v! >= warnAt + 0.3) lowWarned = false;
+}
 function render(s: RadioState) {
+  renderBattery(s);
   st = s;
   // The "Rig's band" spot filter follows the radio: re-filter as soon as the band changes.
   const nowBand = `${s.connected}:${bandOf(s.freqHz)?.name ?? ''}`;
@@ -2539,6 +2520,7 @@ $('#btnSettings').addEventListener('click', () => {
   ($('#dLogPlace') as HTMLSelectElement).value = settings.logView.place ?? 'right';
   ($('#dPoUnit') as HTMLSelectElement).value = settings.display.poUnit ?? 'w';
   inp('#dPoFull').value = settings.display.poFullW ? String(settings.display.poFullW) : '';
+  inp('#dLowV').value = settings.display.lowVolts ? String(settings.display.lowVolts) : '';
   ($('#dTheme') as HTMLSelectElement).value = settings.theme.id;
   inp('#dAccent').value = settings.theme.accent || (getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#f5a524');
   accentTouched = !!settings.theme.accent;
@@ -2622,7 +2604,7 @@ $('#btnSettings').addEventListener('click', () => {
   dlg.showModal();
 });
 dlg.addEventListener('close', () => {
-  if (dlg.returnValue !== 'ok') { applyDisplay(); applyTheme(settings.theme.id, settings.theme.accent); return; }
+  if (dlg.returnValue !== 'ok') { applyDisplay(); return; }
   settings.theme = { id: ($('#dTheme') as HTMLSelectElement).value, accent: accentTouched ? inp('#dAccent').value : '' };
   const site = siteGrid();
   const gridNow = inp('#sGrid').value.trim();
@@ -2630,7 +2612,7 @@ dlg.addEventListener('close', () => {
     && confirm(`You're activating ${site.ref}${site.name ? ` (${site.name})` : ''}, which is in grid ${site.grid}.\n\nUpdate your grid from ${gridNow || '(none)'} to ${site.grid}?`)) {
     inp('#sGrid').value = site.grid;
   }
-  settings.display = readDisplay();
+  settings.display = readDisplay(); applyDisplay();
   const lk = readLookup();
   if (JSON.stringify(lk) !== JSON.stringify(settings.lookup)) clearCallbookSession();
   settings.lookup = lk;
@@ -2850,7 +2832,7 @@ function exitLayoutEdit() {
 }
 const lyChanged = () => { applyLayout(settings.layout); save(settings); setTimeout(() => map?.invalidateSize(), 50); };
 $('#btnEditLayout').addEventListener('click', () => { dlg.close('ok'); setTimeout(enterLayoutEdit, 50); });
-($('#lyTheme') as HTMLSelectElement).addEventListener('change', (e) => { settings.theme = { id: (e.target as HTMLSelectElement).value, accent: '' }; applyTheme(settings.theme.id); save(settings); });
+($('#lyTheme') as HTMLSelectElement).addEventListener('change', (e) => { settings.theme = { id: (e.target as HTMLSelectElement).value, accent: '' }; save(settings); applyDisplay(); });
 ($('#lySide') as HTMLSelectElement).addEventListener('change', (e) => { settings.layout.paneSide = (e.target as HTMLSelectElement).value as 'left' | 'right'; lyChanged(); });
 inp('#lyWidth').addEventListener('input', () => { settings.layout.paneWidth = Number(inp('#lyWidth').value); lyChanged(); });
 inp('#lyWf').addEventListener('input', () => { settings.layout.wfHeight = Number(inp('#lyWf').value); lyChanged(); });
@@ -2951,10 +2933,16 @@ const FONTS: Record<string, string> = {
 };
 function applyDisplay(d = settings.display) {
   const r = document.documentElement.style;
-  r.setProperty('--fs-base', `${d.base}px`);
-  r.setProperty('--fs-table', `${d.table}px`);
-  r.setProperty('--fs-log', `${d.log}px`);
-  r.setProperty('--fs-freq', `${d.freq}px`);
+  // Field mode: everything a quarter bigger and higher contrast (styles.css .fieldmode), for sunlight.
+  const k = d.field ? 1.25 : 1;
+  r.setProperty('--fs-base', `${Math.round(d.base * k)}px`);
+  r.setProperty('--fs-table', `${Math.round(d.table * k)}px`);
+  r.setProperty('--fs-log', `${Math.round(d.log * k)}px`);
+  r.setProperty('--fs-freq', `${Math.round(d.freq * k)}px`);
+  document.documentElement.classList.toggle('fieldmode', !!d.field);
+  applyTheme(settings.theme.id, settings.theme.accent);
+  if (d.field) applyFieldColors(settings.theme.id);
+  $('#btnField').classList.toggle('on', !!d.field);
   r.setProperty('--font-ui', FONTS[d.font] ?? FONTS.system);
   setTimeout(() => map?.invalidateSize(), 50);
 }
@@ -2963,7 +2951,10 @@ const readDisplay = (): Settings['display'] => ({
   log: Number(($('#dLog') as HTMLSelectElement).value), freq: Number(($('#dFreq') as HTMLSelectElement).value),
   font: ($('#dFont') as HTMLSelectElement).value as Settings['display']['font'],
   poUnit: ($('#dPoUnit') as HTMLSelectElement).value as 'pct' | 'w', poFullW: Number(inp('#dPoFull').value) || 0,
+  field: settings.display.field,
+  lowVolts: Number(inp('#dLowV').value) || 0,
 });
+$('#btnField').addEventListener('click', () => { settings.display.field = !settings.display.field; save(settings); applyDisplay(); });
 /** PO meter text: watts (measured if the radio reports it, else meter × full scale) or percent. */
 function poText(frac: number): string {
   if (settings.display.poUnit === 'pct') return `${Math.round(frac * 100)}%`;
@@ -4275,3 +4266,16 @@ setTimeout(() => setup.maybeFirstRun(), 400);
 }
 
 if (new URLSearchParams(location.search).has('demo')) (window as unknown as { __audioHub?: unknown }).__audioHub = hubState;
+
+// ---- Offline map tiles: size and clear (Settings → Field & Advanced) ----
+{
+  const sec = document.createElement('div');
+  sec.innerHTML = `<div class="row"><span class="hint" id="tileNote">Map tiles kept on this device: …</span><button type="button" class="sm" id="btnTileClear">Clear kept map tiles</button></div>`;
+  settingsPane('field').append(...sec.children);
+  const note = async () => {
+    const st2 = await tileCacheStats().catch(() => null);
+    $('#tileNote').textContent = st2 ? `Map tiles kept on this device: ${st2.count} (${(st2.bytes / 1e6).toFixed(1)} MB). They're used when there's no signal; look at a park's map before you go.` : 'This device can\'t keep map tiles.';
+  };
+  $('#btnSettings').addEventListener('click', () => void note());
+  $('#btnTileClear').addEventListener('click', async () => { if (!confirm('Delete the map tiles kept on this device? Maps will need a signal until you view them again.')) return; await clearTileCache(); void note(); });
+}

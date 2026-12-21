@@ -951,3 +951,11 @@ button.on .pill { background: #111; color: var(--accent); }
 .setup .setupradios label { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
 .setup .setupnext li { margin: 6px 0; }
 .setup .bad { color: var(--bad, #f66); }
+
+/* Field mode (☀︎): bigger (applyDisplay) and higher contrast (themes.ts applyFieldColors). */
+.fieldmode body { font-weight: 500; }
+.fieldmode button { border-width: 2px; }
+.batt { padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); font-size: 13px; }
+.batt.low { background: var(--tint-bad); color: var(--bad-text); border-color: var(--bad); font-weight: 700; }
+/* Battery voltage and the field-mode button follow the clock. */
+.fieldbtn { font-size: 16px; }

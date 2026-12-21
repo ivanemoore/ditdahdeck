@@ -63,6 +63,19 @@ export const THEMES: Theme[] = [
   },
 ];
 
+/**
+ * Field mode colours, on top of the current theme: light themes get black text and dark lines, dark themes get the
+ * High contrast palette. Both read better in sunlight.
+ */
+export function applyFieldColors(themeId: string) {
+  const t = THEMES.find((x) => x.id === themeId) ?? THEMES[0];
+  const r = document.documentElement.style;
+  const vars: Record<string, string> = t.scheme === 'light'
+    ? { '--text': '#000000', '--dim': '#2b3640', '--line': '#6d7b88', '--line2': '#9aa6b1', '--call': '#003f7d', '--bg': '#ffffff', '--panel': '#ffffff' }
+    : THEMES.find((x) => x.id === 'contrast')!.vars;
+  for (const [k, v] of Object.entries(vars)) if (k !== '--accent') r.setProperty(k, v);
+}
+
 export function applyTheme(id: string, accent?: string) {
   const t = THEMES.find((x) => x.id === id) ?? THEMES[0];
   const r = document.documentElement.style;

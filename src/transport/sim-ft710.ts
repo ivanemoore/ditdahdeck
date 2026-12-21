@@ -76,7 +76,7 @@ export class SimFt710Transport implements Transport {
         return this.reply(`SM0${String(Math.max(0, v)).padStart(3, '0')};`);
       }
       case 'RM': {
-        const v = p === '5' ? Math.round(this.pc * 2.2) : 40;
+        const v = p === '5' ? Math.round(this.pc * 2.2) : p === '8' ? 189 : 40; // 189 ≈ 13.6 V
         return this.reply(`RM${p}${String(Math.min(255, v)).padStart(3, '0')}000;`);
       }
       default: return this.reply('?;');
