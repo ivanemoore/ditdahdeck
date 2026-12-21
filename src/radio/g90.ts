@@ -153,7 +153,18 @@ export class G90 implements Radio {
         this.onLog?.('err', 'This G90 doesn\'t take U-D / L-D over CAT (needs firmware 1.8 or later): using USB/LSB. Select U-D on the radio for the rear audio input.');
       }
     }
-    // Plain modes (and data modes on older firmware): command 0x06, which also turns the data mode off.
+    if (!data && (m === 'USB' || m === 'LSB') && this.data26 !== false) {
+      // USB/LSB from U-D/L-D: say "data off" with the same command that turned it on; 0x06 alone may only
+      // change the sideband and leave the radio in U-D.
+      try {
+        await this.link.set(0x26, [0x00, code, 0x00, 0x01]);
+        this.data26 = true;
+        this.dataOn = false;
+        this.update({ mode: m });
+        return;
+      } catch { /* older firmware: 0x06 below */ }
+    }
+    // Plain modes (and data modes on older firmware): command 0x06.
     this.dataOn = false;
     this.update({ mode: data ? (m === 'DATA-U' ? 'USB' : 'LSB') : m });
     await this.link.set(0x06, [code]);

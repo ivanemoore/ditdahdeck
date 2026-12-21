@@ -77,7 +77,7 @@ export function initRigAuto(d: RigAutoDeps) {
     const r = d.radio();
     if (!r || !d.st().connected) { d.flash('Connect the radio first', true); return; }
     if (!r.caps.hasTuner) { d.flash(`The ${d.st().model} has no tuner DitDahDeck can start`, true); return; }
-    if (tuning) return;
+    if (tuning) { d.flash('Already tuning'); return; }
     if (d.st().tx) { d.flash('Not tuning while transmitting', true); return; }
     tuning = true;
     const prev = r.state.powerW;
@@ -136,7 +136,13 @@ export function initRigAuto(d: RigAutoDeps) {
       if (bandTimer) clearTimeout(bandTimer);
       bandTimer = setTimeout(() => {
         bandTimer = null;
-        if (bandOf(d.st().freqHz)?.name === band && !d.st().tx) void tune(`band changed to ${band} m`);
+        const go = () => {
+          if (bandOf(d.st().freqHz)?.name !== band || d.st().tx) return;
+          // Still tuning the last band (changing bands quickly): tune this one once that's finished.
+          if (tuning) { setTimeout(go, 500); return; }
+          void tune(`band changed to ${band} m`);
+        };
+        go();
       }, 1500);
     }
   }

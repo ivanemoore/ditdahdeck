@@ -60,7 +60,7 @@ export class SimG90Transport implements Transport {
       }
       case 0x1c:
         if (d[0] === 0x00 && d.length > 1) { this.ptt = d[1]; return this.ack(); }
-        if (d[0] === 0x01 && d.length > 1) { this.tuned++; return this.ack(); }
+        if (d[0] === 0x01 && d.length > 1) { this.tuned++; (globalThis as any).__simTunes = this.tuned; return this.ack(); }
         return this.nak();
       default: return this.nak();
     }
