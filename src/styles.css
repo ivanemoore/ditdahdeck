@@ -921,3 +921,4 @@ button.on .pill { background: #111; color: var(--accent); }
 .f8follow { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: var(--dim); margin-left: 6px; white-space: nowrap; }
 .f8follow input { margin: 0; }
 .f8colh { flex-wrap: wrap; row-gap: 4px; }
+.evrow .evdel { color: var(--bad, #ff5d5d); border-color: color-mix(in srgb, var(--bad, #ff5d5d) 50%, var(--line)); }

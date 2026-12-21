@@ -1603,7 +1603,8 @@ function renderEvents(list: EventDef[]) {
         <label class="inl" title="Stations needed for the certificate (0 = all listed)">Goal <input class="evgoal secs" inputmode="numeric" value="${e.goal || ''}" placeholder="all" /></label>
         <label class="inl"><input type="checkbox" class="evon" ${e.enabled ? 'checked' : ''} /> On</label>
         <label class="inl"><input type="checkbox" class="evalert" ${e.alert ? 'checked' : ''} /> Alert</label>
-        <button type="button" class="mini" data-evdel="${i}" title="Remove this event">✕</button>
+        <div class="spacer"></div>
+        <button type="button" class="sm evdel" data-evdel="${i}" title="Remove this event">Remove</button>
       </div>
       <textarea class="evcalls" rows="2" placeholder="Stations, comma or line separated. * matches anything (W1AW/*). List a call twice if it needs two contacts." autocapitalize="characters">${esc(e.calls.join(', '))}</textarea>
       <input class="evbonus" placeholder="Bonus stations (optional)" autocapitalize="characters" value="${esc((e.bonus ?? []).join(', '))}" />
@@ -1638,8 +1639,15 @@ $('#evList').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-evdel]');
   if (!b) return;
   const list = readEvents();
+  const ev = list[Number(b.dataset.evdel)];
+  if (!ev || !confirm(`Remove "${ev.name}"? Your QSOs with its stations stay in the log.`)) return;
   list.splice(Number(b.dataset.evdel), 1);
   renderEvents(list);
+  // Removed straight away (no need to press Save).
+  settings.events = settings.events.filter((x) => x.id !== ev.id);
+  save(settings);
+  renderSpots();
+  flash(`Removed ${ev.name}`);
 });
 
 // ---- Settings tabs ----
