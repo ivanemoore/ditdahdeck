@@ -39,6 +39,8 @@ export interface RadioCapabilities {
   maxPowerW: number;
   minPowerW: number;
   hasTuner: boolean;
+  /** Bands the radio transmits on (names as in bands.ts); all bands when not given. */
+  bands?: string[];
   hasCwTextSend: boolean;
 }
 

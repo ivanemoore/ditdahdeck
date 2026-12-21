@@ -22,6 +22,8 @@ export class G90 implements Radio {
   readonly caps: RadioCapabilities = {
     modes: ['LSB', 'USB', 'CW', 'CW-R', 'AM', 'DATA-U', 'DATA-L'],
     modeLabels: { 'DATA-U': 'U-D', 'DATA-L': 'L-D' },
+    // HF only: 160–10 m (no 6 m).
+    bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10'],
     maxPowerW: MAX_W, minPowerW: 1, hasTuner: true, hasCwTextSend: false,
   };
   state: RadioState = emptyState();

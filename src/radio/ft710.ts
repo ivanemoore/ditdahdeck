@@ -67,6 +67,7 @@ export class Ft710 implements Radio {
   readonly caps: RadioCapabilities = {
     modes: ['LSB', 'USB', 'CW', 'CW-R', 'AM', 'FM', 'DATA-U', 'DATA-L', 'RTTY'],
     maxPowerW: 100, minPowerW: 5, hasTuner: true, hasCwTextSend: true,
+    bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'],
   };
   state: RadioState = emptyState();
   onState: ((s: RadioState) => void) | null = null;

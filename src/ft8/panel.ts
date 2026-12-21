@@ -209,7 +209,8 @@ export function initFt8(deps: Ft8Deps) {
   function syncModeUi() {
     $<HTMLSelectElement>('f8Mode').value = other || engine.mode;
     $('ft8View').classList.toggle('kbdmode', !!other);
-    $('f8Band').innerHTML = `<option value="">Band…</option>${Object.entries(freqs()).map(([b, hz]) => `<option value="${b}">${b}m · ${(hz / 1e6).toFixed(4).replace(/0$/, '')}</option>`).join('')}`;
+    const ok = deps.radio()?.caps.bands;
+    $('f8Band').innerHTML = `<option value="">Band…</option>${Object.entries(freqs()).filter(([b]) => !ok || ok.includes(b)).sort((x, y) => x[1] - y[1]).map(([b, hz]) => `<option value="${b}">${b}m · ${(hz / 1e6).toFixed(4).replace(/0$/, '')}</option>`).join('')}`;
     const [a, b] = engine.mode === 'FT4' ? [':00 :15 :30 :45', ':07 :22 :37 :52'] : [':00/:30', ':15/:45'];
     $<HTMLSelectElement>('f8Even').options[0].text = `Tx 1st (${a})`;
     $<HTMLSelectElement>('f8Even').options[1].text = `Tx 2nd (${b})`;
@@ -1135,6 +1136,8 @@ export function initFt8(deps: Ft8Deps) {
   scale.addEventListener('click', clickHz);
 
   return {
+    /** The radio changed: list only its bands. */
+    refreshBands() { syncModeUi(); },
     setVisible(v: boolean) {
       visible = v;
       if (v) setTimeout(renderRoster, 0);

@@ -478,9 +478,11 @@ let cwCanSend = true;
 let modeBeforeCw: Mode | null = null;
 $('#btnCwToggle').addEventListener('click', () => {
   cwManual = !isCwStripShown();
+  // CW is for the main screen: leave the Digital screen (without its USB/LSB change: CW is set below).
+  if (cwManual && settings.ft8Mode) setFt8Mode(false, false);
   // Opening the CW panel puts the radio in CW; closing it puts back the mode it had before, if we changed it.
   if (radio && st.connected && !st.tx) {
-    if (cwManual && !st.mode.startsWith('CW')) { modeBeforeCw = st.mode; void radio.setMode('CW').catch((e: Error) => log('err', e.message)); }
+    if (cwManual && !st.mode.startsWith('CW')) { modeBeforeCw = st.mode === 'DATA-U' || st.mode === 'DATA-L' ? ssbFor(st.freqHz) : st.mode; void radio.setMode('CW').catch((e: Error) => log('err', e.message)); }
     else if (!cwManual && modeBeforeCw && st.mode.startsWith('CW')) { void radio.setMode(modeBeforeCw).catch((e: Error) => log('err', e.message)); modeBeforeCw = null; }
   }
   updateCwStrip();
@@ -1210,9 +1212,9 @@ function syncDigiBand() {
   const v = [...sel.options].some((o) => o.value === b) ? b : '';
   if (sel.value !== v) sel.value = v;
 }
-function setFt8Mode(on: boolean) {
+function setFt8Mode(on: boolean, setMode = true) {
   if (on && $('#shell').classList.contains('actmode')) setActMode(false);
-  if (on !== settings.ft8Mode) modeForScreen(on);
+  if (on !== settings.ft8Mode && setMode) modeForScreen(on);
   settings.ft8Mode = on;
   save(settings);
   placePane();
@@ -2399,6 +2401,12 @@ function applyCaps(r: Radio) {
   const pw = inp('#power');
   pw.min = String(r.caps.minPowerW); pw.max = String(r.caps.maxPowerW);
   const sel = $('#rigMode') as HTMLSelectElement;
+  // Only the bands this radio has.
+  const rb = $('#rigBand') as HTMLSelectElement;
+  const okBands = r.caps.bands;
+  rb.innerHTML = `${BANDS.filter((b) => !okBands || okBands.includes(b.name)).map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}<option value="" hidden>—</option>`;
+  rb.value = bandOf(st.freqHz)?.name ?? '';
+  ft8.refreshBands();
   sel.innerHTML = RIG_MODES.filter((m) => r.caps.modes.includes(m)).map((m) => `<option value="${m}">${r.caps.modeLabels?.[m] ?? m}</option>`).join('');
   sel.value = st.mode;
   // The CW panel is always available: the decoder works on any radio. Sending needs CAT CW (FT-710, QMX) or a
