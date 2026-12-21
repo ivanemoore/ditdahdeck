@@ -247,7 +247,11 @@ document.addEventListener('keydown', (e) => {
 $('#rigBand').addEventListener('change', async (e) => {
   const band = BANDS.find((b) => b.name === (e.target as HTMLSelectElement).value);
   if (!band) return;
-  const mem = settings.bandMemory[band.name];
+  // Data modes (U-D, DATA-U…) belong to the Digital screen, which remembers its own frequency: a band memory
+  // with one (saved by an older version, or while a data mode was left on) isn't used on the main screen.
+  const isData = (m?: string) => m === 'DATA-U' || m === 'DATA-L' || m === 'RTTY' || m === 'RTTY-R';
+  const saved = settings.bandMemory[band.name];
+  const mem = saved && !isData(saved.mode) ? saved : undefined;
   if (!radio || !st.connected) {
     // No radio connected: the band menu still sets the band you're on (for the "Rig's band" spot filter,
     // the log bar frequency and the band map), as if you'd tuned a radio without CAT.
@@ -255,7 +259,7 @@ $('#rigBand').addEventListener('change', async (e) => {
     return;
   }
   const cur = bandOf(st.freqHz);
-  if (cur) { settings.bandMemory[cur.name] = { hz: st.freqHz, mode: st.mode }; save(settings); }
+  if (cur && !settings.ft8Mode && !isData(st.mode)) { settings.bandMemory[cur.name] = { hz: st.freqHz, mode: st.mode }; save(settings); }
   try {
     await radio.setFrequency(mem?.hz ?? band.start);
     const mode = (mem?.mode ?? band.startMode) as Mode;
