@@ -607,7 +607,7 @@ $('#app').innerHTML = `
       <label class="grow">Audio to radio <select id="sF8Out"><option value="">Default output</option></select></label>
       <button type="button" class="sm" id="sF8Devs" style="align-self:flex-end">Find devices</button>
     </div>
-    <p class="hint">Audio from/to the radio is used by FT8/FT4, PSK31, WSPR, the voice keyer and the Waterfall strip.</p>
+    <p class="hint">Audio from/to the radio is used by the Digital screen (FT8, FT4, PSK, RTTY, Olivia, Feld Hell, WSPR), the CW decoder and the Waterfall strip.</p>
     <p class="hint" id="rigNote"></p>
     <label><span><input type="checkbox" id="sAwake" /> Keep screen awake while connected</span></label>
     <h3>FT8</h3>
@@ -754,7 +754,7 @@ $('#app').innerHTML = `
       <label class="grow">Audio from radio <select id="wfIn"><option value="">Same as FT8</option></select></label>
       <label style="width:140px">Height <select id="wfH">${[100, 140, 180, 240].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
     </div>
-    <p class="hint">The Waterfall button shows the radio's receive audio across the bottom of the screen. Click a signal to tune to it. It works with any radio whose audio reaches this device (FT-710 and QMX over USB; G90 through an audio interface). The FT-710 doesn't send its own scope over CAT, so DitDahDeck draws it from the audio.</p>
+    <p class="hint">The Waterfall button shows the radio's receive audio across the bottom of the screen. Click a signal to tune to it. PSK, RTTY, Olivia, Feld Hell and WSPR on the Digital screen use the same audio and height. It works with any radio whose audio reaches this device (FT-710 and QMX over USB; G90 through an audio interface). The FT-710 doesn't send its own scope over CAT, so DitDahDeck draws it from the audio.</p>
     <h3>Display</h3>
     <div class="row">
       <label class="grow">Text size <select id="dBase">${[12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
@@ -4509,7 +4509,7 @@ setInterval(() => void tryFlushSpots(), 60_000);
 
 
 // ======================================================================
-// Waterfall strip: watch & tune, PSK31, WSPR beacon
+// Waterfall strip: watch & tune on the main screen; on the Digital screen it runs PSK, RTTY, Olivia, Hell and WSPR
 // ======================================================================
 const CW_PITCH = 600;
 type WfMode = '' | 'psk' | 'rtty' | 'olivia' | 'hell' | 'wspr';

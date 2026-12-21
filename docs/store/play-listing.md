@@ -3,7 +3,7 @@
 **App name (30 max):** DitDahDeck
 
 **Short description (80 max):**
-Ham radio rig control, POTA/SOTA spots, logging, FT8 and CW for FT-710, G90, QMX
+Rig control, POTA/SOTA spots, logging, FT8, CW, PSK, RTTY for FT-710, G90, QMX
 
 **Full description (4000 max):**
 DitDahDeck is a free, open-source companion for amateur radio operators, built for the shack and for Parks on
@@ -22,7 +22,8 @@ SPOTS AND HUNTING
 DIGITAL AND CW
 • FT8 and FT4 with automatic QSOs, CQ, hunting (new DXCC, new grids, activators, your own lists)
 • Colour-coded band activity like WSJT-X, PSK Reporter "heard me" map
-• CW keyboard and macros, CW decoder, voice keyer, PSK31 and WSPR
+• PSK31/63/125, RTTY, Olivia and Feld Hell keyboard modes; WSPR beacon and decoder
+• CW keyboard and macros, CW decoder
 
 LOGGING
 • Fast logging with callsign lookup (QRZ, HamQTH, HamDB, Callook) and an offline US callsign database
@@ -64,6 +65,6 @@ DitDahDeck is open source (GPL-3.0): github.com/ivanemoore/ditdahdeck
     - Data encrypted in transit: **Yes** (HTTPS) — except DX cluster telnet, which is plain text: answer
       "Yes" only if you consider that acceptable, otherwise note it.
     - Users can request deletion: data is stored on device; uninstalling deletes it.
-- **Permissions declared:** RECORD_AUDIO (radio receive audio for FT8/CW decoding), location (grid square,
+- **Permissions declared:** RECORD_AUDIO (radio receive audio for FT8, CW and other digital-mode decoding), location (grid square,
   optional), USB host (radio control), network.
 - **Privacy policy:** https://ditdahdeck.com/privacy

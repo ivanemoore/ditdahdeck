@@ -11,8 +11,9 @@ Your log, settings, callsign, grid square, activation references and any keys or
 the app removes them.
 
 ## Permissions
-- **Microphone / audio input:** to hear your radio's receive audio for FT8, FT4, PSK31, WSPR and CW decoding.
-  Audio is processed on the device and never recorded or sent anywhere.
+- **Microphone / audio input:** to hear your radio's receive audio for FT8, FT4, CW, PSK, RTTY, Olivia, Feld Hell and
+  WSPR decoding. Audio is processed on the device and never saved or sent anywhere (WSPR keeps each two-minute
+  cycle in memory only long enough to decode it).
 - **Location (optional):** only when you press a GPS button, to work out your Maidenhead grid square or find
   parks and summits nearby. Your location is not stored except as the grid square you choose to save.
 - **USB:** to control your radio over its USB serial (CAT) connection.

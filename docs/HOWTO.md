@@ -11,7 +11,7 @@ come from the Mac app connected to an FT-710 during a POTA activation. The phone
 4. [The main screen](#4-the-main-screen)
 5. [Hunting: spots and the log bar](#5-hunting-spots-and-the-log-bar)
 6. [Activating](#6-activating)
-7. [FT8 and FT4 (the Digital screen)](#7-ft8-and-ft4-the-digital-screen)
+7. [The Digital screen: FT8, FT4, PSK, RTTY, Olivia, Hell, WSPR](#7-the-digital-screen-ft8-ft4-psk-rtty-olivia-hell-wspr)
 8. [CW](#8-cw)
 9. [The logbook](#9-the-logbook)
 10. [After the activation: log files and uploads](#10-after-the-activation-log-files-and-uploads)
@@ -98,7 +98,8 @@ From the top:
 - **Activation bar** (while activating): your references, QSOs toward the goal (10 for POTA), per-band counts,
   the time on the air, time since your last QSO, **Re-spot** (it glows after 10 quiet minutes) and **QRT**.
 - **Filters and toolbar:** Programs, Spot Filters, band, age and call search on the left. On the right: **Map**,
-  **Band** (a band map), **Digital**, **Activate**, **CW**, **Waterfall** and **Logbook**.
+  **Band** (a band map), **Digital** (FT8, FT4, PSK, RTTY, Olivia, Feld Hell, WSPR), **Activate**, **CW**,
+  **Waterfall** (a plain waterfall: click a signal to tune to it) and **Logbook**.
 - **Spots:** one line per station. Spots of the same station from different sources are merged (the ×2 next
   to the age). Stations worked today are struck through; **NEW PARK** marks parks you haven't hunted.
 - **Map:** spots by program, your location, and a band × continent activity grid underneath.
@@ -147,9 +148,10 @@ whether you've worked them before.
 - The count at the top shows progress toward the program's goal (10 for POTA, 4 for SOTA, 44 for WWFF).
 - **Digital** and **Spots** switch screens; your activation keeps going.
 
-## 7. FT8 and FT4 (the Digital screen)
+## 7. The Digital screen: FT8, FT4, PSK, RTTY, Olivia, Hell, WSPR
 
-Press **Digital** in the toolbar. Listening starts by itself when the radio is connected.
+Press **Digital** in the toolbar. Listening starts by itself when the radio is connected. The mode menu at the
+top left picks FT8 or FT4 (described first) or one of the [other digital modes](#other-digital-modes-psk-rtty-olivia-feld-hell-and-wspr).
 
 ![The Digital screen](howto/05-digital.png)
 

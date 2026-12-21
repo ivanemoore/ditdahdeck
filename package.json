@@ -31,7 +31,7 @@
     "typescript": "^5.6.0",
     "vite": "^6.0.0"
   },
-  "description": "Rig control, spots, logging, FT8 and CW for the shack and the park",
+  "description": "Rig control, spots, logging, FT8, CW and other digital modes for the shack and the park",
   "author": "Ivan Moore",
   "main": "electron/main.cjs",
   "build": {
