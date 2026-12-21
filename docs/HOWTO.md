@@ -137,8 +137,8 @@ whether you've worked them before.
 - **✕** hides a station for the session.
 - **Programs ▾** picks which programs to show. Besides POTA, SOTA, WWFF and the rest it has **DTMBA** (an Italian
   award, references like I-1616 RM), **JCC** (Japan Century Cities, city numbers like 1001) and **DFCF** (French
-  castles and fortifications, references like 42044). These have no spot site of their own, so DitDahDeck finds them
-  in DX cluster spot comments ("DTMBA I-1616 RM", "JCC 1001", "DFCF-42044").
+  castles and fortifications, references like 42044) and **IIA** (Italian Islands Award, references like Q001). These have no spot site of their own, so DitDahDeck finds them
+  in DX cluster spot comments ("DTMBA I-1616 RM", "JCC 1001", "DFCF-42044", "IIA-Q001").
   **DX** at the bottom is for ordinary DX cluster and RBN spots. With **All programs**, DX spots follow "Include DX
   cluster / RBN" in Spot Filters; once you pick specific programs, only spots of those programs show, plus DX spots
   if you tick DX too.

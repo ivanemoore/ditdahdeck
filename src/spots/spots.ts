@@ -4,12 +4,12 @@
 import { httpGetJson } from '../platform';
 
 /** Program names as Spothole uses them (Tiles on the Air is "Tiles"). */
-export const PROGRAMS = ['POTA', 'SOTA', 'WWFF', 'WWBOTA', 'LLOTA', 'HOTA', 'GMA', 'HEMA', 'Tiles', 'PARC', 'DTMBA', 'JCC', 'DFCF', 'DXpedition', 'QRP', 'Satellite', 'Contest'];
+export const PROGRAMS = ['POTA', 'SOTA', 'WWFF', 'WWBOTA', 'LLOTA', 'HOTA', 'GMA', 'HEMA', 'Tiles', 'PARC', 'DTMBA', 'JCC', 'DFCF', 'IIA', 'DXpedition', 'QRP', 'Satellite', 'Contest'];
 /**
  * Programs with no spotting site of their own: their spots are DX cluster spots that name them in the comment
  * ("DTMBA I-1616 RM", "JCC 1001"), picked out by commentPrograms().
  */
-export const COMMENT_PROGRAMS = ['DTMBA', 'JCC', 'DFCF'];
+export const COMMENT_PROGRAMS = ['DTMBA', 'JCC', 'DFCF', 'IIA'];
 /** Programs you can't activate yourself (they're kinds of spot, not places). */
 export const SPOT_ONLY_PROGRAMS = ['DXpedition', 'QRP', 'Satellite', 'Contest'];
 
@@ -117,6 +117,9 @@ export function commentPrograms(s: Spot): Spot {
   // DFCF (French castles and fortifications): "DFCF-42044", "DFCF 11126", older "DFCF 37-095".
   const f = /\bDFCF\b[\s:#.-]*(\d{2,3})(\s*-\s*)?(\d{3})\b/.exec(c);
   if (f) add('DFCF', f[2] ? `${f[1]}-${f[3]}` : `${f[1]}${f[3]}`);
+  // IIA (Italian Islands Award, ARI): group letter + 3 digits, "IIA-Q001"; before 2013 province + digits, "IIA-SC001".
+  const ii = /\bIIA\b[\s:#.-]*([A-Z]{1,2})\s*-?\s*(\d{3})\b/.exec(c);
+  if (ii) add('IIA', `${ii[1]}${ii[2]}`);
   return s;
 }
 
