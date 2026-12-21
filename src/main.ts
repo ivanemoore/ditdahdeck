@@ -675,9 +675,13 @@ function drawQsoTarget() {
   if (!ll) return;
   targetLayer = L.layerGroup();
   const home = myLatLon();
-  if (home) L.polyline([home, ll], { color: '#f5a524', weight: 2, dashArray: '6 6', opacity: 0.9, interactive: false }).addTo(targetLayer);
+  // The short way round (great circle), across the Pacific when that's shorter; the station's marker at the
+  // line's end, on whichever copy of the world that is.
+  const path = home ? greatCircle(home, ll, 48) : null;
+  if (path) L.polyline(path, { color: '#f5a524', weight: 2, dashArray: '6 6', opacity: 0.9, interactive: false }).addTo(targetLayer);
+  const at = path ? path.at(-1)! : ll;
   const stage: Record<string, string> = { call: 'calling', report: 'sending report', rreport: 'sending R-report', rr73: 'sending RR73', '73': 'sending 73' };
-  L.marker(ll, {
+  L.marker(at, {
     icon: L.divIcon({ className: 'qsotarget', html: `<i></i><b>${esc(qsoTarget.call)}</b>`, iconSize: [18, 18], iconAnchor: [9, 9] }),
     zIndexOffset: 2000, interactive: true,
   }).bindTooltip(`QSO with ${esc(qsoTarget.call)}${qsoTarget.grid ? ` · ${esc(qsoTarget.grid)}` : ''} · ${stage[qsoTarget.stage] ?? qsoTarget.stage}`).addTo(targetLayer);
@@ -1135,8 +1139,9 @@ function plotHeard(list: HeardBy[], notes: string[]) {
   for (const h of list) { const o = best.get(h.call); if (!o || (h.snr ?? -99) > (o.snr ?? -99)) best.set(h.call, h); }
   for (const h of best.values()) {
     const color = h.source === 'RBN' ? '#f5a524' : '#4cc9f0';
-    if (home) L.polyline([home, [h.lat, h.lon]], { color, weight: 1, opacity: 0.45 }).addTo(heardLayer);
-    L.circleMarker([h.lat, h.lon], { radius: 5, color, fillColor: color, fillOpacity: 0.85, weight: 1 })
+    const path = home ? greatCircle(home, [h.lat, h.lon]) : null;
+    if (path) L.polyline(path, { color, weight: 1, opacity: 0.45 }).addTo(heardLayer);
+    L.circleMarker(path ? path.at(-1)! : [h.lat, h.lon], { radius: 5, color, fillColor: color, fillOpacity: 0.85, weight: 1 })
       .bindTooltip(`${h.call} · ${h.source} · ${h.snr !== null ? `${h.snr} dB` : ''} ${h.mode} ${(h.freqHz / 1000).toFixed(1)} kHz${home ? ` · ${fmtDist(distanceMiles(home, [h.lat, h.lon]), settings.units)}` : ''}`).addTo(heardLayer);
   }
   const vals = [...best.values()];
