@@ -1763,6 +1763,7 @@ const psk = new PskReporter((data) => udpSend('report.pskreporter.info', 4739, d
   () => ({ call: settings.myCall, grid: settings.myGrid, software: `DitDahDeck ${__APP_VERSION__}`, enabled: settings.psk.upload && canSendUdp() }));
 $('#btnFt8').addEventListener('click', () => setFt8Mode(!settings.ft8Mode));
 $('#f8Back').addEventListener('click', () => setFt8Mode(false));
+$('#f8Act').addEventListener('click', () => setActMode(true));
 $('#f8Gear').addEventListener('click', () => $('#btnSettings').click());
 /**
  * In FT8 mode the right-hand pane (map / logbook) moves into the FT8 screen, beside the waterfall and decodes,
@@ -2382,7 +2383,6 @@ function openCallCard(call: string) {
     confirmed: (q) => ({ lotw: isLotwConfirmed(q), eqsl: isEqslConfirmed(q) }),
     dxcc: (c) => dxccOf(c), sigColor: (sig) => SIG_COLORS[sig] ?? '#8b9bab',
     spotted: (c) => { const sp = spots.find((x) => x.call === c); return sp ? { sig: sp.sig, ref: sp.refs.map((r) => r.id).join(','), freqHz: sp.freqHz, mode: sp.mode } : null; },
-    toLogBar: (c) => { qCall.value = c; qCall.dispatchEvent(new Event('input', { bubbles: true })); qCall.focus(); },
     showOnMap: (c, ll) => {
       if (pane() !== 'map') setPane('map');
       setTimeout(() => {
@@ -2439,9 +2439,9 @@ function logCell(col: string, q: Qso): string {
     case 'name': return `<td class="ell">${esc(q.name ?? '')}</td>`;
     case 'dist': { const mi = qsoMiles(q, settings.myGrid); return `<td class="mono dim num">${mi === null ? '' : Math.round(toUnit(mi, settings.units)).toLocaleString()}</td>`; }
     case 'ref': {
-      // Theirs (you hunted), and where you were (you activated) so a program filter's matches are visible.
-      const t = theirActsOf(q), m = myActsOf(q);
-      return `<td class="ell">${t.length && m.length ? '<b class="p2p">P2P</b> ' : ''}${t.length ? sigBadge(q.theirSig!, t.map((a) => a.ref).join(',')) : ''}${m.length ? ` <span class="myat" title="You were activating">you @ ${m.map((a) => `${esc(a.sig)} ${esc(a.ref)}`).join(', ')}</span>` : ''}</td>`;
+      // Only what they were activating (your side is in the My activation column).
+      const t = theirActsOf(q);
+      return `<td class="ell">${t.length ? sigBadge(q.theirSig!, t.map((a) => a.ref).join(',')) : ''}</td>`;
     }
     case 'myref': return `<td class="ell">${(q.myActs ?? []).map((a) => sigBadge(a.sig, a.ref)).join(' ') || (q.myRef ? sigBadge(q.mySig ?? '', q.myRef) : '')}</td>`;
     case 'status': return `<td class="nowrap">${uploadBadges(q)}</td>`;

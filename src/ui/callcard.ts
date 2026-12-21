@@ -17,7 +17,6 @@ export interface CallCardDeps {
   dxcc: (call: string) => { name: string; continent: string; dxcc: number } | null;
   sigColor: (sig: string) => string;
   spotted: (call: string) => { sig: string; ref: string; freqHz: number; mode: string } | null;
-  toLogBar: (call: string) => void;
   showOnMap: (call: string, ll: [number, number]) => void;
   online: () => boolean;
 }
@@ -118,7 +117,6 @@ function render(box: HTMLDialogElement, call: string, info: CallInfo | null, min
     <div class="cc-sum">${esc(summary)}${sp ? `<div class="cc-live">On the air now: ${sp.sig !== 'DX' ? `${esc(sp.sig)} ${esc(sp.ref)} · ` : ''}${(sp.freqHz / 1000).toFixed(1)} kHz ${esc(sp.mode)}</div>` : ''}</div>
     <div class="cc-btns">
       <span class="cc-links">${links.join('')}</span>
-      <button class="sm" data-cc="log">Log bar</button>
       ${ll ? '<button class="sm" data-cc="map">Map</button>' : ''}
       <button class="sm" data-cc="refresh" title="Look them up again">Refresh</button>
       <button class="sm" data-cc="close" aria-label="Close">✕</button>
@@ -177,7 +175,6 @@ function render(box: HTMLDialogElement, call: string, info: CallInfo | null, min
     const what = btn.dataset.cc;
     if (what === 'close') box.close();
     if (what === 'refresh') void openCallCard(call, d, true);
-    if (what === 'log') { d.toLogBar(call); box.close(); }
     if (what === 'map' && ll) { d.showOnMap(call, ll); box.close(); }
     if (what === 'copy' && info?.address) void navigator.clipboard?.writeText(info.address.join('\n')).then(() => { btn.textContent = 'Copied'; });
   };

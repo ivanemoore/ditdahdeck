@@ -61,6 +61,7 @@ export const ft8Html = (programs: string[]) => `
     </div>
     <button class="sm" id="f8Sf" title="Spot filters (they decide which spots the map shows)">Spot Filters ▾</button>
     <button class="sm" id="f8Back" title="Back to spots and logging">Spots</button>
+    <button class="sm" id="f8Act" title="Activate: your activation and the hunter pile-up">Activate</button>
     <button class="sm" id="f8Map" title="Show the map beside FT8 (click again to hide)">Map</button>
     <button class="sm" id="f8Log" title="Show the logbook beside FT8 (click again to hide)">Logbook</button>
     <button class="sm" id="f8Gear" aria-label="Settings">⚙︎</button>
