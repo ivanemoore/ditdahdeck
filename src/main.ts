@@ -567,6 +567,7 @@ $('#app').innerHTML = `
     <div class="row">
       <label class="grow">Radio <select id="sRig">${RIG_MODELS.map((r) => `<option value="${r.id}">${r.label}</option>`).join('')}</select></label>
       <label class="grow" title="Sample rate for the radio's USB audio. Auto lets the phone or computer choose; the FT-710 may need 44100 Hz.">Audio rate <select id="sARate"><option value="0">Auto</option><option value="44100">44100 Hz</option><option value="48000">48000 Hz</option></select></label>
+      <label class="grow" title="Before a digital or CW transmission above this power, DitDahDeck asks first. Blank = half the radio's maximum.">Ask above (W) <input id="sPwrWarn" type="number" min="1" max="200" placeholder="½ max" /></label>
       <label class="grow">CAT baud <select id="sBaud">${[4800, 9600, 19200, 38400, 115200].map((b) => `<option>${b}</option>`).join('')}</select></label>
       <label class="grow">Stop bits <select id="sStop"><option>1</option><option>2</option></select></label>
       <label class="grow" id="sSlotWrap">CW buffer memory (FT-710) <select id="sSlot">${[1, 2, 3, 4, 5].map((n) => `<option>${n}</option>`).join('')}</select></label>
@@ -927,6 +928,7 @@ function releaseAfterCw(seq: number) {
 }
 async function sendCw(raw: string) {
   if (!(radio?.sendCw || lineKeying()) || !radio || !st.connected || !raw.trim()) return;
+  if (!(await powerOk('CW'))) return;
   const text = expandMacro(raw, settings, { CALL: qCall.value.trim().toUpperCase() });
   if (cwLog.querySelector('.hint')) cwLog.innerHTML = '';
   const line = document.createElement('span');
@@ -2007,6 +2009,45 @@ function emptySpotsText(): string {
   if (fb === '@rig' && rb) return `No spots on ${rb.name}m (the radio's band, ${(st.freqHz / 1e6).toFixed(3)} MHz) with these filters. ${spots.length} spots on all bands.`;
   return 'No spots match these filters.';
 }
+// ---- Power check before digital / CW transmissions ----
+/** Highest power the operator has said yes to this session (asked again only if it goes higher). */
+let powerAckW = 0;
+let powerAsking: Promise<boolean> | null = null;
+function powerOk(kind: 'digital' | 'CW'): Promise<boolean> {
+  const p = st.powerW, max = radio?.caps.maxPowerW;
+  if (!st.connected || !p || !max) return Promise.resolve(true);
+  const limit = settings.powerWarnW && settings.powerWarnW > 0 ? settings.powerWarnW : Math.round(max / 2);
+  if (p <= limit || p <= powerAckW) return Promise.resolve(true);
+  if (powerAsking) return powerAsking;
+  powerAsking = new Promise<boolean>((resolve) => {
+    const d = document.createElement('dialog');
+    d.className = 'pwrdlg';
+    d.innerHTML = `<h2 style="margin-top:0">Transmit at ${p} W?</h2>
+      <p>The radio is set to <b>${p} W</b>${max ? ` (its maximum is ${max} W)` : ''}. ${kind === 'CW' ? 'CW' : 'Digital modes'} send at full power for long stretches, which works the radio hard. The usual advice is ${limit} W or less${settings.powerWarnW ? ' (your setting)' : ' (half its maximum)'}.</p>
+      <div class="row" style="justify-content:flex-end;gap:8px;flex-wrap:wrap">
+        <button value="cancel" class="sm">Don't transmit</button>
+        <button value="keep" class="sm">Transmit at ${p} W</button>
+        <button value="lower" class="sm primary">Lower to ${limit} W and transmit</button>
+      </div>
+      <p class="hint">Change when this asks in Settings → Radio → "Ask above". You won't be asked again this session unless the power goes higher.</p>`;
+    document.body.append(d);
+    d.addEventListener('click', async (e) => {
+      const v = (e.target as HTMLElement).closest<HTMLButtonElement>('button')?.value;
+      if (!v) return;
+      d.close(); d.remove();
+      if (v === 'lower') {
+        try { await radio?.setPower(limit); powerAckW = limit; resolve(true); } catch (err) { flash(`Couldn't set the power: ${(err as Error).message}`, true); resolve(false); }
+      } else if (v === 'keep') { powerAckW = p; resolve(true); } else resolve(false);
+    });
+    d.addEventListener('cancel', () => { d.remove(); resolve(false); });
+    d.showModal();
+  }).finally(() => { powerAsking = null; });
+  return powerAsking;
+}
+
+/** Merged spots as last shown, by id (a merged line carries every program and reference). */
+const shownSpots = new Map<string, Spot>();
+const spotById = (id?: string) => (id ? shownSpots.get(id) ?? spots.find((x) => x.id === id) : undefined);
 function visibleSpots(): Spot[] {
   const fb = ($('#fBand') as HTMLSelectElement).value;
   const band = fb === '@rig' ? rigBand()?.name ?? null : fb || null;
@@ -2014,6 +2055,8 @@ function visibleSpots(): Spot[] {
     sigs: new Set(settings.spots.sigs), includeDx: settings.spots.includeDx, band,
     modes: new Set(settings.spots.modes), maxAgeMin: settings.spots.maxAgeMin, hideQrt: settings.spots.hideQrt,
   }, (hz) => bandOf(hz)?.name ?? null).filter((s) => !hiddenCalls.has(s.call));
+  for (const sp of list) shownSpots.set(sp.id, sp);
+  if (shownSpots.size > 3000) { shownSpots.clear(); for (const sp of list) shownSpots.set(sp.id, sp); }
   list = applyHide(list, settings.spots.hide, hideCtx());
   const q = inp('#fCall').value.trim().toUpperCase();
   if (q) list = list.filter((s) => s.call.includes(q) || s.refs.some((r) => r.id.toUpperCase().includes(q)));
@@ -2051,8 +2094,8 @@ function renderSpots() {
   };
   const rows = list.slice(0, 300).map(rowHtml);
   $('#spotRows').innerHTML = rows.map(({ sp, ref, name, d, cls }) => `
-    <tr class="${cls}" data-spot="${esc(sp.id)}">
-      <td class="mono dim">${ageText(sp.time)}</td>
+    <tr class="${cls}" data-spot="${esc(sp.id)}"${sp.merged ? ` title="${sp.merged} spots merged from ${esc((sp.sources ?? []).join(', '))}"` : ''}>
+      <td class="mono dim">${ageText(sp.time)}${sp.merged ? `<sup class="mrg">×${sp.merged}</sup>` : ''}</td>
       <td class="mono call">${esc(sp.call)}</td>
       <td class="mono fq">${(sp.freqHz / 1000).toFixed(1)}</td>
       <td><span class="mb m-${modeClass(sp.mode)}">${esc(sp.mode || '?')}</span></td>
@@ -2083,11 +2126,11 @@ function renderSpots() {
 }
 $('.spots-pane').addEventListener('click', (e) => {
   const lg = (e.target as HTMLElement).closest<HTMLElement>('[data-logspot]');
-  if (lg) { e.stopPropagation(); const sp = spots.find((x) => x.id === lg.dataset.logspot); if (sp) openLogWindow(sp); return; }
+  if (lg) { e.stopPropagation(); const sp = spotById(lg.dataset.logspot); if (sp) openLogWindow(sp); return; }
   const hide = (e.target as HTMLElement).closest<HTMLElement>('[data-hide]');
   if (hide) { e.stopPropagation(); hiddenCalls.add(hide.dataset.hide!); renderSpots(); return; }
   const row = (e.target as HTMLElement).closest<HTMLElement>('[data-spot]');
-  if (row) { const sp = spots.find((x) => x.id === row.dataset.spot); if (sp) void tuneToSpot(sp); }
+  if (row) { const sp = spotById(row.dataset.spot); if (sp) void tuneToSpot(sp); }
 });
 
 async function tuneToSpot(sp: Spot) {
@@ -2712,7 +2755,7 @@ setInterval(() => {
   if (Math.abs(st.freqHz - lastMarkedHz) < 50) return;
   lastMarkedHz = st.freqHz;
   document.querySelectorAll<HTMLElement>('[data-spot]').forEach((el) => {
-    const sp = spots.find((x) => x.id === el.dataset.spot);
+    const sp = spotById(el.dataset.spot);
     el.classList.toggle('tuned', !!sp && st.connected && Math.abs(st.freqHz - sp.freqHz) < 600);
   });
 }, 400);
@@ -3053,6 +3096,7 @@ const ft8 = initFt8({
   qsos: allQsos,
   activatorOf: (call) => { const sp = spotOf(call); return sp ? { sig: sp.sig, refs: sp.refs.map((r) => r.id) } : undefined; },
   cqWord: resolveCqWord,
+  powerOk: () => powerOk('digital'),
   programs: PROGRAMS,
   onPalette: () => syncWfLook(),
   onTarget: (t) => { qsoTarget = t; drawQsoTarget(); },
@@ -3209,6 +3253,7 @@ $('#btnSettings').addEventListener('click', () => {
     : 'FT-710: set DATA MOD SOURCE to USB. Start with TX level low and raise it until power just stops rising (no ALC).'}${settings.ft8.clockMs ? ` FT8 clock correction: ${(settings.ft8.clockMs / 1000).toFixed(1)} s.` : ''}`;
   ($('#sBaud') as HTMLSelectElement).value = String(settings.baudRate);
   ($('#sARate') as HTMLSelectElement).value = String(settings.audioRate || 0);
+  inp('#sPwrWarn').value = settings.powerWarnW ? String(settings.powerWarnW) : '';
   ($('#sStop') as HTMLSelectElement).value = String(settings.stopBits);
   ($('#sSlot') as HTMLSelectElement).value = String(settings.cwSlot);
   ($('#sCwKey') as HTMLSelectElement).value = settings.cwKey.method;
@@ -3297,6 +3342,7 @@ dlg.addEventListener('close', () => {
   renderVk();
   if (oldIn !== settings.ft8.input) void ft8.restartAudio();
   settings.baudRate = Number(($('#sBaud') as HTMLSelectElement).value);
+  { const w = Number(inp('#sPwrWarn').value); const nw = Number.isFinite(w) && w > 0 ? Math.round(w) : 0; if (nw !== (settings.powerWarnW ?? 0)) { settings.powerWarnW = nw; powerAckW = 0; } }
   { const pl = ($('#dLogPlace') as HTMLSelectElement).value === 'below' ? 'below' : 'right';
     if (pl !== (settings.logView.place ?? 'right')) { settings.logView.place = pl; $('#btnLogPlace').textContent = pl === 'below' ? '⇥ Right' : '⤓ Below'; queueMicrotask(applyPane); } }
   if (inp('#dTogether').checked !== settings.logView.together) {
@@ -4602,6 +4648,7 @@ async function pskSend(text: string) {
   if (!text.trim()) return;
   if (!radio || !st.connected) { flash('Connect the radio to transmit', true); return; }
   if (pskTx) { flash('Already sending'); return; }
+  if (!(await powerOk('digital'))) return;
   if (radio.caps.modes.includes('DATA-U') && st.mode !== 'DATA-U') await radio.setMode('DATA-U').catch(() => undefined);
   const hz = pskDec?.freq ?? 1000;
   const rate = 48000;

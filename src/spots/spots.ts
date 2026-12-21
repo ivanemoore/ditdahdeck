@@ -27,6 +27,9 @@ export interface Spot {
   continent?: string;  // EU, NA, SA, AS, AF, OC
   location?: string;   // state / country text
   opName?: string;     // operator name when the source knows it
+  /** After merging: how many spots were combined, and where they came from. */
+  merged?: number;
+  sources?: string[];
 }
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
@@ -215,16 +218,35 @@ export const NOT_A_MODE = new Set(['DATA', 'DIGI', 'DIGITAL', 'OTHER', '']);
 export const modeClass = (m: string) =>
   m === 'CW' ? 'CW' : ['SSB', 'USB', 'LSB', 'AM', 'FM', 'PHONE'].includes(m) ? 'SSB' : m ? 'DATA' : 'OTHER';
 
+/**
+ * One line per station on a frequency: spots of the same call within 2 kHz (from POTA, WWFF, the DX cluster,
+ * RBN, HOTA…) are merged. The newest spot gives the time, frequency, mode and comment; programs, references
+ * and sources are combined.
+ */
+export function mergeSpots(spots: Spot[], toleranceHz = 2000): Spot[] {
+  const byCall = new Map<string, Spot[]>();
+  for (const s of [...spots].sort((a, b) => b.time - a.time)) {
+    const call = s.call.toUpperCase();
+    const groups = byCall.get(call) ?? byCall.set(call, []).get(call)!;
+    const g = groups.find((x) => Math.abs(x.freqHz - s.freqHz) <= toleranceHz);
+    if (!g) { groups.push({ ...s, sigs: [...s.sigs], refs: [...s.refs], sources: [s.source] }); continue; }
+    // g is newer: fill in what it lacks from the older spot.
+    for (const x of s.sigs) if (!g.sigs.includes(x)) g.sigs.push(x);
+    for (const r of s.refs) if (!g.refs.some((y) => y.id.toUpperCase() === r.id.toUpperCase())) g.refs.push(r);
+    if (!g.sources!.includes(s.source)) g.sources!.push(s.source);
+    if (g.sig === 'DX' && s.sig !== 'DX') g.sig = s.sig;
+    if (g.sigs.length > 1) g.sigs = g.sigs.filter((x) => x !== 'DX');
+    if (g.lat === undefined && s.lat !== undefined) { g.lat = s.lat; g.lon = s.lon; }
+    g.location ??= s.location; g.continent ??= s.continent; g.opName ??= s.opName;
+    if (!g.mode && s.mode) g.mode = s.mode;
+    g.merged = (g.merged ?? 1) + 1;
+  }
+  return [...byCall.values()].flat();
+}
+
 export function filterSpots(spots: Spot[], f: SpotFilter, bandOfHz: (hz: number) => string | null): Spot[] {
   const now = Date.now();
-  // Keep only the newest spot per call+sig+rounded frequency.
-  const newest = new Map<string, Spot>();
-  for (const s of spots) {
-    const k = `${s.call}|${s.sig}|${Math.round(s.freqHz / 250_000)}`;
-    const prev = newest.get(k);
-    if (!prev || prev.time < s.time) newest.set(k, s);
-  }
-  return [...newest.values()]
+  return mergeSpots(spots)
     .filter((s) => (s.sig === 'DX' ? f.includeDx : f.sigs.size === 0 || s.sigs.some((x) => f.sigs.has(x))))
     .filter((s) => !f.band || bandOfHz(s.freqHz) === f.band)
     .filter((s) => f.modes.size === 0 || f.modes.has(modeKey(s.mode)))

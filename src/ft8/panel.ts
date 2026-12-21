@@ -32,6 +32,8 @@ export interface Ft8Deps {
   onPalette?: () => void;
   /** The station the current QSO is with (null when none): shown on the map. */
   onTarget?: (t: { call: string; grid?: string; stage: string } | null) => void;
+  /** Check the power before transmitting (resolves false to cancel). */
+  powerOk?: () => Promise<boolean>;
   /** Every decode (for PSK Reporter). */
   onDecoded?: (list: { msg: string; freq: number; snr: number }[], mode: DigiMode, slot: number) => void;
 }
@@ -66,6 +68,8 @@ export const ft8Html = (programs: string[]) => `
   <div class="f8wfwrap">
     <canvas id="f8Scale" height="18"></canvas>
     <canvas id="f8Wf" height="120"></canvas>
+    <div class="f8txline" id="f8TxLine" title="Your transmit frequency"></div>
+    <div class="f8rxline" id="f8RxLine" hidden title="The station you're working"></div>
   </div>
   <div class="f8ctl">
     <div class="grp">
@@ -99,11 +103,11 @@ export const ft8Html = (programs: string[]) => `
   <div class="f8cols">
     <div class="f8col">
       <div class="f8colh"><b>Band activity</b><span class="hint" id="f8BandN"></span><div class="spacer"></div>
-        <select id="f8Show" class="sm" aria-label="Show" title="Which decodes to list (stations calling you always show)"><option value="all">All decodes</option><option value="cq">CQs only</option><option value="cq73">CQs and 73s</option></select><button class="mini" id="f8ClrBand" title="Clear band activity">Clear</button></div>
-      <div class="f8list" id="f8List"><p class="hint pad">Decodes appear here every 15 seconds. Click any station to call it.</p></div>
+        <select id="f8Show" class="sm" aria-label="Show" title="Which decodes to list (stations calling you always show)"><option value="all">All decodes</option><option value="cq">CQs only</option><option value="cq73">CQs and 73s</option></select><button class="mini" id="f8ClrBand" title="Clear band activity">Clear</button><button class="mini" id="f8EndBand" title="Jump to the newest decodes">⤓</button><label class="f8follow" title="Keep jumping to the newest decodes"><input type="checkbox" id="f8FollowBand" /> Follow</label></div>
+      <div class="f8list" id="f8List"><p class="hint pad">Decodes appear here every 15 seconds. Click a station's line to call it now, or click its callsign to add it to the Waiting list.</p></div>
     </div>
     <div class="f8col">
-      <div class="f8colh"><b>My activity</b><span class="hint" id="f8MineN"></span><div class="spacer"></div><button class="mini" id="f8ClrMine" title="Clear my activity">Clear</button></div>
+      <div class="f8colh"><b>My activity</b><span class="hint" id="f8MineN"></span><div class="spacer"></div><button class="mini" id="f8ClrMine" title="Clear my activity">Clear</button><button class="mini" id="f8EndMine" title="Jump to the newest line">⤓</button><label class="f8follow" title="Keep jumping to the newest line"><input type="checkbox" id="f8FollowMine" /> Follow</label></div>
       <div class="f8list" id="f8Mine"><p class="hint pad">Your transmissions, stations calling you, and logged QSOs.</p></div>
     </div>
   </div>
@@ -163,8 +167,9 @@ export function initFt8(deps: Ft8Deps) {
   /** A station picked on the map: answer it as soon as it's heard calling CQ (or finishing a QSO). */
   let priority: { call: string; until: number } | null = null;
   /** Keep a list scrolled to the newest (bottom) entry unless the user scrolled up to read older ones. */
+  const following = (list: HTMLElement) => (list.id === 'f8List' ? S().followBand : S().followMine) === true;
   const appendStick = (list: HTMLElement, el: HTMLElement, max: number) => {
-    const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+    const atBottom = following(list) || list.scrollHeight - list.scrollTop - list.clientHeight < 40;
     list.append(el);
     while (list.children.length > max) list.firstElementChild?.remove();
     if (atBottom) list.scrollTop = list.scrollHeight;
@@ -412,6 +417,15 @@ export function initFt8(deps: Ft8Deps) {
   $('f8Halt').addEventListener('click', () => halt());
   $('f8ClrBand').addEventListener('click', () => { $('f8List').innerHTML = ''; $('f8BandN').textContent = ''; });
   $('f8ClrMine').addEventListener('click', () => { $('f8Mine').innerHTML = ''; });
+  const toEnd = (id: string) => { const l = $(id); l.scrollTop = l.scrollHeight; };
+  $('f8EndBand').addEventListener('click', () => toEnd('f8List'));
+  $('f8EndMine').addEventListener('click', () => toEnd('f8Mine'));
+  $<HTMLInputElement>('f8FollowBand').checked = S().followBand === true;
+  $<HTMLInputElement>('f8FollowMine').checked = S().followMine === true;
+  $('f8FollowBand').addEventListener('change', () => { S().followBand = $<HTMLInputElement>('f8FollowBand').checked; deps.save(); if (S().followBand) toEnd('f8List'); });
+  $('f8FollowMine').addEventListener('change', () => { S().followMine = $<HTMLInputElement>('f8FollowMine').checked; deps.save(); if (S().followMine) toEnd('f8Mine'); });
+  // Following: also jump back down now and then (after scrolling up to read, or when the list was hidden).
+  setInterval(() => { if (S().followBand) toEnd('f8List'); if (S().followMine) toEnd('f8Mine'); }, 30_000);
   $('f8Skip').addEventListener('click', () => {
     const who = qso.partner ?? priority?.call;
     if (!who) { deps.flash('No station to skip'); return; }
@@ -473,7 +487,8 @@ export function initFt8(deps: Ft8Deps) {
     return true;
   }
 
-  function enableTx() {
+  async function enableTx() {
+    if (!txEnabled && deps.powerOk && !(await deps.powerOk())) { deps.flash('Not transmitting'); return; }
     txEnabled = true;
     const t = engine.now();
     const slot = engine.slotOf(t);
@@ -603,6 +618,7 @@ export function initFt8(deps: Ft8Deps) {
     }
     if (qso.logReady && !qso.logged) finishQso();
     // Anyone else calling us joins the line; the line is worked when the current QSO ends.
+    seenAgain(parsed);
     pruneQueue(parsed);
     for (const { d, p } of parsed) {
       if (p.to !== my || !p.from || p.from === qso.partner || !CALLING_KINDS.has(p.kind) || unfinished.has(p.from)) continue;
@@ -682,12 +698,17 @@ export function initFt8(deps: Ft8Deps) {
       el.dataset.freq = String(d.freq);
       el.dataset.snr = String(d.snr);
       el.dataset.slot = String(slot);
+      const from = p.from && p.from !== my ? p.from : '';
+      const msgHtml = from ? esc(d.msg).replace(new RegExp(`(^|\\s|&lt;)(${from.replace(/[/]/g, '\\/')})(?=$|\\s|&gt;)`), `$1<a class="f8call" href="#" title="Add ${esc(from)} to the Waiting list">$2</a>`) : esc(d.msg);
       el.innerHTML = `<span>${d.snr >= 0 ? '+' : ''}${d.snr}</span><span>${d.dt.toFixed(1)}</span><span>${Math.round(d.freq)}</span>`
-        + `<span class="msg">${esc(d.msg)}${d.ap ? ` <em>${esc(String(d.ap))}</em>` : ''}</span><span class="meta"></span>`;
+        + `<span class="msg">${msgHtml}${d.ap ? ` <em>${esc(String(d.ap))}</em>` : ''}</span><span class="meta"></span>`;
       decorate(el, p, ctx);
       if (p.from && p.from !== my) {
         el.title = p.kind === 'CQ' ? `Answer ${p.from}` : `Call ${p.from}`;
-        el.addEventListener('click', () => pick({ ...d, slot }, p));
+        el.addEventListener('click', (e) => {
+          if ((e.target as HTMLElement).closest('.f8call')) { e.preventDefault(); queueCaller({ ...d, slot }, p, true); return; }
+          pick({ ...d, slot }, p);
+        });
       }
       g.append(el);
     }
@@ -736,26 +757,34 @@ export function initFt8(deps: Ft8Deps) {
   // ---------------- Callers waiting: stations that call while we're in another QSO are worked in turn ----------------
   interface Waiting { call: string; p: Parsed; snr: number; freq: number; slot: number; at: number }
   const waiting: Waiting[] = [];
-  const WAIT_MS = 3 * 60_000; // a caller not heard for 3 minutes has probably moved on
+  const FRESH_MS = 45_000; // a caller heard this recently is still in their exchange with us
   const CALLING_KINDS = new Set(['GRID', 'CALLS', 'REPORT', 'RREPORT']);
   const queueOn = () => S().queueCallers !== false;
-  function queueCaller(d: Ft8Decode, p: Parsed) {
-    if (!queueOn() || !p.from) return;
+  function queueCaller(d: Ft8Decode, p: Parsed, picked = false) {
+    if (!p.from || (!picked && !queueOn())) return;
     const w = waiting.find((x) => x.call === p.from);
-    if (w) { Object.assign(w, { p, snr: d.snr, freq: d.freq, slot: d.slot, at: Date.now() }); renderQueue(); return; }
+    if (w) {
+      // Keep the freshest message; one calling us beats one picked from the band.
+      if (picked && w.p.to === deps.settings().myCall.toUpperCase()) { renderQueue(); return; }
+      Object.assign(w, { p, snr: d.snr, freq: d.freq, slot: d.slot, at: Date.now() }); renderQueue(); return;
+    }
     waiting.push({ call: p.from, p, snr: d.snr, freq: d.freq, slot: d.slot, at: Date.now() });
-    mineNote(`${p.from} called — waiting (${waiting.length} in line)`);
+    mineNote(picked ? `${p.from} added to the Waiting list (${waiting.length} in line)` : `${p.from} called — waiting (${waiting.length} in line)`);
     renderQueue();
   }
-  function pruneQueue(parsed: { p: Parsed }[] = []) {
-    const my = deps.settings().myCall.toUpperCase();
-    for (let i = waiting.length - 1; i >= 0; i--) {
-      const w = waiting[i];
-      // Gone quiet, now in a QSO with someone else, or calling CQ themselves: they've moved on.
-      const movedOn = parsed.some(({ p }) => p.from === w.call && ((p.to && p.to !== my) || p.kind === 'CQ'));
-      if (Date.now() - w.at > WAIT_MS || movedOn || w.call === qso.partner) waiting.splice(i, 1);
-    }
+  /** Stations stay in line until they're worked (or removed with ✕); only the one being worked leaves. */
+  function pruneQueue(_parsed: { p: Parsed }[] = []) {
+    for (let i = waiting.length - 1; i >= 0; i--) if (waiting[i].call === qso.partner && qso.stage !== 'idle') waiting.splice(i, 1);
     renderQueue();
+  }
+  /** Refresh a waiting station's latest message (frequency, slot, report) when it's heard again. */
+  function seenAgain(parsed: { d: Ft8Decode; p: Parsed }[]) {
+    for (const { d, p } of parsed) {
+      const w = p.from ? waiting.find((x) => x.call === p.from) : undefined;
+      if (!w) continue;
+      w.freq = d.freq; w.snr = d.snr; w.slot = d.slot;
+      if (p.kind === 'CQ' && w.p.to !== deps.settings().myCall.toUpperCase()) { w.p = p; w.at = Date.now(); }
+    }
   }
   /** Start the QSO with the next waiting caller. Keeps our slot and offset (they call us in our slot's partner slot). */
   function takeNext(): boolean {
@@ -763,9 +792,19 @@ export function initFt8(deps: Ft8Deps) {
     const w = waiting.shift();
     if (!w) { renderQueue(); return false; }
     const wasCq = qso.cqMode;
-    qso = answer(w.p, w.snr, w.freq, deps.settings().myCall);
+    const my = deps.settings().myCall.toUpperCase();
+    // Still in the middle of calling us: carry on from their message. Otherwise call them from the start.
+    const fresh = w.p.to === my && Date.now() - w.at < FRESH_MS;
+    const p = fresh ? w.p : parse(`CQ ${w.call}${w.p.grid ? ` ${w.p.grid}` : ''}`);
+    qso = answer(p, w.snr, w.freq, my);
     qso.cqMode = wasCq || qso.cqMode;
     qsoStart = w.slot;
+    if (!fresh) {
+      // Transmit in the other slot to theirs.
+      txEven = !engine.isEven(w.slot);
+      $<HTMLSelectElement>('f8Even').value = txEven ? '1' : '0';
+      if (!S().holdTx) setTxHz(Math.round(w.freq));
+    }
     mineNote(`Next in line: ${w.call}${waiting.length ? ` (${waiting.length} still waiting)` : ''}`);
     if (qso.logReady) finishQso();
     renderQueue();
@@ -782,7 +821,14 @@ export function initFt8(deps: Ft8Deps) {
     const del = t.closest<HTMLElement>('[data-qdel]');
     if (del) { waiting.splice(Number(del.dataset.qdel), 1); renderQueue(); return; }
     const chip = t.closest<HTMLElement>('[data-qi]');
-    if (chip) { const [w] = waiting.splice(Number(chip.dataset.qi), 1); waiting.unshift(w); renderQueue(); mineNote(`${w.call} moved to the front of the line`); }
+    if (chip) {
+      const [w] = waiting.splice(Number(chip.dataset.qi), 1); waiting.unshift(w); renderQueue();
+      // Nothing going on: work them now. Otherwise they're next.
+      if ((qso.stage === 'idle' || (qso.stage === 'done' && !qso.cqMode)) && !transmitting) {
+        if (!checkReady()) return;
+        if (takeNext()) void enableTx();
+      } else mineNote(`${w.call} moved to the front of the line`);
+    }
   });
 
   function pick(d: Ft8Decode, p: Parsed, auto = false) {
@@ -815,6 +861,7 @@ export function initFt8(deps: Ft8Deps) {
   }
   function renderQso() {
     reportTarget();
+    queueMicrotask(() => drawScale()); // markers and lines follow the QSO
     const q = qso;
     const next = txMessage(q, me());
     $('f8Cq').classList.toggle('cqon', !!q.cqMode && q.stage !== 'idle');
@@ -889,8 +936,14 @@ export function initFt8(deps: Ft8Deps) {
     c.fillStyle = '#7d8a99'; c.font = '10px system-ui';
     for (let hz = 500; hz < MAX_HZ; hz += 500) { c.fillRect(px(hz), h - 5, 1, 5); c.fillText(String(hz), px(hz) + 2, 10); }
     const mark = (hz: number, color: string) => { c.fillStyle = color; c.fillRect(px(hz), h - 6, Math.max(2, px(50)), 6); };
-    if (qso.rxFreq && qso.stage !== 'idle') mark(qso.rxFreq, '#3ddc97');
+    const rxOn = !!qso.rxFreq && qso.stage !== 'idle' && qso.stage !== 'done';
+    if (rxOn) mark(qso.rxFreq!, '#3ddc97');
     mark(S().txHz, '#ff5d5d');
+    // Lines down the waterfall (centre of a 50 Hz FT8 signal).
+    $('f8TxLine').style.left = `${((S().txHz + 25) / MAX_HZ) * 100}%`;
+    const rx = $('f8RxLine');
+    rx.hidden = !rxOn;
+    if (rxOn) rx.style.left = `${((qso.rxFreq! + 25) / MAX_HZ) * 100}%`;
   }
   let wfLoop = false;
   function drawWf() {

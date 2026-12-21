@@ -11,6 +11,8 @@ export interface Settings {
   baudRate: number;
   /** Radio USB audio sample rate in Hz; 0 = automatic. */
   audioRate: number;
+  /** Ask before transmitting digital or CW above this power (W); 0 = half the radio's maximum. */
+  powerWarnW?: number;
   stopBits: 1 | 2;
   cwSlot: 1 | 2 | 3 | 4 | 5;
   macros: { label: string; text: string }[];
@@ -131,6 +133,8 @@ export interface Ft8Settings {
   skipMin: number;      // how long a skipped / given-up station is left alone when hunting
   bandShow?: 'all' | 'cq' | 'cq73'; // Band activity filter
   queueCallers?: boolean; // work stations that call while busy, in turn (default on)
+  followBand?: boolean;   // keep Band activity scrolled to the newest decodes
+  followMine?: boolean;   // keep My activity scrolled to the newest line
   colors?: Partial<Record<import('./ft8/colors').ColorKey, import('./ft8/colors').ColorRule>>; // Band activity colours
 }
 
