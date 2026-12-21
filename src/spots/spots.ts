@@ -270,7 +270,9 @@ export function mergeSpots(spots: Spot[], toleranceHz = 2000): Spot[] {
 export function filterSpots(spots: Spot[], f: SpotFilter, bandOfHz: (hz: number) => string | null): Spot[] {
   const now = Date.now();
   return mergeSpots(spots)
-    .filter((s) => (s.sig === 'DX' ? f.includeDx : f.sigs.size === 0 || s.sigs.some((x) => f.sigs.has(x))))
+    // All programs: every program spot, plus plain DX spots if they're included. Specific programs: only spots
+    // tagged with one of them (plain DX spots only when DX itself is picked).
+    .filter((s) => (f.sigs.size === 0 ? s.sig !== 'DX' || f.includeDx : s.sig === 'DX' ? f.sigs.has('DX') : s.sigs.some((x) => f.sigs.has(x))))
     .filter((s) => !f.band || bandOfHz(s.freqHz) === f.band)
     .filter((s) => f.modes.size === 0 || f.modes.has(modeKey(s.mode)))
     .filter((s) => now - s.time <= f.maxAgeMin * 60_000)

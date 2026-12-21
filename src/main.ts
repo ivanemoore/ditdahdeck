@@ -1161,7 +1161,7 @@ async function refreshSpots() {
   lastSpotFetch = Date.now();
   $('#spStatus').textContent = 'Loading…';
   const shOn = settings.spotting.spottedHamFeed !== false;
-  const [main, hota, sham] = await Promise.allSettled([feed.poll(settings.spots.includeDx || settings.spots.sigs.some((x) => COMMENT_PROGRAMS.includes(x))), hotaSource.fetch(), shOn ? spottedHamSource.fetch() : Promise.resolve([] as Spot[])]);
+  const [main, hota, sham] = await Promise.allSettled([feed.poll(settings.spots.includeDx || settings.spots.sigs.some((x) => x === 'DX' || COMMENT_PROGRAMS.includes(x))), hotaSource.fetch(), shOn ? spottedHamSource.fetch() : Promise.resolve([] as Spot[])]);
   const notes: string[] = [];
   let merged: Spot[] = [];
   if (main.status === 'fulfilled') merged = main.value;
@@ -1315,11 +1315,13 @@ function renderFilters() {
   const sigs = [...new Set([...SIGS, ...present])];
   const sel = new Set(settings.spots.sigs);
   const label = sel.size === 0 ? 'All' : sel.size <= 2 ? [...sel].join(', ') : `${sel.size} selected`;
-  $('#btnProgToggle').innerHTML = `Programs: <b>${esc(label)}${settings.spots.includeDx ? ' + DX' : ''}</b> ▾`;
+  // DX: with All programs it follows "Include DX cluster / RBN"; with specific programs it's one of the picks.
+  const dxOn = sel.size === 0 ? settings.spots.includeDx : sel.has('DX');
+  $('#btnProgToggle').innerHTML = `Programs: <b>${esc(label)}${sel.size === 0 && settings.spots.includeDx ? ' + DX' : ''}</b> ▾`;
   { const n = sfCount(); $('#btnSf').innerHTML = n ? `Spot Filters: <b>${n}</b> ▾` : 'Spot Filters ▾'; $('#btnSf').classList.toggle('on', n > 0); }
   $('#sigChips').innerHTML = `<button class="menuitem ${sel.size === 0 ? 'on' : ''}" data-sig="*"><span class="check">${sel.size === 0 ? '✓' : ''}</span>All programs</button><hr />` +
     sigs.map((x) => `<button class="menuitem ${sel.has(x) ? 'on' : ''}" data-sig="${esc(x)}"><span class="check">${sel.has(x) ? '✓' : ''}</span><span class="sb" style="--c:${SIG_COLORS[x] ?? '#8b9bab'}">${esc(x)}</span></button>`).join('') +
-    `<hr /><button class="menuitem ${settings.spots.includeDx ? 'on' : ''}" data-sig="DX" title="DX cluster and Reverse Beacon Network spots of stations that aren't activating a program"><span class="check">${settings.spots.includeDx ? '✓' : ''}</span><span class="sb" style="--c:${SIG_COLORS.DX}">DX</span> <span class="hint">cluster / RBN</span></button>`;
+    `<hr /><button class="menuitem ${dxOn ? 'on' : ''}" data-sig="DX" title="DX cluster and Reverse Beacon Network spots of stations that aren't activating a program"><span class="check">${dxOn ? '✓' : ''}</span><span class="sb" style="--c:${SIG_COLORS.DX}">DX</span> <span class="hint">cluster / RBN</span></button>`;
 }
 $('#btnProgToggle').addEventListener('click', (e) => {
   e.stopPropagation();
@@ -1341,9 +1343,11 @@ $('#sigChips').addEventListener('click', (e) => {
   if (!b) return;
   const v = b.dataset.sig!;
   if (v === '*') settings.spots.sigs = [];
-  else if (v === 'DX') { settings.spots.includeDx = !settings.spots.includeDx; save(settings); renderSfMenu(); renderSpots(); void refreshSpots(); return; }
+  else if (v === 'DX' && settings.spots.sigs.length === 0) { settings.spots.includeDx = !settings.spots.includeDx; save(settings); renderSfMenu(); renderSpots(); void refreshSpots(); return; }
   else { const s = new Set(settings.spots.sigs); s.has(v) ? s.delete(v) : s.add(v); settings.spots.sigs = [...s]; }
   save(settings); renderSpots();
+  // DX, DTMBA and JCC come from cluster spots: fetch those too when they're picked.
+  if (v === 'DX' || COMMENT_PROGRAMS.includes(v)) void refreshSpots();
 });
 $('#fBand').addEventListener('change', () => renderSpots());
 $('#fAge').addEventListener('change', (e) => { settings.spots.maxAgeMin = Number((e.target as HTMLSelectElement).value); save(settings); renderSpots(); });
