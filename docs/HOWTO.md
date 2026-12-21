@@ -86,7 +86,11 @@ In **Settings → Radio**:
     model has its own list: for example G90 SSB 20 W with CW and data 10 W, and FT-710 SSB 100 W, RTTY 40 W, WSPR
     5 W. Leave a box empty to leave the power alone for that mode.
 
-Then press **Connect** on the rig bar. **SPLIT** appears next to the VFO letter while the radio is in split
+Then press **Connect** on the rig bar. The radio's mode follows the screen: the Digital screen puts it in its data
+mode (DATA-U on the FT-710, U-D on the G90 — that needs G90 firmware 1.8 or later, otherwise plain USB), going back
+to the main screen puts a data mode back to USB or LSB for the band, and opening the **CW** panel puts it in CW (and
+back to the previous mode when you close it). On radios that can't send CW over CAT (the G90), the CW panel is the
+decoder only, unless you set up a keying line in Settings → Radio → CW keying. **SPLIT** appears next to the VFO letter while the radio is in split
 (the G90 can't report split, so there it shows what DitDahDeck last set).
 
 **FT-710 menu settings**
@@ -135,6 +139,8 @@ whether you've worked them before.
 - **@** on a spot opens a full Log QSO window filled in from the spot, for when you want to check everything
   first.
 - **✕** hides a station for the session.
+- If the list is empty, it says which filters are hiding the spots. **Spot Filters → Reset all spot filters**
+  goes back to all programs, modes and bands.
 - **Programs ▾** picks which programs to show. Besides POTA, SOTA, WWFF and the rest it has **DTMBA** (an Italian
   award, references like I-1616 RM), **JCC** (Japan Century Cities, city numbers like 1001) and **DFCF** (French
   castles and fortifications, references like 42044) and **IIA** (Italian Islands Award, references like Q001). These have no spot site of their own, so DitDahDeck finds them

@@ -120,7 +120,7 @@ export interface RigProfile {
 }
 export const RIG_MODELS: { id: RigModel; label: string; baud: number; stopBits: 1 | 2; dataMode: 'DATA-U' | 'USB' }[] = [
   { id: 'ft710', label: 'Yaesu FT-710', baud: 38400, stopBits: 2, dataMode: 'DATA-U' },
-  { id: 'g90', label: 'Xiegu G90', baud: 19200, stopBits: 1, dataMode: 'USB' },
+  { id: 'g90', label: 'Xiegu G90', baud: 19200, stopBits: 1, dataMode: 'DATA-U' }, // U-D (firmware 1.8+; falls back to USB)
   { id: 'qmx', label: 'QRP Labs QMX / QMX+', baud: 38400, stopBits: 1, dataMode: 'USB' },
 ];
 export const rigInfo = (id: RigModel) => RIG_MODELS.find((r) => r.id === id) ?? RIG_MODELS[0];

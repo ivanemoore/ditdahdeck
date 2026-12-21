@@ -40,7 +40,7 @@ import { applyFieldColors, applyTheme, THEMES } from './themes';
 import { applyLayout, defaultLayout, enableEditing, tagLayout } from './layout';
 import { clublogInsert, confirmKey, eqslInbox, eqslInsert, isUploaded, lotwAdif, lotwConfirmations, markUploaded, qrzInsert, tqslOk, TQSL_CODES, wrlCheck, wrlInsert, wrlLogbooks, type UploadTarget } from './net/uploads';
 import { EVENT_TEMPLATES, eventsFor, isActive, newEvent, progress, progressLabel, stillNeeds, upgradeEvents, type EventDef } from './events';
-import { applyHide, hideCount, type HideCtx, type WorkedScope } from './spots/hide';
+import { applyHide, defaultHide, hideCount, type HideCtx, type WorkedScope } from './spots/hide';
 import { playSound, SOUNDS, type SoundId } from './sounds';
 import { LineKeyer, type KeyPort } from './cwkey';
 import { webSerialSupported } from './transport/webserial';
@@ -468,11 +468,28 @@ void refreshClips();
 void isRecording;
 
 let cwManual: boolean | null = null; // null = follow the rig's mode
-$('#btnCwToggle').addEventListener('click', () => { cwManual = !isCwStripShown(); updateCwStrip(); });
+/** Whether this radio can send CW from the keyboard (CAT CW or a keying line). */
+let cwCanSend = true;
+/** The mode before the CW panel switched the radio to CW (put back when the panel is closed). */
+let modeBeforeCw: Mode | null = null;
+$('#btnCwToggle').addEventListener('click', () => {
+  cwManual = !isCwStripShown();
+  // Opening the CW panel puts the radio in CW; closing it puts back the mode it had before, if we changed it.
+  if (radio && st.connected && !st.tx) {
+    if (cwManual && !st.mode.startsWith('CW')) { modeBeforeCw = st.mode; void radio.setMode('CW').catch((e: Error) => log('err', e.message)); }
+    else if (!cwManual && modeBeforeCw && st.mode.startsWith('CW')) { void radio.setMode(modeBeforeCw).catch((e: Error) => log('err', e.message)); modeBeforeCw = null; }
+  }
+  updateCwStrip();
+});
 const isCwStripShown = () => !($('#cwStrip') as HTMLElement).hidden;
 function updateCwStrip() {
   const show = cwManual ?? (st.connected && st.mode.startsWith('CW'));
   ($('#cwStrip') as HTMLElement).hidden = !show;
+  // Decoder only when the radio can't be keyed from here.
+  const ti = inp('#cwText');
+  ti.disabled = !cwCanSend;
+  ti.placeholder = cwCanSend ? 'Type CW and press Enter' : 'Receive only: this radio can\'t send CW over CAT. Set up a keying line in Settings → Radio → CW keying to send.';
+  $('#macros').toggleAttribute('hidden', !cwCanSend);
   $('#btnCwToggle').classList.toggle('on', show);
   updateVkStrip();
   queueMicrotask(() => void updateCwRx(show)); // after start-up (the waterfall is set up further down)
@@ -1131,8 +1148,26 @@ function syncKbdLog() {
   const o = settings.ft8.other ?? '';
   $('#shell').classList.toggle('kbdlog', settings.ft8Mode && (o.startsWith('PSK') || o === 'RTTY' || o === 'OLIVIA' || o === 'HELL'));
 }
+/** SSB sideband by band: LSB below 10 MHz except 60 m, USB above. */
+const ssbFor = (hz: number): Mode => (hz < 10_000_000 && !(hz >= 5_000_000 && hz < 5_500_000) ? 'LSB' : 'USB');
+/**
+ * The radio's mode follows the screen: the Digital screen puts it in its data mode (U-D on the G90, DATA-U on the
+ * FT-710; an L-D/DATA-L already set is kept), and leaving it puts a data mode back to USB/LSB for phone.
+ */
+function modeForScreen(digital: boolean) {
+  if (!radio || !st.connected || st.tx) return;
+  const r = radio;
+  if (digital) {
+    const want = rigInfo(settings.rig).dataMode;
+    const m: Mode = r.caps.modes.includes(want) ? want : 'USB';
+    if (st.mode !== m && st.mode !== 'DATA-L') void r.setMode(m).catch((e: Error) => log('err', e.message));
+  } else if (st.mode === 'DATA-U' || st.mode === 'DATA-L') {
+    void r.setMode(ssbFor(st.freqHz)).catch((e: Error) => log('err', e.message));
+  }
+}
 function setFt8Mode(on: boolean) {
   if (on && $('#shell').classList.contains('actmode')) setActMode(false);
+  if (on !== settings.ft8Mode) modeForScreen(on);
   settings.ft8Mode = on;
   save(settings);
   placePane();
@@ -1250,6 +1285,7 @@ function renderSfMenu() {
   const activeEvents = settings.events.filter((e) => isActive(e));
   const watching = settings.alerts.calls.length + settings.alerts.refs.length + settings.alerts.programs.length;
   $('#sfMenu').innerHTML = `
+    <div class="sfsec"><button class="menuitem" data-sf="reset" title="All programs, all modes, all bands, the last 30 minutes, nothing hidden"><span class="check">↺</span>Reset all spot filters</button></div>
     <div class="sfsec"><div class="sfh">Modes <button class="linkbtn" data-sf="allmodes">${ms.size ? 'All modes' : ''}</button></div>
       <div class="sfchips">${chip('CW')}${chip('SSB')}</div>
       <div class="sfchips">${spotModesOffered().map(chip).join('')}</div>
@@ -1296,6 +1332,11 @@ $('#sfMenu').addEventListener('click', (e) => {
   if (!b) return;
   const k = b.dataset.sf!;
   const h = settings.spots.hide;
+  if (k === 'reset') {
+    settings.spots = { ...settings.spots, sigs: [], modes: [], maxAgeMin: 30, hideQrt: true, hide: defaultHide() };
+    ($('#fBand') as HTMLSelectElement).value = ''; inp('#fCall').value = ''; hiddenCalls.clear();
+    save(settings); renderSfMenu(); renderSpots(); void refreshSpots(); return;
+  }
   if (k === 'allmodes') settings.spots.modes = [];
   else if (k === 'dx') { settings.spots.includeDx = !settings.spots.includeDx; save(settings); renderSfMenu(); renderSpots(); void refreshSpots(); return; }
   else if (k === 'none') { h.worked = h.refs = h.grids = h.dxOnly = h.eventsOnly = h.watchOnly = false; settings.spots.modes = []; }
@@ -1372,21 +1413,50 @@ function labelRigBand() {
   const rb = rigBand();
   if (o) o.textContent = `Rig's band${rb ? ` (${rb.name}m)` : st.connected ? '' : ' (not connected)'}`;
 }
-function emptySpotsText(): string {
+/** The spot filters as set now (Programs, band, modes, age, QRT). */
+function spotFilterOpts() {
   const fb = ($('#fBand') as HTMLSelectElement).value;
-  const rb = rigBand();
-  if (fb === '@rig' && rb) return `No spots on ${rb.name}m (the radio's band, ${(st.freqHz / 1e6).toFixed(3)} MHz) with these filters. ${spots.length} spots on all bands.`;
-  return 'No spots match these filters.';
+  return {
+    sigs: new Set(settings.spots.sigs), includeDx: settings.spots.includeDx, band: fb === '@rig' ? rigBand()?.name ?? null : fb || null,
+    modes: new Set(settings.spots.modes), maxAgeMin: settings.spots.maxAgeMin, hideQrt: settings.spots.hideQrt,
+  };
+}
+/** Why the list is empty: which filters hide the spots there are. */
+function emptySpotsText(): string {
+  if (!spots.length) return lastSpotFetch ? 'No spots right now.' : 'Loading spots…';
+  const o = spotFilterOpts();
+  const bandFn = (hz: number) => bandOf(hz)?.name ?? null;
+  const n = (x: typeof o) => filterSpots(spots, x, bandFn).filter((sp) => !hiddenCalls.has(sp.call)).length;
+  const why: string[] = [];
+  if (o.sigs.size && n({ ...o, sigs: new Set() })) why.push(`Programs (${[...o.sigs].join(', ')})`);
+  if (o.band && n({ ...o, band: null })) why.push(`band ${o.band} m${($('#fBand') as HTMLSelectElement).value === '@rig' ? ' (the radio\'s band)' : ''}`);
+  if (o.modes.size && n({ ...o, modes: new Set() })) why.push(`modes (${[...o.modes].join(', ')})`);
+  if (n({ ...o, maxAgeMin: 100_000 })) why.push(`age (last ${o.maxAgeMin} min)`);
+  if (o.hideQrt && n({ ...o, hideQrt: false })) why.push('hiding QRT');
+  if (!why.length && n(o)) why.push(inp('#fCall').value.trim() ? 'the search box' : 'Spot Filters → Hide / Only show');
+  if (!why.length && o.sigs.size && !n({ ...o, sigs: new Set(), band: null, modes: new Set(), maxAgeMin: 100_000 })) why.push('the filters together');
+  return `${spots.length} spots, none shown${why.length ? `: ${why.join(', ')} ${why.length === 1 ? 'hides' : 'hide'} them` : ''}. Change the filters above, or use Spot Filters → Reset.`;
 }
 // ---- Power check before digital / CW transmissions ----
 /** Highest power the operator has said yes to this session (asked again only if it goes higher). */
 let powerAckW = 0;
 let powerAsking: Promise<boolean> | null = null;
-function powerOk(kind: 'digital' | 'CW'): Promise<boolean> {
+/** The user said go ahead although the power couldn't be read (this session). */
+let powerAckUnknown = false;
+async function powerOk(kind: 'digital' | 'CW'): Promise<boolean> {
+  // Read the power now: it may have been turned up on the radio's own knob since DitDahDeck last looked.
+  if (radio?.readPower && st.connected && !st.tx) await Promise.race([radio.readPower().catch(() => undefined), new Promise((r) => setTimeout(r, 1500))]);
   const p = st.powerW, max = radio?.caps.maxPowerW;
-  if (!st.connected || !p || !max) return Promise.resolve(true);
+  if (!st.connected || !max) return true;
   const limit = settings.powerWarnW && settings.powerWarnW > 0 ? settings.powerWarnW : Math.round(max / 2);
-  if (p <= limit || p <= powerAckW) return Promise.resolve(true);
+  // Power not known (the radio didn't answer): ask once a session rather than let it through unchecked.
+  if (!p) {
+    if (max <= limit || powerAckUnknown) return true;
+    if (!confirm(`DitDahDeck couldn't read the ${st.model}'s power setting. ${kind === 'CW' ? 'CW' : 'Digital modes'} send at full power for long stretches: check the radio is at ${limit} W or less.\n\nTransmit?`)) return false;
+    powerAckUnknown = true;
+    return true;
+  }
+  if (p <= limit || p <= powerAckW) return true;
   if (powerAsking) return powerAsking;
   powerAsking = new Promise<boolean>((resolve) => {
     const d = document.createElement('dialog');
@@ -1420,10 +1490,7 @@ const spotById = (id?: string) => (id ? shownSpots.get(id) ?? spots.find((x) => 
 function visibleSpots(): Spot[] {
   const fb = ($('#fBand') as HTMLSelectElement).value;
   const band = fb === '@rig' ? rigBand()?.name ?? null : fb || null;
-  let list = filterSpots(spots, {
-    sigs: new Set(settings.spots.sigs), includeDx: settings.spots.includeDx, band,
-    modes: new Set(settings.spots.modes), maxAgeMin: settings.spots.maxAgeMin, hideQrt: settings.spots.hideQrt,
-  }, (hz) => bandOf(hz)?.name ?? null).filter((s) => !hiddenCalls.has(s.call));
+  let list = filterSpots(spots, { ...spotFilterOpts(), band }, (hz) => bandOf(hz)?.name ?? null).filter((s) => !hiddenCalls.has(s.call));
   for (const sp of list) shownSpots.set(sp.id, sp);
   if (shownSpots.size > 3000) { shownSpots.clear(); for (const sp of list) shownSpots.set(sp.id, sp); }
   list = applyHide(list, settings.spots.hide, hideCtx());
@@ -2273,11 +2340,13 @@ function applyCaps(r: Radio) {
   const sel = $('#rigMode') as HTMLSelectElement;
   sel.innerHTML = RIG_MODES.filter((m) => r.caps.modes.includes(m)).map((m) => `<option>${m}</option>`).join('');
   sel.value = st.mode;
+  // The CW panel is always available: the decoder works on any radio. Sending needs CAT CW (FT-710, QMX) or a
+  // keying line (Settings → Radio → CW keying); without one the panel says so.
   const cw = (!!r.caps.hasCwTextSend && !!r.sendCw) || lineKeying();
   const b = $('#btnCwToggle') as HTMLButtonElement;
-  b.disabled = !cw;
-  b.title = cw ? 'CW keyboard' : `${r.state.model} has no CAT command for sending CW text`;
-  if (!cw) cwManual = false;
+  b.disabled = false;
+  b.title = cw ? 'CW: keyboard, macros and decoder' : `CW decoder. ${r.state.model} has no CAT command for sending CW text: set up a keying line in Settings → Radio → CW keying to send`;
+  cwCanSend = cw;
   updateCwStrip();
 }
 document.addEventListener('visibilitychange', async () => {

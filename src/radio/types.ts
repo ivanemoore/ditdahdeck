@@ -72,6 +72,8 @@ export interface Radio {
   setMode(m: Mode): Promise<void>;
   setPtt(on: boolean): Promise<void>;
   setPower(w: number): Promise<void>;
+  /** Ask the radio for its power setting now (it may have been changed on the radio's own knob). */
+  readPower?(): Promise<void>;
   selectVfo(v: 'A' | 'B'): Promise<void>;
   swapVfo(): Promise<void>;
   tune(): Promise<void>;

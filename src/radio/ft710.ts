@@ -259,6 +259,8 @@ export class Ft710 implements Radio {
     await this.link.query(this.state.vfo === 'B' ? 'FB;' : 'FA;');
   }
 
+  async readPower(): Promise<void> { await this.link.query('PC;', 'PC'); }
+
   async tune(): Promise<void> {
     await this.link.send('AC002;'); // internal tuner: start tuning
   }

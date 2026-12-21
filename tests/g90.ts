@@ -23,17 +23,42 @@ for (const echo of [false, true]) {
   await rig.setFrequency(14_062_000); await rig.setMode('CW');
   ok(sim.freq === 14_062_000 && sim.mode === 0x03, `sets frequency and CW${tag}`);
   await rig.setMode('DATA-U');
-  ok(sim.mode === 0x01 && rig.state.mode === 'USB', `DATA-U maps to USB${tag}`);
-  await sleep(350);
+  ok(sim.mode === 0x01 && sim.data === 1 && rig.state.mode === 'DATA-U', `DATA-U is U-D (command 0x26)${tag}`);
+  await rig.setMode('USB');
+  ok(sim.mode === 0x01 && sim.data === 0 && rig.state.mode === 'USB', `USB turns the data mode off${tag}`);
+  await rig.setMode('DATA-L');
+  ok(sim.mode === 0x00 && sim.data === 1 && rig.state.mode === 'DATA-L', `DATA-L is L-D${tag}`);
+  await sleep(1100);
+  ok(rig.state.mode === 'DATA-L', `reads back L-D (${rig.state.mode})${tag}`);
   ok(rig.state.freqHz === 14_062_000 && rig.state.sLabel.startsWith('S'), `polls freq + S-meter (${rig.state.sLabel})${tag}`);
   await rig.setPower(20);
   ok(sim.power === 255, `20 W → 255${tag}`);
-  await rig.setPtt(true); await sleep(250);
+  await rig.setPtt(true); await sleep(900);
   ok(sim.ptt === 1 && rig.state.poMeter! > 0 && rig.state.swrLabel !== '', `PTT on + TX meters (SWR ${rig.state.swrLabel})${tag}`);
   await rig.setPtt(false);
   ok(sim.ptt === 0, `PTT off${tag}`);
   await rig.tune();
   ok(sim.tuned === 1, `tuner start${tag}`);
+  await rig.disconnect();
+}
+
+// Older firmware (before 1.8) has no command 0x26: data modes fall back to USB/LSB.
+{
+  const sim = new SimG90Transport();
+  sim.noData26 = true;
+  const rig = new G90(sim, { pollMs: 40 });
+  await rig.connect();
+  await rig.setMode('DATA-U');
+  ok(sim.mode === 0x01 && rig.state.mode === 'USB', 'old firmware: DATA-U falls back to USB');
+  await sleep(500);
+  ok(rig.state.mode === 'USB', 'old firmware: reads USB');
+  // AGC codes and the compressor (G90 can't report it)
+  await rig.setControl('agc', 3);
+  ok(sim.sw[0x12] === 3 && rig.controls().find((c) => c.id === 'agc')!.options!.find((o) => o.v === 3)!.label === 'Auto', 'AGC 3 is Auto');
+  await rig.setControl('comp', 1);
+  ok(sim.sw[0x44] === 1, 'compressor on');
+  const v = await rig.readControls();
+  ok(v.comp === 1, 'compressor stays on after reading the controls');
   await rig.disconnect();
 }
 

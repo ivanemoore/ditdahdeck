@@ -154,6 +154,8 @@ export class Qmx implements Radio {
     this.update({ tx: on });
   }
 
+  async readPower(): Promise<void> { if (!this.state.tx) await this.link.query('PC;'); }
+
   async setPower(_w: number): Promise<void> {
     // The QMX's output depends on its supply voltage and its band calibration; there's no CAT power setting.
     this.onLog?.('info', 'QMX output power is set by the supply voltage and the radio\'s menu, not over CAT.');

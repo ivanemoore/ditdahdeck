@@ -11,7 +11,9 @@ export class SimG90Transport implements Transport {
   private open_ = false;
   echo = false; // single-wire bus echo
   sw: Record<number, number> = { 0x02: 1, 0x12: 3, 0x22: 0, 0x44: 0, 0x50: 0 };
-  att = 0; af = 128; split = 0;
+  att = 0; af = 128; split = 0; data = 0;
+  /** Pretend to be older firmware without command 0x26. */
+  noData26 = false;
 
   async open() { this.open_ = true; }
   async close() { this.open_ = false; }
@@ -38,9 +40,13 @@ export class SimG90Transport implements Transport {
       case 0x03: return this.reply(0x03, freqToBcd(this.freq));
       case 0x05: this.freq = bcdToFreq(d); return this.ack();
       case 0x04: return this.reply(0x04, [this.mode, 0x01]);
-      case 0x06: this.mode = d[0]; return this.ack();
+      case 0x06: this.mode = d[0]; this.data = 0; return this.ack();
+      case 0x26:
+        if (this.noData26) return this.nak();
+        if (d.length >= 4) { this.mode = d[1]; this.data = d[2]; return this.ack(); }
+        return this.reply(0x26, [0x00, this.mode, this.data, 0x01]);
       case 0x07: if (d[0] === 0xb0) { /* swap */ } else this.vfo = d[0]; return this.ack();
-      case 0x16: if (d.length > 1) { this.sw[d[0]] = d[1]; return this.ack(); } return this.reply(0x16, [d[0], this.sw[d[0]] ?? 0]);
+      case 0x16: if (d.length > 1) { this.sw[d[0]] = d[1]; return this.ack(); } if (d[0] === 0x44) return this.reply(0x16, [0x44, 0]); return this.reply(0x16, [d[0], this.sw[d[0]] ?? 0]); // like the G90: COMP always reads off
       case 0x11: if (d.length) { this.att = this.att ? 0 : 1; return this.ack(); } return this.reply(0x11, [this.att ? 0x20 : 0x00]);
       case 0x0f: this.split = d[0] ?? 0; return this.ack();
       case 0x14: if (d[0] === 0x01) { if (d.length > 1) { this.af = bcdToNum(d.slice(1)); return this.ack(); } return this.reply(0x14, [0x01, ...numToBcd2(this.af)]); }

@@ -398,7 +398,8 @@ export function initFt8(deps: Ft8Deps) {
     if (!r || !deps.state().connected) return;
     const want = rigInfo(deps.settings().rig).dataMode;
     const m = r.caps.modes.includes(want) ? want : 'USB';
-    if (deps.state().mode !== m) await r.setMode(m).catch((e) => deps.log('err', e.message));
+    // Already in a data mode (U-D or L-D): leave it.
+    if (deps.state().mode !== m && deps.state().mode !== 'DATA-L') await r.setMode(m).catch((e) => deps.log('err', e.message));
   }
   $<HTMLSelectElement>('f8Band').addEventListener('change', async (e) => {
     const b = (e.target as HTMLSelectElement).value;
@@ -653,7 +654,8 @@ export function initFt8(deps: Ft8Deps) {
         qsoStart = u.start;
         txEven = u.even;
         $<HTMLSelectElement>('f8Even').value = txEven ? '1' : '0';
-        if (deps.radio() && deps.state().connected) txEnabled = true;
+        // Back to transmitting: through the power check like any other start.
+        if (deps.radio() && deps.state().connected) void (async () => { if (!deps.powerOk || await deps.powerOk()) txEnabled = true; })();
         mineNote(`${p.from} answered late — picking the QSO back up`);
         break;
       }
