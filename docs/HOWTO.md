@@ -92,8 +92,11 @@ goes back to the band and frequency where you last used it (20 m FT8 last time �
 including when DitDahDeck starts on the Digital screen. On the Digital screen, its mode menu (FT8, RTTY…) and band menu
 (bands at their digital frequencies) take the place of the rig bar's band and mode menus, so there's one place to
 change them. Going back
-to the main screen puts a data mode back to USB or LSB for the band, and opening the **CW** panel puts it in CW (and
-back to the previous mode when you close it). On radios that can't send CW over CAT (the G90), the CW panel is the
+to the main screen puts a data mode back to USB or LSB for the band, and opening the **CW** panel puts it in CW — CW-R on
+160, 80 and 40 m where the radio has it — and moves to the CW part of the band (where you last used CW there, or
+the usual spot such as 14.030), then back to the previous mode and frequency when you close it. Leaving Digital also
+moves out of the digital frequencies, to where you last were on that band for phone or its usual phone frequency
+(30 m has no phone, so CW). Both can be turned off in Settings → Radio. On radios that can't send CW over CAT (the G90), the CW panel is the
 decoder only, unless you set up a keying line in Settings → Radio → CW keying. **SPLIT** appears next to the VFO letter while the radio is in split
 (the G90 can't report split, so there it shows what DitDahDeck last set).
 
