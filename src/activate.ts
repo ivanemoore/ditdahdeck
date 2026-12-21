@@ -21,6 +21,8 @@ export interface ActivateDeps {
   recent: () => Qso[];
   onBack: () => void;
   onSpotMe: () => void;
+  /** Switch to the Digital page. */
+  onDigital?: () => void;
   isDupe: (call: string) => boolean;
 }
 
@@ -41,6 +43,7 @@ export const activateHtml = () => `
     <div class="spacer"></div>
     <button class="sm" id="avSpot" title="Spot yourself">Spot me</button>
     <button class="sm" id="avBack" title="Back to spots">Spots</button>
+    <button class="sm" id="avDigital" title="Digital: FT8/FT4 and the other data modes">Digital</button>
   </div>
   <div class="avbody">
     <div class="avqueue">
@@ -109,6 +112,7 @@ export class ActivateView {
     this.$('avClearAll').addEventListener('click', () => { if (!this.queue.length || confirm('Empty the list of heard calls? Logged QSOs stay in your log.')) { this.queue = []; this.current = null; this.persist(); this.render(); } });
     this.$('avBack').addEventListener('click', () => d.onBack());
     this.$('avSpot').addEventListener('click', () => d.onSpotMe());
+    this.$('avDigital').addEventListener('click', () => d.onDigital?.());
     this.$('avForm').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); void this.logCurrent(); } });
   }
 

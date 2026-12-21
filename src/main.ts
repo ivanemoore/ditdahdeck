@@ -4957,6 +4957,7 @@ const actView = new ActivateView({
     return qsos.filter((q) => q.timeOn.slice(0, 10) === today && (!label || q.myRef === label)).slice().reverse();
   },
   onBack: () => setActMode(false),
+  onDigital: () => setFt8Mode(true),
   onSpotMe: () => $('#btnSpotMe').click(),
   isDupe: (call) => {
     const b = rigFields();
