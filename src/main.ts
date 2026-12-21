@@ -1256,7 +1256,7 @@ function placeDigiSelectors(on: boolean) {
 /** The Digital band menu shows the band the radio is on (it's the only band menu on that screen). */
 function syncDigiBand() {
   const sel = $('#f8Band') as HTMLSelectElement | null;
-  if (!sel || document.activeElement === sel) return;
+  if (!sel) return;
   const b = st.connected ? bandOf(st.freqHz)?.name ?? '' : '';
   const v = [...sel.options].some((o) => o.value === b) ? b : '';
   if (sel.value !== v) sel.value = v;

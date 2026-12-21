@@ -210,7 +210,8 @@ export function initFt8(deps: Ft8Deps) {
     $<HTMLSelectElement>('f8Mode').value = other || engine.mode;
     $('ft8View').classList.toggle('kbdmode', !!other);
     const ok = deps.radio()?.caps.bands;
-    $('f8Band').innerHTML = `<option value="">Band…</option>${Object.entries(freqs()).filter(([b]) => !ok || ok.includes(b)).sort((x, y) => x[1] - y[1]).map(([b, hz]) => `<option value="${b}">${b}m · ${(hz / 1e6).toFixed(4).replace(/0$/, '')}</option>`).join('')}`;
+    $('f8Band').innerHTML = `<option value="" hidden>—</option>${Object.entries(freqs()).filter(([b]) => !ok || ok.includes(b)).sort((x, y) => x[1] - y[1]).map(([b, hz]) => `<option value="${b}">${b}m · ${(hz / 1e6).toFixed(4).replace(/0$/, '')}</option>`).join('')}`;
+    { const cur = bandOf(deps.state().freqHz)?.name ?? ''; const sel = $<HTMLSelectElement>('f8Band'); sel.value = [...sel.options].some((o) => o.value === cur) ? cur : ''; }
     const [a, b] = engine.mode === 'FT4' ? [':00 :15 :30 :45', ':07 :22 :37 :52'] : [':00/:30', ':15/:45'];
     $<HTMLSelectElement>('f8Even').options[0].text = `Tx 1st (${a})`;
     $<HTMLSelectElement>('f8Even').options[1].text = `Tx 2nd (${b})`;
@@ -404,7 +405,6 @@ export function initFt8(deps: Ft8Deps) {
   }
   $<HTMLSelectElement>('f8Band').addEventListener('change', async (e) => {
     const b = (e.target as HTMLSelectElement).value;
-    (e.target as HTMLSelectElement).value = '';
     const r = deps.radio();
     if (!b || !r || !deps.state().connected) { if (b) deps.flash('Connect the radio first', true); return; }
     try { await r.setFrequency(freqs()[b]); await toDataMode(); } catch (er) { deps.log('err', (er as Error).message); }
