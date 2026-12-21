@@ -1,0 +1,289 @@
+# DitDahDeck How-To
+
+A walk-through of DitDahDeck, from installing it to uploading your log after an activation. The screenshots
+come from the Mac app connected to an FT-710 during a POTA activation. The phone layout is shown in
+[section 12](#12-on-a-phone).
+
+**Contents**
+1. [Install](#1-install)
+2. [Set up your station](#2-set-up-your-station)
+3. [Set up your radio](#3-set-up-your-radio)
+4. [The main screen](#4-the-main-screen)
+5. [Hunting: spots and the log bar](#5-hunting-spots-and-the-log-bar)
+6. [Activating](#6-activating)
+7. [FT8 and FT4 (the Digital screen)](#7-ft8-and-ft4-the-digital-screen)
+8. [CW](#8-cw)
+9. [The logbook](#9-the-logbook)
+10. [After the activation: log files and uploads](#10-after-the-activation-log-files-and-uploads)
+11. [Statistics and contests](#11-statistics-and-contests)
+12. [On a phone](#12-on-a-phone)
+13. [Troubleshooting](#13-troubleshooting)
+
+---
+
+## 1. Install
+
+**Mac**
+1. Download the `.dmg` from the [latest release](../../../releases/latest) (`arm64` for Apple silicon, `x64` for
+   Intel).
+2. Open it and drag DitDahDeck to Applications.
+3. The first time you open it, macOS refuses (the app isn't signed with an Apple Developer ID yet). Go to
+   **System Settings → Privacy & Security** and press **Open Anyway**. You only do this once per version.
+
+**Android**
+1. Download the `.apk` from the [latest release](../../../releases/latest) on the phone or tablet.
+2. Open it and allow "install unknown apps" for your browser or file manager when Android asks.
+3. Plug the radio in with a USB-C OTG cable. When Android asks which app should handle the device, pick
+   DitDahDeck and allow USB access.
+
+> If Android says **"App not installed"** with no reason, an older copy signed with a different key is in the
+> way. Export your log first (Logbook ⋯ → Export ADIF), uninstall the old app, install the new one, then import
+> the file.
+
+## 2. Set up your station
+
+Open **⚙︎ Settings**. Settings are split into tabs (Station, Radio, Digital, Spots & Alerts, Events, Logging,
+Display, Field & Advanced), and DitDahDeck reopens the tab you used last.
+
+![Settings, Station tab](howto/03-settings-station.png)
+
+- **My call, State, Grid.** 📍 **GPS** fills in your grid from the device's location. On a MacBook (no GPS chip)
+  Wi-Fi must be on so macOS can locate it; if there's no fix, you can type a grid or click the map.
+- **What I'm activating:** leave it empty when you're hunting from home. When you're activating, add every
+  reference you're at (a POTA two-fer, POTA + LLOTA + WWFF, and so on). Every QSO you log carries them.
+  **📍 What can I activate here?** finds the parks, summits, lighthouses and other references near you and
+  ticks the ones you're clearly at.
+
+**Display** has text sizes, the font, miles or kilometres, the map options, and **Map and Logbook together**
+(see [section 9](#9-the-logbook)).
+
+## 3. Set up your radio
+
+![Settings, Radio tab](howto/02-settings-radio.png)
+
+In **Settings → Radio**:
+- **Radio:** FT-710, Xiegu G90 or QRP Labs QMX/QMX+. The baud rate and stop bits follow the choice.
+- **CAT port:** *Automatic* uses the port that worked last time and only asks if it's missing. **Find ports**
+  lists them.
+- **Audio from / to the radio:** the radio's USB sound card, used by FT8/FT4, the CW decoder, PSK31, WSPR and the
+  waterfall. **Audio rate** can force 44100 or 48000 Hz if your radio needs one.
+- **CW sending:** the radio's keyer memory over CAT, or keying the DTR or RTS line on a second port.
+  **Test key** keys the transmitter for 2 seconds so you can check.
+- **Ask above (W):** before a digital or CW transmission above this power, DitDahDeck asks first (blank = half
+  the radio's maximum). You can lower the power from the prompt.
+- **Profiles** save all of this per radio, so you can switch between the FT-710 at home and the G90 in the field.
+
+Then press **Connect** on the rig bar.
+
+**FT-710 menu settings**
+- CAT uses the **Enhanced** COM port (the first of the two). **CAT-1 RATE** must match DitDahDeck (38400).
+- FT8: set **DATA MOD SOURCE** to **USB** (rear). Start with a low TX level on the Digital screen and raise it
+  until the power just stops rising (no ALC).
+- CW keyed on the second (Standard) port: set **PC KEYING** to the same line you chose in DitDahDeck (DTR or
+  RTS). If the PTT clicks but nobody hears you, this is almost always the reason.
+- CW through the keyer memory instead: set that memory to **TEXT** (not MESSAGE) in the keyer menu.
+
+**Xiegu G90:** CAT cable on the **COMM** port; turn the radio on before pressing Connect. FT8 needs an audio
+interface such as a Digirig. There's no CAT command for sending CW text.
+
+**QMX / QMX+:** one USB cable gives CAT and a sound card. Leave "TS-480 KY mode" off in its System menu.
+
+## 4. The main screen
+
+![The main screen](howto/01-main.png)
+
+From the top:
+- **Rig bar:** the frequency (scroll, drag or click the digits; ↑/↓ and ←/→ on the Mac), band, mode, S / PO /
+  SWR meters, power, **Tune**, **Rig ▾** (filters, noise reduction, notch, split, VFO A/B) and **PTT**.
+- **Activation bar** (while activating): your references, QSOs toward the goal (10 for POTA), per-band counts,
+  the time on the air, time since your last QSO, **Re-spot** (it glows after 10 quiet minutes) and **QRT**.
+- **Filters and toolbar:** Programs, Spot Filters, band, age and call search on the left. On the right: **Map**,
+  **Band** (a band map), **Digital**, **Activate**, **CW**, **Waterfall** and **Logbook**.
+- **Spots:** one line per station. Spots of the same station from different sources are merged (the ×2 next
+  to the age). Stations worked today are struck through; **NEW PARK** marks parks you haven't hunted.
+- **Map:** spots by program, your location, and a band × continent activity grid underneath.
+- **Log bar** (bottom): always there for logging.
+
+Every border between panes can be dragged to resize it (double-click a border to reset it). The sizes are
+remembered.
+
+## 5. Hunting: spots and the log bar
+
+**Click a spot.** The radio tunes to it, switches mode, and the log bar fills in the call, program, reference,
+frequency and mode. The callbook lookup adds the name and location, and the strip above the log bar shows
+whether you've worked them before.
+
+![A spot clicked: the radio tunes and the log bar fills in](howto/04-spot-to-logbar.png)
+
+- Make the contact, fix the reports if needed, and press **Enter** (or **Log**). **Esc** clears the log bar;
+  **/** or **c** jumps to the call field.
+- **@** on a spot opens a full Log QSO window filled in from the spot, for when you want to check everything
+  first.
+- **✕** hides a station for the session.
+- **Spot Filters ▾** chooses modes, DX cluster/RBN spots, and what to hide (worked stations, worked parks,
+  worked grids) or show only (DX, event stations, your watch list).
+- **Alerts** (Settings → Spots & Alerts): watch calls and references, new parks, new countries; you get a ★, a
+  chime and a notification.
+- **Callsign lookup** (Settings → Logging): QRZ.com, HamQTH, HamDB, Callook or Spothole, with a fallback.
+
+## 6. Activating
+
+1. **Settings → Station → What I'm activating:** add your references (or use **📍 What can I activate here?**).
+2. Pick a frequency and **Spot me** (on the Activate page). POTA spots go straight to pota.app and HOTA to
+   cqhota.app; the other programs go through Spothole (it needs a Spothole API key). Self-spots made without
+   signal are sent when you're back online.
+3. Work your hunters: on the Activate page for phone and CW, or on the Digital screen for FT8/FT4.
+4. **Re-spot** when it goes quiet. **QRT** sends a QRT spot to every program and offers to finish the
+   activation (log files and uploads, [section 10](#10-after-the-activation-log-files-and-uploads)).
+
+**The Activate page** is built for pile-ups:
+
+![The Activate page](howto/06-activate.png)
+
+- Type the calls you hear into the box on the left (space or Enter between them); they line up underneath.
+- Click one (or **Next ▶**) to work it. Fill in the reports and press **Log** or Enter. It's ticked off and the
+  next one comes up. **Skip** marks one that faded, **Delete** removes it.
+- DitDahDeck warns about dupes (already logged today on this band and mode).
+- The count at the top shows progress toward the program's goal (10 for POTA, 4 for SOTA, 44 for WWFF).
+- **Digital** and **Spots** switch screens; your activation keeps going.
+
+## 7. FT8 and FT4 (the Digital screen)
+
+Press **Digital** in the toolbar. Listening starts by itself when the radio is connected.
+
+![The Digital screen](howto/05-digital.png)
+
+**Getting going**
+- Choose **FT8** or **FT4**, then **Band…** to tune the radio to the band's digital frequency (DATA-U on the
+  FT-710).
+- **DT** is the average timing of the decodes. If it stays above about ±0.5 s, press **Sync**.
+- Click the waterfall to set your transmit offset. The red line is where you transmit; the dashed green line
+  is the station you're working. **Hold Tx** keeps your offset when you answer someone.
+
+**Activating with FT8 (CQ)**
+1. Set what you're activating (above). **CQ Program** set to **AUTO** sends `CQ POTA K7STY DM43` when you're at
+   a park and a plain CQ otherwise.
+2. Press **CQ**. It stays green while calling; press it again to stop after the current QSO.
+3. DitDahDeck answers the first caller and runs the exchange. Everyone else who calls goes on the
+   **Waiting** list and is worked in turn. Each completed QSO is logged automatically, with your references.
+4. Before the first transmission, DitDahDeck checks the power (see Ask above in [section 3](#3-set-up-your-radio)).
+
+**Hunting with FT8**
+- Click a station's line in **Band activity** to call it now.
+- Click just its **callsign** to add it to the **Waiting** list without interrupting what you're doing. Stations
+  stay in the list until you work them or remove them (✕). Click a chip to work that station next (or now, if
+  nothing's going on).
+- **Hunt** picks stations for you: Anyone, DX, Activators, New grids, New countries, or **Custom…** (your own
+  lists of calls, countries and grids). With auto-call on it answers the best match each slot.
+
+**Reading the lists**
+- Band activity is coloured: calling you, new DXCC, new grid, activators, worked before (B4), CQ, 73. The tags
+  show NEW DXCC, NEW GRID and the activator's park. Colours can be changed in Settings → Digital.
+- Band activity and My activity each have **Clear**, **⤓** (jump to the newest line) and **Follow** (keep
+  jumping to the newest).
+- **Halt** stops transmitting, CQ and hunting. **Skip** gives up on the current station. **Clear** empties the
+  sequence.
+- You're still the control operator: stay at the radio while it runs.
+
+## 8. CW
+
+Press **CW** in the toolbar (it also appears when the radio is in CW).
+
+![The CW keyboard and decoder](howto/07-cw.png)
+
+- Type and press Enter to send. **CQ**, **Exch**, **TU**, **AGN**, **?** and **Call** are macros (F1–F8 on the
+  Mac); − / + change the speed; **Stop** stops sending.
+- **ESM** (Enter Sends Message): with the call box empty Enter sends CQ, with a call it sends your exchange, and
+  Enter again sends TU and logs. **Repeat CQ** keeps calling until you type a call.
+- **CW decode** listens to the radio audio at your CW pitch. **AFC** follows the strongest signal nearby;
+  **Squelch** stops it printing noise. Drag the border above it to make the text area taller.
+
+## 9. The logbook
+
+Press **Logbook**. With **Map and Logbook together** on (Settings → Display), the logbook sits beside the map
+(or below it: **⤓ Below**), and the map draws a line from you to every QSO the logbook is showing.
+
+![The logbook beside the map](howto/08-logbook-map.png)
+
+- **Everything in one place:** your DitDahDeck log and any ADIF files you've imported (from PoLo, WSJT-X, LoTW,
+  QRZ…). Imported QSOs have a grey **I** badge.
+- **Days:** each UTC day has a header with **Select** (select that day's QSOs) and **Export** (that day's
+  activation files, or an ADIF file).
+- **Filters:** dates (Today, Last 7 days, **Current activation**, your own range…), which log, band, mode,
+  program and reference (hunted, activated or either), and call/name/notes. ✕ clears them.
+- **Select** with the checkboxes (Shift-click for a range). Clicking a row selects it and highlights it on the
+  map. **✎** edits a QSO, **✕** deletes it.
+- **⋯ menu:** with QSOs selected, send them to the logger (UDP) or the online logbooks, export them or delete
+  them. Also Import / Export ADIF, **Columns…**, **Find duplicates**, Activation log files, Upload pending.
+- **Columns…** chooses what's shown: date, time, call, frequency, band, mode, reports, power, grid, state,
+  country, name, distance, their reference, my activation, upload status and notes.
+- **Dupes** highlights the same call on the same UTC day, band and mode at the same place. Another band, mode or
+  park is a new contact.
+
+**Click a callsign** for its page: callbook details, the beam heading and distance, their local time, QSL
+details, and every contact you've had with them (with who was at which park).
+
+![A callsign page](howto/09-callsign.png)
+
+## 10. After the activation: log files and uploads
+
+Press **QRT** and finish the activation, or use Logbook ⋯ → **Activation log files…**:
+
+![Activation log files](howto/13-activation-files.png)
+
+- One file per reference per UTC day, in each program's own format: POTA ADIF (`CALL@PARK-YYYYMMDD.adi`), SOTA
+  CSV, WWFF ADIF, and ADIF for HOTA, LLOTA, WWBOTA and the others. Upload them on each program's website
+  (pota.app → My Logs → Upload, and so on). The programs don't take logs from apps directly.
+- **Online logbooks** (Settings → Logging): QRZ (API key), Club Log, World Radio League (API key and logbook),
+  eQSL, and LoTW (signed with TQSL on the Mac; exported for TQSL on Android). Badges in the logbook show where
+  each QSO has gone (Q, C, W, E, L; green when confirmed).
+- **Hold new QSOs for review** stops automatic uploads, so you can tidy the log first and then use **Upload
+  pending**, or select QSOs and **Send selected to online logbooks**.
+- QSOs logged without signal wait, and go up when the connection comes back.
+- **UDP logging** (Settings → Logging over UDP) sends each QSO to Ham2K PoLo or another logger as you log it.
+
+## 11. Statistics and contests
+
+**Stats** (in the logbook header) has tabs for an overview, programs (activated, valid and hunted references),
+states by band with worked ● and confirmed ★, countries, grids, and events.
+
+![Statistics: overview](howto/10-stats.png)
+
+![Statistics: programs](howto/11-stats-programs.png)
+
+**Events** (Settings → Events): special-event lists such as 12 Days of Christmas, Bigfoot and 13 Colonies. Spots
+from event stations are tagged, and Stats → Events shows which stations you've worked on which bands and modes.
+**Remove** deletes an event.
+
+**Contests** (in the logbook header) lists contests on now and coming up, with links to the rules, your QSOs in
+each, and earlier years. **Cabrillo…** and **ADIF** export the log for a contest; the received exchange comes from
+each QSO's notes.
+
+![Contests](howto/12-contests.png)
+
+## 12. On a phone
+
+![DitDahDeck on a phone](howto/14-phone.png)
+
+On a phone the frequency is at the top, spots are cards, the map is a strip above them (drag its bottom edge to
+make it taller), and the log bar is pinned to the bottom. Everything else works the same.
+
+## 13. Troubleshooting
+
+- **The Mac says DitDahDeck "is damaged" or can't be opened:** System Settings → Privacy & Security →
+  **Open Anyway**.
+- **CW: the PTT clicks but nobody hears you (FT-710):** set the radio's **PC KEYING** to the line you chose in
+  Settings → Radio → CW sending. Use **Test key** to check.
+- **FT8: few or no decodes:** check DT and press **Sync** if it's off by more than about half a second. Check the
+  audio input in Settings → Radio.
+- **"No audio from the radio":** the audio input in Settings → Radio is wrong, or the radio's USB audio isn't
+  connected.
+- **Android: the radio keeps disconnecting while decoding (FT8 or CW):** the phone may not be supplying enough
+  power to the radio's USB chips once audio starts. Try a powered USB hub or an OTG cable that takes charger
+  power. If the radio's USB gets stuck, turn the radio off, unplug the cable, and plug back in. The CAT traffic
+  log (Settings → Field & Advanced) records USB disconnects and the reason.
+- **Spots don't show:** check the filters (Programs, Spot Filters, band, age). The status next to the refresh
+  button shows if a source is down.
+- **Uploads fail:** the logbook's badges show what went; the CAT traffic log shows the error from the service.
+
+Questions and bug reports are welcome on the project's GitHub issues page.

@@ -1,35 +1,18 @@
 # Publishing DitDahDeck
 
-Step by step: GitHub, releases with the Mac app, and Google Play. Do the steps in order.
-Everything happens from the project folder on the Mac (`~/Downloads/rigdeck`, rename it if you like).
-
-> **Before installing the new Android build:** the app ID changed from `app.rigdeck` to `com.ditdahdeck.app`,
-> so Android treats it as a new app with an empty log and settings. In the old app, **Logbook → Export ADIF**
-> first, then import that file into the new one. (The Mac app keeps its log and settings.)
+Step by step: the GitHub repository, releases with the Mac and Android apps, and (later) Google Play.
 
 ---
 
-## 1. Put the project on GitHub (private first)
+## 1. The repository
 
-1. Install the GitHub command-line tool once: `brew install gh`, then `gh auth login` (choose GitHub.com, HTTPS,
-   log in with a browser).
-2. In Terminal:
-   ```bash
-   cd ~/Downloads/rigdeck
-   sh scripts/set-github-owner.sh YOUR-GITHUB-USERNAME
-   mkdir -p .github/workflows && cp docs/ci/build.yml .github/workflows/build.yml   # the build workflow
-   rm -rf android/app/src/main/java/app                                            # old app.rigdeck code
-   git init -b main
-   git add .
-   git commit -m "DitDahDeck 0.23.0"
-   gh repo create ditdahdeck --private --source=. --push \
-     --description "Rig control, spots, logging, FT8 and CW for amateur radio (FT-710, G90, QMX)" \
-     --homepage https://ditdahdeck.com
-   ```
-3. Open the repository on github.com and check the **Actions** tab: the first build runs by itself and takes
-   about 15 minutes. Its **Artifacts** hold a test APK and an unsigned Mac DMG.
-4. When you're happy: **Settings → General → Danger Zone → Change visibility → Public**.
-5. Optional: **Settings → Pages → Source: GitHub Actions** publishes the web version.
+The project lives at **github.com/ivanemoore/ditdahdeck** (private for now). The working copy on the Mac is
+`~/ditdahdeck`; bring it up to date with `git pull`.
+
+- Every push to `main` builds the apps (Actions → **Build DitDahDeck**, about 15 minutes). The run's
+  **Artifacts** hold the Android APK/AAB and the Mac DMGs.
+- When you're ready to make it public: **Settings → General → Danger Zone → Change visibility → Public**.
+- Optional: **Settings → Pages → Source: GitHub Actions** publishes the web version.
 
 `.gitignore` already keeps out `node_modules`, build output, the generated Android web copy and any signing
 keys. Your log, settings and passwords are never in the project folder (they live in the app's own storage).
