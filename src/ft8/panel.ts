@@ -34,6 +34,8 @@ export interface Ft8Deps {
   onTarget?: (t: { call: string; grid?: string; stage: string } | null) => void;
   /** Check the power before transmitting (resolves false to cancel). */
   powerOk?: () => Promise<boolean>;
+  /** A non-FT mode (PSK31, RTTY, OLIVIA, HELL, WSPR…) was picked, or null when going back to FT8/FT4 or leaving. */
+  onOther?: (mode: string | null) => void;
   /** Every decode (for PSK Reporter). */
   onDecoded?: (list: { msg: string; freq: number; snr: number }[], mode: DigiMode, slot: number) => void;
 }
@@ -45,7 +47,7 @@ const MAX_HZ = 3000;
 export const ft8Html = (programs: string[]) => `
 <section class="ft8" id="ft8View" hidden>
   <div class="f8head">
-    <select id="f8Mode" class="sm f8title" aria-label="Mode"><option>FT8</option><option>FT4</option></select>
+    <select id="f8Mode" class="sm f8title" aria-label="Mode"><optgroup label="WSJT"><option>FT8</option><option>FT4</option></optgroup><optgroup label="Keyboard"><option value="PSK31">PSK31</option><option value="PSK63">PSK63</option><option value="PSK125">PSK125</option><option value="RTTY">RTTY</option><option value="OLIVIA">Olivia</option><option value="HELL">Feld Hell</option></optgroup><optgroup label="Beacon"><option value="WSPR">WSPR</option></optgroup></select>
     <select id="f8Band" class="sm" aria-label="Band"></select>
     <div class="spacer"></div>
     <span class="hint" id="f8Dt" title="Median time offset (DT) of recent decodes">DT —</span>
@@ -191,8 +193,11 @@ export function initFt8(deps: Ft8Deps) {
 
   // ---------------- Mode (FT8 / FT4) ----------------
   const freqs = () => (engine.mode === 'FT4' ? FT4_FREQS : FT8_FREQS);
+  /** The keyboard or beacon mode in use instead of FT8/FT4 ('' = FT8/FT4). */
+  let other = S().other ?? '';
   function syncModeUi() {
-    $<HTMLSelectElement>('f8Mode').value = engine.mode;
+    $<HTMLSelectElement>('f8Mode').value = other || engine.mode;
+    $('ft8View').classList.toggle('kbdmode', !!other);
     $('f8Band').innerHTML = `<option value="">Band…</option>${Object.entries(freqs()).map(([b, hz]) => `<option value="${b}">${b}m · ${(hz / 1e6).toFixed(4).replace(/0$/, '')}</option>`).join('')}`;
     const [a, b] = engine.mode === 'FT4' ? [':00 :15 :30 :45', ':07 :22 :37 :52'] : [':00/:30', ':15/:45'];
     $<HTMLSelectElement>('f8Even').options[0].text = `Tx 1st (${a})`;
@@ -200,7 +205,18 @@ export function initFt8(deps: Ft8Deps) {
   }
   syncModeUi();
   $<HTMLSelectElement>('f8Mode').addEventListener('change', async (e) => {
-    const m = (e.target as HTMLSelectElement).value as DigiMode;
+    const v = (e.target as HTMLSelectElement).value;
+    if (v !== 'FT8' && v !== 'FT4') {
+      halt(false);
+      if (engine.running) stop();
+      other = v; S().other = v; deps.save();
+      syncModeUi();
+      deps.onOther?.(v);
+      return;
+    }
+    const wasOther = !!other;
+    other = ''; S().other = '';
+    const m = v as DigiMode;
     halt(false);
     qso = newQso();
     engine.mode = m;
@@ -213,6 +229,7 @@ export function initFt8(deps: Ft8Deps) {
     const band = bandOf(deps.state().freqHz)?.name;
     const r = deps.radio();
     if (band && freqs()[band] && r && deps.state().connected) await r.setFrequency(freqs()[band]).catch(() => undefined);
+    if (wasOther) { deps.onOther?.(null); if (visible) void autoStart(); }
   });
 
   // ---------------- Controls ----------------
@@ -360,7 +377,7 @@ export function initFt8(deps: Ft8Deps) {
   // ---------------- Start / stop (automatic: on the Digital screen while the radio is connected) ----------------
   let starting = false;
   async function autoStart() {
-    if (engine.running || starting || !deps.state().connected) return;
+    if (other || engine.running || starting || !deps.state().connected) return;
     starting = true;
     try { await start(); } finally { starting = false; }
   }
@@ -1012,6 +1029,7 @@ export function initFt8(deps: Ft8Deps) {
   return {
     setVisible(v: boolean) {
       visible = v;
+      if (other) deps.onOther?.(v ? other : null);
       if (v) void autoStart();
       if (v) { void loadDxcc().then(() => { ctxCache = null; rehighlight(); }); requestAnimationFrame(() => { fit(); drawScale(); }); }
     },
@@ -1027,6 +1045,8 @@ export function initFt8(deps: Ft8Deps) {
       else if (engine.running) stop();
     },
     get running() { return engine.running; },
+    /** The keyboard or beacon mode in use instead of FT8/FT4 ('' = FT8/FT4). */
+    get other() { return other; },
     /** Work this station next (picked on the map): answers it the next time it's heard calling CQ or ending a QSO. */
     async huntCall(call: string): Promise<void> {
       const c = call.toUpperCase();

@@ -65,7 +65,7 @@ In **Settings → Radio**:
 - **Radio:** FT-710, Xiegu G90 or QRP Labs QMX/QMX+. The baud rate and stop bits follow the choice.
 - **CAT port:** *Automatic* uses the port that worked last time and only asks if it's missing. **Find ports**
   lists them.
-- **Audio from / to the radio:** the radio's USB sound card, used by FT8/FT4, the CW decoder, the waterfall strip modes (PSK, RTTY, Olivia, Feld Hell, WSPR) and the
+- **Audio from / to the radio:** the radio's USB sound card, used by FT8/FT4, the CW decoder, the other digital modes (PSK, RTTY, Olivia, Feld Hell, WSPR) and the
   waterfall. **Audio rate** can force 44100 or 48000 Hz if your radio needs one.
 - **CW sending:** the radio's keyer memory over CAT, or keying the DTR or RTS line on a second port.
   **Test key** keys the transmitter for 2 seconds so you can check.
@@ -185,22 +185,26 @@ Press **Digital** in the toolbar. Listening starts by itself when the radio is c
   sequence.
 - You're still the control operator: stay at the radio while it runs.
 
-### Other digital modes: the waterfall strip
-Press **Waterfall** in the toolbar for a waterfall across the bottom of the screen. The menu at its left picks
-what it does:
+### Other digital modes: PSK, RTTY, Olivia, Feld Hell and WSPR
+These are on the Digital screen too: pick one from the mode menu at the top left, where FT8 and FT4 are. The FT8
+controls give way to a waterfall, that mode's settings, the received text and a box to type in. Pick FT8 or FT4
+again to go back.
 
 | Mode | Settings | How to use it |
 |---|---|---|
-| **Watch & tune** | – | Just the waterfall. Click a signal to move the radio's dial there. |
-| **PSK** | PSK31, PSK63, PSK125 | Click a trace. It locks on to the centre, and **AFC** keeps it there. |
+| **PSK31 / 63 / 125** | – | Click a trace. It locks on to the centre, and **AFC** keeps it there. |
 | **RTTY** | shift (170 Hz usual), speed (45.45 baud usual), **Rev** | Click between the two tones. Tick **Rev** if you get gibberish. |
 | **Olivia** | tones/bandwidth (8/250 usual) | Click the middle of the signal. Text comes out a block at a time, a few seconds behind. |
-| **Feld Hell** | – | Click the trace. Hell isn't decoded: the text is painted in the strip, usually twice, one above the other. Read it there. |
+| **Feld Hell** | – | Click the trace. Hell isn't decoded: the text is painted, usually twice, one above the other. Read it there. |
 | **WSPR** | power, **Start beacon**, **Decode** | **Decode** records every even minute and lists the stations heard (call, grid, power, SNR, distance). Click a call for its page. |
 
 For the keyboard modes, type in the box and press Enter or **Send**; **CQ**, **Answer**, **Exch** and **73** are
-macros, and **Stop** stops sending. Before sending, the app switches the radio to DATA-U if it has that mode. The
-power check before sending works here too. The strip remembers the mode and settings you last used.
+macros, and **Stop** stops sending. Before sending, the app switches the radio to DATA-U if it has that mode, and
+the power check runs as it does for FT8. Drag the border under the waterfall to make it taller or shorter. The
+Digital screen remembers the mode you last used.
+
+The **Waterfall** button in the main toolbar still shows a plain waterfall at the bottom of the main screen: click a
+signal to tune the radio to it.
 
 Things on hold, such as FT2 and JTTY, are listed in [FUTURE.md](FUTURE.md).
 

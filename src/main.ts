@@ -193,11 +193,11 @@ $('#app').innerHTML = `
     <div class="tools">
       <button id="btnMap" class="sm ${pane() === 'map' ? 'on' : ''}" title="Show the map on the right (click again to hide)">Map</button>
       <button id="btnBandMap" class="sm ${pane() === 'band' ? 'on' : ''}" title="Band map: spots on a frequency scale (click again to hide)">Band</button>
-      <button id="btnFt8" class="sm ${settings.ft8Mode ? 'on' : ''}" title="Digital modes (FT8 / FT4) full screen; click again to go back to spots">Digital</button>
+      <button id="btnFt8" class="sm ${settings.ft8Mode ? 'on' : ''}" title="Digital modes full screen (FT8, FT4, PSK, RTTY, Olivia, Feld Hell, WSPR); click again to go back to spots">Digital</button>
       <button id="btnAct" class="sm" title="Activate: note the calls you hear in a pile-up and log them one by one">Activate</button>
       <button id="btnCwToggle" class="sm" title="CW keyboard">CW</button>
       <button id="btnVkToggle" class="sm" hidden title="Voice keyer">Voice</button>
-      <button id="btnWf" class="sm" title="Waterfall across the bottom of the screen (PSK, RTTY, Olivia, Feld Hell, WSPR; click a signal to tune)">Waterfall</button>
+      <button id="btnWf" class="sm" title="Waterfall across the bottom of the screen: click a signal to tune the radio to it. PSK, RTTY, Olivia, Feld Hell and WSPR are on the Digital screen.">Waterfall</button>
       <button id="btnLogbook" class="sm ${logShown() ? 'on' : ''}" title="Show the logbook on the right (click again to hide)">Logbook <span id="logCount" class="pill">0</span></button>
       <button id="btnSettings" class="sm" aria-label="Settings">⚙︎</button>
     </div>
@@ -305,7 +305,7 @@ $('#app').innerHTML = `
 
   <section class="wfstrip" id="wfStrip" hidden>
     <div class="wfbar">
-      <select id="wfMode" class="sm" aria-label="Waterfall mode">
+      <select id="wfMode" class="sm" aria-label="Waterfall mode" hidden>
         <option value="">Watch &amp; tune</option><option value="psk">PSK</option><option value="rtty">RTTY</option><option value="olivia">Olivia</option><option value="hell">Feld Hell</option><option value="wspr">WSPR</option>
       </select>
       <span class="wfctl" data-wfm="psk"><select id="pskBaud" class="sm" aria-label="PSK speed"><option value="PSK31">PSK31</option><option value="PSK63">PSK63</option><option value="PSK125">PSK125</option></select></span>
@@ -326,7 +326,7 @@ $('#app').innerHTML = `
       </span>
       <span class="hint ell" id="wfInfo"></span>
       <span class="spacer"></span>
-      <button class="mini" id="wfClose" title="Hide the waterfall">✕</button>
+      <button class="mini" id="wfClose" title="Hide the waterfall" data-wfm="">✕</button>
     </div>
     <canvas id="wfScale" class="wfscale" height="18"></canvas>
     <canvas id="wfCanvas" class="wfcanvas"></canvas>
@@ -622,8 +622,8 @@ $('#app').innerHTML = `
     <h3>Band activity colours <span class="hint">(first matching line wins, like WSJT-X)</span></h3>
     <div class="colortable" id="sF8Colors"></div>
     <div class="row"><button type="button" class="sm" id="btnF8ColorReset">Reset colours</button></div>
-    <h3>PSK31 and WSPR</h3>
-    <p class="hint">Both run in the Waterfall strip (button in the toolbar) and use the radio audio devices (Settings → Radio) and the TX level on the Digital screen. PSK31: pick "PSK31", click a trace to read it, type to reply. WSPR: pick "WSPR beacon", choose your power and how often to transmit; DitDahDeck moves to the band's WSPR frequency, sends on even minutes, and "Heard me" shows who reported you on wspr.live. DitDahDeck doesn't decode WSPR itself — use WSJT-X for WSPR reception.</p>
+    <h3>PSK, RTTY, Olivia, Feld Hell and WSPR</h3>
+    <p class="hint">Pick them from the mode menu at the top left of the Digital screen (where FT8 and FT4 are). They use the radio audio devices (Settings → Radio) and the TX level above. Keyboard modes: click a signal on the waterfall to read it, type to reply. WSPR: decodes every even minute and lists who was heard; Start beacon sends your call, grid and power, and "Heard me" shows who reported you on wspr.live.</p>
     <h3>Companion apps (JS8Call, WSJT-X / JTTY)</h3>
     <div class="row">
       <label><span><input type="checkbox" id="cpOn" /> Log what they log</span></label>
@@ -1274,7 +1274,7 @@ function ensureMap() {
 }
 /** On the Digital screen a map click doesn't retune (that would break FT8): it offers to work the station next. */
 async function spotOnMapClicked(sp: Spot) {
-  if (!settings.ft8Mode) { void tuneToSpot(sp); return; }
+  if (!settings.ft8Mode || settings.ft8.other) { void tuneToSpot(sp); return; }
   if (!confirm(`Hunt ${sp.call} on ${settings.ft8.mode}? DitDahDeck will call ${sp.call} as soon as it's heard calling CQ.`)) return;
   const band = bandOf(sp.freqHz)?.name;
   const dials = settings.ft8.mode === 'FT4' ? FT4_FREQS : FT8_FREQS;
@@ -1284,11 +1284,15 @@ async function spotOnMapClicked(sp: Spot) {
   }
   await ft8.huntCall(sp.call);
 }
+/** The Digital screen's mode: FT8, FT4, or a keyboard/beacon mode (PSK31, RTTY, OLIVIA, HELL, WSPR…). */
+const digiMode = () => settings.ft8.other || settings.ft8.mode;
+/** PSK speeds count as one for spots (a PSK31 spot is useful when on PSK63). */
+const digiModeKey = (m: string) => (m.startsWith('PSK') ? 'PSK' : m);
 /** Which spots the map shows: map options, and in Digital mode only that digital mode. */
 function mapSpots(list: Spot[]): Spot[] {
   const mo = settings.mapOpts;
   if (!mo.spots) return [];
-  if (settings.ft8Mode) return list.filter((sp) => modeKey(sp.mode) === settings.ft8.mode);
+  if (settings.ft8Mode) return list.filter((sp) => digiModeKey(modeKey(sp.mode)) === digiModeKey(digiMode()));
   const cls = (sp: Spot) => modeClass(sp.mode);
   switch (mo.spotModes) {
     case 'cw': return list.filter((sp) => cls(sp) === 'CW');
@@ -2277,7 +2281,7 @@ function setRstDefaults(force = false) {
 function syncLogBar() {
   if (st.connected && !qFreqTouched && document.activeElement !== qFreq) qFreq.value = (st.freqHz / 1000).toFixed(1);
   if (st.connected && !qModeTouched && !selectedSpot) {
-    const m = wfMode === 'psk' && wfShown() ? 'PSK31' : adifMode(st.mode).mode;
+    const m = wfMode && wfMode !== 'wspr' && $('#wfStrip').classList.contains('indigi') ? kbdLogMode() : adifMode(st.mode).mode;
     if (qMode.value !== m && [...qMode.options].some((o) => o.value === m)) { qMode.value = m; setRstDefaults(true); }
   }
   if (!qTimeTouched && document.activeElement !== qTime) qTime.value = new Date().toISOString().slice(11, 16).replace(':', '');
@@ -2767,7 +2771,7 @@ function render(s: RadioState) {
   updateCwStrip();
   syncLogBar();
   if (s.connected) {
-    const um = settings.ft8Mode ? settings.ft8.mode : adifMode(s.mode).mode;
+    const um = settings.ft8Mode ? digiMode() : adifMode(s.mode).mode;
     udp.status({ dialHz: s.freqHz, mode: um, dxCall: qCall.value.trim().toUpperCase(), report: '', txMode: um, decoding: settings.ft8Mode && ft8.running,
       txEnabled: s.tx, transmitting: s.tx, deCall: settings.myCall, deGrid: settings.myGrid, dxGrid: '' });
   }
@@ -3120,6 +3124,7 @@ const ft8 = initFt8({
   activatorOf: (call) => { const sp = spotOf(call); return sp ? { sig: sp.sig, refs: sp.refs.map((r) => r.id) } : undefined; },
   cqWord: resolveCqWord,
   powerOk: () => powerOk('digital'),
+  onOther: (m) => { setTimeout(() => void setDigiOther(m), 0); },
   programs: PROGRAMS,
   onPalette: () => syncWfLook(),
   onTarget: (t) => { qsoTarget = t; drawQsoTarget(); },
@@ -3593,9 +3598,16 @@ const splitSaved = () => { save(settings); setTimeout(() => map?.invalidateSize(
     },
     done: () => save(settings), reset: () => { delete settings.splits.wfm; settings.layout.wfHeight = defaultLayout().wfHeight; applyLayout(settings.layout); applySplits(); } });
   // Waterfall strip height (top edge).
+  let wfDragH0: number | null = null;
   addSplitter({ host: $('#wfStrip'), edge: 'top', title: 'Drag to change the waterfall height',
-    move: (_x, y) => { const c = $('#wfCanvas') as HTMLElement; settings.waterfall.height = Math.round(clamp(c.getBoundingClientRect().bottom - y - 40, 40, 500)); applyWaterfallSettings(); },
-    done: () => save(settings), reset: () => { settings.waterfall.height = 140; applyWaterfallSettings(); } });
+    // Relative to where the drag started, so the border stays under the pointer. In the Digital screen the strip
+    // sits at the top (its handle is on the bottom edge of the waterfall), so dragging down makes it taller there.
+    move: (_x, y, start) => {
+      if (wfDragH0 === null) wfDragH0 = ($('#wfCanvas') as HTMLElement).getBoundingClientRect().height;
+      const dy = $('#wfStrip').classList.contains('indigi') ? y - start.y : start.y - y;
+      settings.waterfall.height = Math.round(clamp(wfDragH0 + dy, 40, 500)); applyWaterfallSettings();
+    },
+    done: () => { wfDragH0 = null; save(settings); }, reset: () => { settings.waterfall.height = 140; applyWaterfallSettings(); } });
   // CW decoder text height (top edge).
   addSplitter({ host: $('#cwRx'), edge: 'top', title: 'Drag to change the height of the decoded text',
     move: (_x, y) => { const t = $('#cwRxText') as HTMLElement; settings.splits.cwrx = Math.round(clamp(t.getBoundingClientRect().bottom - y - 30, 30, 500)); applySplits(); },
@@ -4574,9 +4586,10 @@ async function restartRadioAudio() {
 }
 function wfShown() { return !($('#wfStrip') as HTMLElement).hidden; }
 async function showWaterfall(show: boolean) {
-  ($('#wfStrip') as HTMLElement).hidden = !show;
   $('#btnWf').classList.toggle('on', show);
   settings.waterfall.show = show; save(settings);
+  if ($('#wfStrip').classList.contains('indigi')) return; // the Digital screen has it; it comes back on leaving
+  ($('#wfStrip') as HTMLElement).hidden = !show;
   if (show && !wf.running) {
     try {
       await wf.start(settings.waterfall.source || settings.ft8.input);
@@ -4589,8 +4602,45 @@ async function showWaterfall(show: boolean) {
   applyWaterfallSettings();
 }
 function applyWaterfallSettings() {
-  ($('#wfCanvas') as HTMLElement).style.height = `${settings.waterfall.height}px`;
+  const c = $('#wfCanvas') as HTMLElement;
+  c.style.height = `${settings.waterfall.height}px`;
   document.querySelectorAll<HTMLElement>('#wfStrip [data-wfm]').forEach((el) => { el.hidden = !el.dataset.wfm!.split(' ').includes(wfMode); });
+  // On the Digital screen the resize handle sits under the waterfall instead of on the strip's top edge.
+  const sp = document.querySelector<HTMLElement>('#wfStrip > .sp-top');
+  if (sp) sp.style.top = $('#wfStrip').classList.contains('indigi') ? `${c.offsetTop + c.offsetHeight - 4}px` : '';
+}
+/** Where the strip lives on the main screen (it moves into the Digital screen for the keyboard modes and WSPR). */
+const wfHome = { parent: $('#wfStrip').parentElement!, next: $('#wfStrip').nextElementSibling };
+/**
+ * The Digital screen's mode menu picked a keyboard or beacon mode (or went back to FT8/FT4 / left Digital: null).
+ * The strip's receive and send area moves into the Digital screen and runs that mode there.
+ */
+async function setDigiOther(m: string | null) {
+  const strip = $('#wfStrip') as HTMLElement, sel = $('#wfMode') as HTMLSelectElement;
+  if (m && settings.ft8Mode) {
+    const wm: WfMode = m.startsWith('PSK') ? 'psk' : m === 'RTTY' ? 'rtty' : m === 'OLIVIA' ? 'olivia' : m === 'HELL' ? 'hell' : 'wspr';
+    if (m.startsWith('PSK')) ($('#pskBaud') as HTMLSelectElement).value = m;
+    if (strip.parentElement !== $('#ft8View')) $('#ft8View').insertBefore(strip, $('#ft8View .f8head').nextSibling);
+    strip.classList.add('indigi');
+    strip.hidden = false;
+    if (!wf.running) {
+      try { await wf.start(settings.waterfall.source || settings.ft8.input); }
+      catch (e) { $('#wfInfo').textContent = `No audio: ${(e as Error).message}. Pick the radio's audio in Settings → Radio.`; }
+    }
+    sel.value = wm;
+    sel.dispatchEvent(new Event('change'));
+  } else {
+    if (!strip.classList.contains('indigi')) return;
+    if (wfMode) { sel.value = ''; sel.dispatchEvent(new Event('change')); }
+    strip.classList.remove('indigi');
+    wfHome.parent.insertBefore(strip, wfHome.next);
+    strip.hidden = !settings.waterfall.show;
+    if (!settings.waterfall.show && wf.running && !wsprTimer && !pskTx) wf.stop();
+    $('#wfInfo').textContent = '';
+  }
+  applyWaterfallSettings();
+  requestAnimationFrame(() => { applyWaterfallSettings(); wf.drawScale(); });
+  renderSpots();
 }
 async function fillWfDevices() {
   try {
@@ -4609,7 +4659,6 @@ const KBD_HINT: Record<string, string> = {
 };
 $('#wfMode').addEventListener('change', () => {
   wfMode = ($('#wfMode') as HTMLSelectElement).value as WfMode;
-  settings.waterfall.mode = wfMode; save(settings);
   applyWaterfallSettings();
   stopWsprRx();
   if (KBD_MODES.includes(wfMode)) {
@@ -4900,11 +4949,7 @@ $('#wsprHeard').addEventListener('click', async () => {
   } catch (e) { wsprStatus(`wspr.live: ${(e as Error).message}`); }
 });
 applyWaterfallSettings();
-if (settings.waterfall.show) void showWaterfall(true).then(() => {
-  // Back to the mode used last time (receive only; nothing is sent).
-  const m = settings.waterfall.mode;
-  if (m && m !== wfMode) { ($('#wfMode') as HTMLSelectElement).value = m; $('#wfMode').dispatchEvent(new Event('change')); }
-});
+if (settings.waterfall.show) void showWaterfall(true);
 
 
 // ======================================================================

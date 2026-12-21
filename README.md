@@ -54,10 +54,10 @@ logbook and uploads, with screenshots.
   check before transmitting.
 - **CW:** keyboard sending (through the radio's memory or by keying a line on the second USB port), macros,
   Enter-sends-message, and a CW decoder.
-- **Keyboard modes and WSPR:** a waterfall strip that reads and sends PSK31/63/125, RTTY (45.45–75 baud,
+- **Keyboard modes and WSPR:** the Digital screen also reads and sends PSK31/63/125, RTTY (45.45–75 baud,
   170–850 Hz shift), Olivia (4/125 to 32/1000) and Feld Hell, a WSPR beacon, and a WSPR decoder that lists
   everything heard each two-minute cycle.
-- **Also:** JS8Call/WSJT-X companion logging, statistics (programs,
+- **Also:** a waterfall strip, JS8Call/WSJT-X companion logging, statistics (programs,
   states by band and mode, DXCC, grids, events such as 12 Days of Christmas), a contest calendar with
   Cabrillo export, special-event tracking, offline callsign database, and miles or kilometres.
 

@@ -24,12 +24,18 @@ export function addSplitter(s: SplitSpec): HTMLElement {
   let start: { x: number; y: number } | null = null;
   h.addEventListener('pointerdown', (e) => {
     e.preventDefault(); e.stopPropagation();
+    if (e.button !== 0) return;
     start = { x: e.clientX, y: e.clientY };
-    h.setPointerCapture(e.pointerId);
+    try { h.setPointerCapture(e.pointerId); } catch { /* the window-level listeners below still end the drag */ }
     h.classList.add('drag');
     document.body.classList.add(s.edge === 'top' || s.edge === 'bottom' ? 'resizing-y' : 'resizing-x');
   });
-  h.addEventListener('pointermove', (e) => { if (start) s.move(e.clientX, e.clientY, start); });
+  h.addEventListener('pointermove', (e) => {
+    if (!start) return;
+    // A mouse moving with no button held means the release was missed: stop following it.
+    if (e.pointerType === 'mouse' && e.buttons === 0) { end(); return; }
+    s.move(e.clientX, e.clientY, start);
+  });
   const end = () => {
     if (!start) return;
     start = null;
@@ -40,6 +46,10 @@ export function addSplitter(s: SplitSpec): HTMLElement {
   };
   h.addEventListener('pointerup', end);
   h.addEventListener('pointercancel', end);
+  h.addEventListener('lostpointercapture', end);
+  // Belt and braces: a release anywhere, or the window losing focus, always ends the drag.
+  window.addEventListener('pointerup', end);
+  window.addEventListener('blur', end);
   h.addEventListener('dblclick', (e) => { e.stopPropagation(); s.reset?.(); s.done(); window.dispatchEvent(new Event('resize')); });
   return h;
 }

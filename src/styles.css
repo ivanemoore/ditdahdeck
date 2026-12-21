@@ -545,7 +545,7 @@ dialog.wide { width: min(900px, 96vw); }
 .evrow .hint { margin: 2px 0 0; }
 i.upb.conf { background: var(--good); color: #04170e; }
 .wfstrip { display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line); }
-.wfstrip[hidden], .ft8mode .wfstrip { display: none !important; }
+.wfstrip[hidden], .ft8mode .wfstrip:not(.indigi) { display: none !important; }
 .wfbar { display: flex; align-items: center; gap: 6px; padding: 4px 8px; flex-wrap: wrap; }
 .wfbar .spacer { flex: 1; }
 .wfbar .ell { min-width: 0; flex: 1 1 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -932,3 +932,12 @@ button.on .pill { background: #111; color: var(--accent); }
 .wsprtbl th { text-align: left; font: 600 10.5px var(--mono); color: var(--dim); padding: 3px 6px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); }
 .wsprtbl td { padding: 2px 6px; border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); white-space: nowrap; }
 .wsprtbl a { color: var(--accent); text-decoration: none; }
+
+/* The Digital screen in a keyboard or beacon mode: the FT8 parts give way to that mode's receive/send area. */
+.ft8.kbdmode > .f8wfwrap, .ft8.kbdmode > .f8ctl, .ft8.kbdmode > .f8qso, .ft8.kbdmode > .f8queue,
+.ft8.kbdmode > .f8statusbar, .ft8.kbdmode > .f8cols, .ft8.kbdmode #f8Dt, .ft8.kbdmode #f8Sync, .ft8.kbdmode #f8Band { display: none !important; }
+.ft8 > .wfstrip.indigi { grid-row: -2 / -1; min-height: 0; border-top: 0; }
+.wfstrip.indigi .pskrx { flex: 1 1 0; max-height: none; min-height: 60px; font-size: 14px; }
+.wfstrip.indigi .wsprrx { flex: 1 1 0; max-height: none; }
+.wfstrip.indigi .hellrx { flex: 1 1 0; overflow-y: auto; }
+.wfstrip.indigi .hellrx canvas { height: 126px; }
