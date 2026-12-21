@@ -98,7 +98,9 @@ jobs:
           for f in android/app/build/outputs/bundle/*/*.aab; do [ -f "$f" ] && cp "$f" "out/DitDahDeck-$V.aab"; done
           ls -l out
       - uses: actions/upload-artifact@v4
-        with: { name: DitDahDeck-android, path: out/* }
+        # Kept 7 days: private repos get 500 MB of artifact storage, and a Mac build is ~250 MB. Releases keep
+        # their own copies on the Release page.
+        with: { name: DitDahDeck-android, path: out/*, retention-days: 7 }
 
   mac:
     # Only when asked for (Run workflow) or for a release: macOS minutes count 10× on a private repository.
@@ -125,7 +127,9 @@ jobs:
         if: "!(env.IS_RELEASE == 'true' && env.HAS_CERT == 'true')"
         run: npm run mac:unsigned
       - uses: actions/upload-artifact@v4
-        with: { name: DitDahDeck-mac, path: release/*.dmg }
+        # Kept 7 days: private repos get 500 MB of artifact storage, and a Mac build is ~250 MB. Releases keep
+        # their own copies on the Release page.
+        with: { name: DitDahDeck-mac, path: release/*.dmg, retention-days: 7 }
 
   release:
     if: startsWith(github.ref, 'refs/tags/v') || inputs.release == true
