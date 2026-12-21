@@ -22,6 +22,21 @@ export const FT8_FREQS: Record<string, number> = {
   '17': 18_100_000, '15': 21_074_000, '12': 24_915_000, '10': 28_074_000, '6': 50_313_000,
 };
 
+/**
+ * Usual dial frequencies (USB / DATA-U) for the Digital screen's other modes, and where the signals sit in the
+ * audio passband at that dial. These are customs, not channels: listen first. Sources: Olivia from the
+ * Olivia calling-frequency list, Feld Hell from the Feld Hell Club, PSK31 and RTTY from the usual US band plan
+ * centres of activity.
+ */
+export const OTHER_FREQS: Record<string, { audioHz: number; dials: Record<string, number> }> = {
+  PSK: { audioHz: 1000, dials: { '160': 1_838_000, '80': 3_580_000, '40': 7_070_000, '30': 10_142_000, '20': 14_070_000, '17': 18_100_000, '15': 21_070_000, '12': 24_920_000, '10': 28_120_000 } },
+  RTTY: { audioHz: 1500, dials: { '80': 3_585_000, '40': 7_080_000, '20': 14_080_000, '17': 18_100_000, '15': 21_080_000, '12': 24_920_000, '10': 28_080_000 } },
+  OLIVIA: { audioHz: 1500, dials: { '160': 1_837_500, '80': 3_581_500, '40': 7_071_500, '30': 10_141_500, '20': 14_071_500, '17': 18_097_500, '15': 21_071_500, '12': 24_921_500, '10': 28_121_500 } },
+  HELL: { audioHz: 1000, dials: { '160': 1_842_500, '80': 3_579_000, '40': 7_079_000, '30': 10_137_000, '20': 14_062_000, '17': 18_099_000, '15': 21_062_000, '12': 24_923_000, '10': 28_062_000 } },
+};
+/** The table for a Digital-screen mode name (PSK31/63/125 share PSK's). WSPR's is in digi/wspr.ts. */
+export const otherFreqs = (mode: string) => OTHER_FREQS[mode.startsWith('PSK') ? 'PSK' : mode];
+
 export const FT4_FREQS: Record<string, number> = {
   '80': 3_575_000, '40': 7_047_500, '30': 10_140_000, '20': 14_080_000, '17': 18_104_000,
   '15': 21_140_000, '12': 24_919_000, '10': 28_180_000, '6': 50_318_000,

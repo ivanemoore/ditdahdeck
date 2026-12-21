@@ -1,3 +1,4 @@
+import { defaultBackup, type BackupSettings } from './backup';
 import { defaultLayout, type LayoutSettings } from './layout';
 import { defaultUploads, type UploadSettings } from './net/uploads';
 import { defaultAlerts, type AlertSettings } from './alerts';
@@ -50,7 +51,7 @@ export interface Settings {
   cwRepeatSec: number;  // CW auto-CQ interval (start to start)
   vk: { source: 'auto' | 'dvs' | 'clips'; labels: string[]; level: number; repeatSec: number };
   alerts: AlertSettings;
-  psk: { upload: boolean; antenna: string };
+  psk: { upload: boolean; antenna: string; /** Report decoded WSPR stations to WSPRnet. */ wsprnet?: boolean };
   bandMapZoom: number;
   profiles: RigProfile[];
   uploads: UploadSettings;
@@ -63,6 +64,10 @@ export interface Settings {
   logView: LogViewSettings;
   /** Sizes of draggable borders (key → % or px), saved per device. */
   splits: Record<string, number>;
+  /** Automatic log backups. */
+  backup: BackupSettings;
+  /** First-run setup finished or skipped. */
+  setupDone?: boolean;
 }
 
 export const LOG_COLUMNS: { id: string; label: string }[] = [
@@ -196,6 +201,7 @@ export const defaults = (): Settings => ({
   units: 'mi',
   logView: defaultLogView(),
   splits: {},
+  backup: defaultBackup(),
   vk: { source: 'auto', labels: ['CQ', 'Call', 'TU 73', 'QRZ?', 'Exch'], level: 0.5, repeatSec: 15 },
   ft8: { input: '', output: '', level: 0.3, depth: 2, txHz: 1500, holdTx: true, maxRepeats: 6, autoLog: true, cqMod: 'AUTO', clockMs: 0, hunt: 'off', huntProgram: '', autoCall: false, mode: 'FT8', wfPalette: 'classic', wfBright: 6, wfContrast: 36, skipMin: 30 },
 });
@@ -217,6 +223,7 @@ export function load(): Settings {
       out.mapOpts = { ...d.mapOpts, ...p.mapOpts };
       out.logView = { ...d.logView, ...p.logView };
       out.splits = { ...d.splits, ...p.splits };
+      out.backup = { ...d.backup, ...p.backup };
       out.catPort = { ...d.catPort, ...p.catPort };
       out.cwKey = { ...d.cwKey, ...p.cwKey };
       if (out.udp.clientId === 'DitDeck') out.udp.clientId = 'DitDahDeck'; // renamed in 0.17.1

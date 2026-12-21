@@ -62,6 +62,14 @@ import { httpGetJson, httpRequest, udpSend } from './platform';
 import { bearing, distanceMiles, greatCircle, gridToLatLon, latLonToGrid, sameGrid } from './geo';
 import { fmtDist, toUnit, unitMetres } from './units';
 import { addSplitter, clamp } from './ui/splitter';
+import { initBackup } from './ui/backup';
+import { initDigiStrip, radioAudioDevice } from './ui/digistrip';
+import { hubState, useRadioAudio, type AudioUse } from './audiohub';
+import { appHtml, DEFAULT_TILES, RIG_MODES, type Pane } from './ui/markup';
+import { initSetup } from './ui/setup';
+import { captureErrors, clearErrors, diagReport, loadErrors, noteError } from './diag';
+import { detailsFrom, sendersIn } from './digi/qsotext';
+import { WSPRNET_URL, wsprnetBodies } from './net/wsprnet';
 import { openCallCard as openCallCardUi } from './ui/callcard';
 import { openStats as openStatsUi, type StatsDeps } from './ui/stats';
 import { openContests as openContestsUi } from './ui/contests';
@@ -106,15 +114,12 @@ type SortKey = 'age' | 'freq' | 'call' | 'dist' | 'sig';
 let sort: { key: SortKey; dir: 1 | -1 } = { key: 'age', dir: 1 };
 const SIGS = PROGRAMS;
 const feed = new SpotholeFeed();
-const DEFAULT_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const SIG_COLORS: Record<string, string> = {
   POTA: '#3ddc97', SOTA: '#f5a524', WWFF: '#4cc9f0', WWBOTA: '#b388ff', LLOTA: '#5aa9ff', HOTA: '#ff8fab',
   GMA: '#e9c46a', HEMA: '#c77dff', Tiles: '#90be6d', DX: '#8b9bab',
   PARC: '#2ec4b6', DXpedition: '#ff595e', QRP: '#ffca3a', Satellite: '#8ac926', Contest: '#f15bb5',
 };
-const RIG_MODES: Mode[] = ['LSB', 'USB', 'CW', 'CW-R', 'AM', 'FM', 'DATA-U', 'DATA-L', 'RTTY'];
 const myLatLon = () => gridToLatLon(settings.myGrid);
-type Pane = 'map' | 'log' | 'band' | 'none';
 const pane = (): Pane => {
   const st = settings as Settings & { showMap?: boolean; pane?: Pane };
   if (st.pane) return (st.pane as string) === 'ft8' ? 'map' : st.pane;
@@ -128,677 +133,7 @@ const logShown = () => pane() === 'log' || (pane() === 'map' && settings.logView
 // ======================================================================
 // Layout
 // ======================================================================
-$('#app').innerHTML = `
-<div class="app ${pane() === 'none' ? 'nomap' : ''} pane-${pane()} ${settings.ft8Mode ? 'ft8mode' : ''}" id="shell">
-  <header class="rigbar">
-    <div class="brand"><img src="./icon.svg" alt="" class="logo" /><b><span class="bDit">Dit</span><span class="bDah">Dah</span><span class="bDeck">Deck</span></b></div>
-    <div class="conn">
-      <span class="dot" id="dot"></span>
-      <button id="btnConnect" class="primary sm">Connect</button>
-      <button id="btnDemo" class="sm" hidden>Demo</button>
-      <select id="profSel" class="sm" aria-label="Rig profile" title="Rig profile" hidden></select>
-    </div>
-    <div class="freqwrap">
-      <span class="vfo-tag" id="vfoTag">A</span>
-      <div class="freq" id="freq" title="Scroll, drag, or tap a digit. ↑/↓ tune, ←/→ change step"></div>
-      <div class="stepbtns">
-        <button class="sm" data-tune="1" aria-label="Up">▲</button>
-        <button class="sm" data-tune="-1" aria-label="Down">▼</button>
-      </div>
-    </div>
-    <select id="rigBand" class="sm" aria-label="Band">${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}<option value="" hidden>—</option></select>
-    <select id="rigMode" class="sm" aria-label="Mode">${RIG_MODES.map((m) => `<option>${m}</option>`).join('')}</select>
-    <div class="meters" id="meters" title="S-meter on receive; power and SWR on transmit">
-      <div class="m"><span>S</span><i><b id="mS"></b></i><em id="vS">—</em></div>
-      <div class="m"><span>PO</span><i><b id="mPO"></b></i><em id="vPO">—</em></div>
-      <div class="m"><span>SWR</span><i><b id="mSWR"></b></i><em id="vSWR">—</em></div>
-    </div>
-    <div class="pwr"><input type="range" id="power" min="5" max="100" aria-label="Power" /><span id="powerVal">— W</span></div>
-    <button id="btnTune" class="sm">Tune</button>
-    <button id="btnSpotMe" class="sm" hidden title="Self-spot your activation">Spot me</button>
-    <button id="btnRigPanel" class="sm" title="More rig controls: filters, noise blanker, AGC, split, RIT…">Rig ▾</button>
-    <button id="btnPtt" class="ptt sm">PTT</button>
-    <div class="spacer"></div>
-    <span class="utc" id="utc">--:--:--z</span>
-  </header>
-
-  <div class="rigpanel" id="rigPanel" hidden></div>
-
-  <div class="actstrip" id="actStrip" hidden>
-    <span id="actRefs" class="actrefs"></span>
-    <span class="actcount" title="QSOs today (UTC) for this activation — 10 make a valid POTA activation"><b id="actN">0</b>/10 <i class="actbar"><b id="actBar"></b></i></span>
-    <span class="hint" id="actBands"></span>
-    <span class="hint" id="actTimer"></span>
-    <span class="hint" id="actLast"></span>
-    <span class="warn" id="actQueue"></span>
-    <div class="spacer"></div>
-    <button class="sm" id="btnRespot" title="Spot yourself again on the current frequency">Re-spot</button>
-    <button class="sm" id="btnQrt" title="Send a QRT spot and finish the activation">QRT</button>
-  </div>
-
-  <div class="filters">
-    <div class="dropdown" id="progDrop">
-      <button class="sm progtoggle" id="btnProgToggle" aria-haspopup="true" title="Choose which programs to show"></button>
-      <div class="menu" id="sigChips" hidden></div>
-    </div>
-    <div class="dropdown" id="sfDrop">
-      <button class="sm" id="btnSf" aria-haspopup="true" title="Modes, hide worked, only show…">Spot Filters ▾</button>
-      <div class="menu sfmenu" id="sfMenu" hidden></div>
-    </div>
-    <select id="fBand" class="sm" aria-label="Band filter"><option value="">All bands</option><option value="@rig">Rig's band</option>${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}</select>
-    <select id="fAge" class="sm" aria-label="Max age">${[10, 20, 30, 60].map((m) => `<option value="${m}">≤ ${m} min</option>`).join('')}</select>
-    <input id="fCall" class="sm" placeholder="Find call / ref" autocapitalize="characters" />
-    <span class="hint" id="spStatus"></span>
-    <button id="btnSpRefresh" class="sm" title="Refresh spots">⟳</button>
-    <div class="tools">
-      <button id="btnMap" class="sm ${pane() === 'map' ? 'on' : ''}" title="Show the map on the right (click again to hide)">Map</button>
-      <button id="btnBandMap" class="sm ${pane() === 'band' ? 'on' : ''}" title="Band map: spots on a frequency scale (click again to hide)">Band</button>
-      <button id="btnFt8" class="sm ${settings.ft8Mode ? 'on' : ''}" title="Digital modes full screen (FT8, FT4, PSK, RTTY, Olivia, Feld Hell, WSPR); click again to go back to spots">Digital</button>
-      <button id="btnAct" class="sm" title="Activate: note the calls you hear in a pile-up and log them one by one">Activate</button>
-      <button id="btnCwToggle" class="sm" title="CW keyboard">CW</button>
-      <button id="btnVkToggle" class="sm" hidden title="Voice keyer">Voice</button>
-      <button id="btnWf" class="sm" title="Waterfall across the bottom of the screen: click a signal to tune the radio to it. PSK, RTTY, Olivia, Feld Hell and WSPR are on the Digital screen.">Waterfall</button>
-      <button id="btnLogbook" class="sm ${logShown() ? 'on' : ''}" title="Show the logbook on the right (click again to hide)">Logbook <span id="logCount" class="pill">0</span></button>
-      <button id="btnSettings" class="sm" aria-label="Settings">⚙︎</button>
-    </div>
-  </div>
-
-  <main class="body">
-    <section class="spots-pane">
-      <table class="spots">
-        <thead><tr>
-          <th data-sort="age">Age</th><th data-sort="call">Call</th><th data-sort="freq">Freq</th><th>Mode</th>
-          <th data-sort="sig">Program</th><th>Ref</th><th class="wide">Name / Comment</th><th>Location</th><th data-sort="dist" id="thDist">${settings.units === 'km' ? 'Km' : 'Mi'}</th><th class="acth">Log</th><th class="acth">Hide</th>
-        </tr></thead>
-        <tbody id="spotRows"></tbody>
-      </table>
-      <div id="spotCards" class="cards"></div>
-    </section>
-    <aside class="map-pane ${pane() === 'map' && logShown() ? 'dual' : ''} ${settings.logView.place === 'below' ? 'stack' : ''}">
-      <div class="view-map" id="mapView" ${pane() === 'map' ? '' : 'hidden'}>
-        <div id="map"></div>
-        <div class="heardbox"><button class="sm" id="btnHeard" title="Who's hearing you right now? PSK Reporter (digital) and the Reverse Beacon Network (CW)">Heard me</button><select class="sm" id="heardWin" title="How far back" hidden>${[1, 3, 5, 15, 30, 60].map((m) => `<option value="${m}" ${m === 15 ? 'selected' : ''}>${m}m</option>`).join('')}</select><button class="sm" id="heardRefresh" title="Refresh now (it also refreshes every minute)" hidden>⟳</button><span class="hint" id="heardInfo"></span></div>
-        <table class="activity" id="activity"></table>
-      </div>
-      <div class="view-band" id="bandView" ${pane() === 'band' ? '' : 'hidden'}>
-        <div class="pane-head"><b>Band map</b>
-          <select id="bmBand" class="sm" aria-label="Band"><option value="">Rig's band</option>${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}</select>
-          <span class="hint" id="bmInfo"></span><div class="spacer"></div>
-          <button class="sm" id="bmOut" title="Zoom out">−</button><button class="sm" id="bmIn" title="Zoom in">+</button>
-        </div>
-        <div class="bandmap" id="bandMap"></div>
-      </div>
-      <div class="view-log" id="logView" ${logShown() ? '' : 'hidden'}>
-        <div class="pane-head">
-          <b>Logbook</b><span class="hint" id="logSummary"></span>
-          <div class="spacer"></div>
-          <span class="hint" id="logSelN"></span>
-          <button class="sm" id="btnLogPlace" ${pane() === 'map' && logShown() ? '' : 'hidden'} title="Put the logbook below the map or to its right">${settings.logView.place === 'below' ? '⇥ Right' : '⤓ Below'}</button>
-          <button class="sm" id="btnLogStats" title="Statistics: programs, countries, states, events">Stats</button>
-          <button class="sm" id="btnLogContests" title="Contests: what's on, your QSOs in each, Cabrillo logs">Contests</button>
-          <div class="pmenu-wrap"><button class="sm" id="btnLogMore" aria-label="More" title="Import, export, upload, columns…">⋯</button>
-            <div class="pmenu" id="logMore" hidden>
-              <b class="pmh">Selected <span id="logMoreSelN"></span></b>
-              <button type="button" id="btnSelLogger" data-needsel>Send selected to the logger (UDP)</button>
-              <button type="button" id="btnSelUpload" data-needsel>Send selected to online logbooks</button>
-              <button type="button" id="btnSelExport" data-needsel>Export selected as ADIF</button>
-              <button type="button" id="btnSelDelete" data-needsel>Delete selected</button>
-              <button type="button" id="btnSelClear" data-needsel>Clear the selection</button>
-              <b class="pmh">Logbook</b>
-              <button type="button" id="btnImport">Import ADIF…</button>
-              <button type="button" id="btnExport">Export ADIF (what's shown)</button>
-              <button type="button" id="btnLogCols">Columns…</button>
-              <button type="button" id="btnFindDupes">Find duplicates</button>
-              <button type="button" id="btnAwards">Statistics…</button>
-              <button type="button" id="btnContests">Contests…</button>
-              <button type="button" id="btnPotaFiles">Activation log files…</button>
-              <button type="button" id="btnUploadPending">Upload pending to online logbooks</button>
-              <button type="button" id="btnResend">Re-send today's QSOs to the logger</button>
-              <button type="button" id="btnClearHist">Clear imported history</button>
-              <button type="button" id="btnClearLog">Clear DitDahDeck's log</button>
-            </div>
-          </div>
-          <input type="file" id="fImport" accept=".adi,.adif,.ADI,.ADIF,.txt,text/plain" multiple hidden />
-        </div>
-        <div class="logfilt">
-          <select id="lfWhen" class="sm" aria-label="When"><option value="">All dates</option><option value="act" id="lfWhenAct">Current activation</option><option value="today">Today (UTC)</option><option value="yesterday">Yesterday</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="year">This year</option><option value="lastyear">Last year</option><option value="custom">Dates…</option></select>
-          <input type="date" id="lfFrom" class="sm" aria-label="From (UTC)" hidden />
-          <input type="date" id="lfTo" class="sm" aria-label="To (UTC)" hidden />
-          <select id="lfSrc" class="sm" aria-label="Which QSOs" title="Your DitDahDeck log, imported ADIF files, or both"><option value="">All logs</option><option value="mine">DitDahDeck log</option><option value="imported">Imported</option></select>
-          <select id="lfBand" class="sm" aria-label="Band"><option value="">All bands</option>${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}</select>
-          <select id="lfMode" class="sm" aria-label="Mode"><option value="">All modes</option></select>
-          <select id="lfSig" class="sm" aria-label="Program"><option value="">All programs</option></select>
-          <select id="lfRole" class="sm" aria-label="Which side" title="Match the program/reference on their side (you hunted), your side (you activated) or either" hidden><option value="">Hunted or activated</option><option value="hunted">I hunted (their ref)</option><option value="activated">I activated (my ref)</option></select>
-          <input id="lfRef" class="sm" placeholder="Reference" autocapitalize="characters" title="Shows contacts where you or they were at this reference (part of it is enough)" />
-          <input id="lfText" class="sm" placeholder="Call / name / notes" autocapitalize="characters" />
-          <button class="sm" id="lfDupes" title="Show only duplicates: same call, UTC day, band and mode for the same place">Dupes</button>
-          <button class="mini" id="lfClear" title="Clear the filters" hidden>✕</button>
-        </div>
-        <div id="logDupNote" class="dupnote" hidden></div>
-        <div id="logList" class="loglist"></div>
-      </div>
-    </aside>
-  </main>
-  ${ft8Html(PROGRAMS.filter((p) => p !== 'Tiles'))}
-  ${activateHtml()}
-
-  <section class="cwstrip" id="cwStrip" hidden>
-    <div class="cwlog" id="cwlog"><span class="hint">CW keyboard — radio in CW with BK-IN on.</span></div>
-    <input id="cwText" class="grow" placeholder="Type CW and press Enter" autocapitalize="characters" />
-    <div class="chips" id="macros"></div>
-    <button class="sm" data-wpm="-2">−</button><span class="pill" id="wpm">—</span><button class="sm" data-wpm="2">+</button>
-    <button id="btnCwStop" class="sm">Stop</button>
-    <label class="hint inl" title="Enter in the call box sends CQ / exchange / TU and logs (N1MM-style). F1–F8 send the macros."><input type="checkbox" id="cwEsm" /> ESM</label>
-    <label class="hint inl" title="Send the first macro over and over until you type a call"><input type="checkbox" id="cwRep" /> Repeat CQ every <input id="cwRepSec" class="sm secs" inputmode="numeric" /> s</label>
-  </section>
-
-  <section class="vkstrip" id="vkStrip" hidden>
-    <b class="hint">Voice</b>
-    <div class="chips" id="vkBtns"></div>
-    <button class="sm" id="vkStop">Stop</button>
-    <label class="hint inl"><input type="checkbox" id="vkRep" /> Repeat <span id="vkRepName">CQ</span> every <input id="vkRepSec" class="sm secs" inputmode="numeric" /> s</label>
-    <button class="sm" id="vkRec" title="Record a message from your microphone">● Rec</button>
-    <span class="hint" id="vkNote"></span>
-  </section>
-
-  <section class="wbstrip" id="wbStrip" hidden></section>
-
-  <section class="wfstrip" id="wfStrip" hidden>
-    <div class="wfbar">
-      <select id="wfMode" class="sm" aria-label="Waterfall mode" hidden>
-        <option value="">Watch &amp; tune</option><option value="psk">PSK</option><option value="rtty">RTTY</option><option value="olivia">Olivia</option><option value="hell">Feld Hell</option><option value="wspr">WSPR</option>
-      </select>
-      <span class="wfctl" data-wfm="psk"><select id="pskBaud" class="sm" aria-label="PSK speed"><option value="PSK31">PSK31</option><option value="PSK63">PSK63</option><option value="PSK125">PSK125</option></select></span>
-      <span class="wfctl" data-wfm="rtty">
-        <select id="rtShift" class="sm" aria-label="Shift" title="Shift between the tones"><option value="170">170 Hz</option><option value="200">200 Hz</option><option value="425">425 Hz</option><option value="850">850 Hz</option></select>
-        <select id="rtBaud" class="sm" aria-label="Speed"><option value="45.45">45.45 bd</option><option value="50">50 bd</option><option value="75">75 bd</option></select>
-        <label class="hint inl" title="Swap mark and space (for signals sent upside down)"><input type="checkbox" id="rtRev" /> Rev</label>
-      </span>
-      <span class="wfctl" data-wfm="olivia"><select id="olMode" class="sm" aria-label="Olivia tones/bandwidth" title="Tones / bandwidth (8/250 is the most common on HF)"></select></span>
-      <span class="wfctl" data-wfm="psk rtty olivia hell"><label class="hint inl" data-wfm="psk rtty"><input type="checkbox" id="pskAfc" checked /> AFC</label><span class="pill mono" id="pskHz">—</span><span class="qbar" title="Signal quality"><i id="pskQ"></i></span><button class="sm" id="pskClear">Clear</button></span>
-      <span class="wfctl" data-wfm="wspr">
-        <select id="wsprPwr" class="sm" aria-label="Reported power"></select>
-        <label class="hint inl">TX <select id="wsprEvery" class="sm"><option value="1">every cycle</option><option value="3">1 in 3</option><option value="5" selected>1 in 5</option><option value="10">1 in 10</option></select></label>
-        <input id="wsprHz" class="sm secs" inputmode="numeric" value="1500" title="Audio frequency (1400–1600)" />
-        <button class="sm" id="wsprGo">Start beacon</button>
-        <label class="hint inl" title="Decode WSPR signals every 2 minutes"><input type="checkbox" id="wsprDec" checked /> Decode</label>
-        <button class="sm" id="wsprHeard" title="Who heard me (wspr.live)">Heard me</button>
-      </span>
-      <span class="hint ell" id="wfInfo"></span>
-      <span class="spacer"></span>
-      <button class="mini" id="wfClose" title="Hide the waterfall" data-wfm="">✕</button>
-    </div>
-    <canvas id="wfScale" class="wfscale" height="18"></canvas>
-    <canvas id="wfCanvas" class="wfcanvas"></canvas>
-    <div class="pskrx mono" id="pskRx" data-wfm="psk rtty olivia"></div>
-    <div class="hellrx" data-wfm="hell"><canvas id="hellCanvas" height="84"></canvas></div>
-    <div class="wsprrx" id="wsprRx" data-wfm="wspr"></div>
-    <div class="psktx" data-wfm="psk rtty olivia hell">
-      <input id="pskText" class="grow" placeholder="Type text, Enter to send" autocomplete="off" />
-      <div class="chips" id="pskMacros"></div>
-      <button class="sm" id="pskSend">Send</button><button class="sm" id="pskStop">Stop</button>
-    </div>
-  </section>
-
-  <section class="cwrx" id="cwRx" hidden>
-    <div class="cwrxbar">
-      <b class="hint">CW decode</b>
-      <span class="pill mono" id="cwRxWpm" title="Speed of the signal being decoded">— wpm</span>
-      <span class="pill mono" id="cwRxHz" title="Tone being decoded (click a signal in the waterfall to tune to it)">— Hz</span>
-      <span class="qbar" title="Signal strength over noise"><i id="cwRxQ"></i></span>
-      <label class="hint inl" title="Follow the strongest tone near your CW pitch"><input type="checkbox" id="cwRxAfc" /> AFC</label>
-      <label class="hint inl" title="How far above the noise a signal must be before it's decoded. Raise it if noise turns into letters; lower it for weak signals.">Squelch <input type="range" id="cwRxSq" min="6" max="30" step="1" style="width:90px" /> <span id="cwRxSqV" class="mono"></span></label>
-      <span class="hint ell" id="cwRxNote"></span>
-      <span class="spacer"></span>
-      <button class="sm" id="cwRxPause">Pause</button>
-      <button class="sm" id="cwRxClear">Clear</button>
-    </div>
-    <div class="cwrxtext mono" id="cwRxText"></div>
-  </section>
-
-  <footer class="logbar">
-    <input id="qCall" class="call" placeholder="CALLSIGN" autocapitalize="characters" autocomplete="off" spellcheck="false" />
-    <div class="qinfo" id="qInfo"><span class="hint">Tap a spot or type a call</span></div>
-    <select id="qSig" aria-label="Their program"><option value="">—</option>${SIGS.map((x) => `<option>${x}</option>`).join('')}</select>
-    <input id="qRef" class="ref" placeholder="Their ref" autocapitalize="characters" autocomplete="off" />
-    <input id="qFreq" class="freqin" placeholder="kHz" inputmode="decimal" />
-    <select id="qMode" aria-label="Log mode">${['SSB', 'CW', 'FT8', 'FT4', 'AM', 'FM', 'RTTY', 'PSK31', 'PSK63', 'PSK125', 'OLIVIA', 'HELL', 'JS8', 'JTTY', 'WSPR'].map((m) => `<option>${m}</option>`).join('')}</select>
-    <label class="rst">S<input id="qSent" inputmode="numeric" /></label>
-    <label class="rst">R<input id="qRcvd" inputmode="numeric" /></label>
-    <label class="time">UTC<input id="qTime" inputmode="numeric" /></label>
-    <input id="qNotes" class="notes" placeholder="Notes" />
-    <button id="btnLog" class="primary">Log</button>
-    <div class="logstatus" id="logHint"></div>
-  </footer>
-</div>
-
-
-<dialog id="dlgLoc">
-  <form method="dialog">
-    <h2 style="margin-top:0">Set your location</h2>
-    <p class="warnbox" id="locWhy"></p>
-    <label>Grid square or coordinates <input id="locInput" placeholder="DM43gl  or  33.4639, -111.4820" autocomplete="off" /></label>
-    <p class="hint">…or click your position on the map:</p>
-    <div id="locMap"></div>
-    <p class="hint" id="locPicked"></p>
-    <div class="row" style="justify-content:flex-end;margin-top:10px">
-      <button value="cancel">Cancel</button>
-      <button type="button" class="sm" id="btnLocRetry">Try GPS again</button>
-      <button type="button" class="primary" id="btnLocUse">Use this location</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="dlgPota">
-  <form method="dialog">
-    <h2 style="margin-top:0" id="potaTitle">Activation log files</h2>
-    <p class="hint">One file per reference per UTC day, in each programme's format: POTA ADIF (CALL@PARK-YYYYMMDD.adi), SOTA CSV V2, WWFF ADIF (CALL@REF YYYYMMDD.adi), and ADIF for the others. None of these programmes accepts logs from apps directly, so upload the files on their websites.</p>
-    <div class="row" style="margin:4px 0 8px"><label>Programme <select id="potaSig"><option value="">All</option></select></label><span class="hint" id="potaCount"></span></div>
-    <div id="potaList" class="potalist"></div>
-    <section id="potaUp" class="potaup">
-      <h3>Online logbooks</h3>
-      <p class="hint" id="potaUpNote"></p>
-      <div class="row"><button type="button" class="sm" id="btnPotaUpload">Upload pending now</button></div>
-    </section>
-    <div class="row" style="justify-content:flex-end;margin-top:10px">
-      <button value="cancel">Close</button>
-      <button type="button" id="btnPotaSave" class="primary">Save selected</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="dlgCols">
-  <form method="dialog">
-    <h2 style="margin-top:0">Logbook columns</h2>
-    <p class="hint">Pick what the logbook shows. Everything is still stored and exported.</p>
-    <div id="colList" class="collist"></div>
-    <div class="row" style="justify-content:flex-end;margin-top:12px">
-      <button type="button" class="sm" id="colReset">Defaults</button><div class="spacer"></div>
-      <button value="cancel">Cancel</button><button value="ok" class="primary">OK</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="dlgAwards" class="wide">
-  <form method="dialog">
-    <div class="row" style="align-items:center">
-      <h2 style="margin:0">Awards progress</h2><div class="spacer"></div>
-      <select id="awBand" class="sm"><option value="">All bands</option>${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}</select>
-      <select id="awMode" class="sm"><option value="">All modes</option><option value="CW">CW</option><option value="PHONE">Phone</option><option value="DIGITAL">Digital</option></select>
-    </div>
-    <div id="awBody" class="awbody"></div>
-    <div class="row" style="justify-content:flex-end;margin-top:10px">
-      <button type="button" class="sm" id="btnGridMap">Show worked grids on the map</button>
-      <button value="cancel">Close</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="dlgCqAct">
-  <form method="dialog">
-    <h2 style="margin-top:0">What are you activating?</h2>
-    <p id="cqActText"></p>
-    <div class="row" style="justify-content:flex-end;margin-top:10px;flex-wrap:wrap">
-      <button value="cancel">Cancel</button>
-      <button value="plain">Plain CQ</button>
-      <button value="set" class="primary">Set what I'm activating…</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="dlgNear">
-  <form method="dialog">
-    <h2 style="margin-top:0">Activate from here</h2>
-    <p class="hint" id="nearWhere"></p>
-    <div id="nearList" class="nearlist"></div>
-    <label id="nearGridRow"><span><input type="checkbox" id="nearGrid" checked /> Also set my grid to <b class="mono" id="nearGridVal"></b></span></label>
-    <p class="hint">Distances are to each reference's listed location. Parks are areas, so make sure you're inside the boundary before activating.</p>
-    <div class="row" style="justify-content:flex-end;margin-top:10px">
-      <button value="cancel">Cancel</button>
-      <button type="button" id="btnUseNear" class="primary">Use selected</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="dlgLogQso" class="logdlg">
-  <form method="dialog">
-    <h2>Log QSO <span class="hint" id="lqSub"></span></h2>
-    <div id="lqForm"></div>
-    <div class="row" style="justify-content:flex-end;margin-top:10px">
-      <button value="cancel" formnovalidate>Cancel</button>
-      <button value="ok" class="primary" id="lqSubmit">Submit</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="dlgSpot">
-  <form method="dialog">
-    <h2 style="margin-top:0">Spot me</h2>
-    <div class="row">
-      <label style="width:120px">Frequency (kHz) <input id="spFreq" inputmode="decimal" /></label>
-      <label style="width:110px">Mode <select id="spMode">${['CW', 'SSB', 'FT8', 'FT4', 'AM', 'FM', 'RTTY'].map((m) => `<option>${m}</option>`).join('')}</select></label>
-      <label class="grow">Comment <input id="spComment" maxlength="120" /></label>
-    </div>
-    <div id="spTargets" class="sptargets"></div>
-    <div id="spResults" class="sptargets"></div>
-    <div class="row" style="justify-content:flex-end;margin-top:10px">
-      <button value="cancel">Close</button>
-      <button type="button" id="btnSendSpot" class="primary">Send spot</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="dlgChoose">
-  <form method="dialog">
-    <h2 style="margin-top:0" id="chooseTitle">Choose the radio port</h2>
-    <p class="hint" id="chooseHint"></p>
-    <div id="chooseList" style="display:grid;gap:6px"></div>
-    <div class="row" style="justify-content:flex-end;margin-top:10px"><button value="cancel">Cancel</button></div>
-  </form>
-</dialog>
-
-<dialog id="dlgSettings">
-  <form method="dialog">
-    <h2 style="margin-top:0">Settings</h2>
-    <div class="row">
-      <label class="grow">My call <input id="sCall" autocapitalize="characters" /></label>
-      <label style="width:80px">State <input id="sState" autocapitalize="characters" /></label>
-      <label style="width:110px">Grid <input id="sGrid" placeholder="DM43cf" autocapitalize="characters" maxlength="8" /></label>
-      <button type="button" class="sm" id="btnGps" title="Set grid from this device's location">📍 GPS</button>
-    </div>
-    <div id="gridHint" class="gridhint" hidden></div>
-    <div id="actEditorHome"><div id="actEditor">
-    <h3>What I'm activating <span class="hint">(leave empty when hunting from home)</span></h3>
-    <div id="actRows" class="actrows"></div>
-    <div class="row">
-      <button type="button" class="sm" id="btnAddAct">+ Add reference</button>
-      <button type="button" class="sm" id="btnNearMe" title="Use GPS to find parks, summits and sites you can activate here">📍 What can I activate here?</button>
-    </div>
-    </div></div>
-    <h3>Self-spotting</h3>
-    <div class="row">
-      <label class="grow">HOTA integration key <input id="sHotaKey" type="password" placeholder="from cqhota.app → My account" autocomplete="off" /></label>
-      <label class="grow">Spothole API key <input id="sSpotholeKey" type="password" placeholder="optional; for SOTA, WWFF, WWBOTA, LLOTA…" autocomplete="off" /></label>
-    </div>
-    <div class="row">
-      <label class="grow">GMA password <input id="sGmaPw" type="password" autocomplete="off" /></label>
-      <label class="grow">Tiles spot PIN <input id="sTilesPin" type="password" autocomplete="off" /></label>
-      <label class="grow">Default spot comment <input id="sSpotComment" placeholder="e.g. QRP 5W" /></label>
-    </div>
-    <div class="row">
-      <label><span><input type="checkbox" id="sClusterOn" /> Spot other programmes on a DX cluster when there's no Spothole key</span></label>
-      <label class="grow">Cluster <input id="sClusterHost" placeholder="ve7cc.net" autocomplete="off" /></label>
-      <label style="width:90px">Port <input id="sClusterPort" type="number" min="1" max="65535" /></label>
-    </div>
-    <p class="hint">POTA spots need no key. HOTA uses your cqhota.app integration key. For SOTA, WWFF, WWBOTA, GMA and the rest, the easy option is a DX cluster: no key, it logs in with just your callsign and posts e.g. "DX 14062.0 K7STY SOTA W7A/AW-001 CW". Cluster spots show on Spothole, HamAlert, cluster apps and spot maps, but SOTAwatch and the WWFF Spotline only take spots posted to them directly (SOTAwatch needs a SOTA account login; WWFF gives API keys on request). A Spothole key can forward to SOTA, WWFF, WWBOTA and GMA; ask Spothole's owner (M0TRT) for one. Keys are stored only on this device.</p>
-    <h3>Callsign lookup</h3>
-    <div class="row">
-      <label class="grow">Look up with <select id="lkPrimary">${PROVIDERS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}</select></label>
-      <label class="grow">If not found, try <select id="lkFallback">${PROVIDERS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}</select></label>
-      <button type="button" class="sm" id="btnLkTest">Test</button>
-    </div>
-    <p class="hint" id="lkNote"></p>
-    <div class="row lk-qrz">
-      <label class="grow">QRZ.com username <input id="lkQrzUser" autocapitalize="characters" autocomplete="off" /></label>
-      <label class="grow">QRZ.com password <input id="lkQrzPass" type="password" autocomplete="off" /></label>
-    </div>
-    <div class="row lk-hamqth">
-      <label class="grow">HamQTH callsign <input id="lkHqUser" autocapitalize="characters" autocomplete="off" /></label>
-      <label class="grow">HamQTH password <input id="lkHqPass" type="password" autocomplete="off" /></label>
-      <label class="grow">…or HamQTH API key <input id="lkHqKey" type="password" placeholder="hqk_…" autocomplete="off" /></label>
-    </div>
-    <p class="hint" id="lkTestOut"></p>
-    <h3>Offline callsigns</h3>
-    <p class="hint" id="ocNote">Look up US callsigns with no internet, and get call suggestions while you type in a pile-up.</p>
-    <div class="row">
-      <button type="button" class="sm" id="btnOcFcc">Download US database (FCC)</button>
-      <button type="button" class="sm" id="btnOcImport">Import database file…</button>
-      <input type="file" id="fOc" accept=".gz,.txt,.csv,application/gzip,text/plain" hidden />
-      <button type="button" class="sm" id="btnOcExport">Save database file</button>
-      <button type="button" class="sm" id="btnOcClear">Delete</button>
-    </div>
-    <div class="row">
-      <button type="button" class="sm" id="btnScp">Download check-partial list (SCP)</button>
-      <span class="hint" id="scpNote"></span>
-    </div>
-    <p class="hint">The US database comes from the FCC's weekly license file (about 170 MB to download, built on the Mac app; it becomes a ~10 MB file). To use it on your phone, press "Save database file" on the Mac, copy the file over and "Import" it on the phone. Offline lookups are used when the online lookup can't be reached. The check-partial list (supercheckpartial.com) has ~50,000 active contest and DX calls worldwide.</p>
-    <h3>Logging over UDP (WSJT-X protocol, e.g. Ham2K PoLo)</h3>
-    <div class="row">
-      <label><span><input type="checkbox" id="sUdpOn" /> Send logged QSOs</span></label>
-      <label class="grow">Address <input id="sUdpHost" placeholder="127.0.0.1" /></label>
-      <label style="width:100px">Port <input id="sUdpPort" inputmode="numeric" /></label>
-    </div>
-    <div class="row">
-      <label class="grow">Client ID <input id="sUdpId" /></label>
-      <label><span><input type="checkbox" id="sUdpStatus" /> Also send rig status</span></label>
-      <label><span><input type="checkbox" id="sUdpDecodes" /> Send FT8/FT4 decodes (GridTracker)</span></label>
-    </div>
-    <p class="hint" id="udpNote"></p>
-    <h3>Radio</h3>
-    <div class="row">
-      <label class="grow">Profile <span class="profrow"><input id="sProfName" placeholder="e.g. Home FT-710, Field G90" /><button type="button" class="sm" id="btnProfSave">Save</button><button type="button" class="sm" id="btnProfDel">Delete</button></span></label>
-    </div>
-    <p class="hint">A profile remembers the radio, CAT port and its settings, power, audio devices, TX level, CQ program and voice keyer source. Switch profiles from the menu next to Connect.</p>
-    <div class="row">
-      <label class="grow">Radio <select id="sRig">${RIG_MODELS.map((r) => `<option value="${r.id}">${r.label}</option>`).join('')}</select></label>
-      <label class="grow" title="Sample rate for the radio's USB audio. Auto lets the phone or computer choose; the FT-710 may need 44100 Hz.">Audio rate <select id="sARate"><option value="0">Auto</option><option value="44100">44100 Hz</option><option value="48000">48000 Hz</option></select></label>
-      <label class="grow" title="Before a digital or CW transmission above this power, DitDahDeck asks first. Blank = half the radio's maximum.">Ask above (W) <input id="sPwrWarn" type="number" min="1" max="200" placeholder="½ max" /></label>
-      <label class="grow">CAT baud <select id="sBaud">${[4800, 9600, 19200, 38400, 115200].map((b) => `<option>${b}</option>`).join('')}</select></label>
-      <label class="grow">Stop bits <select id="sStop"><option>1</option><option>2</option></select></label>
-      <label class="grow" id="sSlotWrap">CW buffer memory (FT-710) <select id="sSlot">${[1, 2, 3, 4, 5].map((n) => `<option>${n}</option>`).join('')}</select></label>
-    </div>
-    <div class="row">
-      <label class="grow">CAT port <select id="sPort"></select></label>
-      <button type="button" class="sm" id="sPortFind" style="align-self:flex-end">Find ports</button>
-    </div>
-    <p class="hint" id="sPortNote"></p>
-    <div class="row">
-      <label class="grow">CW sending <select id="sCwKey">
-        <option value="cat">Radio's keyer memory, over CAT</option>
-        <option value="dtr">Key the DTR line on a second port</option>
-        <option value="rts">Key the RTS line on a second port</option>
-      </select></label>
-      <label class="grow" id="sKeyPortWrap">Keying port <select id="sKeyPort"></select></label>
-      <button type="button" class="sm" id="btnKeyTest" style="align-self:flex-end" title="Key the transmitter for 2 seconds (radio in CW mode): power should show">Test key</button>
-    </div>
-    <p class="hint" id="sCwKeyNote"></p>
-    <div class="row">
-      <label class="grow">Audio from radio <select id="sF8In"><option value="">Default input</option></select></label>
-      <label class="grow">Audio to radio <select id="sF8Out"><option value="">Default output</option></select></label>
-      <button type="button" class="sm" id="sF8Devs" style="align-self:flex-end">Find devices</button>
-    </div>
-    <p class="hint">Audio from/to the radio is used by the Digital screen (FT8, FT4, PSK, RTTY, Olivia, Feld Hell, WSPR), the CW decoder and the Waterfall strip.</p>
-    <p class="hint" id="rigNote"></p>
-    <label><span><input type="checkbox" id="sAwake" /> Keep screen awake while connected</span></label>
-    <h3>FT8</h3>
-    <div class="row">
-      <label class="grow">Decode depth <select id="sF8Depth"><option value="1">Fast</option><option value="2">Normal</option><option value="3">Deep</option></select></label>
-      <label style="width:110px">Give up after <input id="sF8Rep" inputmode="numeric" /></label>
-      <label style="width:150px" title="How long a skipped (or given-up) station is left alone when hunting">Skip for (min) <input id="sF8Skip" inputmode="numeric" /></label>
-    </div>
-    <div class="row"><label><span><input type="checkbox" id="sF8Queue" /> Work everyone who calls: stations calling while I'm in a QSO wait in line and are answered in turn</span></label></div>
-    <div class="row"><button type="button" class="sm" id="btnGpsTime">Set FT8 clock from GPS</button><span class="hint" id="gpsTimeNote">For the field without internet. Works where the device reports satellite time (most Android phones); Macs don't.</span></div>
-    <p class="hint" id="sF8Note"></p>
-    <h3>Band activity colours <span class="hint">(first matching line wins, like WSJT-X)</span></h3>
-    <div class="colortable" id="sF8Colors"></div>
-    <div class="row"><button type="button" class="sm" id="btnF8ColorReset">Reset colours</button></div>
-    <h3>PSK, RTTY, Olivia, Feld Hell and WSPR</h3>
-    <p class="hint">Pick them from the mode menu at the top left of the Digital screen (where FT8 and FT4 are). They use the radio audio devices (Settings → Radio) and the TX level above. Keyboard modes: click a signal on the waterfall to read it, type to reply. WSPR: decodes every even minute and lists who was heard; Start beacon sends your call, grid and power, and "Heard me" shows who reported you on wspr.live.</p>
-    <h3>Companion apps (JS8Call, WSJT-X / JTTY)</h3>
-    <div class="row">
-      <label><span><input type="checkbox" id="cpOn" /> Log what they log</span></label>
-      <label style="width:150px">WSJT-X port <input id="cpWsjtx" inputmode="numeric" /></label>
-      <label style="width:150px">JS8Call port <input id="cpJs8" inputmode="numeric" /></label>
-    </div>
-    <p class="hint" id="cpNote">JS8 and the new JTTY keyboard mode (WSJT-X 3.2) run in their own apps. Point them at DitDahDeck and their contacts land in your DitDahDeck log, then go on to PoLo, QRZ, Club Log, World Radio League and LoTW. WSJT-X: Settings → Reporting → UDP Server 127.0.0.1, port above (use a different port from PoLo's 2237), and tick "Accept UDP requests". JS8Call: Settings → Reporting → API, UDP server 127.0.0.1 and the port above. The radio's CAT port can only be used by one app: give WSJT-X/JS8Call the FT-710's second (Standard) COM port, or let them use "Hamlib NET rigctl"/none. Mac app (and Android, for apps on your network).</p>
-    <h3 hidden>Voice keyer</h3>
-    <div class="row" hidden>
-      <label class="grow">Messages from <select id="sVkSrc"><option value="auto">Automatic</option><option value="dvs">Radio's voice memories (FT-710 DVS)</option><option value="clips">Clips recorded in DitDahDeck</option></select></label>
-      <label class="grow">Labels (1–5, comma separated) <input id="sVkLabels" /></label>
-      <label class="grow">Clip level <input type="range" id="sVkLevel" min="0.05" max="1" step="0.01" /></label>
-    </div>
-    <p class="hint" hidden>Clips play through "Audio to radio" (above) with PTT keyed over CAT. On the FT-710, clips need SSB audio from USB (rear); the radio's own DVS memories need no setup.</p>
-    <h3>Online logbooks</h3>
-    <div class="row">
-      <label class="grow">QRZ Logbook API key <input id="upQrzKey" type="password" autocomplete="off" placeholder="from qrz.com → Logbook → Settings" /></label>
-      <label><span><input type="checkbox" id="upQrzAuto" /> Upload each QSO</span></label>
-    </div>
-    <div class="row">
-      <label class="grow">Club Log email <input id="upClEmail" autocomplete="off" /></label>
-      <label class="grow">Club Log app password <input id="upClPass" type="password" autocomplete="off" /></label>
-      <label style="width:120px">Callsign <input id="upClCall" autocapitalize="characters" placeholder="(your call)" /></label>
-    </div>
-    <div class="row">
-      <label class="grow">Club Log API key <input id="upClApi" type="password" autocomplete="off" placeholder="application key from Club Log" /></label>
-      <label><span><input type="checkbox" id="upClAuto" /> Upload each QSO</span></label>
-    </div>
-    <label><span><input type="checkbox" id="upHold" /> Hold new QSOs for review: don't send them to online logbooks automatically</span></label>
-    <p class="hint">With this on, tidy the log first, then use Logbook ⋯ → Upload pending, or select QSOs and ⋯ → Send selected to online logbooks. The UDP logger still gets each QSO straight away.</p>
-    <p class="hint" id="upNote">Keys stay on this device. Club Log's real-time upload needs an application API key, which Club Log issues on request (helpdesk), plus an app password. Uploads need the Mac or Android app.</p>
-    <h3>World Radio League</h3>
-    <div class="row">
-      <label class="grow">WRL API key <input id="upWrlKey" type="password" autocomplete="off" placeholder="worldradioleague.com → Integrations → Developer API" /></label>
-      <label class="grow">Logbook <select id="upWrlBook"><option value="">Default logbook</option></select></label>
-      <button type="button" class="sm" id="btnWrlBooks" style="align-self:flex-end">Load logbooks</button>
-    </div>
-    <div class="row">
-      <label><span><input type="checkbox" id="upWrlAuto" /> Upload each QSO</span></label>
-      <button type="button" class="sm" id="btnWrlTest">Test key</button><span class="hint" id="wrlNote"></span>
-    </div>
-    <h3>eQSL.cc</h3>
-    <div class="row">
-      <label class="grow">eQSL username (callsign) <input id="upEqUser" autocomplete="off" autocapitalize="characters" /></label>
-      <label class="grow">eQSL password <input id="upEqPass" type="password" autocomplete="off" /></label>
-      <label class="grow" title="Only if your eQSL account has more than one QTH">QTH nickname <input id="upEqNick" autocomplete="off" placeholder="optional" /></label>
-    </div>
-    <div class="row">
-      <label><span><input type="checkbox" id="upEqAuto" /> Upload each QSO</span></label>
-      <button type="button" class="sm" id="btnEqConf">Download eQSLs received</button>
-      <span class="hint" id="eqNote"></span>
-    </div>
-    <p class="hint">eQSL's upload interface doesn't accept some special characters in passwords; if uploads are refused, try a simpler password on eQSL. Uploaded QSOs show <i class="upb">E</i>, confirmed ones <i class="upb conf">E</i>.</p>
-    <h3>LoTW (Logbook of The World)</h3>
-    <div class="row">
-      <label class="grow">TQSL station location <input id="upLotwLoc" placeholder="as named in TQSL, e.g. Home" list="lotwLocs" /></label>
-      <datalist id="lotwLocs"></datalist>
-      <label style="width:150px" title="The callsign certificate to sign with (blank = the one the station location uses)">Certificate <input id="upLotwCall" autocapitalize="characters" placeholder="your call" /></label>
-      <button type="button" class="sm" id="btnLotwFind" style="align-self:flex-end">Read from TQSL</button>
-    </div>
-    <div class="row">
-      <label class="grow" title="Only if you protected your callsign certificate with a password in TQSL">Certificate password <input id="upLotwKeyPw" type="password" autocomplete="off" placeholder="only if you set one in TQSL" /></label>
-      <label class="grow">TQSL program (optional) <input id="upLotwPath" placeholder="found automatically" /></label>
-      <label><span><input type="checkbox" id="upLotwAuto" /> Sign &amp; upload new QSOs every 30 min</span></label>
-    </div>
-    <div class="row">
-      <label class="grow">LoTW website username <input id="upLotwUser" autocomplete="off" autocapitalize="characters" /></label>
-      <label class="grow">LoTW website password <input id="upLotwPass" type="password" autocomplete="off" placeholder="for downloading confirmations" /></label>
-    </div>
-    <div class="row">
-      <button type="button" class="sm" id="btnLotwUp">Sign &amp; upload unsent</button>
-      <button type="button" class="sm" id="btnLotwExport">Export unsent for LoTW (.adi)</button>
-      <button type="button" class="sm" id="btnLotwConf">Download confirmations</button>
-      <span class="hint" id="lotwNote"></span>
-    </div>
-    <p class="hint">LoTW only takes logs signed with your callsign certificate, which lives in ARRL's TQSL program. On the Mac app, DitDahDeck hands the log to TQSL (installed, with a station location set up) to sign and upload. On Android, export the file and sign it with TQSL on a computer. Confirmations show as <i class="upb">L</i> in the logbook and count toward awards.</p>
-    <h3>Alerts</h3>
-    <div class="row">
-      <label class="grow">Watch calls <input id="alCalls" placeholder="VK9XX, 3Y*, W1AW" autocapitalize="characters" /></label>
-      <label class="grow">Watch references <input id="alRefs" placeholder="US-1061, W7A/*, KFF-*" autocapitalize="characters" /></label>
-      <label class="grow">Any spot from <input id="alProgs" placeholder="SOTA, WWBOTA" /></label>
-    </div>
-    <div class="row">
-      <label><span><input type="checkbox" id="alNewPark" /> Parks I haven't hunted</span></label>
-      <label><span><input type="checkbox" id="alNewDxcc" /> New DXCC entities</span></label>
-      <label><span><input type="checkbox" id="alSound" /> Sound</span></label>
-      <label><span><input type="checkbox" id="alNotify" /> Notification when DitDahDeck is in the background</span></label>
-    </div>
-    <div class="row sndrow">
-      ${([['watch', 'Watch list'], ['newOne', 'New park / new DXCC'], ['event', 'Event stations']] as const).map(([k, l]) => `
-      <label class="grow">${l} sound <span class="profrow"><select id="alSnd_${k}">${SOUNDS.map((o) => `<option value="${o.id}">${o.label}</option>`).join('')}</select><button type="button" class="sm" data-sndtest="${k}" title="Play it">▶</button></span></label>`).join('')}
-      <label style="width:150px">Volume <input type="range" id="alVol" min="0.05" max="1" step="0.05" /></label>
-    </div>
-    <div class="row">
-      <button type="button" class="sm" id="btnHunted">Import POTA hunted parks…</button>
-      <input type="file" id="fHunted" accept=".csv,.txt,.adi,.adif,text/csv,text/plain" hidden />
-      <button type="button" class="sm" id="btnHuntedClear" title="Forget the imported hunted-parks list (parks in your log still count)">Clear hunted parks</button>
-      <span class="hint" id="huntedNote"></span>
-    </div>
-    <div class="row">
-      <button type="button" class="sm" id="btnActivated">Import POTA activated parks…</button>
-      <input type="file" id="fActivated" accept=".csv,.txt,text/csv,text/plain" hidden />
-      <button type="button" class="sm" id="btnActivatedClear">Clear activated parks</button>
-      <span class="hint" id="activatedNote"></span>
-    </div>
-    <p class="hint">On pota.app, open My Stats and download your hunter park list (CSV) and your activator park list (CSV), then import them here. Both count in Awards. Parks in your log and imported ADIF count too. Spots for parks you haven't hunted get a NEW PARK tag.</p>
-    <h3>PSK Reporter</h3>
-    <div class="row">
-      <label><span><input type="checkbox" id="pskUp" /> Report the stations I decode on FT8/FT4</span></label>
-      <label class="grow">Antenna (optional) <input id="pskAnt" placeholder="EFHW on POTA33H mast" /></label>
-    </div>
-    <p class="hint" id="pskNote"></p>
-    <h3>Offline (field) use</h3>
-    <div class="row">
-      <button type="button" class="sm" id="btnSaveRefs">Save parks &amp; summits near my grid</button>
-      <span class="hint" id="offRefsNote"></span>
-    </div>
-    <p class="hint">Saves every reference within ~50 km so "What can I activate here?" works without signal. Map tiles you've viewed are kept for 30 days. Self-spots made without signal are queued and sent when you're back online.</p>
-    <h3>Events</h3>
-    <p class="hint">Special-event operations: a list of callsigns and dates. Spots from event stations get a tag, you can show only event stations (Hide ▾ menu), and DitDahDeck tracks how many you've worked.</p>
-    <div id="evList" class="evlist"></div>
-    <div class="row">
-      <select id="evTemplate" class="sm">${EVENT_TEMPLATES.map((t, i) => `<option value="${i}">${t.emoji} ${esc(t.name)}</option>`).join('')}</select>
-      <button type="button" class="sm" id="btnEvAdd">+ Add event</button>
-    </div>
-    <h3>Waterfall strip</h3>
-    <div class="row">
-      <label class="grow">Audio from radio <select id="wfIn"><option value="">Same as FT8</option></select></label>
-      <label style="width:140px">Height <select id="wfH">${[100, 140, 180, 240].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
-    </div>
-    <p class="hint">The Waterfall button shows the radio's receive audio across the bottom of the screen. Click a signal to tune to it. PSK, RTTY, Olivia, Feld Hell and WSPR on the Digital screen use the same audio and height. It works with any radio whose audio reaches this device (FT-710 and QMX over USB; G90 through an audio interface). The FT-710 doesn't send its own scope over CAT, so DitDahDeck draws it from the audio.</p>
-    <h3>Display</h3>
-    <div class="row">
-      <label class="grow">Text size <select id="dBase">${[12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
-      <label class="grow">Spot list <select id="dTable">${[12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
-      <label class="grow">Log bar <select id="dLog">${[11, 12, 13, 14, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
-      <label class="grow">Frequency <select id="dFreq">${[26, 30, 34, 40, 48].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
-      <label class="grow">Theme <select id="dTheme">${THEMES.map((t) => `<option value="${t.id}">${t.label}</option>`).join('')}</select></label>
-      <label style="width:130px">Accent <span class="profrow"><input type="color" id="dAccent" style="min-width:44px;padding:2px" /><button type="button" class="sm" id="dAccentReset" title="Use the theme's accent">↺</button></span></label>
-      <label class="grow">Power meter <select id="dPoUnit"><option value="w">Watts</option><option value="pct">Percent</option></select></label>
-      <label style="width:150px" title="Watts at the right-hand end of the PO meter. 0 = the radio's maximum power. Set it so the meter agrees with a wattmeter.">PO full scale W <input id="dPoFull" inputmode="numeric" placeholder="auto" /></label>
-      <label class="grow">Distances <select id="dUnits"><option value="mi">Miles</option><option value="km">Kilometres</option></select></label>
-      <label class="grow">Font <select id="dFont"><option value="system">System</option><option value="rounded">Rounded</option><option value="mono">Monospace</option></select></label>
-    </div>
-    <div class="row">
-      <label><span><input type="checkbox" id="dTogether" /> Map and Logbook together (each button shows or hides its half; the map then shows the logbook's QSOs)</span></label>
-      <label style="width:190px">Logbook goes <select id="dLogPlace"><option value="right">to the right of the map</option><option value="below">below the map</option></select></label>
-    </div>
-    <div class="row"><button type="button" class="sm" id="btnEditLayout">Edit layout…</button><span class="hint">Move sections, rig-bar controls and toolbar buttons; hide what you don't use; put the side pane left or right.</span></div>
-    <p class="hint">Changes preview live; Cancel puts them back.</p>
-    <h3>Map</h3>
-    <div class="row">
-      <label><span><input type="checkbox" id="moSpots" /> Spots</span></label>
-      <label class="grow">Spots shown <select id="moModes"><option value="filters">Same as the spot list</option><option value="cw">CW only</option><option value="ssb">Phone only</option><option value="data">Data only</option><option value="cw+ssb">CW and phone</option></select></label>
-      <label><span><input type="checkbox" id="moLabels" /> Callsign labels</span></label>
-    </div>
-    <div class="row">
-      <label class="grow">Grid squares <select id="moGrids"><option value="off">Off</option><option value="worked">Worked grids</option><option value="unworked">Not-worked grids</option><option value="both">Worked and not-worked</option></select></label>
-      <label class="grow">My QSOs <select id="moQsos"><option value="off">Off</option><option value="today">Today</option><option value="activation">This activation</option><option value="all">All</option></select></label>
-      <label style="width:140px">Range ring <select id="moRange"><option value="0">Off</option>${[100, 250, 500, 1000, 2000].map((n) => `<option value="${n}">${n} ${settings.units}</option>`).join('')}</select></label>
-    </div>
-    <p class="hint">Not-worked grids are drawn for the part of the world on screen (zoom in to see them). In Digital mode the map shows only spots for the digital mode you're on.</p>
-    <label>Map tiles URL <input id="sTiles" placeholder="${DEFAULT_TILES}" /></label>
-    <label>CW macros, one per line as <code>Label | text</code> — {MYCALL} {CALL} {STATE} {PARK}
-      <textarea id="sMacros" rows="5"></textarea>
-    </label>
-    <details><summary class="hint">CAT traffic</summary><div class="console" id="console"></div></details>
-    <p class="hint about">DitDahDeck ${__APP_VERSION__} · © 2026 Ivan Moore</p>
-    <div class="row" style="justify-content:flex-end;margin-top:10px">
-      <button value="cancel">Cancel</button>
-      <button value="ok" class="primary">Save</button>
-    </div>
-  </form>
-</dialog>
-`;
+$('#app').innerHTML = appHtml(settings, pane, logShown);
 
 if (!serialSupported()) {
   ($('#btnConnect') as HTMLButtonElement).disabled = true;
@@ -815,8 +150,9 @@ function log(dir: string, text: string) {
   line.textContent = `${new Date().toISOString().slice(11, 19)} ${dir === 'tx' ? '→' : dir === 'rx' ? '←' : '•'} ${text}`;
   consoleEl.append(line);
   while (consoleEl.childElementCount > 300) consoleEl.firstElementChild!.remove();
-  if (dir === 'err') flash(text, true);
+  if (dir === 'err') { flash(text, true); noteError('app', text); }
 }
+captureErrors();
 let flashTimer: ReturnType<typeof setTimeout> | null = null;
 function flash(msg: string, bad = false) {
   const el = $('#logHint');
@@ -1135,8 +471,8 @@ function updateCwStrip() {
 
 // ---- CW decoder (shown with the CW keyboard; sits under the waterfall when that's open) ----
 let cwDec: CwDecoder | null = null;
-let cwRxAudio: { ctx: AudioContext; stream: MediaStream; proc: ScriptProcessorNode } | null = null;
-let cwRxTap: ((d: Float32Array, rate: number) => void) | null = null;
+/** The CW decoder's share of the radio audio (audiohub.ts). */
+let cwRxAudio: AudioUse | null = null;
 let cwRxStarting = false;
 const cwPitch = () => st.cwPitchHz ?? 600;
 inp('#cwRxAfc').checked = settings.cwDecode.afc;
@@ -1172,8 +508,7 @@ function feedCwDecoder(d: Float32Array, rate: number) {
   cwDec.process(d);
 }
 async function stopCwRxAudio() {
-  if (cwRxTap) { wf.taps.delete(cwRxTap); cwRxTap = null; }
-  if (cwRxAudio) { cwRxAudio.proc.disconnect(); cwRxAudio.stream.getTracks().forEach((t) => t.stop()); await cwRxAudio.ctx.close().catch(() => undefined); cwRxAudio = null; }
+  cwRxAudio?.release(); cwRxAudio = null;
 }
 async function updateCwRx(cwShown: boolean) {
   const show = cwShown && !settings.ft8Mode;
@@ -1181,26 +516,11 @@ async function updateCwRx(cwShown: boolean) {
   const run = show && settings.cwDecode.on;
   $('#cwRxPause').textContent = settings.cwDecode.on ? 'Pause' : 'Resume';
   if (!run) { await stopCwRxAudio(); $('#cwRxNote').textContent = show ? 'Paused' : ''; return; }
-  // Share the waterfall's audio when it's running; otherwise listen to the radio audio directly.
-  if (wf.running) {
-    if (cwRxAudio) await stopCwRxAudio();
-    if (!cwRxTap) { cwRxTap = feedCwDecoder; wf.taps.add(cwRxTap); }
-    $('#cwRxNote').textContent = '';
-    return;
-  }
-  if (cwRxTap) { wf.taps.delete(cwRxTap); cwRxTap = null; }
+  // The radio audio is shared with the waterfall and FT8 (audiohub.ts).
   if (cwRxAudio || cwRxStarting) return;
   cwRxStarting = true;
   try {
-    const dev = settings.waterfall.source || settings.ft8.input;
-    const { stream, ctx } = await openRadioInput(dev || undefined);
-    const src = ctx.createMediaStreamSource(stream);
-    const proc = ctx.createScriptProcessor(2048, 1, 1);
-    proc.onaudioprocess = (e) => feedCwDecoder(e.inputBuffer.getChannelData(0), ctx.sampleRate);
-    const mute = ctx.createGain(); mute.gain.value = 0;
-    src.connect(proc).connect(mute).connect(ctx.destination);
-    if (ctx.state === 'suspended') await ctx.resume();
-    cwRxAudio = { ctx, stream, proc };
+    cwRxAudio = await useRadioAudio(radioAudioDevice(settings), feedCwDecoder);
     $('#cwRxNote').textContent = '';
   } catch (e) {
     $('#cwRxNote').textContent = `No radio audio: ${(e as Error).message}. Pick the radio's audio in Settings → Radio.`;
@@ -1208,8 +528,7 @@ async function updateCwRx(cwShown: boolean) {
 }
 setInterval(() => {
   if (($('#cwRx') as HTMLElement).hidden) return;
-  // The waterfall was opened or closed: move the decoder to the right audio source.
-  if (settings.cwDecode.on && ((wf.running && !cwRxTap) || (!wf.running && !cwRxAudio && !cwRxStarting))) void updateCwRx(isCwStripShown());
+  if (settings.cwDecode.on && !cwRxAudio && !cwRxStarting) void updateCwRx(isCwStripShown());
   if (!cwDec) return;
   $('#cwRxWpm').textContent = `${cwDec.wpm} wpm`;
   $('#cwRxHz').textContent = `${Math.round(cwDec.tone)} Hz`;
@@ -1708,6 +1027,7 @@ function showSettingsTab(id: string) {
   ($('#dlgSettings form') as HTMLElement).scrollTop = 0;
 }
 tabifySettings();
+const settingsPane = (id: string) => document.querySelector<HTMLElement>(`#dlgSettings .spane[data-pane="${id}"]`)!;
 if (upgradeEvents(settings.events)) save(settings);
 
 // ---- Heard me: PSK Reporter + RBN ----
@@ -2281,7 +1601,7 @@ function setRstDefaults(force = false) {
 function syncLogBar() {
   if (st.connected && !qFreqTouched && document.activeElement !== qFreq) qFreq.value = (st.freqHz / 1000).toFixed(1);
   if (st.connected && !qModeTouched && !selectedSpot) {
-    const m = wfMode && wfMode !== 'wspr' && $('#wfStrip').classList.contains('indigi') ? kbdLogMode() : adifMode(st.mode).mode;
+    const m = strip.wfMode && strip.wfMode !== 'wspr' && $('#wfStrip').classList.contains('indigi') ? strip.kbdLogMode() : adifMode(st.mode).mode;
     if (qMode.value !== m && [...qMode.options].some((o) => o.value === m)) { qMode.value = m; setRstDefaults(true); }
   }
   if (!qTimeTouched && document.activeElement !== qTime) qTime.value = new Date().toISOString().slice(11, 16).replace(':', '');
@@ -3124,9 +2444,10 @@ const ft8 = initFt8({
   activatorOf: (call) => { const sp = spotOf(call); return sp ? { sig: sp.sig, refs: sp.refs.map((r) => r.id) } : undefined; },
   cqWord: resolveCqWord,
   powerOk: () => powerOk('digital'),
-  onOther: (m) => { setTimeout(() => void setDigiOther(m), 0); },
+  onOther: (m) => { setTimeout(() => void strip.setDigiOther(m), 0); },
+  onOtherTune: (hz) => { if (strip.KBD_MODES.includes(strip.wfMode)) strip.startKbdDecoder(hz); },
   programs: PROGRAMS,
-  onPalette: () => syncWfLook(),
+  onPalette: () => strip.syncWfLook(),
   onTarget: (t) => { qsoTarget = t; drawQsoTarget(); },
   onDecoded: (list, mode, slot) => {
     if (settings.udp.sendDecodes) {
@@ -3251,7 +2572,7 @@ $('#btnSettings').addEventListener('click', () => {
   renderPortSelect();
   { const m = settings.mapOpts; inp('#moSpots').checked = m.spots; ($('#moModes') as HTMLSelectElement).value = m.spotModes; inp('#moLabels').checked = m.labels;
     ($('#moGrids') as HTMLSelectElement).value = m.grids; ($('#moQsos') as HTMLSelectElement).value = m.qsos; ($('#moRange') as HTMLSelectElement).value = String(m.range); }
-  void fillWfDevices();
+  void strip.fillWfDevices();
   ($('#sRig') as HTMLSelectElement).value = settings.rig;
   inp('#sProfName').value = settings.activeProfile;
   updateRigNote();
@@ -3341,12 +2662,12 @@ dlg.addEventListener('close', () => {
   mapLayersDirty = true;
   settings.companion = { ...settings.companion, enabled: inp('#cpOn').checked, wsjtxPort: Number(inp('#cpWsjtx').value) || 2238, js8Port: Number(inp('#cpJs8').value) || 2242 };
   void startCompanions();
+  const oldIn = radioAudioDevice(settings);
   settings.waterfall = { ...settings.waterfall, source: ($('#wfIn') as HTMLSelectElement).value, height: Number(($('#wfH') as HTMLSelectElement).value) || 140 };
-  applyWaterfallSettings();
+  strip.applyWaterfallSettings();
   settings.rig = ($('#sRig') as HTMLSelectElement).value as RigModel;
   settings.catPort = readPortSelect();
   { const k = readCwKey(); if (JSON.stringify(k) !== JSON.stringify(settings.cwKey)) { settings.cwKey = k; void closeKeyer(); } }
-  const oldIn = settings.ft8.input;
   settings.ft8 = {
     ...settings.ft8,
     input: ($('#sF8In') as HTMLSelectElement).value, output: ($('#sF8Out') as HTMLSelectElement).value,
@@ -3368,7 +2689,7 @@ dlg.addEventListener('close', () => {
   settings.vk = { ...settings.vk, source: ($('#sVkSrc') as HTMLSelectElement).value as Settings['vk']['source'],
     labels: inp('#sVkLabels').value.split(',').map((x) => x.trim()).slice(0, 5), level: Number(inp('#sVkLevel').value) || 0.5 };
   renderVk();
-  if (oldIn !== settings.ft8.input) void ft8.restartAudio();
+  if (oldIn !== radioAudioDevice(settings)) void strip.restartRadioAudio(radioAudioDevice(settings));
   settings.baudRate = Number(($('#sBaud') as HTMLSelectElement).value);
   { const w = Number(inp('#sPwrWarn').value); const nw = Number.isFinite(w) && w > 0 ? Math.round(w) : 0; if (nw !== (settings.powerWarnW ?? 0)) { settings.powerWarnW = nw; powerAckW = 0; } }
   { const pl = ($('#dLogPlace') as HTMLSelectElement).value === 'below' ? 'below' : 'right';
@@ -3381,7 +2702,7 @@ dlg.addEventListener('close', () => {
   { const u = ($('#dUnits') as HTMLSelectElement).value === 'km' ? 'km' : 'mi';
     if (u !== settings.units) { settings.units = u; $('#thDist').textContent = u === 'km' ? 'Km' : 'Mi'; mapLayersDirty = true; queueMicrotask(() => { renderSpots(); renderLog(); }); } }
   { const r = Number(($('#sARate') as HTMLSelectElement).value) || 0;
-    if (r !== settings.audioRate) { settings.audioRate = r; setAudioRate(r); void restartRadioAudio(); } }
+    if (r !== settings.audioRate) { settings.audioRate = r; setAudioRate(r); void strip.restartRadioAudio(); } }
   settings.stopBits = Number(($('#sStop') as HTMLSelectElement).value) as 1 | 2;
   settings.cwSlot = Number(($('#sSlot') as HTMLSelectElement).value) as Settings['cwSlot'];
   settings.keepAwake = inp('#sAwake').checked;
@@ -3605,9 +2926,9 @@ const splitSaved = () => { save(settings); setTimeout(() => map?.invalidateSize(
     move: (_x, y, start) => {
       if (wfDragH0 === null) wfDragH0 = ($('#wfCanvas') as HTMLElement).getBoundingClientRect().height;
       const dy = $('#wfStrip').classList.contains('indigi') ? y - start.y : start.y - y;
-      settings.waterfall.height = Math.round(clamp(wfDragH0 + dy, 40, 500)); applyWaterfallSettings();
+      settings.waterfall.height = Math.round(clamp(wfDragH0 + dy, 40, 500)); strip.applyWaterfallSettings();
     },
-    done: () => { wfDragH0 = null; save(settings); }, reset: () => { settings.waterfall.height = 140; applyWaterfallSettings(); } });
+    done: () => { wfDragH0 = null; save(settings); }, reset: () => { settings.waterfall.height = 140; strip.applyWaterfallSettings(); } });
   // CW decoder text height (top edge).
   addSplitter({ host: $('#cwRx'), edge: 'top', title: 'Drag to change the height of the decoded text',
     move: (_x, y) => { const t = $('#cwRxText') as HTMLElement; settings.splits.cwrx = Math.round(clamp(t.getBoundingClientRect().bottom - y - 30, 30, 500)); applySplits(); },
@@ -3951,6 +3272,10 @@ async function saveFiles(files: { name: string; text: string }[]) {
     await new Promise((r) => setTimeout(r, 300));
   }
 }
+const backupUi = initBackup({
+  backup: () => settings.backup, save: () => save(settings), qsos: () => qsos, history: () => history.qsos,
+  flash, saveFiles, settingsPane: settingsPane('logging'), menuAfter: $('#btnExport'),
+});
 type ApiTarget = 'qrz' | 'clublog' | 'wrl' | 'eqsl';
 const TARGET_NAME: Record<UploadTarget, string> = { qrz: 'QRZ', clublog: 'Club Log', wrl: 'World Radio League', lotw: 'LoTW', eqsl: 'eQSL' };
 const eqCreds = () => ({ user: settings.uploads.eqslUser || settings.myCall, password: settings.uploads.eqslPassword, nickname: settings.uploads.eqslNickname });
@@ -4496,6 +3821,7 @@ $('#btnQrt').addEventListener('click', async () => {
     // Offer this session's log files (and uploads) straight away.
     const session = activationGroups(qsos).filter((g) => g.date === today && refs.has(`${g.sig}|${g.ref}`));
     if (session.length) openActFiles({ preselect: session, title: 'Activation finished — save your logs' });
+    backupUi.afterActivation();
   }
 });
 async function tryFlushSpots() {
@@ -4509,448 +3835,15 @@ setInterval(() => void tryFlushSpots(), 60_000);
 
 
 // ======================================================================
-// Waterfall strip: watch & tune on the main screen; on the Digital screen it runs PSK, RTTY, Olivia, Hell and WSPR
+// Waterfall strip and the Digital screen's other modes (src/ui/digistrip.ts)
 // ======================================================================
-const CW_PITCH = 600;
-type WfMode = '' | 'psk' | 'rtty' | 'olivia' | 'hell' | 'wspr';
-let wfMode: WfMode = '';
-/** The keyboard-mode receiver in use (PSK, RTTY, Olivia or Hell). */
-interface KbdRx { readonly freq: number; quality: number; afc?: boolean; setFreq(hz: number): void; process(x: Float32Array): void }
-let pskDec: KbdRx | null = null;
-const KBD_MODES: WfMode[] = ['psk', 'rtty', 'olivia', 'hell'];
-let pskTx: { ctx: AudioContext; src: AudioBufferSourceNode } | null = null;
-let wsprTimer: ReturnType<typeof setTimeout> | null = null;
-let wsprCycle = 0;
-let wsprTx: { ctx: AudioContext; src: AudioBufferSourceNode } | null = null;
-const wfRig = () => ({ dialHz: st.freqHz, mode: st.mode, connected: st.connected, pitchHz: st.cwPitchHz ?? CW_PITCH });
-const wf: WaterfallStrip = new WaterfallStrip($('#wfCanvas') as HTMLCanvasElement, $('#wfScale') as HTMLCanvasElement, {
-  rig: wfRig,
-  markers: (): WfMarker[] => {
-    if (!st.connected || !st.freqHz) return [];
-    const pitch = st.cwPitchHz ?? CW_PITCH;
-    return visibleSpots().slice(0, 300).map((sp) => {
-      const a = rfToAudio(st.freqHz, st.mode, sp.freqHz, pitch);
-      return { hz: a, label: sp.call, color: SIG_COLORS[sp.sig] ?? '#ffb020' };
-    }).filter((m) => m.hz > 50 && m.hz < wf.maxHz - 50);
-  },
-  cursorHz: () => (KBD_MODES.includes(wfMode) && pskDec ? pskDec.freq : wfMode === 'wspr' ? Number(inp('#wsprHz').value) || 1500 : null),
-  onPick: (rf, audio) => {
-    if (KBD_MODES.includes(wfMode)) {
-      // PSK/Hell: snap to the trace. RTTY: the click is between the two tones. Olivia: the middle of the signal.
-      const baud = PSK_BAUDS[($('#pskBaud') as HTMLSelectElement).value] ?? 31.25;
-      const hz = wfMode === 'psk' ? snapCentre(audio, baud * 1.3) : wfMode === 'hell' ? snapPeak(audio, 20) : audio;
-      if (!pskDec) startKbdDecoder(hz); else pskDec.setFreq(hz);
-      $('#pskHz').textContent = `${Math.round(hz)} Hz`;
-      return;
-    }
-    if (wfMode === 'wspr') return;
-    if (!radio || !st.connected) { $('#wfInfo').textContent = `${(rf / 1000).toFixed(2)} kHz (connect the radio to tune)`; return; }
-    // CW: rf is already the clicked signal's frequency, so tuning the dial there puts it at the pitch (zero beat).
-    if (st.mode.startsWith('CW')) { cwDec?.setTone(cwPitch()); void radio.setFrequency(Math.round(rf / 10) * 10).catch((e) => log('err', e.message)); return; }
-    if (st.mode === 'USB' || st.mode === 'LSB' || st.mode === 'AM') { void radio.setFrequency(rf).catch((e) => log('err', e.message)); return; }
-    qFreq.value = (rf / 1000).toFixed(1); qFreqTouched = true;
-    $('#wfInfo').textContent = `${(rf / 1000).toFixed(3)} kHz (audio ${audio} Hz) put in the log bar`;
-  },
+const strip = initDigiStrip({
+  settings: () => settings, st: () => st, radio: () => radio, ft8: () => ft8, psk: () => psk, cwDec: () => cwDec,
+  touchFreq: () => { qFreqTouched = true; }, touchMode: () => { qModeTouched = true; },
+  flash, log, cwPitch, myLatLon, openCallCard, powerOk, renderSpots, setPtt, setRstDefaults, isCwStripShown, stopCwRxAudio, updateCwRx,
+  visibleSpots, SIG_COLORS, qCall, qFreq, qMode,
 });
-function syncWfLook() { wf.look = { palette: settings.ft8.wfPalette ?? 'classic', bright: settings.ft8.wfBright ?? 6, contrast: settings.ft8.wfContrast ?? 36 }; }
-syncWfLook();
-function snapPeak(hz: number, span: number) {
-  const a = wf.analyser, ctx = wf.ctx;
-  if (!a || !ctx) return hz;
-  const spec = new Float32Array(a.frequencyBinCount);
-  a.getFloatFrequencyData(spec);
-  const binHz = ctx.sampleRate / a.fftSize;
-  let best = Math.round(hz / binHz);
-  for (let b = Math.round((hz - span) / binHz); b <= Math.round((hz + span) / binHz); b++) if (b > 0 && b < spec.length && spec[b] > spec[best]) best = b;
-  return best * binHz;
-}
-/** Centre of the energy near a click (a PSK signal has two humps either side of its centre). */
-function snapCentre(hz: number, span: number) {
-  const a = wf.analyser, ctx = wf.ctx;
-  if (!a || !ctx) return hz;
-  const spec = new Float32Array(a.frequencyBinCount);
-  a.getFloatFrequencyData(spec);
-  const binHz = ctx.sampleRate / a.fftSize;
-  let num = 0, den = 0, floor = Infinity;
-  const lo = Math.max(1, Math.round((hz - span) / binHz)), hi = Math.min(spec.length - 1, Math.round((hz + span) / binHz));
-  for (let b = lo; b <= hi; b++) floor = Math.min(floor, spec[b]);
-  for (let b = lo; b <= hi; b++) { const p = 10 ** ((spec[b] - floor) / 10) - 1; num += p * b * binHz; den += p; }
-  return den > 0 ? num / den : hz;
-}
-/** Reopen every radio audio stream (after the audio rate changes). */
-async function restartRadioAudio() {
-  await ft8.restartAudio();
-  if (wf.running) { wf.stop(); try { await wf.start(settings.waterfall.source || settings.ft8.input); } catch { /* shown on next open */ } }
-  await stopCwRxAudio();
-  void updateCwRx(isCwStripShown());
-}
-function wfShown() { return !($('#wfStrip') as HTMLElement).hidden; }
-async function showWaterfall(show: boolean) {
-  $('#btnWf').classList.toggle('on', show);
-  settings.waterfall.show = show; save(settings);
-  if ($('#wfStrip').classList.contains('indigi')) return; // the Digital screen has it; it comes back on leaving
-  ($('#wfStrip') as HTMLElement).hidden = !show;
-  if (show && !wf.running) {
-    try {
-      await wf.start(settings.waterfall.source || settings.ft8.input);
-      // Receivers chosen before the audio was open: start them now, at the real sample rate.
-      if (KBD_MODES.includes(wfMode)) startKbdDecoder(pskDec?.freq ?? 1000);
-      if (wfMode === 'wspr' && inp('#wsprDec').checked) startWsprRx();
-    } catch (e) { $('#wfInfo').textContent = `No audio: ${(e as Error).message}. Pick the radio's audio in Settings → Radio → Waterfall strip.`; }
-  }
-  if (!show && wf.running && !wsprTimer && !pskTx) { stopWsprRx(); wf.stop(); pskDec = null; }
-  applyWaterfallSettings();
-}
-function applyWaterfallSettings() {
-  const c = $('#wfCanvas') as HTMLElement;
-  c.style.height = `${settings.waterfall.height}px`;
-  document.querySelectorAll<HTMLElement>('#wfStrip [data-wfm]').forEach((el) => { el.hidden = !el.dataset.wfm!.split(' ').includes(wfMode); });
-  // On the Digital screen the resize handle sits under the waterfall instead of on the strip's top edge.
-  const sp = document.querySelector<HTMLElement>('#wfStrip > .sp-top');
-  if (sp) sp.style.top = $('#wfStrip').classList.contains('indigi') ? `${c.offsetTop + c.offsetHeight - 4}px` : '';
-}
-/** Where the strip lives on the main screen (it moves into the Digital screen for the keyboard modes and WSPR). */
-const wfHome = { parent: $('#wfStrip').parentElement!, next: $('#wfStrip').nextElementSibling };
-/**
- * The Digital screen's mode menu picked a keyboard or beacon mode (or went back to FT8/FT4 / left Digital: null).
- * The strip's receive and send area moves into the Digital screen and runs that mode there.
- */
-async function setDigiOther(m: string | null) {
-  const strip = $('#wfStrip') as HTMLElement, sel = $('#wfMode') as HTMLSelectElement;
-  if (m && settings.ft8Mode) {
-    const wm: WfMode = m.startsWith('PSK') ? 'psk' : m === 'RTTY' ? 'rtty' : m === 'OLIVIA' ? 'olivia' : m === 'HELL' ? 'hell' : 'wspr';
-    if (m.startsWith('PSK')) ($('#pskBaud') as HTMLSelectElement).value = m;
-    if (strip.parentElement !== $('#ft8View')) $('#ft8View').insertBefore(strip, $('#ft8View .f8head').nextSibling);
-    strip.classList.add('indigi');
-    strip.hidden = false;
-    if (!wf.running) {
-      try { await wf.start(settings.waterfall.source || settings.ft8.input); }
-      catch (e) { $('#wfInfo').textContent = `No audio: ${(e as Error).message}. Pick the radio's audio in Settings → Radio.`; }
-    }
-    sel.value = wm;
-    sel.dispatchEvent(new Event('change'));
-  } else {
-    if (!strip.classList.contains('indigi')) return;
-    if (wfMode) { sel.value = ''; sel.dispatchEvent(new Event('change')); }
-    strip.classList.remove('indigi');
-    wfHome.parent.insertBefore(strip, wfHome.next);
-    strip.hidden = !settings.waterfall.show;
-    if (!settings.waterfall.show && wf.running && !wsprTimer && !pskTx) wf.stop();
-    $('#wfInfo').textContent = '';
-  }
-  applyWaterfallSettings();
-  requestAnimationFrame(() => { applyWaterfallSettings(); wf.drawScale(); });
-  renderSpots();
-}
-async function fillWfDevices() {
-  try {
-    const { inputs } = await listAudioDevices();
-    ($('#wfIn') as HTMLSelectElement).innerHTML = '<option value="">Same as FT8</option>' + inputs.map((d) => `<option value="${esc(d.id)}">${esc(d.label)}</option>`).join('');
-    ($('#wfIn') as HTMLSelectElement).value = settings.waterfall.source;
-  } catch { /* no permission yet */ }
-}
-$('#btnWf').addEventListener('click', () => void showWaterfall(!wfShown()));
-$('#wfClose').addEventListener('click', () => void showWaterfall(false));
-const KBD_HINT: Record<string, string> = {
-  psk: 'Click a PSK trace to read it. 20 m PSK31 is around 14.070 MHz.',
-  rtty: 'Click between the two RTTY tones. 20 m RTTY is around 14.080–14.090 MHz.',
-  olivia: 'Click the middle of an Olivia signal (8/250 is the usual one, e.g. 14.072 or 7.072 MHz).',
-  hell: 'Click a Feld Hell trace. The text is painted, not decoded: read it in the strip below.',
-};
-$('#wfMode').addEventListener('change', () => {
-  wfMode = ($('#wfMode') as HTMLSelectElement).value as WfMode;
-  applyWaterfallSettings();
-  stopWsprRx();
-  if (KBD_MODES.includes(wfMode)) {
-    if (radio && st.connected && radio.caps.modes.includes('DATA-U') && st.mode !== 'DATA-U') void radio.setMode('DATA-U').catch(() => undefined);
-    startKbdDecoder(pskDec?.freq ?? (wfMode === 'olivia' ? 1500 : 1000));
-    $('#wfInfo').textContent = KBD_HINT[wfMode];
-    renderPskMacros();
-  } else { pskDec = null; wf.onSamples = null; }
-  if (wfMode === 'wspr') {
-    const sel = $('#wsprPwr') as HTMLSelectElement;
-    if (!sel.options.length) sel.innerHTML = WSPR_POWERS.map((d) => `<option value="${d}">${d} dBm (${d >= 30 ? `${Math.round(10 ** ((d - 30) / 10))} W` : `${Math.round(10 ** ((d - 30) / 10) * 1000)} mW`})</option>`).join('');
-    sel.value = String(wattsToDbm(st.powerW ?? (settings.rig === 'qmx' ? 5 : 5)));
-    $('#wfInfo').textContent = wsprTimer ? 'Beacon running' : 'Decodes WSPR every 2 minutes; the beacon sends your call, grid and power. Check "Heard me" afterwards.';
-    if (inp('#wsprDec').checked) startWsprRx();
-  }
-  wf.drawScale();
-});
-['#pskBaud', '#rtShift', '#rtBaud', '#rtRev', '#olMode'].forEach((id) => $(id).addEventListener('change', () => {
-  settings.waterfall.kbd = { psk: ($('#pskBaud') as HTMLSelectElement).value, shift: Number(($('#rtShift') as HTMLSelectElement).value), baud: Number(($('#rtBaud') as HTMLSelectElement).value), rev: inp('#rtRev').checked, olivia: ($('#olMode') as HTMLSelectElement).value };
-  save(settings);
-  if (KBD_MODES.includes(wfMode)) startKbdDecoder(pskDec?.freq ?? 1000);
-}));
-($('#olMode') as HTMLSelectElement).innerHTML = OLIVIA_MODES.map((m) => `<option value="${oliviaName(m)}">${oliviaName(m)}</option>`).join('');
-{
-  const k = settings.waterfall.kbd;
-  if (k) {
-    ($('#pskBaud') as HTMLSelectElement).value = k.psk; ($('#rtShift') as HTMLSelectElement).value = String(k.shift);
-    ($('#rtBaud') as HTMLSelectElement).value = String(k.baud); inp('#rtRev').checked = k.rev; ($('#olMode') as HTMLSelectElement).value = k.olivia;
-  } else ($('#olMode') as HTMLSelectElement).value = '8/250';
-}
-const oliviaMode = () => { const [t, b] = ($('#olMode') as HTMLSelectElement).value.split('/').map(Number); return { tones: t || 8, bw: b || 250 }; };
-const rttyOpts = () => ({ shift: Number(($('#rtShift') as HTMLSelectElement).value) || 170, baud: Number(($('#rtBaud') as HTMLSelectElement).value) || 45.45, reverse: inp('#rtRev').checked });
-/** The mode name for the log bar and ADIF. */
-const kbdLogMode = () => (wfMode === 'psk' ? ($('#pskBaud') as HTMLSelectElement).value : wfMode === 'rtty' ? 'RTTY' : wfMode === 'olivia' ? 'OLIVIA' : 'HELL');
-
-// ---- Keyboard modes: receive ----
-function startKbdDecoder(hz: number) {
-  const rate = wf.ctx?.sampleRate ?? 48000;
-  if (wfMode === 'rtty') {
-    const d = new RttyDecoder(hz, rate, rttyOpts());
-    d.afc = inp('#pskAfc').checked; d.onChar = (ch) => appendPsk(ch, false); pskDec = d;
-  } else if (wfMode === 'olivia') {
-    const d = new OliviaDecoder(hz, rate, oliviaMode());
-    d.onChar = (ch) => appendPsk(ch, false); pskDec = d;
-  } else if (wfMode === 'hell') {
-    const d = new HellDecoder(hz, rate);
-    d.onColumn = drawHellColumn; pskDec = d;
-  } else {
-    const d = new Psk31Decoder(hz, rate, PSK_BAUDS[($('#pskBaud') as HTMLSelectElement).value] ?? 31.25);
-    d.afc = inp('#pskAfc').checked; d.onChar = (ch) => appendPsk(ch, false); pskDec = d;
-  }
-  wf.onSamples = (d: Float32Array) => { pskDec?.process(d); };
-  $('#pskHz').textContent = `${Math.round(hz)} Hz`;
-}
-/** Feld Hell: paint each column twice, one above the other (so slanted text stays readable). */
-function drawHellColumn(col: Float32Array) {
-  const cv = $('#hellCanvas') as HTMLCanvasElement, c = cv.getContext('2d')!;
-  if (cv.width !== cv.clientWidth && cv.clientWidth > 0) cv.width = cv.clientWidth;
-  const px = 3, W = 2;
-  c.drawImage(cv, -W, 0);
-  const dark = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#000';
-  c.fillStyle = dark; c.fillRect(cv.width - W, 0, W, cv.height);
-  for (let copy = 0; copy < 2; copy++) {
-    for (let r = 0; r < HELL_ROWS; r++) {
-      const v = Math.round(col[r] * 255);
-      c.fillStyle = `rgb(${v},${v},${Math.min(255, v + 20)})`;
-      c.fillRect(cv.width - W, cv.height - (copy * HELL_ROWS + r + 1) * px, W, px);
-    }
-  }
-}
-let pskLine = '';
-function appendPsk(text: string, mine: boolean) {
-  const box = $('#pskRx');
-  if (mine) { box.insertAdjacentHTML('beforeend', `<span class="mine">${esc(text)}</span>`); }
-  else {
-    pskLine += text;
-    const last = box.lastElementChild as HTMLElement | null;
-    const span = last && last.classList.contains('rx') ? last : box.appendChild(Object.assign(document.createElement('span'), { className: 'rx' }));
-    span.textContent += text === '\r' ? '' : text;
-    if (/\s$/.test(pskLine)) { linkCalls(span); pskLine = ''; }
-  }
-  if (box.childNodes.length > 400) box.firstChild?.remove();
-  box.scrollTop = box.scrollHeight;
-}
-/** Turn callsigns in received text into clickable buttons that fill the log bar. */
-function linkCalls(span: HTMLElement) {
-  const t = span.textContent ?? '';
-  if (!/\b[A-Z0-9]{1,3}[0-9][A-Z]{1,4}\b/i.test(t)) return;
-  span.innerHTML = esc(t).replace(/\b([A-Z0-9]{1,3}[0-9][A-Z]{1,4}(?:\/[A-Z0-9]+)?)\b/gi, (m) => (/^\d+$/.test(m) || m.toUpperCase() === settings.myCall.toUpperCase() ? m : `<button class="pskcall" data-call="${m.toUpperCase()}">${m}</button>`));
-}
-$('#pskRx').addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-call]');
-  if (!b) return;
-  inp('#qCall').value = b.dataset.call!; qMode.value = kbdLogMode(); qModeTouched = true; setRstDefaults(true);
-  inp('#qCall').dispatchEvent(new Event('input'));
-});
-$('#pskAfc').addEventListener('change', () => { if (pskDec && 'afc' in pskDec) pskDec.afc = inp('#pskAfc').checked; });
-$('#pskClear').addEventListener('click', () => { $('#pskRx').innerHTML = ''; const cv = $('#hellCanvas') as HTMLCanvasElement; cv.getContext('2d')!.clearRect(0, 0, cv.width, cv.height); });
-setInterval(() => {
-  if (!KBD_MODES.includes(wfMode) || !pskDec) return;
-  ($('#pskQ') as HTMLElement).style.width = `${Math.round(Math.max(0, pskDec.quality) * 100)}%`;
-  $('#pskHz').textContent = `${Math.round(pskDec.freq)} Hz`;
-}, 300);
-
-// ---- PSK31 transmit ----
-const PSK_MACROS = () => {
-  const me = settings.myCall || 'MYCALL', c = inp('#qCall').value.trim().toUpperCase() || '{CALL}';
-  return [
-    { label: 'CQ', text: `CQ CQ CQ de ${me} ${me} ${me} pse k` },
-    { label: 'Answer', text: `${c} ${c} de ${me} ${me} k` },
-    { label: 'Exch', text: `${c} de ${me} - thanks for the call. ur RST 599 599. name ${settings.myCall ? 'op' : ''} qth ${settings.myGrid || '?'}. btu ${c} de ${me} k` },
-    { label: '73', text: `${c} tnx fer the qso. 73 de ${me} sk` },
-  ];
-};
-function renderPskMacros() { $('#pskMacros').innerHTML = PSK_MACROS().map((m, i) => `<button class="sm" data-pskm="${i}">${esc(m.label)}</button>`).join(''); }
-$('#pskMacros').addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-pskm]');
-  if (b) void pskSend(PSK_MACROS()[Number(b.dataset.pskm)].text);
-});
-async function playTx(samples: Float32Array, rate: number, onEnd: () => void) {
-  const ctx = new AudioContext({ sampleRate: rate });
-  if (settings.ft8.output && 'setSinkId' in ctx) await (ctx as AudioContext & { setSinkId(id: string): Promise<void> }).setSinkId(settings.ft8.output).catch(() => undefined);
-  const buf = ctx.createBuffer(1, samples.length, rate);
-  buf.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
-  const src = ctx.createBufferSource();
-  src.buffer = buf;
-  const g = ctx.createGain(); g.gain.value = settings.ft8.level;
-  src.connect(g).connect(ctx.destination);
-  src.onended = () => { void ctx.close(); onEnd(); };
-  src.start();
-  return { ctx, src };
-}
-async function pskSend(text: string) {
-  if (!text.trim()) return;
-  if (!radio || !st.connected) { flash('Connect the radio to transmit', true); return; }
-  if (pskTx) { flash('Already sending'); return; }
-  if (!(await powerOk('digital'))) return;
-  if (radio.caps.modes.includes('DATA-U') && st.mode !== 'DATA-U') await radio.setMode('DATA-U').catch(() => undefined);
-  const hz = pskDec?.freq ?? 1000;
-  const rate = 48000;
-  const audio = wfMode === 'rtty' ? encodeRtty(text, hz, rate, rttyOpts())
-    : wfMode === 'olivia' ? encodeOlivia(` ${text} `, oliviaMode(), hz, rate)
-    : wfMode === 'hell' ? encodeHell(text, hz, rate)
-    : encodePsk31(` ${text} `, hz, rate, 0.8, 24, PSK_BAUDS[($('#pskBaud') as HTMLSelectElement).value] ?? 31.25);
-  if (wfMode !== 'hell') appendPsk(`\n${text}\n`, true);
-  try {
-    await radio.setPtt(true);
-    pskTx = await playTx(audio, rate, () => { pskTx = null; void radio?.setPtt(false).catch(() => undefined); });
-    if (pskDec && 'afc' in pskDec) pskDec.afc = false; // don't chase our own signal
-  } catch (e) { pskTx = null; await radio.setPtt(false).catch(() => undefined); flash((e as Error).message, true); }
-  setTimeout(() => { if (pskDec && 'afc' in pskDec) pskDec.afc = inp('#pskAfc').checked; }, audio.length / rate * 1000 + 500);
-}
-function pskStop() { if (pskTx) { try { pskTx.src.stop(); } catch { /* ended */ } } }
-inp('#pskText').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const t = inp('#pskText').value; inp('#pskText').value = ''; void pskSend(t); } });
-$('#pskSend').addEventListener('click', () => { const t = inp('#pskText').value; inp('#pskText').value = ''; void pskSend(t); });
-$('#pskStop').addEventListener('click', () => pskStop());
-
-// ---- WSPR receive: record each even-minute cycle at 12 kHz and decode it in a worker ----
-interface WsprRec { buf: Float32Array; n: number; start: number; dial: number; acc: number; accN: number; pos: number; ratio: number; tx: boolean }
-let wsprRec: WsprRec | null = null;
-let wsprRxTap: ((d: Float32Array, rate: number) => void) | null = null;
-let wsprWorker: Worker | null = null;
-let wsprJob = 0;
-let wsprBusy = false;
-const wsprHeard: (WsprSpot & { utc: string })[] = [];
-function startWsprRx() {
-  stopWsprRx();
-  if (!wf.running) { $('#wsprRx').innerHTML = '<p class="hint">No radio audio yet: pick it in Settings → Radio.</p>'; return; }
-  wsprRxTap = feedWspr;
-  wf.taps.add(wsprRxTap);
-  renderWsprRx();
-}
-function stopWsprRx() { if (wsprRxTap) wf.taps.delete(wsprRxTap); wsprRxTap = null; wsprRec = null; }
-function feedWspr(d: Float32Array, rate: number) {
-  const now = Date.now() + settings.ft8.clockMs;
-  if (!wsprRec) {
-    const into = now % 120_000;
-    if (into > 1500) return; // wait for the next even minute
-    wsprRec = { buf: new Float32Array(12000 * 116), n: Math.round((into / 1000) * 12000), start: now - into, dial: st.freqHz, acc: 0, accN: 0, pos: 0, ratio: rate / 12000, tx: !!wsprTx };
-    renderWsprRx();
-  }
-  const r = wsprRec;
-  for (let k = 0; k < d.length; k++) {
-    r.acc += d[k]; r.accN++; r.pos += 1;
-    if (r.pos >= r.ratio) { r.pos -= r.ratio; if (r.n < r.buf.length) r.buf[r.n++] = r.acc / r.accN; r.acc = 0; r.accN = 0; }
-  }
-  if (wsprTx) r.tx = true;
-  if (r.n >= r.buf.length) {
-    wsprRec = null;
-    // Skip cycles we transmitted in, or where the radio changed band.
-    if (!r.tx && Math.abs(st.freqHz - r.dial) < 500) void decodeWsprCycle(r);
-  }
-}
-async function decodeWsprCycle(r: WsprRec) {
-  if (wsprBusy) return;
-  wsprBusy = true; renderWsprRx();
-  const utc = new Date(r.start).toISOString().slice(11, 16).replace(':', '');
-  const done = (spots: WsprSpot[]) => {
-    wsprBusy = false;
-    for (const s of spots) wsprHeard.unshift({ ...s, utc });
-    wsprHeard.splice(300);
-    renderWsprRx(spots.length);
-  };
-  try {
-    if (!wsprWorker) wsprWorker = new WsprWorker();
-    const id = ++wsprJob;
-    const res = await new Promise<{ spots?: WsprSpot[]; error?: string }>((resolve) => {
-      const on = (e: MessageEvent) => { if (e.data?.id === id) { wsprWorker!.removeEventListener('message', on); resolve(e.data); } };
-      wsprWorker!.addEventListener('message', on);
-      wsprWorker!.postMessage({ samples: r.buf, rate: 12000, dialHz: r.dial, id }, [r.buf.buffer]);
-    });
-    if (res.error) throw new Error(res.error);
-    done(res.spots ?? []);
-  } catch (e) {
-    // No worker (or it failed): decode here instead. The screen pauses for a moment.
-    try { const m = await import('./digi/wsprdec'); const bb = m.toBaseband(r.buf, 12000); done(m.decodeWspr(bb.i, bb.q, r.dial)); }
-    catch { wsprBusy = false; log('err', `WSPR decode: ${(e as Error).message}`); renderWsprRx(); }
-  }
-}
-function renderWsprRx(found?: number) {
-  const home = myLatLon();
-  const next = new Date(Math.ceil((Date.now() + settings.ft8.clockMs) / 120_000) * 120_000).toISOString().slice(11, 16);
-  const status = !wsprRxTap ? 'Decoding is off.' : wsprBusy ? 'Decoding…' : wsprRec ? `Listening since ${new Date(wsprRec.start).toISOString().slice(11, 16)}z; decode in about ${Math.max(0, Math.round((wsprRec.start + 116_000 - Date.now()) / 1000))} s.`
-    : `Waiting for the next even minute (${next}z).`;
-  $('#wsprRx').innerHTML = `<div class="hint wsprstat">${esc(status)}${found !== undefined ? ` Last cycle: ${found} decoded.` : ''}</div>
-    ${wsprHeard.length ? `<table class="wsprtbl"><thead><tr><th>UTC</th><th>dB</th><th>DT</th><th>MHz</th><th>Drift</th><th>Call</th><th>Grid</th><th>Power</th><th>${settings.units === 'km' ? 'Km' : 'Mi'}</th></tr></thead><tbody>
-    ${wsprHeard.map((s) => { const ll = gridToLatLon(s.grid); const d = home && ll ? Math.round(toUnit(distanceMiles(home, ll), settings.units)) : '';
-      return `<tr><td class="mono">${s.utc}</td><td class="mono">${s.snr}</td><td class="mono">${s.dt.toFixed(1)}</td><td class="mono">${(s.freqHz / 1e6).toFixed(6)}</td><td class="mono">${s.drift}</td><td><a href="#" class="mono" data-wcall="${esc(s.call)}">${esc(s.call)}</a></td><td class="mono">${esc(s.grid)}</td><td class="mono">${s.dbm} dBm</td><td class="mono">${d.toLocaleString()}</td></tr>`; }).join('')}
-    </tbody></table>` : ''}`;
-}
-$('#wsprRx').addEventListener('click', (e) => {
-  const a = (e.target as HTMLElement).closest<HTMLElement>('[data-wcall]');
-  if (a) { e.preventDefault(); void openCallCard(a.dataset.wcall!); }
-});
-$('#wsprDec').addEventListener('change', () => { if (inp('#wsprDec').checked && wfMode === 'wspr') startWsprRx(); else { stopWsprRx(); renderWsprRx(); } });
-setInterval(() => { if (wfMode === 'wspr' && wfShown() && !wsprBusy) renderWsprRx(); }, 10_000);
-
-// ---- WSPR beacon ----
-function wsprStatus(t: string) { if (wfMode === 'wspr') $('#wfInfo').textContent = t; }
-function scheduleWspr() {
-  const at = nextWsprStart(Date.now() + settings.ft8.clockMs);
-  const every = Number(($('#wsprEvery') as HTMLSelectElement).value) || 5;
-  const mine = wsprCycle % every === 0;
-  wsprStatus(mine ? `Next transmission ${new Date(at).toISOString().slice(11, 16)}z` : `Listening this cycle; transmitting 1 in ${every}`);
-  wsprTimer = setTimeout(() => { wsprCycle++; if (mine) void wsprTransmit(); scheduleWspr(); }, at - Date.now() - settings.ft8.clockMs);
-}
-async function wsprTransmit() {
-  if (!radio || !st.connected) { wsprStatus('Radio not connected — skipped'); return; }
-  const band = bandOf(st.freqHz)?.name;
-  const dial = band ? WSPR_DIALS[band] : undefined;
-  if (!dial) { wsprStatus('No WSPR frequency on this band'); return; }
-  let syms: number[];
-  try { syms = wsprSymbols(settings.myCall, settings.myGrid, Number(($('#wsprPwr') as HTMLSelectElement).value)); } catch (e) { wsprStatus((e as Error).message); stopWspr(); return; }
-  try {
-    if (radio.caps.modes.includes('DATA-U') && st.mode !== 'DATA-U') await radio.setMode('DATA-U');
-    if (Math.abs(st.freqHz - dial) > 10) await radio.setFrequency(dial);
-    const hz = Math.max(1400, Math.min(1600, Number(inp('#wsprHz').value) || 1500));
-    await radio.setPtt(true);
-    wsprStatus(`Transmitting WSPR on ${((dial + hz) / 1e6).toFixed(6)} MHz…`);
-    wsprTx = await playTx(wsprAudio(syms, hz, 12000), 12000, () => { wsprTx = null; void radio?.setPtt(false).catch(() => undefined); wsprStatus('Sent. Check "Heard me" in a few minutes.'); });
-  } catch (e) { wsprTx = null; await radio.setPtt(false).catch(() => undefined); wsprStatus((e as Error).message); }
-}
-function stopWspr() {
-  if (wsprTimer) clearTimeout(wsprTimer);
-  wsprTimer = null;
-  if (wsprTx) { try { wsprTx.src.stop(); } catch { /* ended */ } }
-  $('#wsprGo').textContent = 'Start beacon';
-  $('#wsprGo').classList.remove('on');
-}
-$('#wsprGo').addEventListener('click', () => {
-  if (wsprTimer) { stopWspr(); wsprStatus('Beacon stopped'); return; }
-  try { wsprSymbols(settings.myCall, settings.myGrid, Number(($('#wsprPwr') as HTMLSelectElement).value)); } catch (e) { flash((e as Error).message, true); return; }
-  const band = bandOf(st.freqHz)?.name;
-  if (!st.connected || !band || !WSPR_DIALS[band]) { flash('Connect the radio and pick a band first (DitDahDeck moves to that band\'s WSPR frequency)', true); return; }
-  wsprCycle = 0;
-  $('#wsprGo').textContent = 'Stop beacon'; $('#wsprGo').classList.add('on');
-  scheduleWspr();
-});
-$('#wsprHeard').addEventListener('click', async () => {
-  const call = settings.myCall.toUpperCase();
-  if (!call) { flash('Set your callsign first', true); return; }
-  wsprStatus('Asking wspr.live…');
-  const sql = `SELECT time, rx_sign, rx_loc, distance, snr, band FROM wspr.rx WHERE tx_sign = '${call.replace(/[^A-Z0-9/]/g, '')}' AND time > now() - INTERVAL 2 HOUR ORDER BY distance DESC LIMIT 40 FORMAT JSON`;
-  try {
-    const j = await httpGetJson(`https://db1.wspr.live/?query=${encodeURIComponent(sql)}`) as { data?: { time: string; rx_sign: string; rx_loc: string; distance: number; snr: number }[] };
-    const rows = j.data ?? [];
-    wsprStatus(rows.length ? `Heard by ${rows.length} in 2 h: ${rows.slice(0, 8).map((r) => `${r.rx_sign} ${Math.round(r.distance * 0.621)} mi (${r.snr} dB)`).join(' · ')}` : 'Nobody has reported you in the last 2 hours yet.');
-  } catch (e) { wsprStatus(`wspr.live: ${(e as Error).message}`); }
-});
-applyWaterfallSettings();
-if (settings.waterfall.show) void showWaterfall(true);
-
+const wf = strip.wf;
 
 // ======================================================================
 // Companion apps (WSJT-X incl. JTTY, JS8Call): log what they log
@@ -5339,3 +4232,39 @@ renderMacros();
 renderLog();
 setRstDefaults(true);
 void refreshSpots();
+
+// ======================================================================
+// First-run setup, diagnostics
+// ======================================================================
+const setup = initSetup({
+  settings: () => settings, save: () => save(settings),
+  applied: () => { ft8.applySettings(); render(st); updateQInfo(); renderActStrip(); },
+  gridFromLocation: async () => { const loc = await getLocation(); return loc ? latLonToGrid(loc.lat, loc.lon) : null; },
+});
+$('#btnSetupAgain').addEventListener('click', () => { ($('#dlgSettings') as HTMLDialogElement).close(); setup.open(); });
+setTimeout(() => setup.maybeFirstRun(), 400);
+{
+  const sec = document.createElement('div');
+  sec.innerHTML = `<h3>Diagnostics</h3>
+    <div class="row"><button type="button" class="sm" id="btnDiag">Save diagnostics report…</button><button type="button" class="sm" id="btnDiagClear">Clear the error list</button><span class="hint" id="diagNote"></span></div>
+    <p class="hint">For bug reports: one text file with the app version, your radio and audio devices, recent errors, the CAT log and your settings, with passwords, API keys and email addresses taken out. Errors are only kept on this device; nothing is sent anywhere unless you send the file yourself.</p>`;
+  settingsPane('field').append(...sec.children);
+  const note = () => { const n = loadErrors().length; $('#diagNote').textContent = n ? `${n} error${n === 1 ? '' : 's'} recorded` : 'No errors recorded'; };
+  note();
+  $('#btnSettings').addEventListener('click', note);
+  $('#btnDiagClear').addEventListener('click', () => { clearErrors(); note(); });
+  $('#btnDiag').addEventListener('click', async () => {
+    let audio = { inputs: [] as string[], outputs: [] as string[] };
+    try { const a = await listAudioDevices(); audio = { inputs: a.inputs.map((x) => x.label), outputs: a.outputs.map((x) => x.label) }; } catch { /* no permission */ }
+    const text = diagReport({
+      version: __APP_VERSION__, platform, userAgent: navigator.userAgent, settings, radio: { ...st, rig: settings.rig },
+      audio, catLog: [...consoleEl.children].map((x) => x.textContent ?? ''), qsoCount: qsos.length, importedCount: history.qsos.length,
+    });
+    const name = `ditdahdeck-diagnostics-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`;
+    const nat = platform === 'electron' ? window.rigdeckNative : undefined;
+    if (nat?.saveTextAs) { const p = await nat.saveTextAs(name, text); if (p) flash(`Saved ${p}`); }
+    else await saveFiles([{ name, text }]);
+  });
+}
+
+if (new URLSearchParams(location.search).has('demo')) (window as unknown as { __audioHub?: unknown }).__audioHub = hubState;

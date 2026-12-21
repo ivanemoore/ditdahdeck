@@ -935,9 +935,19 @@ button.on .pill { background: #111; color: var(--accent); }
 
 /* The Digital screen in a keyboard or beacon mode: the FT8 parts give way to that mode's receive/send area. */
 .ft8.kbdmode > .f8wfwrap, .ft8.kbdmode > .f8ctl, .ft8.kbdmode > .f8qso, .ft8.kbdmode > .f8queue,
-.ft8.kbdmode > .f8statusbar, .ft8.kbdmode > .f8cols, .ft8.kbdmode #f8Dt, .ft8.kbdmode #f8Sync, .ft8.kbdmode #f8Band { display: none !important; }
+.ft8.kbdmode > .f8statusbar, .ft8.kbdmode > .f8cols, .ft8.kbdmode #f8Dt, .ft8.kbdmode #f8Sync { display: none !important; }
 .ft8 > .wfstrip.indigi { grid-row: -2 / -1; min-height: 0; border-top: 0; }
 .wfstrip.indigi .pskrx { flex: 1 1 0; max-height: none; min-height: 60px; font-size: 14px; }
 .wfstrip.indigi .wsprrx { flex: 1 1 0; max-height: none; }
 .wfstrip.indigi .hellrx { flex: 1 1 0; overflow-y: auto; }
 .wfstrip.indigi .hellrx canvas { height: 126px; }
+/* First-run setup */
+.setup .setupsteps { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0 0 14px; counter-reset: st; flex-wrap: wrap; }
+.setup .setupsteps li { counter-increment: st; padding: 4px 10px; border-radius: 999px; background: var(--bg); color: var(--muted, #8b98a5); font-size: 12px; }
+.setup .setupsteps li::before { content: counter(st) ". "; }
+.setup .setupsteps li.on { background: var(--accent); color: #fff; }
+.setup .setupsteps li.done { color: var(--text, inherit); }
+.setup .setupradios { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.setup .setupradios label { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.setup .setupnext li { margin: 6px 0; }
+.setup .bad { color: var(--bad, #f66); }

@@ -1,0 +1,147 @@
+// First-run setup: callsign and grid, radio, audio devices, then a short "what next". Shown the first time the
+// app opens without a callsign; Settings → Station → "Run setup again" brings it back.
+import { listAudioDevices, guessRadioDevice } from '../ft8/engine';
+import { RIG_MODELS, rigInfo, type RigModel, type Settings } from '../settings';
+
+export interface SetupDeps {
+  settings: () => Settings;
+  save: () => void;
+  /** Settings changed: apply them (audio, rig profile, labels). */
+  applied: () => void;
+  /** Location → grid, or null (the app's own GPS-with-fallback). */
+  gridFromLocation: () => Promise<string | null>;
+}
+
+const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const CALL_RE = /^[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,3}[A-Z](\/[A-Z0-9]{1,4})?$|^[A-Z0-9]{1,4}\/[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,3}[A-Z]$/;
+const GRID_RE = /^[A-R]{2}[0-9]{2}([A-X]{2})?$/i;
+
+const RADIO_NOTES: Record<RigModel, string> = {
+  ft710: 'Use the Enhanced COM port for CAT, and set the radio\'s CAT-1 RATE to 38400. For FT8 and the other data modes set DATA MOD SOURCE to USB (rear).',
+  g90: 'CAT goes to the COMM port (CI-V 0x70, 19200 baud). FT8 and the other data modes need an audio interface such as a Digirig. Turn the radio on before pressing Connect.',
+  qmx: 'One USB cable gives CAT and a sound card. Power follows the supply voltage.',
+};
+
+export function initSetup(d: SetupDeps) {
+  const dlg = document.createElement('dialog');
+  dlg.id = 'dlgSetup';
+  dlg.className = 'wide setup';
+  document.body.append(dlg);
+  let step = 0;
+  let audio: { inputs: { id: string; label: string }[]; outputs: { id: string; label: string }[] } | null = null;
+
+  const S = d.settings;
+  const steps = ['Your station', 'Your radio', 'Radio audio', 'Ready'];
+
+  async function render() {
+    const s = S();
+    const head = `<h2 style="margin-top:0">Welcome to DitDahDeck</h2>
+      <ol class="setupsteps">${steps.map((t, i) => `<li class="${i === step ? 'on' : i < step ? 'done' : ''}">${t}</li>`).join('')}</ol>`;
+    let body = '';
+    if (step === 0) {
+      body = `<p>Your callsign and grid go in spots, FT8 messages, log files and uploads.</p>
+        <div class="row"><label class="grow">Callsign <input id="suCall" class="mono" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(s.myCall)}" /></label>
+        <label style="width:110px">State <input id="suState" maxlength="2" autocapitalize="characters" value="${esc(s.myState)}" /></label></div>
+        <div class="row"><label class="grow">Grid square <input id="suGrid" class="mono" maxlength="6" value="${esc(s.myGrid)}" placeholder="DM43" /></label>
+        <button type="button" class="sm" id="suGps">📍 From my location</button></div>
+        <p class="hint" id="suErr"></p>`;
+    } else if (step === 1) {
+      body = `<p>Which radio? You can add more later (Settings → Radio → profiles).</p>
+        <div class="setupradios">${RIG_MODELS.map((r) => `<label><input type="radio" name="suRig" value="${r.id}" ${s.rig === r.id ? 'checked' : ''}/> ${esc(r.label)}</label>`).join('')}</div>
+        <p class="hint" id="suRigNote">${esc(RADIO_NOTES[s.rig])}</p>`;
+    } else if (step === 2) {
+      body = `<p>FT8, the CW decoder and the other digital modes listen to the radio's USB sound card and send audio back to it.</p>
+        <div id="suAudio"><p class="hint">Looking for audio devices…</p></div>`;
+    } else {
+      body = `<p>All set. Next:</p>
+        <ul class="setupnext">
+          <li>Plug in the radio and press <b>Connect</b> at the top left.</li>
+          <li>Tap a spot to tune to it and fill in the log bar. Press <b>Log</b> to log.</li>
+          <li>Activating? Settings → Station → <b>What I'm activating</b>, then the <b>Activate</b> page.</li>
+          <li>On the <b>Digital</b> screen, press <b>Test TX</b> once to check your audio level and power before your first FT8 QSO.</li>
+          <li>The <a href="https://github.com/ivanemoore/ditdahdeck/blob/main/docs/HOWTO.md" target="_blank" rel="noopener">How-To guide</a> walks through everything with screenshots (also linked at the bottom of Settings).</li>
+        </ul>`;
+    }
+    dlg.innerHTML = `<form method="dialog">${head}${body}
+      <div class="row" style="justify-content:flex-end;margin-top:14px">
+        <button type="button" class="sm" id="suSkip">${step === steps.length - 1 ? '' : 'Skip setup'}</button>
+        <span class="spacer"></span>
+        ${step ? '<button type="button" class="sm" id="suBack">Back</button>' : ''}
+        <button type="button" class="primary" id="suNext">${step === steps.length - 1 ? 'Start' : 'Next'}</button>
+      </div></form>`;
+    const q = <T extends HTMLElement>(id: string) => dlg.querySelector<T>(`#${id}`)!;
+    if (step === steps.length - 1) q('suSkip').hidden = true;
+    q('suSkip').addEventListener('click', () => finish());
+    dlg.querySelector('#suBack')?.addEventListener('click', () => { step--; void render(); });
+    q('suNext').addEventListener('click', () => void next());
+    if (step === 0) {
+      q('suGps').addEventListener('click', async () => {
+        const b = q<HTMLButtonElement>('suGps'); b.disabled = true;
+        const g = await d.gridFromLocation(); b.disabled = false;
+        if (g) q<HTMLInputElement>('suGrid').value = g;
+      });
+      setTimeout(() => q<HTMLInputElement>('suCall').focus(), 50);
+    }
+    if (step === 1) {
+      dlg.querySelectorAll<HTMLInputElement>('input[name=suRig]').forEach((r) => r.addEventListener('change', () => { q('suRigNote').textContent = RADIO_NOTES[r.value as RigModel]; }));
+    }
+    if (step === 2) await renderAudio();
+  }
+
+  async function renderAudio() {
+    const box = dlg.querySelector<HTMLElement>('#suAudio')!;
+    try {
+      if (!audio) {
+        // Labels only appear once the microphone permission is granted.
+        const tmp = await navigator.mediaDevices.getUserMedia({ audio: true });
+        tmp.getTracks().forEach((t) => t.stop());
+        audio = await listAudioDevices();
+      }
+    } catch (e) {
+      box.innerHTML = `<p class="hint bad">Couldn't list audio devices: ${esc((e as Error).message)}. You can pick them later in Settings → Radio.</p>`;
+      return;
+    }
+    const s = S();
+    const inSel = s.ft8.input || guessRadioDevice(audio.inputs, s.rig) || '';
+    const outSel = s.ft8.output || guessRadioDevice(audio.outputs, s.rig) || '';
+    const opts = (list: { id: string; label: string }[], sel: string) => `<option value="">System default</option>${list.map((x) => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}`;
+    box.innerHTML = `<div class="row"><label class="grow">Audio from the radio <select id="suIn">${opts(audio.inputs, inSel)}</select></label></div>
+      <div class="row"><label class="grow">Audio to the radio <select id="suOut">${opts(audio.outputs, outSel)}</select></label></div>
+      <p class="hint">Usually "USB Audio CODEC" or the radio's name. ${inSel ? 'DitDahDeck picked the likely one.' : 'Plug the radio in and press Back then Next to look again.'}</p>`;
+  }
+
+  async function next() {
+    const s = S();
+    const q = <T extends HTMLElement>(id: string) => dlg.querySelector<T>(`#${id}`);
+    if (step === 0) {
+      const call = q<HTMLInputElement>('suCall')!.value.trim().toUpperCase();
+      const grid = q<HTMLInputElement>('suGrid')!.value.trim();
+      if (!CALL_RE.test(call)) { q('suErr')!.textContent = 'That doesn\'t look like a callsign.'; return; }
+      if (grid && !GRID_RE.test(grid)) { q('suErr')!.textContent = 'A grid square looks like DM43 or DM43cf.'; return; }
+      s.myCall = call;
+      s.myState = q<HTMLInputElement>('suState')!.value.trim().toUpperCase();
+      if (grid) s.myGrid = grid.slice(0, 4).toUpperCase() + grid.slice(4).toLowerCase();
+    } else if (step === 1) {
+      const r = dlg.querySelector<HTMLInputElement>('input[name=suRig]:checked');
+      if (r) { const info = rigInfo(r.value as RigModel); s.rig = info.id; s.baudRate = info.baud; s.stopBits = info.stopBits; }
+    } else if (step === 2) {
+      const i = q<HTMLSelectElement>('suIn'), o = q<HTMLSelectElement>('suOut');
+      if (i) s.ft8.input = i.value;
+      if (o) s.ft8.output = o.value;
+    } else { finish(); return; }
+    d.save(); d.applied();
+    step++;
+    await render();
+  }
+
+  function finish() {
+    S().setupDone = true; d.save(); d.applied();
+    dlg.close();
+  }
+
+  return {
+    open() { step = 0; audio = null; void render(); dlg.showModal(); },
+    /** Show it on first run (no callsign yet and never finished or skipped). */
+    maybeFirstRun() { if (!S().setupDone && !S().myCall) this.open(); },
+  };
+}

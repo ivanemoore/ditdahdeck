@@ -14,5 +14,10 @@ contextBridge.exposeInMainWorld('rigdeckNative', {
   udpListen: (ports) => ipcRenderer.invoke('udp-listen', ports),
   buildFcc: () => ipcRenderer.invoke('fcc-build'),
   onFccProgress: (cb) => { ipcRenderer.removeAllListeners('fcc-progress'); ipcRenderer.on('fcc-progress', (_e, m) => cb(m)); },
+  backupDefaultDir: () => ipcRenderer.invoke('backup-default-dir'),
+  backupChooseDir: (current) => ipcRenderer.invoke('backup-choose-dir', current),
+  backupWrite: (dir, files, keep) => ipcRenderer.invoke('backup-write', dir, files, keep),
+  openFolder: (dir) => ipcRenderer.invoke('open-folder', dir),
+  saveTextAs: (name, text) => ipcRenderer.invoke('save-text-as', name, text),
   onUdpPacket: (cb) => ipcRenderer.on('udp-packet', (_e, port, data, from) => cb(port, new Uint8Array(data), from)),
 });

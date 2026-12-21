@@ -1,5 +1,6 @@
 // FT8 screen: waterfall, band activity, my activity, TX controls, hunting and the automatic QSO sequence.
-import { bandOf, FT4_FREQS, FT8_FREQS } from '../bands';
+import { bandOf, FT4_FREQS, FT8_FREQS, otherFreqs } from '../bands';
+import { WSPR_DIALS } from '../digi/wspr';
 import { dxccOf, loadDxcc } from '../dxcc';
 import type { Qso as LogQso } from '../log/qso';
 import type { Radio, RadioState } from '../radio/types';
@@ -36,6 +37,8 @@ export interface Ft8Deps {
   powerOk?: () => Promise<boolean>;
   /** A non-FT mode (PSK31, RTTY, OLIVIA, HELL, WSPR…) was picked, or null when going back to FT8/FT4 or leaving. */
   onOther?: (mode: string | null) => void;
+  /** A band was picked in a keyboard mode: move the receiver to this audio frequency. */
+  onOtherTune?: (audioHz: number) => void;
   /** Every decode (for PSK Reporter). */
   onDecoded?: (list: { msg: string; freq: number; snr: number }[], mode: DigiMode, slot: number) => void;
 }
@@ -192,9 +195,9 @@ export function initFt8(deps: Ft8Deps) {
   if (new URLSearchParams(location.search).has('demo')) (window as unknown as { __ft8feed?: unknown }).__ft8feed = (slot: number, list: Ft8Decode[]) => engine.onDecodes?.(slot, list, false);
 
   // ---------------- Mode (FT8 / FT4) ----------------
-  const freqs = () => (engine.mode === 'FT4' ? FT4_FREQS : FT8_FREQS);
   /** The keyboard or beacon mode in use instead of FT8/FT4 ('' = FT8/FT4). */
   let other = S().other ?? '';
+  const freqs = (): Record<string, number> => (other === 'WSPR' ? WSPR_DIALS : other ? otherFreqs(other)?.dials ?? {} : engine.mode === 'FT4' ? FT4_FREQS : FT8_FREQS);
   function syncModeUi() {
     $<HTMLSelectElement>('f8Mode').value = other || engine.mode;
     $('ft8View').classList.toggle('kbdmode', !!other);
@@ -372,6 +375,9 @@ export function initFt8(deps: Ft8Deps) {
     const r = deps.radio();
     if (!b || !r || !deps.state().connected) { if (b) deps.flash('Connect the radio first', true); return; }
     try { await r.setFrequency(freqs()[b]); await toDataMode(); } catch (er) { deps.log('err', (er as Error).message); }
+    // The keyboard modes: put the receiver where signals usually sit at that dial.
+    const off = other ? otherFreqs(other)?.audioHz : undefined;
+    if (off) deps.onOtherTune?.(off);
   });
 
   // ---------------- Start / stop (automatic: on the Digital screen while the radio is connected) ----------------

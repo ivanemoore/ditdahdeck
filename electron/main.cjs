@@ -1,5 +1,5 @@
 // DitDahDeck for macOS (Electron shell). Adds UDP, CORS-free HTTP and a serial-port chooser.
-const { app, BrowserWindow, ipcMain, session, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, session, shell, dialog } = require('electron');
 const path = require('path');
 const dgram = require('dgram');
 
@@ -167,6 +167,40 @@ ipcMain.handle('fcc-build', async (e) => {
   const { buildFccDatabase } = require('./fcc.cjs');
   const r = await buildFccDatabase((m) => { try { e.sender.send('fcc-progress', m); } catch {} });
   return { gz: new Uint8Array(r.gz), count: r.count };
+});
+
+// ---- Log backups: plain files in a folder the user picks (default Documents/DitDahDeck Backups) ----
+const backupDefaultDir = () => path.join(app.getPath('documents'), 'DitDahDeck Backups');
+ipcMain.handle('backup-default-dir', () => backupDefaultDir());
+ipcMain.handle('backup-choose-dir', async (_e, current) => {
+  const r = await dialog.showOpenDialog(win, { title: 'Folder for log backups', defaultPath: current || backupDefaultDir(), properties: ['openDirectory', 'createDirectory'] });
+  return r.canceled || !r.filePaths.length ? '' : r.filePaths[0];
+});
+/** Write the files, then keep only the newest `keep` backups of each kind (files named <prefix>-YYYY-MM-DD…). */
+ipcMain.handle('backup-write', async (_e, dir, files, keep) => {
+  const fs = require('fs');
+  const folder = String(dir || backupDefaultDir());
+  fs.mkdirSync(folder, { recursive: true });
+  const written = [];
+  for (const f of files) {
+    const name = path.basename(String(f.name)); // never outside the folder
+    fs.writeFileSync(path.join(folder, name), String(f.text), 'utf8');
+    written.push(name);
+  }
+  const n = Math.max(1, Number(keep) || 30);
+  for (const prefix of new Set(written.map((w) => w.replace(/-\d{4}-\d{2}-\d{2}.*$/, '')))) {
+    const mine = fs.readdirSync(folder).filter((x) => x.startsWith(prefix + '-') && /-\d{4}-\d{2}-\d{2}/.test(x)).sort();
+    for (const old of mine.slice(0, Math.max(0, mine.length - n))) { try { fs.unlinkSync(path.join(folder, old)); } catch {} }
+  }
+  return { dir: folder, written };
+});
+ipcMain.handle('open-folder', (_e, dir) => shell.openPath(String(dir || backupDefaultDir())));
+/** Save one text file where the user chooses (diagnostics). */
+ipcMain.handle('save-text-as', async (_e, name, text) => {
+  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('downloads'), path.basename(String(name))) });
+  if (r.canceled || !r.filePath) return '';
+  require('fs').writeFileSync(r.filePath, String(text), 'utf8');
+  return r.filePath;
 });
 
 app.whenReady().then(createWindow);

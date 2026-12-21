@@ -1,4 +1,4 @@
-import { openRadioInput } from './audiorate';
+import { onReopen, useRadioAudio, type AudioUse } from './audiohub';
 // Full-width audio waterfall strip (under the spots, above the log bar).
 // Draws the radio's receive audio, marks spots inside the passband, and turns a click into a frequency.
 export interface WfMarker { hz: number; label: string; color?: string }
@@ -33,9 +33,7 @@ export class WaterfallStrip {
   /** Colour scheme, brightness and contrast (shared with the Digital screen). */
   look = { palette: 'classic', bright: 6, contrast: 36 };
   ctx: AudioContext | null = null;
-  stream: MediaStream | null = null;
   analyser: AnalyserNode | null = null;
-  source: MediaStreamAudioSourceNode | null = null;
   /** Audio span shown: 3 kHz for voice/data, narrower in CW so the signals in the CW filter are easy to see. */
   maxHz = 3000;
   running = false;
@@ -51,7 +49,6 @@ export class WaterfallStrip {
   onSamples: ((d: Float32Array, rate: number) => void) | null = null;
   /** More listeners for the same audio (e.g. the CW decoder). */
   taps = new Set<(d: Float32Array, rate: number) => void>();
-  private proc: ScriptProcessorNode | null = null;
 
   constructor(private wf: HTMLCanvasElement, private scale: HTMLCanvasElement, private deps: WfDeps) {
     const pick = (e: MouseEvent) => {
@@ -64,26 +61,27 @@ export class WaterfallStrip {
     scale.addEventListener('click', pick);
   }
 
-  async start(deviceId: string) {
-    this.stop();
-    const a = await openRadioInput(deviceId || undefined);
-    this.stream = a.stream;
-    this.ctx = a.ctx;
-    this.source = this.ctx.createMediaStreamSource(this.stream);
-    this.analyser = this.ctx.createAnalyser();
+  /** The shared radio audio (audiohub.ts) while running. */
+  private use: AudioUse | null = null;
+  private offReopen: (() => void) | null = null;
+  private readonly tap = (d: Float32Array, r: number) => {
+    this.onSamples?.(d, r);
+    for (const t of this.taps) t(d, r);
+  };
+  private buildNodes() {
+    const u = this.use!;
+    this.ctx = u.ctx;
+    this.analyser = u.ctx.createAnalyser();
     this.analyser.fftSize = 8192;
     this.analyser.smoothingTimeConstant = 0.2;
-    this.source.connect(this.analyser);
-    this.proc = this.ctx.createScriptProcessor(2048, 1, 1);
-    this.proc.onaudioprocess = (e) => {
-      const d = e.inputBuffer.getChannelData(0), r = this.ctx!.sampleRate;
-      this.onSamples?.(d, r);
-      for (const t of this.taps) t(d, r);
-    };
-    const mute = this.ctx.createGain();
-    mute.gain.value = 0;
-    this.source.connect(this.proc).connect(mute).connect(this.ctx.destination);
-    if (this.ctx.state === 'suspended') await this.ctx.resume();
+    u.source.connect(this.analyser);
+  }
+
+  async start(deviceId: string) {
+    this.stop();
+    this.use = await useRadioAudio(deviceId, this.tap);
+    this.buildNodes();
+    this.offReopen = onReopen(() => { if (this.use) this.buildNodes(); });
     this.running = true;
     const loop = () => { if (!this.running) return; this.raf = requestAnimationFrame(loop); if (this.frame++ % 2 === 0) this.draw(); };
     loop();
@@ -92,10 +90,10 @@ export class WaterfallStrip {
   stop() {
     this.running = false;
     cancelAnimationFrame(this.raf);
-    this.proc?.disconnect(); this.proc = null;
-    this.stream?.getTracks().forEach((t) => t.stop());
-    void this.ctx?.close().catch(() => undefined);
-    this.ctx = null; this.stream = null; this.analyser = null; this.source = null;
+    this.offReopen?.(); this.offReopen = null;
+    try { this.analyser?.disconnect(); } catch { /* already gone */ }
+    this.use?.release(); this.use = null;
+    this.ctx = null; this.analyser = null;
   }
 
   private fit() {

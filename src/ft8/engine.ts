@@ -1,4 +1,5 @@
-import { openRadioInput, makeContext } from '../audiorate';
+import { makeContext } from '../audiorate';
+import { onReopen, useRadioAudio, type AudioUse } from '../audiohub';
 // FT8 audio engine: capture from the radio's sound card, decode each 15 s slot, transmit on schedule.
 // Decoding uses ft8ts (TypeScript port of WSJT-X, GPL-3.0). Audio is resampled to 12 kHz, the rate the
 // decoder is built for; transmit audio is generated at 12 kHz and played on the chosen output device.
@@ -43,9 +44,6 @@ export class Ft8Engine {
 
   analyser: AnalyserNode | null = null;
   sampleRate = 48_000;
-  private ctx: AudioContext | null = null;
-  private stream: MediaStream | null = null;
-  private proc: ScriptProcessorNode | null = null;
   private ring = new Float32Array(0);
   private written = 0;
   private lastChunkMs = 0;
@@ -73,32 +71,34 @@ export class Ft8Engine {
   /** The rate the audio device reports (0 if unknown); the decoder runs at sampleRate. */
   deviceRate = 0;
 
-  async start(inputId?: string) {
-    this.stop();
-    const a = await openRadioInput(inputId);
-    this.stream = a.stream;
-    this.ctx = a.ctx;
-    this.deviceRate = this.stream.getAudioTracks()[0]?.getSettings().sampleRate ?? 0;
-    this.sampleRate = this.ctx.sampleRate;
-    const src = this.ctx.createMediaStreamSource(this.stream);
-    this.analyser = this.ctx.createAnalyser();
+  /** The shared radio audio (see audiohub.ts) while listening. */
+  private use: AudioUse | null = null;
+  private offReopen: (() => void) | null = null;
+  private readonly tap = (d: Float32Array, rate: number) => {
+    if (rate !== this.sampleRate || !this.ring.length) { this.sampleRate = rate; this.ring = new Float32Array(rate * 32); this.written = 0; }
+    const n = this.ring.length;
+    for (let i = 0; i < d.length; i++) this.ring[(this.written + i) % n] = d[i];
+    this.written += d.length;
+    this.lastChunkMs = this.now();
+  };
+  /** Analyser for the waterfall, on the shared input's current context. */
+  private buildNodes() {
+    const u = this.use!;
+    this.analyser = u.ctx.createAnalyser();
     this.analyser.fftSize = 8192;
     this.analyser.smoothingTimeConstant = 0;
-    src.connect(this.analyser);
+    u.source.connect(this.analyser);
+    this.deviceRate = u.deviceRate;
+    this.sampleRate = u.sampleRate;
     this.ring = new Float32Array(this.sampleRate * 32);
     this.written = 0;
-    this.proc = this.ctx.createScriptProcessor(4096, 1, 1);
-    this.proc.onaudioprocess = (e) => {
-      const d = e.inputBuffer.getChannelData(0);
-      const n = this.ring.length;
-      for (let i = 0; i < d.length; i++) this.ring[(this.written + i) % n] = d[i];
-      this.written += d.length;
-      this.lastChunkMs = this.now();
-    };
-    const mute = this.ctx.createGain();
-    mute.gain.value = 0;
-    src.connect(this.proc).connect(mute).connect(this.ctx.destination);
-    if (this.ctx.state === 'suspended') await this.ctx.resume();
+  }
+
+  async start(inputId?: string) {
+    this.stop();
+    this.use = await useRadioAudio(inputId ?? '', this.tap);
+    this.buildNodes();
+    this.offReopen = onReopen(() => { if (this.use) this.buildNodes(); });
     this.running = true;
     this.lastDecoded = -1; // decode the current slot too if we started early enough in it
     this.timer = setInterval(() => this.tick(), 100);
@@ -109,10 +109,10 @@ export class Ft8Engine {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     this.haltTx();
-    this.proc?.disconnect();
-    this.stream?.getTracks().forEach((t) => t.stop());
-    void this.ctx?.close();
-    this.ctx = null; this.stream = null; this.proc = null; this.analyser = null;
+    this.offReopen?.(); this.offReopen = null;
+    try { this.analyser?.disconnect(); } catch { /* already gone */ }
+    this.use?.release(); this.use = null;
+    this.analyser = null;
   }
 
   private tick() {

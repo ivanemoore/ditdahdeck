@@ -1,0 +1,693 @@
+// The page: every screen and dialog, as one HTML string. main.ts puts it in #app and wires it up.
+import { activateHtml } from '../activate';
+import { BANDS } from '../bands';
+import { EVENT_TEMPLATES } from '../events';
+import { ft8Html } from '../ft8/panel';
+import { PROVIDERS } from '../lookup/callbook';
+import type { Mode } from '../radio/types';
+import { RIG_MODELS, type Settings } from '../settings';
+import { SOUNDS } from '../sounds';
+import { PROGRAMS } from '../spots/spots';
+import { THEMES } from '../themes';
+
+const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const SIGS = PROGRAMS;
+export const RIG_MODES: Mode[] = ['LSB', 'USB', 'CW', 'CW-R', 'AM', 'FM', 'DATA-U', 'DATA-L', 'RTTY'];
+export const DEFAULT_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+export type Pane = 'map' | 'log' | 'band' | 'none';
+
+export function appHtml(settings: Settings, pane: () => Pane, logShown: () => boolean): string {
+  return `
+<div class="app ${pane() === 'none' ? 'nomap' : ''} pane-${pane()} ${settings.ft8Mode ? 'ft8mode' : ''}" id="shell">
+  <header class="rigbar">
+    <div class="brand"><img src="./icon.svg" alt="" class="logo" /><b><span class="bDit">Dit</span><span class="bDah">Dah</span><span class="bDeck">Deck</span></b></div>
+    <div class="conn">
+      <span class="dot" id="dot"></span>
+      <button id="btnConnect" class="primary sm">Connect</button>
+      <button id="btnDemo" class="sm" hidden>Demo</button>
+      <select id="profSel" class="sm" aria-label="Rig profile" title="Rig profile" hidden></select>
+    </div>
+    <div class="freqwrap">
+      <span class="vfo-tag" id="vfoTag">A</span>
+      <div class="freq" id="freq" title="Scroll, drag, or tap a digit. ↑/↓ tune, ←/→ change step"></div>
+      <div class="stepbtns">
+        <button class="sm" data-tune="1" aria-label="Up">▲</button>
+        <button class="sm" data-tune="-1" aria-label="Down">▼</button>
+      </div>
+    </div>
+    <select id="rigBand" class="sm" aria-label="Band">${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}<option value="" hidden>—</option></select>
+    <select id="rigMode" class="sm" aria-label="Mode">${RIG_MODES.map((m) => `<option>${m}</option>`).join('')}</select>
+    <div class="meters" id="meters" title="S-meter on receive; power and SWR on transmit">
+      <div class="m"><span>S</span><i><b id="mS"></b></i><em id="vS">—</em></div>
+      <div class="m"><span>PO</span><i><b id="mPO"></b></i><em id="vPO">—</em></div>
+      <div class="m"><span>SWR</span><i><b id="mSWR"></b></i><em id="vSWR">—</em></div>
+    </div>
+    <div class="pwr"><input type="range" id="power" min="5" max="100" aria-label="Power" /><span id="powerVal">— W</span></div>
+    <button id="btnTune" class="sm">Tune</button>
+    <button id="btnSpotMe" class="sm" hidden title="Self-spot your activation">Spot me</button>
+    <button id="btnRigPanel" class="sm" title="More rig controls: filters, noise blanker, AGC, split, RIT…">Rig ▾</button>
+    <button id="btnPtt" class="ptt sm">PTT</button>
+    <div class="spacer"></div>
+    <span class="utc" id="utc">--:--:--z</span>
+  </header>
+
+  <div class="rigpanel" id="rigPanel" hidden></div>
+
+  <div class="actstrip" id="actStrip" hidden>
+    <span id="actRefs" class="actrefs"></span>
+    <span class="actcount" title="QSOs today (UTC) for this activation — 10 make a valid POTA activation"><b id="actN">0</b>/10 <i class="actbar"><b id="actBar"></b></i></span>
+    <span class="hint" id="actBands"></span>
+    <span class="hint" id="actTimer"></span>
+    <span class="hint" id="actLast"></span>
+    <span class="warn" id="actQueue"></span>
+    <div class="spacer"></div>
+    <button class="sm" id="btnRespot" title="Spot yourself again on the current frequency">Re-spot</button>
+    <button class="sm" id="btnQrt" title="Send a QRT spot and finish the activation">QRT</button>
+  </div>
+
+  <div class="filters">
+    <div class="dropdown" id="progDrop">
+      <button class="sm progtoggle" id="btnProgToggle" aria-haspopup="true" title="Choose which programs to show"></button>
+      <div class="menu" id="sigChips" hidden></div>
+    </div>
+    <div class="dropdown" id="sfDrop">
+      <button class="sm" id="btnSf" aria-haspopup="true" title="Modes, hide worked, only show…">Spot Filters ▾</button>
+      <div class="menu sfmenu" id="sfMenu" hidden></div>
+    </div>
+    <select id="fBand" class="sm" aria-label="Band filter"><option value="">All bands</option><option value="@rig">Rig's band</option>${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}</select>
+    <select id="fAge" class="sm" aria-label="Max age">${[10, 20, 30, 60].map((m) => `<option value="${m}">≤ ${m} min</option>`).join('')}</select>
+    <input id="fCall" class="sm" placeholder="Find call / ref" autocapitalize="characters" />
+    <span class="hint" id="spStatus"></span>
+    <button id="btnSpRefresh" class="sm" title="Refresh spots">⟳</button>
+    <div class="tools">
+      <button id="btnMap" class="sm ${pane() === 'map' ? 'on' : ''}" title="Show the map on the right (click again to hide)">Map</button>
+      <button id="btnBandMap" class="sm ${pane() === 'band' ? 'on' : ''}" title="Band map: spots on a frequency scale (click again to hide)">Band</button>
+      <button id="btnFt8" class="sm ${settings.ft8Mode ? 'on' : ''}" title="Digital modes full screen (FT8, FT4, PSK, RTTY, Olivia, Feld Hell, WSPR); click again to go back to spots">Digital</button>
+      <button id="btnAct" class="sm" title="Activate: note the calls you hear in a pile-up and log them one by one">Activate</button>
+      <button id="btnCwToggle" class="sm" title="CW keyboard">CW</button>
+      <button id="btnVkToggle" class="sm" hidden title="Voice keyer">Voice</button>
+      <button id="btnWf" class="sm" title="Waterfall across the bottom of the screen: click a signal to tune the radio to it. PSK, RTTY, Olivia, Feld Hell and WSPR are on the Digital screen.">Waterfall</button>
+      <button id="btnLogbook" class="sm ${logShown() ? 'on' : ''}" title="Show the logbook on the right (click again to hide)">Logbook <span id="logCount" class="pill">0</span></button>
+      <button id="btnSettings" class="sm" aria-label="Settings">⚙︎</button>
+    </div>
+  </div>
+
+  <main class="body">
+    <section class="spots-pane">
+      <table class="spots">
+        <thead><tr>
+          <th data-sort="age">Age</th><th data-sort="call">Call</th><th data-sort="freq">Freq</th><th>Mode</th>
+          <th data-sort="sig">Program</th><th>Ref</th><th class="wide">Name / Comment</th><th>Location</th><th data-sort="dist" id="thDist">${settings.units === 'km' ? 'Km' : 'Mi'}</th><th class="acth">Log</th><th class="acth">Hide</th>
+        </tr></thead>
+        <tbody id="spotRows"></tbody>
+      </table>
+      <div id="spotCards" class="cards"></div>
+    </section>
+    <aside class="map-pane ${pane() === 'map' && logShown() ? 'dual' : ''} ${settings.logView.place === 'below' ? 'stack' : ''}">
+      <div class="view-map" id="mapView" ${pane() === 'map' ? '' : 'hidden'}>
+        <div id="map"></div>
+        <div class="heardbox"><button class="sm" id="btnHeard" title="Who's hearing you right now? PSK Reporter (digital) and the Reverse Beacon Network (CW)">Heard me</button><select class="sm" id="heardWin" title="How far back" hidden>${[1, 3, 5, 15, 30, 60].map((m) => `<option value="${m}" ${m === 15 ? 'selected' : ''}>${m}m</option>`).join('')}</select><button class="sm" id="heardRefresh" title="Refresh now (it also refreshes every minute)" hidden>⟳</button><span class="hint" id="heardInfo"></span></div>
+        <table class="activity" id="activity"></table>
+      </div>
+      <div class="view-band" id="bandView" ${pane() === 'band' ? '' : 'hidden'}>
+        <div class="pane-head"><b>Band map</b>
+          <select id="bmBand" class="sm" aria-label="Band"><option value="">Rig's band</option>${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}</select>
+          <span class="hint" id="bmInfo"></span><div class="spacer"></div>
+          <button class="sm" id="bmOut" title="Zoom out">−</button><button class="sm" id="bmIn" title="Zoom in">+</button>
+        </div>
+        <div class="bandmap" id="bandMap"></div>
+      </div>
+      <div class="view-log" id="logView" ${logShown() ? '' : 'hidden'}>
+        <div class="pane-head">
+          <b>Logbook</b><span class="hint" id="logSummary"></span>
+          <div class="spacer"></div>
+          <span class="hint" id="logSelN"></span>
+          <button class="sm" id="btnLogPlace" ${pane() === 'map' && logShown() ? '' : 'hidden'} title="Put the logbook below the map or to its right">${settings.logView.place === 'below' ? '⇥ Right' : '⤓ Below'}</button>
+          <button class="sm" id="btnLogStats" title="Statistics: programs, countries, states, events">Stats</button>
+          <button class="sm" id="btnLogContests" title="Contests: what's on, your QSOs in each, Cabrillo logs">Contests</button>
+          <div class="pmenu-wrap"><button class="sm" id="btnLogMore" aria-label="More" title="Import, export, upload, columns…">⋯</button>
+            <div class="pmenu" id="logMore" hidden>
+              <b class="pmh">Selected <span id="logMoreSelN"></span></b>
+              <button type="button" id="btnSelLogger" data-needsel>Send selected to the logger (UDP)</button>
+              <button type="button" id="btnSelUpload" data-needsel>Send selected to online logbooks</button>
+              <button type="button" id="btnSelExport" data-needsel>Export selected as ADIF</button>
+              <button type="button" id="btnSelDelete" data-needsel>Delete selected</button>
+              <button type="button" id="btnSelClear" data-needsel>Clear the selection</button>
+              <b class="pmh">Logbook</b>
+              <button type="button" id="btnImport">Import ADIF…</button>
+              <button type="button" id="btnExport">Export ADIF (what's shown)</button>
+              <button type="button" id="btnLogCols">Columns…</button>
+              <button type="button" id="btnFindDupes">Find duplicates</button>
+              <button type="button" id="btnAwards">Statistics…</button>
+              <button type="button" id="btnContests">Contests…</button>
+              <button type="button" id="btnPotaFiles">Activation log files…</button>
+              <button type="button" id="btnUploadPending">Upload pending to online logbooks</button>
+              <button type="button" id="btnResend">Re-send today's QSOs to the logger</button>
+              <button type="button" id="btnClearHist">Clear imported history</button>
+              <button type="button" id="btnClearLog">Clear DitDahDeck's log</button>
+            </div>
+          </div>
+          <input type="file" id="fImport" accept=".adi,.adif,.ADI,.ADIF,.txt,text/plain" multiple hidden />
+        </div>
+        <div class="logfilt">
+          <select id="lfWhen" class="sm" aria-label="When"><option value="">All dates</option><option value="act" id="lfWhenAct">Current activation</option><option value="today">Today (UTC)</option><option value="yesterday">Yesterday</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="year">This year</option><option value="lastyear">Last year</option><option value="custom">Dates…</option></select>
+          <input type="date" id="lfFrom" class="sm" aria-label="From (UTC)" hidden />
+          <input type="date" id="lfTo" class="sm" aria-label="To (UTC)" hidden />
+          <select id="lfSrc" class="sm" aria-label="Which QSOs" title="Your DitDahDeck log, imported ADIF files, or both"><option value="">All logs</option><option value="mine">DitDahDeck log</option><option value="imported">Imported</option></select>
+          <select id="lfBand" class="sm" aria-label="Band"><option value="">All bands</option>${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}</select>
+          <select id="lfMode" class="sm" aria-label="Mode"><option value="">All modes</option></select>
+          <select id="lfSig" class="sm" aria-label="Program"><option value="">All programs</option></select>
+          <select id="lfRole" class="sm" aria-label="Which side" title="Match the program/reference on their side (you hunted), your side (you activated) or either" hidden><option value="">Hunted or activated</option><option value="hunted">I hunted (their ref)</option><option value="activated">I activated (my ref)</option></select>
+          <input id="lfRef" class="sm" placeholder="Reference" autocapitalize="characters" title="Shows contacts where you or they were at this reference (part of it is enough)" />
+          <input id="lfText" class="sm" placeholder="Call / name / notes" autocapitalize="characters" />
+          <button class="sm" id="lfDupes" title="Show only duplicates: same call, UTC day, band and mode for the same place">Dupes</button>
+          <button class="mini" id="lfClear" title="Clear the filters" hidden>✕</button>
+        </div>
+        <div id="logDupNote" class="dupnote" hidden></div>
+        <div id="logList" class="loglist"></div>
+      </div>
+    </aside>
+  </main>
+  ${ft8Html(PROGRAMS.filter((p) => p !== 'Tiles'))}
+  ${activateHtml()}
+
+  <section class="cwstrip" id="cwStrip" hidden>
+    <div class="cwlog" id="cwlog"><span class="hint">CW keyboard — radio in CW with BK-IN on.</span></div>
+    <input id="cwText" class="grow" placeholder="Type CW and press Enter" autocapitalize="characters" />
+    <div class="chips" id="macros"></div>
+    <button class="sm" data-wpm="-2">−</button><span class="pill" id="wpm">—</span><button class="sm" data-wpm="2">+</button>
+    <button id="btnCwStop" class="sm">Stop</button>
+    <label class="hint inl" title="Enter in the call box sends CQ / exchange / TU and logs (N1MM-style). F1–F8 send the macros."><input type="checkbox" id="cwEsm" /> ESM</label>
+    <label class="hint inl" title="Send the first macro over and over until you type a call"><input type="checkbox" id="cwRep" /> Repeat CQ every <input id="cwRepSec" class="sm secs" inputmode="numeric" /> s</label>
+  </section>
+
+  <section class="vkstrip" id="vkStrip" hidden>
+    <b class="hint">Voice</b>
+    <div class="chips" id="vkBtns"></div>
+    <button class="sm" id="vkStop">Stop</button>
+    <label class="hint inl"><input type="checkbox" id="vkRep" /> Repeat <span id="vkRepName">CQ</span> every <input id="vkRepSec" class="sm secs" inputmode="numeric" /> s</label>
+    <button class="sm" id="vkRec" title="Record a message from your microphone">● Rec</button>
+    <span class="hint" id="vkNote"></span>
+  </section>
+
+  <section class="wbstrip" id="wbStrip" hidden></section>
+
+  <section class="wfstrip" id="wfStrip" hidden>
+    <div class="wfbar">
+      <select id="wfMode" class="sm" aria-label="Waterfall mode" hidden>
+        <option value="">Watch &amp; tune</option><option value="psk">PSK</option><option value="rtty">RTTY</option><option value="olivia">Olivia</option><option value="hell">Feld Hell</option><option value="wspr">WSPR</option>
+      </select>
+      <span class="wfctl" data-wfm="psk"><select id="pskBaud" class="sm" aria-label="PSK speed"><option value="PSK31">PSK31</option><option value="PSK63">PSK63</option><option value="PSK125">PSK125</option></select></span>
+      <span class="wfctl" data-wfm="rtty">
+        <select id="rtShift" class="sm" aria-label="Shift" title="Shift between the tones"><option value="170">170 Hz</option><option value="200">200 Hz</option><option value="425">425 Hz</option><option value="850">850 Hz</option></select>
+        <select id="rtBaud" class="sm" aria-label="Speed"><option value="45.45">45.45 bd</option><option value="50">50 bd</option><option value="75">75 bd</option></select>
+        <label class="hint inl" title="Swap mark and space (for signals sent upside down)"><input type="checkbox" id="rtRev" /> Rev</label>
+      </span>
+      <span class="wfctl" data-wfm="olivia"><select id="olMode" class="sm" aria-label="Olivia tones/bandwidth" title="Tones / bandwidth (8/250 is the most common on HF)"></select></span>
+      <span class="wfctl" data-wfm="psk rtty olivia hell"><label class="hint inl" data-wfm="psk rtty"><input type="checkbox" id="pskAfc" checked /> AFC</label><span class="pill mono" id="pskHz">—</span><span class="qbar" title="Signal quality"><i id="pskQ"></i></span><button class="sm" id="pskClear">Clear</button></span>
+      <span class="wfctl" data-wfm="wspr">
+        <select id="wsprPwr" class="sm" aria-label="Reported power"></select>
+        <label class="hint inl">TX <select id="wsprEvery" class="sm"><option value="1">every cycle</option><option value="3">1 in 3</option><option value="5" selected>1 in 5</option><option value="10">1 in 10</option></select></label>
+        <input id="wsprHz" class="sm secs" inputmode="numeric" value="1500" title="Audio frequency (1400–1600)" />
+        <button class="sm" id="wsprGo">Start beacon</button>
+        <label class="hint inl" title="Decode WSPR signals every 2 minutes"><input type="checkbox" id="wsprDec" checked /> Decode</label>
+        <label class="hint inl" title="Report the stations you decode to WSPRnet.org (needs your callsign and grid). Turn this off if WSJT-X is also uploading from this radio."><input type="checkbox" id="wsprNet" /> Upload</label>
+        <button class="sm" id="wsprHeard" title="Who heard me (wspr.live)">Heard me</button>
+      </span>
+      <span class="hint ell" id="wfInfo"></span>
+      <span class="spacer"></span>
+      <button class="mini" id="wfClose" title="Hide the waterfall" data-wfm="">✕</button>
+    </div>
+    <canvas id="wfScale" class="wfscale" height="18"></canvas>
+    <canvas id="wfCanvas" class="wfcanvas"></canvas>
+    <div class="pskrx mono" id="pskRx" data-wfm="psk rtty olivia"></div>
+    <div class="hellrx" data-wfm="hell"><canvas id="hellCanvas" height="84"></canvas></div>
+    <div class="wsprrx" id="wsprRx" data-wfm="wspr"></div>
+    <div class="psktx" data-wfm="psk rtty olivia hell">
+      <input id="pskText" class="grow" placeholder="Type text, Enter to send" autocomplete="off" />
+      <div class="chips" id="pskMacros"></div>
+      <button class="sm" id="pskSend">Send</button><button class="sm" id="pskStop">Stop</button>
+    </div>
+  </section>
+
+  <section class="cwrx" id="cwRx" hidden>
+    <div class="cwrxbar">
+      <b class="hint">CW decode</b>
+      <span class="pill mono" id="cwRxWpm" title="Speed of the signal being decoded">— wpm</span>
+      <span class="pill mono" id="cwRxHz" title="Tone being decoded (click a signal in the waterfall to tune to it)">— Hz</span>
+      <span class="qbar" title="Signal strength over noise"><i id="cwRxQ"></i></span>
+      <label class="hint inl" title="Follow the strongest tone near your CW pitch"><input type="checkbox" id="cwRxAfc" /> AFC</label>
+      <label class="hint inl" title="How far above the noise a signal must be before it's decoded. Raise it if noise turns into letters; lower it for weak signals.">Squelch <input type="range" id="cwRxSq" min="6" max="30" step="1" style="width:90px" /> <span id="cwRxSqV" class="mono"></span></label>
+      <span class="hint ell" id="cwRxNote"></span>
+      <span class="spacer"></span>
+      <button class="sm" id="cwRxPause">Pause</button>
+      <button class="sm" id="cwRxClear">Clear</button>
+    </div>
+    <div class="cwrxtext mono" id="cwRxText"></div>
+  </section>
+
+  <footer class="logbar">
+    <input id="qCall" class="call" placeholder="CALLSIGN" autocapitalize="characters" autocomplete="off" spellcheck="false" />
+    <div class="qinfo" id="qInfo"><span class="hint">Tap a spot or type a call</span></div>
+    <select id="qSig" aria-label="Their program"><option value="">—</option>${SIGS.map((x) => `<option>${x}</option>`).join('')}</select>
+    <input id="qRef" class="ref" placeholder="Their ref" autocapitalize="characters" autocomplete="off" />
+    <input id="qFreq" class="freqin" placeholder="kHz" inputmode="decimal" />
+    <select id="qMode" aria-label="Log mode">${['SSB', 'CW', 'FT8', 'FT4', 'AM', 'FM', 'RTTY', 'PSK31', 'PSK63', 'PSK125', 'OLIVIA', 'HELL', 'JS8', 'JTTY', 'WSPR'].map((m) => `<option>${m}</option>`).join('')}</select>
+    <label class="rst">S<input id="qSent" inputmode="numeric" /></label>
+    <label class="rst">R<input id="qRcvd" inputmode="numeric" /></label>
+    <label class="time">UTC<input id="qTime" inputmode="numeric" /></label>
+    <input id="qNotes" class="notes" placeholder="Notes" />
+    <button id="btnLog" class="primary">Log</button>
+    <div class="logstatus" id="logHint"></div>
+  </footer>
+</div>
+
+
+<dialog id="dlgLoc">
+  <form method="dialog">
+    <h2 style="margin-top:0">Set your location</h2>
+    <p class="warnbox" id="locWhy"></p>
+    <label>Grid square or coordinates <input id="locInput" placeholder="DM43gl  or  33.4639, -111.4820" autocomplete="off" /></label>
+    <p class="hint">…or click your position on the map:</p>
+    <div id="locMap"></div>
+    <p class="hint" id="locPicked"></p>
+    <div class="row" style="justify-content:flex-end;margin-top:10px">
+      <button value="cancel">Cancel</button>
+      <button type="button" class="sm" id="btnLocRetry">Try GPS again</button>
+      <button type="button" class="primary" id="btnLocUse">Use this location</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgPota">
+  <form method="dialog">
+    <h2 style="margin-top:0" id="potaTitle">Activation log files</h2>
+    <p class="hint">One file per reference per UTC day, in each programme's format: POTA ADIF (CALL@PARK-YYYYMMDD.adi), SOTA CSV V2, WWFF ADIF (CALL@REF YYYYMMDD.adi), and ADIF for the others. None of these programmes accepts logs from apps directly, so upload the files on their websites.</p>
+    <div class="row" style="margin:4px 0 8px"><label>Programme <select id="potaSig"><option value="">All</option></select></label><span class="hint" id="potaCount"></span></div>
+    <div id="potaList" class="potalist"></div>
+    <section id="potaUp" class="potaup">
+      <h3>Online logbooks</h3>
+      <p class="hint" id="potaUpNote"></p>
+      <div class="row"><button type="button" class="sm" id="btnPotaUpload">Upload pending now</button></div>
+    </section>
+    <div class="row" style="justify-content:flex-end;margin-top:10px">
+      <button value="cancel">Close</button>
+      <button type="button" id="btnPotaSave" class="primary">Save selected</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgCols">
+  <form method="dialog">
+    <h2 style="margin-top:0">Logbook columns</h2>
+    <p class="hint">Pick what the logbook shows. Everything is still stored and exported.</p>
+    <div id="colList" class="collist"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px">
+      <button type="button" class="sm" id="colReset">Defaults</button><div class="spacer"></div>
+      <button value="cancel">Cancel</button><button value="ok" class="primary">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgAwards" class="wide">
+  <form method="dialog">
+    <div class="row" style="align-items:center">
+      <h2 style="margin:0">Awards progress</h2><div class="spacer"></div>
+      <select id="awBand" class="sm"><option value="">All bands</option>${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}</select>
+      <select id="awMode" class="sm"><option value="">All modes</option><option value="CW">CW</option><option value="PHONE">Phone</option><option value="DIGITAL">Digital</option></select>
+    </div>
+    <div id="awBody" class="awbody"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px">
+      <button type="button" class="sm" id="btnGridMap">Show worked grids on the map</button>
+      <button value="cancel">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgCqAct">
+  <form method="dialog">
+    <h2 style="margin-top:0">What are you activating?</h2>
+    <p id="cqActText"></p>
+    <div class="row" style="justify-content:flex-end;margin-top:10px;flex-wrap:wrap">
+      <button value="cancel">Cancel</button>
+      <button value="plain">Plain CQ</button>
+      <button value="set" class="primary">Set what I'm activating…</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgNear">
+  <form method="dialog">
+    <h2 style="margin-top:0">Activate from here</h2>
+    <p class="hint" id="nearWhere"></p>
+    <div id="nearList" class="nearlist"></div>
+    <label id="nearGridRow"><span><input type="checkbox" id="nearGrid" checked /> Also set my grid to <b class="mono" id="nearGridVal"></b></span></label>
+    <p class="hint">Distances are to each reference's listed location. Parks are areas, so make sure you're inside the boundary before activating.</p>
+    <div class="row" style="justify-content:flex-end;margin-top:10px">
+      <button value="cancel">Cancel</button>
+      <button type="button" id="btnUseNear" class="primary">Use selected</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgLogQso" class="logdlg">
+  <form method="dialog">
+    <h2>Log QSO <span class="hint" id="lqSub"></span></h2>
+    <div id="lqForm"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px">
+      <button value="cancel" formnovalidate>Cancel</button>
+      <button value="ok" class="primary" id="lqSubmit">Submit</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgSpot">
+  <form method="dialog">
+    <h2 style="margin-top:0">Spot me</h2>
+    <div class="row">
+      <label style="width:120px">Frequency (kHz) <input id="spFreq" inputmode="decimal" /></label>
+      <label style="width:110px">Mode <select id="spMode">${['CW', 'SSB', 'FT8', 'FT4', 'AM', 'FM', 'RTTY'].map((m) => `<option>${m}</option>`).join('')}</select></label>
+      <label class="grow">Comment <input id="spComment" maxlength="120" /></label>
+    </div>
+    <div id="spTargets" class="sptargets"></div>
+    <div id="spResults" class="sptargets"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px">
+      <button value="cancel">Close</button>
+      <button type="button" id="btnSendSpot" class="primary">Send spot</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgChoose">
+  <form method="dialog">
+    <h2 style="margin-top:0" id="chooseTitle">Choose the radio port</h2>
+    <p class="hint" id="chooseHint"></p>
+    <div id="chooseList" style="display:grid;gap:6px"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button value="cancel">Cancel</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgSettings">
+  <form method="dialog">
+    <h2 style="margin-top:0">Settings</h2>
+    <div class="row">
+      <label class="grow">My call <input id="sCall" autocapitalize="characters" /></label>
+      <label style="width:80px">State <input id="sState" autocapitalize="characters" /></label>
+      <label style="width:110px">Grid <input id="sGrid" placeholder="DM43cf" autocapitalize="characters" maxlength="8" /></label>
+      <button type="button" class="sm" id="btnGps" title="Set grid from this device's location">📍 GPS</button>
+    </div>
+    <div id="gridHint" class="gridhint" hidden></div>
+    <div id="actEditorHome"><div id="actEditor">
+    <h3>What I'm activating <span class="hint">(leave empty when hunting from home)</span></h3>
+    <div id="actRows" class="actrows"></div>
+    <div class="row">
+      <button type="button" class="sm" id="btnAddAct">+ Add reference</button>
+      <button type="button" class="sm" id="btnNearMe" title="Use GPS to find parks, summits and sites you can activate here">📍 What can I activate here?</button>
+    </div>
+    </div></div>
+    <h3>Self-spotting</h3>
+    <div class="row">
+      <label class="grow">HOTA integration key <input id="sHotaKey" type="password" placeholder="from cqhota.app → My account" autocomplete="off" /></label>
+      <label class="grow">Spothole API key <input id="sSpotholeKey" type="password" placeholder="optional; for SOTA, WWFF, WWBOTA, LLOTA…" autocomplete="off" /></label>
+    </div>
+    <div class="row">
+      <label class="grow">GMA password <input id="sGmaPw" type="password" autocomplete="off" /></label>
+      <label class="grow">Tiles spot PIN <input id="sTilesPin" type="password" autocomplete="off" /></label>
+      <label class="grow">Default spot comment <input id="sSpotComment" placeholder="e.g. QRP 5W" /></label>
+    </div>
+    <div class="row">
+      <label><span><input type="checkbox" id="sClusterOn" /> Spot other programmes on a DX cluster when there's no Spothole key</span></label>
+      <label class="grow">Cluster <input id="sClusterHost" placeholder="ve7cc.net" autocomplete="off" /></label>
+      <label style="width:90px">Port <input id="sClusterPort" type="number" min="1" max="65535" /></label>
+    </div>
+    <p class="hint">POTA spots need no key. HOTA uses your cqhota.app integration key. For SOTA, WWFF, WWBOTA, GMA and the rest, the easy option is a DX cluster: no key, it logs in with just your callsign and posts e.g. "DX 14062.0 K7STY SOTA W7A/AW-001 CW". Cluster spots show on Spothole, HamAlert, cluster apps and spot maps, but SOTAwatch and the WWFF Spotline only take spots posted to them directly (SOTAwatch needs a SOTA account login; WWFF gives API keys on request). A Spothole key can forward to SOTA, WWFF, WWBOTA and GMA; ask Spothole's owner (M0TRT) for one. Keys are stored only on this device.</p>
+    <h3>Callsign lookup</h3>
+    <div class="row">
+      <label class="grow">Look up with <select id="lkPrimary">${PROVIDERS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}</select></label>
+      <label class="grow">If not found, try <select id="lkFallback">${PROVIDERS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}</select></label>
+      <button type="button" class="sm" id="btnLkTest">Test</button>
+    </div>
+    <p class="hint" id="lkNote"></p>
+    <div class="row lk-qrz">
+      <label class="grow">QRZ.com username <input id="lkQrzUser" autocapitalize="characters" autocomplete="off" /></label>
+      <label class="grow">QRZ.com password <input id="lkQrzPass" type="password" autocomplete="off" /></label>
+    </div>
+    <div class="row lk-hamqth">
+      <label class="grow">HamQTH callsign <input id="lkHqUser" autocapitalize="characters" autocomplete="off" /></label>
+      <label class="grow">HamQTH password <input id="lkHqPass" type="password" autocomplete="off" /></label>
+      <label class="grow">…or HamQTH API key <input id="lkHqKey" type="password" placeholder="hqk_…" autocomplete="off" /></label>
+    </div>
+    <p class="hint" id="lkTestOut"></p>
+    <h3>Offline callsigns</h3>
+    <p class="hint" id="ocNote">Look up US callsigns with no internet, and get call suggestions while you type in a pile-up.</p>
+    <div class="row">
+      <button type="button" class="sm" id="btnOcFcc">Download US database (FCC)</button>
+      <button type="button" class="sm" id="btnOcImport">Import database file…</button>
+      <input type="file" id="fOc" accept=".gz,.txt,.csv,application/gzip,text/plain" hidden />
+      <button type="button" class="sm" id="btnOcExport">Save database file</button>
+      <button type="button" class="sm" id="btnOcClear">Delete</button>
+    </div>
+    <div class="row">
+      <button type="button" class="sm" id="btnScp">Download check-partial list (SCP)</button>
+      <span class="hint" id="scpNote"></span>
+    </div>
+    <p class="hint">The US database comes from the FCC's weekly license file (about 170 MB to download, built on the Mac app; it becomes a ~10 MB file). To use it on your phone, press "Save database file" on the Mac, copy the file over and "Import" it on the phone. Offline lookups are used when the online lookup can't be reached. The check-partial list (supercheckpartial.com) has ~50,000 active contest and DX calls worldwide.</p>
+    <h3>Logging over UDP (WSJT-X protocol, e.g. Ham2K PoLo)</h3>
+    <div class="row">
+      <label><span><input type="checkbox" id="sUdpOn" /> Send logged QSOs</span></label>
+      <label class="grow">Address <input id="sUdpHost" placeholder="127.0.0.1" /></label>
+      <label style="width:100px">Port <input id="sUdpPort" inputmode="numeric" /></label>
+    </div>
+    <div class="row">
+      <label class="grow">Client ID <input id="sUdpId" /></label>
+      <label><span><input type="checkbox" id="sUdpStatus" /> Also send rig status</span></label>
+      <label><span><input type="checkbox" id="sUdpDecodes" /> Send FT8/FT4 decodes (GridTracker)</span></label>
+    </div>
+    <p class="hint" id="udpNote"></p>
+    <h3>Radio</h3>
+    <div class="row">
+      <label class="grow">Profile <span class="profrow"><input id="sProfName" placeholder="e.g. Home FT-710, Field G90" /><button type="button" class="sm" id="btnProfSave">Save</button><button type="button" class="sm" id="btnProfDel">Delete</button></span></label>
+    </div>
+    <p class="hint">A profile remembers the radio, CAT port and its settings, power, audio devices, TX level, CQ program and voice keyer source. Switch profiles from the menu next to Connect.</p>
+    <div class="row">
+      <label class="grow">Radio <select id="sRig">${RIG_MODELS.map((r) => `<option value="${r.id}">${r.label}</option>`).join('')}</select></label>
+      <label class="grow" title="Sample rate for the radio's USB audio. Auto lets the phone or computer choose; the FT-710 may need 44100 Hz.">Audio rate <select id="sARate"><option value="0">Auto</option><option value="44100">44100 Hz</option><option value="48000">48000 Hz</option></select></label>
+      <label class="grow" title="Before a digital or CW transmission above this power, DitDahDeck asks first. Blank = half the radio's maximum.">Ask above (W) <input id="sPwrWarn" type="number" min="1" max="200" placeholder="½ max" /></label>
+      <label class="grow">CAT baud <select id="sBaud">${[4800, 9600, 19200, 38400, 115200].map((b) => `<option>${b}</option>`).join('')}</select></label>
+      <label class="grow">Stop bits <select id="sStop"><option>1</option><option>2</option></select></label>
+      <label class="grow" id="sSlotWrap">CW buffer memory (FT-710) <select id="sSlot">${[1, 2, 3, 4, 5].map((n) => `<option>${n}</option>`).join('')}</select></label>
+    </div>
+    <div class="row">
+      <label class="grow">CAT port <select id="sPort"></select></label>
+      <button type="button" class="sm" id="sPortFind" style="align-self:flex-end">Find ports</button>
+    </div>
+    <p class="hint" id="sPortNote"></p>
+    <div class="row">
+      <label class="grow">CW sending <select id="sCwKey">
+        <option value="cat">Radio's keyer memory, over CAT</option>
+        <option value="dtr">Key the DTR line on a second port</option>
+        <option value="rts">Key the RTS line on a second port</option>
+      </select></label>
+      <label class="grow" id="sKeyPortWrap">Keying port <select id="sKeyPort"></select></label>
+      <button type="button" class="sm" id="btnKeyTest" style="align-self:flex-end" title="Key the transmitter for 2 seconds (radio in CW mode): power should show">Test key</button>
+    </div>
+    <p class="hint" id="sCwKeyNote"></p>
+    <div class="row">
+      <label class="grow">Audio from radio <select id="sF8In"><option value="">Default input</option></select></label>
+      <label class="grow">Audio to radio <select id="sF8Out"><option value="">Default output</option></select></label>
+      <button type="button" class="sm" id="sF8Devs" style="align-self:flex-end">Find devices</button>
+    </div>
+    <p class="hint">Audio from/to the radio is used by the Digital screen (FT8, FT4, PSK, RTTY, Olivia, Feld Hell, WSPR), the CW decoder and the Waterfall strip.</p>
+    <p class="hint" id="rigNote"></p>
+    <label><span><input type="checkbox" id="sAwake" /> Keep screen awake while connected</span></label>
+    <h3>FT8</h3>
+    <div class="row">
+      <label class="grow">Decode depth <select id="sF8Depth"><option value="1">Fast</option><option value="2">Normal</option><option value="3">Deep</option></select></label>
+      <label style="width:110px">Give up after <input id="sF8Rep" inputmode="numeric" /></label>
+      <label style="width:150px" title="How long a skipped (or given-up) station is left alone when hunting">Skip for (min) <input id="sF8Skip" inputmode="numeric" /></label>
+    </div>
+    <div class="row"><label><span><input type="checkbox" id="sF8Queue" /> Work everyone who calls: stations calling while I'm in a QSO wait in line and are answered in turn</span></label></div>
+    <div class="row"><button type="button" class="sm" id="btnGpsTime">Set FT8 clock from GPS</button><span class="hint" id="gpsTimeNote">For the field without internet. Works where the device reports satellite time (most Android phones); Macs don't.</span></div>
+    <p class="hint" id="sF8Note"></p>
+    <h3>Band activity colours <span class="hint">(first matching line wins, like WSJT-X)</span></h3>
+    <div class="colortable" id="sF8Colors"></div>
+    <div class="row"><button type="button" class="sm" id="btnF8ColorReset">Reset colours</button></div>
+    <h3>PSK, RTTY, Olivia, Feld Hell and WSPR</h3>
+    <p class="hint">Pick them from the mode menu at the top left of the Digital screen (where FT8 and FT4 are). They use the radio audio devices (Settings → Radio) and the TX level above. Keyboard modes: click a signal on the waterfall to read it, type to reply. WSPR: decodes every even minute and lists who was heard; Start beacon sends your call, grid and power, and "Heard me" shows who reported you on wspr.live.</p>
+    <h3>Companion apps (JS8Call, WSJT-X / JTTY)</h3>
+    <div class="row">
+      <label><span><input type="checkbox" id="cpOn" /> Log what they log</span></label>
+      <label style="width:150px">WSJT-X port <input id="cpWsjtx" inputmode="numeric" /></label>
+      <label style="width:150px">JS8Call port <input id="cpJs8" inputmode="numeric" /></label>
+    </div>
+    <p class="hint" id="cpNote">JS8 and the new JTTY keyboard mode (WSJT-X 3.2) run in their own apps. Point them at DitDahDeck and their contacts land in your DitDahDeck log, then go on to PoLo, QRZ, Club Log, World Radio League and LoTW. WSJT-X: Settings → Reporting → UDP Server 127.0.0.1, port above (use a different port from PoLo's 2237), and tick "Accept UDP requests". JS8Call: Settings → Reporting → API, UDP server 127.0.0.1 and the port above. The radio's CAT port can only be used by one app: give WSJT-X/JS8Call the FT-710's second (Standard) COM port, or let them use "Hamlib NET rigctl"/none. Mac app (and Android, for apps on your network).</p>
+    <h3 hidden>Voice keyer</h3>
+    <div class="row" hidden>
+      <label class="grow">Messages from <select id="sVkSrc"><option value="auto">Automatic</option><option value="dvs">Radio's voice memories (FT-710 DVS)</option><option value="clips">Clips recorded in DitDahDeck</option></select></label>
+      <label class="grow">Labels (1–5, comma separated) <input id="sVkLabels" /></label>
+      <label class="grow">Clip level <input type="range" id="sVkLevel" min="0.05" max="1" step="0.01" /></label>
+    </div>
+    <p class="hint" hidden>Clips play through "Audio to radio" (above) with PTT keyed over CAT. On the FT-710, clips need SSB audio from USB (rear); the radio's own DVS memories need no setup.</p>
+    <h3>Online logbooks</h3>
+    <div class="row">
+      <label class="grow">QRZ Logbook API key <input id="upQrzKey" type="password" autocomplete="off" placeholder="from qrz.com → Logbook → Settings" /></label>
+      <label><span><input type="checkbox" id="upQrzAuto" /> Upload each QSO</span></label>
+    </div>
+    <div class="row">
+      <label class="grow">Club Log email <input id="upClEmail" autocomplete="off" /></label>
+      <label class="grow">Club Log app password <input id="upClPass" type="password" autocomplete="off" /></label>
+      <label style="width:120px">Callsign <input id="upClCall" autocapitalize="characters" placeholder="(your call)" /></label>
+    </div>
+    <div class="row">
+      <label class="grow">Club Log API key <input id="upClApi" type="password" autocomplete="off" placeholder="application key from Club Log" /></label>
+      <label><span><input type="checkbox" id="upClAuto" /> Upload each QSO</span></label>
+    </div>
+    <label><span><input type="checkbox" id="upHold" /> Hold new QSOs for review: don't send them to online logbooks automatically</span></label>
+    <p class="hint">With this on, tidy the log first, then use Logbook ⋯ → Upload pending, or select QSOs and ⋯ → Send selected to online logbooks. The UDP logger still gets each QSO straight away.</p>
+    <p class="hint" id="upNote">Keys stay on this device. Club Log's real-time upload needs an application API key, which Club Log issues on request (helpdesk), plus an app password. Uploads need the Mac or Android app.</p>
+    <h3>World Radio League</h3>
+    <div class="row">
+      <label class="grow">WRL API key <input id="upWrlKey" type="password" autocomplete="off" placeholder="worldradioleague.com → Integrations → Developer API" /></label>
+      <label class="grow">Logbook <select id="upWrlBook"><option value="">Default logbook</option></select></label>
+      <button type="button" class="sm" id="btnWrlBooks" style="align-self:flex-end">Load logbooks</button>
+    </div>
+    <div class="row">
+      <label><span><input type="checkbox" id="upWrlAuto" /> Upload each QSO</span></label>
+      <button type="button" class="sm" id="btnWrlTest">Test key</button><span class="hint" id="wrlNote"></span>
+    </div>
+    <h3>eQSL.cc</h3>
+    <div class="row">
+      <label class="grow">eQSL username (callsign) <input id="upEqUser" autocomplete="off" autocapitalize="characters" /></label>
+      <label class="grow">eQSL password <input id="upEqPass" type="password" autocomplete="off" /></label>
+      <label class="grow" title="Only if your eQSL account has more than one QTH">QTH nickname <input id="upEqNick" autocomplete="off" placeholder="optional" /></label>
+    </div>
+    <div class="row">
+      <label><span><input type="checkbox" id="upEqAuto" /> Upload each QSO</span></label>
+      <button type="button" class="sm" id="btnEqConf">Download eQSLs received</button>
+      <span class="hint" id="eqNote"></span>
+    </div>
+    <p class="hint">eQSL's upload interface doesn't accept some special characters in passwords; if uploads are refused, try a simpler password on eQSL. Uploaded QSOs show <i class="upb">E</i>, confirmed ones <i class="upb conf">E</i>.</p>
+    <h3>LoTW (Logbook of The World)</h3>
+    <div class="row">
+      <label class="grow">TQSL station location <input id="upLotwLoc" placeholder="as named in TQSL, e.g. Home" list="lotwLocs" /></label>
+      <datalist id="lotwLocs"></datalist>
+      <label style="width:150px" title="The callsign certificate to sign with (blank = the one the station location uses)">Certificate <input id="upLotwCall" autocapitalize="characters" placeholder="your call" /></label>
+      <button type="button" class="sm" id="btnLotwFind" style="align-self:flex-end">Read from TQSL</button>
+    </div>
+    <div class="row">
+      <label class="grow" title="Only if you protected your callsign certificate with a password in TQSL">Certificate password <input id="upLotwKeyPw" type="password" autocomplete="off" placeholder="only if you set one in TQSL" /></label>
+      <label class="grow">TQSL program (optional) <input id="upLotwPath" placeholder="found automatically" /></label>
+      <label><span><input type="checkbox" id="upLotwAuto" /> Sign &amp; upload new QSOs every 30 min</span></label>
+    </div>
+    <div class="row">
+      <label class="grow">LoTW website username <input id="upLotwUser" autocomplete="off" autocapitalize="characters" /></label>
+      <label class="grow">LoTW website password <input id="upLotwPass" type="password" autocomplete="off" placeholder="for downloading confirmations" /></label>
+    </div>
+    <div class="row">
+      <button type="button" class="sm" id="btnLotwUp">Sign &amp; upload unsent</button>
+      <button type="button" class="sm" id="btnLotwExport">Export unsent for LoTW (.adi)</button>
+      <button type="button" class="sm" id="btnLotwConf">Download confirmations</button>
+      <span class="hint" id="lotwNote"></span>
+    </div>
+    <p class="hint">LoTW only takes logs signed with your callsign certificate, which lives in ARRL's TQSL program. On the Mac app, DitDahDeck hands the log to TQSL (installed, with a station location set up) to sign and upload. On Android, export the file and sign it with TQSL on a computer. Confirmations show as <i class="upb">L</i> in the logbook and count toward awards.</p>
+    <h3>Alerts</h3>
+    <div class="row">
+      <label class="grow">Watch calls <input id="alCalls" placeholder="VK9XX, 3Y*, W1AW" autocapitalize="characters" /></label>
+      <label class="grow">Watch references <input id="alRefs" placeholder="US-1061, W7A/*, KFF-*" autocapitalize="characters" /></label>
+      <label class="grow">Any spot from <input id="alProgs" placeholder="SOTA, WWBOTA" /></label>
+    </div>
+    <div class="row">
+      <label><span><input type="checkbox" id="alNewPark" /> Parks I haven't hunted</span></label>
+      <label><span><input type="checkbox" id="alNewDxcc" /> New DXCC entities</span></label>
+      <label><span><input type="checkbox" id="alSound" /> Sound</span></label>
+      <label><span><input type="checkbox" id="alNotify" /> Notification when DitDahDeck is in the background</span></label>
+    </div>
+    <div class="row sndrow">
+      ${([['watch', 'Watch list'], ['newOne', 'New park / new DXCC'], ['event', 'Event stations']] as const).map(([k, l]) => `
+      <label class="grow">${l} sound <span class="profrow"><select id="alSnd_${k}">${SOUNDS.map((o) => `<option value="${o.id}">${o.label}</option>`).join('')}</select><button type="button" class="sm" data-sndtest="${k}" title="Play it">▶</button></span></label>`).join('')}
+      <label style="width:150px">Volume <input type="range" id="alVol" min="0.05" max="1" step="0.05" /></label>
+    </div>
+    <div class="row">
+      <button type="button" class="sm" id="btnHunted">Import POTA hunted parks…</button>
+      <input type="file" id="fHunted" accept=".csv,.txt,.adi,.adif,text/csv,text/plain" hidden />
+      <button type="button" class="sm" id="btnHuntedClear" title="Forget the imported hunted-parks list (parks in your log still count)">Clear hunted parks</button>
+      <span class="hint" id="huntedNote"></span>
+    </div>
+    <div class="row">
+      <button type="button" class="sm" id="btnActivated">Import POTA activated parks…</button>
+      <input type="file" id="fActivated" accept=".csv,.txt,text/csv,text/plain" hidden />
+      <button type="button" class="sm" id="btnActivatedClear">Clear activated parks</button>
+      <span class="hint" id="activatedNote"></span>
+    </div>
+    <p class="hint">On pota.app, open My Stats and download your hunter park list (CSV) and your activator park list (CSV), then import them here. Both count in Awards. Parks in your log and imported ADIF count too. Spots for parks you haven't hunted get a NEW PARK tag.</p>
+    <h3>PSK Reporter</h3>
+    <div class="row">
+      <label><span><input type="checkbox" id="pskUp" /> Report the stations I decode on FT8/FT4</span></label>
+      <label class="grow">Antenna (optional) <input id="pskAnt" placeholder="EFHW on POTA33H mast" /></label>
+    </div>
+    <p class="hint" id="pskNote"></p>
+    <h3>Offline (field) use</h3>
+    <div class="row">
+      <button type="button" class="sm" id="btnSaveRefs">Save parks &amp; summits near my grid</button>
+      <span class="hint" id="offRefsNote"></span>
+    </div>
+    <p class="hint">Saves every reference within ~50 km so "What can I activate here?" works without signal. Map tiles you've viewed are kept for 30 days. Self-spots made without signal are queued and sent when you're back online.</p>
+    <h3>Events</h3>
+    <p class="hint">Special-event operations: a list of callsigns and dates. Spots from event stations get a tag, you can show only event stations (Hide ▾ menu), and DitDahDeck tracks how many you've worked.</p>
+    <div id="evList" class="evlist"></div>
+    <div class="row">
+      <select id="evTemplate" class="sm">${EVENT_TEMPLATES.map((t, i) => `<option value="${i}">${t.emoji} ${esc(t.name)}</option>`).join('')}</select>
+      <button type="button" class="sm" id="btnEvAdd">+ Add event</button>
+    </div>
+    <h3>Waterfall strip</h3>
+    <div class="row">
+      <label class="grow" hidden>Audio from radio <select id="wfIn"><option value="">Same as FT8</option></select></label>
+      <label style="width:140px">Height <select id="wfH">${[100, 140, 180, 240].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
+    </div>
+    <p class="hint">The Waterfall button shows the radio's receive audio across the bottom of the screen. Click a signal to tune to it. It uses the radio audio chosen above (one input, shared with FT8, the CW decoder and the other digital modes, so the radio's USB audio is only opened once). PSK, RTTY, Olivia, Feld Hell and WSPR on the Digital screen use the same height. It works with any radio whose audio reaches this device (FT-710 and QMX over USB; G90 through an audio interface). The FT-710 doesn't send its own scope over CAT, so DitDahDeck draws it from the audio.</p>
+    <h3>Display</h3>
+    <div class="row">
+      <label class="grow">Text size <select id="dBase">${[12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
+      <label class="grow">Spot list <select id="dTable">${[12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
+      <label class="grow">Log bar <select id="dLog">${[11, 12, 13, 14, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
+      <label class="grow">Frequency <select id="dFreq">${[26, 30, 34, 40, 48].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
+      <label class="grow">Theme <select id="dTheme">${THEMES.map((t) => `<option value="${t.id}">${t.label}</option>`).join('')}</select></label>
+      <label style="width:130px">Accent <span class="profrow"><input type="color" id="dAccent" style="min-width:44px;padding:2px" /><button type="button" class="sm" id="dAccentReset" title="Use the theme's accent">↺</button></span></label>
+      <label class="grow">Power meter <select id="dPoUnit"><option value="w">Watts</option><option value="pct">Percent</option></select></label>
+      <label style="width:150px" title="Watts at the right-hand end of the PO meter. 0 = the radio's maximum power. Set it so the meter agrees with a wattmeter.">PO full scale W <input id="dPoFull" inputmode="numeric" placeholder="auto" /></label>
+      <label class="grow">Distances <select id="dUnits"><option value="mi">Miles</option><option value="km">Kilometres</option></select></label>
+      <label class="grow">Font <select id="dFont"><option value="system">System</option><option value="rounded">Rounded</option><option value="mono">Monospace</option></select></label>
+    </div>
+    <div class="row">
+      <label><span><input type="checkbox" id="dTogether" /> Map and Logbook together (each button shows or hides its half; the map then shows the logbook's QSOs)</span></label>
+      <label style="width:190px">Logbook goes <select id="dLogPlace"><option value="right">to the right of the map</option><option value="below">below the map</option></select></label>
+    </div>
+    <div class="row"><button type="button" class="sm" id="btnEditLayout">Edit layout…</button><span class="hint">Move sections, rig-bar controls and toolbar buttons; hide what you don't use; put the side pane left or right.</span></div>
+    <p class="hint">Changes preview live; Cancel puts them back.</p>
+    <h3>Map</h3>
+    <div class="row">
+      <label><span><input type="checkbox" id="moSpots" /> Spots</span></label>
+      <label class="grow">Spots shown <select id="moModes"><option value="filters">Same as the spot list</option><option value="cw">CW only</option><option value="ssb">Phone only</option><option value="data">Data only</option><option value="cw+ssb">CW and phone</option></select></label>
+      <label><span><input type="checkbox" id="moLabels" /> Callsign labels</span></label>
+    </div>
+    <div class="row">
+      <label class="grow">Grid squares <select id="moGrids"><option value="off">Off</option><option value="worked">Worked grids</option><option value="unworked">Not-worked grids</option><option value="both">Worked and not-worked</option></select></label>
+      <label class="grow">My QSOs <select id="moQsos"><option value="off">Off</option><option value="today">Today</option><option value="activation">This activation</option><option value="all">All</option></select></label>
+      <label style="width:140px">Range ring <select id="moRange"><option value="0">Off</option>${[100, 250, 500, 1000, 2000].map((n) => `<option value="${n}">${n} ${settings.units}</option>`).join('')}</select></label>
+    </div>
+    <p class="hint">Not-worked grids are drawn for the part of the world on screen (zoom in to see them). In Digital mode the map shows only spots for the digital mode you're on.</p>
+    <label>Map tiles URL <input id="sTiles" placeholder="${DEFAULT_TILES}" /></label>
+    <label>CW macros, one per line as <code>Label | text</code> — {MYCALL} {CALL} {STATE} {PARK}
+      <textarea id="sMacros" rows="5"></textarea>
+    </label>
+    <details><summary class="hint">CAT traffic</summary><div class="console" id="console"></div></details>
+    <p class="hint about">DitDahDeck ${__APP_VERSION__} · © 2026 Ivan Moore · <a href="https://github.com/ivanemoore/ditdahdeck/blob/main/docs/HOWTO.md" target="_blank" rel="noopener">How-To guide</a> · <button type="button" class="linkbtn" id="btnSetupAgain">Run setup again</button></p>
+    <div class="row" style="justify-content:flex-end;margin-top:10px">
+      <button value="cancel">Cancel</button>
+      <button value="ok" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+`;
+}

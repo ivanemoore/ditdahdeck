@@ -20,6 +20,11 @@ interface ElectronBridge {
   onUdpPacket?(cb: (port: number, data: Uint8Array, from: string) => void): void;
   buildFcc?(): Promise<{ gz: Uint8Array; count: number }>;
   onFccProgress?(cb: (msg: string) => void): void;
+  backupDefaultDir?(): Promise<string>;
+  backupChooseDir?(current: string): Promise<string>;
+  backupWrite?(dir: string, files: { name: string; text: string }[], keep: number): Promise<{ dir: string; written: string[] }>;
+  openFolder?(dir: string): Promise<string>;
+  saveTextAs?(name: string, text: string): Promise<string>;
   version: string;
 }
 

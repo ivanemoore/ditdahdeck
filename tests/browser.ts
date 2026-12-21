@@ -1,0 +1,125 @@
+// Browser checks against the built web app (npm run build first): the screens open without errors, the
+// Digital screen switches modes, RTTY decodes from (generated) radio audio, borders stop resizing when the mouse
+// is let go, setup, backups and diagnostics work. Run with: npm run test:browser
+// Set CHROMIUM_PATH to use an already-installed Chrome/Chromium instead of Playwright's own download.
+import { spawn } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium, type Page } from 'playwright';
+import { encodeRtty } from '../src/digi/rtty';
+
+const PORT = 4179;
+const URL = `http://localhost:${PORT}/?demo`;
+let fail = 0;
+const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail++; };
+
+/** 30 s of 48 kHz audio: an RTTY CQ at 1000 Hz, twice, with a little noise. */
+function rttyWav(): string {
+  const rate = 48000, x = new Float32Array(rate * 30);
+  for (const at of [1, 14]) {
+    const s = encodeRtty('CQ CQ DE W7RTY W7RTY PSE K', 1000, rate, {}, 0.15);
+    x.set(s.subarray(0, Math.min(s.length, x.length - rate * at)), rate * at);
+  }
+  let seed = 1;
+  for (let i = 0; i < x.length; i++) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; x[i] += 0.01 * (seed / 0x7fffffff - 0.5); }
+  const buf = Buffer.alloc(44 + x.length * 2);
+  buf.write('RIFF', 0); buf.writeUInt32LE(36 + x.length * 2, 4); buf.write('WAVEfmt ', 8); buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22); buf.writeUInt32LE(rate, 24); buf.writeUInt32LE(rate * 2, 28);
+  buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(x.length * 2, 40);
+  for (let i = 0; i < x.length; i++) buf.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(x[i] * 32767))), 44 + i * 2);
+  const f = join(mkdtempSync(join(tmpdir(), 'ddd-')), 'rtty.wav');
+  writeFileSync(f, buf);
+  return f;
+}
+
+const READY = { myCall: 'K7STY', myGrid: 'DM43cf', setupDone: true };
+
+async function main() {
+  const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore', detached: true });
+  await new Promise((r) => setTimeout(r, 3500));
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+    args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${rttyWav()}`],
+  });
+  const errors: string[] = [];
+  const page = async (settings: object | null): Promise<Page> => {
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const pg = await ctx.newPage();
+    // Never reach real services from a test.
+    await pg.route('**/*', (r) => (r.request().url().includes('localhost') ? r.continue() : r.abort()));
+    pg.on('pageerror', (e) => errors.push(String(e)));
+    if (settings) await pg.addInitScript((s) => localStorage.setItem('rigdeck.settings.v1', s), JSON.stringify(settings));
+    await pg.goto(URL);
+    await pg.waitForTimeout(1200);
+    return pg;
+  };
+  try {
+    // ---- First-run setup ----
+    {
+      const pg = await page(null);
+      ok(await pg.isVisible('#dlgSetup'), 'setup opens on first run');
+      await pg.fill('#suCall', 'k7sty'); await pg.fill('#suGrid', 'dm43cf'); await pg.click('#suNext');
+      await pg.check('input[name=suRig][value=g90]'); await pg.click('#suNext'); await pg.waitForTimeout(1200);
+      await pg.click('#suNext'); await pg.click('#suNext');
+      const s = await pg.evaluate(() => JSON.parse(localStorage.getItem('rigdeck.settings.v1')!));
+      ok(s.myCall === 'K7STY' && s.myGrid === 'DM43cf' && s.rig === 'g90' && s.baudRate === 19200 && s.setupDone, 'setup saves station and radio');
+      await pg.reload(); await pg.waitForTimeout(800);
+      ok(!(await pg.isVisible('#dlgSetup')), 'setup does not come back');
+      await pg.context().close();
+    }
+    // ---- Main screen, settings, logging, backups, diagnostics ----
+    {
+      const pg = await page(READY);
+      await pg.click('#btnDemo'); await pg.waitForTimeout(1200);
+      await pg.fill('#qCall', 'W1AW'); await pg.click('#btnLog'); await pg.waitForTimeout(400);
+      ok((await pg.evaluate(() => JSON.parse(localStorage.getItem('rigdeck.log.v1') ?? '[]').length)) === 1, 'logging a QSO saves it');
+      await pg.click('#btnLogbook'); await pg.waitForTimeout(400);
+      ok((await pg.textContent('#logView'))!.includes('W1AW'), 'the QSO shows in the logbook');
+      await pg.click('#btnSettings'); await pg.click('[data-stab=logging]');
+      ok(await pg.isVisible('#bkNow'), 'backup settings present');
+      const dl = pg.waitForEvent('download'); await pg.click('#bkNow');
+      ok(/^ditdahdeck-log-\d{4}-\d{2}-\d{2}_\d{4}\.adi$/.test((await dl).suggestedFilename()), 'Back up now saves an ADIF file');
+      await pg.click('[data-stab=field]');
+      const dd = pg.waitForEvent('download'); await pg.click('#btnDiag');
+      ok((await dd).suggestedFilename().startsWith('ditdahdeck-diagnostics-'), 'diagnostics report saves');
+      await pg.keyboard.press('Escape');
+      await pg.context().close();
+    }
+    // ---- Digital screen: modes, RTTY decode, resizing ----
+    {
+      const pg = await page(READY);
+      await pg.click('#btnDemo'); await pg.waitForTimeout(1200);
+      await pg.click('#btnFt8'); await pg.waitForTimeout(800);
+      const modes = await pg.$$eval('#f8Mode option', (o) => o.map((x) => (x as HTMLOptionElement).value).join(','));
+      ok(modes === 'FT8,FT4,PSK31,PSK63,PSK125,RTTY,OLIVIA,HELL,WSPR', `mode menu: ${modes}`);
+      await pg.selectOption('#f8Mode', 'RTTY'); await pg.waitForTimeout(600);
+      ok(await pg.evaluate(() => document.querySelector('#wfStrip')!.parentElement!.id === 'ft8View'), 'RTTY runs inside the Digital screen');
+      ok(!(await pg.isVisible('.f8cols')) && await pg.isVisible('#rtShift'), 'FT8 parts hidden, RTTY controls shown');
+      const box = (await pg.$('#wfCanvas'))!; const bb = (await box.boundingBox())!;
+      await pg.mouse.click(bb.x + bb.width / 3, bb.y + bb.height / 2);
+      await pg.waitForTimeout(16000);
+      ok((await pg.textContent('#pskRx'))!.includes('DE W7RTY'), 'RTTY decodes');
+      // Drag the waterfall border down 60 px, let go, keep moving: the size must stop changing.
+      const sp = (await (await pg.$('#wfStrip > .sp-top'))!.boundingBox())!;
+      const h0 = bb.height;
+      await pg.mouse.move(sp.x + 300, sp.y + 4); await pg.mouse.down(); await pg.mouse.move(sp.x + 300, sp.y + 64, { steps: 6 }); await pg.mouse.up();
+      const h1 = (await box.boundingBox())!.height;
+      await pg.mouse.move(sp.x + 300, sp.y + 220, { steps: 6 });
+      const h2 = (await box.boundingBox())!.height;
+      ok(Math.abs(h1 - h0 - 60) < 4 && h2 === h1, `resize follows the drag and stops on release (${h0} → ${h1} → ${h2})`);
+      await pg.selectOption('#f8Mode', 'FT8'); await pg.waitForTimeout(500);
+      ok(await pg.isVisible('.f8cols'), 'back to FT8');
+      await pg.click('#f8Back'); await pg.waitForTimeout(400);
+      ok(await pg.evaluate(() => !document.querySelector('#wfStrip')!.classList.contains('indigi')), 'strip returns to the main screen');
+      await pg.context().close();
+    }
+  } finally {
+    await browser.close();
+    try { process.kill(-server.pid!); } catch { server.kill(); }
+  }
+  ok(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+  console.log(fail ? `${fail} FAILED` : 'All browser tests passed');
+  process.exit(fail ? 1 : 0);
+}
+void main();
