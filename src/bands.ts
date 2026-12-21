@@ -15,6 +15,31 @@ export const BANDS: Band[] = [
   { name: '6', lo: 50_000_000, hi: 54_000_000, bs: 10, start: 50_125_000, startMode: 'USB' },
 ];
 
+/**
+ * Where CW is on each band (US band plan CW / data segment, kept below the digital frequencies) and a usual
+ * place to start. 60 m is channelized: its CW channel centre.
+ */
+export const CW_SEGMENTS: Record<string, { lo: number; hi: number; start: number }> = {
+  '160': { lo: 1_800_000, hi: 1_840_000, start: 1_820_000 },
+  '80': { lo: 3_500_000, hi: 3_570_000, start: 3_530_000 },
+  '60': { lo: 5_330_500, hi: 5_406_500, start: 5_358_500 },
+  '40': { lo: 7_000_000, hi: 7_070_000, start: 7_030_000 },
+  '30': { lo: 10_100_000, hi: 10_130_000, start: 10_110_000 },
+  '20': { lo: 14_000_000, hi: 14_070_000, start: 14_030_000 },
+  '17': { lo: 18_068_000, hi: 18_095_000, start: 18_080_000 },
+  '15': { lo: 21_000_000, hi: 21_070_000, start: 21_030_000 },
+  '12': { lo: 24_890_000, hi: 24_910_000, start: 24_900_000 },
+  '10': { lo: 28_000_000, hi: 28_070_000, start: 28_030_000 },
+  '6': { lo: 50_000_000, hi: 50_100_000, start: 50_090_000 },
+};
+/** The phone (SSB) part of each band, for leaving the digital frequencies. 30 m has no phone. */
+export const inPhoneSegment = (hz: number): boolean => {
+  const b = bandOf(hz);
+  if (!b || b.startMode === 'CW') return false;
+  const phoneLo: Record<string, number> = { '160': 1_843_000, '80': 3_600_000, '60': 0, '40': 7_125_000, '20': 14_150_000, '17': 18_110_000, '15': 21_200_000, '12': 24_930_000, '10': 28_300_000, '6': 50_100_000 };
+  return b.name === '60' ? true : hz >= (phoneLo[b.name] ?? b.lo);
+};
+
 export const bandOf = (hz: number) => BANDS.find((b) => hz >= b.lo && hz <= b.hi) ?? null;
 
 export const FT8_FREQS: Record<string, number> = {

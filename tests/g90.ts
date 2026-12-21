@@ -42,6 +42,21 @@ for (const echo of [false, true]) {
   await rig.disconnect();
 }
 
+// CW and CW-R go to the radio with command 0x26 (data off), like the other modes.
+{
+  const sim = new SimG90Transport();
+  const rig = new G90(sim, { pollMs: 40 });
+  await rig.connect();
+  await rig.setMode('DATA-U');
+  await rig.setMode('CW-R');
+  await sleep(1100);
+  ok(sim.mode === 0x07 && sim.data === 0 && rig.state.mode === 'CW-R', 'CW-R from U-D reaches the radio');
+  await rig.setMode('CW');
+  await sleep(1100);
+  ok(sim.mode === 0x03 && rig.state.mode === 'CW', 'CW reaches the radio');
+  await rig.disconnect();
+}
+
 // Takes U-D / L-D but can't report it: the data mode is kept as set, and USB really turns it off.
 {
   const sim = new SimG90Transport();

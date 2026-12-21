@@ -18,6 +18,8 @@ export interface Settings {
   cwSlot: 1 | 2 | 3 | 4 | 5;
   macros: { label: string; text: string }[];
   bandMemory: Record<string, { hz: number; mode: string }>;
+  /** Where CW was last used on each band (the CW panel goes back there). */
+  cwFreqs?: Record<string, number>;
   keepAwake: boolean;
   myGrid: string;
   mySig: string;          // legacy (pre-0.4); migrated into activations

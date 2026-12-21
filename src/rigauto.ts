@@ -12,6 +12,10 @@ export interface RigAutoSettings {
   tuneLow: boolean;
   /** Power (W) per operating mode, per radio model: modePower.ft710.SSB = 100. Missing = leave the power alone. */
   modePower: Record<string, Record<string, number>>;
+  /** CW-R on the bands that use LSB (below 10 MHz), CW above. Off = always CW. (Missing = on.) */
+  cwrLow?: boolean;
+  /** Move to the CW part of the band for CW, and out of the digital frequencies to phone when leaving Digital. (Missing = on.) */
+  moveSegment?: boolean;
 }
 export const defaultRigAuto = (): RigAutoSettings => ({ tuneOnBand: false, tuneLow: true, modePower: {} });
 
@@ -156,6 +160,10 @@ export function initRigAuto(d: RigAutoDeps) {
         <label><span><input type="checkbox" id="raTuneBand" ${a.tuneOnBand ? 'checked' : ''}/> Tune the tuner when the band changes</span></label>
         <label><span><input type="checkbox" id="raTuneLow" ${a.tuneLow ? 'checked' : ''}/> Tune at the lowest power, then put the power back</span></label>
       </div>
+      <div class="row">
+        <label><span><input type="checkbox" id="raCwr" ${a.cwrLow !== false ? 'checked' : ''}/> CW-R on 160, 80 and 40 m (the LSB bands), CW above</span></label>
+        <label><span><input type="checkbox" id="raSeg" ${a.moveSegment !== false ? 'checked' : ''}/> Move to the CW part of the band for CW, and to the phone part when leaving Digital</span></label>
+      </div>
       <p class="hint">Power for each mode on the <b>${info.label}</b> (W). It's set when you change to that mode, on the radio or on the Digital screen. Leave a box empty to leave the power alone. Each radio model keeps its own list: pick another radio above to set its powers.</p>
       <div class="row wraprow" id="raPowers">${row}</div>`;
   }
@@ -163,6 +171,8 @@ export function initRigAuto(d: RigAutoDeps) {
   function bind(root: HTMLElement, rig: string = d.settings().rig) {
     root.innerHTML = settingsHtml(rig);
     root.querySelector('#raTuneBand')!.addEventListener('change', (e) => { A().tuneOnBand = (e.target as HTMLInputElement).checked; d.save(); });
+    root.querySelector('#raCwr')!.addEventListener('change', (e) => { A().cwrLow = (e.target as HTMLInputElement).checked; d.save(); });
+    root.querySelector('#raSeg')!.addEventListener('change', (e) => { A().moveSegment = (e.target as HTMLInputElement).checked; d.save(); });
     root.querySelector('#raTuneLow')!.addEventListener('change', (e) => { A().tuneLow = (e.target as HTMLInputElement).checked; d.save(); });
     root.querySelectorAll<HTMLInputElement>('[data-mpow]').forEach((inp) => inp.addEventListener('change', () => {
       const a = A(), v = Number(inp.value);

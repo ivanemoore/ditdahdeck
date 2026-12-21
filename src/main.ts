@@ -2,7 +2,7 @@
 import './styles.css';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
-import { BANDS, bandOf, FT4_FREQS, FT8_FREQS } from './bands';
+import { BANDS, bandOf, CW_SEGMENTS, FT4_FREQS, FT8_FREQS, inPhoneSegment } from './bands';
 import { cwDurationMs, Ft710 } from './radio/ft710';
 import { G90 } from './radio/g90';
 import { SimG90Transport } from './transport/sim-g90';
@@ -476,17 +476,45 @@ let cwManual: boolean | null = null; // null = follow the rig's mode
 let cwCanSend = true;
 /** The mode before the CW panel switched the radio to CW (put back when the panel is closed). */
 let modeBeforeCw: Mode | null = null;
-$('#btnCwToggle').addEventListener('click', () => {
+/** The frequency before the CW panel moved to the CW part of the band (put back on closing, on the same band). */
+let freqBeforeCw = 0;
+const rigAutoS = () => settings.rigAuto ?? { cwrLow: true, moveSegment: true };
+/** CW or CW-R for this band and radio: CW-R on the LSB bands when the radio has it (setting), else CW. */
+function cwFor(hz: number, r: Radio): Mode {
+  return rigAutoS().cwrLow !== false && r.caps.modes.includes('CW-R') && ssbFor(hz) === 'LSB' ? 'CW-R' : 'CW';
+}
+$('#btnCwToggle').addEventListener('click', () => void toggleCw());
+async function toggleCw() {
   cwManual = !isCwStripShown();
   // CW is for the main screen: leave the Digital screen (without its USB/LSB change: CW is set below).
   if (cwManual && settings.ft8Mode) setFt8Mode(false, false);
-  // Opening the CW panel puts the radio in CW; closing it puts back the mode it had before, if we changed it.
-  if (radio && st.connected && !st.tx) {
-    if (cwManual && !st.mode.startsWith('CW')) { modeBeforeCw = st.mode === 'DATA-U' || st.mode === 'DATA-L' ? ssbFor(st.freqHz) : st.mode; void radio.setMode('CW').catch((e: Error) => log('err', e.message)); }
-    else if (!cwManual && modeBeforeCw && st.mode.startsWith('CW')) { void radio.setMode(modeBeforeCw).catch((e: Error) => log('err', e.message)); modeBeforeCw = null; }
-  }
   updateCwStrip();
-});
+  // Opening the CW panel puts the radio in CW (CW-R on the LSB bands) in the CW part of the band; closing it
+  // puts back the mode and frequency it had before, if we changed them.
+  const r = radio;
+  if (!r || !st.connected || st.tx) return;
+  try {
+    if (cwManual) {
+      const band = bandOf(st.freqHz), seg = band ? CW_SEGMENTS[band.name] : undefined;
+      if (!st.mode.startsWith('CW')) modeBeforeCw = st.mode === 'DATA-U' || st.mode === 'DATA-L' ? ssbFor(st.freqHz) : st.mode;
+      freqBeforeCw = 0;
+      if (seg && rigAutoS().moveSegment !== false && (st.freqHz < seg.lo || st.freqHz > seg.hi)) {
+        freqBeforeCw = st.freqHz;
+        const to = settings.cwFreqs?.[band!.name] ?? seg.start;
+        await r.setFrequency(to);
+        flash(`CW: ${(to / 1e6).toFixed(3)} MHz`);
+      }
+      await r.setMode(cwFor(freqBeforeCw || st.freqHz, r));
+    } else {
+      const band = bandOf(st.freqHz);
+      // Remember where CW was used on this band, to come back to it.
+      if (band && st.mode.startsWith('CW')) { settings.cwFreqs = { ...settings.cwFreqs, [band.name]: st.freqHz }; save(settings); }
+      if (freqBeforeCw && bandOf(freqBeforeCw)?.name === band?.name) await r.setFrequency(freqBeforeCw);
+      if (modeBeforeCw && st.mode.startsWith('CW')) await r.setMode(modeBeforeCw);
+      modeBeforeCw = null; freqBeforeCw = 0;
+    }
+  } catch (e) { log('err', (e as Error).message); }
+}
 const isCwStripShown = () => !($('#cwStrip') as HTMLElement).hidden;
 function updateCwStrip() {
   const show = cwManual ?? (st.connected && st.mode.startsWith('CW'));
@@ -1178,8 +1206,20 @@ function modeForScreen(digital: boolean) {
     // Always sent (not only when the mode looks different): some radios can't report their data mode.
     if (st.mode !== 'DATA-L' || !r.caps.modes.includes('DATA-L')) void r.setMode(m).catch((e: Error) => log('err', e.message));
   } else if (['DATA-U', 'DATA-L', 'USB', 'LSB'].includes(st.mode)) {
-    // Back to USB/LSB for the band: sent even if it already reads USB/LSB, to be sure the data mode is off.
-    void r.setMode(ssbFor(st.freqHz)).catch((e: Error) => log('err', e.message));
+    // Out of the digital frequencies: to where the main screen was last on this band (if that's phone), or the
+    // band's usual phone frequency; 30 m has no phone, so CW there. Then USB/LSB for the band, sent even if it
+    // already reads USB/LSB, to be sure the data mode is off.
+    void (async () => {
+      let hz = st.freqHz;
+      const band = bandOf(hz);
+      if (band && rigAutoS().moveSegment !== false && !inPhoneSegment(hz)) {
+        const mem = settings.bandMemory[band.name];
+        hz = mem && inPhoneSegment(mem.hz) && (mem.mode === 'USB' || mem.mode === 'LSB') ? mem.hz : band.startMode === 'CW' ? CW_SEGMENTS[band.name]?.start ?? band.start : band.start;
+        await r.setFrequency(hz);
+        flash(`Out of the digital frequencies: ${(hz / 1e6).toFixed(3)} MHz`);
+      }
+      await r.setMode(band?.startMode === 'CW' ? cwFor(hz, r) : ssbFor(hz));
+    })().catch((e: Error) => log('err', e.message));
   }
 }
 /**

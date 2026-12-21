@@ -155,9 +155,9 @@ export class G90 implements Radio {
         this.onLog?.('err', 'This G90 doesn\'t take U-D / L-D over CAT (needs firmware 1.8 or later): using USB/LSB. Select U-D on the radio for the rear audio input.');
       }
     }
-    if (!data && (m === 'USB' || m === 'LSB') && this.data26 !== false) {
-      // USB/LSB from U-D/L-D: say "data off" with the same command that turned it on; 0x06 alone may only
-      // change the sideband and leave the radio in U-D.
+    if (!data && this.data26 !== false) {
+      // Every other mode (USB, LSB, CW, CW-R, AM) with the same command, data off: some G90s don't act on the
+      // plain mode command (0x06), and from U-D it may only change the sideband.
       try {
         await this.link.set(0x26, [0x00, code, 0x00, 0x01]);
         this.data26 = true;
@@ -169,7 +169,8 @@ export class G90 implements Radio {
     // Plain modes (and data modes on older firmware): command 0x06.
     this.dataOn = false;
     this.update({ mode: data ? (m === 'DATA-U' ? 'USB' : 'LSB') : m });
-    await this.link.set(0x06, [code]);
+    // With the filter byte, as Hamlib sends it; without, if the radio refuses that.
+    try { await this.link.set(0x06, [code, 0x01]); } catch { await this.link.set(0x06, [code]); }
   }
 
   async setPtt(on: boolean) {
