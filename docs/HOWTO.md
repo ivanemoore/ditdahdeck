@@ -96,7 +96,7 @@ radio's mode and frequency change by themselves:
 - **CW**: the spot list filtered to CW, with the CW decoder and keyboard at the bottom; the radio in CW-R on 160, 80
   and 40 m (where the radio has it) or CW above, in the CW part of the band (where you last used CW there, or the usual
   spot such as 14.030). The band menu stays in CW.
-- **Digital**: the Digital screen, with the radio tuned to the selected mode's frequency on the band you last used it
+- **Digital**: the Digital screen, the spot filter set to its mode alone (FT8; changing to FT4 changes it to FT4), with the radio tuned to the selected mode's frequency on the band you last used it
   on (FT8 on 20 m → 14.074) in its data mode (DATA-U on the FT-710, U-D on the G90 — that needs G90 firmware 1.8 or
   later, otherwise plain USB). Its mode menu (FT8, RTTY…) and band menu take the place of the rig bar's band and mode
   menus. Picking Digital, or a band, again tunes the radio there again, in case it has moved.

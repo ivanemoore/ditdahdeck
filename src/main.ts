@@ -1360,7 +1360,7 @@ function setFt8Mode(on: boolean, setMode = true) {
   placePane();
   $('#shell').classList.toggle('ft8mode', on);
   $('#btnFt8').classList.toggle('on', on);
-  if (on) cwManual = false;
+  if (on) { cwManual = false; applyDigiSpotFilter(); }
   syncOpModeUi();
   void updateCwRx(isCwStripShown());
   ($('#ft8View') as HTMLElement).hidden = !on;
@@ -1371,7 +1371,13 @@ function setFt8Mode(on: boolean, setMode = true) {
   if (!on) setTimeout(() => map?.invalidateSize(), 50);
   renderSpots(); // the map shows only the digital mode's spots in Digital mode
 }
-$('#f8Mode').addEventListener('change', () => setTimeout(() => { renderSpots(); rigAuto.check(); }, 0));
+/** Digital screen: the spot filter is its mode alone (FT8, FT4, PSK, RTTY…), changed with the mode menu. */
+function applyDigiSpotFilter() {
+  settings.spots.modes = [digiModeKey(digiMode())];
+  save(settings);
+  renderSfMenu();
+}
+$('#f8Mode').addEventListener('change', () => setTimeout(() => { if (settings.ft8Mode) applyDigiSpotFilter(); renderSpots(); rigAuto.check(); }, 0));
 
 // ======================================================================
 // Spots
@@ -1694,10 +1700,7 @@ const spotById = (id?: string) => (id ? shownSpots.get(id) ?? spots.find((x) => 
 function visibleSpots(): Spot[] {
   const fb = ($('#fBand') as HTMLSelectElement).value;
   const band = fb === '@rig' ? rigBand()?.name ?? null : fb || null;
-  // On the Digital screen: the spots for its mode (FT8, RTTY…), whatever the SSB/CW mode filter says.
-  const digi = settings.ft8Mode;
-  let list = filterSpots(spots, { ...spotFilterOpts(), band, ...(digi ? { modes: new Set<string>() } : {}) }, (hz) => bandOf(hz)?.name ?? null)
-    .filter((s) => !hiddenCalls.has(s.call) && onRadioBand(s) && (!digi || digiModeKey(modeKey(s.mode)) === digiModeKey(digiMode())));
+  let list = filterSpots(spots, { ...spotFilterOpts(), band }, (hz) => bandOf(hz)?.name ?? null).filter((s) => !hiddenCalls.has(s.call) && onRadioBand(s));
   for (const sp of list) shownSpots.set(sp.id, sp);
   if (shownSpots.size > 3000) { shownSpots.clear(); for (const sp of list) shownSpots.set(sp.id, sp); }
   list = applyHide(list, settings.spots.hide, hideCtx());
