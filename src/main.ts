@@ -53,7 +53,8 @@ import { CwDecoder } from './digi/cwdecode';
 import { QsoForm, type QsoFields, type QsoFormDeps } from './ui/qsoform';
 import { ActivateView, activateHtml } from './activate';
 import { checkPartial, clearOffline, exportOfflineText, gunzipText, gzipText, importOfflineText, loadScp, lookupOffline, offlineMeta, parseScp, saveScp, scpDate, scpSize } from './callsigns';
-import { tqslLocations, tqslSign, udpListen, watchAndroidUsb } from './platform';
+import { httpGetText, tqslLocations, tqslSign, udpListen, watchAndroidUsb } from './platform';
+import { initSatWin } from './ui/satwin';
 import { parseJs8, parseWsjtx } from './net/companion';
 import { parseAdif as parseAdifRecs } from './log/adif';
 import { computeAwards, gridBounds, US_STATES, type ModeClass } from './awards';
@@ -2446,6 +2447,7 @@ function render(s: RadioState) {
     labelRigBand();
     if (($('#fBand') as HTMLSelectElement).value === '@rig') queueMicrotask(() => renderSpots());
   }
+  if (s.connected !== satConnSeen) { satConnSeen = s.connected; queueMicrotask(syncSatsButton); }
   $('#dot').classList.toggle('ok', s.connected);
   $('#dot').title = s.connected ? s.model : 'Not connected';
   $('#btnConnect').textContent = s.connected ? 'Disconnect' : 'Connect';
@@ -3088,6 +3090,7 @@ function resetSettingsSection(sec: HTMLElement) {
 }
 /** Read the form into the settings and apply them. final = the window is closing (asks about the grid). */
 function applySettingsForm(final: boolean) {
+  queueMicrotask(syncSatsButton);
   settings.theme = { id: ($('#dTheme') as HTMLSelectElement).value, accent: accentTouched ? inp('#dAccent').value : '' };
   const site = siteGrid();
   const gridNow = inp('#sGrid').value.trim();
@@ -4332,6 +4335,15 @@ function currentSummary() {
 }
 $('#btnActSum').addEventListener('click', () => actSummary.open(currentSummary()));
 $('#btnSummaries').addEventListener('click', () => actSummary.open());
+const satWin = initSatWin({ myGrid: () => settings.myGrid, getText: httpGetText, flash });
+$('#btnSats').addEventListener('click', () => void satWin.open());
+/** The Sats button shows when the radio has 2 m or 70 cm (a handheld or VHF/UHF rig). */
+let satConnSeen: boolean | null = null;
+function syncSatsButton() {
+  const b = (radio && st.connected ? radio.caps.bands : undefined) ?? (settings.rig === 'manual' ? settings.manualRig?.bands : rigInfo(settings.rig).bands) ?? [];
+  $('#btnSats').classList.toggle('gone', !b.some((x) => x === '2' || x === '70c'));
+}
+syncSatsButton();
 $('#btnQrt').addEventListener('click', async () => {
   const n = activationQsos().length;
   const summary = n ? currentSummary() : null;

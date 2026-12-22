@@ -1,0 +1,23 @@
+// Satellite passes and Doppler from a saved CelesTrak list (no network).
+import { readFileSync } from 'node:fs';
+import { doppler, findPasses, FM_SATS, lookAt, parseTles, rangeRate, satrecOf } from '../src/sats';
+let failed = 0;
+const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) failed++; };
+const tles = parseTles(readFileSync(new URL('./fixtures-amsat.tle', import.meta.url), 'utf8'));
+ok(tles.length > 50, `parses the amateur list (${tles.length})`);
+const known = FM_SATS.filter((s) => tles.some((t) => s.match.test(t.name)));
+ok(known.length >= 3, `finds the FM satellites: ${known.map((k) => k.name).join(', ')}`);
+const iss = tles.find((t) => /^ISS \(ZARYA\)/.test(t.name))!;
+const rec = satrecOf(iss);
+const epoch = new Date('2026-12-22T00:00:00Z');
+const l = lookAt(rec, 33.2, -111.8, epoch);
+ok(!!l && l.rangeKm > 300 && l.rangeKm < 14000, `ISS look angles (range ${l && Math.round(l.rangeKm)} km)`);
+const passes = findPasses(rec, 'ISS', 33.2, -111.8, epoch, 24, 10);
+ok(passes.length >= 2 && passes.every((p) => p.maxEl >= 10 && p.los > p.aos && (p.los.getTime() - p.aos.getTime()) < 15 * 60_000), `ISS passes over DM43 in a day: ${passes.length}, max ${passes.map((p) => p.maxEl).join('/')}°`);
+const p = passes[0];
+const rrA = rangeRate(rec, 33.2, -111.8, new Date(p.aos.getTime() + 30_000))!, rrL = rangeRate(rec, 33.2, -111.8, new Date(p.los.getTime() - 30_000))!;
+ok(rrA < -3 && rrL > 3, `approaching then going away (${rrA.toFixed(1)} → ${rrL.toFixed(1)} km/s)`);
+const dA = doppler(145_990_000, 437_800_000, rrA);
+ok(dA.down > 437_800_000 + 5000 && dA.up < 145_990_000 - 1000, `Doppler at AOS: hear ${(dA.down / 1e6).toFixed(3)}, send ${(dA.up / 1e6).toFixed(3)}`);
+if (failed) process.exit(1);
+console.log('All satellite tests passed');

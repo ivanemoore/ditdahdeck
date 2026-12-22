@@ -1163,3 +1163,30 @@ button.mini .ico { width: 1em; height: 1em; }
 .sumhead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .sumhead h2 { margin: 0; font-size: 18px; }
 .sumcanvas { width: 100%; aspect-ratio: 1200 / 630; border-radius: 10px; display: block; }
+
+/* Satellites window */
+#dlgSats { width: min(1000px, 96vw); max-width: 96vw; }
+.satright { min-width: 0; }
+.satbody { display: grid; grid-template-columns: minmax(260px, 1fr) 1.3fr; gap: 16px; }
+.sattab { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sattab th { text-align: left; font-weight: 500; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.sattab td { padding: 5px 6px; border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); font-variant-numeric: tabular-nums; }
+#satPasses tr { cursor: pointer; }
+#satPasses tr:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+#satPasses tr.sel { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+#satPasses tr.live td:nth-child(2) { color: var(--good); font-weight: 600; }
+.satinfo { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.satinfo b:first-child { font-size: 18px; }
+.satinfo span { color: var(--muted); font-size: 13px; }
+.satlive { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.satlive > div { background: var(--panel2, rgba(255,255,255,.04)); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; }
+.satlive b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.satlive small { color: var(--muted); font-size: 11px; }
+.satplot { display: grid; grid-template-columns: 200px 1fr; gap: 12px; align-items: start; }
+.satpolar { width: 200px; height: 200px; }
+.satpolar circle, .satpolar line { fill: none; stroke: var(--line); stroke-width: 1; }
+.satpolar text { fill: var(--muted); font-size: 11px; text-anchor: middle; }
+.satpolar .sattrack { fill: none; stroke: var(--accent); stroke-width: 2; }
+.satpolar .satstart { fill: var(--accent); stroke: none; }
+.satpolar .satnow { fill: var(--good); stroke: var(--bg, #000); stroke-width: 2; }
+@media (max-width: 720px) { .satbody, .satplot { grid-template-columns: 1fr; } .satpolar { margin: 0 auto; } }

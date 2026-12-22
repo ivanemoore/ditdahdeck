@@ -95,6 +95,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button id="btnCwToggle" class="sm gone" title="CW keyboard">CW</button>
       <button id="btnVkToggle" class="sm" hidden title="Voice keyer">Voice</button>
       <button id="btnWf" class="sm" title="Waterfall across the bottom of the screen: click a signal to tune the radio to it. PSK, RTTY, Olivia, Feld Hell and WSPR are on the Digital screen.">Waterfall</button>
+      <button id="btnSats" class="sm gone" title="FM satellite passes over you, with the Doppler-corrected frequencies to dial on a handheld">Sats</button>
       <button id="btnLogbook" class="sm ${logShown() ? 'on' : ''}" title="Show the logbook on the right (click again to hide)">Logbook <span id="logCount" class="pill">0</span></button>
       <button id="btnField" class="sm fieldbtn" title="Field mode: bigger text and higher contrast for sunlight (click again for normal)" aria-label="Field mode">${icon('sun')}</button>
       <button id="btnSettings" class="sm" aria-label="Settings" title="Settings">${icon('gear')}</button>

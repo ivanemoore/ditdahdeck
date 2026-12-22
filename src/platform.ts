@@ -96,6 +96,20 @@ export async function httpGetJson(url: string): Promise<unknown> {
   return r.json();
 }
 
+/** GET text (no CORS limits in the apps). */
+export async function httpGetText(url: string): Promise<string> {
+  if (platform === 'electron') return window.rigdeckNative!.httpGet(url);
+  if (platform === 'android') {
+    const http = capPlugin('CapacitorHttp');
+    const res = await http.get({ url, headers: { 'User-Agent': USER_AGENT }, responseType: 'text' });
+    if (res.status >= 400) throw new Error(`HTTP ${res.status}`);
+    return typeof res.data === 'string' ? res.data : JSON.stringify(res.data);
+  }
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.text();
+}
+
 export const serialSupported = () => platform === 'android' || webSerialSupported();
 
 /** Let the user choose a radio port and return a transport for it. */
