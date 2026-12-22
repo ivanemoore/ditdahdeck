@@ -208,7 +208,6 @@ export function initPractice(d: PracticeDeps) {
       <aside class="prlib">
         <b class="hint">Your recordings</b>
         <div id="prRecs" class="prrecs"></div>
-        <p class="hint">Record a QSO from the CW decoder (Rec) while you listen on the air.</p>
         <b class="hint">LICW lessons</b>
         <select id="prLesson" aria-label="LICW lesson">${LICW.map((c) => `<optgroup label="Beginners Carousel ${c.id.slice(2)}">${c.lessons.map((l, i) => `<option value="${c.id}:${i}">${c.id} lesson ${i + 1}: ${l.join(' ')}</option>`).join('')}</optgroup>`).join('')}</select>
         <button type="button" class="sm" id="prLessonGo">Practise this lesson</button>
@@ -274,7 +273,7 @@ export function initPractice(d: PracticeDeps) {
     try { recs = (await listRecs()).sort((a, b) => b.date.localeCompare(a.date)); } catch { recs = []; }
     $('prRecs').innerHTML = recs.length
       ? recs.map((r) => `<button type="button" class="prrec ${item?.kind === 'rec' && item.rec.id === r.id ? 'on' : ''}" data-rec="${r.id}"><span>${esc(r.title)}</span><span class="hint">${r.overs.length} overs · ${Math.round(new Int16Array(r.pcm).length / r.rate)} s</span></button>`).join('')
-      : '<p class="hint">None yet.</p>';
+      : '<p class="hint">None yet. While you listen in CW, press <b>Rec</b> in the decoder bar; the QSO lands here, split into overs.</p>';
   }
   $('prRecs').addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-rec]');
@@ -314,7 +313,7 @@ export function initPractice(d: PracticeDeps) {
         ${o.o ? `<span class="hint">${o.o.wpm} wpm · ${o.o.tone} Hz</span>` : ''}
         <button type="button" class="sm" data-play="${i}" title="Play this over" aria-label="Play">${icon('play')}</button>
         ${rec ? `<button type="button" class="sm" data-rm="${i}" title="Remove this over" aria-label="Remove">${icon('x')}</button>` : ''}
-      </div>`).join('') : '<p class="hint">Pick a recording or a made-up QSO.</p>';
+      </div>`).join('') : `<div class="emptystate">${icon('wave')}<b>Pick something to practise</b><ol><li><b>LICW lessons</b>: learn characters three at a time.</li><li><b>Made-up QSOs</b>: POTA, ragchew or contest exchanges.</li><li><b>Your recordings</b>: real QSOs you recorded off the air.</li></ol></div>`;
   }
   $('prOvers').addEventListener('click', (e) => {
     const t = e.target as HTMLElement;

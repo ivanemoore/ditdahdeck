@@ -1142,3 +1142,19 @@ button.mini .ico { width: 1em; height: 1em; }
 /* The rig bar in three parts: radio, meters, transmit. */
 .rigbar > .meters, .rigbar > .pwr { border-left: 1px solid var(--line); padding-left: 10px; }
 .rigbar > .pwr { margin-left: 2px; }
+/* Empty screens: what to do first. */
+.emptystate { display: grid; justify-items: start; gap: 6px; padding: 18px; color: var(--dim); max-width: 520px; }
+.emptystate > .ico { width: 30px; height: 30px; color: var(--accent); }
+.emptystate b { color: var(--text); }
+.emptystate ol { margin: 0; padding-left: 20px; line-height: 1.6; }
+/* Empty screens: what to do first. */
+.emptystate { display: grid; justify-items: start; gap: 6px; padding: 18px; color: var(--dim); max-width: 520px; }
+.emptystate > .ico { width: 30px; height: 30px; color: var(--accent); }
+.emptystate b { color: var(--text); }
+.emptystate ol { margin: 0; padding-left: 20px; line-height: 1.6; }
+@media (max-width: 760px) {
+  /* Phone: the meters get a full row of their own (Rig and PTT go on the next). */
+  .rigbar > .meters { flex: 1 1 100%; border-left: 0; padding-left: 0; }
+  .rigbar > .pwr { border-left: 0; padding-left: 0; }
+  #wpm, .pill { white-space: nowrap; }
+}

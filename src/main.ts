@@ -2197,7 +2197,10 @@ function renderLog() {
   }
   const more = list.length > logLimit ? `<div class="logmore"><button class="sm" id="logMoreRows">Show ${Math.min(400, list.length - logLimit)} more (${list.length - logLimit} older)</button></div>` : '';
   $('#logList').innerHTML = list.length ? `<table class="logtbl">${head}<tbody>${body.join('')}</tbody></table>${more}`
-    : `<p class="hint">${total ? (logDupes ? 'No duplicates found.' : 'Nothing matches the filters.') : 'No QSOs yet.'}</p>`;
+    : total ? `<p class="hint">${logDupes ? 'No duplicates found.' : 'Nothing matches the filters.'}</p>`
+    : `<div class="emptystate">${icon('book')}<b>No QSOs yet</b>
+        <ol><li>Click a spot (or type a call in the log bar at the bottom).</li><li>Fill in the reports and press <b>Log</b>.</li>
+        <li>Already have a log? <b>⋯ → Import ADIF</b> brings it in (from POTA, QRZ, LoTW or another logger).</li></ol></div>`;
   const all = document.querySelector<HTMLInputElement>('#logSelAll');
   if (all) { all.checked = list.length > 0 && list.every((q) => logSel.has(q.id)); all.indeterminate = !all.checked && list.some((q) => logSel.has(q.id)); }
   drawLogOnMap();
