@@ -336,7 +336,7 @@ dialog .row > label { min-width: 0; }
 #f8Dt.warn { color: var(--warn); }
 .f8wfwrap { background: var(--wf-bg); border-bottom: 1px solid var(--line); }
 .f8wfwrap canvas { display: block; width: 100%; cursor: crosshair; }
-#f8Scale { height: 18px; }
+#f8Scale { height: 22px; width: 100%; display: block; }
 #f8Wf { height: var(--wf-h, 120px); image-rendering: pixelated; }
 .f8ctl { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); }
 .f8ctl .grp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -612,7 +612,7 @@ i.upb.conf { background: var(--good); color: #04170e; }
 .wfbar .ell { min-width: 0; flex: 1 1 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wfctl { display: inline-flex; align-items: center; gap: 6px; }
 .wfctl[hidden], .wfstrip [data-wfm][hidden] { display: none !important; }
-.wfscale { width: 100%; height: 18px; display: block; color: var(--dim); cursor: crosshair; background: var(--panel2); }
+.wfscale { width: 100%; height: 22px; display: block; color: var(--dim); cursor: crosshair; background: var(--panel2); }
 .wfcanvas { width: 100%; height: 140px; display: block; cursor: crosshair; background: #080c1e; }
 .qbar { display: inline-block; width: 60px; height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; }
 .qbar i { display: block; height: 100%; width: 0; background: var(--good); transition: width .3s; }
@@ -1100,3 +1100,10 @@ button.on .pill { background: #111; color: var(--accent); }
   .prlib { border-right: 0; border-bottom: 1px solid var(--line); max-height: 28dvh; }
 }
 .prwf { width: 100%; height: 110px; border-radius: 6px; background: #000; display: block; }
+.prchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.prchip { display: inline-flex; align-items: baseline; gap: 4px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 8px; }
+.prchip b { font-size: 16px; }
+.prchip i { font-style: normal; font-size: 11px; color: var(--dim); }
+.prchip.new { border-color: var(--accent); }
+.prchip.good i { color: var(--good); } .prchip.mid i { color: var(--warn); } .prchip.low i { color: var(--bad); }
+.prbig { font-size: 22px; font-weight: 700; letter-spacing: .08em; }

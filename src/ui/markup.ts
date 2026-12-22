@@ -228,7 +228,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <span class="spacer"></span>
       <button class="mini" id="wfClose" title="Hide the waterfall" data-wfm="">✕</button>
     </div>
-    <canvas id="wfScale" class="wfscale" height="18"></canvas>
+    <canvas id="wfScale" class="wfscale" height="22"></canvas>
     <canvas id="wfCanvas" class="wfcanvas"></canvas>
     <div class="pskrx mono" id="pskRx" data-wfm="psk rtty olivia"></div>
     <div class="hellrx" data-wfm="hell"><canvas id="hellCanvas" height="84"></canvas></div>

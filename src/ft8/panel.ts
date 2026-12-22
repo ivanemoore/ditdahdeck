@@ -1,3 +1,4 @@
+import { drawScaleBase } from '../ui/freqscale';
 // FT8 screen: waterfall, band activity, my activity, TX controls, hunting and the automatic QSO sequence.
 import { bandOf, FT4_FREQS, FT8_FREQS, otherFreqs } from '../bands';
 import { WSPR_DIALS } from '../digi/wspr';
@@ -78,7 +79,7 @@ export const ft8Html = (programs: string[]) => `
     <button class="sm" id="f8Gear" aria-label="Settings">⚙︎</button>
   </div>
   <div class="f8wfwrap">
-    <canvas id="f8Scale" height="18"></canvas>
+    <canvas id="f8Scale" height="22"></canvas>
     <canvas id="f8Wf" height="120"></canvas>
     <div class="f8txline" id="f8TxLine" title="Your transmit frequency"></div>
     <div class="f8rxline" id="f8RxLine" hidden title="The station you're working"></div>
@@ -1047,14 +1048,13 @@ export function initFt8(deps: Ft8Deps) {
   $('f8PalMenu').addEventListener('change', () => deps.save());
   function fit() {
     const w = Math.max(200, Math.round(wf.clientWidth * (window.devicePixelRatio || 1)));
-    if (wf.width !== w) { wf.width = w; scale.width = w; drawScale(); }
+    if (wf.width !== w) { wf.width = w; drawScale(); }
   }
   function drawScale() {
-    const c = scale.getContext('2d')!;
-    const w = scale.width, h = scale.height, px = (hz: number) => (hz / MAX_HZ) * w;
-    c.clearRect(0, 0, w, h);
-    c.fillStyle = '#7d8a99'; c.font = '10px system-ui';
-    for (let hz = 500; hz < MAX_HZ; hz += 500) { c.fillRect(px(hz), h - 5, 1, 5); c.fillText(String(hz), px(hz) + 2, 10); }
+    const base = drawScaleBase(scale, { maxHz: MAX_HZ });
+    if (!base) return;
+    const { g: c, px } = base;
+    const h = scale.height;
     // Open lanes: thin green bars along the bottom of the scale.
     c.fillStyle = 'rgba(61, 220, 151, 0.45)';
     for (const l of lanes) c.fillRect(px(l.lo), h - 2, Math.max(1, px(l.hi) - px(l.lo)), 2);

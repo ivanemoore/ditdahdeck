@@ -91,3 +91,19 @@ const chk = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${
   chk(Math.abs(new Int16Array(r.pcm).length / r.rate - parts.reduce((s, p) => s + p.length, 0) / rate) < 0.05, `recorder keeps the audio at 8 kHz`);
   chk(r.title.includes('W1AW') && r.title.includes('14.062'), `title: ${r.title}`);
 })();
+
+// LICW lessons
+import { charsOf, drillItem, LICW, lessonChars } from '../src/cw/practice';
+{
+  const chk2 = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) process.exitCode = 1; };
+  chk2(LICW[0].lessons.flat().join('') === 'REATINPSGLCDHOFUWB', 'BC1: 18 characters in LICW order');
+  chk2(LICW[1].lessons.flat().length === 26 && LICW[1].lessons.length === 9, 'BC2: 26 characters in 9 lessons');
+  chk2(lessonChars('BC1', 1, 'review').join('') === 'REATIN', 'BC1 lesson 2 with earlier lessons');
+  chk2(lessonChars('BC2', 0, 'review').length === 21, 'BC2 lesson 1 includes all of BC1');
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const items = Array.from({ length: 50 }, () => drillItem(['R', 'E', 'A'], 2, rnd));
+  chk2(items.every((x) => x.length === 2 && /^[REA]+$/.test(x)), 'pairs use only the lesson letters');
+  const w = drillItem(lessonChars('BC1', 2, 'review'), 'words', rnd);
+  chk2([...w].every((c) => 'REATINPSG'.includes(c)), `words from learned letters: ${w}`);
+  chk2(charsOf('R<AR>5').join('|') === 'R|<AR>|5', 'prosigns count as one character');
+}

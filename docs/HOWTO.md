@@ -333,6 +333,15 @@ Nothing in practice transmits: the sound comes from your computer or phone, and 
     it. Use headphones for the replay so it isn't decoded too.
   - **On-screen key:** press and hold KEY.
 - Made-up QSOs play at your WPM, with the spacing WPM for Farnsworth timing.
+- **LICW lessons:** the Long Island CW Club's Beginners Carousels. BC1 has 18 characters in six lessons (R E A,
+  T I N, P S G, L C D, H O F, U W B); BC2 has the other 26 in nine lessons (K M Y, 5 9 ,, Q X V, 7 3 ?, AR SK BT,
+  1 6 ., Z J /, 2 8 BK, 4 0). Pick a lesson and **Practise this lesson**:
+  - **Characters:** this lesson's, this lesson and the ones before, or the whole carousel. **Groups:** single
+    characters, pairs, threes, or words made only of the characters you've learned.
+  - **Hear the new characters** plays each one three times, then shows it. **LICW speed 12/8** sets 12 WPM characters
+    with 8 WPM spacing, where the club starts.
+  - Copy each prompt by keying it back or typing it. Each character shows how often you've had it right, and the
+    ones you miss come up more often.
 - A **waterfall** above the practice text shows what's playing, recordings and made-up QSOs, and your own
   sidetone, in the same colours as the Digital screen's waterfall. Marks along its top show each station's tone.
 

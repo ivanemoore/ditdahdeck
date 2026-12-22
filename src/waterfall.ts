@@ -1,3 +1,4 @@
+import { drawScaleBase } from './ui/freqscale';
 import { onReopen, useRadioAudio, type AudioUse } from './audiohub';
 // Full-width audio waterfall strip (under the spots, above the log bar).
 // Draws the radio's receive audio, marks spots inside the passband, and turns a click into a frequency.
@@ -101,23 +102,18 @@ export class WaterfallStrip {
     const w = Math.max(200, Math.round(this.wf.clientWidth * dpr));
     const h = Math.max(40, Math.round(this.wf.clientHeight * dpr));
     if (this.wf.width !== w || this.wf.height !== h) { this.wf.width = w; this.wf.height = h; }
-    if (this.scale.width !== w) this.scale.width = w;
   }
 
   drawScale() {
-    const c = this.scale.getContext('2d');
-    if (!c) return;
-    const w = this.scale.width, h = this.scale.height, px = (hz: number) => (hz / this.maxHz) * w;
     const rig = this.deps.rig();
-    c.clearRect(0, 0, w, h);
-    c.fillStyle = getComputedStyle(this.scale).color || '#7d8a99';
-    c.font = `${10 * (window.devicePixelRatio || 1)}px system-ui`;
-    const step = this.maxHz <= 1500 ? 200 : 500;
-    for (let hz = step; hz < this.maxHz; hz += step) {
-      c.fillRect(px(hz), h - 5, 1, 5);
-      const label = rig.connected && rig.dialHz ? (audioToRf(rig.dialHz, rig.mode, hz, rig.pitchHz) / 1000).toFixed(step < 500 ? 2 : 1) : String(hz);
-      c.fillText(label, px(hz) + 2, 11 * (window.devicePixelRatio || 1));
-    }
+    const base = drawScaleBase(this.scale, {
+      maxHz: this.maxHz,
+      toRf: rig.connected && rig.dialHz ? (hz) => audioToRf(rig.dialHz!, rig.mode, hz, rig.pitchHz) : null,
+    });
+    if (!base) return;
+    const { g: c, dpr } = base;
+    const w = this.scale.width, h = this.scale.height, px = base.px;
+    c.font = `${Math.round(10 * dpr)}px system-ui`;
     for (const m of this.deps.markers()) {
       if (m.hz < 0 || m.hz > this.maxHz) continue;
       c.fillStyle = m.color ?? '#ffb020';

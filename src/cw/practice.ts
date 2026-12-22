@@ -205,6 +205,7 @@ export function chunkWords(text: string, n: number): string[] {
 export function generatedQso(kind: 'pota' | 'ragchew' | 'contest', me: string, seed = Date.now()): { title: string; overs: { side: 'A' | 'B'; text: string }[] } {
   let s = seed % 2147483647 || 1;
   const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 8; i++) rnd(); // the first few values follow the seed too closely
   const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
   const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const call = () => `${pick(['K', 'W', 'N', 'AA', 'KD', 'WB', 'VE', 'KC'])}${Math.floor(rnd() * 10)}${Array.from({ length: 2 + Math.floor(rnd() * 2) }, () => pick([...letters])).join('')}`;
@@ -247,3 +248,52 @@ export function generatedQso(kind: 'pota' | 'ragchew' | 'contest', me: string, s
     ],
   };
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// LICW (Long Island CW Club) Beginners Carousels: characters introduced three at a time in the club's order,
+// at 12 WPM characters with 8 WPM spacing to start. Prosigns are written <AR>, <SK>, <BT>, <BK>.
+export const LICW: { id: 'BC1' | 'BC2'; lessons: string[][] }[] = [
+  { id: 'BC1', lessons: [['R', 'E', 'A'], ['T', 'I', 'N'], ['P', 'S', 'G'], ['L', 'C', 'D'], ['H', 'O', 'F'], ['U', 'W', 'B']] },
+  { id: 'BC2', lessons: [['K', 'M', 'Y'], ['5', '9', ','], ['Q', 'X', 'V'], ['7', '3', '?'], ['<AR>', '<SK>', '<BT>'], ['1', '6', '.'], ['Z', 'J', '/'], ['2', '8', '<BK>'], ['4', '0']] },
+];
+export type DrillScope = 'new' | 'review' | 'all';
+export type DrillGroup = 1 | 2 | 3 | 'words';
+
+/** The characters a drill uses: the lesson's own, the lesson with every one before it, or everything learned. */
+export function lessonChars(carousel: 'BC1' | 'BC2', lesson: number, scope: DrillScope): string[] {
+  const bc1 = LICW[0].lessons.flat();
+  const c = LICW.find((x) => x.id === carousel)!;
+  const own = c.lessons[lesson] ?? [];
+  if (scope === 'new') return own;
+  if (scope === 'all') return carousel === 'BC1' ? bc1 : [...bc1, ...LICW[1].lessons.flat()];
+  const before = c.lessons.slice(0, lesson + 1).flat();
+  return carousel === 'BC1' ? before : [...bc1, ...before];
+}
+
+/** Words and QSO abbreviations for "short-word" practice; only those made of the drill's characters are used. */
+export const DRILL_WORDS = ('ES TNX TU FB UR RST NAME QTH RIG ANT WX AGN PSE HR GE GM GA GN OM YL CQ DE K R BK 73 5NN 599 579 ' +
+  'SRI CPY HW OK FER ABT ANT PWR WATTS TEMP SUN RAIN WIND THE AND FOR ARE NOT BUT HAD HAS HIS HER ONE OUR OUT SEE TWO ' +
+  'NEW NOW OLD SAID TIME WEAR READ RATE TREE TEA EAT ATE ART RAT TAR NET TEN TIN PIN SIP PEG GAS SAG DIG LID CLIP ' +
+  'COLD HOLD FOLD HELD SHE HE OF OFF ON SO GO NO HI FAR BEAR WEB WOW BOW BUD BUT TUBE FOUR FIVE SEVEN THREE NINE ZERO').split(' ');
+
+/** Word for one prompt: a few random characters, or a word using only the allowed ones. */
+export function drillItem(chars: string[], group: DrillGroup, rnd: () => number, weight: (ch: string) => number = () => 1): string {
+  const pick = () => {
+    const ws = chars.map(weight), sum = ws.reduce((a, b) => a + b, 0);
+    let r = rnd() * sum;
+    for (let i = 0; i < chars.length; i++) { r -= ws[i]; if (r <= 0) return chars[i]; }
+    return chars.at(-1)!;
+  };
+  if (group === 'words') {
+    const ok = new Set(chars);
+    const words = DRILL_WORDS.filter((w) => [...w].every((c) => ok.has(c)));
+    if (words.length >= 3) return words[Math.floor(rnd() * words.length)];
+    group = 3;
+  }
+  let s = '';
+  for (let i = 0; i < group; i++) s += pick();
+  return s;
+}
+
+/** Characters compared one by one (for per-character scores). Prosigns count as one character. */
+export const charsOf = (s: string) => s.toUpperCase().replace(/\s+/g, '').match(/<[A-Z]{2}>|./g) ?? [];

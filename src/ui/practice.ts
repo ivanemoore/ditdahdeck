@@ -3,7 +3,7 @@
 // radio: the sidetone is played by the computer or phone.
 import { CwDecoder } from '../digi/cwdecode';
 import { palette } from '../palettes';
-import { chunkWords, compareCopy, ditPattern, generatedQso, IambicKeyer, segmentOvers, TimingDecoder, type DecodedChar, type Over } from '../cw/practice';
+import { charsOf, chunkWords, compareCopy, ditPattern, drillItem, generatedQso, IambicKeyer, LICW, lessonChars, segmentOvers, TimingDecoder, type DecodedChar, type DrillGroup, type DrillScope, type Over } from '../cw/practice';
 
 const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const REC_RATE = 8000;
@@ -31,6 +31,12 @@ export interface PracticeSettings {
   tone: number;
   volume: number;
   micId: string;
+  /** LICW lessons: which characters, in what groups, how many prompts; and how each character has gone. */
+  drillScope?: DrillScope;
+  drillGroup?: DrillGroup;
+  drillCount?: number;
+  lesson?: string;
+  stats?: Record<string, [number, number]>;
 }
 export const defaultPractice = (): PracticeSettings => ({ mode: 'copy', side: 'B', chunk: 0, show: 'after', input: 'keys', keyer: 'A', wpm: 18, farnsworth: 18, tone: 600, volume: 0.5, micId: '' });
 
@@ -190,7 +196,7 @@ export interface PracticeDeps {
   myCall(): string;
   flash(msg: string, bad?: boolean): void;
 }
-type Item = { kind: 'rec'; rec: PracticeRec } | { kind: 'gen'; title: string; overs: { side: 'A' | 'B'; text: string }[] };
+type Item = { kind: 'rec'; rec: PracticeRec } | { kind: 'gen'; title: string; overs: { side: 'A' | 'B'; text: string }[] } | { kind: 'drill'; carousel: 'BC1' | 'BC2'; lesson: number };
 
 export function initPractice(d: PracticeDeps) {
   const dlg = document.createElement('dialog');
@@ -202,6 +208,9 @@ export function initPractice(d: PracticeDeps) {
         <b class="hint">Your recordings</b>
         <div id="prRecs" class="prrecs"></div>
         <p class="hint">Record a QSO from the CW decoder (● Rec) while you listen on the air.</p>
+        <b class="hint">LICW lessons</b>
+        <select id="prLesson" aria-label="LICW lesson">${LICW.map((c) => `<optgroup label="Beginners Carousel ${c.id.slice(2)}">${c.lessons.map((l, i) => `<option value="${c.id}:${i}">${c.id} lesson ${i + 1}: ${l.join(' ')}</option>`).join('')}</optgroup>`).join('')}</select>
+        <button type="button" class="sm" id="prLessonGo">Practise this lesson</button>
         <b class="hint">Made-up QSOs</b>
         <div class="prgen"><button type="button" class="sm" data-gen="pota">POTA</button><button type="button" class="sm" data-gen="ragchew">Ragchew</button><button type="button" class="sm" data-gen="contest">Contest</button></div>
       </aside>
@@ -221,6 +230,17 @@ export function initPractice(d: PracticeDeps) {
           <label style="width:90px">Tone Hz <input id="prTone" type="number" min="300" max="1200" step="10" /></label>
           <label style="width:120px">Volume <input id="prVol" type="range" min="0" max="1" step="0.05" /></label>
           <label id="prMicL" hidden>Microphone <select id="prMic"></select></label>
+        </div>
+        <div id="prDrill" hidden>
+          <div class="row prset">
+            <label>Characters <select id="prScope"><option value="new">This lesson's</option><option value="review">This lesson and the ones before</option><option value="all">Everything in the carousel</option></select></label>
+            <label>Groups <select id="prGroup"><option value="1">Single characters</option><option value="2">Pairs</option><option value="3">Threes</option><option value="words">Words</option></select></label>
+            <label style="width:110px">Prompts <select id="prCount"><option>10</option><option>20</option><option>40</option></select></label>
+            <button type="button" class="sm" id="prLicwSpeed" title="LICW starts at 12 WPM characters with 8 WPM spacing">LICW speed 12/8</button>
+            <button type="button" class="sm" id="prHear" title="Play each new character three times, then show it">Hear the new characters</button>
+          </div>
+          <div class="prchips" id="prChips"></div>
+          <p class="hint">Copy each prompt: key it back or type it and press Enter. Characters you miss come up more often.</p>
         </div>
         <p class="hint" id="prKeyHint"></p>
         <div id="prOvers" class="provers"></div>
@@ -257,17 +277,24 @@ export function initPractice(d: PracticeDeps) {
   });
   dlg.querySelector('.prgen')!.addEventListener('click', (e) => {
     const k = (e.target as HTMLElement).closest<HTMLElement>('[data-gen]')?.dataset.gen as 'pota' | 'ragchew' | 'contest' | undefined;
-    if (k) { const g = generatedQso(k, d.myCall()); select({ kind: 'gen', title: g.title, overs: g.overs }); }
+    if (k) { const g = generatedQso(k, d.myCall(), 1 + Math.floor(Math.random() * 2e9)); select({ kind: 'gen', title: g.title, overs: g.overs }); }
   });
   const overs = (): { side: 'A' | 'B'; text: string; o?: Over }[] =>
-    !item ? [] : item.kind === 'gen' ? item.overs : item.rec.overs.map((o) => ({ side: o.side, text: o.text, o }));
+    !item || item.kind === 'drill' ? [] : item.kind === 'gen' ? item.overs : item.rec.overs.map((o) => ({ side: o.side, text: o.text, o }));
   function select(it: Item) {
     stop();
     item = it;
     picked = new Set(overs().map((_, i) => i));
-    $<HTMLInputElement>('prTitle').value = it.kind === 'rec' ? it.rec.title : it.title;
+    $<HTMLInputElement>('prTitle').value = it.kind === 'rec' ? it.rec.title : it.kind === 'gen' ? it.title
+      : `LICW ${it.carousel} lesson ${it.lesson + 1}: ${LICW.find((c) => c.id === it.carousel)!.lessons[it.lesson].join(' ')}`;
     $<HTMLInputElement>('prTitle').readOnly = it.kind !== 'rec';
     $('prDel').hidden = it.kind !== 'rec';
+    // Lessons: drill options instead of the QSO's overs.
+    const drill = it.kind === 'drill';
+    $('prDrill').hidden = !drill;
+    $('prOvers').hidden = drill;
+    for (const id of ['prMode', 'prSide', 'prChunk']) ($(id).closest('label') as HTMLElement).classList.toggle('gone', drill);
+    if (drill) renderChips();
     renderOvers(); void loadRecs(); setMarks();
     $('prPrompt').textContent = ''; $('prResult').innerHTML = ''; $('prMine').textContent = '';
   }
@@ -291,7 +318,7 @@ export function initPractice(d: PracticeDeps) {
     if (side) {
       const i = +side.dataset.side!;
       if (item.kind === 'rec') { const o = item.rec.overs[i]; o.side = o.side === 'A' ? 'B' : 'A'; void putRec(item.rec); }
-      else item.overs[i].side = item.overs[i].side === 'A' ? 'B' : 'A';
+      else if (item.kind === 'gen') item.overs[i].side = item.overs[i].side === 'A' ? 'B' : 'A';
       renderOvers();
     } else if (play) void playOver(+play.dataset.play!);
     else if (rm && item.kind === 'rec') { item.rec.overs.splice(+rm.dataset.rm!, 1); void putRec(item.rec); picked = new Set(overs().map((_, i) => i)); renderOvers(); void loadRecs(); }
@@ -312,6 +339,91 @@ export function initPractice(d: PracticeDeps) {
     await deleteRec(item.rec.id); item = null; renderOvers(); void loadRecs();
     $<HTMLInputElement>('prTitle').value = '';
   });
+
+  // ---- LICW lessons ----
+  const lessonSel = $<HTMLSelectElement>('prLesson');
+  $('prLessonGo').addEventListener('click', () => {
+    const [c, i] = lessonSel.value.split(':');
+    P().lesson = lessonSel.value; d.save();
+    select({ kind: 'drill', carousel: c as 'BC1' | 'BC2', lesson: Number(i) });
+  });
+  const drillChars = () => (item?.kind === 'drill' ? lessonChars(item.carousel, item.lesson, P().drillScope ?? 'review') : []);
+  const stats = () => (P().stats ??= {});
+  function renderChips() {
+    const st = stats();
+    const it = item;
+    const lessonNew = it?.kind === 'drill' ? LICW.find((c) => c.id === it.carousel)!.lessons[it.lesson] : [];
+    $('prChips').innerHTML = drillChars().map((ch) => {
+      const [ok, n] = st[ch] ?? [0, 0];
+      const pct = n ? Math.round((ok / n) * 100) : null;
+      return `<span class="prchip ${lessonNew.includes(ch) ? 'new' : ''} ${pct === null ? '' : pct >= 90 ? 'good' : pct >= 70 ? 'mid' : 'low'}" title="${n ? `${ok} of ${n} right` : 'Not practised yet'}"><b class="mono">${esc(ch)}</b>${pct === null ? '' : `<i>${pct}%</i>`}</span>`;
+    }).join('');
+  }
+  for (const [id, k, num] of [['prScope', 'drillScope', false], ['prGroup', 'drillGroup', true], ['prCount', 'drillCount', true]] as const) {
+    $(id).addEventListener('change', () => {
+      const v = ($(id) as HTMLSelectElement).value;
+      (P() as unknown as Record<string, unknown>)[k] = num && v !== 'words' ? Number(v) : v;
+      d.save(); renderChips();
+    });
+  }
+  $('prLicwSpeed').addEventListener('click', () => { const s = P(); s.wpm = 12; s.farnsworth = 8; d.save(); fill(); d.flash('12 WPM characters, 8 WPM spacing'); });
+  $('prHear').addEventListener('click', async () => {
+    const it = item;
+    if (it?.kind !== 'drill' || running) return;
+    const s = P();
+    for (const ch of LICW.find((c) => c.id === it.carousel)!.lessons[it.lesson]) {
+      $('prPrompt').innerHTML = '<b>Listen…</b>';
+      for (let i = 0; i < 3; i++) { await audio.playText(ch, s.wpm, s.wpm, s.tone); await new Promise((r) => setTimeout(r, 500)); }
+      $('prPrompt').innerHTML = `That was <span class="mono prbig">${esc(ch)}</span>`;
+      await new Promise((r) => setTimeout(r, 1300));
+    }
+  });
+  /** One drill: random prompts from the lesson's characters (missed ones weighted up), copied back. */
+  async function runDrill() {
+    const s = P();
+    const chars = drillChars();
+    if (!chars.length) return;
+    const group = (s.drillGroup ?? 1) as DrillGroup;
+    const count = s.drillCount ?? 20;
+    const rnd = Math.random;
+    const st = stats();
+    const weight = (ch: string) => { const [ok, n] = st[ch] ?? [0, 0]; return 1 + 3 * (n ? 1 - ok / n : 0.5); };
+    let right = 0, total = 0;
+    const missed = new Map<string, number>();
+    for (let k = 0; k < count && running; k++) {
+      const expect = drillItem(chars, group, rnd, weight);
+      $('prResult').innerHTML = '';
+      status(`Prompt ${k + 1} of ${count}`);
+      let again = true;
+      let a: 'next' | 'again' | 'stop' = 'next';
+      while (again && running) {
+        again = false;
+        $('prPrompt').innerHTML = s.show === 'always' ? `<span class="mono prbig">${esc(expect)}</span>` : '<b>Listen…</b>';
+        action = null;
+        await audio.playText(expect, s.wpm, s.farnsworth, s.tone);
+        if ((action as string | null) === 'stop') { a = 'stop'; break; }
+        a = await yourTurn(expect, false);
+        if (a === 'again') again = true;
+      }
+      if (a === 'stop' || !running) break;
+      // Score character by character.
+      const want = charsOf(expect), got = charsOf(mine);
+      want.forEach((ch, i) => {
+        const ok = got[i] === ch;
+        const cur = st[ch] ?? [0, 0];
+        st[ch] = [cur[0] + (ok ? 1 : 0), cur[1] + 1];
+        if (ok) right++; else missed.set(ch, (missed.get(ch) ?? 0) + 1);
+        total++;
+      });
+      const allOk = want.length === got.length && want.every((c, i) => got[i] === c);
+      $('prPrompt').innerHTML = '';
+      $('prResult').innerHTML = `<span class="prscore ${allOk ? 'good' : 'low'}">${allOk ? '✓' : '✗'}</span> <span class="mono prbig">${esc(expect)}</span>${allOk ? '' : ` <span class="hint">you sent ${esc(mine.trim() || '(nothing)')}</span>`}`;
+      d.save(); renderChips();
+      await new Promise((r) => setTimeout(r, allOk ? 700 : 1800));
+    }
+    const worst = [...missed].sort((x, y) => y[1] - x[1]).slice(0, 4).map(([c]) => c);
+    status(total ? `Done: ${Math.round((right / total) * 100)}% of ${total} characters.${worst.length ? ` Most missed: ${worst.join(' ')}` : ''}` : 'Done.');
+  }
 
   // ---- playing ----
   /** Audio times for a piece of an over: the decoded characters' times bound each word. */
@@ -447,6 +559,10 @@ export function initPractice(d: PracticeDeps) {
     const s = P();
     for (const [id, k] of fields) ($(id) as HTMLInputElement).value = String(s[k]);
     audio.volume = s.volume;
+    ($('prScope') as HTMLSelectElement).value = s.drillScope ?? 'review';
+    ($('prGroup') as HTMLSelectElement).value = String(s.drillGroup ?? 1);
+    ($('prCount') as HTMLSelectElement).value = String(s.drillCount ?? 20);
+    if (s.lesson) lessonSel.value = s.lesson;
     $('prSideL').hidden = s.mode !== 'qso';
     $('prChunkL').hidden = s.mode !== 'copy';
     setHint();
@@ -498,6 +614,19 @@ export function initPractice(d: PracticeDeps) {
     return c.score;
   }
   async function run() {
+    if (item?.kind === 'drill') {
+      running = true;
+      ['prAgain', 'prNext', 'prStop'].forEach((id) => { ($(id) as HTMLButtonElement).disabled = false; });
+      ($('prStart') as HTMLButtonElement).disabled = true;
+      if (P().input === 'mic') await startMic();
+      if (P().input === 'midi') await startMidi();
+      try { await runDrill(); } finally {
+        running = false; audio.stop(); stopMic();
+        ['prAgain', 'prNext', 'prStop'].forEach((id) => { ($(id) as HTMLButtonElement).disabled = true; });
+        ($('prStart') as HTMLButtonElement).disabled = false;
+      }
+      return;
+    }
     const list = overs();
     if (!list.length) { d.flash('Pick a recording or a made-up QSO first', true); return; }
     const s = P();
