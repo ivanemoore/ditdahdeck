@@ -53,6 +53,10 @@ export interface Settings {
   mapOpts: MapOpts;
   /** Reopen the radio by itself when its USB connection drops (default on). */
   autoReconnect?: boolean;
+  /** Hunter goals, the streak rule, and whether the goals strip shows above the spots. */
+  goals?: import('./goals').Goal[];
+  streakKind?: 'hunt' | 'any';
+  goalStrip?: boolean;
   /** CAT port: auto = use the last port that worked (ask if it's missing or fails), ask = always ask, fixed = the one picked in Settings. */
   catPort: CatPort;
   /** How keyboard CW is sent: the radio's keyer memory over CAT, or keying DTR/RTS on a second port. */

@@ -57,6 +57,7 @@ import { httpGetText, tqslLocations, tqslSign, udpListen, watchAndroidUsb } from
 import { initSatWin } from './ui/satwin';
 import { UndoStack } from './log/undo';
 import { initPlanner } from './ui/planner';
+import { initGoals } from './ui/goalsui';
 import { initProp } from './ui/prop';
 import { nightPolygon } from './solar';
 import { parseJs8, parseWsjtx } from './net/companion';
@@ -92,6 +93,8 @@ import { openContests as openContestsUi } from './ui/contests';
 // Declared early: the rig status render can run before the code that sets these up.
 let satConnSeen: boolean | null = null;
 let propPill: ReturnType<typeof initProp> | undefined;
+let goalsUi: ReturnType<typeof initGoals> | undefined;
+let goalsRefreshT: ReturnType<typeof setTimeout> | undefined;
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -2262,6 +2265,7 @@ function renderLogFilters() {
   ($('#lfRole') as HTMLElement).hidden = !sel.value && !inp('#lfRef').value.trim();
 }
 function renderLog() {
+  clearTimeout(goalsRefreshT); goalsRefreshT = setTimeout(() => goalsUi?.refresh(), 400);
   $('#logCount').textContent = String(qsos.length);
   const today = new Date().toISOString().slice(0, 10);
   const todays = qsos.filter((q) => q.timeOn.slice(0, 10) === today);
@@ -4507,6 +4511,15 @@ propPill = initProp($('#propPill'), {
   setGreyline: (on) => { settings.mapOpts = { ...settings.mapOpts, greyline: on }; save(settings); mapLayersDirty = true; renderMapExtras(); },
 });
 setInterval(() => { if (settings.mapOpts.greyline) renderMapExtras(); }, 60_000);
+goalsUi = initGoals($('#goalStrip'), {
+  goals: () => settings.goals ?? [], setGoals: (g) => { settings.goals = g; save(settings); },
+  streakKind: () => settings.streakKind ?? 'hunt', setStreakKind: (k) => { settings.streakKind = k; save(settings); },
+  stripOn: () => settings.goalStrip !== false, setStripOn: (on) => { settings.goalStrip = on; save(settings); },
+  qsos: allQsos, importedParks: () => importedParks, dxccOf: (c) => dxccOf(c)?.dxcc ?? null, flash,
+});
+$('#btnGoals').addEventListener('click', () => goalsUi?.open());
+setTimeout(() => goalsUi?.refresh(), 1500); // once the country data has loaded
+setInterval(() => goalsUi?.refresh(), 10 * 60_000);
 const planner = initPlanner({
   getJson: httpGetJson, myGrid: () => settings.myGrid, km: () => settings.units === 'km', flash,
   radioBands: () => radioBandList() ?? BANDS.map((b) => b.name),

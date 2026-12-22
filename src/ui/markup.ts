@@ -61,6 +61,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
 
   <div class="rigpanel" id="rigPanel" hidden></div>
 
+  <div class="goalstrip" id="goalStrip" hidden title="Your goals and streak: click for details"></div>
   <div class="actstrip" id="actStrip" hidden>
     <span id="actRefs" class="actrefs"></span>
     <span class="actcount" title="QSOs today (UTC) for this activation — 10 make a valid POTA activation"><b id="actN">0</b>/10 <i class="actbar"><b id="actBar"></b></i></span>
@@ -154,6 +155,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
               <button type="button" id="btnFindDupes">Find duplicates</button>
               <button type="button" id="btnAwards">Statistics…</button>
               <button type="button" id="btnSummaries">Activation summaries…</button>
+              <button type="button" id="btnGoals">Goals and streak…</button>
               <button type="button" id="btnContests">Contests…</button>
               <button type="button" id="btnPotaFiles">Activation log files…</button>
               <button type="button" id="btnUploadPending">Upload pending to online logbooks</button>

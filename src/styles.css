@@ -1228,3 +1228,23 @@ button.mini .ico { width: 1em; height: 1em; }
 .pltab td:first-child { text-align: left; white-space: nowrap; }
 .plcheck { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
 .plactions { margin-top: 12px; gap: 8px; }
+
+/* Goals strip and window */
+.goalstrip { display: flex; align-items: center; gap: 14px; padding: 4px 10px; font-size: 12px; border-bottom: 1px solid var(--line); cursor: pointer; overflow: hidden; white-space: nowrap; }
+.goalstrip:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.glitem { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.glitem .glname { color: var(--muted); overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+.glitem.done b { color: var(--good); }
+.glbar { display: inline-block; width: 70px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--line) 80%, transparent); overflow: hidden; }
+.glbar > b { display: block; height: 100%; background: var(--accent); }
+.glitem.done .glbar > b, .glrow.done .glbar > b { background: var(--good); }
+.glbar.big { width: 100%; height: 7px; margin: 4px 0; }
+.glstreakpill { padding: 1px 8px; border-radius: 10px; background: var(--tint-accent); color: var(--accent-text); }
+.glstreakpill.pending { opacity: .75; }
+#dlgGoals { width: min(820px, 96vw); max-width: 96vw; }
+.glstreak { margin: 4px 0 10px; }
+.gllist { display: flex; flex-direction: column; gap: 10px; }
+.glrowhead { display: flex; align-items: center; gap: 6px; }
+.glrow .hint { margin: 2px 0 0; }
+#dlgGoals h3 { margin: 16px 0 6px; font-size: 14px; }
+@media (max-width: 720px) { .glitem .glname { max-width: 110px; } .glbar { width: 40px; } }
