@@ -55,6 +55,7 @@ import { ActivateView, activateHtml } from './activate';
 import { checkPartial, clearOffline, exportOfflineText, gunzipText, gzipText, importOfflineText, loadScp, lookupOffline, offlineMeta, parseScp, saveScp, scpDate, scpSize } from './callsigns';
 import { httpGetText, tqslLocations, tqslSign, udpListen, watchAndroidUsb } from './platform';
 import { initSatWin } from './ui/satwin';
+import { UndoStack } from './log/undo';
 import { initProp } from './ui/prop';
 import { nightPolygon } from './solar';
 import { parseJs8, parseWsjtx } from './net/companion';
@@ -193,6 +194,42 @@ function flash(msg: string, bad = false) {
   if (flashTimer) clearTimeout(flashTimer);
   flashTimer = setTimeout(renderLogHint, 5000);
 }
+
+// ---- Undo for log changes (the Undo button next to the log status, or Cmd/Ctrl+Z) ----
+const undoStack = new UndoStack<{ qsos: Qso[]; hist?: Qso[] }>(20);
+let undoTimer: ReturnType<typeof setTimeout> | null = null;
+/** Snapshot the log just before a change. `hist`: the change touches imported QSOs too. */
+function remember(label: string, hist: boolean, note?: string) {
+  undoStack.push(label, { qsos: qsos.slice(), hist: hist ? history.qsos.slice() : undefined }, note);
+}
+/** Show the Undo button for 15 seconds. */
+function offerUndo() {
+  const b = $('#btnUndo');
+  const e = undoStack.peek();
+  if (!e) return;
+  b.hidden = false;
+  b.title = `Undo: ${e.label} (Cmd/Ctrl+Z)`;
+  if (undoTimer) clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => { b.hidden = true; }, 15_000);
+}
+async function undoLast() {
+  const e = undoStack.pop();
+  $('#btnUndo').hidden = true;
+  if (!e) { flash('Nothing to undo'); return; }
+  qsos = e.before.qsos; saveLog(qsos);
+  if (e.before.hist) { history.qsos = e.before.hist; await saveHistory(history); wbIndex = null; }
+  logSel.clear(); renderLog();
+  flash(`Undone: ${e.label}${e.note ? `. ${e.note}` : ''}`);
+  if (undoStack.size) offerUndo();
+}
+$('#btnUndo').addEventListener('click', () => void undoLast());
+document.addEventListener('keydown', (ev) => {
+  if (!(ev.metaKey || ev.ctrlKey) || ev.key.toLowerCase() !== 'z' || ev.shiftKey) return;
+  const t = ev.target as HTMLElement;
+  if (t.closest('input, textarea, select, [contenteditable], dialog[open]')) return; // leave text undo alone
+  if (!undoStack.size || Date.now() - undoStack.peek()!.at > 10 * 60_000) return;
+  ev.preventDefault(); void undoLast();
+});
 
 // ======================================================================
 // Frequency display & tuning
@@ -2042,12 +2079,14 @@ const findDup = (q: Qso) => qsos.find((x) => x.call === q.call && x.mode === q.m
   && x.timeOn.slice(0, 10) === q.timeOn.slice(0, 10) && (x.theirRef ?? '') === (q.theirRef ?? ''));
 async function commitQso(q: Qso) {
   backfillDistance([q], settings.myGrid);
+  remember(`Logged ${q.call}`, false, settings.udp.enabled || (!settings.uploads.hold && (settings.uploads.qrzAuto || settings.uploads.clublogAuto || settings.uploads.wrlAuto || settings.uploads.eqslAuto || settings.uploads.lotwAuto)) ? 'If it already went to your logger or an online logbook, remove it there too.' : undefined);
   qsos.push(q);
   saveLog(qsos);
   await udp.logQso(q);
   void autoUpload(q);
   renderLog();
   flash(`✓ Logged ${q.call}${q.theirRef ? ` · ${q.theirSig ?? ''} ${q.theirRef}` : ''}`);
+  offerUndo();
 }
 /** The activator program/ref for a call if it's in the current spots. */
 const spotOf = (call: string) => spots.find((sp) => sp.call === call && sp.sig !== 'DX');
@@ -2307,9 +2346,10 @@ $('#logList').addEventListener('click', (e) => {
   if (del) {
     if (!confirm('Delete this QSO from DitDahDeck\'s log? (It stays in your logger if it was already sent.)')) return;
     const id = del.dataset.del!;
+    remember('Deleted a QSO', histIds.has(id));
     if (histIds.has(id)) { history.qsos = history.qsos.filter((q) => q.id !== id); void saveHistory(history); wbIndex = null; }
     else { qsos = qsos.filter((q) => q.id !== id); saveLog(qsos); }
-    logSel.delete(id); renderLog(); return;
+    logSel.delete(id); renderLog(); offerUndo(); return;
   }
   const pick = t.closest<HTMLInputElement>('[data-pick]');
   if (pick) { selectLog(pick.dataset.pick!, (e as MouseEvent).shiftKey ? 'range' : 'toggle'); return; }
@@ -2386,9 +2426,10 @@ $('#btnSelDelete').addEventListener('click', () => {
   const list = selectedQsos();
   if (!list.length || !confirm(`Delete ${list.length} selected QSO${list.length === 1 ? '' : 's'} from DitDahDeck's log? (They stay in your logger and online logbooks if already sent.)`)) return;
   const hadImported = history.qsos.some((q) => logSel.has(q.id));
+  remember(`Deleted ${list.length} QSO${list.length === 1 ? '' : 's'}`, hadImported);
   qsos = qsos.filter((q) => !logSel.has(q.id)); saveLog(qsos);
   if (hadImported) { history.qsos = history.qsos.filter((q) => !logSel.has(q.id)); void saveHistory(history); wbIndex = null; }
-  logSel.clear(); renderLog();
+  logSel.clear(); renderLog(); offerUndo();
   if (logDupes) toggleDupes(true);
 });
 $('#btnSelLogger').addEventListener('click', async () => {
@@ -2469,7 +2510,8 @@ $('#btnResend').addEventListener('click', async () => {
 });
 $('#btnClearLog').addEventListener('click', () => {
   if (!confirm('Delete all QSOs stored in DitDahDeck on this device? Export first if you need them.')) return;
-  qsos = []; saveLog(qsos); renderLog();
+  remember('Cleared the log', false);
+  qsos = []; saveLog(qsos); renderLog(); offerUndo();
 });
 
 // ======================================================================
@@ -4640,8 +4682,9 @@ async function updateQso(id: string, f: QsoFields): Promise<boolean> {
     const q = qsoFromFields(f, history.qsos[hi]);
     if (!q) return false;
     if (q.grid !== history.qsos[hi].grid || q.call !== history.qsos[hi].call) { delete q.distKm; delete q.lat; delete q.lon; }
-    history.qsos[hi] = q; await saveHistory(history); wbIndex = null;
-    renderLog(); flash(`Updated ${q.call} (imported QSO)`);
+    remember(`Edited ${q.call}`, true);
+    history.qsos = history.qsos.slice(); history.qsos[hi] = q; await saveHistory(history); wbIndex = null;
+    renderLog(); flash(`Updated ${q.call} (imported QSO)`); offerUndo();
     return true;
   }
   const i = qsos.findIndex((q) => q.id === id);
@@ -4650,13 +4693,17 @@ async function updateQso(id: string, f: QsoFields): Promise<boolean> {
   if (!q) return false;
   if (q.grid !== qsos[i].grid || q.call !== qsos[i].call) { delete q.distKm; delete q.lat; delete q.lon; }
   backfillDistance([q], settings.myGrid);
-  qsos[i] = q;
+  remember(`Edited ${q.call}`, false);
+  qsos = qsos.slice(); qsos[i] = q;
   saveLog(qsos);
   renderLog();
   flash(`Updated ${q.call}${isUploaded('qrz', id) || isUploaded('clublog', id) || isUploaded('wrl', id) ? ' (already uploaded: fix it there too)' : ''}`);
+  offerUndo();
   return true;
 }
 async function removeQso(id: string): Promise<boolean> {
+  remember('Deleted a QSO', history.qsos.some((q) => q.id === id));
+  setTimeout(offerUndo, 0);
   if (history.qsos.some((q) => q.id === id)) { history.qsos = history.qsos.filter((q) => q.id !== id); await saveHistory(history); wbIndex = null; renderLog(); return true; }
   qsos = qsos.filter((q) => q.id !== id);
   saveLog(qsos);

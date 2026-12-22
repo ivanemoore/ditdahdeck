@@ -148,7 +148,8 @@ table.activity { border-collapse: collapse; width: 100%; font: 11px var(--mono);
 .logbar .notes { width: 10em; }
 .logbar #btnLog { min-width: 5.5em; font-size: 1.15em; }
 .logstatus { flex-basis: 100%; font-size: .86em; color: var(--dim); }
-.logstatus.bad { color: var(--bad); }
+.logstatus .bad, #logHint.bad { color: var(--bad); }
+.undobtn { padding: 0 8px; margin-left: 6px; font-size: 12px; }
 
 /* ---------- Logbook drawer ---------- */
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(720px, 100%); z-index: 1000; background: var(--panel);

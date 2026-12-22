@@ -276,7 +276,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <label class="time">UTC<input id="qTime" inputmode="numeric" /></label>
     <input id="qNotes" class="notes" placeholder="Notes" />
     <button id="btnLog" class="primary">Log</button>
-    <div class="logstatus" id="logHint"></div>
+    <div class="logstatus"><span id="logHint"></span> <button type="button" class="sm undobtn" id="btnUndo" hidden>Undo</button></div>
   </footer>
 </div>
 
