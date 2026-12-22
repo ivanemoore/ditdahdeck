@@ -55,7 +55,8 @@ logbook and uploads, with screenshots.
   check before transmitting, **Clear spot** to find an open lane, and a GridTracker-style call roster (call, grid,
   country, state, signal, age, and whether they heard you on PSK Reporter).
 - **CW:** keyboard sending (through the radio's memory or by keying a line on the second USB port), macros,
-  Enter-sends-message, and a CW decoder.
+  Enter-sends-message, and a CW decoder. **CW practice:** record real QSOs off the air and replay them to copy
+  along, or work one side yourself with a paddle, key, MIDI adapter or your keyer's sidetone, without transmitting.
 - **Keyboard modes and WSPR:** the Digital screen also reads and sends PSK31/63/125, RTTY (45.45–75 baud,
   170–850 Hz shift), Olivia (4/125 to 32/1000) and Feld Hell, a WSPR beacon, and a WSPR decoder that lists
   everything heard each two-minute cycle (with optional WSPRnet upload). The Band menu knows each mode's usual

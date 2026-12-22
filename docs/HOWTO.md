@@ -307,6 +307,33 @@ Pick **CW** in the SSB / CW / Digital menu at the top.
 - **CW decode** listens to the radio audio at your CW pitch. **AFC** follows the strongest signal nearby;
   **Squelch** stops it printing noise. Drag the border above it to make the text area taller.
 
+### CW practice
+
+Nothing in practice transmits: the sound comes from your computer or phone, and the radio isn't keyed.
+
+- **Record a real QSO:** while listening in CW, press **● Rec** in the decoder bar, and **■** to stop (20 minutes
+  at most). The audio and what the decoder read are kept on this device, split into overs (one station's
+  transmission each). The two stations are told apart by their tones when they differ, otherwise they alternate.
+  Check them in the practice window: click **A/B** to change who sent an over, click its text to fix what the
+  decoder read, ✕ removes an over.
+- **Practice** (on the CW panel) opens the practice window. Pick one of your recordings, or a made-up **POTA**,
+  **Ragchew** or **Contest** QSO with you as station B. Tick the overs to use, then pick how to practise:
+  - **Listen:** plays them in turn; the text shows after each (or always, or never).
+  - **Copy: repeat what you hear:** plays an over, or a piece of it (about 5 words, 2 words or one word), then you
+    send it back with your key, or type it and press Enter. You get a score, with missed words crossed out.
+    **Again** replays it, **Next** moves on.
+  - **QSO: you send one side:** pick Station A or B. The other station's overs are played; when it's your turn,
+    send your over. A pause ends your turn, then you see how it compares with the original.
+- **Your key:**
+  - **Keyboard or USB paddle adapter:** `[` or Left Ctrl (or Z) = dit, `]` or Right Ctrl (or X) = dah, Space =
+    straight key. Most USB paddle adapters send these keys. The keyer is straight, iambic A or iambic B, with the
+    speed and sidetone you set.
+  - **MIDI** (for example a Vail adapter in MIDI mode): note 1 = dit, note 2 = dah, any other note = straight key.
+  - **Microphone:** let the computer hear your keyer's own sidetone or a practice oscillator, and DitDahDeck decodes
+    it. Use headphones for the replay so it isn't decoded too.
+  - **On-screen key:** press and hold KEY.
+- Made-up QSOs play at your WPM, with the spacing WPM for Farnsworth timing.
+
 ## 9. The logbook
 
 Press **Logbook**. With **Map and Logbook together** on (Settings → Display), the logbook sits beside the map

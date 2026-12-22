@@ -185,6 +185,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="chips" id="macros"></div>
     <button class="sm" data-wpm="-2">−</button><span class="pill" id="wpm">—</span><button class="sm" data-wpm="2">+</button>
     <button id="btnCwStop" class="sm">Stop</button>
+    <button id="btnCwPractice" class="sm" type="button" title="Practise CW: copy recorded or made-up QSOs, or send one side with your key (nothing is transmitted)">Practice</button>
     <button id="btnCwSettings" class="sm" type="button" title="CW keying and macros settings" aria-label="CW settings">⚙︎</button>
     <label class="hint inl" title="Enter in the call box sends CQ / exchange / TU and logs (N1MM-style). F1–F8 send the macros."><input type="checkbox" id="cwEsm" /> ESM</label>
     <label class="hint inl" title="Send the first macro over and over until you type a call"><input type="checkbox" id="cwRep" /> Repeat CQ every <input id="cwRepSec" class="sm secs" inputmode="numeric" /> s</label>
@@ -249,6 +250,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="hint inl" title="How far above the noise a signal must be before it's decoded. Raise it if noise turns into letters; lower it for weak signals.">Squelch <input type="range" id="cwRxSq" min="6" max="30" step="1" style="width:90px" /> <span id="cwRxSqV" class="mono"></span></label>
       <span class="hint ell" id="cwRxNote"></span>
       <span class="spacer"></span>
+      <button class="sm cwrec" id="cwRec" title="Record what you're hearing (audio and decoded text) for CW practice">● Rec</button>
       <button class="sm" id="cwRxPause">Pause</button>
       <button class="sm" id="cwRxClear">Clear</button>
     </div>

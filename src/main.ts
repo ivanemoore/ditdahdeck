@@ -66,6 +66,7 @@ import { fmtDist, toUnit, unitMetres } from './units';
 import { addSplitter, clamp } from './ui/splitter';
 import { initBackup } from './ui/backup';
 import { buildSettingsNav, type SettingsNav } from './ui/settingsnav';
+import { CwRecorder, defaultPractice, initPractice } from './ui/practice';
 import { initRigAuto, opModeKey } from './rigauto';
 import { CachedTiles, clearTileCache, tileCacheStats } from './maptiles';
 import { spottedHamSource } from './spots/spottedham';
@@ -611,6 +612,8 @@ function updateCwStrip() {
 
 // ---- CW decoder (shown with the CW keyboard; sits under the waterfall when that's open) ----
 let cwDec: CwDecoder | null = null;
+/** Recording for CW practice (● Rec in the decoder bar). */
+let cwRecorder: CwRecorder | null = null;
 /** The CW decoder's share of the radio audio (audiohub.ts). */
 let cwRxAudio: AudioUse | null = null;
 let cwRxStarting = false;
@@ -633,6 +636,7 @@ $('#cwRxPause').addEventListener('click', () => {
   updateCwRx(isCwStripShown());
 });
 function cwRxAppend(t: string) {
+  if (cwRecorder && cwDec) cwRecorder.char(t, cwDec.tone, cwDec.wpm);
   const el = $('#cwRxText');
   if (t === ' ' && (el.textContent ?? '').endsWith(' ')) return;
   el.textContent = ((el.textContent ?? '') + t).slice(-2000);
@@ -645,6 +649,7 @@ function feedCwDecoder(d: Float32Array, rate: number) {
   }
   // Don't decode our own sending (break-in sidetone / receiver recovering).
   if (st.tx) { cwDec.reset(); return; }
+  cwRecorder?.feed(d, rate);
   cwDec.process(d);
 }
 async function stopCwRxAudio() {
@@ -4753,4 +4758,30 @@ settingsNav = buildSettingsNav(dlg, {
 });
 $('#f8Gear').replaceWith($('#f8Gear').cloneNode(true));
 $('#f8Gear').addEventListener('click', () => { $('#btnSettings').click(); settingsNav?.goTo('digital'); });
+// ---- CW practice: record QSOs from the decoder, practise copying or one side of a QSO (nothing transmits) ----
+const practice = initPractice({
+  settings: () => (settings.cwPractice ??= defaultPractice()),
+  save: () => save(settings), myCall: () => settings.myCall, flash,
+});
+$('#btnCwPractice').addEventListener('click', () => void practice.open());
+let cwRecTimer: ReturnType<typeof setInterval> | undefined;
+$('#cwRec').addEventListener('click', async () => {
+  const b = $('#cwRec');
+  if (!cwRecorder) {
+    if (!settings.cwDecode.on) $('#cwRxPause').click(); // the decoder has to be listening
+    cwRecorder = new CwRecorder();
+    b.classList.add('on');
+    const tick = () => { const s = Math.floor(cwRecorder?.seconds ?? 0); b.textContent = `■ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (s >= 20 * 60) b.click(); };
+    tick(); cwRecTimer = setInterval(tick, 500);
+    flash('Recording the CW you hear (press ■ to stop)');
+    return;
+  }
+  clearInterval(cwRecTimer);
+  const rec = cwRecorder.finish(st.freqHz);
+  cwRecorder = null;
+  b.classList.remove('on'); b.textContent = '● Rec';
+  if (!rec.overs.length) { flash('Nothing was decoded, so the recording wasn\'t kept', true); return; }
+  try { await practice.saveRecording(rec); flash(`Saved for CW practice: ${rec.title}`); void practice.open(rec.id); }
+  catch (e) { flash(`Couldn't save the recording: ${(e as Error).message}`, true); }
+});
 $('#btnCwSettings').addEventListener('click', () => { $('#btnSettings').click(); settingsNav?.goTo('radio', 'cw-keying'); });

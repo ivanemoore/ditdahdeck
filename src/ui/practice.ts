@@ -1,0 +1,562 @@
+// CW practice window: record real QSOs from the radio (audio + what the decoder read), then replay them to copy
+// along, or work one side of the QSO yourself with a paddle or key, without transmitting. Nothing here keys the
+// radio: the sidetone is played by the computer or phone.
+import { CwDecoder } from '../digi/cwdecode';
+import { chunkWords, compareCopy, ditPattern, generatedQso, IambicKeyer, segmentOvers, TimingDecoder, type DecodedChar, type Over } from '../cw/practice';
+
+const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const REC_RATE = 8000;
+
+export interface PracticeRec {
+  id: string;
+  title: string;
+  date: string;
+  freqHz: number;
+  rate: number;
+  /** 16-bit audio at `rate`. */
+  pcm: ArrayBuffer;
+  chars: DecodedChar[];
+  overs: Over[];
+}
+export interface PracticeSettings {
+  mode: 'listen' | 'copy' | 'qso';
+  side: 'A' | 'B';
+  chunk: number;
+  show: 'after' | 'always' | 'never';
+  input: 'keys' | 'midi' | 'mic' | 'screen';
+  keyer: 'straight' | 'A' | 'B';
+  wpm: number;
+  farnsworth: number;
+  tone: number;
+  volume: number;
+  micId: string;
+}
+export const defaultPractice = (): PracticeSettings => ({ mode: 'copy', side: 'B', chunk: 0, show: 'after', input: 'keys', keyer: 'A', wpm: 18, farnsworth: 18, tone: 600, volume: 0.5, micId: '' });
+
+// ---------------------------------------------------------------------------------------------------------------
+// Storage (IndexedDB): recordings stay on this device.
+const DB = 'ditdahdeck-cwpractice';
+function db(): Promise<IDBDatabase> {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('recs', { keyPath: 'id' });
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function tx<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const d = await db();
+  return new Promise((res, rej) => { const q = f(d.transaction('recs', mode).objectStore('recs')); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+}
+export const listRecs = () => tx<PracticeRec[]>('readonly', (s) => s.getAll() as IDBRequest<PracticeRec[]>);
+export const putRec = (r: PracticeRec) => tx('readwrite', (s) => s.put(r));
+export const deleteRec = (id: string) => tx('readwrite', (s) => s.delete(id));
+
+// ---------------------------------------------------------------------------------------------------------------
+/** Records the radio audio (8 kHz, 16-bit) and the decoder's characters with their times. */
+export class CwRecorder {
+  private chunks: Int16Array[] = [];
+  private n = 0;
+  private acc = 0;
+  private accN = 0;
+  private phase = 0;
+  private chars: DecodedChar[] = [];
+  private cur = new Int16Array(4096);
+  private curN = 0;
+  readonly startedAt = new Date();
+  /** Seconds recorded so far. */
+  get seconds() { return this.n / REC_RATE; }
+  feed(d: Float32Array, rate: number) {
+    // Average down to 8 kHz (plenty for CW tones).
+    const step = rate / REC_RATE;
+    for (let i = 0; i < d.length; i++) {
+      this.acc += d[i]; this.accN++; this.phase += 1;
+      if (this.phase >= step) {
+        this.phase -= step;
+        const v = Math.max(-1, Math.min(1, (this.acc / this.accN) * 1.5));
+        this.cur[this.curN++] = Math.round(v * 32767);
+        this.acc = 0; this.accN = 0; this.n++;
+        if (this.curN === this.cur.length) { this.chunks.push(this.cur); this.cur = new Int16Array(4096); this.curN = 0; }
+      }
+    }
+  }
+  char(ch: string, tone: number, wpm: number) { this.chars.push({ t: this.seconds, ch, tone, wpm }); }
+  finish(freqHz: number): PracticeRec {
+    const all = new Int16Array(this.n);
+    let o = 0;
+    for (const c of this.chunks) { all.set(c, o); o += c.length; }
+    all.set(this.cur.subarray(0, this.curN), o);
+    const overs = segmentOvers(this.chars);
+    const first = overs[0]?.text.match(/\b(?:DE\s+)?([A-Z]{1,2}\d[A-Z]{1,3})\b/)?.[1];
+    const d = this.startedAt;
+    return {
+      id: `r${d.getTime()}`, date: d.toISOString(), freqHz, rate: REC_RATE, pcm: all.buffer, chars: this.chars, overs,
+      title: `${first ? `${first} · ` : ''}${freqHz ? `${(freqHz / 1e6).toFixed(3)} MHz · ` : ''}${d.toISOString().slice(0, 16).replace('T', ' ')}z`,
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Sound: one AudioContext for replay, made-up QSOs and the sidetone.
+class PracticeAudio {
+  ctx: AudioContext | null = null;
+  private side: { osc: OscillatorNode; gain: GainNode } | null = null;
+  private playing: AudioScheduledSourceNode[] = [];
+  private endTimer: ReturnType<typeof setTimeout> | null = null;
+  private endRes: (() => void) | null = null;
+  volume = 0.5;
+  ac() { if (!this.ctx) this.ctx = new AudioContext(); void this.ctx.resume(); return this.ctx; }
+  stop() {
+    for (const s of this.playing) { try { s.stop(); } catch { /* already stopped */ } }
+    this.playing = [];
+    if (this.endTimer) clearTimeout(this.endTimer);
+    this.endTimer = null;
+    this.endRes?.(); this.endRes = null;
+  }
+  private until(sec: number) { return new Promise<void>((r) => { this.endRes = r; this.endTimer = setTimeout(() => { this.endRes = null; r(); }, sec * 1000 + 60); }); }
+  /** Play part of a recording (seconds). */
+  playPcm(rec: PracticeRec, start: number, end: number) {
+    this.stop();
+    const ctx = this.ac();
+    const pcm = new Int16Array(rec.pcm);
+    const a = Math.max(0, Math.floor(start * rec.rate)), b = Math.min(pcm.length, Math.ceil(end * rec.rate));
+    if (b <= a) return Promise.resolve();
+    const buf = ctx.createBuffer(1, b - a, rec.rate);
+    const ch = buf.getChannelData(0);
+    for (let i = a; i < b; i++) ch[i - a] = pcm[i] / 32768;
+    const src = ctx.createBufferSource();
+    const g = ctx.createGain(); g.gain.value = Math.min(2, this.volume * 2);
+    src.buffer = buf; src.connect(g).connect(ctx.destination); src.start();
+    this.playing = [src];
+    return this.until((b - a) / rec.rate);
+  }
+  /** Play text as CW. Farnsworth: letters at `wpm`, spacing as slow as `fwpm`. */
+  playText(text: string, wpm: number, fwpm: number, tone: number) {
+    this.stop();
+    const ctx = this.ac();
+    const dit = 1.2 / wpm;
+    const gapK = fwpm < wpm ? (wpm / Math.max(5, fwpm)) : 1;
+    const pat = ditPattern(text, gapK);
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.frequency.value = tone; g.gain.value = 0;
+    osc.connect(g).connect(ctx.destination);
+    let t = ctx.currentTime + 0.15;
+    const vol = this.volume * 0.6;
+    for (let i = 0; i < pat.length; i++) {
+      const d = pat[i] * dit;
+      if (i % 2 === 0) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.setValueAtTime(vol, t + d - 0.004); g.gain.linearRampToValueAtTime(0, t + d); }
+      t += d;
+    }
+    osc.start(); osc.stop(t + 0.1);
+    this.playing = [osc];
+    return this.until(t - ctx.currentTime + 0.1);
+  }
+  /** Sidetone for the user's keying. */
+  key(down: boolean, tone: number) {
+    const ctx = this.ac();
+    if (!this.side) {
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      gain.gain.value = 0; osc.connect(gain).connect(ctx.destination); osc.start();
+      this.side = { osc, gain };
+    }
+    const { osc, gain } = this.side;
+    osc.frequency.value = tone;
+    const t = ctx.currentTime;
+    gain.gain.cancelScheduledValues(t);
+    gain.gain.setTargetAtTime(down ? this.volume * 0.6 : 0, t, 0.003);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+export interface PracticeDeps {
+  settings(): PracticeSettings;
+  save(): void;
+  myCall(): string;
+  flash(msg: string, bad?: boolean): void;
+}
+type Item = { kind: 'rec'; rec: PracticeRec } | { kind: 'gen'; title: string; overs: { side: 'A' | 'B'; text: string }[] };
+
+export function initPractice(d: PracticeDeps) {
+  const dlg = document.createElement('dialog');
+  dlg.id = 'dlgPractice';
+  dlg.innerHTML = `<form method="dialog">
+    <div class="prhead"><h2>CW practice</h2><span class="hint">Nothing here transmits: the sound is from this device.</span><span class="spacer"></span><button value="close" class="sm">Close</button></div>
+    <div class="prbody">
+      <aside class="prlib">
+        <b class="hint">Your recordings</b>
+        <div id="prRecs" class="prrecs"></div>
+        <p class="hint">Record a QSO from the CW decoder (● Rec) while you listen on the air.</p>
+        <b class="hint">Made-up QSOs</b>
+        <div class="prgen"><button type="button" class="sm" data-gen="pota">POTA</button><button type="button" class="sm" data-gen="ragchew">Ragchew</button><button type="button" class="sm" data-gen="contest">Contest</button></div>
+      </aside>
+      <section class="prmain">
+        <div class="prtitle"><input id="prTitle" class="grow" aria-label="Title" /><button type="button" class="sm" id="prDel" title="Delete this recording">Delete</button></div>
+        <div class="row prset">
+          <label>Practice <select id="prMode"><option value="listen">Listen</option><option value="copy">Copy: repeat what you hear</option><option value="qso">QSO: you send one side</option></select></label>
+          <label id="prSideL">You are <select id="prSide"><option value="A">Station A</option><option value="B">Station B</option></select></label>
+          <label id="prChunkL">A piece at a time <select id="prChunk"><option value="0">Whole over</option><option value="5">About 5 words</option><option value="2">About 2 words</option><option value="1">One word</option></select></label>
+          <label>Show the text <select id="prShow"><option value="after">After</option><option value="always">Always</option><option value="never">Never</option></select></label>
+        </div>
+        <div class="row prset">
+          <label>Your key <select id="prInput"><option value="keys">Keyboard or USB paddle adapter</option><option value="midi">MIDI (e.g. Vail adapter)</option><option value="mic">Microphone (your keyer's sidetone)</option><option value="screen">On-screen key</option></select></label>
+          <label id="prKeyerL">Keyer <select id="prKeyer"><option value="straight">Straight key / bug</option><option value="A">Iambic A</option><option value="B">Iambic B</option></select></label>
+          <label style="width:90px">WPM <input id="prWpm" type="number" min="5" max="45" /></label>
+          <label style="width:110px" title="Made-up QSOs: letters at WPM, gaps as slow as this">Spacing WPM <input id="prFw" type="number" min="5" max="45" /></label>
+          <label style="width:90px">Tone Hz <input id="prTone" type="number" min="300" max="1200" step="10" /></label>
+          <label style="width:120px">Volume <input id="prVol" type="range" min="0" max="1" step="0.05" /></label>
+          <label id="prMicL" hidden>Microphone <select id="prMic"></select></label>
+        </div>
+        <p class="hint" id="prKeyHint"></p>
+        <div id="prOvers" class="provers"></div>
+        <div class="prrun">
+          <div class="prctl"><button type="button" class="primary" id="prStart">Start</button><button type="button" class="sm" id="prAgain" disabled>Again</button><button type="button" class="sm" id="prNext" disabled>Next</button><button type="button" class="sm" id="prStop" disabled>Stop</button><span class="hint" id="prStatus"></span></div>
+          <div class="prprompt" id="prPrompt"></div>
+          <div class="prmine mono" id="prMine" title="What you're sending"></div>
+          <div class="row"><input id="prType" class="grow mono" placeholder="…or type what you copied and press Enter" autocapitalize="characters" /><button type="button" class="sm prkey" id="prKey" hidden title="Press and hold to key">KEY</button></div>
+          <div class="prresult" id="prResult"></div>
+        </div>
+      </section>
+    </div>
+  </form>`;
+  document.body.append(dlg);
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => dlg.querySelector<T>(`#${id}`)!;
+  const P = d.settings;
+  const audio = new PracticeAudio();
+  let recs: PracticeRec[] = [];
+  let item: Item | null = null;
+  let picked = new Set<number>(); // overs to use (all by default)
+
+  // ---- library ----
+  async function loadRecs() {
+    try { recs = (await listRecs()).sort((a, b) => b.date.localeCompare(a.date)); } catch { recs = []; }
+    $('prRecs').innerHTML = recs.length
+      ? recs.map((r) => `<button type="button" class="prrec ${item?.kind === 'rec' && item.rec.id === r.id ? 'on' : ''}" data-rec="${r.id}"><span>${esc(r.title)}</span><span class="hint">${r.overs.length} overs · ${Math.round(new Int16Array(r.pcm).length / r.rate)} s</span></button>`).join('')
+      : '<p class="hint">None yet.</p>';
+  }
+  $('prRecs').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-rec]');
+    const r = recs.find((x) => x.id === b?.dataset.rec);
+    if (r) select({ kind: 'rec', rec: r });
+  });
+  dlg.querySelector('.prgen')!.addEventListener('click', (e) => {
+    const k = (e.target as HTMLElement).closest<HTMLElement>('[data-gen]')?.dataset.gen as 'pota' | 'ragchew' | 'contest' | undefined;
+    if (k) { const g = generatedQso(k, d.myCall()); select({ kind: 'gen', title: g.title, overs: g.overs }); }
+  });
+  const overs = (): { side: 'A' | 'B'; text: string; o?: Over }[] =>
+    !item ? [] : item.kind === 'gen' ? item.overs : item.rec.overs.map((o) => ({ side: o.side, text: o.text, o }));
+  function select(it: Item) {
+    stop();
+    item = it;
+    picked = new Set(overs().map((_, i) => i));
+    $<HTMLInputElement>('prTitle').value = it.kind === 'rec' ? it.rec.title : it.title;
+    $<HTMLInputElement>('prTitle').readOnly = it.kind !== 'rec';
+    $('prDel').hidden = it.kind !== 'rec';
+    renderOvers(); void loadRecs();
+    $('prPrompt').textContent = ''; $('prResult').innerHTML = ''; $('prMine').textContent = '';
+  }
+  function renderOvers() {
+    const list = overs();
+    const rec = item?.kind === 'rec';
+    $('prOvers').innerHTML = list.length ? list.map((o, i) => `<div class="prover side${o.side}" data-i="${i}">
+        <input type="checkbox" data-pick="${i}" ${picked.has(i) ? 'checked' : ''} title="Use this over" />
+        <button type="button" class="sm prside" data-side="${i}" title="Which station sent it (click to change)">${o.side}</button>
+        <span class="prtext mono" ${rec ? `contenteditable="true" data-edit="${i}" title="Fix what the decoder read"` : ''}>${esc(o.text)}</span>
+        ${o.o ? `<span class="hint">${o.o.wpm} wpm · ${o.o.tone} Hz</span>` : ''}
+        <button type="button" class="sm" data-play="${i}" title="Play this over">▶</button>
+        ${rec ? `<button type="button" class="sm" data-rm="${i}" title="Remove this over">✕</button>` : ''}
+      </div>`).join('') : '<p class="hint">Pick a recording or a made-up QSO.</p>';
+  }
+  $('prOvers').addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const side = t.closest<HTMLElement>('[data-side]'), play = t.closest<HTMLElement>('[data-play]'), rm = t.closest<HTMLElement>('[data-rm]'), pk = t.closest<HTMLInputElement>('[data-pick]');
+    if (pk) { const i = +pk.dataset.pick!; if (pk.checked) picked.add(i); else picked.delete(i); return; }
+    if (!item) return;
+    if (side) {
+      const i = +side.dataset.side!;
+      if (item.kind === 'rec') { const o = item.rec.overs[i]; o.side = o.side === 'A' ? 'B' : 'A'; void putRec(item.rec); }
+      else item.overs[i].side = item.overs[i].side === 'A' ? 'B' : 'A';
+      renderOvers();
+    } else if (play) void playOver(+play.dataset.play!);
+    else if (rm && item.kind === 'rec') { item.rec.overs.splice(+rm.dataset.rm!, 1); void putRec(item.rec); picked = new Set(overs().map((_, i) => i)); renderOvers(); void loadRecs(); }
+  });
+  $('prOvers').addEventListener('focusout', (e) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-edit]');
+    if (!el || item?.kind !== 'rec') return;
+    const o = item.rec.overs[+el.dataset.edit!];
+    const txt = (el.textContent ?? '').toUpperCase().replace(/\s+/g, ' ').trim();
+    if (o && txt !== o.text) { o.text = txt; void putRec(item.rec); }
+  });
+  $<HTMLInputElement>('prTitle').addEventListener('change', () => {
+    if (item?.kind !== 'rec') return;
+    item.rec.title = $<HTMLInputElement>('prTitle').value.trim() || item.rec.title; void putRec(item.rec); void loadRecs();
+  });
+  $('prDel').addEventListener('click', async () => {
+    if (item?.kind !== 'rec' || !confirm(`Delete the recording "${item.rec.title}"?`)) return;
+    await deleteRec(item.rec.id); item = null; renderOvers(); void loadRecs();
+    $<HTMLInputElement>('prTitle').value = '';
+  });
+
+  // ---- playing ----
+  /** Audio times for a piece of an over: the decoded characters' times bound each word. */
+  function pieceTimes(o: Over, rec: PracticeRec, piece: number, n: number): [number, number] {
+    if (!n) return [o.start, o.end];
+    const cs = rec.chars.filter((c) => c.t >= o.start && c.t <= o.end + 0.01);
+    const words: { a: number; b: number }[] = [];
+    let cur: { a: number; b: number } | null = null, prevT = o.start;
+    for (const c of cs) {
+      if (c.ch === ' ') { if (cur) { words.push(cur); cur = null; } prevT = c.t; continue; }
+      if (!cur) cur = { a: prevT, b: c.t };
+      cur.b = c.t; prevT = c.t;
+    }
+    if (cur) words.push(cur);
+    const w = words.slice(piece * n, piece * n + n);
+    if (!w.length) return [o.start, o.end];
+    return [Math.max(o.start, w[0].a - 0.05), w.at(-1)!.b + 0.35];
+  }
+  function playOver(i: number, piece = -1) {
+    const s = P(), list = overs(), x = list[i];
+    if (!x) return Promise.resolve();
+    if (x.o && item?.kind === 'rec') {
+      const [a, b] = piece >= 0 ? pieceTimes(x.o, item.rec, piece, s.chunk) : [x.o.start, x.o.end];
+      return audio.playPcm(item.rec, a, b);
+    }
+    const text = piece >= 0 ? chunkWords(x.text, s.chunk)[piece] ?? x.text : x.text;
+    return audio.playText(text, s.wpm, s.farnsworth, s.tone);
+  }
+
+  // ---- your key ----
+  const decoder = new TimingDecoder(P().wpm, true);
+  let mine = '';
+  decoder.onText = (t) => { mine += t; $('prMine').textContent = mine; lastSent = performance.now(); };
+  let lastSent = 0;
+  const keyDown = (down: boolean) => { audio.key(down, P().tone); if (down) decoder.down(); else decoder.up(); lastSent = performance.now(); };
+  let iambic: IambicKeyer | null = null;
+  const ensureKeyer = () => { const s = P(); if (!iambic) iambic = new IambicKeyer(s.wpm, s.keyer === 'B' ? 'B' : 'A', keyDown); iambic.wpm = s.wpm; iambic.mode = s.keyer === 'B' ? 'B' : 'A'; return iambic; };
+  /** Paddles and keys from any input: straight key, or a paddle side. */
+  function input(which: 'straight' | 'dit' | 'dah', down: boolean) {
+    if (!dlg.open) return;
+    const s = P();
+    if (s.keyer === 'straight' || which === 'straight') keyDown(down);
+    else ensureKeyer().paddle(which, down);
+  }
+  // Keyboard: [ or Left Ctrl or Z = dit, ] or Right Ctrl or X = dah, Space = straight key. Most USB paddle
+  // adapters send one of these.
+  const keyMap = (e: KeyboardEvent): 'straight' | 'dit' | 'dah' | null => {
+    if (e.code === 'BracketLeft' || e.code === 'ControlLeft' || e.code === 'KeyZ' || e.code === 'Period') return 'dit';
+    if (e.code === 'BracketRight' || e.code === 'ControlRight' || e.code === 'KeyX' || e.code === 'Slash') return 'dah';
+    if (e.code === 'Space') return 'straight';
+    return null;
+  };
+  const held = new Set<string>();
+  const onKey = (down: boolean) => (e: KeyboardEvent) => {
+    if (!dlg.open || P().input !== 'keys') return;
+    const tgt = e.target as HTMLElement;
+    if (tgt.matches('input:not([type=checkbox]):not([type=range]), select, textarea, [contenteditable=true]')) return;
+    const k = keyMap(e);
+    if (!k) return;
+    e.preventDefault();
+    if (down) { if (held.has(e.code)) return; held.add(e.code); } else held.delete(e.code);
+    input(k, down);
+  };
+  dlg.addEventListener('keydown', onKey(true));
+  dlg.addEventListener('keyup', onKey(false));
+  // On-screen key.
+  const sk = $('prKey');
+  sk.addEventListener('pointerdown', (e) => { e.preventDefault(); sk.setPointerCapture(e.pointerId); input('straight', true); });
+  sk.addEventListener('pointerup', () => input('straight', false));
+  sk.addEventListener('pointercancel', () => input('straight', false));
+  // MIDI (a Vail adapter in MIDI mode, or any MIDI key): note 0 = straight key, 1 = dit, 2 = dah; other notes key straight.
+  let midi: MIDIAccess | null = null;
+  async function startMidi() {
+    if (midi || !('requestMIDIAccess' in navigator)) { if (!('requestMIDIAccess' in navigator)) d.flash('MIDI isn\'t available here', true); return; }
+    try {
+      midi = await navigator.requestMIDIAccess();
+      const hook = () => midi!.inputs.forEach((inp) => {
+        inp.onmidimessage = (m) => {
+          if (P().input !== 'midi' || !m.data) return;
+          const [st, note, vel] = m.data;
+          const on = (st & 0xf0) === 0x90 && vel > 0, off = (st & 0xf0) === 0x80 || ((st & 0xf0) === 0x90 && vel === 0);
+          if (!on && !off) return;
+          input(note === 1 ? 'dit' : note === 2 ? 'dah' : 'straight', on);
+        };
+      });
+      hook(); midi.onstatechange = hook;
+      setHint();
+    } catch (e) { d.flash(`MIDI: ${(e as Error).message}`, true); }
+  }
+  // Microphone: decode your keyer's sidetone (or a practice oscillator) with the CW decoder.
+  let mic: { stream: MediaStream; ctx: AudioContext; proc: ScriptProcessorNode; dec: CwDecoder } | null = null;
+  async function startMic() {
+    stopMic();
+    try {
+      const s = P();
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: s.micId ? { exact: s.micId } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      const ctx = new AudioContext();
+      const src = ctx.createMediaStreamSource(stream);
+      const proc = ctx.createScriptProcessor(2048, 1, 1);
+      const dec = new CwDecoder({ sampleRate: ctx.sampleRate, toneHz: s.tone, afcHz: 300, wpm: s.wpm, squelchDb: 10 });
+      dec.onText = (t) => { mine += t; $('prMine').textContent = mine; lastSent = performance.now(); };
+      proc.onaudioprocess = (ev) => { const x = ev.inputBuffer.getChannelData(0); dec.process(x); if (dec.snrDb > 10) lastSent = performance.now(); };
+      src.connect(proc); proc.connect(ctx.destination);
+      mic = { stream, ctx, proc, dec };
+      void fillMics();
+    } catch (e) { d.flash(`Microphone: ${(e as Error).message}`, true); }
+  }
+  function stopMic() { if (!mic) return; mic.proc.disconnect(); mic.stream.getTracks().forEach((t) => t.stop()); void mic.ctx.close(); mic = null; }
+  async function fillMics() {
+    try {
+      const list = (await navigator.mediaDevices.enumerateDevices()).filter((x) => x.kind === 'audioinput');
+      $('prMic').innerHTML = `<option value="">Default microphone</option>${list.filter((x) => x.deviceId && x.deviceId !== 'default').map((x) => `<option value="${esc(x.deviceId)}">${esc(x.label || 'Microphone')}</option>`).join('')}`;
+      $<HTMLSelectElement>('prMic').value = P().micId;
+    } catch { /* no permission yet */ }
+  }
+  function setHint() {
+    const s = P();
+    $('prKeyHint').textContent = s.input === 'keys' ? 'Paddle: [ or Left Ctrl (or Z) = dit, ] or Right Ctrl (or X) = dah. Straight key: Space. Most USB paddle adapters send these keys.'
+      : s.input === 'midi' ? (midi ? `MIDI: ${midi.inputs.size} input${midi.inputs.size === 1 ? '' : 's'}. Note 1 = dit, 2 = dah, others = straight key.` : 'MIDI: press Start to connect.')
+      : s.input === 'mic' ? 'Microphone: let the computer hear your keyer\'s sidetone or practice oscillator; DitDahDeck decodes it. Use headphones for the replay so it isn\'t decoded too.'
+      : 'Press and hold KEY (mouse or finger) as a straight key.';
+    $('prKey').hidden = s.input !== 'screen';
+    $('prMicL').hidden = s.input !== 'mic';
+    $('prKeyerL').hidden = s.input === 'mic' || s.input === 'screen';
+  }
+
+  // ---- settings fields ----
+  const fields: [string, keyof PracticeSettings, 'num' | 'str'][] = [
+    ['prMode', 'mode', 'str'], ['prSide', 'side', 'str'], ['prChunk', 'chunk', 'num'], ['prShow', 'show', 'str'], ['prInput', 'input', 'str'],
+    ['prKeyer', 'keyer', 'str'], ['prWpm', 'wpm', 'num'], ['prFw', 'farnsworth', 'num'], ['prTone', 'tone', 'num'], ['prVol', 'volume', 'num'], ['prMic', 'micId', 'str'],
+  ];
+  function fill() {
+    const s = P();
+    for (const [id, k] of fields) ($(id) as HTMLInputElement).value = String(s[k]);
+    audio.volume = s.volume;
+    $('prSideL').hidden = s.mode !== 'qso';
+    $('prChunkL').hidden = s.mode !== 'copy';
+    setHint();
+  }
+  for (const [id, k, t] of fields) {
+    $(id).addEventListener('change', () => {
+      const v = ($(id) as HTMLInputElement).value;
+      (P() as unknown as Record<string, unknown>)[k] = t === 'num' ? Number(v) || 0 : v;
+      const s = P();
+      s.wpm = Math.max(5, Math.min(45, s.wpm || 18)); s.farnsworth = Math.max(5, Math.min(s.wpm, s.farnsworth || s.wpm)); s.tone = Math.max(300, Math.min(1200, s.tone || 600));
+      d.save(); fill();
+      if (k === 'input' && s.input === 'midi') void startMidi();
+      if ((k === 'input' || k === 'micId') && running && s.input === 'mic') void startMic(); else if (k === 'input' && s.input !== 'mic') stopMic();
+    });
+  }
+
+  // ---- the practice run ----
+  let running = false;
+  let wake: (() => void) | null = null;
+  let action: 'next' | 'again' | 'stop' | null = null;
+  const wait = () => new Promise<void>((r) => { wake = r; });
+  const poke = (a: 'next' | 'again' | 'stop') => { action = a; audio.stop(); wake?.(); wake = null; };
+  $('prNext').addEventListener('click', () => poke('next'));
+  $('prAgain').addEventListener('click', () => poke('again'));
+  $('prStop').addEventListener('click', () => stop());
+  $<HTMLInputElement>('prType').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); mine = $<HTMLInputElement>('prType').value.toUpperCase(); poke('next'); } });
+  function stop() { if (!running) return; poke('stop'); }
+  const status = (t: string) => { $('prStatus').textContent = t; };
+  /** Wait for the user to send: done after a pause once they've started, or Next / Enter. */
+  async function yourTurn(expect: string, showText: boolean): Promise<'next' | 'again' | 'stop'> {
+    mine = ''; $('prMine').textContent = ''; $<HTMLInputElement>('prType').value = '';
+    decoder.reset(); mic?.dec.reset();
+    $('prPrompt').innerHTML = `<b>Your turn.</b> ${showText ? `Send: <span class="mono">${esc(expect)}</span>` : 'Send it back.'}`;
+    action = null; lastSent = 0;
+    const started = performance.now();
+    return new Promise((res) => {
+      const iv = setInterval(() => {
+        const idle = lastSent && performance.now() - lastSent > Math.max(2200, 7 * 1200 / P().wpm + 1200);
+        if (action || idle || performance.now() - started > 120_000) { clearInterval(iv); const a = action ?? 'next'; action = null; res(a); }
+      }, 100);
+      wake = () => { clearInterval(iv); const a = action ?? 'next'; action = null; res(a); };
+    });
+  }
+  function showResult(expect: string, got: string) {
+    const c = compareCopy(expect, got);
+    $('prResult').innerHTML = `<span class="prscore ${c.score >= 0.9 ? 'good' : c.score >= 0.6 ? 'mid' : 'low'}">${Math.round(c.score * 100)}%</span>
+      ${c.words.map((w) => `<span class="${w.ok ? 'wok' : 'wmiss'}">${esc(w.w)}</span>`).join(' ')}
+      <div class="hint">You sent: <span class="mono">${esc(got.trim() || '(nothing)')}</span></div>`;
+    return c.score;
+  }
+  async function run() {
+    const list = overs();
+    if (!list.length) { d.flash('Pick a recording or a made-up QSO first', true); return; }
+    const s = P();
+    running = true;
+    ['prAgain', 'prNext', 'prStop'].forEach((id) => { ($(id) as HTMLButtonElement).disabled = false; });
+    ($('prStart') as HTMLButtonElement).disabled = true;
+    if (s.input === 'mic' && s.mode !== 'listen') await startMic();
+    if (s.input === 'midi') await startMidi();
+    const scores: number[] = [];
+    const use = list.map((o, i) => ({ ...o, i })).filter((o) => picked.has(o.i));
+    try {
+      for (let k = 0; k < use.length && running; k++) {
+        const o = use[k];
+        const pieces = s.mode === 'copy' && s.chunk ? chunkWords(o.text, s.chunk) : [o.text];
+        for (let p = 0; p < pieces.length && running; p++) {
+          const piece = s.mode === 'copy' && s.chunk ? p : -1;
+          const expect = pieces[p];
+          $('prResult').innerHTML = ''; $('prMine').textContent = '';
+          for (const el of $('prOvers').querySelectorAll('.prover')) el.classList.toggle('now', +(el as HTMLElement).dataset.i! === o.i);
+          // QSO practice: your own overs are yours to send; the other station's are played.
+          const mineToSend = s.mode === 'qso' && o.side === s.side;
+          if (!mineToSend) {
+            status(`Over ${k + 1} of ${use.length}${pieces.length > 1 ? `, piece ${p + 1} of ${pieces.length}` : ''}: station ${o.side}`);
+            $('prPrompt').innerHTML = s.show === 'always' ? `<b>${o.side}:</b> <span class="mono">${esc(expect)}</span>` : `<b>Listen…</b>`;
+            action = null;
+            await playOver(o.i, piece);
+            if (action === 'stop') break;
+            if (action === 'again') { p--; continue; }
+            if (s.mode === 'listen' || s.mode === 'qso') {
+              if (s.show === 'after') $('prPrompt').innerHTML = `<b>${o.side}:</b> <span class="mono">${esc(expect)}</span>`;
+              if (s.mode === 'listen') await new Promise((r) => setTimeout(r, 700));
+              continue;
+            }
+            // Copy: send (or type) it back.
+            const a = await yourTurn(expect, s.show === 'always');
+            if (a === 'stop') break;
+            if (a === 'again') { p--; continue; }
+            scores.push(showResult(expect, mine));
+            if (s.show !== 'never') $('prPrompt').innerHTML = `<b>It was:</b> <span class="mono">${esc(expect)}</span>`;
+            status('Next when you\'re ready (or Again).');
+            action = null; await wait();
+            if ((action as string | null) === 'stop') break;
+            if ((action as string | null) === 'again') { p--; continue; }
+          } else {
+            status(`Over ${k + 1} of ${use.length}: your turn (station ${o.side})`);
+            const a = await yourTurn(expect, s.show === 'always');
+            if (a === 'stop') break;
+            if (a === 'again') { p--; continue; }
+            scores.push(showResult(expect, mine));
+            if (s.show !== 'never') $('prPrompt').innerHTML = `<b>The original:</b> <span class="mono">${esc(expect)}</span>`;
+            await new Promise((r) => setTimeout(r, 1500));
+          }
+        }
+        if ((action as string | null) === 'stop') break;
+      }
+      const avg = scores.length ? Math.round((scores.reduce((x, y) => x + y, 0) / scores.length) * 100) : null;
+      status(avg !== null ? `Done: ${avg}% over ${scores.length} turn${scores.length === 1 ? '' : 's'}.` : 'Done.');
+    } finally {
+      running = false; audio.stop(); stopMic();
+      ['prAgain', 'prNext', 'prStop'].forEach((id) => { ($(id) as HTMLButtonElement).disabled = true; });
+      ($('prStart') as HTMLButtonElement).disabled = false;
+      for (const el of $('prOvers').querySelectorAll('.prover')) el.classList.remove('now');
+    }
+  }
+  $('prStart').addEventListener('click', () => void run());
+  dlg.addEventListener('close', () => { stop(); audio.stop(); stopMic(); audio.key(false, P().tone); });
+
+  return {
+    async open(selectId?: string) {
+      fill();
+      await loadRecs();
+      const r = selectId ? recs.find((x) => x.id === selectId) : undefined;
+      if (r) select({ kind: 'rec', rec: r });
+      else if (!item) renderOvers();
+      dlg.showModal();
+    },
+    async saveRecording(rec: PracticeRec) { await putRec(rec); },
+  };
+}

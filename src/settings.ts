@@ -44,6 +44,8 @@ export interface Settings {
   };
   /** CW decoder under the CW keyboard / waterfall. */
   cwDecode: { on: boolean; afc: boolean; squelch?: number };
+  /** CW practice window (ui/practice.ts). */
+  cwPractice?: import('./ui/practice').PracticeSettings;
   settingsTab: string;
   companion: { enabled: boolean; wsjtxPort: number; js8Port: number; autoLog: boolean };
   mapOpts: MapOpts;
