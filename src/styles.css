@@ -1013,7 +1013,9 @@ button.on .pill { background: #111; color: var(--accent); }
 .view-spots .filters .tools { display: none; }
 .view-spots .spots-pane { overflow: auto; }
 .map-pane.spotswin { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) !important; }
-.map-pane.spotswin > :not(.view-spots) { display: none !important; }
+.map-pane.spotswin > :not(.view-spots):not(.splitter) { display: none !important; }
+/* The width handle stays (drag the left edge); the map/logbook height handle is for the phone layout only. */
+.map-pane.spotswin { position: relative; }
 .ft8mode .ft8 > .map-pane.spotswin { display: grid !important; }
 .view-spots > .filters { grid-row: 1; align-self: start; align-content: flex-start; border-top: 0; }
 .view-spots > .spots-pane { grid-row: 2; }
