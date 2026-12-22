@@ -2,6 +2,7 @@
 // along, or work one side of the QSO yourself with a paddle or key, without transmitting. Nothing here keys the
 // radio: the sidetone is played by the computer or phone.
 import { CwDecoder } from '../digi/cwdecode';
+import { icon } from './icons';
 import { palette } from '../palettes';
 import { charsOf, chunkWords, compareCopy, ditPattern, drillItem, generatedQso, IambicKeyer, LICW, lessonChars, segmentOvers, TimingDecoder, type DecodedChar, type DrillGroup, type DrillScope, type Over } from '../cw/practice';
 
@@ -207,7 +208,7 @@ export function initPractice(d: PracticeDeps) {
       <aside class="prlib">
         <b class="hint">Your recordings</b>
         <div id="prRecs" class="prrecs"></div>
-        <p class="hint">Record a QSO from the CW decoder (● Rec) while you listen on the air.</p>
+        <p class="hint">Record a QSO from the CW decoder (Rec) while you listen on the air.</p>
         <b class="hint">LICW lessons</b>
         <select id="prLesson" aria-label="LICW lesson">${LICW.map((c) => `<optgroup label="Beginners Carousel ${c.id.slice(2)}">${c.lessons.map((l, i) => `<option value="${c.id}:${i}">${c.id} lesson ${i + 1}: ${l.join(' ')}</option>`).join('')}</optgroup>`).join('')}</select>
         <button type="button" class="sm" id="prLessonGo">Practise this lesson</button>
@@ -311,8 +312,8 @@ export function initPractice(d: PracticeDeps) {
         <button type="button" class="sm prside" data-side="${i}" title="Which station sent it (click to change)">${o.side}</button>
         <span class="prtext mono" ${rec ? `contenteditable="true" data-edit="${i}" title="Fix what the decoder read"` : ''}>${esc(o.text)}</span>
         ${o.o ? `<span class="hint">${o.o.wpm} wpm · ${o.o.tone} Hz</span>` : ''}
-        <button type="button" class="sm" data-play="${i}" title="Play this over">▶</button>
-        ${rec ? `<button type="button" class="sm" data-rm="${i}" title="Remove this over">✕</button>` : ''}
+        <button type="button" class="sm" data-play="${i}" title="Play this over" aria-label="Play">${icon('play')}</button>
+        ${rec ? `<button type="button" class="sm" data-rm="${i}" title="Remove this over" aria-label="Remove">${icon('x')}</button>` : ''}
       </div>`).join('') : '<p class="hint">Pick a recording or a made-up QSO.</p>';
   }
   $('prOvers').addEventListener('click', (e) => {

@@ -1122,3 +1122,10 @@ button.on .pill { background: #111; color: var(--accent); }
 .manualbox { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin: 6px 0; }
 .mrchecks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 4px 0; }
 #dlgSettings .mrchecks label { display: inline-flex; align-items: center; gap: 4px; margin: 0; color: var(--text); }
+
+/* Line icons (ui/icons.ts) */
+.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; flex: none; }
+button .ico + *, button .ico { margin: 0; }
+button:has(> .ico) { gap: 6px; }
+.snav .spage .ico { margin-right: 6px; }
+button.mini .ico { width: 1em; height: 1em; }

@@ -1,3 +1,4 @@
+import { icon } from './icons';
 /**
  * The Settings window's layout: a list of pages down the left (each with its sections under it), a search box,
  * one-line hints with "More", account status, and a "Reset" per section. The settings themselves (fields, filling
@@ -7,14 +8,14 @@
 export interface SettingsPage { id: string; label: string; icon: string }
 
 export const SETTINGS_PAGES: SettingsPage[] = [
-  { id: 'station', label: 'Station', icon: '📍' },
-  { id: 'radio', label: 'Radio', icon: '📻' },
-  { id: 'spots', label: 'Spots & alerts', icon: '📡' },
-  { id: 'digital', label: 'Digital', icon: '〰︎' },
-  { id: 'logging', label: 'Logging', icon: '📒' },
-  { id: 'accounts', label: 'Accounts', icon: '🔑' },
-  { id: 'display', label: 'Display', icon: '🎨' },
-  { id: 'advanced', label: 'Advanced', icon: '🛠' },
+  { id: 'station', label: 'Station', icon: 'pin' },
+  { id: 'radio', label: 'Radio', icon: 'radio' },
+  { id: 'spots', label: 'Spots & alerts', icon: 'antenna' },
+  { id: 'digital', label: 'Digital', icon: 'wave' },
+  { id: 'logging', label: 'Logging', icon: 'book' },
+  { id: 'accounts', label: 'Accounts', icon: 'key' },
+  { id: 'display', label: 'Display', icon: 'brush' },
+  { id: 'advanced', label: 'Advanced', icon: 'tool' },
 ];
 
 /** Which page each section goes on, by its title, and whether "Reset" is offered for it. */
@@ -213,7 +214,7 @@ export function buildSettingsNav(dlg: HTMLDialogElement, opts: { onPage(id: stri
       const subs = cur === p.id && !search.value
         ? sections.filter((s) => s.dataset.page === p.id && !s.dataset.off).map((s) => `<button type="button" class="ssub" data-sec="${s.id}">${s.dataset.title}</button>`).join('')
         : '';
-      return `<button type="button" class="spage ${cur === p.id && !search.value ? 'on' : ''}" data-page="${p.id}"><span>${p.icon}</span> ${p.label}</button>${subs}`;
+      return `<button type="button" class="spage ${cur === p.id && !search.value ? 'on' : ''}" data-page="${p.id}">${icon(p.icon)} ${p.label}</button>${subs}`;
     }).join('');
   };
   const show = () => {

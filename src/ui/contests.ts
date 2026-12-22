@@ -1,5 +1,6 @@
 // Contests dialog: what's on now or soon, links to the rules, your QSOs in each, and the log to send in.
 import { bandOf } from '../bands';
+import { icon } from './icons';
 import { cabrillo, mergeRuns, parseCalendarRss, runQsos, runsBetween, yearlyRuns, type ContestRun } from '../contests';
 import type { Qso } from '../log/qso';
 import { toAdifFile } from '../log/qso';
@@ -60,7 +61,7 @@ export async function openContests(d: ContestDeps) {
   dlg.innerHTML = `<div class="st-head"><h2>Contests</h2><div class="st-tabs ct-filt">${RANGES.map(([id, l]) => `<button type="button" class="sm ${id === range ? 'on' : ''}" data-ctr="${id}">${l}</button>`).join('')}</div>
     <input id="ctSearch" class="sm" placeholder="Find…" value="${esc(search)}" style="width:120px" />
     <label class="hint inl"><input type="checkbox" id="ctEvents" ${showEvents ? 'checked' : ''} /> Weekly tests &amp; events</label>
-    <div class="spacer"></div><button type="button" class="sm" data-ctref title="Fetch the calendar again">⟳</button><button type="button" class="sm" data-ctclose>Close</button></div>
+    <div class="spacer"></div><button type="button" class="sm" data-ctref title="Fetch the calendar again" aria-label="Refresh">${icon('refresh')}</button><button type="button" class="sm" data-ctclose>Close</button></div>
     <div class="st-body"><div id="ctList"><p class="hint">Loading the contest calendar…</p></div></div>
     <p class="hint st-foot" id="ctNote"></p>`;
   if (!dlg.open) dlg.showModal();

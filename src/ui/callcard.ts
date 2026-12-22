@@ -1,6 +1,7 @@
 // Callsign page: who they are (callbook), the path from you, their local time, QSL details and every
 // contact you've had with them, with the park/summit each side was at.
 import { bandOf } from '../bands';
+import { icon } from './icons';
 import { bearing, distanceMiles, gridToLatLon } from '../geo';
 import { baseCall, lookupCall, type CallInfo, type Creds, type Provider } from '../lookup/callbook';
 import { roleText } from '../log/logview';
@@ -119,7 +120,7 @@ function render(box: HTMLDialogElement, call: string, info: CallInfo | null, min
       <span class="cc-links">${links.join('')}</span>
       ${ll ? '<button class="sm" data-cc="map">Map</button>' : ''}
       <button class="sm" data-cc="refresh" title="Look them up again">Refresh</button>
-      <button class="sm" data-cc="close" aria-label="Close">✕</button>
+      <button class="sm" data-cc="close" aria-label="Close">${icon('x')}</button>
     </div>
   </div>
   <div class="cc-grid">

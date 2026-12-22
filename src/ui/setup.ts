@@ -1,6 +1,7 @@
 // First-run setup: callsign and grid, radio, audio devices, then a short "what next". Shown the first time the
 // app opens without a callsign; Settings → Station → "Run setup again" brings it back.
 import { listAudioDevices, guessRadioDevice } from '../ft8/engine';
+import { icon } from './icons';
 import { RIG_MODELS, rigInfo, type RigModel, type Settings } from '../settings';
 
 export interface SetupDeps {
@@ -45,7 +46,7 @@ export function initSetup(d: SetupDeps) {
         <div class="row"><label class="grow">Callsign <input id="suCall" class="mono" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(s.myCall)}" /></label>
         <label style="width:110px">State <input id="suState" maxlength="2" autocapitalize="characters" value="${esc(s.myState)}" /></label></div>
         <div class="row"><label class="grow">Grid square <input id="suGrid" class="mono" maxlength="6" value="${esc(s.myGrid)}" placeholder="DM43" /></label>
-        <button type="button" class="sm" id="suGps">📍 From my location</button></div>
+        <button type="button" class="sm" id="suGps">${icon('pin')} From my location</button></div>
         <p class="hint" id="suErr"></p>`;
     } else if (step === 1) {
       body = `<p>Which radio? You can add more later (Settings → Radio → profiles).</p>

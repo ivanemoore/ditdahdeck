@@ -1,4 +1,5 @@
 import { drawScaleBase } from '../ui/freqscale';
+import { icon } from '../ui/icons';
 // FT8 screen: waterfall, band activity, my activity, TX controls, hunting and the automatic QSO sequence.
 import { bandOf, FT4_FREQS, FT8_FREQS, otherFreqs } from '../bands';
 import { WSPR_DIALS } from '../digi/wspr';
@@ -63,7 +64,7 @@ export const ft8Html = (programs: string[]) => `
     <span class="hint" id="f8Dt" title="Median time offset (DT) of recent decodes">DT —</span>
     <button class="sm" id="f8Sync" title="Shift DitDahDeck's FT8 clock by the median DT">Sync</button>
     <div class="dropdown">
-      <button class="sm" id="f8PalBtn" title="Waterfall colours, brightness and contrast">🎨</button>
+      <button class="sm" id="f8PalBtn" title="Waterfall colours, brightness and contrast" aria-label="Waterfall colours">${icon('palette')}</button>
       <div class="menu f8palmenu" id="f8PalMenu" hidden>
         <label>Colours <select id="f8Pal">${PALETTES.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}</select></label>
         <label>Brightness <input type="range" id="f8Bright" min="-12" max="24" step="1" /></label>
@@ -76,7 +77,7 @@ export const ft8Html = (programs: string[]) => `
     <button class="sm" id="f8Act" title="Activate: your activation and the hunter pile-up">Activate</button>
     <button class="sm" id="f8Map" title="Show the map beside FT8 (click again to hide)">Map</button>
     <button class="sm" id="f8Log" title="Show the logbook beside FT8 (click again to hide)">Logbook</button>
-    <button class="sm" id="f8Gear" aria-label="Settings">⚙︎</button>
+    <button class="sm" id="f8Gear" aria-label="Settings" title="Digital settings">${icon('gear')}</button>
   </div>
   <div class="f8wfwrap">
     <canvas id="f8Scale" height="22"></canvas>
@@ -117,12 +118,12 @@ export const ft8Html = (programs: string[]) => `
   <div class="f8cols">
     <div class="f8col">
       <div class="f8colh"><b>Band activity</b><span class="hint" id="f8BandN"></span><div class="spacer"></div>
-        <select id="f8Show" class="sm" aria-label="Show" title="Which decodes to list (stations calling you always show)"><option value="all">All decodes</option><option value="cq">CQs only</option><option value="cq73">CQs and 73s</option></select><button class="mini" id="f8RosterTgl" title="Call roster: one line per station heard (call, grid, country, state, signal, how long ago, whether they heard you), instead of every decode">Roster</button><select id="f8RosterExp" class="sm" aria-label="Keep stations" title="Drop a station from the roster when it hasn't been heard for this long" hidden>${[2, 5, 10, 15, 30].map((m) => `<option value="${m}">${m} min</option>`).join('')}</select><button class="mini" id="f8ClrBand" title="Clear band activity">Clear</button><button class="mini" id="f8EndBand" title="Jump to the newest decodes">⤓</button><label class="f8follow" title="Keep jumping to the newest decodes"><input type="checkbox" id="f8FollowBand" /> Follow</label></div>
+        <select id="f8Show" class="sm" aria-label="Show" title="Which decodes to list (stations calling you always show)"><option value="all">All decodes</option><option value="cq">CQs only</option><option value="cq73">CQs and 73s</option></select><button class="mini" id="f8RosterTgl" title="Call roster: one line per station heard (call, grid, country, state, signal, how long ago, whether they heard you), instead of every decode">Roster</button><select id="f8RosterExp" class="sm" aria-label="Keep stations" title="Drop a station from the roster when it hasn't been heard for this long" hidden>${[2, 5, 10, 15, 30].map((m) => `<option value="${m}">${m} min</option>`).join('')}</select><button class="mini" id="f8ClrBand" title="Clear band activity">Clear</button><button class="mini" id="f8EndBand" title="Jump to the newest decodes">${icon('save')}</button><label class="f8follow" title="Keep jumping to the newest decodes"><input type="checkbox" id="f8FollowBand" /> Follow</label></div>
       <div class="f8list" id="f8List"><p class="hint pad">Decodes appear here every 15 seconds. Click a station's line to call it now, or click its callsign to add it to the Waiting list.</p></div>
       <div class="f8list f8roster" id="f8Roster" hidden><p class="hint pad">Stations appear here as they're heard, one line each. Click one to call it.</p></div>
     </div>
     <div class="f8col">
-      <div class="f8colh"><b>My activity</b><span class="hint" id="f8MineN"></span><div class="spacer"></div><button class="mini" id="f8ClrMine" title="Clear my activity">Clear</button><button class="mini" id="f8EndMine" title="Jump to the newest line">⤓</button><label class="f8follow" title="Keep jumping to the newest line"><input type="checkbox" id="f8FollowMine" /> Follow</label></div>
+      <div class="f8colh"><b>My activity</b><span class="hint" id="f8MineN"></span><div class="spacer"></div><button class="mini" id="f8ClrMine" title="Clear my activity">Clear</button><button class="mini" id="f8EndMine" title="Jump to the newest line">${icon('save')}</button><label class="f8follow" title="Keep jumping to the newest line"><input type="checkbox" id="f8FollowMine" /> Follow</label></div>
       <div class="f8list" id="f8Mine"><p class="hint pad">Your transmissions, stations calling you, and logged QSOs.</p></div>
     </div>
   </div>
@@ -935,7 +936,7 @@ export function initFt8(deps: Ft8Deps) {
     const el = $('f8Queue');
     el.hidden = !waiting.length;
     el.innerHTML = waiting.length ? `<span class="hint">Waiting:</span>${waiting.map((w, i) =>
-      `<span class="qchip" data-qi="${i}" title="Click to work ${esc(w.call)} next">${esc(w.call)} <em>${w.snr >= 0 ? '+' : ''}${w.snr}</em><button class="mini" data-qdel="${i}" aria-label="Remove">✕</button></span>`).join('')}` : '';
+      `<span class="qchip" data-qi="${i}" title="Click to work ${esc(w.call)} next">${esc(w.call)} <em>${w.snr >= 0 ? '+' : ''}${w.snr}</em><button class="mini" data-qdel="${i}" aria-label="Remove">${icon('x')}</button></span>`).join('')}` : '';
   }
   $('f8Queue').addEventListener('click', (e) => {
     const t = e.target as HTMLElement;

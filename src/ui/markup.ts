@@ -1,5 +1,6 @@
 // The page: every screen and dialog, as one HTML string. main.ts puts it in #app and wires it up.
 import { activateHtml } from '../activate';
+import { icon } from './icons';
 import { BANDS } from '../bands';
 import { EVENT_TEMPLATES } from '../events';
 import { ft8Html } from '../ft8/panel';
@@ -33,8 +34,8 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <span class="splitbadge" id="splitBadge" hidden title="The radio is in split: it transmits on the other VFO">SPLIT</span>
       <div class="freq" id="freq" title="Scroll, drag, or tap a digit. ↑/↓ tune, ←/→ change step"></div>
       <div class="stepbtns">
-        <button class="sm" data-tune="1" aria-label="Up">▲</button>
-        <button class="sm" data-tune="-1" aria-label="Down">▼</button>
+        <button class="sm" data-tune="1" aria-label="Up">${icon('up')}</button>
+        <button class="sm" data-tune="-1" aria-label="Down">${icon('down')}</button>
       </div>
     </div>
     <select id="opMode" class="sm opmode" aria-label="SSB, CW or Digital" title="SSB, CW or Digital: sets the radio's mode and frequency, the spot filter and the screen"><option value="ssb">SSB</option><option value="cw">CW</option><option value="digi">Digital</option><option value="" hidden>—</option></select>
@@ -84,7 +85,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <select id="fAge" class="sm" aria-label="Max age">${[10, 20, 30, 60].map((m) => `<option value="${m}">≤ ${m} min</option>`).join('')}</select>
     <input id="fCall" class="sm" placeholder="Find call / ref" autocapitalize="characters" />
     <span class="hint" id="spStatus"></span>
-    <button id="btnSpRefresh" class="sm" title="Refresh spots">⟳</button>
+    <button id="btnSpRefresh" class="sm" title="Refresh spots">${icon('refresh')}</button>
     <div class="tools">
       <button id="btnMap" class="sm ${pane() === 'map' ? 'on' : ''}" title="Show the map on the right (click again to hide)">Map</button>
       <button id="btnBandMap" class="sm ${pane() === 'band' ? 'on' : ''}" title="Band map: spots on a frequency scale (click again to hide)">Band</button>
@@ -94,8 +95,8 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button id="btnVkToggle" class="sm" hidden title="Voice keyer">Voice</button>
       <button id="btnWf" class="sm" title="Waterfall across the bottom of the screen: click a signal to tune the radio to it. PSK, RTTY, Olivia, Feld Hell and WSPR are on the Digital screen.">Waterfall</button>
       <button id="btnLogbook" class="sm ${logShown() ? 'on' : ''}" title="Show the logbook on the right (click again to hide)">Logbook <span id="logCount" class="pill">0</span></button>
-      <button id="btnField" class="sm fieldbtn" title="Field mode: bigger text and higher contrast for sunlight (click again for normal)">☀︎</button>
-      <button id="btnSettings" class="sm" aria-label="Settings">⚙︎</button>
+      <button id="btnField" class="sm fieldbtn" title="Field mode: bigger text and higher contrast for sunlight (click again for normal)" aria-label="Field mode">${icon('sun')}</button>
+      <button id="btnSettings" class="sm" aria-label="Settings" title="Settings">${icon('gear')}</button>
     </div>
   </div>
 
@@ -130,7 +131,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
           <b>Logbook</b><span class="hint" id="logSummary"></span>
           <div class="spacer"></div>
           <span class="hint" id="logSelN"></span>
-          <button class="sm" id="btnLogPlace" ${pane() === 'map' && logShown() ? '' : 'hidden'} title="Put the logbook below the map or to its right">${settings.logView.place === 'below' ? '⇥ Right' : '⤓ Below'}</button>
+          <button class="sm" id="btnLogPlace" ${pane() === 'map' && logShown() ? '' : 'hidden'} title="Put the logbook below the map or to its right">${settings.logView.place === 'below' ? `${icon('right')} Right` : `${icon('below')} Below`}</button>
           <button class="sm" id="btnLogStats" title="Statistics: programs, countries, states, events">Stats</button>
           <button class="sm" id="btnLogContests" title="Contests: what's on, your QSOs in each, Cabrillo logs">Contests</button>
           <div class="pmenu-wrap"><button class="sm" id="btnLogMore" aria-label="More" title="Import, export, upload, columns…">⋯</button>
@@ -169,7 +170,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
           <input id="lfRef" class="sm" placeholder="Reference" autocapitalize="characters" title="Shows contacts where you or they were at this reference (part of it is enough)" />
           <input id="lfText" class="sm" placeholder="Call / name / notes" autocapitalize="characters" />
           <button class="sm" id="lfDupes" title="Show only duplicates: same call, UTC day, band and mode for the same place">Dupes</button>
-          <button class="mini" id="lfClear" title="Clear the filters" hidden>✕</button>
+          <button class="mini" id="lfClear" title="Clear the filters" hidden>${icon('x')}</button>
         </div>
         <div id="logDupNote" class="dupnote" hidden></div>
         <div id="logList" class="loglist"></div>
@@ -186,7 +187,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <button class="sm" data-wpm="-2" title="Send 2 WPM slower" aria-label="Slower">−</button><span class="pill" id="wpm" title="CW sending speed (the radio's keyer speed when it reports it)">— wpm</span><button class="sm" data-wpm="2" title="Send 2 WPM faster" aria-label="Faster">+</button>
     <button id="btnCwStop" class="sm">Stop</button>
     <button id="btnCwPractice" class="sm" type="button" title="Practise CW: copy recorded or made-up QSOs, or send one side with your key (nothing is transmitted)">Practice</button>
-    <button id="btnCwSettings" class="sm" type="button" title="CW keying and macros settings" aria-label="CW settings">⚙︎</button>
+    <button id="btnCwSettings" class="sm" type="button" title="CW keying and macros settings" aria-label="CW settings">${icon('gear')}</button>
     <label class="hint inl" title="Enter in the call box sends CQ / exchange / TU and logs (N1MM-style). F1–F8 send the macros."><input type="checkbox" id="cwEsm" /> ESM</label>
     <label class="hint inl" title="Send the first macro over and over until you type a call"><input type="checkbox" id="cwRep" /> Repeat CQ every <input id="cwRepSec" class="sm secs" inputmode="numeric" /> s</label>
   </section>
@@ -196,7 +197,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="chips" id="vkBtns"></div>
     <button class="sm" id="vkStop">Stop</button>
     <label class="hint inl"><input type="checkbox" id="vkRep" /> Repeat <span id="vkRepName">CQ</span> every <input id="vkRepSec" class="sm secs" inputmode="numeric" /> s</label>
-    <button class="sm" id="vkRec" title="Record a message from your microphone">● Rec</button>
+    <button class="sm" id="vkRec" title="Record a message from your microphone">${icon('rec')} Rec</button>
     <span class="hint" id="vkNote"></span>
   </section>
 
@@ -226,7 +227,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       </span>
       <span class="hint ell" id="wfInfo"></span>
       <span class="spacer"></span>
-      <button class="mini" id="wfClose" title="Hide the waterfall" data-wfm="">✕</button>
+      <button class="mini" id="wfClose" title="Hide the waterfall" data-wfm="">${icon('x')}</button>
     </div>
     <canvas id="wfScale" class="wfscale" height="22"></canvas>
     <canvas id="wfCanvas" class="wfcanvas"></canvas>
@@ -250,7 +251,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="hint inl" title="How far above the noise a signal must be before it's decoded. Raise it if noise turns into letters; lower it for weak signals.">Squelch <input type="range" id="cwRxSq" min="6" max="30" step="1" style="width:90px" /> <span id="cwRxSqV" class="mono"></span></label>
       <span class="hint ell" id="cwRxNote"></span>
       <span class="spacer"></span>
-      <button class="sm cwrec" id="cwRec" title="Record what you're hearing (audio and decoded text) for CW practice">● Rec</button>
+      <button class="sm cwrec" id="cwRec" title="Record what you're hearing (audio and decoded text) for CW practice">${icon('rec')} Rec</button>
       <button class="sm" id="cwRxPause">Pause</button>
       <button class="sm" id="cwRxClear">Clear</button>
     </div>
@@ -405,7 +406,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow">My call <input id="sCall" autocapitalize="characters" /></label>
       <label style="width:80px">State <input id="sState" autocapitalize="characters" /></label>
       <label style="width:110px">Grid <input id="sGrid" placeholder="DM43cf" autocapitalize="characters" maxlength="8" /></label>
-      <button type="button" class="sm" id="btnGps" title="Set grid from this device's location">📍 GPS</button>
+      <button type="button" class="sm" id="btnGps" title="Set grid from this device's location">${icon('pin')} GPS</button>
     </div>
     <div id="gridHint" class="gridhint" hidden></div>
     <div id="actEditorHome"><div id="actEditor">
@@ -413,7 +414,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div id="actRows" class="actrows"></div>
     <div class="row">
       <button type="button" class="sm" id="btnAddAct">+ Add reference</button>
-      <button type="button" class="sm" id="btnNearMe" title="Use GPS to find parks, summits and sites you can activate here">📍 What can I activate here?</button>
+      <button type="button" class="sm" id="btnNearMe" title="Use GPS to find parks, summits and sites you can activate here">${icon('pin')} What can I activate here?</button>
     </div>
     </div></div>
     <h3>Self-spotting</h3>
@@ -628,7 +629,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     </div>
     <div class="row sndrow">
       ${([['watch', 'Watch list'], ['newOne', 'New park / new DXCC'], ['event', 'Event stations']] as const).map(([k, l]) => `
-      <label class="grow">${l} sound <span class="profrow"><select id="alSnd_${k}">${SOUNDS.map((o) => `<option value="${o.id}">${o.label}</option>`).join('')}</select><button type="button" class="sm" data-sndtest="${k}" title="Play it">▶</button></span></label>`).join('')}
+      <label class="grow">${l} sound <span class="profrow"><select id="alSnd_${k}">${SOUNDS.map((o) => `<option value="${o.id}">${o.label}</option>`).join('')}</select><button type="button" class="sm" data-sndtest="${k}" title="Play it">${icon('play')}</button></span></label>`).join('')}
       <label style="width:150px">Volume <input type="range" id="alVol" min="0.05" max="1" step="0.05" /></label>
     </div>
     <div class="row">

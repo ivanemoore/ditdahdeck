@@ -1,5 +1,6 @@
 // DitDahDeck UI — one screen: rig bar (top), spots table + optional map (middle), CW strip and log bar (bottom).
 import './styles.css';
+import { icon } from './ui/icons';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { BANDS, bandOf, CW_SEGMENTS, FT4_FREQS, FT8_FREQS, inPhoneSegment, otherFreqs } from './bands';
@@ -435,7 +436,7 @@ function renderVk() {
     return `<button class="sm ${vkRecSlot === n ? 'on' : ''} ${empty ? 'empty' : ''}" data-vk="${n}" title="F${n}${empty ? ' — nothing recorded yet' : ''}">${n} ${esc(l || `Msg ${n}`)}</button>`;
   }).join('');
   ($('#vkRec') as HTMLElement).hidden = src !== 'clips';
-  $('#vkRec').textContent = vkRecSlot ? '■ Stop recording' : vkArmRec ? 'Pick a slot…' : '● Rec';
+  $('#vkRec').innerHTML = vkRecSlot ? `${icon('stop')} Stop recording` : vkArmRec ? 'Pick a slot…' : `${icon('rec')} Rec`;
   $('#vkRec').classList.toggle('on', vkArmRec || !!vkRecSlot);
   $('#vkRepName').textContent = settings.vk.labels[0] || 'msg 1';
   $('#vkNote').textContent = src === 'dvs'
@@ -1749,7 +1750,7 @@ function renderSpots() {
     </div>`).join('') || `<p class="hint" style="padding:16px">${esc(emptySpotsText())}</p>`;
   const base = $('#spStatus').dataset.base;
   $('#spStatus').textContent = `${list.length} spots${lastSpotFetch ? ` · ${ageText(lastSpotFetch)} ago` : ''}${base ? ` · ${base}` : ''}`;
-  $('#btnSpRefresh').textContent = `⟳ ${list.length}`;
+  $('#btnSpRefresh').innerHTML = `${icon('refresh')} ${list.length}`;
   $('#btnSpRefresh').title = $('#spStatus').textContent;
   renderMap(list);
   renderActivity(list);
@@ -1956,7 +1957,7 @@ function renderLogHint() {
   const today = new Date().toISOString().slice(0, 10);
   const label = activationLabel(settings);
   const n = qsos.filter((q) => q.timeOn.slice(0, 10) === today && (!label || q.myRef === label)).length;
-  const me = settings.myCall ? `${settings.myCall}${label ? ` @ ${label}` : ''}` : 'Set your call in ⚙︎';
+  const me = settings.myCall ? `${settings.myCall}${label ? ` @ ${label}` : ''}` : 'Set your call in Settings';
   const act = label ? ` · ${n}/10${n >= 10 ? ' ✓' : ''}` : ` · ${n} today`;
   const el = $('#logHint');
   el.classList.remove('bad');
@@ -3154,7 +3155,7 @@ function applySettingsForm(final: boolean) {
   settings.baudRate = Number(($('#sBaud') as HTMLSelectElement).value);
   { const w = Number(inp('#sPwrWarn').value); const nw = Number.isFinite(w) && w > 0 ? Math.round(w) : 0; if (nw !== (settings.powerWarnW ?? 0)) { settings.powerWarnW = nw; powerAckW = 0; } }
   { const pl = ($('#dLogPlace') as HTMLSelectElement).value === 'below' ? 'below' : 'right';
-    if (pl !== (settings.logView.place ?? 'right')) { settings.logView.place = pl; $('#btnLogPlace').textContent = pl === 'below' ? '⇥ Right' : '⤓ Below'; queueMicrotask(applyPane); } }
+    if (pl !== (settings.logView.place ?? 'right')) { settings.logView.place = pl; $('#btnLogPlace').innerHTML = pl === 'below' ? `${icon('right')} Right` : `${icon('below')} Below`; queueMicrotask(applyPane); } }
   if (inp('#dTogether').checked !== settings.logView.together) {
     settings.logView.together = inp('#dTogether').checked;
     if (!settings.logView.together && settings.logView.dualLog) settings.logView.dualLog = false;
@@ -3203,7 +3204,7 @@ inp('#fHunted').addEventListener('change', async (e) => {
 $('#btnSaveRefs').addEventListener('click', async () => {
   const g = inp('#sGrid').value.trim() || settings.myGrid;
   const ll = g ? gridToLatLon(g) : null;
-  if (!ll) { alert('Set your grid first (or use 📍 to get it from GPS).'); return; }
+  if (!ll) { alert('Set your grid first (or use GPS to get it).'); return; }
   const b = $('#btnSaveRefs') as HTMLButtonElement;
   b.disabled = true; b.textContent = 'Downloading…';
   try {
@@ -3374,7 +3375,7 @@ const splitSaved = () => { save(settings); setTimeout(() => map?.invalidateSize(
     done: splitSaved, reset: () => { delete settings.splits.maplogv; applySplits(); } });
   $('#btnLogPlace').addEventListener('click', () => {
     settings.logView.place = settings.logView.place === 'below' ? 'right' : 'below';
-    $('#btnLogPlace').textContent = settings.logView.place === 'below' ? '⇥ Right' : '⤓ Below';
+    $('#btnLogPlace').innerHTML = settings.logView.place === 'below' ? `${icon('right')} Right` : `${icon('below')} Below`;
     ($('#dLogPlace') as HTMLSelectElement).value = settings.logView.place;
     save(settings); applyPane();
   });
@@ -3474,21 +3475,21 @@ function updateGridHint() {
   const el = $('#gridHint');
   if (!site || (cur && sameGrid(cur, site.grid))) { el.hidden = true; return; }
   el.hidden = false;
-  el.innerHTML = `📍 ${esc(site.ref)}${site.name ? ` (${esc(site.name)})` : ''} is in <b class="mono">${esc(site.grid)}</b>${cur ? `, your grid is <span class="mono">${esc(cur)}</span>` : ''}.
+  el.innerHTML = `${icon('pin')} ${esc(site.ref)}${site.name ? ` (${esc(site.name)})` : ''} is in <b class="mono">${esc(site.grid)}</b>${cur ? `, your grid is <span class="mono">${esc(cur)}</span>` : ''}.
     <button type="button" class="sm" id="btnUseSiteGrid">Use ${esc(site.grid)}</button>`;
   $('#btnUseSiteGrid').addEventListener('click', () => { inp('#sGrid').value = site.grid; updateGridHint(); });
 }
 inp('#sGrid').addEventListener('input', updateGridHint);
 $('#btnGps').addEventListener('click', async () => {
   const btn = $('#btnGps') as HTMLButtonElement;
-  btn.disabled = true; btn.textContent = '📍 …';
+  btn.disabled = true; btn.innerHTML = `${icon('pin')} …`;
   const loc = await getLocation();
-  btn.disabled = false; btn.textContent = '📍 GPS';
+  btn.disabled = false; btn.innerHTML = `${icon('pin')} GPS`;
   if (!loc) return;
   const g = latLonToGrid(loc.lat, loc.lon);
   inp('#sGrid').value = g;
   $('#gridHint').hidden = false;
-  $('#gridHint').innerHTML = `📍 ${loc.source === 'gps' ? `Location ${loc.lat.toFixed(4)}, ${loc.lon.toFixed(4)} (±${Math.round(loc.accuracy)} m)` : 'Location set by hand'} → <b class="mono">${esc(g)}</b>`;
+  $('#gridHint').innerHTML = `${icon('pin')} ${loc.source === 'gps' ? `Location ${loc.lat.toFixed(4)}, ${loc.lon.toFixed(4)} (±${Math.round(loc.accuracy)} m)` : 'Location set by hand'} → <b class="mono">${esc(g)}</b>`;
 });
 
 // ---- Location: GPS with a retry, then a manual fallback ----
@@ -3590,14 +3591,14 @@ const fmtNear = (m: number) => (settings.units === 'km'
   : (m < 1609 ? `${Math.round(m * 1.0936)} yd` : `${(m / 1609.344).toFixed(1)} mi`));
 $('#btnNearMe').addEventListener('click', async () => {
   const btn = $('#btnNearMe') as HTMLButtonElement;
-  btn.disabled = true; btn.textContent = '📍 Getting location…';
+  btn.disabled = true; btn.innerHTML = `${icon('pin')} Getting location…`;
   const loc = await getLocation();
-  if (!loc) { btn.disabled = false; btn.textContent = '📍 What can I activate here?'; return; }
+  if (!loc) { btn.disabled = false; btn.innerHTML = `${icon('pin')} What can I activate here?`; return; }
   const { lat, lon, accuracy } = loc;
-  btn.textContent = '📍 Looking up references…';
+  btn.innerHTML = `${icon('pin')} Looking up references…`;
   try { nearFound = await nearbyRefs(lat, lon, SIGS); }
   catch (e) { alert(`Couldn't look up nearby references (${(e as Error).message}). This needs an internet connection.`); nearFound = []; }
-  btn.disabled = false; btn.textContent = '📍 What can I activate here?';
+  btn.disabled = false; btn.innerHTML = `${icon('pin')} What can I activate here?`;
   if (!nearFound.length) { alert('No references found within 10 km.'); return; }
   nearGridValue = latLonToGrid(lat, lon);
   $('#nearWhere').textContent = loc.source === 'gps'
@@ -4802,7 +4803,7 @@ $('#cwRec').addEventListener('click', async () => {
     if (!settings.cwDecode.on) $('#cwRxPause').click(); // the decoder has to be listening
     cwRecorder = new CwRecorder();
     b.classList.add('on');
-    const tick = () => { const s = Math.floor(cwRecorder?.seconds ?? 0); b.textContent = `■ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (s >= 20 * 60) b.click(); };
+    const tick = () => { const s = Math.floor(cwRecorder?.seconds ?? 0); b.innerHTML = `${icon('stop')} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (s >= 20 * 60) b.click(); };
     tick(); cwRecTimer = setInterval(tick, 500);
     flash('Recording the CW you hear (press ■ to stop)');
     return;
@@ -4810,7 +4811,7 @@ $('#cwRec').addEventListener('click', async () => {
   clearInterval(cwRecTimer);
   const rec = cwRecorder.finish(st.freqHz);
   cwRecorder = null;
-  b.classList.remove('on'); b.textContent = '● Rec';
+  b.classList.remove('on'); b.innerHTML = `${icon('rec')} Rec`;
   if (!rec.overs.length) { flash('Nothing was decoded, so the recording wasn\'t kept', true); return; }
   try { await practice.saveRecording(rec); flash(`Saved for CW practice: ${rec.title}`); void practice.open(rec.id); }
   catch (e) { flash(`Couldn't save the recording: ${(e as Error).message}`, true); }
