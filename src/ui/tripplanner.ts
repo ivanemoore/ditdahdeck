@@ -7,7 +7,8 @@ import { gridToLatLon } from '../geo';
 import { loadPlans, savePlans, type SavedPlan } from '../plan';
 import {
   corridorBoxes, googleMapsLinks, insertVia, legWaypoints, loadTrips, neighbours, osrmUrl, refsAlong, routeFromOsrm, saveTrips, SCHEDULE_SITES,
-  scheduleText, stopTimes, tripGpx, tripLegs, type LatLon, type Route, type SavedTrip, type TripRef, type TripStop,
+  scheduleText, stopTimes, tripGpx, tripLegs, circleBox, refsNear, stayDays, stayTimes,
+  type LatLon, type Route, type SavedTrip, type StayStop, type TripRef, type TripStop,
 } from '../trip';
 import { icon } from './icons';
 
@@ -45,7 +46,13 @@ export function initTripPlanner(d: TripDeps) {
   const dlg = document.createElement('dialog');
   dlg.id = 'dlgTrip';
   dlg.innerHTML = `<form method="dialog">
-    <div class="sumhead"><h2>${icon('map')} Plan a trip</h2><select id="tpSaved" class="sm" aria-label="Saved trips"></select><span class="spacer"></span><button value="close" class="sm">Close</button></div>
+    <div class="sumhead tphead"><h2>${icon('map')} Plan a trip</h2>
+      <select id="tpSaved" class="sm" aria-label="Saved trips" title="Open a saved trip to view or change it"></select>
+      <input id="tpName" class="sm" placeholder="Trip name" size="22" maxlength="80" aria-label="Trip name" />
+      <button type="button" class="sm" id="tpSaveTop" title="Save this trip (a trip you opened is updated)">${icon('save')} Save</button>
+      <button type="button" class="sm" id="tpDelete" title="Delete this saved trip" hidden>Delete</button>
+      <button type="button" class="sm" id="tpNew" title="Start a new trip">New</button>
+      <span class="spacer"></span><button value="close" class="sm">Close</button></div>
     <div class="plform">
       <label>From <input id="tpFrom" placeholder="Home" size="14" /></label>
       <label>To <input id="tpTo" placeholder="Town, address or grid" size="20" /></label>
@@ -68,6 +75,8 @@ export function initTripPlanner(d: TripDeps) {
         <div class="tplegs" id="tpLegs">
           <button type="button" class="sm on" data-tpleg="0"></button>
           <button type="button" class="sm" data-tpleg="1"></button>
+          <button type="button" class="sm" data-tpleg="2" title="References near your destination, for the days you're there"></button>
+          <label class="tpradius">Within <select id="tpRadius"><option value="10">10</option><option value="25" selected>25</option><option value="50">50</option><option value="75">75</option></select> <span class="tpru">mi</span></label>
           <label class="tpsame"><span><input type="checkbox" id="tpSame" checked /> Same way back</span></label>
           <button type="button" class="sm" id="tpResetRoute" title="Remove the points you added to this way">Reset route</button>
         </div>
@@ -91,6 +100,8 @@ export function initTripPlanner(d: TripDeps) {
   let posted = new Set<string>();
   let tripId = '';
   let fitDone = false;
+  // Days at the destination: references in a circle around it, and the stops picked, each on a day.
+  const stay: { refs: TripRef[]; stops: StayStop[]; busy: boolean; failed: boolean } = { refs: [], stops: [], busy: false, failed: false };
   const markers = new Map<string, L.CircleMarker>();
   const key = (r: { sig: string; ref: string }) => `${r.sig}|${r.ref}`;
   const round = () => $<HTMLInputElement>('tpRound').checked;
@@ -101,6 +112,12 @@ export function initTripPlanner(d: TripDeps) {
   const departOf = (i: number) => (i === 0 ? when('tpDate', 'tpTime', '08:00') : when('tpRDate', 'tpRTime', '09:00'));
   const dist = (km: number) => (d.km() ? `${km < 10 ? km.toFixed(1) : Math.round(km)} km` : `${km / 1.609 < 10 ? (km / 1.609).toFixed(1) : Math.round(km / 1.609)} mi`);
   const corrKm = () => { const v = Number($<HTMLSelectElement>('tpCorr').value); return d.km() ? v : v * 1.609; };
+  const radiusKm = () => { const v = Number($<HTMLSelectElement>('tpRadius').value); return d.km() ? v : v * 1.609; };
+  const destName = () => (legs[0].to?.name ?? 'destination').split(',')[0];
+  const arriveOut = () => (legs[0].route ? stopTimes(legs[0].route, departOf(0), legs[0].stops).arriveDest : null);
+  /** The days you're at the destination (arrival day to the day you head back), when that's more than the one day. */
+  const days = () => { const a = arriveOut(); return round() && a ? stayDays(a, departOf(1)) : []; };
+  const hasStay = () => days().length >= 2;
   const dur = (sec: number) => { const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60); return `${h ? `${h} h ` : ''}${m} min`; };
 
   function ensureMap() {
@@ -136,14 +153,32 @@ export function initTripPlanner(d: TripDeps) {
       const to = await resolve($<HTMLInputElement>('tpTo').value, false);
       const moved = (a: Place | null, b: Place) => !a || a.ll[0] !== b.ll[0] || a.ll[1] !== b.ll[1];
       // New places: start the routes afresh (keep shaping and stops when only the date or programs changed).
-      if (moved(legs[0].from, from) || moved(legs[0].to, to)) legs = [newLeg(), newLeg()];
+      if (moved(legs[0].from, from) || moved(legs[0].to, to)) { legs = [newLeg(), newLeg()]; stay.refs = []; stay.stops = []; if (cur === 2) cur = 0; }
       legs[0].from = from; legs[0].to = to;
       legs[1].from = to; legs[1].to = from;
       if (same()) legs[1].vias = legs[0].vias.slice().reverse();
       fitDone = false;
       if (!round()) cur = 0;
       await Promise.all(active().map((i) => routeLeg(i)));
+      await findStay();
     } catch (e) { setStatus((e as Error).message); }
+  }
+
+  async function findStay() {
+    const c = legs[0].to?.ll;
+    if (!c || !round()) return;
+    const p = progs();
+    if (!p.length) return;
+    stay.busy = true; setStatus();
+    try {
+      const raw = await d.getJson(`https://spothole.app/api/v3/refs?bbox=${circleBox(c, radiusKm()).map((v) => v.toFixed(4)).join(',')}&activity=${encodeURIComponent(p.join(','))}`);
+      stay.refs = refsNear(Array.isArray(raw) ? raw : [], c, radiusKm(), p);
+      stay.failed = false;
+    } catch { stay.failed = true; }
+    // Keep picked stops that are still inside the circle.
+    stay.stops = stay.stops.flatMap((s) => { const r = stay.refs.find((x) => key(x) === key(s)); return r ? [{ ...s, ...r, stayMin: s.stayMin, day: s.day, time: s.time }] : []; });
+    stay.busy = false;
+    setStatus(); draw();
   }
 
   /** Route one way through its via points, then look for references along it. */
@@ -193,7 +228,8 @@ export function initTripPlanner(d: TripDeps) {
       if (!l.route) return '';
       return `${round() ? `${LEG_NAMES[i]}: ` : ''}${dist(l.route.km)}, about ${dur(l.route.seconds)} of driving, ${l.refs.length} reference${l.refs.length === 1 ? '' : 's'}${l.failed ? ` (${l.failed} part${l.failed === 1 ? '' : 's'} couldn't be searched)` : ''}`;
     }).filter(Boolean);
-    if (parts.length) $('tpStatus').textContent = `${parts.join(' · ')}. Within ${$<HTMLSelectElement>('tpCorr').value} ${d.km() ? 'km' : 'mi'} of the road.`;
+    if (hasStay()) parts.push(stay.busy ? `At ${destName()}: working…` : stay.failed ? `At ${destName()}: couldn't search` : `At ${destName()}: ${stay.refs.length} reference${stay.refs.length === 1 ? '' : 's'} within ${$<HTMLSelectElement>('tpRadius').value} ${d.km() ? 'km' : 'mi'} for ${days().length} days`);
+    if (parts.length) $('tpStatus').textContent = `${parts.join(' · ')}. Along the road: within ${$<HTMLSelectElement>('tpCorr').value} ${d.km() ? 'km' : 'mi'}.`;
   }
 
   async function refreshPosted() {
@@ -201,6 +237,9 @@ export function initTripPlanner(d: TripDeps) {
     try { posted = await d.postedAlerts(d.myCall()); renderPlan(); } catch { /* offline */ }
   }
 
+  let stayFit = false;
+  const circleCorners = (c: LatLon): LatLon[] => { const b = circleBox(c, radiusKm()); return [[b[1], b[0]], [b[3], b[2]]]; };
+  const visibleStay = () => { const act = d.activated(); const newOnly = $<HTMLInputElement>('tpNewOnly').checked; return stay.refs.filter((r) => !newOnly || !act.has(key(r))); };
   const visibleRefs = (leg: Leg) => { const act = d.activated(); const newOnly = $<HTMLInputElement>('tpNewOnly').checked; return leg.refs.filter((r) => !newOnly || !act.has(key(r))); };
 
   function draw() {
@@ -229,6 +268,21 @@ export function initTripPlanner(d: TripDeps) {
       if (pl) L.circleMarker(pl.ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#111', fillOpacity: 1 }).bindTooltip(`${label}: ${esc(pl.name)}`, { permanent: true, direction: 'right', className: 'tplabel' }).addTo(layer);
     }
     const act = d.activated();
+    if (cur === 2) {
+      const c = legs[0].to?.ll;
+      if (c) { L.circle(c, { radius: radiusKm() * 1000, color: '#e9c46a', weight: 2, fillOpacity: 0.05, dashArray: '4 6', interactive: false }).addTo(layer); bounds.push(...circleCorners(c)); }
+      for (const r of visibleStay()) {
+        const chosen = stay.stops.some((s) => key(s) === key(r));
+        const c2 = PROG_COLORS[r.sig] ?? '#ccc';
+        const mk = L.circleMarker(r.ll, { radius: chosen ? 8 : 5, color: chosen ? '#fff' : c2, weight: chosen ? 3 : 1, fillColor: c2, fillOpacity: 0.9 })
+          .bindTooltip(`${esc(r.ref)} ${esc(r.name)}<br>${r.sig} · ${dist(r.offKm)} from ${esc(destName())}${act.has(key(r)) ? '' : ' · new to you'}`)
+          .on('click', () => toggleStay(r)).addTo(layer);
+        markers.set(key(r), mk);
+      }
+      if (!fitDone || stayFit) { map.fitBounds(L.latLngBounds(bounds).pad(0.05)); fitDone = true; stayFit = false; }
+      renderRefs(); renderPlan(); syncLegUi();
+      return;
+    }
     const leg = legs[cur];
     for (const r of visibleRefs(leg)) {
       const chosen = leg.stops.some((s) => key(s) === key(r));
@@ -300,7 +354,40 @@ export function initTripPlanner(d: TripDeps) {
     renderRefs(); renderPlan(); syncLegUi();
   }
 
+  /** A new stop at the destination goes on the first full day there (or the arrival day if you get in by early afternoon). */
+  function toggleStay(r: TripRef) {
+    const i = stay.stops.findIndex((s) => key(s) === key(r));
+    if (i >= 0) stay.stops.splice(i, 1);
+    else {
+      const ds = days(), a = arriveOut();
+      const day = ds.length > 1 && a && a.getHours() >= 14 ? ds[1] : ds[0];
+      // On the day you arrive: half an hour after you get there (to the next quarter hour), not before.
+      let time = '09:00';
+      if (a && day === ds[0]) { const t = new Date(Math.ceil((a.getTime() + 30 * 60_000) / 900_000) * 900_000); const at = hm(t); if (at > time) time = at; }
+      stay.stops.push({ ...r, stayMin: r.sig === 'SOTA' ? 120 : 60, day, time });
+      sortStay();
+    }
+    const chosen = i < 0;
+    markers.get(key(r))?.setStyle({ radius: chosen ? 8 : 5, color: chosen ? '#fff' : PROG_COLORS[r.sig] ?? '#ccc', weight: chosen ? 3 : 1 });
+    renderRefs(); renderPlan(); syncLegUi();
+  }
+  const sortStay = () => stay.stops.sort((a, b) => `${a.day}${a.time}`.localeCompare(`${b.day}${b.time}`));
+
   function renderRefs() {
+    if (cur === 2) {
+      const act = d.activated();
+      const list = visibleStay();
+      $('tpNRefs').textContent = String(list.length);
+      $('tpRefs').innerHTML = `<p class="hint tpleghead">At ${esc(destName())}: ${days().length} days, ${esc(days()[0])} to ${esc(days().at(-1) ?? '')}. Pick references, then set the day for each in My trip.</p>` + (list.length ? list.map((r) => {
+        const chosen = stay.stops.some((s) => key(s) === key(r));
+        return `<div class="tpref ${chosen ? 'on' : ''}" data-k="${esc(key(r))}">
+          <label><input type="checkbox" ${chosen ? 'checked' : ''} aria-label="Add ${esc(r.ref)} to the trip" /></label>
+          <span class="tpdot" style="background:${PROG_COLORS[r.sig] ?? '#ccc'}"></span>
+          <span class="tpname"><b class="mono">${esc(r.ref)}</b> ${esc(r.name)}${act.has(key(r)) ? '' : ' <span class="newtag">new</span>'}<br><small class="hint">${r.sig} · ${dist(r.offKm)} from ${esc(destName())}</small></span>
+        </div>`;
+      }).join('') : `<p class="hint emptystate">${stay.busy ? 'Looking…' : 'No references in that circle: try a bigger one or more programs.'}</p>`);
+      return;
+    }
     const act = d.activated();
     const leg = legs[cur];
     const list = visibleRefs(leg);
@@ -339,12 +426,41 @@ export function initTripPlanner(d: TripDeps) {
       <div class="row tpactions"><button type="button" class="sm" data-tpgmaps="${i}">${icon('map')} ${round() ? `${LEG_NAMES[i]} in` : 'Open in'} Google Maps</button></div>`;
   }
 
+  function stayPlanHtml(): string {
+    if (!hasStay()) return '';
+    const ds = days(), a = arriveOut(), back = departOf(1);
+    const byDay = ds.map((day) => ({ day, list: stay.stops.map((s, j) => ({ s, j })).filter((x) => x.s.day === day) }));
+    const dayLabel = (day: string) => new Date(`${day}T12:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    return `<h3 class="tpleghead"><i class="tpline" style="background:#e9c46a"></i> At ${esc(destName())}</h3>
+      ${stay.stops.length ? byDay.filter((g) => g.list.length).map((g) => `<div class="tpday"><b>${esc(dayLabel(g.day))}</b>
+        ${g.list.map(({ s, j }) => {
+          const t = stayTimes(s);
+          const site = SCHEDULE_SITES[s.sig];
+          const isPosted = posted.has(`${s.sig}|${s.ref}|${t.arrive.toISOString().slice(0, 10)}`);
+          const clash = (a && t.arrive < a) ? 'Before you arrive' : t.leave > back ? 'After you set off home' : '';
+          return `<div class="tpstop">
+            <div class="tpstophead"><span class="tpdot" style="background:${PROG_COLORS[s.sig] ?? '#ccc'}"></span><b class="mono">${esc(s.ref)}</b> ${esc(s.name)}<span class="spacer"></span>
+              <button type="button" class="sm" data-tpdel="2:${j}" aria-label="Remove">✕</button></div>
+            <div class="tpstopmeta hint">
+              <select data-tpday="${j}" aria-label="Day">${ds.map((day) => `<option value="${day}" ${day === s.day ? 'selected' : ''}>${esc(dayLabel(day))}</option>`).join('')}</select>
+              at <input type="time" data-tptime="${j}" value="${esc(s.time)}" aria-label="Start time" />
+              · stay <select data-tpstay="2:${j}">${[30, 45, 60, 90, 120, 180, 240].map((m) => `<option value="${m}" ${m === s.stayMin ? 'selected' : ''}>${m < 60 ? `${m} min` : `${m / 60} h`}</option>`).join('')}</select>
+              · until ${hm(t.leave)} · ${dist(s.offKm)} from ${esc(destName())}, about ${t.driveMin} min each way
+              ${clash ? `<span class="bad"> · ${clash}</span>` : ''}</div>
+            <div class="tpstopact">${site ? (isPosted ? `<span class="good">✓ Scheduled on ${esc(site.label)}</span>` : `<button type="button" class="sm" data-tpsched="2:${j}" title="${esc(site.how)}">Schedule on ${esc(site.label)}…</button>`) : '<span class="hint">No scheduling for this program</span>'}
+              ${s.sig === 'POTA' ? `<button type="button" class="sm" data-tpplan="2:${j}" title="Sun times, likely bands and a spot comment for this stop">Activation plan…</button>` : ''}</div>
+          </div>`;
+        }).join('')}
+        <div class="row tpactions"><button type="button" class="sm" data-tpgday="${g.day}">${icon('map')} This day in Google Maps</button></div></div>`).join('')
+      : `<p class="hint">You're there ${ds.length} days. Open <b>At ${esc(destName())}</b> above the map to pick references near it.</p>`}`;
+  }
+
   function renderPlan() {
-    const n = active().reduce((a, i) => a + legs[i].stops.length, 0);
+    const n = active().reduce((a, i) => a + legs[i].stops.length, 0) + (hasStay() ? stay.stops.length : 0);
     $('tpNStops').textContent = String(n);
     if (!legs[0].route) { $('tpPlan').innerHTML = '<p class="hint emptystate">Find a route first.</p>'; return; }
     const backEarly = round() && departOf(1) < departOf(0);
-    $('tpPlan').innerHTML = active().map(legPlanHtml).join('') + `
+    $('tpPlan').innerHTML = legPlanHtml(0) + stayPlanHtml() + (round() ? legPlanHtml(1) : '') + `
       ${backEarly ? '<p class="bad">Coming back is set before you leave: check the dates.</p>' : ''}
       <div class="row tpactions">
         <button type="button" class="sm" id="tpGpx">Export GPX</button>
@@ -356,22 +472,38 @@ export function initTripPlanner(d: TripDeps) {
 
   function syncLegUi() {
     dlg.querySelectorAll<HTMLElement>('.tpret').forEach((e) => { e.hidden = !round(); });
+    if (cur === 2 && !hasStay()) cur = 0;
     dlg.querySelectorAll<HTMLElement>('[data-tpleg], .tpsame').forEach((e) => { e.hidden = !round(); });
     dlg.querySelectorAll<HTMLElement>('[data-tpleg]').forEach((b) => {
       const i = Number(b.dataset.tpleg);
       b.classList.toggle('on', i === cur);
+      if (i === 2) {
+        b.hidden = !hasStay();
+        const n = stay.stops.length;
+        b.innerHTML = `<i class="tpline" style="background:#e9c46a"></i> At ${esc(destName())}${n ? ` <b>${n}</b>` : ''}`;
+        return;
+      }
       const n = legs[i].stops.length;
       b.innerHTML = `<i class="tpline" style="background:${LEG_COLORS[i]}"></i> ${LEG_NAMES[i]}${n ? ` <b>${n}</b>` : ''}`;
     });
-    $('tpResetRoute').hidden = !legs[cur].vias.length;
+    $('tpResetRoute').hidden = cur === 2 || !legs[cur].vias.length;
+    (dlg.querySelector('.tpsame') as HTMLElement).hidden = !round() || cur === 2;
+    (dlg.querySelector('.tpradius') as HTMLElement).hidden = cur !== 2;
+    dlg.querySelector('.tpru')!.textContent = d.km() ? 'km' : 'mi';
   }
-  function selectLeg(i: number) { cur = i; draw(); }
+  function selectLeg(i: number) { if (i === 2) stayFit = true; cur = i; draw(); }
 
-  function showSchedule(i: number, j: number) {
+  /** A stop and its times: i = 0 going, 1 coming back, 2 at the destination. */
+  function stopAt(i: number, j: number): { s: TripStop; t: { arrive: Date; leave: Date } } | null {
+    if (i === 2) { const s = stay.stops[j]; return s ? { s, t: stayTimes(s) } : null; }
     const leg = legs[i];
-    if (!leg.route) return;
-    const s = leg.stops[j];
-    const t = stopTimes(leg.route, departOf(i), leg.stops).times[j];
+    if (!leg.route || !leg.stops[j]) return null;
+    return { s: leg.stops[j], t: stopTimes(leg.route, departOf(i), leg.stops).times[j] };
+  }
+  function showSchedule(i: number, j: number) {
+    const st = stopAt(i, j);
+    if (!st) return;
+    const { s, t } = st;
     const site = SCHEDULE_SITES[s.sig];
     const box = $('tpSched');
     box.hidden = false;
@@ -395,8 +527,9 @@ export function initTripPlanner(d: TripDeps) {
     const a = legs[0];
     if (!a.from || !a.to) return null;
     return {
-      id: tripId || `${Date.now()}`, name: `${a.from.name} ${round() ? 'and back to' : 'to'} ${a.to.name}`.replace(' and back to ', ' ↔ '), corridorKm: corrKm(), programs: progs(), sameWayBack: same(),
+      id: tripId || `${Date.now()}`, name: $<HTMLInputElement>('tpName').value.trim() || `${a.from.name} ${round() ? '↔' : 'to'} ${a.to.name.split(',')[0]}`, corridorKm: corrKm(), programs: progs(), sameWayBack: same(),
       legs: active().filter((i) => legs[i].from && legs[i].to).map((i) => ({ from: legs[i].from!, to: legs[i].to!, depart: departOf(i).toISOString(), vias: legs[i].vias, stops: legs[i].stops })),
+      stay: hasStay() ? { radiusKm: radiusKm(), stops: stay.stops } : undefined,
     };
   }
   const idx = (v: string) => v.split(':').map(Number) as [number, number];
@@ -404,9 +537,15 @@ export function initTripPlanner(d: TripDeps) {
   $('tpPlan').addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     const del = t.closest<HTMLElement>('[data-tpdel]'), sch = t.closest<HTMLElement>('[data-tpsched]'), pl = t.closest<HTMLElement>('[data-tpplan]'), gm = t.closest<HTMLElement>('[data-tpgmaps]');
-    if (del) { const [i, j] = idx(del.dataset.tpdel!); legs[i].stops.splice(j, 1); draw(); }
+    if (del) { const [i, j] = idx(del.dataset.tpdel!); (i === 2 ? stay.stops : legs[i].stops).splice(j, 1); draw(); }
     if (sch) { const [i, j] = idx(sch.dataset.tpsched!); showSchedule(i, j); }
-    if (pl) { const [i, j] = idx(pl.dataset.tpplan!); const s = legs[i].stops[j]; if (s) d.openPlanner(s.ref); }
+    if (pl) { const [i, j] = idx(pl.dataset.tpplan!); const st = stopAt(i, j); if (st) d.openPlanner(st.s.ref); }
+    const gd = t.closest<HTMLElement>('[data-tpgday]');
+    if (gd && legs[0].to) {
+      const c = legs[0].to.ll;
+      const list = stay.stops.filter((s) => s.day === gd.dataset.tpgday).map((s) => s.ll);
+      googleMapsLinks(c, c, list).forEach((u, k) => setTimeout(() => d.openUrl(u), k * 400));
+    }
     if (gm) {
       const leg = legs[Number(gm.dataset.tpgmaps)];
       if (!leg.route || !leg.from || !leg.to) return;
@@ -421,34 +560,36 @@ export function initTripPlanner(d: TripDeps) {
         const l = legs[i]; const { times } = stopTimes(l.route!, departOf(i), l.stops);
         return { name: `${LEG_NAMES[i]}: ${l.from!.name} to ${l.to!.name}`, route: l.route!, stops: l.stops.map((s, k) => ({ ...s, arrive: times[k].arrive })), from: l.from!, to: l.to! };
       });
-      d.saveFile(`${c.name.replace(/[^\w .-]+/g, ' ').replace(/\s+/g, ' ').trim() || 'trip'}.gpx`, tripGpx(c.name, gl), 'application/gpx+xml');
+      const extra = hasStay() ? stay.stops.map((s) => ({ ll: s.ll, name: `${s.ref} ${s.name}`.trim(), desc: `${s.sig} activation, ${s.stayMin} min (at ${destName()}, ${s.day})`, time: stayTimes(s).arrive })) : [];
+      d.saveFile(`${c.name.replace(/[^\w .-]+/g, ' ').replace(/\s+/g, ' ').trim() || 'trip'}.gpx`, tripGpx(c.name, gl, extra), 'application/gpx+xml');
     }
-    if (t.closest('#tpSave')) {
-      const c = current(); if (!c) return;
-      tripId = c.id;
-      saveTrips([...loadTrips().filter((x) => x.id !== c.id), c]); fillSaved(); d.flash('Trip saved');
-    }
+    if (t.closest('#tpSave')) saveTrip();
     if (t.closest('#tpToPlans')) {
       const plans: SavedPlan[] = active().flatMap((i) => {
         const l = legs[i]; if (!l.route) return [];
         const { times } = stopTimes(l.route, departOf(i), l.stops);
         return l.stops.map((s, k) => ({ id: `${Date.now()}-${i}-${k}`, sig: s.sig, ref: s.ref, name: s.name, lat: s.ll[0], lon: s.ll[1], grid: s.grid ?? '', start: times[k].arrive.toISOString(), minutes: s.stayMin, modes: ['SSB', 'CW'], comment: `${s.sig} ${s.ref}${s.name ? ` · ${s.name.slice(0, 28)}` : ''}` }));
       });
+      if (hasStay()) plans.push(...stay.stops.map((s, k) => ({ id: `${Date.now()}-2-${k}`, sig: s.sig, ref: s.ref, name: s.name, lat: s.ll[0], lon: s.ll[1], grid: s.grid ?? '', start: stayTimes(s).arrive.toISOString(), minutes: s.stayMin, modes: ['SSB', 'CW'], comment: `${s.sig} ${s.ref}${s.name ? ` · ${s.name.slice(0, 28)}` : ''}` })));
       savePlans([...loadPlans().filter((p) => !plans.some((q) => q.ref === p.ref && q.start === p.start)), ...plans]);
       d.flash(`${plans.length} stop${plans.length === 1 ? '' : 's'} added to your activation plans`);
     }
   });
   $('tpPlan').addEventListener('change', (e) => {
     const s = (e.target as HTMLElement).closest<HTMLSelectElement>('[data-tpstay]');
-    if (s) { const [i, j] = idx(s.dataset.tpstay!); legs[i].stops[j].stayMin = Number(s.value); renderPlan(); }
+    if (s) { const [i, j] = idx(s.dataset.tpstay!); (i === 2 ? stay.stops : legs[i].stops)[j].stayMin = Number(s.value); renderPlan(); }
+    const dy = (e.target as HTMLElement).closest<HTMLSelectElement>('[data-tpday]');
+    if (dy) { stay.stops[Number(dy.dataset.tpday)].day = dy.value; sortStay(); renderPlan(); }
+    const tm = (e.target as HTMLElement).closest<HTMLInputElement>('[data-tptime]');
+    if (tm) { stay.stops[Number(tm.dataset.tptime)].time = tm.value || '09:00'; sortStay(); renderPlan(); }
   });
   $('tpRefs').addEventListener('click', (e) => {
     const row = (e.target as HTMLElement).closest<HTMLElement>('.tpref');
     if (!row) return;
-    const r = legs[cur].refs.find((x) => key(x) === row.dataset.k);
+    const r = (cur === 2 ? stay.refs : legs[cur].refs).find((x) => key(x) === row.dataset.k);
     if (!r) return;
     const onBox = (e.target as HTMLElement).tagName === 'INPUT' || !!(e.target as HTMLElement).closest('label');
-    if (onBox) toggle(r); else map?.panTo(r.ll);
+    if (onBox) { if (cur === 2) toggleStay(r); else toggle(r); } else map?.panTo(r.ll);
   });
   dlg.querySelectorAll<HTMLElement>('[data-tptab]').forEach((b) => b.addEventListener('click', () => {
     dlg.querySelectorAll('[data-tptab]').forEach((x) => x.classList.toggle('on', x === b));
@@ -459,10 +600,12 @@ export function initTripPlanner(d: TripDeps) {
   $('tpGo').addEventListener('click', () => void find());
   $('tpTo').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); void find(); } });
   $('tpCorr').addEventListener('change', () => { for (const i of active()) void findRefs(i); });
-  dlg.querySelectorAll('[data-tpprog]').forEach((c) => c.addEventListener('change', () => { for (const i of active()) void findRefs(i); }));
+  dlg.querySelectorAll('[data-tpprog]').forEach((c) => c.addEventListener('change', () => { for (const i of active()) void findRefs(i); void findStay(); }));
+  $('tpRadius').addEventListener('change', () => { stayFit = true; void findStay(); });
   $('tpNewOnly').addEventListener('change', draw);
   $('tpRound').addEventListener('change', () => {
     if (round() && legs[0].route && !legs[1].route) { if (same()) legs[1].vias = legs[0].vias.slice().reverse(); void routeLeg(1); }
+    if (round() && legs[0].to && !stay.refs.length) void findStay();
     if (!round()) cur = 0;
     setStatus(); draw(); syncLegUi();
   });
@@ -470,16 +613,51 @@ export function initTripPlanner(d: TripDeps) {
     if (same() && round()) { legs[1].vias = legs[0].vias.slice().reverse(); void routeLeg(1); }
   });
   $('tpResetRoute').addEventListener('click', () => { legs[cur].vias = []; void viasChanged(); });
-  for (const id of ['tpDate', 'tpTime', 'tpRDate', 'tpRTime']) $(id).addEventListener('change', renderPlan);
+  for (const id of ['tpDate', 'tpTime', 'tpRDate', 'tpRTime']) $(id).addEventListener('change', () => {
+    // Stops on days that no longer fall in the stay move to the nearest day that does.
+    const ds = days();
+    for (const st of stay.stops) if (ds.length && !ds.includes(st.day)) st.day = st.day < ds[0] ? ds[0] : ds[ds.length - 1];
+    if (round() && legs[0].to && !stay.refs.length && hasStay()) void findStay();
+    renderPlan(); syncLegUi(); setStatus();
+  });
   $('tpDate').addEventListener('change', () => { // keep the way back on or after the way there
     if ($<HTMLInputElement>('tpRDate').value < $<HTMLInputElement>('tpDate').value) { $<HTMLInputElement>('tpRDate').value = $<HTMLInputElement>('tpDate').value; renderPlan(); }
+  });
+
+  function saveTrip() {
+    const c = current();
+    if (!c) { d.flash('Find a route first, then save the trip', true); return; }
+    tripId = c.id;
+    $<HTMLInputElement>('tpName').value = c.name;
+    saveTrips([...loadTrips().filter((x) => x.id !== c.id), c]);
+    fillSaved();
+    d.flash(`Saved "${c.name}"`);
+  }
+  function newTrip() {
+    tripId = ''; legs = [newLeg(), newLeg()]; stay.refs = []; stay.stops = []; cur = 0; fitDone = false;
+    for (const id of ['tpName', 'tpFrom', 'tpTo']) $<HTMLInputElement>(id).value = '';
+    layer?.clearLayers(); map?.setView([39, -98], 4);
+    $('tpStatus').textContent = 'Pick where you\'re going. Routes come from OpenStreetMap (OSRM); references from Spothole.';
+    fillSaved(); renderRefs(); renderPlan(); syncLegUi();
+  }
+  $('tpSaveTop').addEventListener('click', saveTrip);
+  $('tpNew').addEventListener('click', newTrip);
+  $('tpDelete').addEventListener('click', () => {
+    const t = loadTrips().find((x) => x.id === tripId);
+    if (!t) return;
+    if (!confirm(`Delete the trip "${t.name}"? This can't be undone. (Activation plans you added from it are kept.)`)) return;
+    saveTrips(loadTrips().filter((x) => x.id !== tripId));
+    d.flash(`Deleted "${t.name}"`);
+    newTrip();
   });
 
   function fillSaved() {
     const all = loadTrips();
     const sel = $<HTMLSelectElement>('tpSaved');
-    sel.innerHTML = `<option value="">Saved trips (${all.length})</option>` + all.slice().reverse().map((t) => { const l = tripLegs(t); return `<option value="${esc(t.id)}">${esc(l[0] ? new Date(l[0].depart).toLocaleDateString() : '')} · ${esc(t.name)} (${l.reduce((a, x) => a + x.stops.length, 0)})</option>`; }).join('');
+    sel.innerHTML = `<option value="">Saved trips (${all.length})</option>` + all.slice().sort((a, b) => (tripLegs(b)[0]?.depart ?? '').localeCompare(tripLegs(a)[0]?.depart ?? '')).map((t) => { const l = tripLegs(t); const n = l.reduce((a, x) => a + x.stops.length, 0) + (t.stay?.stops.length ?? 0); return `<option value="${esc(t.id)}">${esc(t.name)} · ${esc(l[0] ? new Date(l[0].depart).toLocaleDateString() : '')} (${n} stop${n === 1 ? '' : 's'})</option>`; }).join('');
+    sel.value = all.some((t) => t.id === tripId) ? tripId : '';
     sel.hidden = !all.length;
+    $('tpDelete').hidden = !all.some((t) => t.id === tripId);
   }
   $<HTMLSelectElement>('tpSaved').addEventListener('change', (e) => {
     const t = loadTrips().find((x) => x.id === (e.target as HTMLSelectElement).value);
@@ -487,8 +665,12 @@ export function initTripPlanner(d: TripDeps) {
     const tl = tripLegs(t);
     if (!tl.length) return;
     tripId = t.id;
+    $<HTMLInputElement>('tpName').value = t.name;
+    $('tpDelete').hidden = false;
     legs = [newLeg(), newLeg()];
     tl.forEach((l, i) => { legs[i].from = l.from; legs[i].to = l.to; legs[i].vias = l.vias ?? []; legs[i].stops = l.stops.slice(); });
+    stay.stops = t.stay?.stops.slice() ?? []; stay.refs = [];
+    if (t.stay) { const want = d.km() ? t.stay.radiusKm : t.stay.radiusKm / 1.609; const sel = $<HTMLSelectElement>('tpRadius'); sel.value = [...sel.options].map((o) => o.value).reduce((a, b) => (Math.abs(Number(b) - want) < Math.abs(Number(a) - want) ? b : a)); }
     $<HTMLInputElement>('tpRound').checked = tl.length > 1;
     $<HTMLInputElement>('tpSame').checked = t.sameWayBack ?? true;
     $<HTMLInputElement>('tpFrom').value = tl[0].from.name; $<HTMLInputElement>('tpTo').value = tl[0].to.name;
@@ -498,7 +680,7 @@ export function initTripPlanner(d: TripDeps) {
     dlg.querySelectorAll<HTMLInputElement>('[data-tpprog]').forEach((c) => { c.checked = t.programs.includes(c.dataset.tpprog!); });
     ensureMap(); fitDone = false; cur = 0; syncLegUi();
     // Fresh routes and references; the saved shaping and stops are kept.
-    void Promise.all(active().map((i) => routeLeg(i)));
+    void Promise.all(active().map((i) => routeLeg(i))).then(() => findStay());
     dlg.querySelector<HTMLElement>('[data-tptab="plan"]')?.click();
   });
 

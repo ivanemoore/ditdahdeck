@@ -132,7 +132,7 @@ export function googleMapsLinks(origin: LatLon, dest: LatLon, stops: LatLon[], p
 const x = (s: string) => s.replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c]!);
 export interface GpxLeg { name: string; route: Route; stops: (TripStop & { arrive?: Date })[]; from: { ll: LatLon; name: string }; to: { ll: LatLon; name: string } }
 /** A GPX file with a route per leg (going, coming back) and a waypoint for each stop, for Garmin, OsmAnd, Gaia and the like. */
-export function tripGpx(name: string, legs: GpxLeg[]): string {
+export function tripGpx(name: string, legs: GpxLeg[], extra: { ll: LatLon; name: string; desc: string; time?: Date }[] = []): string {
   const wpt = (ll: LatLon, n: string, desc = '', t?: Date) => `  <wpt lat="${ll[0].toFixed(6)}" lon="${ll[1].toFixed(6)}"><name>${x(n)}</name>${desc ? `<desc>${x(desc)}</desc>` : ''}${t ? `<time>${t.toISOString()}</time>` : ''}</wpt>`;
   const ends = new Map<string, string>();
   for (const l of legs) for (const e of [l.from, l.to]) ends.set(`${e.ll[0].toFixed(5)},${e.ll[1].toFixed(5)}`, wpt(e.ll, e.name));
@@ -141,6 +141,7 @@ export function tripGpx(name: string, legs: GpxLeg[]): string {
   <metadata><name>${x(name)}</name></metadata>
 ${[...ends.values()].join('\n')}
 ${legs.flatMap((l) => l.stops.map((s) => wpt(s.ll, `${s.ref} ${s.name}`.trim(), `${s.sig} activation, ${s.stayMin} min (${l.name})`, s.arrive))).join('\n')}
+${extra.map((e) => wpt(e.ll, e.name, e.desc, e.time)).join('\n')}
 ${legs.map((l) => `  <rte><name>${x(l.name)}</name>
 ${resample(l.route, 2).map((p) => `    <rtept lat="${p.ll[0].toFixed(6)}" lon="${p.ll[1].toFixed(6)}"/>`).join('\n')}
   </rte>`).join('\n')}
@@ -178,6 +179,8 @@ export function legWaypoints(route: Route, stops: TripStop[], vias: LatLon[]): L
 export interface SavedLeg { from: { ll: LatLon; name: string }; to: { ll: LatLon; name: string }; depart: string; vias: LatLon[]; stops: TripStop[] }
 export interface SavedTrip {
   id: string; name: string; corridorKm: number; programs: string[];
+  /** Days at the destination: the circle searched and the stops picked, each with its day. */
+  stay?: { radiusKm: number; stops: StayStop[] };
   /** Going, and (for a round trip) coming back. */
   legs: SavedLeg[]; sameWayBack?: boolean;
   // Trips saved before round trips (0.38): one leg.
@@ -203,4 +206,44 @@ export const SCHEDULE_SITES: Record<string, { label: string; url: string; how: s
 export function scheduleText(s: TripStop, arrive: Date, leave: Date, call: string, freqs: string): string {
   const z = (d: Date) => `${d.toISOString().slice(0, 10)} ${d.toISOString().slice(11, 16)} UTC`;
   return `${call} · ${s.sig} ${s.ref}${s.name ? ` (${s.name})` : ''} · ${z(arrive)} to ${z(leave)}${freqs ? ` · ${freqs}` : ''}`;
+}
+
+// ---- Days at the destination (a round trip with days between going and coming back) ----
+/** The calendar days (local, yyyy-mm-dd) from arriving to leaving again, both included. */
+export function stayDays(arrive: Date, leave: Date): string[] {
+  const out: string[] = [];
+  const d = new Date(arrive.getFullYear(), arrive.getMonth(), arrive.getDate());
+  const end = new Date(leave.getFullYear(), leave.getMonth(), leave.getDate());
+  for (let i = 0; d <= end && i < 60; i++) {
+    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+    d.setDate(d.getDate() + 1);
+  }
+  return out;
+}
+/** The search box (west, south, east, north) for a circle around the destination. */
+export function circleBox(c: LatLon, radiusKm: number): [number, number, number, number] {
+  const dLat = radiusKm / 111, dLon = radiusKm / (111 * Math.max(0.2, Math.cos((c[0] * Math.PI) / 180)));
+  return [c[1] - dLon, c[0] - dLat, c[1] + dLon, c[0] + dLat];
+}
+/** References within the circle, nearest first. `offKm` is the distance from the destination. */
+export function refsNear(raw: unknown[], c: LatLon, radiusKm: number, programs: string[]): TripRef[] {
+  const seen = new Set<string>();
+  const out: TripRef[] = [];
+  for (const r of raw as Record<string, unknown>[]) {
+    const sig = String(r.activity ?? ''), ref = String(r.id ?? '');
+    if (!programs.includes(sig) || !ref || typeof r.latitude !== 'number' || typeof r.longitude !== 'number') continue;
+    if (seen.has(`${sig}|${ref}`)) continue;
+    seen.add(`${sig}|${ref}`);
+    const ll: LatLon = [r.latitude, r.longitude];
+    const km = kmBetween(c, ll);
+    if (km > radiusKm) continue;
+    out.push({ sig, ref, name: String(r.name ?? '').trim(), ll, alongKm: 0, offKm: km, grid: typeof r.grid === 'string' ? r.grid : undefined });
+  }
+  return out.sort((a, b) => a.offKm - b.offKm);
+}
+export interface StayStop extends TripStop { day: string; time: string }
+/** When a stop on a day at the destination starts and ends, and the drive out to it (roads: about 1.3 × straight line at 60 km/h). */
+export function stayTimes(s: StayStop): { arrive: Date; leave: Date; driveMin: number } {
+  const arrive = new Date(`${s.day}T${s.time || '09:00'}`);
+  return { arrive, leave: new Date(arrive.getTime() + s.stayMin * 60_000), driveMin: Math.round(((s.offKm * 1.3) / 60) * 60) };
 }

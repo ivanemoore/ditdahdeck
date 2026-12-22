@@ -37,5 +37,17 @@ ok(osrmUrl([home.ll, mid, flag.ll]).includes(`;${mid[1].toFixed(5)},${mid[0].toF
 const wp = legWaypoints(route, stops, [mid]);
 ok(wp.length === 3 && wp.indexOf(mid) >= 0, 'Google Maps gets stops and via points in order');
 ok(tripLegs({ id: '1', name: 'old', corridorKm: 10, programs: ['POTA'], legs: undefined as never, from: home, to: flag, depart: '2026-12-26T15:00:00Z', stops }).length === 1, 'one-way trips saved before round trips still load');
+{
+  const { stayDays, circleBox, refsNear, stayTimes } = await import('../src/trip');
+  const days = stayDays(new Date(2026, 11, 23, 15, 30), new Date(2026, 11, 26, 9, 0));
+  ok(days.join() === '2026-12-23,2026-12-24,2026-12-25,2026-12-26', `days at the destination: ${days.join(', ')}`);
+  ok(stayDays(new Date(2026, 11, 23, 15), new Date(2026, 11, 23, 18)).length === 1, 'same day: one day');
+  const box = circleBox([35.2, -111.65], 40);
+  ok(box[3] - box[1] < 0.75 && box[2] - box[0] > box[3] - box[1], 'circle search box');
+  const near = refsNear(raw, [35.2, -111.65], 40, ['POTA', 'SOTA']);
+  ok(near.length > 0 && near.every((r, i) => r.offKm <= 40 && (!i || r.offKm >= near[i - 1].offKm)), `${near.length} references within 40 km of Flagstaff, nearest first`);
+  const st = stayTimes({ ...near[0], stayMin: 90, day: '2026-12-24', time: '10:00' });
+  ok(st.leave.getTime() - st.arrive.getTime() === 90 * 60_000 && st.arrive.getHours() === 10, 'times on a day at the destination');
+}
 if (failed) process.exit(1);
 console.log('All trip tests passed');

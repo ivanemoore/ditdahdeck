@@ -1303,3 +1303,10 @@ html.nighttheme .fq, html.nighttheme .mb, html.nighttheme .sb, html.nighttheme .
 .tpvia.tpdragging { cursor: grabbing; transform-origin: center; box-shadow: 0 0 0 4px rgba(255,255,255,.25), 0 2px 6px rgba(0,0,0,.6); }
 .leaflet-interactive.tpclick { cursor: grab; }
 #dlgTrip.tpdraggingroute .tpmap, #dlgTrip.tpdraggingroute .leaflet-interactive { cursor: grabbing !important; }
+.tphead { gap: 6px; flex-wrap: wrap; }
+.tphead #tpName { padding: 3px 8px; }
+.tpday { margin: 4px 0 8px; }
+.tpday > b { display: block; margin: 6px 0 2px; }
+.tpstopmeta input[type=time] { font-size: 12px; padding: 0 2px; }
+.tpradius { font-size: 13px; display: inline-flex; gap: 4px; align-items: center; }
+.tpstopmeta .bad { color: var(--bad, #ff6b6b); font-weight: 600; }

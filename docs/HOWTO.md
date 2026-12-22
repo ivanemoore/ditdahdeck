@@ -250,6 +250,16 @@ every reference within that distance is listed, in order along the way, marked N
 - Tick the references you want, in the list or by clicking them on the map. Stops picked before you change the road
   stay if they're still near it.
 
+- **Days at the destination:** when there are days between going and coming back, **At <destination>** appears
+  above the map. It shows the references within a circle around the destination (pick 10–75 miles or km). Tick the
+  ones you'd like; in My trip set the day and start time for each (any day from arriving to heading home) and how
+  long you'll stay. A stop set before you arrive or after you set off home is marked. Each day has its own Google
+  Maps link (from the destination, through that day's stops, and back).
+
+**Saving trips:** give the trip a name at the top and press **Save**. **Saved trips** (top left) opens one to view or
+change; saving again updates it. **Delete** removes the open trip (after asking), and **New** starts a fresh one.
+Activation plans you added from a trip are kept when it's deleted.
+
 **My trip** shows each way: the stops with drive times, when you'd arrive and leave (change how long you stay at
 each), and:
 - **Schedule on pota.app / SOTAwatch…** – these sites don't let other apps post for you, so it opens the site and
