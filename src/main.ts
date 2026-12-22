@@ -4762,6 +4762,7 @@ $('#f8Gear').addEventListener('click', () => { $('#btnSettings').click(); settin
 const practice = initPractice({
   settings: () => (settings.cwPractice ??= defaultPractice()),
   save: () => save(settings), myCall: () => settings.myCall, flash,
+  paletteId: () => settings.ft8.wfPalette ?? 'classic',
 });
 $('#btnCwPractice').addEventListener('click', () => void practice.open());
 let cwRecTimer: ReturnType<typeof setInterval> | undefined;

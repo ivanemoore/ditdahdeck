@@ -2,6 +2,7 @@
 // along, or work one side of the QSO yourself with a paddle or key, without transmitting. Nothing here keys the
 // radio: the sidetone is played by the computer or phone.
 import { CwDecoder } from '../digi/cwdecode';
+import { palette } from '../palettes';
 import { chunkWords, compareCopy, ditPattern, generatedQso, IambicKeyer, segmentOvers, TimingDecoder, type DecodedChar, type Over } from '../cw/practice';
 
 const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -105,7 +106,20 @@ class PracticeAudio {
   private endTimer: ReturnType<typeof setTimeout> | null = null;
   private endRes: (() => void) | null = null;
   volume = 0.5;
+  /** Everything played (replay, made-up QSOs, your sidetone) goes through this, so the waterfall shows it. */
+  analyser: AnalyserNode | null = null;
+  private busNode: GainNode | null = null;
   ac() { if (!this.ctx) this.ctx = new AudioContext(); void this.ctx.resume(); return this.ctx; }
+  bus() {
+    const ctx = this.ac();
+    if (!this.busNode) {
+      this.busNode = ctx.createGain();
+      this.analyser = ctx.createAnalyser();
+      this.analyser.fftSize = 2048; this.analyser.smoothingTimeConstant = 0; this.analyser.minDecibels = -95; this.analyser.maxDecibels = -15;
+      this.busNode.connect(this.analyser); this.busNode.connect(ctx.destination);
+    }
+    return this.busNode;
+  }
   stop() {
     for (const s of this.playing) { try { s.stop(); } catch { /* already stopped */ } }
     this.playing = [];
@@ -126,7 +140,7 @@ class PracticeAudio {
     for (let i = a; i < b; i++) ch[i - a] = pcm[i] / 32768;
     const src = ctx.createBufferSource();
     const g = ctx.createGain(); g.gain.value = Math.min(2, this.volume * 2);
-    src.buffer = buf; src.connect(g).connect(ctx.destination); src.start();
+    src.buffer = buf; src.connect(g).connect(this.bus()); src.start();
     this.playing = [src];
     return this.until((b - a) / rec.rate);
   }
@@ -139,12 +153,12 @@ class PracticeAudio {
     const pat = ditPattern(text, gapK);
     const osc = ctx.createOscillator(), g = ctx.createGain();
     osc.frequency.value = tone; g.gain.value = 0;
-    osc.connect(g).connect(ctx.destination);
+    osc.connect(g).connect(this.bus());
     let t = ctx.currentTime + 0.15;
     const vol = this.volume * 0.6;
     for (let i = 0; i < pat.length; i++) {
       const d = pat[i] * dit;
-      if (i % 2 === 0) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.setValueAtTime(vol, t + d - 0.004); g.gain.linearRampToValueAtTime(0, t + d); }
+      if (i % 2 === 0) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.006); g.gain.setValueAtTime(vol, t + d - 0.006); g.gain.linearRampToValueAtTime(0, t + d); }
       t += d;
     }
     osc.start(); osc.stop(t + 0.1);
@@ -156,7 +170,7 @@ class PracticeAudio {
     const ctx = this.ac();
     if (!this.side) {
       const osc = ctx.createOscillator(), gain = ctx.createGain();
-      gain.gain.value = 0; osc.connect(gain).connect(ctx.destination); osc.start();
+      gain.gain.value = 0; osc.connect(gain).connect(this.bus()); osc.start();
       this.side = { osc, gain };
     }
     const { osc, gain } = this.side;
@@ -170,6 +184,8 @@ class PracticeAudio {
 // ---------------------------------------------------------------------------------------------------------------
 export interface PracticeDeps {
   settings(): PracticeSettings;
+  /** The waterfall colours picked for the Digital screen. */
+  paletteId(): string;
   save(): void;
   myCall(): string;
   flash(msg: string, bad?: boolean): void;
@@ -210,6 +226,7 @@ export function initPractice(d: PracticeDeps) {
         <div id="prOvers" class="provers"></div>
         <div class="prrun">
           <div class="prctl"><button type="button" class="primary" id="prStart">Start</button><button type="button" class="sm" id="prAgain" disabled>Again</button><button type="button" class="sm" id="prNext" disabled>Next</button><button type="button" class="sm" id="prStop" disabled>Stop</button><span class="hint" id="prStatus"></span></div>
+          <canvas class="prwf" id="prWf" height="110" title="Waterfall of what's playing, and your sidetone"></canvas>
           <div class="prprompt" id="prPrompt"></div>
           <div class="prmine mono" id="prMine" title="What you're sending"></div>
           <div class="row"><input id="prType" class="grow mono" placeholder="…or type what you copied and press Enter" autocapitalize="characters" /><button type="button" class="sm prkey" id="prKey" hidden title="Press and hold to key">KEY</button></div>
@@ -251,7 +268,7 @@ export function initPractice(d: PracticeDeps) {
     $<HTMLInputElement>('prTitle').value = it.kind === 'rec' ? it.rec.title : it.title;
     $<HTMLInputElement>('prTitle').readOnly = it.kind !== 'rec';
     $('prDel').hidden = it.kind !== 'rec';
-    renderOvers(); void loadRecs();
+    renderOvers(); void loadRecs(); setMarks();
     $('prPrompt').textContent = ''; $('prResult').innerHTML = ''; $('prMine').textContent = '';
   }
   function renderOvers() {
@@ -546,7 +563,55 @@ export function initPractice(d: PracticeDeps) {
     }
   }
   $('prStart').addEventListener('click', () => void run());
-  dlg.addEventListener('close', () => { stop(); audio.stop(); stopMic(); audio.key(false, P().tone); });
+
+  // ---- waterfall of what's playing: 200 to 1400 Hz, newest line at the top, a mark at each station's tone ----
+  const wf = $<HTMLCanvasElement>('prWf');
+  let wfRaf = 0;
+  let marks: { hz: number; side: 'A' | 'B' }[] = [];
+  function drawWf() {
+    wfRaf = requestAnimationFrame(drawWf);
+    const an = audio.analyser, ctx = audio.ctx;
+    const g = wf.getContext('2d');
+    if (!g) return;
+    const w = wf.clientWidth | 0;
+    if (wf.width !== w && w > 0) { wf.width = w; g.fillStyle = '#000'; g.fillRect(0, 0, wf.width, wf.height); }
+    const lo = 200, hi = 1400;
+    if (an && ctx) {
+      const bins = new Uint8Array(an.frequencyBinCount);
+      an.getByteFrequencyData(bins);
+      const pal = palette(d.paletteId());
+      // Scroll the waterfall (below the 12 px strip of tone marks) down one line; the new line goes at its top.
+      const top = 12;
+      g.drawImage(wf, 0, top, wf.width, wf.height - top - 1, 0, top + 1, wf.width, wf.height - top - 1);
+      const row = g.createImageData(wf.width, 1);
+      const binHz = ctx.sampleRate / an.fftSize;
+      for (let x = 0; x < wf.width; x++) {
+        const hz = lo + (x / wf.width) * (hi - lo);
+        const v = bins[Math.min(bins.length - 1, Math.round(hz / binHz))];
+        const [r, gg, b] = pal[v];
+        row.data.set([r, gg, b, 255], x * 4);
+      }
+      g.putImageData(row, 0, top);
+    }
+    // Tone marks along the top.
+    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, wf.width, 12);
+    g.font = '10px system-ui'; g.textBaseline = 'top';
+    for (const m of marks) {
+      const x = ((m.hz - lo) / (hi - lo)) * wf.width;
+      g.fillStyle = m.side === 'A' ? '#9fd3ff' : '#f5a524';
+      g.fillRect(x - 1, 0, 2, 12); g.fillText(m.side, x + 3, 1);
+    }
+    const st = ((P().tone - lo) / (hi - lo)) * wf.width;
+    g.fillStyle = '#ffffff'; g.fillRect(st - 0.5, 0, 1, 6);
+  }
+  const setMarks = () => {
+    const list = overs();
+    const by = new Map<string, number[]>();
+    for (const o of list) if (o.o) (by.get(o.side) ?? by.set(o.side, []).get(o.side)!).push(o.o.tone);
+    marks = [...by].map(([side, t]) => ({ side: side as 'A' | 'B', hz: t.reduce((a, b) => a + b, 0) / t.length }));
+    if (!marks.length && item?.kind === 'gen') marks = [{ side: 'A', hz: P().tone }];
+  };
+  dlg.addEventListener('close', () => { stop(); audio.stop(); stopMic(); audio.key(false, P().tone); cancelAnimationFrame(wfRaf); });
 
   return {
     async open(selectId?: string) {
@@ -556,6 +621,8 @@ export function initPractice(d: PracticeDeps) {
       if (r) select({ kind: 'rec', rec: r });
       else if (!item) renderOvers();
       dlg.showModal();
+      audio.bus();
+      cancelAnimationFrame(wfRaf); wfRaf = requestAnimationFrame(drawWf);
     },
     async saveRecording(rec: PracticeRec) { await putRec(rec); },
   };

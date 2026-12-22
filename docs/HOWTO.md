@@ -333,6 +333,8 @@ Nothing in practice transmits: the sound comes from your computer or phone, and 
     it. Use headphones for the replay so it isn't decoded too.
   - **On-screen key:** press and hold KEY.
 - Made-up QSOs play at your WPM, with the spacing WPM for Farnsworth timing.
+- A **waterfall** above the practice text shows what's playing, recordings and made-up QSOs, and your own
+  sidetone, in the same colours as the Digital screen's waterfall. Marks along its top show each station's tone.
 
 ## 9. The logbook
 
