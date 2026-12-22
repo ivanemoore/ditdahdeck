@@ -86,7 +86,9 @@ In **Settings → Radio**:
     model has its own list: for example G90 SSB 20 W with CW and data 10 W, and FT-710 SSB 100 W, RTTY 40 W, WSPR
     5 W. Leave a box empty to leave the power alone for that mode.
 
-Then press **Connect** on the rig bar. **SSB / CW / Digital:** the menu just left of the band menu picks how you're operating, and switching it is when the
+Then press **Connect** on the rig bar.
+
+**SSB / CW / Digital:** the menu just left of the band menu picks how you're operating, and switching it is when the
 radio's mode and frequency change by themselves:
 - **SSB** (the default): the spot list filtered to SSB; the radio in USB or LSB for the band (LSB on 160, 80 and 40 m),
   moved to the phone part of the band if it isn't there — where you last were on that band, or its usual phone
