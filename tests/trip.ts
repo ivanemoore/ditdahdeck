@@ -65,5 +65,19 @@ ok(tripLegs({ id: '1', name: 'old', corridorKm: 10, programs: ['POTA'], legs: un
   ok(groupStay([{ ...a, day: 'd', time: '09:00' }, { ...b, day: 'd', time: '09:00' }, { ...b, day: 'd', time: '13:00' }]).length === 2, 'at the destination: same day, time and spot are one site');
   ok(snapToStop([a.ll[0] + 0.002, a.ll[1]], [a]) === a.ll && snapToStop([a.ll[0] + 0.1, a.ll[1]], [a]) === null, 'dropping near another stop snaps onto it');
 }
+{
+  const { dayTimes, estimateLegs, bestOrder } = await import('../src/trip');
+  const base: [number, number] = [36.17, -115.14];
+  const mk = (ref: string, ll: [number, number], stayMin = 60) => ({ sig: 'POTA', ref, name: ref, ll, alongKm: 0, offKm: 0, stayMin });
+  const A = mk('A', [36.30, -115.14]), B = mk('B', [36.20, -115.14]), B2 = { ...mk('B2', [36.2001, -115.1401], 90), sig: 'WWFF' }, C = mk('C', [36.40, -115.14]);
+  const order = bestOrder(base, [A, C, B, B2]);
+  ok(order.map((x) => x.ref).join() === 'B,B2,A,C', `best order: nearest first, the same site kept together (${order.map((x) => x.ref).join(' → ')})`);
+  const legs = estimateLegs(base, order);
+  ok(legs.length === 5 && legs[1].km < 0.1, 'estimated legs: base, each stop, back (no drive within a site)');
+  const dt = dayTimes(new Date('2027-02-09T08:00:00'), order, legs);
+  ok(dt.times[0].arrive.getTime() === dt.times[1].arrive.getTime() && dt.times[1].leave.getTime() - dt.times[1].arrive.getTime() === 90 * 60_000, 'a site on the loop: together, longest stay');
+  ok(dt.times[2].arrive.getTime() > dt.times[1].leave.getTime() && dt.times[3].arrive.getTime() > dt.times[2].leave.getTime(), 'stops follow one another with the drive between');
+  ok(dt.back.getTime() > dt.times[3].leave.getTime() && dt.driveKm > 50, `back at base after the last stop; ${dt.driveKm.toFixed(0)} km, ${dt.driveMin} min of driving`);
+}
 if (failed) process.exit(1);
 console.log('All trip tests passed');

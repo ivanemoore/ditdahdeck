@@ -1355,3 +1355,26 @@ html.nighttheme .fq, html.nighttheme .mb, html.nighttheme .sb, html.nighttheme .
 .tpsite > summary b.mono { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tpsite > summary .tpnm { display: none; }
 .tpbadges, .tpnfer { white-space: nowrap; flex: none; }
+.tploop { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.tploop input[type=time] { font-size: 12px; padding: 0 2px; }
+.tpmove { display: inline-flex; gap: 2px; flex: none; }
+.tpmove .sm { padding: 0 6px; font-size: 11px; line-height: 18px; }
+.tpdayhead { flex-wrap: wrap; }
+
+/* Schedules window */
+#dlgPlan { width: min(1180px, 97vw); }
+.plbody { display: grid; grid-template-columns: minmax(240px, 300px) 1fr; gap: 14px; min-height: 0; }
+.pllist { border-right: 1px solid var(--line); padding-right: 10px; max-height: 72vh; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+.pllist h4 { margin: 8px 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.plitem { display: grid; grid-template-columns: 1fr auto auto; grid-template-rows: auto auto; column-gap: 6px; padding: 5px 6px; border-radius: 6px; cursor: pointer; align-items: center; }
+.plitem .tptime { grid-column: 1; min-width: 0; }
+.plitem .plitemname { grid-column: 1; grid-row: 2; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plitem > .good, .plitem > .hint { grid-column: 2; grid-row: 1 / span 2; }
+.plitem > [data-pldel] { grid-column: 3; grid-row: 1 / span 2; padding: 0 6px; opacity: .6; }
+.plitem:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.plitem:hover > [data-pldel] { opacity: 1; }
+.plitem.on { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.plitem.past { opacity: .6; }
+.plmain { min-width: 0; max-height: 72vh; overflow: auto; }
+.plschedtext { font-size: 12px; padding: 6px 8px; background: color-mix(in srgb, var(--line) 30%, transparent); border-radius: 6px; user-select: all; }
+@media (max-width: 760px) { .plbody { grid-template-columns: 1fr; } .pllist { border-right: none; max-height: 30vh; } }

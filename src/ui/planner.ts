@@ -1,9 +1,10 @@
-// Activation planner window: pick a park and a time, see sun times there, the bands likely to be open through the
-// activation, satellite passes, and a draft spot comment; save the plan, show the park on the map (so its map is
-// kept for use without signal), or start the activation.
+// Schedules window: your planned activations in a list (coming up first). For each: sun times at the park, the bands
+// likely to be open through it, satellite passes, a spot comment, and scheduling it with its program (POTA, SOTA…);
+// save it, show the park on the map (so its map is kept for use without signal), or start the activation.
 import { bearing, distanceMiles, gridToLatLon, latLonToGrid } from '../geo';
 import { bandOutlook, bestBands, loadPlans, savePlans, spotComment, sunTimes, type SavedPlan } from '../plan';
 import { estimateBands, type Cond, type Propagation } from '../solar';
+import { SCHEDULE_SITES } from '../trip';
 import { icon } from './icons';
 
 const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -22,6 +23,10 @@ export interface PlannerDeps {
   showOnMap: (lat: number, lon: number, label: string) => void;
   startActivation: (sig: string, ref: string) => void;
   flash: (msg: string, bad?: boolean) => void;
+  myCall: () => string;
+  /** Your alerts already posted (sig|ref|yyyy-mm-dd), from Spothole. */
+  postedAlerts: (call: string) => Promise<Set<string>>;
+  openUrl: (url: string) => void;
 }
 
 interface Park { sig: string; ref: string; name: string; short?: string; lat: number; lon: number; grid: string; where?: string }
@@ -30,7 +35,10 @@ export function initPlanner(d: PlannerDeps) {
   const dlg = document.createElement('dialog');
   dlg.id = 'dlgPlan';
   dlg.innerHTML = `<form method="dialog">
-    <div class="sumhead"><h2>${icon('flag')} Plan an activation</h2><select id="plSaved" class="sm" aria-label="Saved plans"></select><span class="spacer"></span><button value="close" class="sm">Close</button></div>
+    <div class="sumhead"><h2>${icon('flag')} Schedules</h2><button type="button" class="sm" id="plNew" title="Plan a new activation">New</button><span class="spacer"></span><button value="close" class="sm">Close</button></div>
+    <div class="plbody">
+    <div class="pllist" id="plList"></div>
+    <div class="plmain">
     <div class="plform">
       <label>Park <input id="plRef" class="mono" placeholder="US-1234" autocapitalize="characters" size="10" /></label>
       <span class="hint">or</span>
@@ -45,12 +53,16 @@ export function initPlanner(d: PlannerDeps) {
       <label><span><input type="checkbox" id="plQrp" /> QRP</span></label>
     </div>
     <div id="plOut" class="plout"><p class="hint">Enter a POTA park reference (or a grid square for anywhere else) and press Look up.</p></div>
+    </div></div>
   </form>`;
   document.body.append(dlg);
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => dlg.querySelector<T>(`#${id}`)!;
   let park: Park | null = null;
   let comment = '';
   let commentEdited = false;
+  // The schedule being edited (saving updates it), and your alerts already posted.
+  let planId = '';
+  let posted = new Set<string>();
   // Where you'll set up, when that isn't the reference's own point (moved in the trip planner).
   let setupAt: [number, number] | null = null;
   // Orbit maths loads only for radios with 2 m / 70 cm.
@@ -61,28 +73,68 @@ export function initPlanner(d: PlannerDeps) {
   const minutes = () => Number($<HTMLSelectElement>('plMins').value) || 120;
   const prop = (): Propagation | null => { try { return JSON.parse(localStorage.getItem('rigdeck.prop.v1') ?? 'null'); } catch { return null; } };
 
+  const dayHm = (t: Date) => `${t.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} ${hm(t)}`;
+  const isPosted = (p: { sig: string; ref: string; start: string }) => posted.has(`${p.sig}|${p.ref}|${p.start.slice(0, 10)}`);
+  /** The list of schedules: coming up first (soonest at the top), then past ones. */
   function fillSaved() {
     const all = loadPlans();
-    const sel = $<HTMLSelectElement>('plSaved');
-    sel.innerHTML = `<option value="">Saved plans (${all.length})</option>` + all.slice().reverse().map((p) => `<option value="${esc(p.id)}">${esc(new Date(p.start).toLocaleDateString())} ${esc(hm(new Date(p.start)))} · ${esc(p.ref || p.grid)} ${esc(p.name)}</option>`).join('');
-    sel.hidden = !all.length;
+    const now = Date.now() - 6 * 3600_000;
+    const up = all.filter((p) => Date.parse(p.start) >= now).sort((a, b) => a.start.localeCompare(b.start));
+    const past = all.filter((p) => Date.parse(p.start) < now).sort((a, b) => b.start.localeCompare(a.start));
+    const row = (p: SavedPlan) => `<div class="plitem ${p.id === planId ? 'on' : ''} ${Date.parse(p.start) < now ? 'past' : ''}" data-plid="${esc(p.id)}">
+        <span class="tptime">${esc(dayHm(new Date(p.start)))}</span>
+        <span class="plitemname"><b class="mono">${esc(p.ref || p.grid)}</b> ${esc(p.name)}</span>
+        ${isPosted(p) ? '<span class="good" title="Scheduled with the program">✓</span>' : SCHEDULE_SITES[p.sig] && Date.parse(p.start) >= now ? '<span class="hint" title="Not scheduled with the program yet">○</span>' : ''}
+        <button type="button" class="sm" data-pldel="${esc(p.id)}" aria-label="Delete">✕</button></div>`;
+    $('plList').innerHTML = (up.length ? `<h4>Coming up</h4>${up.map(row).join('')}` : '<p class="hint emptystate">No activations planned yet. Look up a park, then Save.</p>')
+      + (past.length ? `<h4>Past</h4>${past.map(row).join('')}` : '');
   }
-  $<HTMLSelectElement>('plSaved').addEventListener('change', (e) => {
-    const p = loadPlans().find((x) => x.id === (e.target as HTMLSelectElement).value);
-    if (!p) return;
+  async function refreshPosted() {
+    if (!d.myCall()) return;
+    try { posted = await d.postedAlerts(d.myCall()); fillSaved(); if (park) render(); } catch { /* offline */ }
+  }
+  function loadPlan(p: SavedPlan) {
+    planId = p.id;
     park = { sig: p.sig, ref: p.ref, name: p.name, lat: p.lat, lon: p.lon, grid: p.grid };
     $<HTMLInputElement>('plRef').value = p.ref; $<HTMLInputElement>('plGrid').value = p.ref ? '' : p.grid;
     const t = new Date(p.start);
     $<HTMLInputElement>('plDate').value = localIso(t); $<HTMLInputElement>('plTime').value = hm(t);
-    $<HTMLSelectElement>('plMins').value = String(p.minutes);
+    const mins = $<HTMLSelectElement>('plMins');
+    if (![...mins.options].some((o) => o.value === String(p.minutes))) mins.add(new Option(p.minutes < 60 ? `${p.minutes} min` : `${p.minutes / 60} hours`, String(p.minutes)));
+    mins.value = String(p.minutes);
     dlg.querySelectorAll<HTMLInputElement>('[data-plmode]').forEach((c) => { c.checked = p.modes.includes(c.dataset.plmode!); });
     $<HTMLInputElement>('plQrp').checked = !!p.qrp;
     comment = p.comment; commentEdited = true;
+    fillSaved();
     render();
+  }
+  $('plList').addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const del = t.closest<HTMLElement>('[data-pldel]');
+    if (del) {
+      const p = loadPlans().find((x) => x.id === del.dataset.pldel);
+      if (p && confirm(`Delete the schedule for ${p.ref || p.grid} on ${dayHm(new Date(p.start))}?${isPosted(p) ? ' (It stays posted on the program\'s site: remove it there too.)' : ''}`)) {
+        savePlans(loadPlans().filter((x) => x.id !== p.id));
+        if (planId === p.id) planId = '';
+        fillSaved();
+      }
+      return;
+    }
+    const row = t.closest<HTMLElement>('[data-plid]');
+    const p = row && loadPlans().find((x) => x.id === row.dataset.plid);
+    if (p) loadPlan(p);
+  });
+  $('plNew').addEventListener('click', () => {
+    planId = ''; park = null; commentEdited = false;
+    for (const id of ['plRef', 'plGrid']) $<HTMLInputElement>(id).value = '';
+    $('plOut').innerHTML = '<p class="hint">Enter a POTA park reference (or a grid square for anywhere else) and press Look up.</p>';
+    fillSaved();
+    $<HTMLInputElement>('plRef').focus();
   });
 
   async function lookUp() {
     const ref = $<HTMLInputElement>('plRef').value.trim().toUpperCase();
+    if (park && park.ref !== ref) planId = ''; // a different park: a new schedule
     const grid = $<HTMLInputElement>('plGrid').value.trim();
     commentEdited = false;
     if (ref) {
@@ -114,6 +166,27 @@ export function initPlanner(d: PlannerDeps) {
     const passes = FM_SATS.flatMap((s) => { const t = tles.find((x) => s.match.test(x.name)); return t ? findPasses(satrecOf(t), s.name, park!.lat, park!.lon, from, hours, 15) : []; })
       .sort((a, b) => a.aos.getTime() - b.aos.getTime());
     return `<h3>Satellite passes during the activation</h3>${passes.length ? `<p>${passes.map((p) => `<b>${esc(p.sat)}</b> ${hm(p.aos)}–${hm(p.los)} (max ${p.maxEl}°)`).join(' · ')}</p>` : '<p class="hint">None above 15° in that window.</p>'}`;
+  }
+
+  /** Scheduling it with its program: these sites only take it from you signed in, so the details are ready to copy. */
+  function scheduleHtml(t0: Date, mins: number): string {
+    if (!park?.ref) return '';
+    const site = SCHEDULE_SITES[park.sig];
+    if (!site) return `<h3>Schedule it</h3><p class="hint">${esc(park.sig)} has no scheduled activations to post.</p>`;
+    const end = new Date(t0.getTime() + mins * 60_000);
+    const z = (t: Date) => t.toISOString().slice(0, 16).replace('T', ' ');
+    const done = isPosted({ sig: park.sig, ref: park.ref, start: t0.toISOString() });
+    const text = `${d.myCall() || 'MYCALL'} · ${z(t0)} to ${z(end)} UTC · ${comment || `${park.sig} ${park.ref}${park.name ? ` (${park.name})` : ''}`}`;
+    return `<h3>Schedule it with ${esc(park.sig)} ${done ? '<span class="good">✓ scheduled</span>' : ''}</h3>
+      <p class="hint">${esc(site.how)}. ${esc(site.label)} only takes it from you, signed in, so here are the details to copy.</p>
+      <table class="sattab"><tbody>
+        <tr><td>Reference</td><td class="mono">${esc(park.ref)}</td></tr>
+        <tr><td>Start (UTC)</td><td class="mono">${esc(z(t0))}</td></tr>
+        <tr><td>End (UTC)</td><td class="mono">${esc(z(end))}</td></tr>
+        <tr><td>Modes</td><td>${esc(modes().join(', ') || '—')}</td></tr>
+      </tbody></table>
+      <p class="mono plschedtext" id="plSchedText">${esc(text)}</p>
+      <div class="row plactions"><button type="button" class="sm" id="plSchedCopy">Copy</button><button type="button" class="sm primary" id="plSchedOpen">Open ${esc(site.label)}</button><button type="button" class="sm" id="plSchedCheck" title="Look for your posted alert">Check</button></div>`;
   }
 
   function render() {
@@ -150,17 +223,23 @@ export function initPlanner(d: PlannerDeps) {
         <li><button type="button" class="sm" id="plMap">${icon('map')} Show the park on the map</button> <span class="hint">Look at it zoomed the way you'll want it: map tiles you've looked at are kept, so the map works there without signal.</span></li>
         <li class="hint">Charge the battery, and check the park's rules and opening hours${park.ref ? ` (<a href="https://pota.app/#/park/${encodeURIComponent(park.ref)}" target="_blank" rel="noopener">${esc(park.ref)} on pota.app</a>)` : ''}.</li>
       </ul>
-      <div class="row plactions"><button type="button" class="sm" id="plSave">${icon('save')} Save plan</button>${park.ref ? '<button type="button" class="sm primary" id="plStart">Start this activation now</button>' : ''}</div>`;
+      ${scheduleHtml(t0, mins)}
+      <div class="row plactions"><button type="button" class="sm" id="plSave">${icon('save')} ${planId ? 'Save changes' : 'Save'}</button>${park.ref ? '<button type="button" class="sm primary" id="plStart">Start this activation now</button>' : ''}</div>`;
     $<HTMLInputElement>('plComment').addEventListener('input', (e) => { comment = (e.target as HTMLInputElement).value; commentEdited = true; });
     $('plCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(comment); d.flash('Spot comment copied'); } catch { d.flash('Couldn\'t copy: select the text and copy it', true); } });
     $('plMap').addEventListener('click', () => { if (park) { d.showOnMap(park.lat, park.lon, park.ref || park.name); dlg.close(); } });
     $('plSave').addEventListener('click', () => {
       if (!park) return;
       const all = loadPlans();
-      const p: SavedPlan = { id: `${Date.now()}`, sig: park.sig, ref: park.ref, name: park.name, lat: park.lat, lon: park.lon, grid: park.grid, start: t0.toISOString(), minutes: mins, modes: modes(), comment, qrp: $<HTMLInputElement>('plQrp').checked };
-      savePlans([...all.filter((x) => !(x.ref === p.ref && x.start === p.start)), p]);
-      fillSaved(); d.flash('Plan saved');
+      const p: SavedPlan = { id: planId || `${Date.now()}`, sig: park.sig, ref: park.ref, name: park.name, lat: park.lat, lon: park.lon, grid: park.grid, start: t0.toISOString(), minutes: mins, modes: modes(), comment, qrp: $<HTMLInputElement>('plQrp').checked };
+      planId = p.id;
+      savePlans([...all.filter((x) => x.id !== p.id && !(x.ref === p.ref && x.start === p.start)), p]);
+      fillSaved(); render(); d.flash('Saved');
     });
+    const sc = dlg.querySelector<HTMLElement>('#plSchedText');
+    dlg.querySelector('#plSchedCopy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(sc?.textContent ?? ''); d.flash('Copied'); } catch { d.flash('Couldn\'t copy', true); } });
+    dlg.querySelector('#plSchedOpen')?.addEventListener('click', () => { const site = SCHEDULE_SITES[park?.sig ?? '']; if (site) d.openUrl(site.url); });
+    dlg.querySelector('#plSchedCheck')?.addEventListener('click', async () => { await refreshPosted(); d.flash(park && isPosted({ sig: park.sig, ref: park.ref, start: t0.toISOString() }) ? 'Found it: scheduled ✓' : 'Not showing yet (it can take a few minutes to appear)'); });
     dlg.querySelector('#plStart')?.addEventListener('click', () => { if (park) { d.startActivation(park.sig, park.ref); dlg.close(); } });
   }
 
@@ -176,7 +255,13 @@ export function initPlanner(d: PlannerDeps) {
       if (!$<HTMLInputElement>('plDate').value) { $<HTMLInputElement>('plDate').value = localIso(now); $<HTMLInputElement>('plTime').value = hm(now); }
       fillSaved();
       dlg.showModal();
-      if (ref) { $<HTMLInputElement>('plRef').value = ref; void lookUp(); } else if (park) render();
+      void refreshPosted();
+      if (ref) {
+        // Open its saved schedule if there is one coming up, otherwise start a new one.
+        const p = loadPlans().filter((x) => x.ref === ref && Date.parse(x.start) > Date.now() - 6 * 3600_000).sort((a, b) => a.start.localeCompare(b.start))[0];
+        if (p && !at) { loadPlan(p); return; }
+        planId = ''; $<HTMLInputElement>('plRef').value = ref; void lookUp();
+      } else if (park) render();
     },
   };
 }

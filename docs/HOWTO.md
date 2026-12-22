@@ -228,12 +228,16 @@ whether you've worked them before.
    files and uploads, [section 10](#10-after-the-activation-log-files-and-uploads)). **Summary** shows it any time
    during the activation, and Logbook ⋯ → **Activation summaries…** has the earlier ones.
 
-**Planning an activation:** **Plan…** on the Activate page (or **Plan an activation…** in Settings → Station) takes a
-POTA reference (or a grid square), a date, a start time and how long. It shows sunrise, sunset and twilight at the
-park, how each band should be through that time (from today's solar figures, so a rough guide for days ahead), the
-best bands on your radio, satellite passes if your radio has 2 m / 70 cm, and a spot comment you can edit and copy.
-**Show the park on the map** opens the map there so its tiles are kept for use without signal. **Save plan** keeps
-it in the Saved plans menu; **Start this activation now** sets the park as what you're activating.
+**Schedules:** **Schedules** on the Activate page (or in Settings → Station) lists your planned activations, coming up
+first (✓ when it's scheduled with the program, ○ when it isn't yet), then past ones; ✕ deletes one. Pick one, or
+**New** and type a POTA reference (or a grid square), the date, start time and how long. It shows sunrise, sunset and
+twilight at the park, how each band should be through that time (from today's solar figures, so a rough guide for
+days ahead), the best bands on your radio, satellite passes if your radio has 2 m / 70 cm, and a spot comment you can
+edit and copy. **Schedule it with POTA** (or SOTA, WWFF…): these sites only take a scheduled activation from you,
+signed in, so it shows the reference and times in UTC ready to copy, **Open pota.app** takes you there, and **Check**
+looks for it on the list of upcoming activations. **Show the park on the map** keeps its map tiles for use without
+signal. **Save** (or **Save changes**) keeps it; **Start this activation now** sets the park as what you're
+activating.
 
 **Planning a trip:** **Trip…** on the Activate page (or **Plan a trip…** in Settings → Station). Type where you're
 going (a town, an address, a grid square or coordinates); From is your home grid unless you type somewhere else.
@@ -268,6 +272,12 @@ every reference within that distance is listed, in order along the way, marked N
   ones you'd like; in My trip set the day and start time for each (any day from arriving to heading home) and how
   long you'll stay. A stop set before you arrive or after you set off home is marked. Each day has its own Google
   Maps link (from the destination, through that day's stops, and back).
+- **A day of stops, in order:** each day at the destination is planned as one drive by default (**Stop to stop**):
+  leave where you're staying at the time you set, drive to each stop in the order listed, and back. The drive between
+  stops comes from OpenStreetMap's routing (an estimate until it answers). Move a stop with ↑ ↓, or **Best order** goes
+  on to the nearest stop each time. The day shows when you'd be back and how much driving it is, and warns if you'd
+  be back after you're due to head home. Untick **Stop to stop** to plan each stop on its own from where you're
+  staying, with its own start time.
 
 **Saving trips:** give the trip a name at the top and press **Save**. **Saved trips** (top left) opens one to view or
 change; saving again updates it. **Delete** removes the open trip (after asking), and **New** starts a fresh one.

@@ -210,7 +210,7 @@ export interface SavedLeg { from: { ll: LatLon; name: string }; to: { ll: LatLon
 export interface SavedTrip {
   id: string; name: string; corridorKm: number; programs: string[];
   /** Days at the destination: the circle searched and the stops picked, each with its day. */
-  stay?: { radiusKm: number; stops: StayStop[] };
+  stay?: { radiusKm: number; stops: StayStop[]; days?: Record<string, DayPlan> };
   /** Going, and (for a round trip) coming back. */
   legs: SavedLeg[]; sameWayBack?: boolean;
   // Trips saved before round trips (0.38): one leg.
@@ -292,4 +292,52 @@ export function snapToStop(ll: LatLon, others: { ll: LatLon }[], km = SAME_SITE_
   let best: LatLon | null = null, bd = km;
   for (const o of others) { const dd = kmBetween(o.ll, ll); if (dd <= bd) { bd = dd; best = o.ll; } }
   return best;
+}
+
+// ---- A day at the destination driven as a loop: from where you're staying, stop to stop in your order, and back ----
+export interface DayLeg { min: number; km: number }
+export interface DayPlan { routed: boolean; start: string }
+/** Drive times for the loop from OSRM's route legs (base → each stop → base). */
+export function legsFromOsrm(json: unknown): DayLeg[] {
+  const r = (json as { routes?: { legs: { duration: number; distance: number }[] }[] })?.routes?.[0];
+  if (!r) throw new Error('No route for that day');
+  return r.legs.map((l) => ({ min: l.duration / 60, km: l.distance / 1000 }));
+}
+/** When OSRM can't be reached: roads about 1.3 × the straight line, at 60 km/h. */
+export function estimateLegs(base: LatLon, stops: { ll: LatLon }[]): DayLeg[] {
+  const pts = [base, ...stops.map((s) => s.ll), base];
+  return pts.slice(1).map((p, i) => { const km = kmBetween(pts[i], p) * 1.3; return { min: (km / 60) * 60, km }; });
+}
+/**
+ * Times through the day: leave at `start`, drive to each stop in order, stay, move on, and drive back. Stops next to
+ * each other at the same site are activated together (one arrival, the longest stay).
+ */
+export function dayTimes(start: Date, stops: TripStop[], legs: DayLeg[]): { times: { arrive: Date; leave: Date; driveMin: number; driveKm: number }[]; back: Date; driveMin: number; driveKm: number } {
+  let t = start.getTime(), totMin = 0, totKm = 0;
+  const times: { arrive: Date; leave: Date; driveMin: number; driveKm: number }[] = new Array(stops.length);
+  for (const g of groupStops(stops)) {
+    const leg = legs[g[0]] ?? { min: 0, km: 0 };
+    t += leg.min * 60_000; totMin += leg.min; totKm += leg.km;
+    const arrive = new Date(t);
+    t += Math.max(...g.map((i) => stops[i].stayMin)) * 60_000;
+    const leave = new Date(t);
+    g.forEach((i, k) => { times[i] = { arrive, leave, driveMin: k ? 0 : Math.round(leg.min), driveKm: k ? 0 : leg.km }; });
+  }
+  const home = legs[stops.length] ?? { min: 0, km: 0 };
+  t += home.min * 60_000; totMin += home.min; totKm += home.km;
+  return { times, back: new Date(t), driveMin: Math.round(totMin), driveKm: totKm };
+}
+/** A sensible order for the day: always on to the nearest site not yet visited (stops at one site stay together). */
+export function bestOrder<T extends TripStop>(base: LatLon, stops: T[]): T[] {
+  const sites: T[][] = [];
+  for (const s of stops) { const g = sites.find((x) => kmBetween(x[0].ll, s.ll) <= SAME_SITE_KM); if (g) g.push(s); else sites.push([s]); }
+  const out: T[] = [];
+  let here = base;
+  while (sites.length) {
+    let bi = 0;
+    sites.forEach((g, i) => { if (kmBetween(here, g[0].ll) < kmBetween(here, sites[bi][0].ll)) bi = i; });
+    const [g] = sites.splice(bi, 1);
+    out.push(...g); here = g[0].ll;
+  }
+  return out;
 }

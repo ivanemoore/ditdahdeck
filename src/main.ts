@@ -4394,8 +4394,16 @@ goalsUi = initGoals($('#goalStrip'), {
 $('#btnGoals').addEventListener('click', () => goalsUi?.open());
 setTimeout(() => goalsUi?.refresh(), 1500); // once the country data has loaded
 setInterval(() => goalsUi?.refresh(), 10 * 60_000);
+/** Your scheduled activations already posted (sig|ref|yyyy-mm-dd), from Spothole's list of upcoming activations. */
+async function postedAlerts(call: string): Promise<Set<string>> {
+  const list = (await httpGetJson(`https://spothole.app/api/v3/alerts?dx_call_includes=${encodeURIComponent(baseCall(call))}&limit=200`)) as { start_time_iso?: string; activity_refs?: { activity: string; id: string }[] }[];
+  const out = new Set<string>();
+  for (const a of Array.isArray(list) ? list : []) for (const r of a.activity_refs ?? []) out.add(`${r.activity}|${r.id}|${(a.start_time_iso ?? '').slice(0, 10)}`);
+  return out;
+}
 const planner = initPlanner({
   getJson: httpGetJson, myGrid: () => settings.myGrid, km: () => settings.units === 'km', flash,
+  myCall: () => settings.myCall, postedAlerts: (call) => postedAlerts(call), openUrl: (url) => { window.open(url, '_blank', 'noopener'); },
   radioBands: () => radioBandList() ?? BANDS.map((b) => b.name),
   hasVhf: () => !$('#btnSats').classList.contains('gone'),
   showOnMap: (lat, lon, label) => {
@@ -4424,12 +4432,7 @@ const tripPlanner = initTripPlanner({
     for (const q of qsos) for (const a of q.myActs?.length ? q.myActs : q.mySig && q.myRef ? q.myRef.split(',').map((r) => ({ sig: q.mySig!, ref: r.trim() })) : []) set.add(`${a.sig}|${a.ref.toUpperCase()}`);
     return set;
   },
-  postedAlerts: async (call) => {
-    const list = (await httpGetJson(`https://spothole.app/api/v3/alerts?dx_call_includes=${encodeURIComponent(baseCall(call))}&limit=200`)) as { start_time_iso?: string; activity_refs?: { activity: string; id: string }[] }[];
-    const out = new Set<string>();
-    for (const a of Array.isArray(list) ? list : []) for (const r of a.activity_refs ?? []) out.add(`${r.activity}|${r.id}|${(a.start_time_iso ?? '').slice(0, 10)}`);
-    return out;
-  },
+  postedAlerts: (call) => postedAlerts(call),
   saveFile: (name, text) => void downloadText(name, text),
   openUrl: (url) => { window.open(url, '_blank', 'noopener'); },
   openPlanner: (ref, at) => planner.open(ref, at),

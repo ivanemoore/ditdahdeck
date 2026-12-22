@@ -424,8 +424,8 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="row">
       <button type="button" class="sm" id="btnAddAct">+ Add reference</button>
       <button type="button" class="sm" id="btnNearMe" title="Use GPS to find parks, summits and sites you can activate here">${icon('pin')} What can I activate here?</button>
-      <button type="button" class="sm" id="btnPlan" title="Plan an activation: sun times at the park, likely bands, satellite passes and a spot comment">${icon('flag')} Plan an activation…</button>
-      <button type="button" class="sm" id="btnTrip" title="Plan a trip: references you could activate along the way, on a map">${icon('map')} Plan a trip…</button>
+      <button type="button" class="sm" id="btnPlan" title="Plan an activation: sun times at the park, likely bands, satellite passes and a spot comment">${icon('flag')} Schedules</button>
+      <button type="button" class="sm" id="btnTrip" title="Plan a trip: references you could activate along the way, on a map">${icon('map')} Trips</button>
     </div>
     </div></div>
     <h3>Self-spotting</h3>

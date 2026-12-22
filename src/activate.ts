@@ -41,8 +41,8 @@ export const activateHtml = () => `
     <span class="pill" id="avCount">0/10</span>
     <span class="hint ell" id="avDetail"></span>
     <div class="spacer"></div>
-    <button class="sm" id="avPlan" title="Plan an activation: sun times, likely bands, satellite passes, spot comment">Plan…</button>
-    <button class="sm" id="avTrip" title="Plan a trip: references you could activate along the way">Trip…</button>
+    <button class="sm" id="avPlan" title="Your planned activations: sun times, likely bands, spot comment, and scheduling them with the program">Schedules</button>
+    <button class="sm" id="avTrip" title="Plan a trip: references you could activate along the way and at the destination">Trips</button>
     <button class="sm" id="avSpot" title="Spot yourself">Spot me</button>
     <button class="sm" id="avBack" title="Back to spots">Spots</button>
     <button class="sm" id="avDigital" title="Digital: FT8/FT4 and the other data modes">Digital</button>
