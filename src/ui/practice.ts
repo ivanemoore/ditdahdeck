@@ -213,40 +213,45 @@ export function initPractice(d: PracticeDeps) {
         <button type="button" class="sm" id="prLessonGo">Practise this lesson</button>
         <b class="hint">Made-up QSOs</b>
         <div class="prgen"><button type="button" class="sm" data-gen="pota">POTA</button><button type="button" class="sm" data-gen="ragchew">Ragchew</button><button type="button" class="sm" data-gen="contest">Contest</button></div>
+        <b class="hint">Your key and sound</b>
+        <div class="prkeyset">
+          <label>Key <select id="prInput"><option value="keys">Keyboard / USB paddle</option><option value="midi">MIDI (e.g. Vail adapter)</option><option value="mic">Microphone (sidetone)</option><option value="screen">On-screen key</option></select></label>
+          <label id="prKeyerL">Keyer <select id="prKeyer"><option value="straight">Straight key / bug</option><option value="A">Iambic A</option><option value="B">Iambic B</option></select></label>
+          <label id="prMicL" hidden>Microphone <select id="prMic"></select></label>
+          <div class="prnums">
+            <label>WPM <input id="prWpm" type="number" min="5" max="45" /></label>
+            <label title="Letters at WPM, gaps as slow as this (Farnsworth)">Spacing <input id="prFw" type="number" min="5" max="45" /></label>
+            <label>Tone <input id="prTone" type="number" min="300" max="1200" step="10" /></label>
+          </div>
+          <label>Volume <input id="prVol" type="range" min="0" max="1" step="0.05" /></label>
+          <p class="hint" id="prKeyHint"></p>
+        </div>
       </aside>
       <section class="prmain">
         <div class="prtitle"><input id="prTitle" class="grow" aria-label="Title" /><button type="button" class="sm" id="prDel" title="Delete this recording">Delete</button></div>
-        <div class="row prset">
+        <div class="prset prinline">
           <label>Practice <select id="prMode"><option value="listen">Listen</option><option value="copy">Copy: repeat what you hear</option><option value="qso">QSO: you send one side</option></select></label>
           <label id="prSideL">You are <select id="prSide"><option value="A">Station A</option><option value="B">Station B</option></select></label>
           <label id="prChunkL">A piece at a time <select id="prChunk"><option value="0">Whole over</option><option value="5">About 5 words</option><option value="2">About 2 words</option><option value="1">One word</option></select></label>
           <label>Show the text <select id="prShow"><option value="after">After</option><option value="always">Always</option><option value="never">Never</option></select></label>
         </div>
-        <div class="row prset">
-          <label>Your key <select id="prInput"><option value="keys">Keyboard or USB paddle adapter</option><option value="midi">MIDI (e.g. Vail adapter)</option><option value="mic">Microphone (your keyer's sidetone)</option><option value="screen">On-screen key</option></select></label>
-          <label id="prKeyerL">Keyer <select id="prKeyer"><option value="straight">Straight key / bug</option><option value="A">Iambic A</option><option value="B">Iambic B</option></select></label>
-          <label style="width:90px">WPM <input id="prWpm" type="number" min="5" max="45" /></label>
-          <label style="width:110px" title="Made-up QSOs: letters at WPM, gaps as slow as this">Spacing WPM <input id="prFw" type="number" min="5" max="45" /></label>
-          <label style="width:90px">Tone Hz <input id="prTone" type="number" min="300" max="1200" step="10" /></label>
-          <label style="width:120px">Volume <input id="prVol" type="range" min="0" max="1" step="0.05" /></label>
-          <label id="prMicL" hidden>Microphone <select id="prMic"></select></label>
-        </div>
+        <div class="prscroll">
         <div id="prDrill" hidden>
-          <div class="row prset">
+          <div class="prset prinline">
             <label>Characters <select id="prScope"><option value="new">This lesson's</option><option value="review">This lesson and the ones before</option><option value="all">Everything in the carousel</option></select></label>
             <label>Groups <select id="prGroup"><option value="1">Single characters</option><option value="2">Pairs</option><option value="3">Threes</option><option value="words">Words</option></select></label>
-            <label style="width:110px">Prompts <select id="prCount"><option>10</option><option>20</option><option>40</option></select></label>
+            <label>Prompts <select id="prCount"><option>10</option><option>20</option><option>40</option></select></label>
             <button type="button" class="sm" id="prLicwSpeed" title="LICW starts at 12 WPM characters with 8 WPM spacing">LICW speed 12/8</button>
             <button type="button" class="sm" id="prHear" title="Play each new character three times, then show it">Hear the new characters</button>
           </div>
           <div class="prchips" id="prChips"></div>
-          <p class="hint">Copy each prompt: key it back or type it and press Enter. Characters you miss come up more often.</p>
+          <p class="hint">Key each prompt back, or type it and press Enter. The characters you miss come up more often.</p>
         </div>
-        <p class="hint" id="prKeyHint"></p>
         <div id="prOvers" class="provers"></div>
+        </div>
         <div class="prrun">
           <div class="prctl"><button type="button" class="primary" id="prStart">Start</button><button type="button" class="sm" id="prAgain" disabled>Again</button><button type="button" class="sm" id="prNext" disabled>Next</button><button type="button" class="sm" id="prStop" disabled>Stop</button><span class="hint" id="prStatus"></span></div>
-          <canvas class="prwf" id="prWf" height="110" title="Waterfall of what's playing, and your sidetone"></canvas>
+          <canvas class="prwf" id="prWf" height="80" title="Waterfall of what's playing, and your sidetone"></canvas>
           <div class="prprompt" id="prPrompt"></div>
           <div class="prmine mono" id="prMine" title="What you're sending"></div>
           <div class="row"><input id="prType" class="grow mono" placeholder="…or type what you copied and press Enter" autocapitalize="characters" /><button type="button" class="sm prkey" id="prKey" hidden title="Press and hold to key">KEY</button></div>
