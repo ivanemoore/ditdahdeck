@@ -141,17 +141,29 @@ export function initTripPlanner(d: TripDeps) {
     if (m) return { ll: [Number(m[1]), Number(m[2])], name: t };
     const g = /^[A-R]{2}\d{2}([A-X]{2})?$/i.test(t) ? gridToLatLon(t) : null;
     if (g) return { ll: g, name: t.toUpperCase() };
-    const res = (await d.getJson(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(t)}&format=json&limit=1`)) as { lat: string; lon: string; display_name: string }[];
-    if (!res?.length) throw new Error(`Couldn't find "${t}"`);
-    return { ll: [Number(res[0].lat), Number(res[0].lon)], name: res[0].display_name.split(',').slice(0, 2).join(',') };
+    const res = (await d.getJson(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(t)}&format=json&limit=1&addressdetails=1`)) as { lat: string; lon: string; display_name: string; class?: string; address?: { house_number?: string } }[];
+    if (!res?.length) throw new Error(`Couldn't find "${t}". Try a town, a full address, a grid square, or "lat, lon".`);
+    const r = res[0];
+    // The label is what you typed (shortened), not the map's wording for it.
+    const name = t.length > 40 ? `${t.slice(0, 38)}…` : t;
+    // OpenStreetMap often knows a street but not its house numbers, and then gives a point somewhere along the street.
+    if (/^\s*\d+\s+\S/.test(t) && !r.address?.house_number) {
+      approxNote = `Couldn't find that exact address, only ${r.display_name.split(',').slice(0, 2).join(',')}. Drag the ${fallbackHome ? 'start' : 'destination'} on the map to the right spot.`;
+    }
+    return { ll: [Number(r.lat), Number(r.lon)], name };
   }
 
+  let approxNote = '';
   async function find() {
+    approxNote = '';
     try {
       ensureMap();
       setStatus('Finding the places…');
-      const from = await resolve($<HTMLInputElement>('tpFrom').value, true);
-      const to = await resolve($<HTMLInputElement>('tpTo').value, false);
+      // A place whose text you haven't changed keeps its spot (including one you dragged to the exact place).
+      const unchanged = (pl: Place | null, v: string) => !!pl && v.trim() !== '' && v.trim() === pl.name;
+      const fromText = $<HTMLInputElement>('tpFrom').value, toText = $<HTMLInputElement>('tpTo').value;
+      const from = unchanged(legs[0].from, fromText) ? legs[0].from! : (!fromText.trim() && legs[0].from?.name === 'Home') ? legs[0].from : await resolve(fromText, true);
+      const to = unchanged(legs[0].to, toText) ? legs[0].to! : await resolve(toText, false);
       const moved = (a: Place | null, b: Place) => !a || a.ll[0] !== b.ll[0] || a.ll[1] !== b.ll[1];
       // New places: start the routes afresh (keep shaping and stops when only the date or programs changed).
       if (moved(legs[0].from, from) || moved(legs[0].to, to)) {
@@ -170,6 +182,7 @@ export function initTripPlanner(d: TripDeps) {
       if (!round()) cur = 0;
       await Promise.all(active().map((i) => routeLeg(i)));
       await findStay();
+      if (approxNote) { d.flash(approxNote, true); setStatus(); $('tpStatus').textContent = `${approxNote} ${$('tpStatus').textContent}`; }
     } catch (e) { setStatus((e as Error).message); }
   }
 
@@ -302,8 +315,14 @@ export function initTripPlanner(d: TripDeps) {
           .addTo(layer!);
       });
     }
-    for (const [pl, label] of [[legs[0].from, 'Start'], [legs[0].to, round() ? 'Turn around' : 'End']] as const) {
-      if (pl) L.circleMarker(pl.ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#111', fillOpacity: 1 }).bindTooltip(`${label}: ${esc(pl.name)}`, { permanent: true, direction: 'right', className: 'tplabel' }).addTo(layer);
+    // Start and destination: drag either to the exact spot (the search often only finds the street or the town).
+    for (const [which, label] of [['from', 'Start'], ['to', round() ? 'Turn around' : 'End']] as const) {
+      const pl = legs[0][which];
+      if (!pl) continue;
+      L.marker(pl.ll, { draggable: true, icon: L.divIcon({ className: 'tpend', iconSize: [18, 18], html: '' }), title: 'Drag to the exact spot' })
+        .bindTooltip(`${label}: ${esc(pl.name)}`, { permanent: true, direction: 'right', className: 'tplabel' })
+        .on('dragend', (e) => { const p = (e.target as L.Marker).getLatLng(); void moveEnd(which, [p.lat, p.lng]); })
+        .addTo(layer);
     }
     const act = d.activated();
     if (cur === 2) {
@@ -337,6 +356,17 @@ export function initTripPlanner(d: TripDeps) {
     }, () => toggle(s)));
     if (bounds.length && !fitDone) { map.fitBounds(L.latLngBounds(bounds).pad(0.08)); fitDone = true; }
     renderRefs(); renderPlan(); syncLegUi();
+  }
+
+  /** The start or destination dragged to the exact spot: both ways and the days there follow. */
+  async function moveEnd(which: 'from' | 'to', ll: LatLon) {
+    const pl = legs[0][which];
+    if (!pl) return;
+    const moved = { ...pl, ll };
+    legs[0][which] = moved;
+    legs[1][which === 'from' ? 'to' : 'from'] = moved;
+    await Promise.all(active().map((i) => routeLeg(i)));
+    if (which === 'to') await findStay();
   }
 
   /**

@@ -241,6 +241,10 @@ going (a town, an address, a grid square or coordinates); From is your home grid
 willing to go and which programs, then **Find references**: the driving route (from OpenStreetMap) is drawn and
 every reference within that distance is listed, in order along the way, marked NEW if you haven't activated it.
 
+- **The exact start or destination:** OpenStreetMap often knows a street but not its house numbers; then it puts the
+  point somewhere along the street and the planner says so. Drag the start or destination ring on the map to the
+  right spot; both ways and the days there follow, and the spot is kept when you save (it isn't looked up again
+  unless you change the text).
 - **Going / Coming back** (above the map) switch between the two ways. The one you're on is drawn solid, the other
   dashed. Each way has its own list of references and its own stops.
 - **Change the road:** press on the route and drag it onto the road you want (a dashed line shows the change while

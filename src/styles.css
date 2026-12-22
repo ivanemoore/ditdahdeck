@@ -1346,3 +1346,4 @@ html.nighttheme .fq, html.nighttheme .mb, html.nighttheme .sb, html.nighttheme .
 .tpnone { margin: 4px 8px; }
 .tpfooter { position: sticky; bottom: 0; background: var(--bg, #0d1117); padding: 8px 0 2px; margin-top: 4px; border-top: 1px solid var(--line); }
 .tpmoved { font-size: 12px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tpend { background: #111; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 1px 5px rgba(0,0,0,.6); cursor: grab; box-sizing: border-box; }
