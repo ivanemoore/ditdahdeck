@@ -257,6 +257,11 @@ every reference within that distance is listed, in order along the way, marked N
   the road. Drag a picked reference (the ringed dot) to the spot you'll actually use; a dashed line goes back to the
   reference's own point. Drive times, the activation plan, Google Maps and GPX all use your spot. **Reset** (in
   My trip) puts it back.
+- **Several references at one spot** (a 2-fer, like a POTA park that's also a WWFF and LLOTA reference): stops within
+  half a kilometre of each other are one site, activated together, with one drive and the longest of their stays. Drop
+  a stop on (or near) another one on the map and it snaps onto it. In My trip the site is one line (all the references
+  and an "n-fer" mark); open it for the shared settings and each reference's Schedule and Plan buttons. At the
+  destination, a site's day and start time apply to all its references.
 
 - **Days at the destination:** when there are days between going and coming back, **At <destination>** appears
   above the map. It shows the references within a circle around the destination (pick 10–75 miles or km). Tick the

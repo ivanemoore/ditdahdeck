@@ -49,5 +49,21 @@ ok(tripLegs({ id: '1', name: 'old', corridorKm: 10, programs: ['POTA'], legs: un
   const st = stayTimes({ ...near[0], stayMin: 90, day: '2026-12-24', time: '10:00' });
   ok(st.leave.getTime() - st.arrive.getTime() === 90 * 60_000 && st.arrive.getHours() === 10, 'times on a day at the destination');
 }
+{
+  const { groupStops, stopTimes: st2, groupStay, snapToStop } = await import('../src/trip');
+  const a = { ...refs[3], stayMin: 45 }, b = { ...refs[3], sig: 'WWFF', ref: 'KFF-0001', stayMin: 60, ll: [refs[3].ll[0] + 0.001, refs[3].ll[1]] as [number, number] }, c = { ...refs[8], stayMin: 30 };
+  const list = [a, b, c].sort((x, y) => x.alongKm - y.alongKm);
+  const g = groupStops(list);
+  ok(g.length === 2 && g.some((x) => x.length === 2), 'two references at one spot are one site');
+  const tt = st2(route, new Date('2026-12-26T15:00:00Z'), list);
+  const ia = list.indexOf(a), ib = list.indexOf(b);
+  ok(tt.times[ia].arrive.getTime() === tt.times[ib].arrive.getTime() && tt.times[ia].leave.getTime() === tt.times[ib].leave.getTime(), 'activated together: same arrival and leaving');
+  ok(tt.times[ia].leave.getTime() - tt.times[ia].arrive.getTime() >= 60 * 60_000 && tt.times[ia].leave.getTime() - tt.times[ia].arrive.getTime() < 75 * 60_000, 'the site takes the longest stay (60 min), not both');
+  ok(Math.min(tt.times[ia].driveMin, tt.times[ib].driveMin) === 0, 'no drive between them');
+  const sep = st2(route, new Date('2026-12-26T15:00:00Z'), [a, { ...b, ll: [a.ll[0] + 0.05, a.ll[1]] as [number, number] }]);
+  ok(sep.times[1].arrive > sep.times[0].leave, 'a few km apart: one after the other');
+  ok(groupStay([{ ...a, day: 'd', time: '09:00' }, { ...b, day: 'd', time: '09:00' }, { ...b, day: 'd', time: '13:00' }]).length === 2, 'at the destination: same day, time and spot are one site');
+  ok(snapToStop([a.ll[0] + 0.002, a.ll[1]], [a]) === a.ll && snapToStop([a.ll[0] + 0.1, a.ll[1]], [a]) === null, 'dropping near another stop snaps onto it');
+}
 if (failed) process.exit(1);
 console.log('All trip tests passed');

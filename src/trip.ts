@@ -103,24 +103,41 @@ export function moveStop<T extends TripStop>(s: T, ll: LatLon, route: Route | nu
   else if (dest) out.offKm = kmBetween(dest, out.ll);
   return out;
 }
-export interface StopTimes { arrive: Date; leave: Date; driveMin: number }
+export interface StopTimes { arrive: Date; leave: Date; driveMin: number; group: number }
+
+/** Stops this close together (km) are one site: activated at the same time (a 2-fer, 3-fer…). */
+export const SAME_SITE_KM = 0.5;
+/** Stops in order grouped into sites: each run of stops within SAME_SITE_KM of the run's first stop. */
+export function groupStops<T extends TripStop>(stops: T[], km = SAME_SITE_KM): number[][] {
+  const groups: number[][] = [];
+  stops.forEach((s, i) => {
+    const g = groups[groups.length - 1];
+    if (g && kmBetween(stops[g[0]].ll, s.ll) <= km) g.push(i); else groups.push([i]);
+  });
+  return groups;
+}
 
 /**
  * Arrival and leaving times for the chosen stops: the route's average speed for the road, plus the detour off the
- * route and back at 50 km/h, plus the time you stay at each.
+ * route and back at 50 km/h, plus the time you stay. Stops at the same site are activated together: one drive, one
+ * detour, and the longest of their stays.
  */
 export function stopTimes(route: Route, depart: Date, stops: TripStop[]): { times: StopTimes[]; arriveDest: Date } {
   const kmh = route.seconds > 0 ? route.km / (route.seconds / 3600) : 80;
   let t = depart.getTime(), at = 0;
-  const times: StopTimes[] = [];
-  for (const s of stops) {
-    const driveMin = ((s.alongKm - at) / kmh) * 60 + ((s.offKm / 50) * 60);
+  const times: StopTimes[] = new Array(stops.length);
+  groupStops(stops).forEach((g, gi) => {
+    const s = stops[g[0]];
+    const detourMin = (s.offKm / 50) * 60;
+    const driveMin = ((s.alongKm - at) / kmh) * 60 + detourMin;
     t += driveMin * 60_000;
     const arrive = new Date(t);
-    t += s.stayMin * 60_000 + ((s.offKm / 50) * 60) * 60_000; // stay, then back to the route
-    times.push({ arrive, leave: new Date(t), driveMin: Math.round(driveMin) });
+    const stay = Math.max(...g.map((i) => stops[i].stayMin));
+    t += stay * 60_000 + detourMin * 60_000; // stay, then back to the route
+    const leave = new Date(t);
+    g.forEach((i, k) => { times[i] = { arrive, leave, driveMin: k ? 0 : Math.round(driveMin), group: gi }; });
     at = s.alongKm;
-  }
+  });
   t += ((route.km - at) / kmh) * 3600_000;
   return { times, arriveDest: new Date(t) };
 }
@@ -259,4 +276,20 @@ export interface StayStop extends TripStop { day: string; time: string }
 export function stayTimes(s: StayStop): { arrive: Date; leave: Date; driveMin: number } {
   const arrive = new Date(`${s.day}T${s.time || '09:00'}`);
   return { arrive, leave: new Date(arrive.getTime() + s.stayMin * 60_000), driveMin: Math.round(((s.offKm * 1.3) / 60) * 60) };
+}
+
+/** Stops on days at the destination grouped into sites: same day, same start time and within SAME_SITE_KM. */
+export function groupStay(stops: StayStop[], km = SAME_SITE_KM): number[][] {
+  const groups: number[][] = [];
+  stops.forEach((s, i) => {
+    const g = groups.find((x) => { const f = stops[x[0]]; return f.day === s.day && f.time === s.time && kmBetween(f.ll, s.ll) <= km; });
+    if (g) g.push(i); else groups.push([i]);
+  });
+  return groups;
+}
+/** Where a dragged stop lands: on another picked stop's spot if it's dropped within SAME_SITE_KM of it. */
+export function snapToStop(ll: LatLon, others: { ll: LatLon }[], km = SAME_SITE_KM): LatLon | null {
+  let best: LatLon | null = null, bd = km;
+  for (const o of others) { const dd = kmBetween(o.ll, ll); if (dd <= bd) { bd = dd; best = o.ll; } }
+  return best;
 }

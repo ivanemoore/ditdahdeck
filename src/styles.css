@@ -1347,3 +1347,11 @@ html.nighttheme .fq, html.nighttheme .mb, html.nighttheme .sb, html.nighttheme .
 .tpfooter { position: sticky; bottom: 0; background: var(--bg, #0d1117); padding: 8px 0 2px; margin-top: 4px; border-top: 1px solid var(--line); }
 .tpmoved { font-size: 12px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .tpend { background: #111; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 1px 5px rgba(0,0,0,.6); cursor: grab; box-sizing: border-box; }
+.tpstopmk i { display: flex; align-items: center; justify-content: center; }
+.tpstopmk i b { font: 700 9px/1 system-ui, sans-serif; color: #000; text-shadow: 0 0 2px #fff; }
+.tpnfer { font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 8px; background: var(--tint-accent); color: var(--accent-text); }
+.tpmember { display: flex; align-items: center; gap: 6px; padding: 3px 0; border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+.tpsite summary .tpdot + .tpdot { margin-left: -4px; }
+.tpsite > summary b.mono { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tpsite > summary .tpnm { display: none; }
+.tpbadges, .tpnfer { white-space: nowrap; flex: none; }
