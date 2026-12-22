@@ -1190,3 +1190,19 @@ button.mini .ico { width: 1em; height: 1em; }
 .satpolar .satstart { fill: var(--accent); stroke: none; }
 .satpolar .satnow { fill: var(--good); stroke: var(--bg, #000); stroke-width: 2; }
 @media (max-width: 720px) { .satbody, .satplot { grid-template-columns: 1fr; } .satpolar { margin: 0 auto; } }
+
+/* Propagation pill and panel */
+.proppill { font-variant-numeric: tabular-nums; gap: 4px; white-space: nowrap; }
+.proppill b { font-weight: 600; margin-left: 2px; }
+.pdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; vertical-align: middle; }
+.pgood { color: var(--good); } .pfair { color: var(--accent); } .ppoor { color: var(--bad, #ff6b6b); }
+.proppop { position: fixed; z-index: 1200; width: 290px; background: var(--panel, #161c24); border: 1px solid var(--line); border-radius: 10px; padding: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.45); font-size: 13px; }
+.proppop .pophead { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.proppop table { width: 100%; border-collapse: collapse; }
+.proppop th { text-align: left; color: var(--muted); font-weight: 500; padding: 3px 4px; }
+.proppop td { padding: 4px; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.proppop td.now { font-weight: 600; }
+.proppop tr.cur td:first-child { color: var(--accent); font-weight: 600; }
+.proppop .propnums { margin: 8px 0 6px; }
+.proppop .propgl { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+.proppop .hint { margin: 6px 0 0; }

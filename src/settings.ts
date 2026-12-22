@@ -113,6 +113,7 @@ export interface MapOpts {
   spotModes: 'filters' | 'cw' | 'ssb' | 'data' | 'cw+ssb'; // which spots (beyond the spot filters)
   labels: boolean;                // callsign labels next to markers
   grids: 'off' | 'worked' | 'unworked' | 'both';
+  greyline?: boolean;             // shade the night side
   qsos: 'off' | 'today' | 'activation' | 'all'; // my logged contacts with a known location
   range: number;                  // range rings (miles), 0 = off
 }

@@ -55,6 +55,8 @@ import { ActivateView, activateHtml } from './activate';
 import { checkPartial, clearOffline, exportOfflineText, gunzipText, gzipText, importOfflineText, loadScp, lookupOffline, offlineMeta, parseScp, saveScp, scpDate, scpSize } from './callsigns';
 import { httpGetText, tqslLocations, tqslSign, udpListen, watchAndroidUsb } from './platform';
 import { initSatWin } from './ui/satwin';
+import { initProp } from './ui/prop';
+import { nightPolygon } from './solar';
 import { parseJs8, parseWsjtx } from './net/companion';
 import { parseAdif as parseAdifRecs } from './log/adif';
 import { computeAwards, gridBounds, US_STATES, type ModeClass } from './awards';
@@ -84,6 +86,10 @@ import { WSPRNET_URL, wsprnetBodies } from './net/wsprnet';
 import { openCallCard as openCallCardUi } from './ui/callcard';
 import { openStats as openStatsUi, type StatsDeps } from './ui/stats';
 import { openContests as openContestsUi } from './ui/contests';
+
+// Declared early: the rig status render can run before the code that sets these up.
+let satConnSeen: boolean | null = null;
+let propPill: ReturnType<typeof initProp> | undefined;
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -825,12 +831,20 @@ function renderMapExtras() {
   if (logShown() && !logMapLayer) drawLogOnMap();
   if (qsoTarget && !targetLayer) drawQsoTarget();
   const mo = settings.mapOpts;
-  const key = `${JSON.stringify(mo)}|${qsos.length}|${settings.myGrid}|${activationLabel(settings)}`;
+  const key = `${JSON.stringify(mo)}|${qsos.length}|${settings.myGrid}|${activationLabel(settings)}|${mo.greyline ? Math.floor(Date.now() / 300_000) : ''}`;
   if (!mapLayersDirty && extraLayer && (extraLayer as L.LayerGroup & { key?: string }).key === key) return;
   mapLayersDirty = false;
   extraLayer?.remove();
   extraLayer = L.layerGroup();
   (extraLayer as L.LayerGroup & { key?: string }).key = key;
+  if (mo.greyline) {
+    // night side, with a lighter band for twilight (the greyline itself)
+    const t = new Date();
+    for (const w of [[0, 0.2], [-6, 0.14], [-12, 0.12]] as const) {
+      const ring = nightPolygon(t, w[0]);
+      for (const shift of [-360, 0, 360]) L.polygon(ring.map(([la, lo]) => [la, lo + shift] as [number, number]), { stroke: false, fillColor: '#000814', fillOpacity: w[1], interactive: false }).addTo(extraLayer);
+    }
+  }
   const worked = workedGridSet();
   if (mo.grids === 'worked' || mo.grids === 'both') {
     for (const g of worked) L.rectangle(gridBounds(g), { color: goodColor(), weight: 0.6, fillOpacity: 0.22, interactive: false }).addTo(extraLayer);
@@ -2445,6 +2459,7 @@ function render(s: RadioState) {
   if (nowBand !== lastRenderedBand) {
     lastRenderedBand = nowBand;
     labelRigBand();
+    propPill?.render();
     if (($('#fBand') as HTMLSelectElement).value === '@rig') queueMicrotask(() => renderSpots());
   }
   if (s.connected !== satConnSeen) { satConnSeen = s.connected; queueMicrotask(syncSatsButton); }
@@ -3008,7 +3023,7 @@ function fillSettingsForm() {
   ($('#wfH') as HTMLSelectElement).value = String(settings.waterfall.height);
   void renderOfflineNote(); renderActivatedNote();
   renderPortSelect();
-  { const m = settings.mapOpts; inp('#moSpots').checked = m.spots; ($('#moModes') as HTMLSelectElement).value = m.spotModes; inp('#moLabels').checked = m.labels;
+  { const m = settings.mapOpts; inp('#moSpots').checked = m.spots; ($('#moModes') as HTMLSelectElement).value = m.spotModes; inp('#moLabels').checked = m.labels; inp('#moGrey').checked = !!m.greyline;
     ($('#moGrids') as HTMLSelectElement).value = m.grids; ($('#moQsos') as HTMLSelectElement).value = m.qsos; ($('#moRange') as HTMLSelectElement).value = String(m.range); }
   void strip.fillWfDevices();
   ($('#sRig') as HTMLSelectElement).value = settings.rig;
@@ -3132,7 +3147,7 @@ function applySettingsForm(final: boolean) {
     lotwLocation: inp('#upLotwLoc').value.trim(), lotwTqslPath: inp('#upLotwPath').value.trim(), lotwAuto: inp('#upLotwAuto').checked, hold: inp('#upHold').checked,
     lotwUser: inp('#upLotwUser').value.trim().toUpperCase(), lotwPassword: inp('#upLotwPass').value };
   settings.events = readEvents();
-  settings.mapOpts = { spots: inp('#moSpots').checked, spotModes: ($('#moModes') as HTMLSelectElement).value as Settings['mapOpts']['spotModes'], labels: inp('#moLabels').checked,
+  settings.mapOpts = { spots: inp('#moSpots').checked, spotModes: ($('#moModes') as HTMLSelectElement).value as Settings['mapOpts']['spotModes'], labels: inp('#moLabels').checked, greyline: inp('#moGrey').checked,
     grids: ($('#moGrids') as HTMLSelectElement).value as Settings['mapOpts']['grids'], qsos: ($('#moQsos') as HTMLSelectElement).value as Settings['mapOpts']['qsos'], range: Number(($('#moRange') as HTMLSelectElement).value) || 0 };
   mapLayersDirty = true;
   { const c = { ...settings.companion, enabled: inp('#cpOn').checked, wsjtxPort: Number(inp('#cpWsjtx').value) || 2238, js8Port: Number(inp('#cpJs8').value) || 2242 };
@@ -4335,10 +4350,17 @@ function currentSummary() {
 }
 $('#btnActSum').addEventListener('click', () => actSummary.open(currentSummary()));
 $('#btnSummaries').addEventListener('click', () => actSummary.open());
+propPill = initProp($('#propPill'), {
+  getText: httpGetText, getJson: httpGetJson,
+  latLon: () => gridToLatLon(settings.myGrid),
+  rigBand: () => (st.connected ? bandOf(st.freqHz)?.name : null) ?? null,
+  greyline: () => !!settings.mapOpts.greyline,
+  setGreyline: (on) => { settings.mapOpts = { ...settings.mapOpts, greyline: on }; save(settings); mapLayersDirty = true; renderMapExtras(); },
+});
+setInterval(() => { if (settings.mapOpts.greyline) renderMapExtras(); }, 60_000);
 const satWin = initSatWin({ myGrid: () => settings.myGrid, getText: httpGetText, flash });
 $('#btnSats').addEventListener('click', () => void satWin.open());
 /** The Sats button shows when the radio has 2 m or 70 cm (a handheld or VHF/UHF rig). */
-let satConnSeen: boolean | null = null;
 function syncSatsButton() {
   const b = (radio && st.connected ? radio.caps.bands : undefined) ?? (settings.rig === 'manual' ? settings.manualRig?.bands : rigInfo(settings.rig).bands) ?? [];
   $('#btnSats').classList.toggle('gone', !b.some((x) => x === '2' || x === '70c'));

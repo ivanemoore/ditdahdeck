@@ -88,6 +88,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <span class="hint" id="spStatus"></span>
     <button id="btnSpRefresh" class="sm" title="Refresh spots">${icon('refresh')}</button>
     <div class="tools">
+      <button type="button" id="propPill" class="sm proppill" aria-label="Solar flux, K-index and band conditions"></button>
       <button id="btnMap" class="sm ${pane() === 'map' ? 'on' : ''}" title="Show the map on the right (click again to hide)">Map</button>
       <button id="btnBandMap" class="sm ${pane() === 'band' ? 'on' : ''}" title="Band map: spots on a frequency scale (click again to hide)">Band</button>
       <button id="btnFt8" class="sm gone" title="Digital modes full screen (FT8, FT4, PSK, RTTY, Olivia, Feld Hell, WSPR); click again to go back to spots">Digital</button>
@@ -699,6 +700,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label><span><input type="checkbox" id="moSpots" /> Spots</span></label>
       <label class="grow">Spots shown <select id="moModes"><option value="filters">Same as the spot list</option><option value="cw">CW only</option><option value="ssb">Phone only</option><option value="data">Data only</option><option value="cw+ssb">CW and phone</option></select></label>
       <label><span><input type="checkbox" id="moLabels" /> Callsign labels</span></label>
+      <label><span><input type="checkbox" id="moGrey" /> Day and night (greyline)</span></label>
     </div>
     <div class="row">
       <label class="grow">Grid squares <select id="moGrids"><option value="off">Off</option><option value="worked">Worked grids</option><option value="unworked">Not-worked grids</option><option value="both">Worked and not-worked</option></select></label>
