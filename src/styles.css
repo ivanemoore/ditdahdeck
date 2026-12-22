@@ -1209,3 +1209,6 @@ button.mini .ico { width: 1em; height: 1em; }
 .backfreq { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--accent-text); border-color: var(--accent-line); }
 .p2pchip { border-color: var(--accent-line); }
 .p2pchip.on { background: var(--tint-accent); color: var(--accent-text); }
+.prlibhead { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+.prlibhead .sm { padding: 2px 8px; font-size: 12px; }
+#prWeak { white-space: normal; text-align: center; }

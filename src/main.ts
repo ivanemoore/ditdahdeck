@@ -4916,6 +4916,7 @@ const practice = initPractice({
   settings: () => (settings.cwPractice ??= defaultPractice()),
   save: () => save(settings), myCall: () => settings.myCall, flash,
   paletteId: () => settings.ft8.wfPalette ?? 'classic',
+  logContacts: () => qsos.slice(-500).filter((q) => q.call).map((q) => ({ call: q.call, name: q.name, st: q.state, park: q.theirRef?.split(',').map((r) => r.trim()).find((r) => isPotaRef(r.toUpperCase())), rst: q.rstSent, mode: q.mode })),
 });
 $('#btnCwPractice').addEventListener('click', () => void practice.open());
 let cwRecTimer: ReturnType<typeof setInterval> | undefined;

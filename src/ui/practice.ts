@@ -4,7 +4,7 @@
 import { CwDecoder } from '../digi/cwdecode';
 import { icon } from './icons';
 import { palette } from '../palettes';
-import { charsOf, chunkWords, compareCopy, ditPattern, drillItem, generatedQso, IambicKeyer, LICW, lessonChars, segmentOvers, TimingDecoder, type DecodedChar, type DrillGroup, type DrillScope, type Over } from '../cw/practice';
+import { charsOf, chunkWords, compareCopy, ditPattern, drillItem, generatedQso, recsFromFile, recsToFile, weakestChars, type QsoFacts, IambicKeyer, LICW, lessonChars, segmentOvers, TimingDecoder, type DecodedChar, type DrillGroup, type DrillScope, type Over } from '../cw/practice';
 
 const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const REC_RATE = 8000;
@@ -196,8 +196,11 @@ export interface PracticeDeps {
   save(): void;
   myCall(): string;
   flash(msg: string, bad?: boolean): void;
+  /** Contacts from your log to build made-up QSOs from (CW ones first). */
+  logContacts?(): (QsoFacts & { mode?: string })[];
+  saveFile?(name: string, blob: Blob): void;
 }
-type Item = { kind: 'rec'; rec: PracticeRec } | { kind: 'gen'; title: string; overs: { side: 'A' | 'B'; text: string }[] } | { kind: 'drill'; carousel: 'BC1' | 'BC2'; lesson: number };
+type Item = { kind: 'rec'; rec: PracticeRec } | { kind: 'gen'; title: string; overs: { side: 'A' | 'B'; text: string }[] } | { kind: 'drill'; carousel: 'BC1' | 'BC2'; lesson: number; weak?: string[] };
 
 export function initPractice(d: PracticeDeps) {
   const dlg = document.createElement('dialog');
@@ -206,13 +209,14 @@ export function initPractice(d: PracticeDeps) {
     <div class="prhead"><h2>CW practice</h2><span class="hint">Nothing here transmits: the sound is from this device.</span><span class="spacer"></span><button value="close" class="sm">Close</button></div>
     <div class="prbody">
       <aside class="prlib">
-        <b class="hint">Your recordings</b>
+        <div class="prlibhead"><b class="hint">Recordings</b><span class="spacer"></span><button type="button" class="sm" id="prExport" title="Save the selected recording (or all of them) as a file to share or move to another device">Export</button><button type="button" class="sm" id="prImport" title="Add recordings from a DitDahDeck CW recording file">Import…</button><input type="file" id="prImportFile" accept=".ddcw,.json,application/json" hidden /></div>
         <div id="prRecs" class="prrecs"></div>
         <b class="hint">LICW lessons</b>
         <select id="prLesson" aria-label="LICW lesson">${LICW.map((c) => `<optgroup label="Beginners Carousel ${c.id.slice(2)}">${c.lessons.map((l, i) => `<option value="${c.id}:${i}">${c.id} lesson ${i + 1}: ${l.join(' ')}</option>`).join('')}</optgroup>`).join('')}</select>
         <button type="button" class="sm" id="prLessonGo">Practise this lesson</button>
+        <button type="button" class="sm" id="prWeak" title="A quick drill on the characters you miss most (from your lessons so far)">Warm up on my weakest characters</button>
         <b class="hint">Made-up QSOs</b>
-        <div class="prgen"><button type="button" class="sm" data-gen="pota">POTA</button><button type="button" class="sm" data-gen="ragchew">Ragchew</button><button type="button" class="sm" data-gen="contest">Contest</button></div>
+        <div class="prgen"><button type="button" class="sm" data-gen="pota">POTA</button><button type="button" class="sm" data-gen="ragchew">Ragchew</button><button type="button" class="sm" data-gen="contest">Contest</button><button type="button" class="sm" data-gen="log" title="A made-up QSO with a station from your own log (call, name, state, park)">From my log</button></div>
         <b class="hint">Your key and sound</b>
         <div class="prkeyset">
           <label>Key <select id="prInput"><option value="keys">Keyboard / USB paddle</option><option value="midi">MIDI (e.g. Vail adapter)</option><option value="mic">Microphone (sidetone)</option><option value="screen">On-screen key</option></select></label>
@@ -281,7 +285,17 @@ export function initPractice(d: PracticeDeps) {
     if (r) select({ kind: 'rec', rec: r });
   });
   dlg.querySelector('.prgen')!.addEventListener('click', (e) => {
-    const k = (e.target as HTMLElement).closest<HTMLElement>('[data-gen]')?.dataset.gen as 'pota' | 'ragchew' | 'contest' | undefined;
+    const k = (e.target as HTMLElement).closest<HTMLElement>('[data-gen]')?.dataset.gen as 'pota' | 'ragchew' | 'contest' | 'log' | undefined;
+    if (k === 'log') {
+      const all = d.logContacts?.() ?? [];
+      if (!all.length) { d.flash('Your log is empty: log some contacts first', true); return; }
+      const cw = all.filter((q) => q.mode === 'CW');
+      const pool = cw.length >= 5 ? cw : all;
+      const f = pool[Math.floor(Math.random() * pool.length)];
+      const g = generatedQso(f.park ? 'pota' : 'ragchew', d.myCall(), 1 + Math.floor(Math.random() * 2e9), f);
+      select({ kind: 'gen', title: `${g.title} (from your log)`, overs: g.overs });
+      return;
+    }
     if (k) { const g = generatedQso(k, d.myCall(), 1 + Math.floor(Math.random() * 2e9)); select({ kind: 'gen', title: g.title, overs: g.overs }); }
   });
   const overs = (): { side: 'A' | 'B'; text: string; o?: Over }[] =>
@@ -291,6 +305,7 @@ export function initPractice(d: PracticeDeps) {
     item = it;
     picked = new Set(overs().map((_, i) => i));
     $<HTMLInputElement>('prTitle').value = it.kind === 'rec' ? it.rec.title : it.kind === 'gen' ? it.title
+      : it.weak ? `Warm-up: your weakest characters ${it.weak.join(' ')}`
       : `LICW ${it.carousel} lesson ${it.lesson + 1}: ${LICW.find((c) => c.id === it.carousel)!.lessons[it.lesson].join(' ')}`;
     $<HTMLInputElement>('prTitle').readOnly = it.kind !== 'rec';
     $('prDel').hidden = it.kind !== 'rec';
@@ -298,6 +313,8 @@ export function initPractice(d: PracticeDeps) {
     const drill = it.kind === 'drill';
     $('prDrill').hidden = !drill;
     $('prOvers').hidden = drill;
+    $('prScope').closest('label')!.hidden = drill && !!it.weak;
+    $('prHear').hidden = drill && !!it.weak;
     for (const id of ['prMode', 'prSide', 'prChunk']) ($(id).closest('label') as HTMLElement).classList.toggle('gone', drill);
     if (drill) renderChips();
     renderOvers(); void loadRecs(); setMarks();
@@ -352,12 +369,39 @@ export function initPractice(d: PracticeDeps) {
     P().lesson = lessonSel.value; d.save();
     select({ kind: 'drill', carousel: c as 'BC1' | 'BC2', lesson: Number(i) });
   });
-  const drillChars = () => (item?.kind === 'drill' ? lessonChars(item.carousel, item.lesson, P().drillScope ?? 'review') : []);
+  const drillChars = () => (item?.kind === 'drill' ? item.weak ?? lessonChars(item.carousel, item.lesson, P().drillScope ?? 'review') : []);
+  $('prWeak').addEventListener('click', () => {
+    const weak = weakestChars(stats());
+    if (weak.length < 2) { d.flash('Practise a few lessons first: the warm-up uses the characters you miss most', true); return; }
+    const [c, i] = (P().lesson ?? lessonSel.value).split(':');
+    select({ kind: 'drill', carousel: c as 'BC1' | 'BC2', lesson: Number(i), weak });
+  });
+  $('prExport').addEventListener('click', () => {
+    const list = item?.kind === 'rec' ? [item.rec] : recs;
+    if (!list.length) { d.flash('No recordings to export yet', true); return; }
+    const name = list.length === 1 ? `${list[0].title.replace(/[^\w .-]+/g, '').trim() || 'recording'}.ddcw` : `cw-recordings-${new Date().toISOString().slice(0, 10)}.ddcw`;
+    const blob = new Blob([recsToFile(list)], { type: 'application/json' });
+    if (d.saveFile) d.saveFile(name, blob);
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+  });
+  $('prImport').addEventListener('click', () => $<HTMLInputElement>('prImportFile').click());
+  $<HTMLInputElement>('prImportFile').addEventListener('change', async (e) => {
+    const inp = e.target as HTMLInputElement;
+    const f = inp.files?.[0]; inp.value = '';
+    if (!f) return;
+    try {
+      const got = recsFromFile(await f.text());
+      for (const r of got) await putRec(r);
+      d.flash(`Added ${got.length} recording${got.length === 1 ? '' : 's'}`);
+      await loadRecs();
+      if (got[0]) { const r = recs.find((x) => x.id === got[0].id); if (r) select({ kind: 'rec', rec: r }); }
+    } catch (err) { d.flash(`Couldn't import: ${(err as Error).message}`, true); }
+  });
   const stats = () => (P().stats ??= {});
   function renderChips() {
     const st = stats();
     const it = item;
-    const lessonNew = it?.kind === 'drill' ? LICW.find((c) => c.id === it.carousel)!.lessons[it.lesson] : [];
+    const lessonNew = it?.kind === 'drill' && !it.weak ? LICW.find((c) => c.id === it.carousel)!.lessons[it.lesson] : [];
     $('prChips').innerHTML = drillChars().map((ch) => {
       const [ok, n] = st[ch] ?? [0, 0];
       const pct = n ? Math.round((ok / n) * 100) : null;

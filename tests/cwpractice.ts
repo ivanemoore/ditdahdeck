@@ -107,3 +107,19 @@ import { charsOf, drillItem, LICW, lessonChars } from '../src/cw/practice';
   chk2([...w].every((c) => 'REATINPSG'.includes(c)), `words from learned letters: ${w}`);
   chk2(charsOf('R<AR>5').join('|') === 'R|<AR>|5', 'prosigns count as one character');
 }
+// Part 2: QSOs from your log, weakest characters, recording files.
+{
+  const { generatedQso: g, weakestChars, recsToFile, recsFromFile } = await import('../src/cw/practice');
+  const q = g('pota', 'K7STY', 42, { call: 'n0abc', name: 'Jason Gregory', st: 'GA', park: 'US-0262', rst: '599' });
+  const t = q.overs.map((o) => o.text).join(' ');
+  ok(q.title.includes('N0ABC') && q.title.includes('US-0262') && t.includes('5NN') && t.includes('GA'), `QSO from a logged contact: ${q.overs[2].text}`);
+  const r = g('ragchew', 'K7STY', 7, { call: 'W1AW', name: 'Hiram Percy' });
+  ok(r.overs.some((o) => o.text.includes('NAME HIRAM')), 'first name only');
+  ok(weakestChars({ A: [9, 10], B: [2, 10], C: [5, 10], D: [0, 1], E: [10, 10] }).join('') === 'BCA', 'weakest characters (tried 3+ times, not perfect)');
+  const pcm = new Int16Array([1, -2, 300, -32768, 32767]).buffer;
+  const back = recsFromFile(recsToFile([{ id: 'x1', title: 'Test', date: '2026-12-21', freqHz: 7030000, rate: 8000, pcm, chars: [], overs: [{ start: 0, end: 1, text: 'CQ', side: 'A', tone: 600, wpm: 20 }] }]));
+  ok(back.length === 1 && Array.from(new Int16Array(back[0].pcm)).join() === '1,-2,300,-32768,32767' && back[0].overs[0].text === 'CQ', 'recording file round trip keeps the audio');
+  let threw = false; try { recsFromFile('{"kind":"other"}'); } catch { threw = true; }
+  ok(threw, 'rejects files that aren\'t recordings');
+}
+if (failed) process.exit(1);

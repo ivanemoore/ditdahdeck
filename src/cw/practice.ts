@@ -202,20 +202,22 @@ export function chunkWords(text: string, n: number): string[] {
 
 // ---------------------------------------------------------------------------------------------------------------
 /** A made-up QSO for practice (no recording needed). `me` is your call, on side B. */
-export function generatedQso(kind: 'pota' | 'ragchew' | 'contest', me: string, seed = Date.now()): { title: string; overs: { side: 'A' | 'B'; text: string }[] } {
+export interface QsoFacts { call?: string; name?: string; st?: string; park?: string; rst?: string }
+export function generatedQso(kind: 'pota' | 'ragchew' | 'contest', me: string, seed = Date.now(), facts: QsoFacts = {}): { title: string; overs: { side: 'A' | 'B'; text: string }[] } {
   let s = seed % 2147483647 || 1;
   const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 8; i++) rnd(); // the first few values follow the seed too closely
   const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
   const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const call = () => `${pick(['K', 'W', 'N', 'AA', 'KD', 'WB', 'VE', 'KC'])}${Math.floor(rnd() * 10)}${Array.from({ length: 2 + Math.floor(rnd() * 2) }, () => pick([...letters])).join('')}`;
-  const other = call();
+  const clean = (v?: string) => v?.toUpperCase().replace(/[^A-Z0-9/-]/g, '') || undefined;
+  const other = clean(facts.call) ?? call();
   const my = (me || 'K7STY').toUpperCase();
-  const name = pick(['BOB', 'JIM', 'SUE', 'TOM', 'ANN', 'BILL', 'MARY', 'DAVE', 'RON', 'KAY']);
+  const name = clean(facts.name?.split(/\s+/)[0]) ?? pick(['BOB', 'JIM', 'SUE', 'TOM', 'ANN', 'BILL', 'MARY', 'DAVE', 'RON', 'KAY']);
   const myName = pick(['IVAN', 'AL', 'ED', 'JOE', 'PAT']);
-  const st = pick(['AZ', 'CA', 'TX', 'OH', 'NY', 'FL', 'CO', 'WA', 'MN', 'GA']);
-  const rst = pick(['5NN', '579', '599', '559', '449']);
-  const park = `US-${1000 + Math.floor(rnd() * 8000)}`;
+  const st = clean(facts.st) ?? pick(['AZ', 'CA', 'TX', 'OH', 'NY', 'FL', 'CO', 'WA', 'MN', 'GA']);
+  const rst = (facts.rst && /^[1-5][1-9][1-9N]?$/.test(facts.rst) ? facts.rst.replace(/99$/, 'NN') : undefined) ?? pick(['5NN', '579', '599', '559', '449']);
+  const park = clean(facts.park) ?? `US-${1000 + Math.floor(rnd() * 8000)}`;
   if (kind === 'pota') return {
     title: `POTA: ${other} at ${park}`,
     overs: [
@@ -297,3 +299,28 @@ export function drillItem(chars: string[], group: DrillGroup, rnd: () => number,
 
 /** Characters compared one by one (for per-character scores). Prosigns count as one character. */
 export const charsOf = (s: string) => s.toUpperCase().replace(/\s+/g, '').match(/<[A-Z]{2}>|./g) ?? [];
+
+/** Your weakest characters: the lowest share right, among those tried at least `minTries` times. */
+export function weakestChars(stats: Record<string, [number, number]>, n = 6, minTries = 3): string[] {
+  return Object.entries(stats).filter(([, [, t]]) => t >= minTries)
+    .map(([c, [ok, t]]) => ({ c, r: ok / t, t })).filter((x) => x.r < 0.97)
+    .sort((a, b) => a.r - b.r || b.t - a.t).slice(0, n).map((x) => x.c);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Sharing recordings: a JSON file with the audio as base64, so a recording can move between your devices or to a friend.
+export interface RecFile { app: 'DitDahDeck'; kind: 'cw-recording'; version: 1; recs: { id: string; title: string; date: string; freqHz: number; rate: number; pcm: string; chars: DecodedChar[]; overs: Over[] }[] }
+const toB64 = (buf: ArrayBuffer) => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
+const fromB64 = (b: string) => { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
+export function recsToFile(recs: { id: string; title: string; date: string; freqHz: number; rate: number; pcm: ArrayBuffer; chars: DecodedChar[]; overs: Over[] }[]): string {
+  const f: RecFile = { app: 'DitDahDeck', kind: 'cw-recording', version: 1, recs: recs.map((r) => ({ ...r, pcm: toB64(r.pcm) })) };
+  return JSON.stringify(f);
+}
+export function recsFromFile(text: string): { id: string; title: string; date: string; freqHz: number; rate: number; pcm: ArrayBuffer; chars: DecodedChar[]; overs: Over[] }[] {
+  const f = JSON.parse(text) as RecFile;
+  if (f?.kind !== 'cw-recording' || !Array.isArray(f.recs)) throw new Error('not a DitDahDeck CW recording file');
+  return f.recs.filter((r) => typeof r.pcm === 'string' && Number(r.rate) > 0).map((r) => ({
+    id: String(r.id || `${Date.now()}-${Math.random().toString(36).slice(2)}`), title: String(r.title ?? 'Recording').slice(0, 200), date: String(r.date ?? new Date().toISOString()),
+    freqHz: Number(r.freqHz) || 0, rate: Number(r.rate), pcm: fromB64(r.pcm), chars: Array.isArray(r.chars) ? r.chars : [], overs: Array.isArray(r.overs) ? r.overs : [],
+  }));
+}
