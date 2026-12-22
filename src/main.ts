@@ -2444,7 +2444,7 @@ function render(s: RadioState) {
   $('#vSWR').textContent = s.tx ? s.swrLabel : '';
   const pw = inp('#power');
   if (s.powerW !== null && document.activeElement !== pw) { pw.value = String(s.powerW); $('#powerVal').textContent = `${s.powerW} W`; }
-  $('#wpm').textContent = s.keySpeedWpm ? String(s.keySpeedWpm) : '—';
+  $('#wpm').textContent = s.keySpeedWpm ? `${s.keySpeedWpm} wpm` : '— wpm';
   updateCwStrip();
   syncLogBar();
   if (s.connected) {

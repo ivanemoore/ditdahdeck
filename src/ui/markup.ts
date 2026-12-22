@@ -183,7 +183,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="cwlog" id="cwlog"><span class="hint">CW keyboard — radio in CW with BK-IN on.</span></div>
     <input id="cwText" class="grow" placeholder="Type CW and press Enter" autocapitalize="characters" />
     <div class="chips" id="macros"></div>
-    <button class="sm" data-wpm="-2">−</button><span class="pill" id="wpm">—</span><button class="sm" data-wpm="2">+</button>
+    <button class="sm" data-wpm="-2" title="Send 2 WPM slower" aria-label="Slower">−</button><span class="pill" id="wpm" title="CW sending speed (the radio's keyer speed when it reports it)">— wpm</span><button class="sm" data-wpm="2" title="Send 2 WPM faster" aria-label="Faster">+</button>
     <button id="btnCwStop" class="sm">Stop</button>
     <button id="btnCwPractice" class="sm" type="button" title="Practise CW: copy recorded or made-up QSOs, or send one side with your key (nothing is transmitted)">Practice</button>
     <button id="btnCwSettings" class="sm" type="button" title="CW keying and macros settings" aria-label="CW settings">⚙︎</button>
