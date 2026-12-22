@@ -3,6 +3,7 @@
 import type { SerialSettings, Transport } from './radio/types';
 import type { KeyLine, KeyPort } from './cwkey';
 import { WebSerialTransport, webSerialSupported } from './transport/webserial';
+export { WebSerialTransport };
 
 export type PlatformKind = 'electron' | 'android' | 'web';
 

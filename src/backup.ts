@@ -7,6 +7,8 @@ export interface BackupSettings {
   auto: boolean;
   /** Folder (Mac app); '' = Documents/DitDahDeck Backups. */
   folder: string;
+  /** Mac app: a second copy, e.g. in iCloud Drive, Google Drive or Dropbox ('' = off). */
+  cloudFolder?: string;
   /** How many daily backups to keep. */
   keep: number;
   /** When the last backup was made (ISO), and a fingerprint of the log it saved. */

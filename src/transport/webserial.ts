@@ -24,6 +24,9 @@ export class WebSerialTransport implements Transport {
     return new WebSerialTransport(settings, port);
   }
 
+  /** USB vendor/product of the port (to find it again after it's unplugged and plugged back in). */
+  get portInfo(): { usbVendorId?: number; usbProductId?: number } { return this.port?.getInfo() ?? {}; }
+
   /** Ports the user already granted on an earlier visit (no chooser needed). */
   static async granted(): Promise<SerialPort[]> {
     return webSerialSupported() ? navigator.serial.getPorts() : [];

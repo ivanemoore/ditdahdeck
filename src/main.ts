@@ -16,7 +16,7 @@ import type { Mode, Radio, RadioState, RigControl, Transport } from './radio/typ
 import { emptyState } from './radio/types';
 import { SimFt710Transport } from './transport/sim-ft710';
 import { defaults, expandMacro, load, save, rigInfo, RIG_MODELS, type RigModel, type RigProfile, type Settings } from './settings';
-import { AndroidKeyPort, AndroidUsbTransport, WebSerialKeyPort, canSendUdp, listUsbSerial, pickSerial, platform, serialSupported, setUsbChooser, usbKey, usbLabel } from './platform';
+import { AndroidKeyPort, AndroidUsbTransport, WebSerialKeyPort, WebSerialTransport, canSendUdp, listUsbSerial, pickSerial, platform, serialSupported, setUsbChooser, usbKey, usbLabel } from './platform';
 import { adifHeader, adifMode, defaultRst, loadLog, newId, saveLog, toAdifFile, toAdifRecord, type Qso } from './log/qso';
 import { myActsOf, theirActsOf, backfillDistance, dateRange, dayLabel, findDuplicates, groupByDay, matchesFilter, programsIn, qsoLatLon, qsoMiles, roleText, type LogFilter } from './log/logview';
 import { WsjtxBroadcaster } from './net/udplog';
@@ -1981,20 +1981,34 @@ function scheduleLookup() {
   lookupTimer = setTimeout(async () => {
     const seq = ++lookupSeq;
     $('#qInfo').dataset.lk = 'pending';
+    // Something to show straight away while the callbook answers: the offline database, else your last QSO with them.
+    const quick = await quickLookup(call);
+    if (seq !== lookupSeq || qCall.value.trim().toUpperCase() !== call) return;
+    if (quick && !callInfo) callInfo = quick;
     updateQInfo();
     let res: Awaited<ReturnType<typeof lookupCall>> = settings.lookup.primary === 'none' ? { ok: false, notFound: true, error: 'off' }
       : await lookupCall(call, settings.lookup.primary as Provider, settings.lookup.fallback as Provider, lkCreds());
     if (!res.ok) { // no internet or not in the callbook: try the offline database
-      const o = await lookupOffline(call).catch(() => null);
-      if (o) res = { ok: true, info: { call, name: o.name, qth: o.qth, state: o.state, country: 'United States', source: 'offline (FCC)' } };
+      if (quick) res = { ok: true, info: quick };
     }
     if (seq !== lookupSeq || qCall.value.trim().toUpperCase() !== call) return; // stale
     callInfo = res.ok ? { ...res.info, call } : null;
     $('#qInfo').dataset.lk = res.ok ? '' : res.notFound ? 'notfound' : `err:${res.error}`;
     updateQInfo();
-  }, 550);
+  }, 350);
 }
 qCall.addEventListener('input', scheduleLookup);
+/** Offline database (FCC) first, then the name and state from your most recent QSO with that call. */
+async function quickLookup(call: string): Promise<CallInfo | null> {
+  const o = await lookupOffline(call).catch(() => null);
+  if (o) return { call, name: o.name, qth: o.qth, state: o.state, country: 'United States', source: 'offline (FCC)' } as CallInfo;
+  const b = baseCall(call).toUpperCase();
+  for (let i = qsos.length - 1; i >= 0; i--) {
+    const q = qsos[i];
+    if (baseCall(q.call).toUpperCase() === b && (q.name || q.state)) return { call, name: q.name, state: q.state, grid: q.grid, source: 'your log' } as CallInfo;
+  }
+  return null;
+}
 
 function setRstDefaults(force = false) {
   const d = defaultRst(qMode.value === 'FT4' ? 'FT8' : qMode.value);
@@ -2547,6 +2561,8 @@ setInterval(() => {
 let userDisconnect = false;
 let lastUsbDev: { dev: import('./platform').UsbDeviceInfo; baudRate: number; stopBits: 1 | 2 } | null = null;
 let reconnecting = false;
+/** Mac / desktop: the radio's USB IDs, to open it again when it comes back. */
+let lastSerialInfo: { usbVendorId?: number; usbProductId?: number } | null = null;
 function onRadioState(s: RadioState) {
   const dropped = st.connected && !s.connected && !userDisconnect;
   const changed = st.connected !== s.connected;
@@ -2571,8 +2587,10 @@ async function handleDrop() {
   }
   // Release the radio's USB audio while the link is down (it shares the USB connection); it reopens afterwards.
   await stopCwRxAudio();
+  // Mac / desktop: wait for the same USB device to come back, then reopen it.
+  if (platform !== 'android' && lastSerialInfo?.usbVendorId && !reconnecting && settings.autoReconnect !== false) { await desktopReconnect(duringTx); return; }
   // Android: the radio usually comes straight back; reopen it and make sure it isn't left transmitting.
-  if (platform !== 'android' || !lastUsbDev || reconnecting) { if (!duringTx) flash('Radio disconnected', true); return; }
+  if (platform !== 'android' || !lastUsbDev || reconnecting || settings.autoReconnect === false) { if (!duringTx) flash('Radio disconnected', true); return; }
   // Keeps dropping straight after reconnecting? Stop retrying instead of flickering on and off.
   dropTimes = [...dropTimes.filter((t) => Date.now() - t < 90_000), Date.now()];
   if (dropTimes.length >= 3) {
@@ -2601,6 +2619,37 @@ async function handleDrop() {
   }
   reconnecting = false;
   if (!st.connected) flash('Could not reconnect to the radio — check the cable and press Connect', true);
+}
+/** Desktop (Web Serial): look for the radio's USB device for a minute and open it again; un-key it straight away. */
+async function desktopReconnect(duringTx: boolean) {
+  const info = lastSerialInfo!;
+  dropTimes = [...dropTimes.filter((t) => Date.now() - t < 90_000), Date.now()];
+  if (dropTimes.length >= 3) { dropTimes = []; flash('The radio keeps disconnecting: check the USB cable, then press Connect', true); return; }
+  reconnecting = true;
+  if (!duringTx) flash('Radio disconnected: reconnecting when it comes back…', true);
+  try {
+    for (let i = 0; i < 30 && !st.connected && !userDisconnect; i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      if (userDisconnect || st.connected) break;
+      const ports = (await WebSerialTransport.granted().catch(() => [] as SerialPort[]))
+        .filter((p) => { const x = p.getInfo(); return x.usbVendorId === info.usbVendorId && x.usbProductId === info.usbProductId; });
+      // Radios with two USB serial ports (the FT-710's Enhanced and Standard) give the same IDs: try each.
+      for (const port of ports) {
+        try {
+          // Still open from before the drop (the cable wasn't pulled): close it so it can be opened again.
+          if (port.readable || port.writable) await port.close().catch(() => undefined);
+          const t = new WebSerialTransport({ baudRate: settings.baudRate, stopBits: settings.stopBits, dtr: settings.rig === 'trusdx' }, port);
+          if (await attach(makeRadio(t), true)) {
+            await radio?.setPtt(false).catch(() => undefined);
+            flash('Radio reconnected (and un-keyed)');
+            setTimeout(() => void updateCwRx(isCwStripShown()), 3000);
+            return;
+          }
+        } catch { /* not this port, or not ready yet */ }
+      }
+    }
+    if (!st.connected && !userDisconnect) flash('Could not reconnect to the radio: check the cable and press Connect', true);
+  } finally { reconnecting = false; }
 }
 let rfiWarnings = 0;
 let dropTimes: number[] = [];
@@ -2665,6 +2714,7 @@ async function connectRadio(ask: boolean): Promise<void> {
       portKey: portAskNow ? undefined : cp.key || undefined });
     if (t instanceof AndroidUsbTransport) portChosen = { key: usbKey(t.dev), label: usbLabel(t.dev), auto: t.autoPicked };
     lastUsbDev = t instanceof AndroidUsbTransport ? { dev: t.dev, baudRate: settings.baudRate, stopBits: settings.stopBits } : null;
+    lastSerialInfo = t instanceof WebSerialTransport ? t.portInfo : null;
     const ok = await attach(makeRadio(t), !!portChosen?.auto);
     if (ok && portChosen && cp.mode === 'auto') { settings.catPort = { ...cp, key: portChosen.key, label: portChosen.label }; save(settings); }
     // The remembered port didn't answer: ask which port to use.
@@ -3099,6 +3149,7 @@ function fillSettingsForm() {
   ($('#sCwKey') as HTMLSelectElement).value = settings.cwKey.method;
   renderKeyPortSelect();
   inp('#sAwake').checked = settings.keepAwake;
+  inp('#sReconnect').checked = settings.autoReconnect !== false;
   ($('#sMacros') as HTMLTextAreaElement).value = settings.macros.map((m) => `${m.label} | ${m.text}`).join('\n');
   $('#udpNote').textContent = canSendUdp()
     ? '127.0.0.1 when PoLo runs on this device; a multicast address (224.0.0.1 or 239.255.0.1) for apps elsewhere on your network.'
@@ -3234,6 +3285,7 @@ function applySettingsForm(final: boolean) {
   settings.stopBits = Number(($('#sStop') as HTMLSelectElement).value) as 1 | 2;
   settings.cwSlot = Number(($('#sSlot') as HTMLSelectElement).value) as Settings['cwSlot'];
   settings.keepAwake = inp('#sAwake').checked;
+  settings.autoReconnect = inp('#sReconnect').checked;
   settings.macros = ($('#sMacros') as HTMLTextAreaElement).value.split('\n').map((l) => l.split('|'))
     .filter((p) => p.length >= 2 && p[0].trim()).map(([label, ...rest]) => ({ label: label.trim(), text: rest.join('|').trim() }));
   save(settings);

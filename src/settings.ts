@@ -51,6 +51,8 @@ export interface Settings {
   settingsTab: string;
   companion: { enabled: boolean; wsjtxPort: number; js8Port: number; autoLog: boolean };
   mapOpts: MapOpts;
+  /** Reopen the radio by itself when its USB connection drops (default on). */
+  autoReconnect?: boolean;
   /** CAT port: auto = use the last port that worked (ask if it's missing or fails), ask = always ask, fixed = the one picked in Settings. */
   catPort: CatPort;
   /** How keyboard CW is sent: the radio's keyer memory over CAT, or keying DTR/RTS on a second port. */

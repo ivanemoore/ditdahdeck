@@ -531,6 +531,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <p class="hint">Audio from/to the radio is used by the Digital screen (FT8, FT4, PSK, RTTY, Olivia, Feld Hell, WSPR), the CW decoder and the Waterfall strip.</p>
     <p class="hint" id="rigNote"></p>
     <label><span><input type="checkbox" id="sAwake" /> Keep screen awake while connected</span></label>
+    <label title="If the USB cable is bumped or RF knocks the connection off, open the radio again when it comes back, and make sure it isn't left transmitting"><span><input type="checkbox" id="sReconnect" /> Reconnect by itself if the USB connection drops</span></label>
     <h3>FT8</h3>
     <div class="row">
       <label class="grow">Decode depth <select id="sF8Depth"><option value="1">Fast</option><option value="2">Normal</option><option value="3">Deep</option></select></label>

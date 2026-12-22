@@ -40,9 +40,15 @@ export function initBackup(d: BackupDeps) {
       <button type="button" class="sm" id="bkChoose">Choose folder…</button>
       <button type="button" class="sm" id="bkOpen">Open folder</button>
     </div>
+    <div class="row" ${canFolder ? '' : 'hidden'}>
+      <span class="grow ell" id="bkCloud"></span>
+      <button type="button" class="sm" id="bkCloudIcloud" title="Pick a folder in iCloud Drive for the second copy">iCloud Drive…</button>
+      <button type="button" class="sm" id="bkCloudChoose" title="Pick any folder: Google Drive, Dropbox, OneDrive or a USB stick">Other folder…</button>
+      <button type="button" class="sm" id="bkCloudOff">Off</button>
+    </div>
     <div class="row"><button type="button" class="sm" id="bkNow">Back up now</button><span class="hint" id="bkStatus"></span></div>
     <p class="hint">${canFolder
-      ? 'Once a day (when the log has changed) and when you press QRT, DitDahDeck saves your log as ADIF files in this folder: one for your DitDahDeck log, one for imported QSOs. Put the folder in iCloud Drive or Dropbox to keep a copy off this computer. Restore with Logbook ⋯ → Import ADIF.'
+      ? 'Once a day (when the log has changed) and when you press QRT, DitDahDeck saves your log as ADIF files in this folder: one for your DitDahDeck log, one for imported QSOs. A second copy can go to iCloud Drive or another synced folder (Google Drive, Dropbox), so the log is safe off this computer too. Restore with Logbook ⋯ → Import ADIF.'
       : 'On this device DitDahDeck can\'t write to a folder by itself. "Back up now" saves ADIF files through the share sheet (choose Drive, email or Files); with the reminder on, you\'re reminded when the last backup is a week old. Restore with Logbook ⋯ → Import ADIF.'}</p>`;
   d.settingsPane.append(...sec.children);
 
@@ -53,6 +59,8 @@ export function initBackup(d: BackupDeps) {
     q('bkFolder').textContent = b.folder || defaultDir || 'Documents/DitDahDeck Backups';
     q<HTMLInputElement>('bkAuto').checked = b.auto;
     q<HTMLSelectElement>('bkKeep').value = String(b.keep);
+    q('bkCloud').innerHTML = b.cloudFolder ? `Second copy: <span class="mono">${esc(b.cloudFolder)}</span>` : '<span class="hint">Second copy (cloud): off</span>';
+    q('bkCloudOff').hidden = !b.cloudFolder;
   };
   if (canFolder) void native()!.backupDefaultDir!().then((x) => { defaultDir = x; status(); });
   else if (!d.backup().last && d.backup().auto) { d.backup().auto = false; d.save(); } // a reminder is opt-in off the Mac
@@ -64,6 +72,17 @@ export function initBackup(d: BackupDeps) {
     const dir = await native()?.backupChooseDir?.(B().folder || defaultDir);
     if (dir) { B().folder = dir; d.save(); status(); }
   });
+  const icloudDir = () => (defaultDir ? defaultDir.replace(/\/Documents\/DitDahDeck Backups$/, '/Library/Mobile Documents/com~apple~CloudDocs') : '');
+  const pickCloud = async (start: string) => {
+    const dir = await native()?.backupChooseDir?.(start);
+    if (!dir) return;
+    if (dir === (B().folder || defaultDir)) { d.flash('Pick a different folder from the main backup folder', true); return; }
+    B().cloudFolder = dir; d.save(); status();
+    void run(true);
+  };
+  q('bkCloudIcloud').addEventListener('click', () => void pickCloud(B().cloudFolder || icloudDir()));
+  q('bkCloudChoose').addEventListener('click', () => void pickCloud(B().cloudFolder || defaultDir));
+  q('bkCloudOff').addEventListener('click', () => { B().cloudFolder = ''; d.save(); status(); });
   q('bkOpen').addEventListener('click', () => void native()?.openFolder?.(B().folder || defaultDir));
   q('bkNow').addEventListener('click', () => void run(true));
 
@@ -84,7 +103,13 @@ export function initBackup(d: BackupDeps) {
       const files = backupFiles(qs, hist);
       if (canFolder) {
         const r = await native()!.backupWrite!(B().folder || defaultDir, files, B().keep);
-        if (manual) d.flash(`Backed up ${qs.length} QSOs to ${r.dir}`);
+        let cloud = '';
+        const cf = B().cloudFolder;
+        if (cf) {
+          try { await native()!.backupWrite!(cf, files, B().keep); cloud = ' and the second copy'; }
+          catch (e) { d.flash(`The second (cloud) copy failed: ${(e as Error).message}`, true); }
+        }
+        if (manual) d.flash(`Backed up ${qs.length} QSOs to ${r.dir}${cloud}`);
       } else if (manual) {
         await d.saveFiles(files);
       } else return false;
