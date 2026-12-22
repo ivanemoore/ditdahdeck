@@ -8,6 +8,7 @@ import { G90 } from './radio/g90';
 import { SimG90Transport } from './transport/sim-g90';
 import { Qmx } from './radio/qmx';
 import { TrUsdx } from './radio/trusdx';
+import { defaultManualRig, ManualRadio } from './radio/manual';
 import { SimTrUsdxTransport } from './transport/sim-trusdx';
 import { SimQmxTransport } from './transport/sim-qmx';
 import type { Mode, Radio, RadioState, RigControl, Transport } from './radio/types';
@@ -182,6 +183,15 @@ function flash(msg: string, bad = false) {
 // Frequency display & tuning
 // ======================================================================
 const freqEl = $('#freq');
+// Double-click the frequency to type one (MHz like 146.52, or kHz like 14062): handy for radios without CAT.
+freqEl.addEventListener('dblclick', () => {
+  if (!radio || !st.connected) return;
+  const v = prompt('Frequency (MHz, e.g. 146.52, or kHz, e.g. 14062)', (st.freqHz / 1e6).toFixed(st.freqHz >= 1e8 ? 4 : 3));
+  const n = Number((v ?? '').replace(',', '.'));
+  if (!n) return;
+  const hz = Math.round(n < 1000 ? n * 1e6 : n < 1e6 ? n * 1e3 : n);
+  void radio.setFrequency(hz).catch((e: Error) => log('err', e.message));
+});
 function renderFreq(hz: number) {
   const s = String(Math.max(0, hz)).padStart(8, '0');
   const n = s.length;
@@ -580,7 +590,7 @@ async function tuneForOpMode(m: 'ssb' | 'cw') {
         flash(`SSB: ${(hz / 1e6).toFixed(3)} MHz`);
       }
       // 30 m has no phone: CW there.
-      await r.setMode(band?.startMode === 'CW' ? cwFor(hz, r) : ssbFor(hz));
+      await r.setMode(band?.startMode === 'CW' ? cwFor(hz, r) : band?.startMode === 'FM' && r.caps.modes.includes('FM') ? 'FM' : ssbFor(hz));
     }
   } catch (e) { log('err', (e as Error).message); }
 }
@@ -1293,7 +1303,7 @@ function modeForScreen(digital: boolean) {
         await r.setFrequency(hz);
         flash(`Out of the digital frequencies: ${(hz / 1e6).toFixed(3)} MHz`);
       }
-      await r.setMode(band?.startMode === 'CW' ? cwFor(hz, r) : ssbFor(hz));
+      await r.setMode(band?.startMode === 'CW' ? cwFor(hz, r) : band?.startMode === 'FM' && r.caps.modes.includes('FM') ? 'FM' : ssbFor(hz));
     })().catch((e: Error) => log('err', e.message));
   }
 }
@@ -1596,7 +1606,7 @@ function spotFilterOpts() {
 /** The radio's bands (the connected radio, else the radio picked in Settings), or null when it has them all. */
 function radioBandList(): string[] | null {
   if (settings.spots.rigBandsOnly === false) return null;
-  return (radio && st.connected ? radio.caps.bands : undefined) ?? rigInfo(settings.rig).bands ?? null;
+  return (radio && st.connected ? radio.caps.bands : undefined) ?? (settings.rig === 'manual' ? settings.manualRig?.bands : rigInfo(settings.rig).bands) ?? null;
 }
 /** Spot filter: on a band the radio has (Spot Filters → Hide → Bands the radio doesn't have). */
 function onRadioBand(sp: Spot): boolean {
@@ -2574,7 +2584,13 @@ let portChosen: { key: string; label: string; auto: boolean } | null = null;
 let portAskNow = false;
 /** Resolves with the port list instead of connecting (Settings → Find ports on the Mac app). */
 let portListOnly: ((ports: { key: string; label: string }[]) => void) | null = null;
+/** "Other radio (no CAT)": nothing to open, just start using it (it remembers where it was set). */
+function makeManual() {
+  const cfg = (settings.manualRig ??= defaultManualRig());
+  return new ManualRadio(cfg, (hz, mode) => { cfg.freqHz = hz; cfg.mode = mode; save(settings); });
+}
 async function connectRadio(ask: boolean): Promise<void> {
+  if (settings.rig === 'manual') { await attach(makeManual()); return; }
   const cp = settings.catPort;
   portAskNow = ask || cp.mode === 'ask';
   portChosen = null;
@@ -2590,7 +2606,7 @@ async function connectRadio(ask: boolean): Promise<void> {
   } catch (e) { if ((e as Error).name !== 'NotFoundError') log('err', (e as Error).message); }
   finally { portAskNow = false; }
 }
-$('#btnDemo').addEventListener('click', () => void attach(makeRadio(settings.rig === 'g90' ? new SimG90Transport() : settings.rig === 'qmx' ? new SimQmxTransport() : settings.rig === 'trusdx' ? new SimTrUsdxTransport() : new SimFt710Transport())));
+$('#btnDemo').addEventListener('click', () => void attach(settings.rig === 'manual' ? makeManual() : makeRadio(settings.rig === 'g90' ? new SimG90Transport() : settings.rig === 'qmx' ? new SimQmxTransport() : settings.rig === 'trusdx' ? new SimTrUsdxTransport() : new SimFt710Transport())));
 function makeRadio(t: Transport): Radio & { stopCw?: () => void } {
   return settings.rig === 'g90' ? new G90(t) : settings.rig === 'qmx' ? new Qmx(t) : settings.rig === 'trusdx' ? new TrUsdx(t) : new Ft710(t, { cwMemorySlot: settings.cwSlot });
 }
@@ -2977,6 +2993,10 @@ function fillSettingsForm() {
     ($('#moGrids') as HTMLSelectElement).value = m.grids; ($('#moQsos') as HTMLSelectElement).value = m.qsos; ($('#moRange') as HTMLSelectElement).value = String(m.range); }
   void strip.fillWfDevices();
   ($('#sRig') as HTMLSelectElement).value = settings.rig;
+  { const m = settings.manualRig ?? defaultManualRig();
+    inp('#mrName').value = m.name; inp('#mrMaxW').value = String(m.maxW);
+    document.querySelectorAll<HTMLInputElement>('[data-mrband]').forEach((c) => { c.checked = m.bands.includes(c.dataset.mrband!); });
+    document.querySelectorAll<HTMLInputElement>('[data-mrmode]').forEach((c) => { c.checked = m.modes.includes(c.dataset.mrmode as Mode); }); }
   inp('#sProfName').value = settings.activeProfile;
   updateRigNote();
   void fillAudio();
@@ -3103,6 +3123,10 @@ function applySettingsForm(final: boolean) {
   settings.waterfall = { ...settings.waterfall, source: ($('#wfIn') as HTMLSelectElement).value, height: Number(($('#wfH') as HTMLSelectElement).value) || 140 };
   strip.applyWaterfallSettings();
   settings.rig = ($('#sRig') as HTMLSelectElement).value as RigModel;
+  { const old = settings.manualRig ?? defaultManualRig();
+    const bands = [...document.querySelectorAll<HTMLInputElement>('[data-mrband]:checked')].map((c) => c.dataset.mrband!);
+    const modes = [...document.querySelectorAll<HTMLInputElement>('[data-mrmode]:checked')].map((c) => c.dataset.mrmode as Mode);
+    settings.manualRig = { ...old, name: inp('#mrName').value.trim() || 'My radio', maxW: Math.max(0.1, Number(inp('#mrMaxW').value) || 5), bands, modes: modes.length ? modes : ['FM'] }; }
   settings.catPort = readPortSelect();
   { const k = readCwKey(); if (JSON.stringify(k) !== JSON.stringify(settings.cwKey)) { settings.cwKey = k; void closeKeyer(); } }
   settings.ft8 = {
@@ -3226,8 +3250,11 @@ $('#btnF8ColorReset').addEventListener('click', () => renderColorTable(colorsWit
 function updateRigNote() {
   const id = ($('#sRig') as HTMLSelectElement).value as RigModel;
   ($('#sSlotWrap') as HTMLElement).hidden = id !== 'ft710';
-  // Baud and stop bits don't matter over the QMX's USB.
-  for (const sel of ['#sBaud', '#sStop']) ($(sel).closest('label') as HTMLElement).hidden = id === 'qmx';
+  // Baud and stop bits don't matter over the QMX's USB; a radio without CAT has no port at all.
+  const manual = id === 'manual';
+  for (const sel of ['#sBaud', '#sStop']) ($(sel).closest('label') as HTMLElement).hidden = id === 'qmx' || manual;
+  $('#manualBox').hidden = !manual;
+  for (const sel of ['#sPortRow', '#sPortNote']) ($(sel) as HTMLElement).hidden = manual;
   // The G90's CI-V speed is fixed (19200 bps, 1 stop bit): filled in and not changeable.
   const fixed = id === 'g90';
   if (fixed) { ($('#sBaud') as HTMLSelectElement).value = '19200'; ($('#sStop') as HTMLSelectElement).value = '1'; }
@@ -3235,6 +3262,7 @@ function updateRigNote() {
   renderKeyPortSelect();
   $('#rigNote').textContent = id === 'g90'
     ? 'G90: CI-V at 19200 bps, 1 stop bit, address 0x70, cable into the display head\'s COMM port. FT8 uses USB mode; CW text sending is not available over CAT.'
+    : id === 'manual' ? 'A radio without CAT: DitDahDeck uses the name, bands, modes and power you give it for the spot filters, band menus and log. Connect just starts using it; set the radio to the frequency and mode DitDahDeck shows (click a spot, use the band menu, or double-click the frequency to type it). Transmitting is up to you (PTT or VOX).'
     : id === 'trusdx' ? '(tr)uSDX: CAT over its USB port at 115200 bps (38400 on firmware before 2.00t); DitDahDeck holds DTR high and RTS low, as it needs. It has no sound card, so for FT8 and the other data modes connect its speaker and mic jacks to the computer or an audio interface. Output power follows the supply voltage; CW text can\'t be sent over CAT.'
     : id === 'qmx' ? 'QMX / QMX+: one USB cable gives CAT and audio. Keyboard CW uses the QMX\'s text buffer (KY); output power is set by its supply voltage. Leave "TS-480 KY mode" off in the QMX System menu. Baud rate doesn\'t matter over USB.'
     : `FT-710: set CAT-1 RATE to match (OPERATION SETTING → GENERAL). For keyboard CW, set CW memory ${($('#sSlot') as HTMLSelectElement).value} to TEXT in the radio's keyer menu (CW SETTING → KEYER); DitDahDeck turns BK-IN on when it sends. FT8 uses DATA-U.`;
@@ -4140,7 +4168,8 @@ $('#rigPanel').addEventListener('change', async (e) => {
 function currentProfile(name: string): RigProfile {
   return { name, rig: settings.rig, baudRate: settings.baudRate, stopBits: settings.stopBits, cwSlot: settings.cwSlot,
     powerW: st.connected && st.powerW !== null ? st.powerW : undefined, ft8Input: settings.ft8.input, ft8Output: settings.ft8.output,
-    ft8Level: settings.ft8.level, cqMod: settings.ft8.cqMod, vkSource: settings.vk.source, catPort: { ...settings.catPort } };
+    ft8Level: settings.ft8.level, cqMod: settings.ft8.cqMod, vkSource: settings.vk.source, catPort: { ...settings.catPort },
+    manualRig: settings.rig === 'manual' && settings.manualRig ? { ...settings.manualRig } : undefined };
 }
 function renderProfiles() {
   const sel = $('#profSel') as HTMLSelectElement;
@@ -4153,6 +4182,7 @@ async function applyProfile(name: string) {
   const rigChanged = p.rig !== settings.rig;
   Object.assign(settings, { rig: p.rig, baudRate: p.baudRate, stopBits: p.stopBits, cwSlot: p.cwSlot, activeProfile: p.name });
   if (p.cwKey) { settings.cwKey = { ...p.cwKey }; void closeKeyer(); }
+  if (p.manualRig) settings.manualRig = { ...p.manualRig };
   settings.ft8 = { ...settings.ft8, input: p.ft8Input, output: p.ft8Output, level: p.ft8Level, cqMod: p.cqMod };
   settings.vk = { ...settings.vk, source: p.vkSource };
   if (p.catPort) settings.catPort = { ...p.catPort };

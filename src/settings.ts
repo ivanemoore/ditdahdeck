@@ -18,6 +18,8 @@ export interface Settings {
   cwSlot: 1 | 2 | 3 | 4 | 5;
   macros: { label: string; text: string }[];
   bandMemory: Record<string, { hz: number; mode: string }>;
+  /** "Other radio (no CAT)": its name, bands, modes and power. */
+  manualRig?: import('./radio/manual').ManualRigSettings;
   /** SSB, CW or Digital (the menu left of the band menu). */
   opMode?: 'ssb' | 'cw' | 'digi';
   /** Where CW was last used on each band (the CW panel goes back there). */
@@ -103,7 +105,7 @@ export const defaultLogView = (): LogViewSettings => ({
   cols: ['time', 'call', 'freq', 'mode', 'sent', 'rcvd', 'dist', 'ref', 'status', 'notes'], together: true, dualLog: false, dupBandMode: false,
 });
 
-export type RigModel = 'ft710' | 'g90' | 'qmx' | 'trusdx';
+export type RigModel = 'ft710' | 'g90' | 'qmx' | 'trusdx' | 'manual';
 /** A saved setup: which radio, how it's connected, power and audio. */
 /** What the map shows (Settings → Display). */
 export interface MapOpts {
@@ -124,12 +126,14 @@ export interface RigProfile {
   ft8Input: string; ft8Output: string; ft8Level: number; cqMod: string; vkSource: 'auto' | 'dvs' | 'clips';
   catPort?: CatPort;
   cwKey?: CwKey;
+  manualRig?: import('./radio/manual').ManualRigSettings;
 }
 export const RIG_MODELS: { id: RigModel; label: string; baud: number; stopBits: 1 | 2; dataMode: 'DATA-U' | 'USB'; bands?: string[] }[] = [
   { id: 'ft710', label: 'Yaesu FT-710', baud: 38400, stopBits: 2, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
   { id: 'g90', label: 'Xiegu G90', baud: 19200, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10'] }, // U-D (firmware 1.8+; falls back to USB)
   { id: 'qmx', label: 'QRP Labs QMX / QMX+', baud: 38400, stopBits: 1, dataMode: 'USB' },
   { id: 'trusdx', label: '(tr)uSDX', baud: 115200, stopBits: 1, dataMode: 'USB', bands: ['80', '60', '40', '30', '20', '17', '15', '12', '10'] },
+  { id: 'manual', label: 'Other radio (no CAT)', baud: 9600, stopBits: 1, dataMode: 'USB' },
 ];
 export const rigInfo = (id: RigModel) => RIG_MODELS.find((r) => r.id === id) ?? RIG_MODELS[0];
 

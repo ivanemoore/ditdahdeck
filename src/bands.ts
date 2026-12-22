@@ -1,5 +1,6 @@
-// US amateur HF/6 m band edges and sensible starting frequencies.
-export interface Band { name: string; lo: number; hi: number; bs: number; start: number; startMode: 'LSB' | 'USB' | 'CW' }
+// US amateur band edges and sensible starting frequencies. A band's name plus "m" is its ADIF band (40m, 2m, 70cm:
+// the 70 cm band is named '70c' for that reason).
+export interface Band { name: string; lo: number; hi: number; bs: number; start: number; startMode: 'LSB' | 'USB' | 'CW' | 'FM' }
 
 export const BANDS: Band[] = [
   { name: '160', lo: 1_800_000, hi: 2_000_000, bs: 0, start: 1_840_000, startMode: 'LSB' },
@@ -13,6 +14,10 @@ export const BANDS: Band[] = [
   { name: '12', lo: 24_890_000, hi: 24_990_000, bs: 8, start: 24_950_000, startMode: 'USB' },
   { name: '10', lo: 28_000_000, hi: 29_700_000, bs: 9, start: 28_400_000, startMode: 'USB' },
   { name: '6', lo: 50_000_000, hi: 54_000_000, bs: 10, start: 50_125_000, startMode: 'USB' },
+  // VHF/UHF (FM calling frequencies to start): for radios without CAT, such as handhelds.
+  { name: '2', lo: 144_000_000, hi: 148_000_000, bs: -1, start: 146_520_000, startMode: 'FM' },
+  { name: '1.25', lo: 222_000_000, hi: 225_000_000, bs: -1, start: 223_500_000, startMode: 'FM' },
+  { name: '70c', lo: 420_000_000, hi: 450_000_000, bs: -1, start: 446_000_000, startMode: 'FM' },
 ];
 
 /**
@@ -36,6 +41,7 @@ export const CW_SEGMENTS: Record<string, { lo: number; hi: number; start: number
 export const inPhoneSegment = (hz: number): boolean => {
   const b = bandOf(hz);
   if (!b || b.startMode === 'CW') return false;
+  if (b.startMode === 'FM') return true;
   const phoneLo: Record<string, number> = { '160': 1_843_000, '80': 3_600_000, '60': 0, '40': 7_125_000, '20': 14_150_000, '17': 18_110_000, '15': 21_200_000, '12': 24_930_000, '10': 28_300_000, '6': 50_100_000 };
   return b.name === '60' ? true : hz >= (phoneLo[b.name] ?? b.lo);
 };

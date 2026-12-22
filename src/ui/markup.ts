@@ -493,7 +493,15 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow">Stop bits <select id="sStop"><option>1</option><option>2</option></select></label>
       <label class="grow" id="sSlotWrap">CW buffer memory (FT-710) <select id="sSlot">${[1, 2, 3, 4, 5].map((n) => `<option>${n}</option>`).join('')}</select></label>
     </div>
-    <div class="row">
+    <div id="manualBox" class="manualbox" hidden>
+      <div class="row">
+        <label class="grow">Name <input id="mrName" placeholder="e.g. Quansheng UV-K5" /></label>
+        <label style="width:110px">Max power (W) <input id="mrMaxW" type="number" min="0.1" step="0.1" /></label>
+      </div>
+      <div class="mrchecks"><span class="hint">Bands</span>${BANDS.map((b) => `<label><input type="checkbox" data-mrband="${b.name}" /> ${b.name}m</label>`).join('')}</div>
+      <div class="mrchecks"><span class="hint">Modes</span>${(['FM', 'USB', 'LSB', 'CW', 'AM', 'DATA-U'] as const).map((m) => `<label><input type="checkbox" data-mrmode="${m}" /> ${m === 'DATA-U' ? 'Digital (USB)' : m}</label>`).join('')}</div>
+    </div>
+    <div class="row" id="sPortRow">
       <label class="grow">CAT port <select id="sPort"></select></label>
       <button type="button" class="sm" id="sPortFind" style="align-self:flex-end">Find ports</button>
     </div>

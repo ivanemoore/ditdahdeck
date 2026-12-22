@@ -131,6 +131,12 @@ interface such as a Digirig. There's no CAT command for sending CW text.
 
 **QMX / QMX+:** one USB cable gives CAT and a sound card. Leave "TS-480 KY mode" off in its System menu.
 
+**Other radio (no CAT):** for a radio DitDahDeck can't control, such as a handheld (Quansheng UV-K5, Baofeng) or an
+older rig. Give it a name, tick its bands (HF to 70 cm) and modes, and its power. The spot filters, band menus and log
+then fit it. **Connect** just starts using it: DitDahDeck keeps its own frequency and mode (set by clicking a spot,
+the band menu, the arrows, or double-clicking the frequency to type one) and you set the radio to match. Transmitting
+is up to you (PTT or VOX). Save it as a profile to switch between it and your other radios.
+
 **(tr)uSDX:** CAT over its USB port at 115200 baud (pick 38400 for firmware before 2.00t); DitDahDeck holds DTR
 high and RTS low as it needs. It covers 80 to 10 m. It has no sound card, so for FT8 and the other data modes connect
 its speaker and mic jacks to the computer or an audio interface (such as a Digirig) and pick that in Settings →
