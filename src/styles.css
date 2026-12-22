@@ -1310,3 +1310,39 @@ html.nighttheme .fq, html.nighttheme .mb, html.nighttheme .sb, html.nighttheme .
 .tpstopmeta input[type=time] { font-size: 12px; padding: 0 2px; }
 .tpradius { font-size: 13px; display: inline-flex; gap: 4px; align-items: center; }
 .tpstopmeta .bad { color: var(--bad, #ff6b6b); font-weight: 600; }
+.tpstopmk { background: none; border: none; cursor: grab; }
+.tpstopmk i { display: block; width: 18px; height: 18px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 5px rgba(0,0,0,.6); box-sizing: border-box; }
+.tpmoved { margin: 2px 0 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sm.linkish { background: none; border: none; padding: 0; color: var(--accent-text); text-decoration: underline; }
+
+/* My trip: collapsible sections and one line per stop */
+.tpplanbar { display: flex; gap: 4px; justify-content: flex-end; margin-bottom: 4px; }
+.tpsec { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; background: color-mix(in srgb, var(--panel, #161c24) 60%, transparent); }
+.tpsec > summary { display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer; list-style: none; flex-wrap: wrap; }
+.tpsec > summary::-webkit-details-marker, .tpitem > summary::-webkit-details-marker { display: none; }
+.tpsec > summary::before, .tpitem > summary::before { content: '▸'; color: var(--muted); font-size: 11px; width: 10px; transition: transform .15s; }
+.tpsec[open] > summary::before, .tpitem[open] > summary::before { transform: rotate(90deg); }
+.tpsec > summary b { font-size: 14px; }
+.tpsec > summary .hint { margin-left: auto; font-size: 12px; }
+.tpsecbody { padding: 0 8px 8px; }
+.tpendline { display: flex; align-items: baseline; gap: 8px; padding: 4px 4px; color: var(--muted); font-size: 13px; }
+.tptime { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--muted); min-width: 78px; white-space: nowrap; }
+.tpitem { border-left: 2px solid var(--accent-line); margin: 2px 0 2px 6px; }
+.tpitem > summary { display: flex; align-items: center; gap: 6px; padding: 5px 6px; cursor: pointer; list-style: none; min-width: 0; }
+.tpitem > summary:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.tpitem[open] > summary { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.tpitem .tpdot { margin-top: 0; }
+.tpnm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.tpbadges { display: inline-flex; gap: 4px; align-items: center; font-weight: 700; }
+.tpbadges .ico { width: 13px; height: 13px; }
+.tpitembody { padding: 4px 8px 8px 22px; display: flex; flex-direction: column; gap: 4px; }
+.tpitembody p { margin: 0; font-size: 12px; }
+.tpctl { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.tpctl label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); }
+.tpctl select, .tpctl input { font-size: 13px; padding: 2px 4px; }
+.tpday { margin: 4px 0 8px; }
+.tpdayhead { display: flex; align-items: center; gap: 8px; padding: 4px 2px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); margin-bottom: 2px; }
+.tpdayhead b { font-size: 13px; }
+.tpnone { margin: 4px 8px; }
+.tpfooter { position: sticky; bottom: 0; background: var(--bg, #0d1117); padding: 8px 0 2px; margin-top: 4px; border-top: 1px solid var(--line); }
+.tpmoved { font-size: 12px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }

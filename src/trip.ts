@@ -89,7 +89,20 @@ export function refsAlong(route: Route, raw: unknown[], corridorKm: number, prog
   return out.sort((a, b) => a.alongKm - b.alongKm);
 }
 
-export interface TripStop extends TripRef { stayMin: number }
+/**
+ * A stop on the trip. `ll` is where you'll actually set up; when you've moved it (a reference like a national forest
+ * has one point for a big area), `refLl` keeps the reference's own point.
+ */
+export interface TripStop extends TripRef { stayMin: number; refLl?: LatLon }
+/** Move a stop to where you'll set up; moving it back onto (within 50 m of) the reference's point clears the move. */
+export function moveStop<T extends TripStop>(s: T, ll: LatLon, route: Route | null, dest?: LatLon): T {
+  const refLl = s.refLl ?? s.ll;
+  const back = kmBetween(refLl, ll) < 0.05;
+  const out = { ...s, ll: back ? refLl : ll, refLl: back ? undefined : refLl };
+  if (route) { const p = placeOnRoute(route, out.ll); out.alongKm = p.alongKm; out.offKm = p.offKm; }
+  else if (dest) out.offKm = kmBetween(dest, out.ll);
+  return out;
+}
 export interface StopTimes { arrive: Date; leave: Date; driveMin: number }
 
 /**

@@ -51,6 +51,8 @@ export function initPlanner(d: PlannerDeps) {
   let park: Park | null = null;
   let comment = '';
   let commentEdited = false;
+  // Where you'll set up, when that isn't the reference's own point (moved in the trip planner).
+  let setupAt: [number, number] | null = null;
   // Orbit maths loads only for radios with 2 m / 70 cm.
   let satMod: typeof import('../sats') | null = null;
 
@@ -89,6 +91,7 @@ export function initPlanner(d: PlannerDeps) {
         const p = (await d.getJson(`https://api.pota.app/park/${encodeURIComponent(ref)}`)) as { reference?: string; name?: string; latitude?: number; longitude?: number; grid6?: string; parktypeDesc?: string; locationName?: string } | null;
         if (!p?.reference || p.latitude == null || p.longitude == null) throw new Error(`${ref} wasn't found on pota.app`);
         park = { sig: 'POTA', ref: p.reference, short: p.name, name: `${p.name ?? ''}${p.parktypeDesc ? ` ${p.parktypeDesc}` : ''}`.trim(), lat: p.latitude, lon: p.longitude, grid: p.grid6 ?? latLonToGrid(p.latitude, p.longitude), where: p.locationName };
+        if (setupAt) { park.lat = setupAt[0]; park.lon = setupAt[1]; park.grid = latLonToGrid(setupAt[0], setupAt[1]); park.where = `${park.where ?? ''} · your spot`.replace(/^ · /, ''); setupAt = null; }
       } catch (e) { park = null; $('plOut').innerHTML = `<p class="bad">${esc((e as Error).message)}</p>`; return; }
     } else if (grid) {
       const ll = gridToLatLon(grid);
@@ -167,7 +170,8 @@ export function initPlanner(d: PlannerDeps) {
   dlg.querySelectorAll('[data-plmode]').forEach((c) => c.addEventListener('change', render));
 
   return {
-    open(ref?: string) {
+    open(ref?: string, at?: [number, number]) {
+      setupAt = at ?? null;
       const now = new Date(); now.setMinutes(0, 0, 0); now.setHours(now.getHours() + 1);
       if (!$<HTMLInputElement>('plDate').value) { $<HTMLInputElement>('plDate').value = localIso(now); $<HTMLInputElement>('plTime').value = hm(now); }
       fillSaved();

@@ -249,6 +249,10 @@ every reference within that distance is listed, in order along the way, marked N
   way back follows the way there; reshaping the way back gives it its own route.
 - Tick the references you want, in the list or by clicking them on the map. Stops picked before you change the road
   stay if they're still near it.
+- **Where you'll set up:** a big area such as a national forest has a single point on the map, often nowhere near
+  the road. Drag a picked reference (the ringed dot) to the spot you'll actually use; a dashed line goes back to the
+  reference's own point. Drive times, the activation plan, Google Maps and GPX all use your spot. **Reset** (in
+  My trip) puts it back.
 
 - **Days at the destination:** when there are days between going and coming back, **At <destination>** appears
   above the map. It shows the references within a circle around the destination (pick 10–75 miles or km). Tick the
@@ -260,7 +264,9 @@ every reference within that distance is listed, in order along the way, marked N
 change; saving again updates it. **Delete** removes the open trip (after asking), and **New** starts a fresh one.
 Activation plans you added from a trip are kept when it's deleted.
 
-**My trip** shows each way: the stops with drive times, when you'd arrive and leave (change how long you stay at
+**My trip** is in sections (Going, At the destination, Coming back) that open and close, with **Open all** / **Close
+all**. Each stop is one line (time, reference, name; ✓ when it's scheduled, a pin when you moved it, ! when its time
+doesn't fit the trip). Click a line to open its settings and buttons. In detail, it shows each way: the stops with drive times, when you'd arrive and leave (change how long you stay at
 each), and:
 - **Schedule on pota.app / SOTAwatch…** – these sites don't let other apps post for you, so it opens the site and
   gives you the times and reference to copy; once your alert is posted it shows ✓ Scheduled.

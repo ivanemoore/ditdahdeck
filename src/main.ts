@@ -4432,7 +4432,7 @@ const tripPlanner = initTripPlanner({
   },
   saveFile: (name, text) => void downloadText(name, text),
   openUrl: (url) => { window.open(url, '_blank', 'noopener'); },
-  openPlanner: (ref) => planner.open(ref),
+  openPlanner: (ref, at) => planner.open(ref, at),
 });
 $('#btnTrip').addEventListener('click', () => tripPlanner.open());
 $('#avTrip').addEventListener('click', () => tripPlanner.open());
