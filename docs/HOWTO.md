@@ -237,15 +237,26 @@ it in the Saved plans menu; **Start this activation now** sets the park as what 
 
 **Planning a trip:** **Trip…** on the Activate page (or **Plan a trip…** in Settings → Station). Type where you're
 going (a town, an address, a grid square or coordinates); From is your home grid unless you type somewhere else.
-Pick the date and time you leave, how far off the road you're willing to go, and which programs. **Find references**
-draws the driving route (from OpenStreetMap) and lists every reference within that distance, in order along the way,
-marked NEW if you haven't activated it. Tick the ones you want, on the list or by clicking them on the map.
-**My trip** shows the stops with drive times, when you'd arrive and leave (change how long you stay at each), and:
+**Round trip** (on by default) adds the way back, with its own date and time. Pick how far off the road you're
+willing to go and which programs, then **Find references**: the driving route (from OpenStreetMap) is drawn and
+every reference within that distance is listed, in order along the way, marked NEW if you haven't activated it.
+
+- **Going / Coming back** (above the map) switch between the two ways. The one you're on is drawn solid, the other
+  dashed. Each way has its own list of references and its own stops.
+- **Change the road:** click the route to add a point, then drag it onto the road you want; the route is worked out
+  again through it. Click a point to remove it; **Reset route** removes them all. With **Same way back** ticked, the
+  way back follows the way there; reshaping the way back gives it its own route.
+- Tick the references you want, in the list or by clicking them on the map. Stops picked before you change the road
+  stay if they're still near it.
+
+**My trip** shows each way: the stops with drive times, when you'd arrive and leave (change how long you stay at
+each), and:
 - **Schedule on pota.app / SOTAwatch…** – these sites don't let other apps post for you, so it opens the site and
   gives you the times and reference to copy; once your alert is posted it shows ✓ Scheduled.
 - **Activation plan…** – the planner for that park (sun times, bands, spot comment).
-- **Open in Google Maps** – directions with your stops (Google takes 9 stops per link, so a long trip opens in parts).
-- **Export GPX** – for a GPS or an app such as OsmAnd or Gaia.
+- **Going / Coming back in Google Maps** – directions with your stops and the points you added, so Google takes the
+  same roads (Google takes 9 stops per link, so a long way opens in parts).
+- **Export GPX** – both ways as routes, with the stops, for a GPS or an app such as OsmAnd or Gaia.
 - **Save trip** (Saved trips menu at the top) and **Add stops to my plans**.
 
 **The Activate page** is built for pile-ups:

@@ -130,25 +130,52 @@ export function googleMapsLinks(origin: LatLon, dest: LatLon, stops: LatLon[], p
 }
 
 const x = (s: string) => s.replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c]!);
-/** A GPX file with the route and a waypoint for each stop (for Garmin, OsmAnd, Gaia and the like). */
-export function tripGpx(name: string, route: Route, stops: (TripStop & { arrive?: Date })[], from: { ll: LatLon; name: string }, to: { ll: LatLon; name: string }): string {
+export interface GpxLeg { name: string; route: Route; stops: (TripStop & { arrive?: Date })[]; from: { ll: LatLon; name: string }; to: { ll: LatLon; name: string } }
+/** A GPX file with a route per leg (going, coming back) and a waypoint for each stop, for Garmin, OsmAnd, Gaia and the like. */
+export function tripGpx(name: string, legs: GpxLeg[]): string {
   const wpt = (ll: LatLon, n: string, desc = '', t?: Date) => `  <wpt lat="${ll[0].toFixed(6)}" lon="${ll[1].toFixed(6)}"><name>${x(n)}</name>${desc ? `<desc>${x(desc)}</desc>` : ''}${t ? `<time>${t.toISOString()}</time>` : ''}</wpt>`;
+  const ends = new Map<string, string>();
+  for (const l of legs) for (const e of [l.from, l.to]) ends.set(`${e.ll[0].toFixed(5)},${e.ll[1].toFixed(5)}`, wpt(e.ll, e.name));
   return `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="DitDahDeck" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata><name>${x(name)}</name></metadata>
-${wpt(from.ll, from.name)}
-${stops.map((s) => wpt(s.ll, `${s.ref} ${s.name}`.trim(), `${s.sig} activation, ${s.stayMin} min`, s.arrive)).join('\n')}
-${wpt(to.ll, to.name)}
-  <rte><name>${x(name)}</name>
-${resample(route, 2).map((p) => `    <rtept lat="${p.ll[0].toFixed(6)}" lon="${p.ll[1].toFixed(6)}"/>`).join('\n')}
-  </rte>
+${[...ends.values()].join('\n')}
+${legs.flatMap((l) => l.stops.map((s) => wpt(s.ll, `${s.ref} ${s.name}`.trim(), `${s.sig} activation, ${s.stayMin} min (${l.name})`, s.arrive))).join('\n')}
+${legs.map((l) => `  <rte><name>${x(l.name)}</name>
+${resample(l.route, 2).map((p) => `    <rtept lat="${p.ll[0].toFixed(6)}" lon="${p.ll[1].toFixed(6)}"/>`).join('\n')}
+  </rte>`).join('\n')}
 </gpx>
 `;
 }
 
+// ---- Shaping the route: points it must pass through ("via" points) ----
+/** OSRM's route request through the start, the via points and the end. */
+export const osrmUrl = (pts: LatLon[]) => `https://router.project-osrm.org/route/v1/driving/${pts.map((p) => `${p[1].toFixed(5)},${p[0].toFixed(5)}`).join(';')}?overview=full&geometries=geojson`;
+/** Where a new via point goes among the others: in order along the current route. */
+export function insertVia(route: Route, vias: LatLon[], ll: LatLon): LatLon[] {
+  const at = placeOnRoute(route, ll).alongKm;
+  const pos = vias.map((v) => placeOnRoute(route, v).alongKm);
+  let i = pos.findIndex((k) => k > at);
+  if (i < 0) i = vias.length;
+  return [...vias.slice(0, i), ll, ...vias.slice(i)];
+}
+/** Google Maps waypoints for a leg: the stops and via points in order along the way. */
+export function legWaypoints(route: Route, stops: TripStop[], vias: LatLon[]): LatLon[] {
+  return [...stops.map((s) => ({ ll: s.ll, k: s.alongKm })), ...vias.map((v) => ({ ll: v, k: placeOnRoute(route, v).alongKm }))].sort((a, b) => a.k - b.k).map((p) => p.ll);
+}
+
+export interface SavedLeg { from: { ll: LatLon; name: string }; to: { ll: LatLon; name: string }; depart: string; vias: LatLon[]; stops: TripStop[] }
 export interface SavedTrip {
-  id: string; name: string; from: { ll: LatLon; name: string }; to: { ll: LatLon; name: string };
-  depart: string; corridorKm: number; programs: string[]; stops: TripStop[]; route?: { km: number; seconds: number; line: LatLon[] };
+  id: string; name: string; corridorKm: number; programs: string[];
+  /** Going, and (for a round trip) coming back. */
+  legs: SavedLeg[]; sameWayBack?: boolean;
+  // Trips saved before round trips (0.38): one leg.
+  from?: { ll: LatLon; name: string }; to?: { ll: LatLon; name: string }; depart?: string; stops?: TripStop[];
+}
+/** A saved trip in the current shape (older one-way trips become a single leg). */
+export function tripLegs(t: SavedTrip): SavedLeg[] {
+  if (t.legs?.length) return t.legs;
+  return t.from && t.to ? [{ from: t.from, to: t.to, depart: t.depart ?? new Date().toISOString(), vias: [], stops: t.stops ?? [] }] : [];
 }
 const KEY = 'rigdeck.trips.v1';
 export function loadTrips(): SavedTrip[] { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { return []; } }

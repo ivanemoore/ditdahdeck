@@ -1,6 +1,6 @@
 // Trip planner: references along a route (Chandler AZ → Flagstaff), times, Google Maps links and GPX.
 import { readFileSync } from 'node:fs';
-import { corridorBoxes, googleMapsLinks, placeOnRoute, refsAlong, routeFromOsrm, stopTimes, tripGpx, type TripStop } from '../src/trip';
+import { corridorBoxes, googleMapsLinks, insertVia, legWaypoints, osrmUrl, placeOnRoute, refsAlong, routeFromOsrm, stopTimes, tripGpx, tripLegs, type TripStop } from '../src/trip';
 let failed = 0;
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) failed++; };
 const route = routeFromOsrm(JSON.parse(readFileSync(new URL('./fixtures-osrm.json', import.meta.url), 'utf8')));
@@ -21,7 +21,16 @@ ok(t.times[0].arrive > new Date('2026-12-26T15:00:00Z') && t.arriveDest.getTime(
 const links = googleMapsLinks([33.22, -111.84], [35.2, -112.07], Array.from({ length: 20 }, (_, i) => [34 + i * 0.05, -111.9] as [number, number]));
 ok(links.length === 3 && links.every((l) => l.startsWith('https://www.google.com/maps/dir/?api=1&origin=')) && decodeURIComponent(links[0]).split('|').length === 8, `20 stops make ${links.length} Google Maps links of up to 9 stops`);
 ok(decodeURIComponent(links[1]).includes('origin=34.40000,-111.90000'), 'each leg starts where the last ended');
-const gpx = tripGpx('Test & trip', route, stops, { ll: [33.22, -111.84], name: 'Home' }, { ll: [35.2, -112.07], name: 'Flagstaff' });
-ok(gpx.includes('<rte>') && gpx.includes('Test &amp; trip') && (gpx.match(/<wpt /g) ?? []).length === 4, 'GPX with route and waypoints');
+const home = { ll: [33.22, -111.84] as [number, number], name: 'Home' }, flag = { ll: [35.2, -112.07] as [number, number], name: 'Flagstaff' };
+const gpx = tripGpx('Test & trip', [{ name: 'Going', route, stops, from: home, to: flag }, { name: 'Coming back', route, stops: stops.slice(0, 1), from: flag, to: home }]);
+ok((gpx.match(/<rte>/g) ?? []).length === 2 && gpx.includes('Test &amp; trip') && (gpx.match(/<wpt /g) ?? []).length === 5, 'GPX with a route per leg, home and destination once each, and every stop');
+// Shaping the route
+const mid = route.points[Math.floor(route.points.length / 2)].ll, early = route.points[Math.floor(route.points.length / 5)].ll, late = route.points[Math.floor(route.points.length * 0.8)].ll;
+const v = insertVia(route, insertVia(route, [late], early), mid);
+ok(v[0] === early && v[1] === mid && v[2] === late, 'via points go in order along the route');
+ok(osrmUrl([home.ll, mid, flag.ll]).includes(`;${mid[1].toFixed(5)},${mid[0].toFixed(5)};`), 'the route request goes through the via points');
+const wp = legWaypoints(route, stops, [mid]);
+ok(wp.length === 3 && wp.indexOf(mid) >= 0, 'Google Maps gets stops and via points in order');
+ok(tripLegs({ id: '1', name: 'old', corridorKm: 10, programs: ['POTA'], legs: undefined as never, from: home, to: flag, depart: '2026-12-26T15:00:00Z', stops }).length === 1, 'one-way trips saved before round trips still load');
 if (failed) process.exit(1);
 console.log('All trip tests passed');

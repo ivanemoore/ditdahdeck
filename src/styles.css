@@ -1289,3 +1289,14 @@ html.nighttheme .fq, html.nighttheme .mb, html.nighttheme .sb, html.nighttheme .
 .tpsched .row { gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 @media (max-width: 820px) { .tpbody { grid-template-columns: 1fr; grid-template-rows: 300px 1fr; } }
 .leaflet-tooltip.tplabel { font-weight: 600; }
+.tpmapwrap { display: flex; flex-direction: column; min-height: 0; gap: 4px; }
+.tpmapwrap .tpmap { flex: 1; }
+.tplegs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.tplegs .on { background: var(--tint-accent); color: var(--accent-text); }
+.tpline { display: inline-block; width: 14px; height: 4px; border-radius: 2px; vertical-align: middle; }
+.tpsame { margin-left: 6px; font-size: 13px; }
+.tpmaphint { margin: 0; font-size: 12px; }
+.tpleghead { margin: 6px 0 2px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.tpvia { background: #fff; border: 3px solid #4cc9f0; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,.5); cursor: grab; }
+.leaflet-interactive.tpclick { cursor: copy; }
+.tpvia1 { border-color: #c77dff; }
