@@ -1298,5 +1298,8 @@ html.nighttheme .fq, html.nighttheme .mb, html.nighttheme .sb, html.nighttheme .
 .tpmaphint { margin: 0; font-size: 12px; }
 .tpleghead { margin: 6px 0 2px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
 .tpvia { background: #fff; border: 3px solid #4cc9f0; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,.5); cursor: grab; }
-.leaflet-interactive.tpclick { cursor: copy; }
+
 .tpvia1 { border-color: #c77dff; }
+.tpvia.tpdragging { cursor: grabbing; transform-origin: center; box-shadow: 0 0 0 4px rgba(255,255,255,.25), 0 2px 6px rgba(0,0,0,.6); }
+.leaflet-interactive.tpclick { cursor: grab; }
+#dlgTrip.tpdraggingroute .tpmap, #dlgTrip.tpdraggingroute .leaflet-interactive { cursor: grabbing !important; }

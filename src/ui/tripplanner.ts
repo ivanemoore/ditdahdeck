@@ -6,7 +6,7 @@ import L from 'leaflet';
 import { gridToLatLon } from '../geo';
 import { loadPlans, savePlans, type SavedPlan } from '../plan';
 import {
-  corridorBoxes, googleMapsLinks, insertVia, legWaypoints, loadTrips, osrmUrl, refsAlong, routeFromOsrm, saveTrips, SCHEDULE_SITES,
+  corridorBoxes, googleMapsLinks, insertVia, legWaypoints, loadTrips, neighbours, osrmUrl, refsAlong, routeFromOsrm, saveTrips, SCHEDULE_SITES,
   scheduleText, stopTimes, tripGpx, tripLegs, type LatLon, type Route, type SavedTrip, type TripRef, type TripStop,
 } from '../trip';
 import { icon } from './icons';
@@ -72,7 +72,7 @@ export function initTripPlanner(d: TripDeps) {
           <button type="button" class="sm" id="tpResetRoute" title="Remove the points you added to this way">Reset route</button>
         </div>
         <div id="tpMap" class="tpmap"></div>
-        <p class="hint tpmaphint">Click the route to add a point, then drag it to take a different road. Click a point to remove it. Click a reference to add it to the trip.</p>
+        <p class="hint tpmaphint">Drag the route onto another road to change it. Drag a point to move it, click it to remove it. Click a reference to add it to the trip.</p>
       </div>
       <div class="tpside">
         <div class="tptabs"><button type="button" class="sm on" data-tptab="refs">Along the way <b id="tpNRefs">0</b></button><button type="button" class="sm" data-tptab="plan">My trip <b id="tpNStops">0</b></button></div>
@@ -216,8 +216,8 @@ export function initTripPlanner(d: TripDeps) {
       const mine = i === cur;
       L.polyline(line, { color: LEG_COLORS[i], weight: mine ? 5 : 3, opacity: mine ? 0.9 : 0.45, dashArray: mine ? undefined : '6 6', interactive: false }).addTo(layer);
       if (!mine) continue;
-      // A wide invisible line on top makes the route easy to click.
-      L.polyline(line, { color: '#000', weight: 18, opacity: 0, className: 'tpclick' }).on('click', (e: L.LeafletMouseEvent) => addVia([e.latlng.lat, e.latlng.lng])).addTo(layer);
+      // A wide invisible line on top makes the route easy to grab: press on it and drag to another road.
+      L.polyline(line, { color: '#000', weight: 18, opacity: 0, className: 'tpclick' }).on('mousedown', (e: L.LeafletMouseEvent) => startRouteDrag(i, e)).addTo(layer);
       leg.vias.forEach((v, j) => {
         L.marker(v, { draggable: true, icon: L.divIcon({ className: `tpvia tpvia${i}`, iconSize: [16, 16], html: '' }), title: 'Drag to change the road; click to remove' })
           .on('dragend', (e) => { const p = (e.target as L.Marker).getLatLng(); leg.vias[j] = [p.lat, p.lng]; void viasChanged(); })
@@ -243,11 +243,41 @@ export function initTripPlanner(d: TripDeps) {
     renderRefs(); renderPlan(); syncLegUi();
   }
 
-  function addVia(ll: LatLon) {
-    const leg = legs[cur];
-    if (!leg.route) return;
-    leg.vias = insertVia(leg.route, leg.vias, ll);
-    void viasChanged();
+  /**
+   * Press on the route and drag: a point follows the pointer, with a dashed line from the fixed points either side,
+   * and where you let go the route is worked out again through it. A press without a drag changes nothing.
+   */
+  function startRouteDrag(i: number, e: L.LeafletMouseEvent) {
+    const leg = legs[i];
+    if (!map || !layer || !leg.route || !leg.from || !leg.to) return;
+    L.DomEvent.stop(e);
+    e.originalEvent?.preventDefault();
+    const m = map, lay = layer, route = leg.route;
+    const press: LatLon = [e.latlng.lat, e.latlng.lng];
+    const pressPx = m.latLngToContainerPoint(e.latlng);
+    const [prev, next] = neighbours(route, [leg.from.ll, leg.to.ll], leg.vias, press);
+    const band = L.polyline([prev, press, next], { color: LEG_COLORS[i], weight: 3, dashArray: '6 6', opacity: 0.9, interactive: false }).addTo(lay);
+    const dot = L.marker(press, { interactive: false, icon: L.divIcon({ className: `tpvia tpvia${i} tpdragging`, iconSize: [16, 16], html: '' }) }).addTo(lay);
+    let moved = false;
+    m.dragging.disable();
+    dlg.classList.add('tpdraggingroute');
+    const move = (ev: L.LeafletMouseEvent) => {
+      if (!moved && m.latLngToContainerPoint(ev.latlng).distanceTo(pressPx) < 6) return;
+      moved = true;
+      dot.setLatLng(ev.latlng); band.setLatLngs([prev, ev.latlng, next]);
+    };
+    const end = () => {
+      m.off('mousemove', move); m.off('mouseup', end); document.removeEventListener('pointerup', end); document.removeEventListener('mouseup', end);
+      m.dragging.enable();
+      dlg.classList.remove('tpdraggingroute');
+      const p = dot.getLatLng();
+      band.remove(); dot.remove();
+      if (!moved) return;
+      leg.vias = insertVia(route, leg.vias, [p.lat, p.lng], press);
+      void viasChanged();
+    };
+    m.on('mousemove', move); m.on('mouseup', end);
+    document.addEventListener('pointerup', end); document.addEventListener('mouseup', end); // let go outside the map
   }
   /** After shaping one way: route it again; with "Same way back", the way back follows the way there. */
   async function viasChanged() {

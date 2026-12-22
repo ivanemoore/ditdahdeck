@@ -1,6 +1,6 @@
 // Trip planner: references along a route (Chandler AZ → Flagstaff), times, Google Maps links and GPX.
 import { readFileSync } from 'node:fs';
-import { corridorBoxes, googleMapsLinks, insertVia, legWaypoints, osrmUrl, placeOnRoute, refsAlong, routeFromOsrm, stopTimes, tripGpx, tripLegs, type TripStop } from '../src/trip';
+import { corridorBoxes, googleMapsLinks, insertVia, legWaypoints, neighbours, osrmUrl, placeOnRoute, refsAlong, routeFromOsrm, stopTimes, tripGpx, tripLegs, type TripStop } from '../src/trip';
 let failed = 0;
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) failed++; };
 const route = routeFromOsrm(JSON.parse(readFileSync(new URL('./fixtures-osrm.json', import.meta.url), 'utf8')));
@@ -28,6 +28,11 @@ ok((gpx.match(/<rte>/g) ?? []).length === 2 && gpx.includes('Test &amp; trip') &
 const mid = route.points[Math.floor(route.points.length / 2)].ll, early = route.points[Math.floor(route.points.length / 5)].ll, late = route.points[Math.floor(route.points.length * 0.8)].ll;
 const v = insertVia(route, insertVia(route, [late], early), mid);
 ok(v[0] === early && v[1] === mid && v[2] === late, 'via points go in order along the route');
+const off: [number, number] = [mid[0], mid[1] + 0.3];
+const v2 = insertVia(route, [early, late], off, mid);
+ok(v2[1] === off, 'a dragged point goes where it was picked up on the route, not where it was dropped');
+const nb = neighbours(route, [home.ll, flag.ll], [early, late], mid);
+ok(nb[0] === early && nb[1] === late, 'the dashed line while dragging runs from the points either side');
 ok(osrmUrl([home.ll, mid, flag.ll]).includes(`;${mid[1].toFixed(5)},${mid[0].toFixed(5)};`), 'the route request goes through the via points');
 const wp = legWaypoints(route, stops, [mid]);
 ok(wp.length === 3 && wp.indexOf(mid) >= 0, 'Google Maps gets stops and via points in order');

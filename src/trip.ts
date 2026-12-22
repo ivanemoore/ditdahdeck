@@ -151,13 +151,24 @@ ${resample(l.route, 2).map((p) => `    <rtept lat="${p.ll[0].toFixed(6)}" lon="$
 // ---- Shaping the route: points it must pass through ("via" points) ----
 /** OSRM's route request through the start, the via points and the end. */
 export const osrmUrl = (pts: LatLon[]) => `https://router.project-osrm.org/route/v1/driving/${pts.map((p) => `${p[1].toFixed(5)},${p[0].toFixed(5)}`).join(';')}?overview=full&geometries=geojson`;
-/** Where a new via point goes among the others: in order along the current route. */
-export function insertVia(route: Route, vias: LatLon[], ll: LatLon): LatLon[] {
-  const at = placeOnRoute(route, ll).alongKm;
+/**
+ * Where a new via point goes among the others: in order along the current route. `from` is where on the route it
+ * was picked up (when the route is dragged, the point lands somewhere else).
+ */
+export function insertVia(route: Route, vias: LatLon[], ll: LatLon, from: LatLon = ll): LatLon[] {
+  const at = placeOnRoute(route, from).alongKm;
   const pos = vias.map((v) => placeOnRoute(route, v).alongKm);
   let i = pos.findIndex((k) => k > at);
   if (i < 0) i = vias.length;
   return [...vias.slice(0, i), ll, ...vias.slice(i)];
+}
+/** The fixed points either side of a spot on the route (start, via points, end), for the line shown while dragging. */
+export function neighbours(route: Route, ends: [LatLon, LatLon], vias: LatLon[], at: LatLon): [LatLon, LatLon] {
+  const k = placeOnRoute(route, at).alongKm;
+  const pts = [{ ll: ends[0], k: -1 }, ...vias.map((v) => ({ ll: v, k: placeOnRoute(route, v).alongKm })), { ll: ends[1], k: Infinity }];
+  let prev = pts[0], next = pts[pts.length - 1];
+  for (const p of pts) { if (p.k <= k && p.k >= prev.k) prev = p; if (p.k > k && p.k < next.k) next = p; }
+  return [prev.ll, next.ll];
 }
 /** Google Maps waypoints for a leg: the stops and via points in order along the way. */
 export function legWaypoints(route: Route, stops: TripStop[], vias: LatLon[]): LatLon[] {
