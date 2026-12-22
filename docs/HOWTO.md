@@ -46,8 +46,15 @@ come from the Mac app connected to an FT-710 during a POTA activation. The phone
 The first time DitDahDeck opens, a short **setup** asks for your callsign and grid, your radio and its audio
 devices. You can run it again from the bottom of Settings. Everything it sets is also in **⚙︎ Settings**:
 
-Open **⚙︎ Settings**. Settings are split into tabs (Station, Radio, Digital, Spots & Alerts, Events, Logging,
-Display, Field & Advanced), and DitDahDeck reopens the tab you used last.
+Open **⚙︎ Settings**. The pages are listed down the left (Station, Radio, Spots & alerts, Digital, Logging,
+Accounts, Display, Advanced), with the open page's sections under it; DitDahDeck reopens the page you used last.
+- **Search** at the top finds a setting on any page (type "baud", "LoTW" or "power").
+- **Changes save as you go** ("✓ Saved" shows at the top); **Done** closes the window.
+- **Accounts** has every API key and sign-in in one place, with a list showing which are set up.
+- **Reset** on a section puts just that section back to how it starts.
+- Hints show one line; **More** shows the rest. Options that don't apply to your radio are hidden or filled in
+  (the G90's port speed is fixed at 19200 bps).
+- The **⚙︎** on the Digital screen and on the CW panel open Settings at their own section.
 
 ![Settings, Station tab](howto/03-settings-station.png)
 
@@ -170,16 +177,16 @@ whether you've worked them before.
   if you tick DX too.
 - **Spot Filters ▾** chooses modes, DX cluster/RBN spots, and what to hide (worked stations, worked parks,
   worked grids) or show only (DX, event stations, your watch list).
-- **Alerts** (Settings → Spots & Alerts): watch calls and references, new parks, new countries; you get a ★, a
+- **Alerts** (Settings → Spots & alerts): watch calls and references, new parks, new countries; you get a ★, a
   chime and a notification.
-- **Callsign lookup** (Settings → Logging): QRZ.com, HamQTH, HamDB, Callook or Spothole, with a fallback.
+- **Callsign lookup** (Settings → Accounts): QRZ.com, HamQTH, HamDB, Callook or Spothole, with a fallback.
 
 ## 6. Activating
 
 1. **Settings → Station → What I'm activating:** add your references (or use **📍 What can I activate here?**).
 2. Pick a frequency and **Spot me** (on the Activate page). POTA spots go straight to pota.app and HOTA to
    cqhota.app; the other programs go through Spothole (it needs a Spothole API key). With a Spotted Ham API key
-   (Settings → Spots & Alerts → Self-spotting; get it at spottedham.com → API Keys), every Spot me also goes to
+   (Settings → Spots & alerts → Self-spotting; get it at spottedham.com → API Keys), every Spot me also goes to
    Spotted Ham. Self-spots made without signal are sent when you're back online.
 3. Work your hunters: on the Activate page for phone and CW, or on the Digital screen for FT8/FT4.
 4. **Re-spot** when it goes quiet. **QRT** sends a QRT spot to every program and offers to finish the
@@ -273,7 +280,7 @@ Digital screen remembers the mode you last used.
   first.
 - **Click a callsign** in the received text to put it in the log bar with the mode and their frequency. If they
   sent a report, name, QTH or grid ("UR RST 579", "NAME IS BOB"), those fill in too.
-- With **PSK Reporter** on (Settings → Spots & Alerts), stations that identify themselves ("DE K7ABC") are
+- With **PSK Reporter** on (Settings → Spots & alerts), stations that identify themselves ("DE K7ABC") are
   reported once every 10 minutes, with the signal-to-noise ratio measured on the waterfall.
 
 The **Waterfall** button in the main toolbar still shows a plain waterfall at the bottom of the main screen: click a
@@ -330,13 +337,13 @@ Press **QRT** and finish the activation, or use Logbook ⋯ → **Activation log
 - One file per reference per UTC day, in each program's own format: POTA ADIF (`CALL@PARK-YYYYMMDD.adi`), SOTA
   CSV, WWFF ADIF, and ADIF for HOTA, LLOTA, WWBOTA and the others. Upload them on each program's website
   (pota.app → My Logs → Upload, and so on). The programs don't take logs from apps directly.
-- **Online logbooks** (Settings → Logging): QRZ (API key), Club Log, World Radio League (API key and logbook),
+- **Online logbooks** (Settings → Accounts): QRZ (API key), Club Log, World Radio League (API key and logbook),
   eQSL, and LoTW (signed with TQSL on the Mac; exported for TQSL on Android). Badges in the logbook show where
   each QSO has gone (Q, C, W, E, L; green when confirmed).
 - **Hold new QSOs for review** stops automatic uploads, so you can tidy the log first and then use **Upload
   pending**, or select QSOs and **Send selected to online logbooks**.
 - QSOs logged without signal wait, and go up when the connection comes back.
-- **UDP logging** (Settings → Logging over UDP) sends each QSO to Ham2K PoLo or another logger as you log it.
+- **UDP logging** (Settings → Logging → Logging over UDP) sends each QSO to Ham2K PoLo or another logger as you log it.
 - **Log backups** (Settings → Logging): the Mac app saves your log as ADIF files once a day (when it changed) and
   when you press QRT, in Documents/DitDahDeck Backups or a folder you choose (put it in iCloud Drive to keep a copy
   off the computer). On a phone, Logbook ⋯ → **Back up the log now** saves through the share sheet, and you can turn
@@ -351,7 +358,7 @@ states by band with worked ● and confirmed ★, countries, grids, and events.
 
 ![Statistics: programs](howto/11-stats-programs.png)
 
-**Events** (Settings → Events): special-event lists such as 12 Days of Christmas, Bigfoot and 13 Colonies. Spots
+**Events** (Settings → Spots & alerts → Events): special-event lists such as 12 Days of Christmas, Bigfoot and 13 Colonies. Spots
 from event stations are tagged, and Stats → Events shows which stations you've worked on which bands and modes.
 **Remove** deletes an event.
 
@@ -370,8 +377,8 @@ each QSO's notes.
   transmitting). The G90 and QMX don't report their voltage over CAT.
 - **Maps without signal:** map tiles you've looked at are kept for 90 days. Before you leave, look at the park's
   map, zoomed the way you'll want it. DitDahDeck doesn't bulk-download maps, because OpenStreetMap's
-  volunteer-run servers ask apps not to. Settings → Field & Advanced shows how much is kept and can clear it.
-- **Parks and summits near you** and the **offline callsign database** are in Settings → Field & Advanced.
+  volunteer-run servers ask apps not to. Settings → Advanced shows how much is kept and can clear it.
+- **Parks and summits near you** and the **offline callsign database** are in Settings → Advanced.
 
 ## 13. On a phone
 
@@ -393,11 +400,11 @@ make it taller), and the log bar is pinned to the bottom. Everything else works 
 - **Android: the radio keeps disconnecting while decoding (FT8 or CW):** the phone may not be supplying enough
   power to the radio's USB chips once audio starts. Try a powered USB hub or an OTG cable that takes charger
   power. If the radio's USB gets stuck, turn the radio off, unplug the cable, and plug back in. The CAT traffic
-  log (Settings → Field & Advanced) records USB disconnects and the reason.
+  log (Settings → Advanced) records USB disconnects and the reason.
 - **Spots don't show:** check the filters (Programs, Spot Filters, band, age). The status next to the refresh
   button shows if a source is down.
 - **Uploads fail:** the logbook's badges show what went; the CAT traffic log shows the error from the service.
-- **Reporting a bug:** Settings → Field & Advanced → **Save diagnostics report…** saves one text file with the app
+- **Reporting a bug:** Settings → Advanced → **Save diagnostics report…** saves one text file with the app
   version, your radio and audio devices, recent errors, the CAT log and your settings (passwords, API keys and
   email addresses are taken out). Attach it to the bug report.
 

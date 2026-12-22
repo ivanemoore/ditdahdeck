@@ -76,13 +76,19 @@ async function main() {
       ok((await pg.evaluate(() => JSON.parse(localStorage.getItem('rigdeck.log.v1') ?? '[]').length)) === 1, 'logging a QSO saves it');
       await pg.click('#btnLogbook'); await pg.waitForTimeout(400);
       ok((await pg.textContent('#logView'))!.includes('W1AW'), 'the QSO shows in the logbook');
-      await pg.click('#btnSettings'); await pg.click('[data-stab=logging]');
+      await pg.click('#btnSettings'); await pg.click('.snav [data-page=logging]');
+      ok(await pg.isVisible('.ssearch') && (await pg.$$('.snav .spage')).length === 8, 'Settings: search and 8 pages');
       ok(await pg.isVisible('#bkNow'), 'backup settings present');
       const dl = pg.waitForEvent('download'); await pg.click('#bkNow');
       ok(/^ditdahdeck-log-\d{4}-\d{2}-\d{2}_\d{4}\.adi$/.test((await dl).suggestedFilename()), 'Back up now saves an ADIF file');
-      await pg.click('[data-stab=field]');
+      await pg.click('.snav [data-page=advanced]');
       const dd = pg.waitForEvent('download'); await pg.click('#btnDiag');
       ok((await dd).suggestedFilename().startsWith('ditdahdeck-diagnostics-'), 'diagnostics report saves');
+      await pg.fill('.ssearch', 'lotw');
+      ok(await pg.isVisible('#ss-lotw-logbook-of-the-world') && !(await pg.isVisible('#ss-log-backups')), 'search finds LoTW');
+      await pg.fill('.ssearch', '');
+      await pg.click('.snav [data-page=display]'); await pg.selectOption('#dUnits', 'km'); await pg.waitForTimeout(700);
+      ok(await pg.evaluate(() => JSON.parse(localStorage.getItem('rigdeck.settings.v1')!).units === 'km'), 'settings save as you go');
       await pg.keyboard.press('Escape');
       await pg.context().close();
     }

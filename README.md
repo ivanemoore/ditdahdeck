@@ -64,7 +64,7 @@ logbook and uploads, with screenshots.
 - **In the field:** automatic daily log backups (Mac), map tiles kept for use without signal, the radio's supply
   voltage with a low-battery warning (FT-710), and ☀︎ field mode (bigger text, higher contrast for sunlight).
 - **Getting started and help:** a first-run setup (callsign, grid, radio, audio) and a diagnostics report for bug
-  reports (Settings → Field & Advanced), with passwords and keys taken out.
+  reports (Settings → Advanced), with passwords and keys taken out.
 - **Also:** a waterfall strip, JS8Call/WSJT-X companion logging, statistics (programs,
   states by band and mode, DXCC, grids, events such as 12 Days of Christmas), a contest calendar with
   Cabrillo export, special-event tracking, offline callsign database, and miles or kilometres.

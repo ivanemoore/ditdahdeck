@@ -120,7 +120,7 @@ async function render(d: StatsDeps) {
         <table class="st-tbl st-evt"><tbody>${det.map((x) => `<tr class="${x.contacts.length ? '' : 'need'}"><th class="left mono">${x.call.includes('*') ? esc(x.call) : `<a href="#" data-scall="${esc(x.call)}">${esc(x.call)}</a>`}${(e.bonus ?? []).map((b) => b.toUpperCase()).includes(x.call) ? ' <span class="hint">bonus</span>' : ''}</th>
           <td>${x.contacts.length ? x.contacts.map((c) => `<span class="st-chip">${esc(c.band)}m ${esc(c.mode)}</span>`).join(' ') : '<span class="dim">not yet</span>'}</td></tr>`).join('')}</tbody></table>
         ${e.note ? `<p class="hint">${esc(e.note)}</p>` : ''}</section>`;
-    }).join('') : '<p class="hint">No events set up. Add them in Settings → Events (12 Days of Christmas, Bigfoot, 13 Colonies…).</p>';
+    }).join('') : '<p class="hint">No events set up. Add them in Settings → Spots & alerts → Events (12 Days of Christmas, Bigfoot, 13 Colonies…).</p>';
   }
   dlg.innerHTML = `<div class="st-head"><h2>Statistics</h2><div class="st-tabs">${TABS.map(([id, l]) => `<button type="button" class="sm ${id === tab ? 'on' : ''}" data-sttab="${id}">${l}</button>`).join('')}</div><div class="spacer"></div><button type="button" class="sm" data-sclose>Close</button></div>
     <div class="st-body">${body}</div><p class="hint st-foot">${list.length} QSOs: your DitDahDeck log plus imported history.</p>`;

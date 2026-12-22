@@ -11,7 +11,7 @@ import { SimQmxTransport } from './transport/sim-qmx';
 import type { Mode, Radio, RadioState, RigControl, Transport } from './radio/types';
 import { emptyState } from './radio/types';
 import { SimFt710Transport } from './transport/sim-ft710';
-import { expandMacro, load, save, rigInfo, RIG_MODELS, type RigModel, type RigProfile, type Settings } from './settings';
+import { defaults, expandMacro, load, save, rigInfo, RIG_MODELS, type RigModel, type RigProfile, type Settings } from './settings';
 import { AndroidKeyPort, AndroidUsbTransport, WebSerialKeyPort, canSendUdp, listUsbSerial, pickSerial, platform, serialSupported, setUsbChooser, usbKey, usbLabel } from './platform';
 import { adifHeader, adifMode, defaultRst, loadLog, newId, saveLog, toAdifFile, toAdifRecord, type Qso } from './log/qso';
 import { myActsOf, theirActsOf, backfillDistance, dateRange, dayLabel, findDuplicates, groupByDay, matchesFilter, programsIn, qsoLatLon, qsoMiles, roleText, type LogFilter } from './log/logview';
@@ -63,6 +63,7 @@ import { bearing, distanceMiles, greatCircle, gridToLatLon, latLonToGrid, sameGr
 import { fmtDist, toUnit, unitMetres } from './units';
 import { addSplitter, clamp } from './ui/splitter';
 import { initBackup } from './ui/backup';
+import { buildSettingsNav, type SettingsNav } from './ui/settingsnav';
 import { initRigAuto, opModeKey } from './rigauto';
 import { CachedTiles, clearTileCache, tileCacheStats } from './maptiles';
 import { spottedHamSource } from './spots/spottedham';
@@ -1029,7 +1030,7 @@ function checkAlerts() {
   if (a.notify && (document.visibilityState !== 'visible' || !document.hasFocus())) void notify(`DitDahDeck: ${hits.length} spot alert${hits.length === 1 ? '' : 's'}`, text);
 }
 
-// ---- Events editor (Settings → Events) ----
+// ---- Events editor (Settings → Spots & alerts → Events) ----
 function renderEvents(list: EventDef[]) {
   const all = allQsos();
   $('#evList').innerHTML = list.length ? list.map((e, i) => {
@@ -1091,46 +1092,10 @@ $('#evList').addEventListener('click', (e) => {
   flash(`Removed ${ev.name}`);
 });
 
-// ---- Settings tabs ----
-const SETTINGS_TABS: { id: string; label: string; match: RegExp }[] = [
-  { id: 'station', label: 'Station', match: /^What I'm activating/ },
-  { id: 'radio', label: 'Radio', match: /^(Radio|Voice keyer|Waterfall strip)/ },
-  { id: 'digital', label: 'Digital', match: /^(FT8|PSK31|WSPR|Companion apps)/ },
-  { id: 'spots', label: 'Spots & Alerts', match: /^(Self-spotting|Alerts|PSK Reporter)/ },
-  { id: 'events', label: 'Events', match: /^Events/ },
-  { id: 'logging', label: 'Logging', match: /^(Logging over UDP|Online logbooks|World Radio League|LoTW|Callsign lookup)/ },
-  { id: 'display', label: 'Display', match: /^Display/ },
-  { id: 'field', label: 'Field & Advanced', match: /^Offline/ },
-];
-function tabifySettings() {
-  const form = $('#dlgSettings form') as HTMLFormElement;
-  const nav = document.createElement('nav');
-  nav.className = 'stabs';
-  nav.innerHTML = SETTINGS_TABS.map((t) => `<button type="button" data-stab="${t.id}">${t.label}</button>`).join('');
-  const panes = new Map(SETTINGS_TABS.map((t) => { const d = document.createElement('div'); d.className = 'spane'; d.dataset.pane = t.id; return [t.id, d]; }));
-  const kids = [...form.children] as HTMLElement[];
-  const h2 = kids.shift()!;
-  let cur = 'station';
-  for (const el of kids) {
-    if (el.matches('.about') || (el.matches('.row') && el.querySelector('button[value=ok]'))) continue;
-    if (el.tagName === 'DETAILS') { panes.get('field')!.append(el); continue; }
-    if (el.tagName === 'H3') { const t = SETTINGS_TABS.find((x) => x.match.test(el.textContent?.trim() ?? '')); if (t) cur = t.id; }
-    panes.get(cur)!.append(el);
-  }
-  h2.after(nav, ...panes.values());
-  nav.addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-stab]');
-    if (b) { showSettingsTab(b.dataset.stab!); settings.settingsTab = b.dataset.stab!; save(settings); }
-  });
-}
-function showSettingsTab(id: string) {
-  if (!SETTINGS_TABS.some((t) => t.id === id)) id = 'station';
-  document.querySelectorAll<HTMLElement>('#dlgSettings [data-stab]').forEach((b) => b.classList.toggle('on', b.dataset.stab === id));
-  document.querySelectorAll<HTMLElement>('#dlgSettings .spane').forEach((p) => { p.hidden = p.dataset.pane !== id; });
-  ($('#dlgSettings form') as HTMLElement).scrollTop = 0;
-}
-tabifySettings();
-const settingsPane = (id: string) => document.querySelector<HTMLElement>(`#dlgSettings .spane[data-pane="${id}"]`)!;
+// ---- Settings: the form is built flat; buildSettingsNav (at the end of start-up) arranges it into pages ----
+/** Where late parts of the Settings form go before it's arranged (they're sorted into pages by their headings). */
+const settingsPane = (_page: string) => $('#dlgSettings form') as HTMLElement;
+let settingsNav = null as SettingsNav | null;
 if (upgradeEvents(settings.events)) save(settings);
 
 // ---- Heard me: PSK Reporter + RBN ----
@@ -1495,8 +1460,8 @@ function renderSfMenu() {
     </div>
     <div class="sfsec"><div class="sfh">Only Show</div>
       ${item('dxOnly', 'Show DX only', h.dxOnly, 'Only stations outside your own country')}
-      ${item('eventsOnly', `Show Event stations only${activeEvents.length ? '' : ' <span class="dim">(no event on now)</span>'}`, h.eventsOnly, 'Only stations in an active event (Settings → Events)')}
-      ${item('watchOnly', `Show Watch list only${watching ? '' : ' <span class="dim">(list is empty)</span>'}`, h.watchOnly, 'Only spots matching your watch list (★): calls, references and programs in Settings → Spots & Alerts')}
+      ${item('eventsOnly', `Show Event stations only${activeEvents.length ? '' : ' <span class="dim">(no event on now)</span>'}`, h.eventsOnly, 'Only stations in an active event (Settings → Spots & alerts → Events)')}
+      ${item('watchOnly', `Show Watch list only${watching ? '' : ' <span class="dim">(list is empty)</span>'}`, h.watchOnly, 'Only spots matching your watch list (★): calls, references and programs in Settings → Spots & alerts')}
     </div>
     ${n ? '<div class="sfsec"><button class="menuitem nocheck" data-sf="none">✕ Clear all spot filters</button></div>' : ''}`;
 }
@@ -2527,7 +2492,7 @@ async function handleDrop() {
   if (dropTimes.length >= 3) {
     dropTimes = [];
     const msg = 'The radio keeps disconnecting, so DitDahDeck stopped reconnecting. Unplug the USB cable, turn the radio off and on, plug it back in and press Connect. '
-      + 'If it happens again, note what was running (CW decoder, waterfall, FT8) and send the CAT traffic log (Settings → Field & Advanced).';
+      + 'If it happens again, note what was running (CW decoder, waterfall, FT8) and send the CAT traffic log (Settings → Advanced).';
     log('err', msg);
     alert(msg);
     return;
@@ -2763,13 +2728,20 @@ function renderKeyPortSelect() {
   if (k.key && !keyPortsFound.some((f) => f.key === k.key)) opts.push(`<option value="${esc(k.key)}">${esc(k.label || k.key)}</option>`);
   sel.innerHTML = opts.join('');
   sel.value = k.key || '@ask';
+  // The over-CAT choice and the notes are for the radio picked in Settings.
+  const rig = ($('#sRig') as HTMLSelectElement).value as RigModel;
+  const catOpt = ($('#sCwKey') as HTMLSelectElement).querySelector('option[value=cat]') as HTMLOptionElement;
+  catOpt.textContent = rig === 'g90' ? 'Over CAT (the G90 can\'t: use DTR or RTS)' : rig === 'qmx' ? 'The QMX\'s text buffer, over CAT' : 'Radio\'s keyer memory, over CAT';
+  catOpt.disabled = rig === 'g90';
+  if (rig === 'g90' && ($('#sCwKey') as HTMLSelectElement).value === 'cat') ($('#sCwKey') as HTMLSelectElement).value = 'dtr';
   const m = ($('#sCwKey') as HTMLSelectElement).value;
+  const radioName = rigInfo(rig).label;
   ($('#sKeyPortWrap') as HTMLElement).hidden = m === 'cat';
   ($('#btnKeyTest') as HTMLElement).hidden = m === 'cat';
   ($('#sSlotWrap') as HTMLElement).style.opacity = m === 'cat' ? '' : '.5';
   $('#sCwKeyNote').textContent = m === 'cat'
-    ? 'The FT-710 sends text loaded into a CW memory; that memory must be set to TEXT on the radio. If nothing goes out, use DTR keying instead.'
-    : `DitDahDeck makes the dots and dashes and keys the ${m.toUpperCase()} line of the Standard COM port (the second port, not the CAT port). FT-710 menus: PC KEYING = ${m.toUpperCase()}, and RPTT SELECT must NOT be ${m.toUpperCase()} (set it to OFF — DitDahDeck switches transmit over CAT). If the radio clicks in and out of transmit but sends nothing, that line is working the radio's PTT instead of its CW key: fix RPTT SELECT / PC KEYING. Use CW mode with break-in on; speed follows DitDahDeck's WPM. "Test key" holds the key down for 2 seconds: you should see power out.${platform === 'web' ? ' (Browser: needs Chrome or Edge.)' : ''}`;
+    ? (rig === 'qmx' ? 'The QMX sends the text from its buffer (KY) at its own keyer speed.' : 'The FT-710 sends text loaded into a CW memory; that memory must be set to TEXT on the radio. If nothing goes out, use DTR keying instead.')
+    : `DitDahDeck makes the dots and dashes and keys the ${m.toUpperCase()} line of a second serial port (not the CAT port)${rig === 'g90' ? ', for example a Digirig\'s, wired to the G90\'s key jack' : rig === 'ft710' ? ': the FT-710\'s Standard COM port. FT-710 menus: PC KEYING = ' + m.toUpperCase() + ', and RPTT SELECT must NOT be ' + m.toUpperCase() + ' (set it to OFF — DitDahDeck switches transmit over CAT). If the radio clicks in and out of transmit but sends nothing, that line is working the PTT instead of the CW key: fix RPTT SELECT / PC KEYING' : ''}. Use CW mode with break-in on; speed follows DitDahDeck's WPM. "Test key" holds the key down for 2 seconds: you should see power out on the ${radioName}.${platform === 'web' ? ' (Browser: needs Chrome or Edge.)' : ''}`;
 }
 $('#sCwKey').addEventListener('change', renderKeyPortSelect);
 $('#btnKeyTest').addEventListener('click', async () => {
@@ -2918,7 +2890,17 @@ function askActivation(program: string, word: string): Promise<'set' | 'plain' |
 // Settings dialog
 // ======================================================================
 const dlg = $('#dlgSettings') as HTMLDialogElement;
-$('#btnSettings').addEventListener('click', () => {
+$('#btnSettings').addEventListener('click', () => openSettings());
+/** Open Settings, on its last page or at a given page and section (the ⚙ buttons around the app). */
+function openSettings(page?: string, section?: string) {
+  if (dlg.open) { if (page) settingsNav?.goTo(page, section); return; }
+  fillSettingsForm();
+  dlg.showModal();
+  settingsNav?.refresh();
+  if (page) settingsNav?.goTo(page, section); else settingsNav?.showPage(settings.settingsTab);
+}
+/** Put the current settings into the form's fields. */
+function fillSettingsForm() {
   placeActEditor(true);
   inp('#sCall').value = settings.myCall; inp('#sState').value = settings.myState; inp('#sGrid').value = settings.myGrid;
   renderActRows(settings.activations);
@@ -3010,6 +2992,7 @@ $('#btnSettings').addEventListener('click', () => {
   ($('#sARate') as HTMLSelectElement).value = String(settings.audioRate || 0);
   inp('#sPwrWarn').value = settings.powerWarnW ? String(settings.powerWarnW) : '';
   ($('#sStop') as HTMLSelectElement).value = String(settings.stopBits);
+  updateRigNote(); // after baud and stop bits: the G90's are fixed
   ($('#sSlot') as HTMLSelectElement).value = String(settings.cwSlot);
   ($('#sCwKey') as HTMLSelectElement).value = settings.cwKey.method;
   renderKeyPortSelect();
@@ -3018,15 +3001,44 @@ $('#btnSettings').addEventListener('click', () => {
   $('#udpNote').textContent = canSendUdp()
     ? '127.0.0.1 when PoLo runs on this device; a multicast address (224.0.0.1 or 239.255.0.1) for apps elsewhere on your network.'
     : 'Running in a browser, which cannot send UDP. Use the DitDahDeck app on Mac or Android for logger integration.';
-  showSettingsTab(settings.settingsTab);
-  dlg.showModal();
+}
+// Save as you go: each change is applied and saved a moment later ("✓ Saved" in the header).
+let settingsApplyT: ReturnType<typeof setTimeout> | undefined;
+let settingsApplying = false;
+dlg.querySelector('form')!.addEventListener('change', (e) => {
+  const t = e.target as HTMLElement;
+  if (settingsApplying || t.closest('.ssearch') || !t.closest('.ssec')) return;
+  clearTimeout(settingsApplyT);
+  settingsApplyT = setTimeout(() => { applySettingsForm(false); settingsNav?.saved(); }, 350);
 });
-dlg.addEventListener('close', () => {
-  if (dlg.returnValue !== 'ok') { applyDisplay(); return; }
+dlg.addEventListener('close', () => { clearTimeout(settingsApplyT); applySettingsForm(true); });
+/** "Reset" on a section: its fields go back to the defaults, then are saved. */
+function resetSettingsSection(sec: HTMLElement) {
+  const fields = [...sec.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input[id], select[id], textarea[id]')];
+  const real = settings;
+  // Fill the form from the defaults (keeping who you are) and note this section's values, then put yours back.
+  settings = { ...defaults(), myCall: real.myCall, myGrid: real.myGrid, myState: real.myState, rig: real.rig, activations: real.activations, uploads: real.uploads, spotting: { ...defaults().spotting, ...real.spotting, comment: defaults().spotting.comment, clusterOn: defaults().spotting.clusterOn, spottedHamFeed: defaults().spotting.spottedHamFeed } };
+  settingsApplying = true;
+  try {
+    fillSettingsForm();
+    const vals = fields.map((f) => [f, f instanceof HTMLInputElement && f.type === 'checkbox' ? f.checked : f.value] as const);
+    settings = real;
+    fillSettingsForm();
+    for (const [f, v] of vals) { if (typeof v === 'boolean') (f as HTMLInputElement).checked = v; else f.value = v; }
+  } finally { settings = real; settingsApplying = false; }
+  // Parts drawn by their own module (tuning and power) reset through their settings.
+  if (sec.querySelector('#raTuneBand')) settings.rigAuto = { tuneOnBand: false, tuneLow: true, modePower: {}, cwrLow: true, moveSegment: true };
+  applySettingsForm(false);
+  if (sec.querySelector('#raTuneBand')) $('#sRig').dispatchEvent(new Event('change'));
+  settingsNav?.refresh();
+  settingsNav?.saved();
+}
+/** Read the form into the settings and apply them. final = the window is closing (asks about the grid). */
+function applySettingsForm(final: boolean) {
   settings.theme = { id: ($('#dTheme') as HTMLSelectElement).value, accent: accentTouched ? inp('#dAccent').value : '' };
   const site = siteGrid();
   const gridNow = inp('#sGrid').value.trim();
-  if (site && !(gridNow && sameGrid(gridNow, site.grid))
+  if (final && site && !(gridNow && sameGrid(gridNow, site.grid))
     && confirm(`You're activating ${site.ref}${site.name ? ` (${site.name})` : ''}, which is in grid ${site.grid}.\n\nUpdate your grid from ${gridNow || '(none)'} to ${site.grid}?`)) {
     inp('#sGrid').value = site.grid;
   }
@@ -3067,8 +3079,10 @@ dlg.addEventListener('close', () => {
   settings.mapOpts = { spots: inp('#moSpots').checked, spotModes: ($('#moModes') as HTMLSelectElement).value as Settings['mapOpts']['spotModes'], labels: inp('#moLabels').checked,
     grids: ($('#moGrids') as HTMLSelectElement).value as Settings['mapOpts']['grids'], qsos: ($('#moQsos') as HTMLSelectElement).value as Settings['mapOpts']['qsos'], range: Number(($('#moRange') as HTMLSelectElement).value) || 0 };
   mapLayersDirty = true;
-  settings.companion = { ...settings.companion, enabled: inp('#cpOn').checked, wsjtxPort: Number(inp('#cpWsjtx').value) || 2238, js8Port: Number(inp('#cpJs8').value) || 2242 };
-  void startCompanions();
+  { const c = { ...settings.companion, enabled: inp('#cpOn').checked, wsjtxPort: Number(inp('#cpWsjtx').value) || 2238, js8Port: Number(inp('#cpJs8').value) || 2242 };
+    const changed = JSON.stringify(c) !== JSON.stringify(settings.companion);
+    settings.companion = c;
+    if (changed || final) void startCompanions(); }
   const oldIn = radioAudioDevice(settings);
   settings.waterfall = { ...settings.waterfall, source: ($('#wfIn') as HTMLSelectElement).value, height: Number(($('#wfH') as HTMLSelectElement).value) || 140 };
   strip.applyWaterfallSettings();
@@ -3116,9 +3130,10 @@ dlg.addEventListener('close', () => {
   settings.macros = ($('#sMacros') as HTMLTextAreaElement).value.split('\n').map((l) => l.split('|'))
     .filter((p) => p.length >= 2 && p[0].trim()).map(([label, ...rest]) => ({ label: label.trim(), text: rest.join('|').trim() }));
   save(settings);
-  renderMacros(); renderLog(); renderSpots(); udp.start();
-  flash('Settings saved');
-});
+  renderMacros(); renderLog(); renderSpots();
+  { const u = JSON.stringify(settings.udp); if (final || u !== lastUdpCfg) { lastUdpCfg = u; udp.start(); } }
+}
+let lastUdpCfg = '';
 
 async function fillAudio(ask = false) {
   try {
@@ -3195,6 +3210,13 @@ $('#btnF8ColorReset').addEventListener('click', () => renderColorTable(colorsWit
 function updateRigNote() {
   const id = ($('#sRig') as HTMLSelectElement).value as RigModel;
   ($('#sSlotWrap') as HTMLElement).hidden = id !== 'ft710';
+  // Baud and stop bits don't matter over the QMX's USB.
+  for (const sel of ['#sBaud', '#sStop']) ($(sel).closest('label') as HTMLElement).hidden = id === 'qmx';
+  // The G90's CI-V speed is fixed (19200 bps, 1 stop bit): filled in and not changeable.
+  const fixed = id === 'g90';
+  if (fixed) { ($('#sBaud') as HTMLSelectElement).value = '19200'; ($('#sStop') as HTMLSelectElement).value = '1'; }
+  ($('#sBaud') as HTMLSelectElement).disabled = fixed; ($('#sStop') as HTMLSelectElement).disabled = fixed;
+  renderKeyPortSelect();
   $('#rigNote').textContent = id === 'g90'
     ? 'G90: CI-V at 19200 bps, 1 stop bit, address 0x70, cable into the display head\'s COMM port. FT8 uses USB mode; CW text sending is not available over CAT.'
     : id === 'qmx' ? 'QMX / QMX+: one USB cable gives CAT and audio. Keyboard CW uses the QMX\'s text buffer (KY); output power is set by its supply voltage. Leave "TS-480 KY mode" off in the QMX System menu. Baud rate doesn\'t matter over USB.'
@@ -3730,7 +3752,7 @@ async function uploadPending(quiet = false) {
   if (u.clublogEmail && u.clublogApi) targets.push('clublog');
   if (u.wrlKey) targets.push('wrl');
   if (u.eqslPassword) targets.push('eqsl');
-  if (!targets.length) { if (!quiet) flash('Add QRZ, Club Log, World Radio League or eQSL details in Settings → Logging first', true); return; }
+  if (!targets.length) { if (!quiet) flash('Add QRZ, Club Log, World Radio League or eQSL details in Settings → Accounts first', true); return; }
   if (platform === 'web') { if (!quiet) flash('Uploads need the Mac or Android app', true); return; }
   if (!navigator.onLine) { if (!quiet) flash('No internet right now — the QSOs stay pending and go up when you\'re back online', true); return; }
   let ok = 0, failed = 0;
@@ -3751,7 +3773,7 @@ async function uploadSelected(list: Qso[]) {
   if (u.wrlKey) targets.push('wrl');
   if (u.eqslPassword) targets.push('eqsl');
   const lotw = platform === 'electron' && !!u.lotwLocation;
-  if (!targets.length && !lotw) { flash('Add QRZ, Club Log, World Radio League, eQSL or LoTW details in Settings → Logging first', true); return; }
+  if (!targets.length && !lotw) { flash('Add QRZ, Club Log, World Radio League, eQSL or LoTW details in Settings → Accounts first', true); return; }
   if (platform === 'web') { flash('Uploads need the Mac or Android app', true); return; }
   if (!navigator.onLine) { flash('No internet right now', true); return; }
   const names = [...targets.map((t) => TARGET_NAME[t]), ...(lotw ? ['LoTW'] : [])].join(', ');
@@ -3851,7 +3873,7 @@ async function lotwUpload(quiet = false, only?: Qso[]) {
     lotwCall: inp('#upLotwCall').value.trim().toUpperCase() || settings.uploads.lotwCall, lotwKeyPassword: inp('#upLotwKeyPw').value || settings.uploads.lotwKeyPassword };
   const list = only ?? qsos.filter((q) => !isUploaded('lotw', q.id));
   if (!list.length) { if (!quiet) flash('Everything is already sent to LoTW'); return; }
-  if (!u.lotwLocation) { if (!quiet) flash('Set your TQSL station location name in Settings → Logging first', true); return; }
+  if (!u.lotwLocation) { if (!quiet) flash('Set your TQSL station location name in Settings → Accounts → LoTW first', true); return; }
   $('#lotwNote').textContent = `Signing ${list.length} QSOs with TQSL…`;
   try {
     const r = await tqslSign(lotwAdif(list), { location: u.lotwLocation, path: u.lotwTqslPath, call: u.lotwCall || undefined, password: u.lotwKeyPassword || undefined });
@@ -3926,7 +3948,7 @@ function renderUploadNote() {
   if (platform === 'electron' && u.lotwLocation) parts.push(`LoTW ${pend('lotw')}`);
   $('#potaUpNote').textContent = parts.length
     ? `QSOs not yet uploaded: ${parts.join(' · ')}. QSOs logged without internet stay here until they're uploaded${navigator.onLine ? '.' : ' — you look offline right now.'}`
-    : 'No online logbooks set up (Settings → Logging: QRZ, Club Log, World Radio League, eQSL, LoTW).';
+    : 'No online logbooks set up (Settings → Accounts: QRZ, Club Log, World Radio League, eQSL, LoTW).';
   ($('#btnPotaUpload') as HTMLButtonElement).disabled = !parts.length;
 }
 function openActFiles(opts: { preselect?: ActGroup[]; title?: string } = {}) {
@@ -3986,7 +4008,7 @@ async function renderAwards() {
       <div class="dxlist mono">${[...a.grids.keys()].sort().map((g) => `<span>${g}</span>`).join('')}</div></section>
     <section><h3>POTA <span class="awn">${a.parksHunted.size} hunted · ${a.parksActivated.size} activated</span></h3>
       ${act.length ? `<div class="dxlist">${act.map(([p2, n]) => `<span>${esc(p2)}${n > 1 ? ` ×${n}` : ''}</span>`).join('')}</div>` : '<p class="hint">No valid activations (10+ QSOs in a UTC day) logged in DitDahDeck yet.</p>'}
-      <p class="hint">${unfiltered ? 'Includes the hunted and activated park lists imported from pota.app (Settings → Spots &amp; Alerts).' : 'With a band or mode picked, only QSOs in your logs count (pota.app lists have no band/mode).'}</p></section>`;
+      <p class="hint">${unfiltered ? 'Includes the hunted and activated park lists imported from pota.app (Settings → Spots &amp; alerts).' : 'With a band or mode picked, only QSOs in your logs count (pota.app lists have no band/mode).'}</p></section>`;
   ($('#btnGridMap') as HTMLButtonElement).onclick = () => {
     if (pane() !== 'map') setPane('map');
     setTimeout(() => {
@@ -4685,7 +4707,7 @@ setTimeout(() => setup.maybeFirstRun(), 400);
 
 if (new URLSearchParams(location.search).has('demo')) (window as unknown as { __audioHub?: unknown }).__audioHub = hubState;
 
-// ---- Offline map tiles: size and clear (Settings → Field & Advanced) ----
+// ---- Offline map tiles: size and clear (Settings → Advanced) ----
 {
   const sec = document.createElement('div');
   sec.innerHTML = `<div class="row"><span class="hint" id="tileNote">Map tiles kept on this device: …</span><button type="button" class="sm" id="btnTileClear">Clear kept map tiles</button></div>`;
@@ -4706,3 +4728,12 @@ if (new URLSearchParams(location.search).has('demo')) (window as unknown as { __
   $('#btnSettings').addEventListener('click', () => rigAuto.bind(box));
   $('#sRig').addEventListener('change', () => rigAuto.bind(box, ($('#sRig') as HTMLSelectElement).value));
 }
+
+// ---- Settings window layout (after every part of the form is in place) ----
+settingsNav = buildSettingsNav(dlg, {
+  onPage: (id) => { if (settings.settingsTab !== id) { settings.settingsTab = id; save(settings); } },
+  onReset: (sec) => resetSettingsSection(sec),
+});
+$('#f8Gear').replaceWith($('#f8Gear').cloneNode(true));
+$('#f8Gear').addEventListener('click', () => { $('#btnSettings').click(); settingsNav?.goTo('digital'); });
+$('#btnCwSettings').addEventListener('click', () => { $('#btnSettings').click(); settingsNav?.goTo('radio', 'cw-keying'); });

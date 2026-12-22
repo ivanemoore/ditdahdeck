@@ -94,7 +94,7 @@ export async function wrlInsert(s: UploadSettings, q: Qso): Promise<UploadResult
   if (r.status === 201 || r.status === 200) return { ok: true, message: 'Uploaded to World Radio League' };
   const e = wrlError(r.status, r.text);
   if (r.status === 409 && e.code === 'DUPLICATE_CONTACT') return { ok: true, dupe: true, message: 'Already in World Radio League' };
-  if (e.code === 'LOGBOOK_REQUIRED') return { ok: false, message: 'World Radio League needs a logbook: pick one in Settings → Logging' };
+  if (e.code === 'LOGBOOK_REQUIRED') return { ok: false, message: 'World Radio League needs a logbook: pick one in Settings → Accounts' };
   if (r.status === 401) return { ok: false, message: `World Radio League refused the API key (${e.code || 401})` };
   if (r.status === 403) return { ok: false, message: `World Radio League: ${e.code === 'MEMBERSHIP_REQUIRED' ? 'API access needs a WRL membership' : e.message}` };
   if (r.status === 429) return { ok: false, message: 'World Radio League rate limit; will retry later' };
