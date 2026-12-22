@@ -178,6 +178,9 @@ whether you've worked them before.
 
 - Make the contact, fix the reports if needed, and press **Enter** (or **Log**). **Esc** clears the log bar;
   **/** or **c** jumps to the call field.
+- **Undo** appears next to the log status for 15 seconds after you log, edit, delete or clear QSOs; Cmd+Z (Ctrl+Z)
+  does the same when you aren't typing in a box. It undoes the last 20 changes. A QSO already sent to your logger or
+  an online logbook has to be removed there too.
 - **↩ Back** (next to the frequency) appears after you click spots: it takes the radio back to where you were
   before (frequency, mode and screen). It stays for 30 minutes.
 - The name and state fill in as you type a call: straight away from the offline database or your last QSO with
@@ -200,7 +203,14 @@ whether you've worked them before.
   worked grids) or show only (DX, event stations, your watch list, **parks I haven't worked**, or **other
   activators** for park-to-park).
 - **Alerts** (Settings → Spots & alerts): watch calls and references, new parks, new countries; you get a ★, a
-  chime and a notification.
+  chime and a notification. Tick **Say it out loud** to hear the call, park, band and mode (with phonetics if you
+  like).
+- **New and busy spots:** a spot that has just appeared has an orange edge and a NEW tag for three minutes; the ×3
+  count turns bold when several people have spotted a station in the last ten minutes.
+- **Goals** (Logbook ⋯ → Goals and streak…): add goals like 10 new parks this month, 50 states on 20 m CW, countries,
+  grids or park contacts, by week, month, year or all time. The first three, and your streak (days in a row you've
+  hunted a park, or made any QSO), show in a strip above the spots; click it for details and the states still
+  needed.
 - **Callsign lookup** (Settings → Accounts): QRZ.com, HamQTH, HamDB, Callook or Spothole, with a fallback.
 
 ## 6. Activating
@@ -217,6 +227,13 @@ whether you've worked them before.
    were, bands, modes and time on the air; **Save picture** to share it) and offers to finish the activation (log
    files and uploads, [section 10](#10-after-the-activation-log-files-and-uploads)). **Summary** shows it any time
    during the activation, and Logbook ⋯ → **Activation summaries…** has the earlier ones.
+
+**Planning an activation:** **Plan…** on the Activate page (or **Plan an activation…** in Settings → Station) takes a
+POTA reference (or a grid square), a date, a start time and how long. It shows sunrise, sunset and twilight at the
+park, how each band should be through that time (from today's solar figures, so a rough guide for days ahead), the
+best bands on your radio, satellite passes if your radio has 2 m / 70 cm, and a spot comment you can edit and copy.
+**Show the park on the map** opens the map there so its tiles are kept for use without signal. **Save plan** keeps
+it in the Saved plans menu; **Start this activation now** sets the park as what you're activating.
 
 **The Activate page** is built for pile-ups:
 
@@ -397,6 +414,11 @@ details, and every contact you've had with them (with who was at which park).
 
 ![A callsign page](howto/09-callsign.png)
 
+**Still to confirm** (Logbook ⋯): pick DXCC, WAS or grids (and a band or mode) to see what you've worked but not
+had confirmed, with the QSOs that could confirm each and whether they went to LoTW or eQSL. **Export these QSOs**
+saves them as ADIF (for paper QSLs or a re-upload). With a LoTW or eQSL account in Settings → Accounts, the Mac and
+Android apps check for new confirmations every six hours by themselves; **Check LoTW / eQSL now** does it at once.
+
 ## 10. After the activation: log files and uploads
 
 Press **QRT** and finish the activation, or use Logbook ⋯ → **Activation log files…**:
@@ -441,6 +463,8 @@ each QSO's notes.
 
 - **Colour-blind colours** (Settings → Display): Red-green or Blue-yellow swaps the good / bad / warning colours
   (connected, transmitting, worked, errors) and the program colours on the map for ones that stay apart.
+- **Night theme after dark** (Settings → Display): from dusk to dawn at your grid square the app switches to the red
+  Night theme, with the map, waterfalls and pictures turned red too, so it doesn't spoil your night vision.
 - **☀︎** (next to ⚙︎) switches to field mode: text a quarter bigger and higher contrast, for sunlight. Click again
   for normal.
 - **Battery:** with the FT-710, the radio's supply voltage shows next to the clock. Set **Low battery below V** in
@@ -469,6 +493,11 @@ On a phone the frequency is at the top, spots are cards, the map is a strip abov
 make it taller), and the log bar is pinned to the bottom. Everything else works the same.
 
 ## 14. Troubleshooting
+
+- **"Save-file check" message at start-up:** DitDahDeck checks what it has stored each time it opens. Small problems
+  (a QSO missing its id) are repaired. Anything it can't read, settings or QSO records, is kept aside rather than
+  overwritten, and listed in the diagnostics report (Settings → Advanced → Diagnostics) so it can be recovered.
+  Since 0.37 the whole log is kept, however long (before, only the newest 5000 QSOs were stored).
 
 - **The Mac says DitDahDeck "is damaged" or can't be opened:** System Settings → Privacy & Security →
   **Open Anyway**.
