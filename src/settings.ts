@@ -237,12 +237,21 @@ export const defaults = (): Settings => ({
   ft8: { input: '', output: '', level: 0.3, depth: 2, txHz: 1500, holdTx: true, maxRepeats: 6, autoLog: true, cqMod: 'AUTO', clockMs: 0, hunt: 'off', huntProgram: '', autoCall: false, mode: 'FT8', wfPalette: 'classic', wfBright: 6, wfContrast: 36, skipMin: 30 },
 });
 
+/** Set when stored settings couldn't be read (shown once at start-up). */
+export let settingsLoadNote = '';
 export function load(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const d = defaults();
-      const p = JSON.parse(raw);
+      let p: Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+      try { p = JSON.parse(raw); if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error('not settings'); }
+      catch {
+        // Unreadable: keep a copy before the defaults replace it.
+        try { localStorage.setItem(`${KEY}.unreadable-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}`, raw); } catch { /* full */ }
+        settingsLoadNote = 'Your settings couldn\'t be read, so the defaults are in use. The old settings were kept aside (Settings → Advanced → Diagnostics).';
+        return defaults();
+      }
       const out: Settings = { ...d, ...p, udp: { ...d.udp, ...p.udp }, spots: { ...d.spots, ...p.spots }, spotting: { ...d.spotting, ...p.spotting } };
       if (!Array.isArray(p.activations) && p.park) out.activations = [{ sig: p.mySig || 'POTA', ref: p.park }];
       out.spots.sigs = out.spots.sigs.map((x) => (x === 'TOTA' ? 'Tiles' : x));
@@ -259,6 +268,11 @@ export function load(): Settings {
       out.cwKey = { ...d.cwKey, ...p.cwKey };
       if (out.udp.clientId === 'DitDeck') out.udp.clientId = 'DitDahDeck'; // renamed in 0.17.1
       if (!Array.isArray(out.events)) out.events = [];
+      if (!Array.isArray(out.activations)) out.activations = [];
+      out.activations = out.activations.filter((x) => x && typeof x.sig === 'string' && typeof x.ref === 'string');
+      if (out.goals && !Array.isArray(out.goals)) out.goals = [];
+      if (typeof out.myCall !== 'string') out.myCall = '';
+      if (typeof out.myGrid !== 'string') out.myGrid = '';
       out.display = { ...d.display, ...p.display };
       out.lookup = { ...d.lookup, ...p.lookup };
       out.ft8 = { ...d.ft8, ...p.ft8 };

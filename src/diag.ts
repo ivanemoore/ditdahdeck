@@ -1,3 +1,4 @@
+import { setAsideKeys } from './storecheck';
 // Diagnostics: errors kept on this device (never sent anywhere), and a report file for bug reports that leaves
 // out passwords, keys and email addresses.
 
@@ -53,6 +54,7 @@ export function diagReport(d: DiagInput, errors = loadErrors()): string {
     `DitDahDeck diagnostics — ${new Date().toISOString()}`,
     `Version ${d.version} · ${d.platform} · ${d.userAgent}`,
     `Log: ${d.qsoCount} QSOs, ${d.importedCount} imported`,
+    ...(setAsideKeys().length ? [`Unreadable data kept aside (localStorage keys): ${setAsideKeys().join(', ')}`] : []),
     '',
     '== Radio ==', JSON.stringify(d.radio, null, 1),
     '',

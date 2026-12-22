@@ -15,9 +15,9 @@ import { SimQmxTransport } from './transport/sim-qmx';
 import type { Mode, Radio, RadioState, RigControl, Transport } from './radio/types';
 import { emptyState } from './radio/types';
 import { SimFt710Transport } from './transport/sim-ft710';
-import { defaults, expandMacro, load, save, rigInfo, RIG_MODELS, type RigModel, type RigProfile, type Settings } from './settings';
+import { defaults, expandMacro, load, save, settingsLoadNote, rigInfo, RIG_MODELS, type RigModel, type RigProfile, type Settings } from './settings';
 import { AndroidKeyPort, AndroidUsbTransport, WebSerialKeyPort, WebSerialTransport, canSendUdp, listUsbSerial, pickSerial, platform, serialSupported, setUsbChooser, usbKey, usbLabel } from './platform';
-import { adifHeader, adifMode, defaultRst, loadLog, newId, saveLog, toAdifFile, toAdifRecord, type Qso } from './log/qso';
+import { adifHeader, adifMode, defaultRst, loadFullLog, loadLog, logLoadReport, newId, saveLog, toAdifFile, toAdifRecord, type Qso } from './log/qso';
 import { myActsOf, theirActsOf, backfillDistance, dateRange, dayLabel, findDuplicates, groupByDay, matchesFilter, programsIn, qsoLatLon, qsoMiles, roleText, type LogFilter } from './log/logview';
 import { WsjtxBroadcaster } from './net/udplog';
 import { adifToQso, parseAdif } from './log/adif';
@@ -122,6 +122,14 @@ const rigAuto = initRigAuto({
   flash: (m, bad) => flash(m, bad), log: (dir, t) => log(dir, t),
 });
 let qsos: Qso[] = loadLog();
+// The full log (IndexedDB) arrives a moment later; it can be longer than the quick copy.
+void loadFullLog(qsos).then((full) => {
+  if (full) { qsos = full; backfillDistance(qsos, settings.myGrid); saveLog(qsos); renderLog(); }
+  const notes = [...(settingsLoadNote ? [settingsLoadNote] : []), ...logLoadReport.notes];
+  if (logLoadReport.repaired) notes.push(`${logLoadReport.repaired} QSO record${logLoadReport.repaired === 1 ? ' was' : 's were'} repaired.`);
+  for (const n of notes) log('err', `Save-file check: ${n}`);
+  if (settingsLoadNote || logLoadReport.dropped) setTimeout(() => flash(notes[0], true), 2500);
+});
 let history: History = { qsos: [], files: [] };
 if (backfillDistance(qsos, settings.myGrid)) saveLog(qsos);
 /** DitDahDeck's own log plus imported history: for worked-before, hunting and awards. */

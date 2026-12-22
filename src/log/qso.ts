@@ -1,5 +1,7 @@
 // QSO model, ADIF output and a small local log (kept as a backup on the device).
 import { bandOf } from '../bands';
+import { idbGet, idbPut } from '../store';
+import { checkQsos, setAside, type CheckReport } from '../storecheck';
 
 export interface Qso {
   id: string;
@@ -105,12 +107,75 @@ export const adifHeader = (program = 'DitDahDeck', version = '0.2.0') =>
 
 export const toAdifFile = (qsos: Qso[]) => adifHeader() + qsos.map(toAdifRecord).join('\n') + '\n';
 
-// ---- Local storage backup ----
+// ---- Storage ----
+// The whole log lives in IndexedDB (no size limit to speak of). localStorage keeps the newest 5000 as well, so the
+// log is there the instant the app opens; a revision number says which copy is newer if the app was closed
+// half-way through a save.
 const KEY = 'rigdeck.log.v1';
+const REV_KEY = 'rigdeck.log.rev';
+const IDB_KEY = 'log.v1';
+const LS_MAX = 5000;
+export const logLoadReport: CheckReport = { repaired: 0, dropped: 0, notes: [] };
+let rev = Number((() => { try { return localStorage.getItem(REV_KEY); } catch { return 0; } })()) || 0;
+let lsBroken = false;
+
 export function loadLog(): Qso[] {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { return []; }
+  let raw: string | null = null;
+  try { raw = localStorage.getItem(KEY); } catch { return []; }
+  if (!raw) return [];
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch {
+    setAside(KEY, raw); lsBroken = true;
+    logLoadReport.notes.push('The quick copy of the log couldn\'t be read; it was set aside and the full copy is used.');
+    return [];
+  }
+  const c = checkQsos(parsed);
+  if (c.bad.length) { setAside(KEY, JSON.stringify(c.bad)); logLoadReport.dropped += c.bad.length; logLoadReport.notes.push(`${c.bad.length} broken QSO record${c.bad.length === 1 ? ' was' : 's were'} set aside.`); }
+  logLoadReport.repaired += c.repaired;
+  return c.qsos;
+}
+
+/** The full log from IndexedDB, if it has a newer or longer copy than localStorage. Call once at start-up. */
+export async function loadFullLog(quick: Qso[]): Promise<Qso[] | null> {
+  let stored: { rev: number; qsos: unknown } | undefined;
+  try { stored = await idbGet<{ rev: number; qsos: unknown }>(IDB_KEY); } catch { idbReady = true; return null; }
+  const result = pickFull(stored, quick);
+  idbReady = true;
+  // The quick copy was complete: save any change made while loading. Otherwise the caller saves the full log.
+  if (!result) { const p = pending ?? (stored ? null : quick.length ? quick : null); if (p) void writeIdb(p); } else pending = null;
+  return result;
+}
+function pickFull(stored: { rev: number; qsos: unknown } | undefined, quick: Qso[]): Qso[] | null {
+  if (!stored) return null; // first run with this version: the quick copy is everything
+  const c = checkQsos(stored.qsos);
+  if (c.bad.length) { logLoadReport.dropped += c.bad.length; logLoadReport.notes.push(`${c.bad.length} broken record${c.bad.length === 1 ? '' : 's'} in the full log ${c.bad.length === 1 ? 'was' : 'were'} left out.`); }
+  logLoadReport.repaired += c.repaired;
+  const full = c.qsos;
+  if (lsBroken || stored.rev >= rev) return full.length !== quick.length || stored.rev > rev ? full : null;
+  // localStorage is newer (the app closed before IndexedDB caught up). If it was trimmed, put the older part back.
+  if (quick.length < LS_MAX) return null;
+  const first = quick[0]?.timeOn ?? '';
+  const ids = new Set(quick.map((q) => q.id));
+  const older = full.filter((q) => q.timeOn < first && !ids.has(q.id));
+  return older.length ? older.concat(quick) : null;
+}
+
+let pending: Qso[] | null = null, writing = false;
+// Nothing is written to IndexedDB until the full log has been read, so a trimmed quick copy can't replace it.
+let idbReady = false;
+async function writeIdb(qsos: Qso[]) {
+  pending = qsos;
+  if (writing || !idbReady) return;
+  writing = true;
+  try {
+    while (pending) { const p = pending; pending = null; await idbPut(IDB_KEY, { rev, qsos: p }); }
+  } catch { /* IndexedDB unavailable: localStorage still has the newest */ } finally { writing = false; }
 }
 export function saveLog(qsos: Qso[]) {
-  try { localStorage.setItem(KEY, JSON.stringify(qsos.slice(-5000))); } catch { /* full or unavailable */ }
+  rev++;
+  try { localStorage.setItem(REV_KEY, String(rev)); } catch { /* unavailable */ }
+  try { localStorage.setItem(KEY, JSON.stringify(qsos.slice(-LS_MAX))); lsBroken = false; }
+  catch { try { localStorage.setItem(KEY, JSON.stringify(qsos.slice(-1500))); } catch { /* full */ } }
+  void writeIdb(qsos);
 }
 export const newId = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
