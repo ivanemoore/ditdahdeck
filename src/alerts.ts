@@ -10,6 +10,10 @@ export interface AlertSettings {
   newPark: boolean;
   sound: boolean;
   notify: boolean;
+  /** Say the spot out loud (call, park, band, mode). */
+  voice?: boolean;
+  /** Read callsigns with phonetics (KILO 7 SIERRA…). */
+  voicePhonetic?: boolean;
   sounds: { watch: SoundId; newOne: SoundId; event: SoundId };
   volume: number;
 }

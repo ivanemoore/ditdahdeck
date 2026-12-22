@@ -1248,3 +1248,17 @@ button.mini .ico { width: 1em; height: 1em; }
 .glrow .hint { margin: 2px 0 0; }
 #dlgGoals h3 { margin: 16px 0 6px; font-size: 14px; }
 @media (max-width: 720px) { .glitem .glname { max-width: 110px; } .glbar { width: 40px; } }
+
+/* What's hot in the spot list */
+tr.fresh > td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.card.fresh { box-shadow: inset 3px 0 0 var(--accent); }
+.newtag { margin-left: 3px; color: var(--accent-text); font-size: .75em; text-transform: uppercase; letter-spacing: .03em; }
+tr.hot .mrg, .card.hot .mrg { color: var(--accent); font-weight: 700; }
+#dlgQslNeed { width: min(860px, 96vw); max-width: 96vw; }
+.qnlist { display: flex; flex-direction: column; gap: 4px; max-height: 55vh; overflow: auto; }
+.qnrow summary { cursor: pointer; padding: 4px 2px; }
+
+/* Night theme: pictures and waterfalls go red too, so nothing bright or blue spoils night vision */
+html.nighttheme img, html.nighttheme canvas { filter: grayscale(1) sepia(1) saturate(5) hue-rotate(-50deg) brightness(.7); }
+html.nighttheme .leaflet-container img.leaflet-tile { filter: var(--tile-filter); }
+html.nighttheme .fq, html.nighttheme .mb, html.nighttheme .sb, html.nighttheme .leaflet-overlay-pane svg, html.nighttheme .leaflet-marker-pane { filter: grayscale(1) sepia(1) saturate(5) hue-rotate(-50deg) brightness(.85); }

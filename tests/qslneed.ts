@@ -1,0 +1,15 @@
+import { stillToConfirm } from '../src/qslneed';
+import type { Qso } from '../src/log/qso';
+let failed = 0;
+const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) failed++; };
+let n = 0;
+const q = (x: Partial<Qso>): Qso => ({ id: String(n++), timeOn: `2026-0${1 + (n % 9)}-01T00:00:00Z`, call: 'K1A', freqHz: 14_074_000, mode: 'FT8', rstSent: '', rstRcvd: '', myCall: 'K7STY', ...x });
+const log = [q({ state: 'AZ', id: 'c1' }), q({ state: 'AZ' }), q({ state: 'GA' }), q({ state: 'GA' }), q({ state: 'TX' }), q({ state: 'ZZ' }), q({ state: 'TX', mode: 'CW', id: 'c2' })];
+const conf = (x: Qso) => x.id === 'c1' || x.id === 'c2';
+const r = stillToConfirm('was', log, conf, () => null);
+ok(r.workedCount === 3 && r.confirmedCount === 2 && r.needs.map((x) => x.entity).join() === 'GA', `WAS: still to confirm ${r.needs.map((x) => `${x.entity}(${x.worked})`).join()}`);
+const r2 = stillToConfirm('was', log, conf, () => null, { mode: 'FT8' });
+ok(r2.needs.map((x) => x.entity).join() === 'GA,TX', 'on FT8 only, TX is unconfirmed too (most QSOs first)');
+const r3 = stillToConfirm('dxcc', [q({ call: 'G4X' }), q({ call: 'K2B' })], () => false, (x) => (x.call.startsWith('G') ? 'England' : 'United States'));
+ok(r3.needs.length === 2, 'countries');
+if (failed) process.exit(1);

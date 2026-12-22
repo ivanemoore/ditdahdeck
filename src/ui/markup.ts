@@ -156,6 +156,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
               <button type="button" id="btnAwards">Statistics…</button>
               <button type="button" id="btnSummaries">Activation summaries…</button>
               <button type="button" id="btnGoals">Goals and streak…</button>
+              <button type="button" id="btnQslNeed">Still to confirm…</button>
               <button type="button" id="btnContests">Contests…</button>
               <button type="button" id="btnPotaFiles">Activation log files…</button>
               <button type="button" id="btnUploadPending">Upload pending to online logbooks</button>
@@ -636,6 +637,8 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label><span><input type="checkbox" id="alNewDxcc" /> New DXCC entities</span></label>
       <label><span><input type="checkbox" id="alSound" /> Sound</span></label>
       <label><span><input type="checkbox" id="alNotify" /> Notification when DitDahDeck is in the background</span></label>
+      <label title="Say the spot out loud: call, park, band and mode. Handy when you aren't looking at the screen."><span><input type="checkbox" id="alVoice" /> Say it out loud</span></label>
+      <label><span><input type="checkbox" id="alVoicePh" /> with phonetics</span></label>
     </div>
     <div class="row sndrow">
       ${([['watch', 'Watch list'], ['newOne', 'New park / new DXCC'], ['event', 'Event stations']] as const).map(([k, l]) => `
@@ -687,6 +690,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow">Log bar <select id="dLog">${[11, 12, 13, 14, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
       <label class="grow">Frequency <select id="dFreq">${[26, 30, 34, 40, 48].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
       <label class="grow">Theme <select id="dTheme">${THEMES.map((t) => `<option value="${t.id}">${t.label}</option>`).join('')}</select></label>
+      <label title="From dusk to dawn at your grid square, use the red Night theme so the screen doesn't spoil your night vision"><span><input type="checkbox" id="dAutoNight" /> Night theme after dark</span></label>
       <label style="width:130px">Accent <span class="profrow"><input type="color" id="dAccent" style="min-width:44px;padding:2px" /><button type="button" class="sm" id="dAccentReset" title="Use the theme's accent">↺</button></span></label>
       <label class="grow">Power meter <select id="dPoUnit"><option value="w">Watts</option><option value="pct">Percent</option></select></label>
       <label style="width:150px" title="Watts at the right-hand end of the PO meter. 0 = the radio's maximum power. Set it so the meter agrees with a wattmeter.">PO full scale W <input id="dPoFull" inputmode="numeric" placeholder="auto" /></label>

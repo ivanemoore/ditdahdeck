@@ -31,4 +31,21 @@ r = run('5NN TU', 25, 600, 0.6); ok(r.out.length <= 8, `deep noise doesn't spew 
   for (let i = 0; i < a.length; i += 2048) d.process(a.subarray(i, i + 2048));
   ok(out.trim().endsWith('CQ CQ POTA DE K7STY K7STY K'), `filtered noise, 13 dB: "${out.trim()}"`);
 }
+{
+  // Fading (QSB): 12 dB swings every 4 seconds.
+  const rate = 12000, m = 'CQ POTA DE K7STY K7STY UR 599 AZ AZ NAME IVAN TU 73 QRZ';
+  let sd = 31; const a = cwAudio(m, 22, 600, rate, 0, 0.5).map((v, i) => { sd = (sd * 1103515245 + 12345) & 0x7fffffff; return v * (0.25 + 0.75 * (0.5 + 0.5 * Math.sin(i / rate * 2 * Math.PI * 0.25 + 1))) + (sd / 0x7fffffff * 2 - 1) * 0.15; });
+  const d = new CwDecoder({ sampleRate: rate, toneHz: 600, afcHz: 250, wpm: 20 }); let out = ''; d.onText = (t) => { out += t; };
+  for (let i = 0; i < a.length; i += 1024) d.process(a.subarray(i, i + 1024));
+  ok(out.replace(/\s+/g, ' ').trim() === m, `fading signal: "${out.trim()}"`);
+}
+{
+  // Two stations at different speeds and tones, taking turns.
+  const rate = 12000, overs = ['CQ CQ DE W1AW W1AW K', 'W1AW DE K7STY K7STY K', 'K7STY TNX UR 579 579 BK', 'BK TU 599 AZ 73', 'TU 73 EE'];
+  const parts = overs.map((o, i) => (i % 2 ? cwAudio(o, 30, 630, rate, 0.1) : cwAudio(o, 16, 600, rate, 0.1)));
+  const a = new Float32Array(parts.reduce((n, p) => n + p.length, 0)); let off = 0; for (const p of parts) { a.set(p, off); off += p.length; }
+  const d = new CwDecoder({ sampleRate: rate, toneHz: 600, afcHz: 250, wpm: 20 }); let out = ''; d.onText = (t) => { out += t; };
+  for (let i = 0; i < a.length; i += 1024) d.process(a.subarray(i, i + 1024));
+  ok(out.includes('K7STY TNX UR 579 579 BK') && out.includes('TU 599 AZ 73'), `two stations, 16 and 30 wpm: "${out.replace(/\s+/g, ' ').trim()}"`);
+}
 if (failed) { console.log(`${failed} failed`); process.exit(1); } else console.log('All CW decoder tests passed');

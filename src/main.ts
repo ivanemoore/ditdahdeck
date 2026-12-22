@@ -58,8 +58,10 @@ import { initSatWin } from './ui/satwin';
 import { UndoStack } from './log/undo';
 import { initPlanner } from './ui/planner';
 import { initGoals } from './ui/goalsui';
+import { speak, spotSpeech } from './speak';
+import { initQslNeed } from './ui/qslneedui';
 import { initProp } from './ui/prop';
-import { nightPolygon } from './solar';
+import { nightPolygon, sunElevation } from './solar';
 import { parseJs8, parseWsjtx } from './net/companion';
 import { parseAdif as parseAdifRecs } from './log/adif';
 import { computeAwards, gridBounds, US_STATES, type ModeClass } from './awards';
@@ -1100,6 +1102,7 @@ function checkEventAlerts() {
   const text = hits.slice(0, 3).map(({ sp, ev }) => `${ev.emoji} ${sp.call} ${(sp.freqHz / 1000).toFixed(1)} ${sp.mode} — ${ev.name}`).join('\n');
   flash(hits.length === 1 ? text : `${hits.length} event stations on: ${hits.map((h) => h.sp.call).slice(0, 4).join(', ')}`);
   if (settings.alerts.sound) playSound(settings.alerts.sounds.event, { call: hits[0].sp.call, volume: settings.alerts.volume });
+  if (settings.alerts.voice) setTimeout(() => speak(spotSpeech(hits[0].sp, bandOf(hits[0].sp.freqHz)?.name ?? null, settings.alerts.voicePhonetic), settings.alerts.volume), settings.alerts.sound ? 900 : 0);
   if (settings.alerts.notify && (document.visibilityState !== 'visible' || !document.hasFocus())) void notify('DitDahDeck: event station spotted', text);
 }
 function checkAlerts() {
@@ -1113,6 +1116,7 @@ function checkAlerts() {
   const text = hits.slice(0, 3).map(({ sp, why }) => `${sp.call} ${(sp.freqHz / 1000).toFixed(1)} ${sp.mode} — ${why}`).join('\n');
   flash(`★ ${hits.length === 1 ? text : `${hits.length} alerts: ${hits[0].sp.call}…`}`);
   if (a.sound) { const k = hits.some((h) => reasonKind(h.why) === 'watch') ? 'watch' : 'newOne'; playSound(a.sounds[k], { call: hits[0].sp.call, volume: a.volume }); }
+  if (a.voice) setTimeout(() => speak(spotSpeech(hits[0].sp, bandOf(hits[0].sp.freqHz)?.name ?? null, a.voicePhonetic), a.volume), a.sound ? 900 : 0);
   if (a.notify && (document.visibilityState !== 'visible' || !document.hasFocus())) void notify(`DitDahDeck: ${hits.length} spot alert${hits.length === 1 ? '' : 's'}`, text);
 }
 
@@ -1458,6 +1462,7 @@ async function refreshSpots() {
   if (sham.status === 'fulfilled') merged = merged.concat(sham.value);
   else if (shOn) notes.push('Spotted Ham unavailable');
   spots = merged;
+  noteFirstSeen(merged);
   $('#spStatus').dataset.base = notes.join(' · ');
   checkAlerts();
   renderSpots();
@@ -1749,6 +1754,18 @@ async function powerOk(kind: 'digital' | 'CW'): Promise<boolean> {
   return powerAsking;
 }
 
+// "What's hot": spots that just appeared (first seen in the last 3 minutes), and stations several people are spotting.
+const firstSeen = new Map<string, number>();
+let firstSeenPrimed = false;
+const seenKey = (sp: Spot) => `${sp.call}|${bandOf(sp.freqHz)?.name ?? ''}`;
+function noteFirstSeen(list: Spot[]) {
+  const now = Date.now();
+  for (const sp of list) if (!firstSeen.has(seenKey(sp))) firstSeen.set(seenKey(sp), firstSeenPrimed ? now : 0);
+  firstSeenPrimed = true;
+  if (firstSeen.size > 5000) for (const [k, t] of firstSeen) if (now - t > 3 * 3600_000) firstSeen.delete(k);
+}
+const isFresh = (sp: Spot) => Date.now() - (firstSeen.get(seenKey(sp)) ?? 0) < 3 * 60_000;
+const isHot = (sp: Spot) => (sp.merged ?? 0) >= 3 && Date.now() - sp.time < 10 * 60_000;
 /** Merged spots as last shown, by id (a merged line carries every program and reference). */
 const shownSpots = new Map<string, Spot>();
 const spotById = (id?: string) => (id ? shownSpots.get(id) ?? spots.find((x) => x.id === id) : undefined);
@@ -1795,13 +1812,13 @@ function renderSpots() {
     const d = spotDist(sp);
     const onFreq = st.connected && Math.abs(st.freqHz - sp.freqHz) < 600;
     const cls = [onFreq ? 'tuned' : '', worked.has(sp.call) ? 'worked' : '', selectedSpot?.id === sp.id ? 'sel' : '',
-      myRefActive && sp.sig !== 'DX' ? 'p2p' : ''].join(' ');
+      myRefActive && sp.sig !== 'DX' ? 'p2p' : '', isFresh(sp) ? 'fresh' : '', isHot(sp) ? 'hot' : ''].join(' ');
     return { sp, ref, name, d, cls };
   };
   const rows = list.slice(0, 300).map(rowHtml);
   $('#spotRows').innerHTML = rows.map(({ sp, ref, name, d, cls }) => `
     <tr class="${cls}" data-spot="${esc(sp.id)}"${sp.merged ? ` title="${sp.merged} spots merged from ${esc((sp.sources ?? []).join(', '))}"` : ''}>
-      <td class="mono dim">${ageText(sp.time)}${sp.merged ? `<sup class="mrg">×${sp.merged}</sup>` : ''}</td>
+      <td class="mono dim">${ageText(sp.time)}${sp.merged ? `<sup class="mrg" ${isHot(sp) ? 'title="Spotted by several people in the last few minutes"' : ''}>×${sp.merged}</sup>` : ''}${isFresh(sp) ? '<sup class="newtag" title="Just appeared">new</sup>' : ''}</td>
       <td class="mono call">${mark(sp)}${esc(sp.call)}</td>
       <td class="mono fq" style="--bc:${bandColor(sp.freqHz)}">${(sp.freqHz / 1000).toFixed(1)}</td>
       <td><span class="mb m-${modeClass(sp.mode)}">${esc(sp.mode || '?')}</span></td>
@@ -3115,6 +3132,7 @@ function fillSettingsForm() {
   inp('#dPoFull').value = settings.display.poFullW ? String(settings.display.poFullW) : '';
   inp('#dLowV').value = settings.display.lowVolts ? String(settings.display.lowVolts) : '';
   ($('#dCvd') as HTMLSelectElement).value = settings.display.cvd ?? 'off';
+  inp('#dAutoNight').checked = !!settings.display.autoNight;
   ($('#dTheme') as HTMLSelectElement).value = settings.theme.id;
   inp('#dAccent').value = settings.theme.accent || (getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#f5a524');
   accentTouched = !!settings.theme.accent;
@@ -3166,7 +3184,7 @@ function fillSettingsForm() {
   inp('#alCalls').value = settings.alerts.calls.join(', '); inp('#alRefs').value = settings.alerts.refs.join(', ');
   inp('#alProgs').value = settings.alerts.programs.join(', ');
   inp('#alNewPark').checked = settings.alerts.newPark; inp('#alNewDxcc').checked = settings.alerts.newDxcc;
-  inp('#alSound').checked = settings.alerts.sound; inp('#alNotify').checked = settings.alerts.notify;
+  inp('#alSound').checked = settings.alerts.sound; inp('#alNotify').checked = settings.alerts.notify; inp('#alVoice').checked = !!settings.alerts.voice; inp('#alVoicePh').checked = !!settings.alerts.voicePhonetic;
   for (const k of ['watch', 'newOne', 'event'] as const) ($(`#alSnd_${k}`) as HTMLSelectElement).value = settings.alerts.sounds[k];
   inp('#alVol').value = String(settings.alerts.volume);
   $('#huntedNote').textContent = `${huntedParks().size} parks known as hunted${importedParks.length ? ` (${importedParks.length} imported)` : ''}`;
@@ -3307,7 +3325,7 @@ function applySettingsForm(final: boolean) {
   const list = (sel: string) => inp(sel).value.split(',').map((x) => x.trim()).filter(Boolean);
   settings.alerts = { calls: list('#alCalls').map((x) => x.toUpperCase()), refs: list('#alRefs').map((x) => x.toUpperCase()),
     programs: list('#alProgs').map((x) => PROGRAMS.find((p) => p.toUpperCase() === x.toUpperCase()) ?? x),
-    newPark: inp('#alNewPark').checked, newDxcc: inp('#alNewDxcc').checked, sound: inp('#alSound').checked, notify: inp('#alNotify').checked,
+    newPark: inp('#alNewPark').checked, newDxcc: inp('#alNewDxcc').checked, sound: inp('#alSound').checked, notify: inp('#alNotify').checked, voice: inp('#alVoice').checked, voicePhonetic: inp('#alVoicePh').checked,
     sounds: { watch: ($('#alSnd_watch') as HTMLSelectElement).value as SoundId, newOne: ($('#alSnd_newOne') as HTMLSelectElement).value as SoundId, event: ($('#alSnd_event') as HTMLSelectElement).value as SoundId },
     volume: Number(inp('#alVol').value) || 0.6 };
   if (settings.alerts.notify && 'Notification' in window && Notification.permission === 'default') void Notification.requestPermission();
@@ -3582,6 +3600,14 @@ const FONTS: Record<string, string> = {
   rounded: 'ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif',
   mono: 'ui-monospace, "SF Mono", "Roboto Mono", Menlo, monospace',
 };
+let nightNow = false;
+/** The sun more than 6 degrees below the horizon at your grid square (local clock as a fallback). */
+function darkOutside(): boolean {
+  const ll = gridToLatLon(settings.myGrid);
+  if (!ll) { const h = new Date().getHours(); return h >= 19 || h < 6; }
+  return sunElevation(ll[0], ll[1], new Date()) < -6;
+}
+setInterval(() => { if (settings.display.autoNight && darkOutside() !== nightNow) applyDisplay(); }, 60_000);
 function applyDisplay(d = settings.display) {
   const r = document.documentElement.style;
   // Field mode: everything a quarter bigger and higher contrast (styles.css .fieldmode), for sunlight.
@@ -3591,9 +3617,13 @@ function applyDisplay(d = settings.display) {
   r.setProperty('--fs-log', `${Math.round(d.log * k)}px`);
   r.setProperty('--fs-freq', `${Math.round(d.freq * k)}px`);
   document.documentElement.classList.toggle('fieldmode', !!d.field);
-  applyTheme(settings.theme.id, settings.theme.accent);
-  if (d.field) applyFieldColors(settings.theme.id);
-  applyCvdColors(d.cvd, settings.theme.id);
+  // Night theme after dark (it keeps the accent the user picked out, so everything stays red).
+  nightNow = !!d.autoNight && darkOutside();
+  const themeId = nightNow ? 'night' : settings.theme.id;
+  applyTheme(themeId, nightNow ? undefined : settings.theme.accent);
+  document.documentElement.classList.toggle('nighttheme', themeId === 'night');
+  if (d.field && !nightNow) applyFieldColors(themeId);
+  applyCvdColors(d.cvd, themeId);
   // Program colours on the map, band map and badges follow too.
   Object.assign(SIG_COLORS, SIG_COLORS_BASE, d.cvd && d.cvd !== 'off' ? CVD_COLORS[d.cvd].sigs : {});
   mapLayersDirty = true;
@@ -3609,6 +3639,7 @@ const readDisplay = (): Settings['display'] => ({
   field: settings.display.field,
   lowVolts: Number(inp('#dLowV').value) || 0,
   cvd: ($('#dCvd') as HTMLSelectElement).value as 'off' | 'rg' | 'by',
+  autoNight: inp('#dAutoNight').checked,
 });
 $('#btnField').addEventListener('click', () => { settings.display.field = !settings.display.field; save(settings); applyDisplay(); });
 /** PO meter text: watts (measured if the radio reports it, else meter × full scale) or percent. */
@@ -4036,20 +4067,25 @@ $('#btnEqConf').addEventListener('click', async () => {
   if (platform === 'web') { $('#eqNote').textContent = 'Needs the Mac or Android app.'; return; }
   $('#eqNote').textContent = 'Downloading from eQSL…';
   try {
-    const text = await eqslInbox(c, (eqslConf.since || '19900101').replace(/-/g, ''));
-    let n = 0;
-    for (const r of parseAdifRecs(text)) {
-      const date = r.QSO_DATE;
-      if (!r.CALL || !r.BAND || !date) continue;
-      const k = confirmKey(r.CALL, r.BAND, r.MODE ?? '', `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`);
-      if (!eqslConf.keys.has(k)) { eqslConf.keys.add(k); n++; }
-    }
-    eqslConf.since = new Date().toISOString().slice(0, 10);
-    try { localStorage.setItem(EQSL_KEY, JSON.stringify({ since: eqslConf.since, keys: [...eqslConf.keys] })); } catch { /* full */ }
-    renderLog();
+    const n = await pullEqsl(c);
     $('#eqNote').textContent = `${n} new eQSL${n === 1 ? '' : 's'} · ${eqslConf.keys.size} received in all`;
   } catch (e) { $('#eqNote').textContent = (e as Error).message; }
 });
+/** Download new eQSLs; returns how many are new. */
+async function pullEqsl(c: { user: string; password: string; nickname: string }): Promise<number> {
+  const text = await eqslInbox(c, (eqslConf.since || '19900101').replace(/-/g, ''));
+  let n = 0;
+  for (const r of parseAdifRecs(text)) {
+    const date = r.QSO_DATE;
+    if (!r.CALL || !r.BAND || !date) continue;
+    const k = confirmKey(r.CALL, r.BAND, r.MODE ?? '', `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`);
+    if (!eqslConf.keys.has(k)) { eqslConf.keys.add(k); n++; }
+  }
+  eqslConf.since = new Date().toISOString().slice(0, 10);
+  try { localStorage.setItem(EQSL_KEY, JSON.stringify({ since: eqslConf.since, keys: [...eqslConf.keys] })); } catch { /* full */ }
+  renderLog();
+  return n;
+}
 
 // ---- TQSL station locations ----
 $('#btnLotwFind').addEventListener('click', async () => {
@@ -4116,21 +4152,43 @@ $('#btnLotwConf').addEventListener('click', async () => {
   if (platform === 'web') { $('#lotwNote').textContent = 'Needs the Mac or Android app.'; return; }
   $('#lotwNote').textContent = 'Downloading confirmations from LoTW…';
   try {
-    const since = lotwConf.since || '1990-01-01';
-    const text = await lotwConfirmations(user, pass, since);
-    let n = 0;
-    for (const r of parseAdifRecs(text)) {
-      const call = r.CALL, band = r.BAND, mode = r.MODE, date = r.QSO_DATE;
-      if (!call || !band || !date) continue;
-      const k = confirmKey(call, band, mode ?? '', `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`);
-      if (!lotwConf.keys.has(k)) { lotwConf.keys.add(k); n++; }
-    }
-    lotwConf.since = new Date().toISOString().slice(0, 10);
-    try { localStorage.setItem(LOTW_CONF_KEY, JSON.stringify({ since: lotwConf.since, keys: [...lotwConf.keys] })); } catch { /* full */ }
-    renderLog();
+    const n = await pullLotw(user, pass);
     $('#lotwNote').textContent = `${n} new confirmation${n === 1 ? '' : 's'}. ${lotwStatus()}`;
   } catch (e) { $('#lotwNote').textContent = (e as Error).message; }
 });
+/** Download new LoTW confirmations; returns how many are new. */
+async function pullLotw(user: string, pass: string): Promise<number> {
+  const since = lotwConf.since || '1990-01-01';
+  const text = await lotwConfirmations(user, pass, since);
+  let n = 0;
+  for (const r of parseAdifRecs(text)) {
+    const call = r.CALL, band = r.BAND, mode = r.MODE, date = r.QSO_DATE;
+    if (!call || !band || !date) continue;
+    const k = confirmKey(call, band, mode ?? '', `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`);
+    if (!lotwConf.keys.has(k)) { lotwConf.keys.add(k); n++; }
+  }
+  lotwConf.since = new Date().toISOString().slice(0, 10);
+  try { localStorage.setItem(LOTW_CONF_KEY, JSON.stringify({ since: lotwConf.since, keys: [...lotwConf.keys] })); } catch { /* full */ }
+  renderLog();
+  return n;
+}
+/** Check LoTW and eQSL for new confirmations with the saved accounts (apps only). */
+async function checkConfirmations(quiet: boolean): Promise<string> {
+  if (platform === 'web') return 'Checking confirmations needs the Mac or Android app.';
+  const u = settings.uploads;
+  const out: string[] = [];
+  let total = 0;
+  if (u.lotwUser && u.lotwPassword) { try { const n = await pullLotw(u.lotwUser, u.lotwPassword); total += n; out.push(`LoTW: ${n} new`); } catch (e) { out.push(`LoTW: ${(e as Error).message}`); } }
+  if (u.eqslPassword && (u.eqslUser || settings.myCall)) { try { const n = await pullEqsl({ user: u.eqslUser || settings.myCall, password: u.eqslPassword, nickname: u.eqslNickname }); total += n; out.push(`eQSL: ${n} new`); } catch (e) { out.push(`eQSL: ${(e as Error).message}`); } }
+  if (!out.length) return 'Set up LoTW or eQSL in Settings → Accounts to check confirmations.';
+  try { localStorage.setItem('rigdeck.confCheck.v1', String(Date.now())); } catch { /* full */ }
+  if (!quiet || total) flash(`${total} new confirmation${total === 1 ? '' : 's'} (${out.join(' · ')})`);
+  return out.join(' · ');
+}
+// Every 6 hours (and a minute after start if it's been that long), when an account is set up.
+const confDue = () => Date.now() - Number(localStorage.getItem('rigdeck.confCheck.v1') || 0) > 6 * 3600_000;
+setTimeout(() => { if (confDue() && navigator.onLine) void checkConfirmations(true); }, 60_000);
+setInterval(() => { if (confDue() && navigator.onLine) void checkConfirmations(true); }, 30 * 60_000);
 setInterval(() => { if (platform === 'electron' && !settings.uploads.hold && settings.uploads.lotwAuto && settings.uploads.lotwLocation) void lotwUpload(true); }, 30 * 60_000);
 
 // Activation log files (every programme) + online-logbook catch-up
@@ -4238,6 +4296,14 @@ async function renderAwards() {
   };
 }
 $('#btnAwards').addEventListener('click', () => void openStatsUi(statsDeps()));
+const qslNeed = initQslNeed({
+  qsos: allQsos, confirmed: (q) => isLotwConfirmed(q) || isEqslConfirmed(q),
+  dxccName: (q) => dxccOf(q.call)?.name ?? (q.dxcc ? `DXCC ${q.dxcc}` : null),
+  loadDxcc, exportAdif: (list, name) => void saveAdif(list, name),
+  uploadedTo: (q) => (['qrz', 'clublog', 'wrl', 'eqsl', 'lotw'] as UploadTarget[]).filter((t) => isUploaded(t, q.id)).map((t) => ({ qrz: 'QRZ', clublog: 'Club Log', wrl: 'WRL', eqsl: 'eQSL', lotw: 'LoTW' } as Record<string, string>)[t] ?? t),
+  checkNow: () => checkConfirmations(false),
+});
+$('#btnQslNeed').addEventListener('click', () => void qslNeed.open());
 const statsDeps = (): StatsDeps => ({
   qsos: allQsos, confirmed: (q) => isLotwConfirmed(q) || isEqslConfirmed(q), dxccOf, loadDxcc,
   miles: (q) => qsoMiles(q, settings.myGrid), units: () => settings.units, events: () => settings.events,

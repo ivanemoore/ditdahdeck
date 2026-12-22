@@ -62,6 +62,11 @@ export class CwDecoder {
   private marks: number[] = [];
   private warmMs = 0;
   private afcCand = 0;
+  private peakSlow = 0;
+  // Several stations in a QSO, each at its own speed: remembered by tone, restored when that station comes back.
+  private stations: { tone: number; dotMs: number; dahMs: number; at: number }[] = [];
+  private overGap = false;
+  private overMarks = 0;
 
   constructor(o: CwDecoderOpts) {
     this.rate = o.sampleRate;
@@ -80,7 +85,7 @@ export class CwDecoder {
   }
 
   setTone(hz: number) { this.centerHz = this.tone = hz; }
-  reset() { this.marks = []; this.code = ''; this.peak = 0; this.noise = 0; this.keyDown = false; this.runMs = 0; this.wordDone = true; }
+  reset() { this.marks = []; this.stations = []; this.overGap = false; this.overMarks = 0; this.code = ''; this.peak = 0; this.noise = 0; this.keyDown = false; this.runMs = 0; this.wordDone = true; }
 
   process(samples: Float32Array) {
     if (this.oTone !== this.tone) { const w = (2 * Math.PI * this.tone) / this.rate; this.rc = Math.cos(w); this.rs = Math.sin(w); this.oTone = this.tone; }
@@ -142,12 +147,15 @@ export class CwDecoder {
   private step(mag: number) {
     if (this.warmMs < 300) { this.warmMs += this.stepMs; this.noise = this.noise ? this.noise * 0.8 + mag * 0.2 : mag; this.peak = Math.max(this.peak, mag); return; }
     if ((this.sinceAfc += this.stepMs) >= 250) { this.sinceAfc = 0; if (!this.keyDown || this.runMs > 200) this.afc(); }
-    // Peak: quick up, slow down. Noise: average of the key-up level.
-    this.peak = mag > this.peak ? this.peak * 0.6 + mag * 0.4 : this.peak * 0.997 + mag * 0.003;
+    // Peak: quick up, slow down; during a mark it falls quickly to the mark's level, so the threshold follows a
+    // fading (QSB) signal down. The squelch uses a slower peak so a fade doesn't shut it. Noise: the key-up level.
+    { const pd = this.keyDown ? 0.98 : 0.997; this.peak = mag > this.peak ? this.peak * 0.6 + mag * 0.4 : this.peak * pd + mag * (1 - pd); }
+    this.peakSlow = mag > this.peakSlow ? this.peakSlow * 0.6 + mag * 0.4 : this.peakSlow * 0.997 + mag * 0.003;
+
     if (this.noise === 0) this.noise = mag;
     else if (!this.keyDown && mag < (this.noise + this.peak) / 2) this.noise = this.noise * 0.97 + mag * 0.03;
     else if (mag < this.noise) this.noise = this.noise * 0.9 + mag * 0.1;
-    this.snrDb = this.noise > 0 ? 20 * Math.log10(Math.max(1e-9, this.peak) / this.noise) : 0;
+    this.snrDb = this.noise > 0 ? 20 * Math.log10(Math.max(1e-9, this.peakSlow) / this.noise) : 0;
     const squelched = this.snrDb < this.squelchDb;
     const hi = this.noise + (this.peak - this.noise) * 0.5, lo = this.noise + (this.peak - this.noise) * 0.35;
     const down = squelched ? false : this.keyDown ? mag > lo : mag > hi;
@@ -169,8 +177,28 @@ export class CwDecoder {
     this.lastMark = 0;
     if (ms < Math.max(12, this.dotMs * 0.4)) return; // a click or noise burst
     this.lastMark = ms;
+    // First mark of a new over: if a station we've heard before is on this tone, start from its speed.
+    if (this.overGap) {
+      this.overGap = false; this.overMarks = 0; this.marks = [];
+      const st = this.stations.find((x) => Math.abs(x.tone - this.tone) <= 12);
+      if (st) { this.dotMs = st.dotMs; this.dahMs = st.dahMs; }
+    }
+    this.overMarks++;
     // Two clusters (dots and dahs). Look at the recent marks: the biggest jump in length (sorted) is the split.
     this.marks.push(ms); if (this.marks.length > 24) this.marks.shift();
+    // Early in an over (a new station, perhaps at another speed) a mark far outside the dot/dah model
+    // re-centres it straight away instead of being misread for the next dozen characters.
+    if (this.overMarks <= 12) {
+      // A station heard before whose speed fits these first marks better: switch to it.
+      if (this.overMarks <= 5 && this.stations.length) {
+        const cost = (dot: number, dah: number) => this.marks.reduce((a, m) => a + Math.min(Math.abs(Math.log(m / dot)), Math.abs(Math.log(m / dah))), 0);
+        let best = cost(this.dotMs, this.dahMs), pick: { dotMs: number; dahMs: number } | null = null;
+        for (const st of this.stations) { const c = cost(st.dotMs, st.dahMs); if (c < best * 0.7) { best = c; pick = st; } }
+        if (pick) { this.dotMs = pick.dotMs; this.dahMs = pick.dahMs; }
+      }
+      if (ms > this.dahMs * 1.9) { this.dahMs = ms; this.dotMs = ms / 3; }
+      else if (ms < this.dotMs * 0.55) { this.dotMs = ms; this.dahMs = ms * 3; }
+    }
     const sorted = [...this.marks].sort((x, y) => x - y);
     let gapAt = -1, gapRatio = 1.7;
     for (let i = 1; i < sorted.length; i++) { const r = sorted[i] / sorted[i - 1]; if (r > gapRatio) { gapRatio = r; gapAt = i; } }
@@ -178,7 +206,8 @@ export class CwDecoder {
       const lowSet = sorted.slice(0, gapAt), highSet = sorted.slice(gapAt);
       const med = (a: number[]) => a[Math.floor(a.length / 2)];
       const d = med(lowSet), h = med(highSet);
-      if (h / d < 4.5) { this.dotMs = this.dotMs * 0.5 + d * 0.5; this.dahMs = this.dahMs * 0.5 + h * 0.5; }
+      const k = this.overMarks <= 12 ? 0.8 : 0.5;
+      if (h / d < 4.5) { this.dotMs = this.dotMs * (1 - k) + d * k; this.dahMs = this.dahMs * (1 - k) + h * k; }
     }
     const split = Math.sqrt(this.dotMs * this.dahMs);
     const isDah = ms > split;
@@ -199,6 +228,14 @@ export class CwDecoder {
     const gap = this.runMs;
     if (this.code && gap > this.ditMs * 2) { this.onText?.(decodeMorse(this.code)); this.code = ''; }
     if (!this.code && !this.wordDone && gap > this.ditMs * 5) { this.onText?.(' '); this.wordDone = true; }
+    // A long pause ends an over: remember this station's speed by its tone.
+    if (!this.overGap && this.overMarks >= 8 && gap > Math.max(650, this.ditMs * 10)) {
+      this.overGap = true;
+      const now = Date.now();
+      const st = this.stations.find((x) => Math.abs(x.tone - this.tone) <= 12);
+      if (st) Object.assign(st, { tone: this.tone, dotMs: this.dotMs, dahMs: this.dahMs, at: now });
+      else { this.stations.push({ tone: this.tone, dotMs: this.dotMs, dahMs: this.dahMs, at: now }); if (this.stations.length > 4) this.stations.sort((a, b) => b.at - a.at).pop(); }
+    }
   }
 }
 
