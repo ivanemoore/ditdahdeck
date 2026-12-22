@@ -135,6 +135,12 @@ const SIG_COLORS: Record<string, string> = {
   PARC: '#2ec4b6', DTMBA: '#e76f51', JCC: '#f4a6c0', DFCF: '#a8dadc', IIA: '#48cae4', DXpedition: '#ff595e', QRP: '#ffca3a', Satellite: '#8ac926', Contest: '#f15bb5',
 };
 const SIG_COLORS_BASE = { ...SIG_COLORS };
+/** A colour per band for frequencies in the spot list (low bands purple, through blue and green, to red on 6 m). */
+const BAND_COLORS: Record<string, string> = {
+  160: '#c77dff', 80: '#a78bfa', 60: '#8ea2ff', 40: '#5aa9ff', 30: '#4cc9f0', 20: '#3ddc97', 17: '#a3d977',
+  15: '#e9c46a', 12: '#f4a261', 10: '#ff8fab', 6: '#ff6b6b', 2: '#b388ff', '1.25': '#90be6d', '70c': '#48cae4',
+};
+const bandColor = (hz: number) => BAND_COLORS[bandOf(hz)?.name ?? ''] ?? 'inherit';
 /** The "worked / good" colour for map drawings (follows the colour-blind setting). */
 const goodColor = () => (settings.display.cvd && settings.display.cvd !== 'off' ? CVD_COLORS[settings.display.cvd].good : '#3ddc97');
 const myLatLon = () => gridToLatLon(settings.myGrid);
@@ -1712,6 +1718,10 @@ function renderSpots() {
   const today = new Date().toISOString().slice(0, 10);
   const worked = new Set(qsos.filter((q) => q.timeOn.slice(0, 10) === today).map((q) => q.call));
   const myRefActive = activeRefs(settings).length > 0;
+  const hunted = huntedParks();
+  /** A shape before the call as well as a colour, so it reads in colour-blind mode too: ✓ worked today, ★ new park. */
+  const mark = (sp: Spot) => worked.has(sp.call) ? '<span class="mk mk-worked" title="Worked today">✓</span>'
+    : sp.sigs.includes('POTA') && sp.refs.some((r) => /^[A-Z0-9]{1,4}-\d{4,5}$/.test(r.id) && !hunted.has(r.id)) ? '<span class="mk mk-new" title="A park you haven\'t worked">★</span>' : '';
   document.querySelectorAll<HTMLElement>('[data-sort]').forEach((th) =>
     th.classList.toggle('sorted', th.dataset.sort === sort.key));
 
@@ -1728,8 +1738,8 @@ function renderSpots() {
   $('#spotRows').innerHTML = rows.map(({ sp, ref, name, d, cls }) => `
     <tr class="${cls}" data-spot="${esc(sp.id)}"${sp.merged ? ` title="${sp.merged} spots merged from ${esc((sp.sources ?? []).join(', '))}"` : ''}>
       <td class="mono dim">${ageText(sp.time)}${sp.merged ? `<sup class="mrg">×${sp.merged}</sup>` : ''}</td>
-      <td class="mono call">${esc(sp.call)}</td>
-      <td class="mono fq">${(sp.freqHz / 1000).toFixed(1)}</td>
+      <td class="mono call">${mark(sp)}${esc(sp.call)}</td>
+      <td class="mono fq" style="--bc:${bandColor(sp.freqHz)}">${(sp.freqHz / 1000).toFixed(1)}</td>
       <td><span class="mb m-${modeClass(sp.mode)}">${esc(sp.mode || '?')}</span></td>
       <td>${sp.sig !== 'DX' ? sp.sigs.map((x) => `<span class="sb" style="--c:${SIG_COLORS[x] ?? '#8b9bab'}">${esc(x)}</span>`).join(' ') : '<span class="dim">DX</span>'}</td>
       <td class="mono">${esc(ref)}${spotTags(sp)}</td>
@@ -1737,13 +1747,13 @@ function renderSpots() {
       <td class="ell dim">${esc(sp.location ?? '')}</td>
       <td class="mono dim">${d === null ? '' : Math.round(toUnit(d, settings.units))}</td>
       <td class="acts"><button class="mini logat" data-logspot="${esc(sp.id)}" title="Log a QSO with ${esc(sp.call)}">@</button></td>
-      <td class="acts"><button class="mini" data-hide="${esc(sp.call)}" title="Hide ${esc(sp.call)} for this session">✕</button></td>
+      <td class="acts"><button class="mini" data-hide="${esc(sp.call)}" title="Hide ${esc(sp.call)} for this session" aria-label="Hide">${icon('x')}</button></td>
     </tr>`).join('') || `<tr><td colspan="11" class="hint" style="padding:16px">${esc(emptySpotsText())}</td></tr>`;
   $('#spotCards').innerHTML = rows.map(({ sp, ref, name, d, cls }) => `
     <div class="card ${cls}" data-spot="${esc(sp.id)}" role="button" tabindex="0">
       <button class="mini logat cardlog" data-logspot="${esc(sp.id)}" title="Log a QSO with ${esc(sp.call)}">@</button>
-      <span class="mono fq">${(sp.freqHz / 1000).toFixed(1)}</span>
-      <b class="mono call">${esc(sp.call)}</b>
+      <span class="mono fq" style="color:${bandColor(sp.freqHz)}">${(sp.freqHz / 1000).toFixed(1)}</span>
+      <b class="mono call">${mark(sp)}${esc(sp.call)}</b>
       <span class="mb m-${modeClass(sp.mode)}">${esc(sp.mode || '?')}</span>
       <span class="dim age">${ageText(sp.time)}</span>
       <span class="sub">${sp.sig !== 'DX' ? `<span class="sb" style="--c:${SIG_COLORS[sp.sig] ?? '#8b9bab'}">${esc(sp.sig)}</span> ${esc(ref)} · ` : ''}${esc(name)}${d !== null ? ` · ${fmtDist(d, settings.units)}` : ''}</span>

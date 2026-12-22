@@ -1129,3 +1129,16 @@ button .ico + *, button .ico { margin: 0; }
 button:has(> .ico) { gap: 6px; }
 .snav .spage .ico { margin-right: 6px; }
 button.mini .ico { width: 1em; height: 1em; }
+
+/* Spot list: band colour on the frequency, a shape for worked / new, and the row's actions on hover. */
+.spots td.fq { color: var(--bc, inherit); }
+.mk { display: inline-block; width: 1.2em; margin-left: -0.2em; font-weight: 700; }
+.mk-worked { color: var(--dim); }
+.mk-new { color: var(--warn); }
+@media (hover: hover) {
+  .spots td.acts button { opacity: .2; transition: opacity .15s; }
+  .spots tr:hover td.acts button, .spots tr.sel td.acts button, .spots td.acts button:focus-visible { opacity: 1; }
+}
+/* The rig bar in three parts: radio, meters, transmit. */
+.rigbar > .meters, .rigbar > .pwr { border-left: 1px solid var(--line); padding-left: 10px; }
+.rigbar > .pwr { margin-left: 2px; }
