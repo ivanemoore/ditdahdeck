@@ -37,6 +37,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
         <button class="sm" data-tune="-1" aria-label="Down">▼</button>
       </div>
     </div>
+    <select id="opMode" class="sm opmode" aria-label="SSB, CW or Digital" title="SSB, CW or Digital: sets the radio's mode and frequency, the spot filter and the screen"><option value="ssb">SSB</option><option value="cw">CW</option><option value="digi">Digital</option><option value="" hidden>—</option></select>
     <select id="rigBand" class="sm" aria-label="Band">${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}<option value="" hidden>—</option></select>
     <select id="rigMode" class="sm" aria-label="Mode">${RIG_MODES.map((m) => `<option>${m}</option>`).join('')}</select>
     <div class="meters" id="meters" title="S-meter on receive; power and SWR on transmit">
@@ -83,14 +84,13 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <select id="fAge" class="sm" aria-label="Max age">${[10, 20, 30, 60].map((m) => `<option value="${m}">≤ ${m} min</option>`).join('')}</select>
     <input id="fCall" class="sm" placeholder="Find call / ref" autocapitalize="characters" />
     <span class="hint" id="spStatus"></span>
-    <a class="hint spcredit" id="spCredit" href="https://www.spottedham.com/" target="_blank" rel="noopener" hidden title="Some spots come from SpottedHam.com">+ Spotted Ham</a>
     <button id="btnSpRefresh" class="sm" title="Refresh spots">⟳</button>
     <div class="tools">
       <button id="btnMap" class="sm ${pane() === 'map' ? 'on' : ''}" title="Show the map on the right (click again to hide)">Map</button>
       <button id="btnBandMap" class="sm ${pane() === 'band' ? 'on' : ''}" title="Band map: spots on a frequency scale (click again to hide)">Band</button>
-      <button id="btnFt8" class="sm ${settings.ft8Mode ? 'on' : ''}" title="Digital modes full screen (FT8, FT4, PSK, RTTY, Olivia, Feld Hell, WSPR); click again to go back to spots">Digital</button>
+      <button id="btnFt8" class="sm gone" title="Digital modes full screen (FT8, FT4, PSK, RTTY, Olivia, Feld Hell, WSPR); click again to go back to spots">Digital</button>
       <button id="btnAct" class="sm" title="Activate: note the calls you hear in a pile-up and log them one by one">Activate</button>
-      <button id="btnCwToggle" class="sm" title="CW keyboard">CW</button>
+      <button id="btnCwToggle" class="sm gone" title="CW keyboard">CW</button>
       <button id="btnVkToggle" class="sm" hidden title="Voice keyer">Voice</button>
       <button id="btnWf" class="sm" title="Waterfall across the bottom of the screen: click a signal to tune the radio to it. PSK, RTTY, Olivia, Feld Hell and WSPR are on the Digital screen.">Waterfall</button>
       <button id="btnLogbook" class="sm ${logShown() ? 'on' : ''}" title="Show the logbook on the right (click again to hide)">Logbook <span id="logCount" class="pill">0</span></button>
@@ -111,6 +111,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <div id="spotCards" class="cards"></div>
     </section>
     <aside class="map-pane ${pane() === 'map' && logShown() ? 'dual' : ''} ${settings.logView.place === 'below' ? 'stack' : ''}">
+      <div class="view-spots" id="spotsWin" hidden></div>
       <div class="view-map" id="mapView" ${pane() === 'map' ? '' : 'hidden'}>
         <div id="map"></div>
         <div class="heardbox"><button class="sm" id="btnHeard" title="Who's hearing you right now? PSK Reporter (digital) and the Reverse Beacon Network (CW)">Heard me</button><select class="sm" id="heardWin" title="How far back" hidden>${[1, 3, 5, 15, 30, 60].map((m) => `<option value="${m}" ${m === 15 ? 'selected' : ''}>${m}m</option>`).join('')}</select><button class="sm" id="heardRefresh" title="Refresh now (it also refreshes every minute)" hidden>⟳</button><span class="hint" id="heardInfo"></span></div>

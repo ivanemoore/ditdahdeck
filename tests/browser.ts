@@ -122,7 +122,7 @@ async function main() {
     {
       const pg = await page(READY);
       await pg.click('#btnDemo'); await pg.waitForTimeout(1200);
-      await pg.click('#btnFt8'); await pg.waitForTimeout(800);
+      await pg.selectOption('#opMode', 'digi'); await pg.waitForTimeout(800);
       const modes = await pg.$$eval('#f8Mode option', (o) => o.map((x) => (x as HTMLOptionElement).value).join(','));
       ok(modes === 'FT8,FT4,PSK31,PSK63,PSK125,RTTY,OLIVIA,HELL,WSPR', `mode menu: ${modes}`);
       await pg.selectOption('#f8Mode', 'RTTY'); await pg.waitForTimeout(600);
@@ -144,7 +144,12 @@ async function main() {
       await pg.selectOption('#f8Mode', 'FT8'); await pg.waitForTimeout(500);
       ok(await pg.isVisible('.f8cols'), 'back to FT8');
       await pg.click('#f8Back'); await pg.waitForTimeout(400);
+      ok(await pg.isVisible('#spotsWin') && await pg.isVisible('#spotsWin .filters'), 'Spots window beside the Digital screen');
+      await pg.selectOption('#opMode', 'ssb'); await pg.waitForTimeout(600);
       ok(await pg.evaluate(() => !document.querySelector('#wfStrip')!.classList.contains('indigi')), 'strip returns to the main screen');
+      ok(await pg.evaluate(() => document.querySelector('.filters')!.nextElementSibling === document.querySelector('main.body') && document.querySelector('main.body')!.firstElementChild!.classList.contains('spots-pane')), 'filters and spot list back on the main screen');
+      await pg.selectOption('#opMode', 'cw'); await pg.waitForTimeout(800);
+      ok(await pg.isVisible('#cwStrip') && (await pg.inputValue('#rigMode')).startsWith('CW'), 'CW: CW panel open and the radio in CW');
       await pg.context().close();
     }
   } finally {

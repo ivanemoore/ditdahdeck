@@ -18,6 +18,8 @@ export interface Settings {
   cwSlot: 1 | 2 | 3 | 4 | 5;
   macros: { label: string; text: string }[];
   bandMemory: Record<string, { hz: number; mode: string }>;
+  /** SSB, CW or Digital (the menu left of the band menu). */
+  opMode?: 'ssb' | 'cw' | 'digi';
   /** Where CW was last used on each band (the CW panel goes back there). */
   cwFreqs?: Record<string, number>;
   keepAwake: boolean;
@@ -128,6 +130,8 @@ export const RIG_MODELS: { id: RigModel; label: string; baud: number; stopBits: 
 export const rigInfo = (id: RigModel) => RIG_MODELS.find((r) => r.id === id) ?? RIG_MODELS[0];
 
 export interface Ft8Settings {
+  /** The spots shown beside the Digital screen. */
+  spotsWin?: boolean;
   /** Where the radio was the last time the Digital screen was used: going back there returns to it. */
   lastFreqHz?: number;
   other?: string;       // Digital screen in a keyboard/beacon mode (PSK31, RTTY, OLIVIA, HELL, WSPR); '' = FT8/FT4

@@ -1002,3 +1002,19 @@ button.on .pill { background: #111; color: var(--accent); }
 .f8roster .rhdr > *:nth-child(5), .f8roster .rhdr > *:nth-child(6) { text-align: right; }
 .f8roster .rhdr > * { white-space: nowrap; }
 .f8roster .rrow > span:nth-child(7) { text-align: center; }
+
+/* Buttons replaced by the SSB / CW / Digital menu. */
+.gone { display: none !important; }
+.opmode { font-weight: 600; }
+/* The spots beside the Digital screen: the filter bar and list moved into the side pane. */
+.view-spots { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.view-spots[hidden] { display: none; }
+.ft8mode .view-spots .filters { display: flex !important; flex-wrap: wrap; }
+.view-spots .filters .tools { display: none; }
+.view-spots .spots-pane { overflow: auto; }
+.map-pane.spotswin { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) !important; }
+.map-pane.spotswin > :not(.view-spots) { display: none !important; }
+.ft8mode .ft8 > .map-pane.spotswin { display: grid !important; }
+.view-spots > .filters { grid-row: 1; align-self: start; align-content: flex-start; border-top: 0; }
+.view-spots > .spots-pane { grid-row: 2; }
+.view-spots { grid-template-rows: auto minmax(0, 1fr) !important; }

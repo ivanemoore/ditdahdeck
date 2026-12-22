@@ -480,7 +480,7 @@ function updateVkStrip() {
 void refreshClips();
 void isRecording;
 
-let cwManual: boolean | null = null; // null = follow the rig's mode
+let cwManual: boolean | null = settings.opMode === 'cw' && !settings.ft8Mode; // the CW panel: on in CW (the SSB / CW / Digital menu)
 /** Whether this radio can send CW from the keyboard (CAT CW or a keying line). */
 let cwCanSend = true;
 /** The mode before the CW panel switched the radio to CW (put back when the panel is closed). */
@@ -492,37 +492,102 @@ const rigAutoS = () => settings.rigAuto ?? { cwrLow: true, moveSegment: true };
 function cwFor(hz: number, r: Radio): Mode {
   return rigAutoS().cwrLow !== false && r.caps.modes.includes('CW-R') && ssbFor(hz) === 'LSB' ? 'CW-R' : 'CW';
 }
-$('#btnCwToggle').addEventListener('click', () => void toggleCw());
-async function toggleCw() {
-  cwManual = !isCwStripShown();
-  // CW is for the main screen: leave the Digital screen (without its USB/LSB change: CW is set below).
-  if (cwManual && settings.ft8Mode) setFt8Mode(false, false);
-  updateCwStrip();
-  // Opening the CW panel puts the radio in CW (CW-R on the LSB bands) in the CW part of the band; closing it
-  // puts back the mode and frequency it had before, if we changed them.
+$('#btnCwToggle').addEventListener('click', () => void setOpMode(isCwStripShown() ? 'ssb' : 'cw'));
+
+/**
+ * A menu where picking the entry that's already selected still does something (tune again: the radio may have
+ * moved). Browsers send no change event for that, so the menu is blank while it's open, and puts the entry back
+ * if nothing was picked.
+ */
+function pickAgain(sel: HTMLSelectElement) {
+  let prev = '', t: ReturnType<typeof setTimeout> | undefined;
+  const end = () => { clearTimeout(t); if (!sel.dataset.picking) return; delete sel.dataset.picking; if (sel.value === '') sel.value = prev; };
+  sel.addEventListener('mousedown', () => {
+    if (sel.dataset.picking || !sel.value || ![...sel.options].some((o) => o.value === '')) return;
+    prev = sel.value; sel.dataset.picking = '1'; sel.value = '';
+    t = setTimeout(end, 8000);
+  });
+  sel.addEventListener('change', () => { clearTimeout(t); delete sel.dataset.picking; }, true);
+  sel.addEventListener('blur', end);
+  sel.addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'Tab') end(); });
+}
+pickAgain($('#rigBand') as HTMLSelectElement);
+pickAgain($('#f8Band') as HTMLSelectElement);
+// ---- SSB / CW / Digital (the menu left of the band menu) ----
+type OpMode = 'ssb' | 'cw' | 'digi';
+const curOpMode = (): OpMode => (settings.ft8Mode ? 'digi' : cwManual ? 'cw' : 'ssb');
+/** The menu shows where we are (also after a spot click or the Activate screen changed it). */
+function syncOpModeUi() {
+  const m = curOpMode();
+  const sel = $('#opMode') as HTMLSelectElement | null;
+  if (sel && !sel.dataset.picking && sel.value !== m) sel.value = m;
+  if (settings.opMode !== m) { settings.opMode = m; save(settings); }
+}
+/**
+ * Switch between SSB, CW and Digital. This is the one place the band and mode change by themselves:
+ * - SSB: the spots filtered to SSB; the radio to USB/LSB, moved to the phone part of the band if it isn't there.
+ * - CW: the spots filtered to CW, the CW decoder and keyboard at the bottom; the radio to CW or CW-R in the CW part.
+ * - Digital: the Digital screen, the radio to the selected mode's frequency (picking Digital again tunes it again).
+ */
+async function setOpMode(m: OpMode) {
+  const prev = curOpMode();
+  if (m !== 'digi') settings.spots.modes = [m === 'cw' ? 'CW' : 'SSB'];
+  if (m === 'digi') {
+    if (cwManual) { cwManual = false; modeBeforeCw = null; freqBeforeCw = 0; updateCwStrip(); }
+    if (!settings.ft8Mode) setFt8Mode(true);
+    else modeForScreen(true);
+  } else {
+    if (prev === 'cw' && m !== 'cw') {
+      const b = bandOf(st.freqHz);
+      if (b && st.mode.startsWith('CW')) settings.cwFreqs = { ...settings.cwFreqs, [b.name]: st.freqHz };
+    }
+    if (settings.ft8Mode) setFt8Mode(false, false);
+    cwManual = m === 'cw';
+    modeBeforeCw = null; freqBeforeCw = 0;
+    updateCwStrip();
+    await tuneForOpMode(m);
+  }
+  syncOpModeUi();
+  save(settings);
+  renderSfMenu();
+  renderSpots();
+}
+/** SSB or CW: the right mode for the band and radio, in the right part of the band. */
+async function tuneForOpMode(m: 'ssb' | 'cw') {
   const r = radio;
   if (!r || !st.connected || st.tx) return;
+  const band = bandOf(st.freqHz);
+  const move = rigAutoS().moveSegment !== false;
   try {
-    if (cwManual) {
-      const band = bandOf(st.freqHz), seg = band ? CW_SEGMENTS[band.name] : undefined;
-      if (!st.mode.startsWith('CW')) modeBeforeCw = st.mode === 'DATA-U' || st.mode === 'DATA-L' ? ssbFor(st.freqHz) : st.mode;
-      freqBeforeCw = 0;
-      if (seg && rigAutoS().moveSegment !== false && (st.freqHz < seg.lo || st.freqHz > seg.hi)) {
-        freqBeforeCw = st.freqHz;
-        const to = settings.cwFreqs?.[band!.name] ?? seg.start;
-        await r.setFrequency(to);
-        flash(`CW: ${(to / 1e6).toFixed(3)} MHz`);
-      }
-      await r.setMode(cwFor(freqBeforeCw || st.freqHz, r));
+    if (m === 'cw') {
+      const seg = band ? CW_SEGMENTS[band.name] : undefined;
+      let hz = st.freqHz;
+      if (seg && move && (hz < seg.lo || hz > seg.hi)) { hz = settings.cwFreqs?.[band!.name] ?? seg.start; await r.setFrequency(hz); flash(`CW: ${(hz / 1e6).toFixed(3)} MHz`); }
+      await r.setMode(cwFor(hz, r));
     } else {
-      const band = bandOf(st.freqHz);
-      // Remember where CW was used on this band, to come back to it.
-      if (band && st.mode.startsWith('CW')) { settings.cwFreqs = { ...settings.cwFreqs, [band.name]: st.freqHz }; save(settings); }
-      if (freqBeforeCw && bandOf(freqBeforeCw)?.name === band?.name) await r.setFrequency(freqBeforeCw);
-      if (modeBeforeCw && st.mode.startsWith('CW')) await r.setMode(modeBeforeCw);
-      modeBeforeCw = null; freqBeforeCw = 0;
+      let hz = st.freqHz;
+      if (band && move && !inPhoneSegment(hz)) {
+        const mem = settings.bandMemory[band.name];
+        hz = mem && inPhoneSegment(mem.hz) && (mem.mode === 'USB' || mem.mode === 'LSB') ? mem.hz : band.startMode === 'CW' ? CW_SEGMENTS[band.name]?.start ?? band.start : band.start;
+        await r.setFrequency(hz);
+        flash(`SSB: ${(hz / 1e6).toFixed(3)} MHz`);
+      }
+      // 30 m has no phone: CW there.
+      await r.setMode(band?.startMode === 'CW' ? cwFor(hz, r) : ssbFor(hz));
     }
   } catch (e) { log('err', (e as Error).message); }
+}
+{
+  const sel = $('#opMode') as HTMLSelectElement;
+  sel.value = curOpMode();
+  sel.addEventListener('change', () => void setOpMode(sel.value as OpMode));
+  // Picking the same entry again (Digital → Digital) tunes again: the radio may have been moved since.
+  pickAgain(sel);
+  // Keep it just left of the band menu when the rig bar is rearranged (Edit layout orders it with CSS order).
+  const rb = $('#rigBand') as HTMLElement;
+  const follow = () => { sel.style.order = rb.style.order; };
+  new MutationObserver(follow).observe(rb, { attributes: true, attributeFilter: ['style'] });
+  follow();
 }
 const isCwStripShown = () => !($('#cwStrip') as HTMLElement).hidden;
 function updateCwStrip() {
@@ -1168,26 +1233,42 @@ $('#heardRefresh').addEventListener('click', () => void refreshHeard());
 const psk = new PskReporter((data) => udpSend('report.pskreporter.info', 4739, data),
   () => ({ call: settings.myCall, grid: settings.myGrid, software: `DitDahDeck ${__APP_VERSION__}`, enabled: settings.psk.upload && canSendUdp() }));
 $('#btnFt8').addEventListener('click', () => setFt8Mode(!settings.ft8Mode));
-$('#f8Back').addEventListener('click', () => setFt8Mode(false));
+$('#f8Back').addEventListener('click', () => { settings.ft8.spotsWin = !settings.ft8.spotsWin; save(settings); placePane(); renderSpots(); });
 $('#f8Act').addEventListener('click', () => setActMode(true));
 $('#f8Gear').addEventListener('click', () => $('#btnSettings').click());
 /**
  * In FT8 mode the right-hand pane (map / logbook) moves into the FT8 screen, beside the waterfall and decodes,
  * and goes back next to the spots list when you leave FT8.
  */
+let spotsHome: { filtersNext: Node | null } | null = null;
+/** Digital screen: the filter bar and spot list move into the side pane as a Spots window, and back after. */
+function placeSpotsWin(on: boolean) {
+  const win = $('#spotsWin'), filters = document.querySelector<HTMLElement>('.filters')!, list = document.querySelector<HTMLElement>('.spots-pane')!;
+  const body = document.querySelector<HTMLElement>('main.body')!;
+  if (!spotsHome) spotsHome = { filtersNext: filters.nextSibling };
+  if (on && filters.parentElement !== win) win.append(filters, list);
+  if (!on && filters.parentElement === win) { body.parentNode!.insertBefore(filters, body); body.prepend(list); }
+  win.hidden = !on;
+  document.querySelector('.map-pane')!.classList.toggle('spotswin', on);
+  $('#f8Back').classList.toggle('on', on);
+}
 function placePane() {
   const aside = document.querySelector<HTMLElement>('.map-pane')!;
   const ft8View = $('#ft8View');
-  const inFt8 = settings.ft8Mode && pane() !== 'none';
+  const sw = settings.ft8Mode && !!settings.ft8.spotsWin;
+  placeSpotsWin(sw);
+  const inFt8 = settings.ft8Mode && (pane() !== 'none' || sw);
   if (inFt8 && aside.parentElement !== ft8View) ft8View.append(aside);
   if (!inFt8 && aside.parentElement === ft8View) document.querySelector('main.body')!.append(aside);
   ft8View.classList.toggle('withpane', inFt8);
-  $('#f8Map').classList.toggle('on', pane() === 'map');
-  $('#f8Log').classList.toggle('on', logShown());
+  $('#f8Map').classList.toggle('on', !sw && pane() === 'map');
+  $('#f8Log').classList.toggle('on', !sw && logShown());
   if (pane() === 'map') setTimeout(() => { ensureMap(); map?.invalidateSize(); }, 60);
 }
-$('#f8Map').addEventListener('click', () => setPane('map'));
-$('#f8Log').addEventListener('click', () => setPane('log'));
+// Map and Logbook take the side pane back from the Spots window (and show, if they were hidden).
+const offSpotsWin = () => { if (!settings.ft8.spotsWin) return false; settings.ft8.spotsWin = false; save(settings); return true; };
+$('#f8Map').addEventListener('click', () => { if (offSpotsWin() && pane() === 'map') placePane(); else setPane('map'); });
+$('#f8Log').addEventListener('click', () => { if (offSpotsWin() && logShown()) placePane(); else setPane('log'); });
 /**
  * The keyboard modes (PSK, RTTY, Olivia, Feld Hell) are logged by hand, so the log bar stays at the bottom of the
  * Digital screen for them. FT8/FT4 log by themselves and WSPR makes no QSOs.
@@ -1209,11 +1290,16 @@ function modeForScreen(digital: boolean) {
   if (!radio || !st.connected || st.tx) return;
   const r = radio;
   if (digital) {
-    // Back to where the Digital screen was last used (its mode, FT8, RTTY…, is remembered by the screen itself).
-    const back = settings.ft8.lastFreqHz;
-    if (back && Math.abs(back - st.freqHz) > 50) {
+    // To the selected mode's frequency (FT8 on 20 m → 14.074) on the band the Digital screen was last used on,
+    // through the Digital band menu, which also sets the data mode and, for keyboard modes, the receive offset.
+    const bandName = bandOf(settings.ft8.lastFreqHz ?? 0)?.name ?? bandOf(st.freqHz)?.name;
+    const sel = $('#f8Band') as HTMLSelectElement;
+    if (bandName && [...sel.options].some((o) => o.value === bandName)) {
       digiRestoringUntil = Date.now() + 3000;
-      void r.setFrequency(back).then(() => flash(`Back to ${(back / 1e6).toFixed(3)} MHz, where you last used ${settings.ft8.other || settings.ft8.mode}`)).catch((e: Error) => log('err', e.message));
+      sel.value = bandName;
+      sel.dispatchEvent(new Event('change'));
+      flash(`${digiMode()} on ${bandName} m`);
+      return;
     }
     const want = rigInfo(settings.rig).dataMode;
     const m: Mode = r.caps.modes.includes(want) ? want : 'USB';
@@ -1261,7 +1347,7 @@ function placeDigiSelectors(on: boolean) {
 /** The Digital band menu shows the band the radio is on (it's the only band menu on that screen). */
 function syncDigiBand() {
   const sel = $('#f8Band') as HTMLSelectElement | null;
-  if (!sel) return;
+  if (!sel || sel.dataset.picking) return;
   const b = st.connected ? bandOf(st.freqHz)?.name ?? '' : '';
   const v = [...sel.options].some((o) => o.value === b) ? b : '';
   if (sel.value !== v) sel.value = v;
@@ -1274,6 +1360,8 @@ function setFt8Mode(on: boolean, setMode = true) {
   placePane();
   $('#shell').classList.toggle('ft8mode', on);
   $('#btnFt8').classList.toggle('on', on);
+  if (on) cwManual = false;
+  syncOpModeUi();
   void updateCwRx(isCwStripShown());
   ($('#ft8View') as HTMLElement).hidden = !on;
   placeDigiSelectors(on);
@@ -1312,7 +1400,6 @@ async function refreshSpots() {
   } else notes.push('HOTA unavailable');
   if (sham.status === 'fulfilled') merged = merged.concat(sham.value);
   else if (shOn) notes.push('Spotted Ham unavailable');
-  ($('#spCredit') as HTMLElement).hidden = !(sham.status === 'fulfilled' && sham.value.length);
   spots = merged;
   $('#spStatus').dataset.base = notes.join(' · ');
   checkAlerts();
@@ -1607,7 +1694,10 @@ const spotById = (id?: string) => (id ? shownSpots.get(id) ?? spots.find((x) => 
 function visibleSpots(): Spot[] {
   const fb = ($('#fBand') as HTMLSelectElement).value;
   const band = fb === '@rig' ? rigBand()?.name ?? null : fb || null;
-  let list = filterSpots(spots, { ...spotFilterOpts(), band }, (hz) => bandOf(hz)?.name ?? null).filter((s) => !hiddenCalls.has(s.call) && onRadioBand(s));
+  // On the Digital screen: the spots for its mode (FT8, RTTY…), whatever the SSB/CW mode filter says.
+  const digi = settings.ft8Mode;
+  let list = filterSpots(spots, { ...spotFilterOpts(), band, ...(digi ? { modes: new Set<string>() } : {}) }, (hz) => bandOf(hz)?.name ?? null)
+    .filter((s) => !hiddenCalls.has(s.call) && onRadioBand(s) && (!digi || digiModeKey(modeKey(s.mode)) === digiModeKey(digiMode())));
   for (const sp of list) shownSpots.set(sp.id, sp);
   if (shownSpots.size > 3000) { shownSpots.clear(); for (const sp of list) shownSpots.set(sp.id, sp); }
   list = applyHide(list, settings.spots.hide, hideCtx());
@@ -1761,6 +1851,7 @@ async function tuneToSpot(sp: Spot) {
   qFreq.value = (sp.freqHz / 1000).toFixed(1);
   if (radio && st.connected && !st.tx) {
     try { await goToSpot(sp, radio, m); } catch (e) { log('err', (e as Error).message); }
+    syncOpModeUi();
   }
   updateQInfo();
   scheduleLookup();
@@ -2359,7 +2450,7 @@ function render(s: RadioState) {
   $('#vfoTag').textContent = s.vfo;
   const band = bandOf(s.freqHz);
   const rb = $('#rigBand') as HTMLSelectElement;
-  if (document.activeElement !== rb) rb.value = band?.name ?? '';
+  if (document.activeElement !== rb && !rb.dataset.picking) rb.value = band?.name ?? '';
   rb.classList.toggle('oob', s.connected && !band);
   if (settings.ft8Mode) syncDigiBand();
   const rm = $('#rigMode') as HTMLSelectElement;

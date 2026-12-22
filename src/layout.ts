@@ -53,9 +53,7 @@ export const CONTAINERS: Container[] = [
     key: 'tools', sel: '.filters .tools', dir: 'row', items: [
       { sel: '#btnMap', id: 'tMap', label: 'Map' },
       { sel: '#btnBandMap', id: 'tBand', label: 'Band map' },
-      { sel: '#btnFt8', id: 'tFt8', label: 'Digital' },
       { sel: '#btnAct', id: 'tAct', label: 'Activate' },
-      { sel: '#btnCwToggle', id: 'tCw', label: 'CW' },
       { sel: '#btnWf', id: 'tWf', label: 'Waterfall' },
       { sel: '#btnLogbook', id: 'tLog', label: 'Logbook' },
       { sel: '#btnField', id: 'tField', label: 'Field mode ☀︎' },

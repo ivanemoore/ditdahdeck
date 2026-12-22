@@ -86,17 +86,21 @@ In **Settings → Radio**:
     model has its own list: for example G90 SSB 20 W with CW and data 10 W, and FT-710 SSB 100 W, RTTY 40 W, WSPR
     5 W. Leave a box empty to leave the power alone for that mode.
 
-Then press **Connect** on the rig bar. The radio's mode follows the screen: the Digital screen puts it in its data
-mode (DATA-U on the FT-710, U-D on the G90 — that needs G90 firmware 1.8 or later, otherwise plain USB), the Digital screen also
-goes back to the band and frequency where you last used it (20 m FT8 last time → 14.074 MHz again, in the data mode),
-including when DitDahDeck starts on the Digital screen. On the Digital screen, its mode menu (FT8, RTTY…) and band menu
-(bands at their digital frequencies) take the place of the rig bar's band and mode menus, so there's one place to
-change them. Going back
-to the main screen puts a data mode back to USB or LSB for the band, and opening the **CW** panel puts it in CW — CW-R on
-160, 80 and 40 m where the radio has it — and moves to the CW part of the band (where you last used CW there, or
-the usual spot such as 14.030), then back to the previous mode and frequency when you close it. Leaving Digital also
-moves out of the digital frequencies, to where you last were on that band for phone or its usual phone frequency
-(30 m has no phone, so CW). Both can be turned off in Settings → Radio. With the CW panel open, the band menu stays in CW (CW or CW-R, in the CW part of the new band).
+Then press **Connect** on the rig bar. **SSB / CW / Digital:** the menu just left of the band menu picks how you're operating, and switching it is when the
+radio's mode and frequency change by themselves:
+- **SSB** (the default): the spot list filtered to SSB; the radio in USB or LSB for the band (LSB on 160, 80 and 40 m),
+  moved to the phone part of the band if it isn't there — where you last were on that band, or its usual phone
+  frequency such as 14.285 (30 m has no phone, so CW there).
+- **CW**: the spot list filtered to CW, with the CW decoder and keyboard at the bottom; the radio in CW-R on 160, 80
+  and 40 m (where the radio has it) or CW above, in the CW part of the band (where you last used CW there, or the usual
+  spot such as 14.030). The band menu stays in CW.
+- **Digital**: the Digital screen, with the radio tuned to the selected mode's frequency on the band you last used it
+  on (FT8 on 20 m → 14.074) in its data mode (DATA-U on the FT-710, U-D on the G90 — that needs G90 firmware 1.8 or
+  later, otherwise plain USB). Its mode menu (FT8, RTTY…) and band menu take the place of the rig bar's band and mode
+  menus. Picking Digital, or a band, again tunes the radio there again, in case it has moved.
+
+The moves to the CW and phone parts of the band, and CW-R on the low bands, can be turned off in Settings → Radio.
+Clicking a spot can switch too (see Spots).
 
 **Clicking a spot** takes you to the right place for its mode: a phone spot closes the CW panel and the Digital
 screen and sets USB/LSB (or AM/FM); a CW spot opens the CW panel in CW or CW-R; a digital spot in a mode DitDahDeck
@@ -128,7 +132,7 @@ From the top:
 - **Activation bar** (while activating): your references, QSOs toward the goal (10 for POTA), per-band counts,
   the time on the air, time since your last QSO, **Re-spot** (it glows after 10 quiet minutes) and **QRT**.
 - **Filters and toolbar:** Programs, Spot Filters, band, age and call search on the left. On the right: **Map**,
-  **Band** (a band map), **Digital** (FT8, FT4, PSK, RTTY, Olivia, Feld Hell, WSPR), **Activate**, **CW**,
+  **Band** (a band map), **Activate**,
   **Waterfall** (a plain waterfall: click a signal to tune to it) and **Logbook**.
 - **Spots:** one line per station. Spots of the same station from different sources are merged (the ×2 next
   to the age). Stations worked today are struck through; **NEW PARK** marks parks you haven't hunted.
@@ -188,11 +192,12 @@ whether you've worked them before.
   next one comes up. **Skip** marks one that faded, **Delete** removes it.
 - DitDahDeck warns about dupes (already logged today on this band and mode).
 - The count at the top shows progress toward the program's goal (10 for POTA, 4 for SOTA, 44 for WWFF).
-- **Digital** and **Spots** switch screens; your activation keeps going.
+- The SSB / CW / Digital menu switches screens; your activation keeps going.
 
 ## 7. The Digital screen: FT8, FT4, PSK, RTTY, Olivia, Hell, WSPR
 
-Press **Digital** in the toolbar. Listening starts by itself when the radio is connected. The mode menu at the
+Pick **Digital** in the SSB / CW / Digital menu at the top. Listening starts by itself when the radio is connected.
+**Spots** shows the spots for the selected mode in a window beside it (like **Map** and **Logbook**). The mode menu at the
 top left picks FT8 or FT4 (described first) or one of the [other digital modes](#other-digital-modes-psk-rtty-olivia-feld-hell-and-wspr).
 
 ![The Digital screen](howto/05-digital.png)
@@ -276,7 +281,7 @@ Things on hold, such as FT2 and JTTY, are listed in [FUTURE.md](FUTURE.md).
 
 ## 8. CW
 
-Press **CW** in the toolbar (it also appears when the radio is in CW).
+Pick **CW** in the SSB / CW / Digital menu at the top.
 
 ![The CW keyboard and decoder](howto/07-cw.png)
 
