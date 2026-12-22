@@ -151,13 +151,18 @@ From the top:
 - **Rig bar:** the frequency (scroll, drag or click the digits; ↑/↓ and ←/→ on the Mac), band, mode, S / PO /
   SWR meters, power, **Tune**, **Rig ▾** (filters, noise reduction, notch, split, VFO A/B) and **PTT**.
 - **Activation bar** (while activating): your references, QSOs toward the goal (10 for POTA), per-band counts,
-  the time on the air, time since your last QSO, **Re-spot** (it glows after 10 quiet minutes) and **QRT**.
-- **Filters and toolbar:** Programs, Spot Filters, band, age and call search on the left. On the right: **Map**,
+  the time on the air, time since your last QSO, **P2P** (other activators on the air), **Re-spot** (it glows
+  after 10 quiet minutes), **Summary** and **QRT**.
+- **Filters and toolbar:** Programs, Spot Filters, band, age and call search on the left. On the right: the
+  **SFI / K** pill (solar flux and K-index; the dot shows how the radio's band is doing right now; click it for
+  band conditions by day and night and to turn on the greyline), **Sats** (with a 2 m / 70 cm radio), **Map**,
   **Band** (a band map), **Activate**,
   **Waterfall** (a plain waterfall: click a signal to tune to it) and **Logbook**.
-- **Spots:** one line per station. Spots of the same station from different sources are merged (the ×2 next
-  to the age). Stations worked today are struck through; **NEW PARK** marks parks you haven't hunted.
-- **Map:** spots by program, your location, and a band × continent activity grid underneath.
+- **Spots:** one line per station, with the frequency in its band's colour. Spots of the same station from
+  different sources are merged (the ×2 next to the age). ✓ marks stations worked today and ★ parks you haven't
+  hunted. On the Mac the row's buttons appear when you point at it.
+- **Map:** spots by program, your location, day and night if you turn on the greyline (Settings → Display → Map,
+  or the SFI pill), and a band × continent activity grid underneath for the radio's bands.
 - **Log bar** (bottom): always there for logging.
 
 Every border between panes can be dragged to resize it (double-click a border to reset it). The sizes are
@@ -173,6 +178,10 @@ whether you've worked them before.
 
 - Make the contact, fix the reports if needed, and press **Enter** (or **Log**). **Esc** clears the log bar;
   **/** or **c** jumps to the call field.
+- **↩ Back** (next to the frequency) appears after you click spots: it takes the radio back to where you were
+  before (frequency, mode and screen). It stays for 30 minutes.
+- The name and state fill in as you type a call: straight away from the offline database or your last QSO with
+  them, then from the callbook.
 - **@** on a spot opens a full Log QSO window filled in from the spot, for when you want to check everything
   first.
 - **✕** hides a station for the session.
@@ -188,7 +197,8 @@ whether you've worked them before.
   cluster / RBN" in Spot Filters; once you pick specific programs, only spots of those programs show, plus DX spots
   if you tick DX too.
 - **Spot Filters ▾** chooses modes, DX cluster/RBN spots, and what to hide (worked stations, worked parks,
-  worked grids) or show only (DX, event stations, your watch list).
+  worked grids) or show only (DX, event stations, your watch list, **parks I haven't worked**, or **other
+  activators** for park-to-park).
 - **Alerts** (Settings → Spots & alerts): watch calls and references, new parks, new countries; you get a ★, a
   chime and a notification.
 - **Callsign lookup** (Settings → Accounts): QRZ.com, HamQTH, HamDB, Callook or Spothole, with a fallback.
@@ -201,8 +211,12 @@ whether you've worked them before.
    (Settings → Spots & alerts → Self-spotting; get it at spottedham.com → API Keys), every Spot me also goes to
    Spotted Ham. Self-spots made without signal are sent when you're back online.
 3. Work your hunters: on the Activate page for phone and CW, or on the Digital screen for FT8/FT4.
-4. **Re-spot** when it goes quiet. **QRT** sends a QRT spot to every program and offers to finish the
-   activation (log files and uploads, [section 10](#10-after-the-activation-log-files-and-uploads)).
+4. **Re-spot** when it goes quiet. **P2P** in the activation bar counts other activators you haven't worked on
+   that band today; click it to show only them.
+5. **QRT** sends a QRT spot to every program, shows the **activation summary** (QSOs, a map of where your contacts
+   were, bands, modes and time on the air; **Save picture** to share it) and offers to finish the activation (log
+   files and uploads, [section 10](#10-after-the-activation-log-files-and-uploads)). **Summary** shows it any time
+   during the activation, and Logbook ⋯ → **Activation summaries…** has the earlier ones.
 
 **The Activate page** is built for pile-ups:
 
@@ -323,7 +337,8 @@ Nothing in practice transmits: the sound comes from your computer or phone, and 
   Check them in the practice window: click **A/B** to change who sent an over, click its text to fix what the
   decoder read, ✕ removes an over.
 - **Practice** (on the CW panel) opens the practice window. Pick one of your recordings, or a made-up **POTA**,
-  **Ragchew** or **Contest** QSO with you as station B. Tick the overs to use, then pick how to practise:
+  **Ragchew** or **Contest** QSO with you as station B, or **From my log**: a made-up QSO with a station you've
+  worked (their call, name, state and park). Tick the overs to use, then pick how to practise:
   - **Listen:** plays them in turn; the text shows after each (or always, or never).
   - **Copy: repeat what you hear:** plays an over, or a piece of it (about 5 words, 2 words or one word), then you
     send it back with your key, or type it and press Enter. You get a score, with missed words crossed out.
@@ -348,6 +363,10 @@ Nothing in practice transmits: the sound comes from your computer or phone, and 
     with 8 WPM spacing, where the club starts.
   - Copy each prompt by keying it back or typing it. Each character shows how often you've had it right, and the
     ones you miss come up more often.
+- **Warm up on my weakest characters:** a quick drill on the characters you miss most (once you've practised a few
+  lessons).
+- **Export / Import** (next to Recordings): save the selected recording, or all of them, as a `.ddcw` file to move to
+  another device or share with a friend, and add recordings from one.
 - A **waterfall** above the practice text shows what's playing, recordings and made-up QSOs, and your own
   sidetone, in the same colours as the Digital screen's waterfall. Marks along its top show each station's tone.
 
@@ -431,6 +450,16 @@ each QSO's notes.
   map, zoomed the way you'll want it. DitDahDeck doesn't bulk-download maps, because OpenStreetMap's
   volunteer-run servers ask apps not to. Settings → Advanced shows how much is kept and can clear it.
 - **Parks and summits near you** and the **offline callsign database** are in Settings → Advanced.
+- **Second backup copy** (Mac, Settings → Logging → Log backups): pick a folder in iCloud Drive (or Google Drive,
+  Dropbox) and every backup is written there too.
+- **USB drops:** with **Reconnect by itself if the USB connection drops** on (Settings → Radio, on by default), the
+  app opens the radio again when it comes back, and un-keys it. After three drops in 90 seconds it stops and asks
+  you to check the cable.
+- **Satellites** (**Sats** on the toolbar, shown when the radio has 2 m or 70 cm, for example a UV-K5 set up as
+  "Other radio"): FM satellite passes over your grid in the next day (ISS, SO-50, AO-27, LilacSat-2). Click a pass
+  for its sky track and five pairs of listen/send frequencies, Doppler-corrected and rounded to 5 kHz steps, to save
+  as memories and step through. During the pass it shows the frequencies and where to point live. Orbits come from
+  CelesTrak and are refreshed daily. Satellite frequencies change: check AMSAT's status page before a pass.
 
 ## 13. On a phone
 

@@ -40,7 +40,9 @@ logbook and uploads, with screenshots.
   lowest power, then the power goes back) and a power setting per mode for each radio.
 - **Spots:** POTA, SOTA, WWFF, HOTA, WWBOTA, LLOTA, Tiles on the Air, GMA, HEMA, DTMBA, JCC, DFCF, IIA and more through
   [Spothole](https://spothole.app), plus DX cluster/RBN and [Spotted Ham](https://www.spottedham.com/). Duplicate spots from different sources are merged.
-  Click a spot to tune the radio and fill in the log bar. Filters, alerts, a band map and a map view.
+  Click a spot to tune the radio and fill in the log bar (and **↩ Back** to return where you were). Filters (including
+  "parks I haven't worked" and "other activators" for park-to-park), alerts, a band map and a map view with day and
+  night (greyline). A **solar flux / K-index** pill shows band conditions at a glance.
 - **Logging:** a log bar that's always there, callsign lookup (QRZ, HamQTH, HamDB, Callook, Spothole), a local
   log, UDP logging in the WSJT-X format (Ham2K PoLo and others), and uploads to QRZ, Club Log, World Radio
   League, eQSL and LoTW, or hold them for review first.
@@ -49,20 +51,27 @@ logbook and uploads, with screenshots.
   distance, and the QSOs drawn on the map beside it. Click a callsign for its page: callbook details, beam
   heading, their local time and every contact you've had with them.
 - **Activating:** set what you're activating (n-fers welcome), self-spot (also to Spotted Ham with its API key), Re-spot and QRT, a full-screen
-  **Activate** page for pile-ups, and activation log files in each program's own format.
+  **Activate** page for pile-ups, a **P2P** count of other activators on the air, an **activation summary** card
+  after QRT (QSOs, a map of your contacts, bands, modes, time on the air) to save as a picture, and activation log
+  files in each program's own format.
 - **FT8 / FT4:** built-in decoder and transmitter, auto-sequencing, CQ with the program word (CQ POTA),
   hunting with auto-call, a Waiting list so everyone who calls gets worked, automatic logging, a power
   check before transmitting, **Clear spot** to find an open lane, and a GridTracker-style call roster (call, grid,
   country, state, signal, age, and whether they heard you on PSK Reporter).
 - **CW:** keyboard sending (through the radio's memory or by keying a line on the second USB port), macros,
   Enter-sends-message, and a CW decoder. **CW practice:** record real QSOs off the air and replay them to copy
-  along, or work one side yourself with a paddle, key, MIDI adapter or your keyer's sidetone, without transmitting.
+  along, or work one side yourself with a paddle, key, MIDI adapter or your keyer's sidetone, without transmitting;
+  LICW lessons, a warm-up on your weakest characters, made-up QSOs (also with stations from your own log), and
+  recordings you can export and import.
 - **Keyboard modes and WSPR:** the Digital screen also reads and sends PSK31/63/125, RTTY (45.45–75 baud,
   170–850 Hz shift), Olivia (4/125 to 32/1000) and Feld Hell, a WSPR beacon, and a WSPR decoder that lists
   everything heard each two-minute cycle (with optional WSPRnet upload). The Band menu knows each mode's usual
   frequencies, clicking a callsign in received text fills in the log bar, and PSK Reporter gets keyboard-mode
   stations too.
-- **In the field:** automatic daily log backups (Mac), map tiles kept for use without signal, the radio's supply
+- **Satellites:** with a 2 m / 70 cm radio (such as a UV-K5 set up as "Other radio"), FM satellite passes over your
+  grid with the Doppler-corrected frequencies to dial, where to point, and a sky track.
+- **In the field:** automatic daily log backups (Mac, with an optional second copy in iCloud Drive or another synced
+  folder), reconnecting by itself when the radio's USB connection drops, map tiles kept for use without signal, the radio's supply
   voltage with a low-battery warning (FT-710), and ☀︎ field mode (bigger text, higher contrast for sunlight).
 - **Getting started and help:** a first-run setup (callsign, grid, radio, audio) and a diagnostics report for bug
   reports (Settings → Advanced), with passwords and keys taken out.
@@ -93,7 +102,9 @@ The [How-To guide](docs/HOWTO.md#3-set-up-your-radio) has the details.
 - PSK Reporter, WSPRnet and Spotted Ham uploads, and the QRZ / Club Log / World Radio League / eQSL / LoTW
   uploads against the live services (tested against recorded API formats).
 - The FT-710 supply voltage (meter 8, scaled the way Hamlib does) and the shared audio input on Android.
-- The Mac app's backup folder and diagnostics Save dialog (the Electron side couldn't be run here).
+- The Mac app's backup folders and diagnostics Save dialog (the Electron side couldn't be run here), and
+  reconnecting after a USB drop on the Mac (tested on Android before; the Mac version is new).
+- Satellite pass times and Doppler figures (checked against SGP4 test cases, not yet worked on the air).
 - Android: some phones drop the radio's USB connection while its audio is streaming. See
   [Troubleshooting](docs/HOWTO.md#14-troubleshooting).
 
