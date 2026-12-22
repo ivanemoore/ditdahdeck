@@ -68,6 +68,7 @@ import { fmtDist, toUnit, unitMetres } from './units';
 import { addSplitter, clamp } from './ui/splitter';
 import { initBackup } from './ui/backup';
 import { buildSettingsNav, type SettingsNav } from './ui/settingsnav';
+import { buildSummary, initSummary } from './ui/actsummary';
 import { CwRecorder, defaultPractice, initPractice } from './ui/practice';
 import { initRigAuto, opModeKey } from './rigauto';
 import { CachedTiles, clearTileCache, tileCacheStats } from './maptiles';
@@ -899,7 +900,9 @@ function renderMap(list: Spot[]) {
 function renderActivity(list: Spot[]) {
   if (!showMap()) return;
   const conts = ['NA', 'SA', 'EU', 'AF', 'AS', 'OC'];
-  const bands = BANDS.map((b) => b.name);
+  // The radio's bands (HF for the HF radios; 2 m / 70 cm for a handheld).
+  const okB = radioBandList();
+  const bands = BANDS.map((b) => b.name).filter((b) => !okB || okB.includes(b));
   const counts: Record<string, Record<string, number>> = {};
   for (const sp of list) {
     const b = bandOf(sp.freqHz)?.name;
@@ -908,7 +911,7 @@ function renderActivity(list: Spot[]) {
   }
   const max = Math.max(1, ...Object.values(counts).flatMap((r) => Object.values(r)));
   const rig = bandOf(st.freqHz)?.name;
-  $('#activity').innerHTML = `<tr><th></th>${bands.map((b) => `<th class="${b === rig ? 'rig' : ''}" data-actband="${b}">${b}</th>`).join('')}</tr>` +
+  $('#activity').innerHTML = `<tr><th></th>${bands.map((b) => `<th class="${b === rig ? 'rig' : ''}" data-actband="${b}">${b === '70c' ? '70cm' : b}</th>`).join('')}</tr>` +
     conts.map((c) => `<tr><th>${c}</th>${bands.map((b) => {
       const n = counts[c]?.[b] ?? 0;
       return `<td style="--a:${n ? 0.15 + 0.85 * (n / max) : 0}" data-actband="${b}">${n || ''}</td>`;
@@ -4314,8 +4317,24 @@ async function quickSpot(comment: string, detailed = false): Promise<void> {
   renderActStrip();
 }
 $('#btnRespot').addEventListener('click', () => void quickSpot(settings.spotting.comment));
+// ---- Activation summary (after QRT, or the Summary button while activating) ----
+const actSummary = initSummary({
+  km: () => settings.units === 'km', flash,
+  savePng: async (name, blob) => {
+    const f = new File([blob], name, { type: 'image/png' });
+    try { if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; } } catch { /* fall back */ }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  },
+});
+function currentSummary() {
+  return buildSummary(activationQsos(), activeRefs(settings).map((a) => ({ sig: a.sig, ref: a.ref.toUpperCase() })), settings.myCall, settings.myGrid, (q) => qsoLatLon(q));
+}
+$('#btnActSum').addEventListener('click', () => actSummary.open(currentSummary()));
+$('#btnSummaries').addEventListener('click', () => actSummary.open());
 $('#btnQrt').addEventListener('click', async () => {
   const n = activationQsos().length;
+  const summary = n ? currentSummary() : null;
   if (!confirm(`Send a QRT spot for ${activationLabel(settings)}? (${n} QSO${n === 1 ? '' : 's'} today)`)) return;
   await quickSpot(`QRT${n ? ` 73 thanks for ${n} QSOs` : ' 73'}`, true);
   if (confirm('Finish this activation? This clears what you\'re activating (your log is kept).')) {
@@ -4327,6 +4346,8 @@ $('#btnQrt').addEventListener('click', async () => {
     if (session.length) openActFiles({ preselect: session, title: 'Activation finished — save your logs' });
     backupUi.afterActivation();
   }
+  // The summary card, kept with the log (Logbook ⋯ → Activation summaries shows them again).
+  if (summary) actSummary.open(summary);
 });
 async function tryFlushSpots() {
   if (!queuedSpots() || !navigator.onLine) return;

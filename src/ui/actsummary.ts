@@ -1,0 +1,157 @@
+// Activation summary: after QRT (or any time during an activation) a card with the QSO count, a map of where the
+// contacts were (bearing and distance from you), bands, modes and time on the air. It can be saved as a picture
+// to share, and each one is kept on this device with the log.
+import { bearing, distanceMiles, gridToLatLon } from '../geo';
+import { bandOf } from '../bands';
+import type { Qso } from '../log/qso';
+import { icon } from './icons';
+
+const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+export interface ActSummary {
+  id: string;
+  date: string;
+  call: string;
+  refs: { sig: string; ref: string; name?: string }[];
+  count: number;
+  calls: number;
+  p2p: number;
+  bands: Record<string, number>;
+  modes: Record<string, number>;
+  first: string;
+  last: string;
+  /** Contacts as bearing (°) and distance (mi) from where you were. */
+  points: { call: string; brg: number; mi: number }[];
+  farthest?: { call: string; mi: number };
+  grid: string;
+}
+
+export function buildSummary(list: Qso[], refs: ActSummary['refs'], call: string, myGrid: string, latLon: (q: Qso) => [number, number] | null): ActSummary {
+  const sorted = [...list].sort((a, b) => a.timeOn.localeCompare(b.timeOn));
+  const bands: Record<string, number> = {}, modes: Record<string, number> = {};
+  const points: ActSummary['points'] = [];
+  const home = gridToLatLon(sorted[0]?.myGrid || myGrid);
+  for (const q of sorted) {
+    const b = bandOf(q.freqHz);
+    const bl = b ? `${b.name}m` : '?';
+    bands[bl] = (bands[bl] ?? 0) + 1;
+    modes[q.mode] = (modes[q.mode] ?? 0) + 1;
+    const to = latLon(q);
+    if (home && to) points.push({ call: q.call, brg: bearing(home, to), mi: distanceMiles(home, to) });
+  }
+  const far = points.reduce<ActSummary['points'][number] | null>((m, p) => (!m || p.mi > m.mi ? p : m), null);
+  const date = (sorted[0]?.timeOn ?? new Date().toISOString()).slice(0, 10);
+  return {
+    id: `${date}|${refs.map((r) => r.ref).join(',')}`, date, call, refs,
+    count: sorted.length, calls: new Set(sorted.map((q) => q.call)).size, p2p: sorted.filter((q) => q.theirRef).length,
+    bands, modes, first: sorted[0]?.timeOn ?? '', last: sorted.at(-1)?.timeOn ?? '', points,
+    farthest: far ? { call: far.call, mi: Math.round(far.mi) } : undefined, grid: sorted[0]?.myGrid || myGrid,
+  };
+}
+
+const minutes = (s: ActSummary) => (s.first && s.last ? Math.max(0, Math.round((Date.parse(s.last) - Date.parse(s.first)) / 60000)) : 0);
+const hm = (m: number) => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
+
+/** Draw the card (1200 × 630, the usual size for a shared picture). `km` switches the distances. */
+export function drawCard(c: HTMLCanvasElement, s: ActSummary, km: boolean, colors: { accent: string; good: string }) {
+  c.width = 1200; c.height = 630;
+  const g = c.getContext('2d')!;
+  const bg = g.createLinearGradient(0, 0, 0, 630);
+  bg.addColorStop(0, '#17212b'); bg.addColorStop(1, '#0c1217');
+  g.fillStyle = bg; g.fillRect(0, 0, 1200, 630);
+  const font = (w: number, px: number, mono = false) => `${w} ${px}px ${mono ? 'ui-monospace, "SF Mono", Menlo, monospace' : 'system-ui, -apple-system, "Segoe UI", sans-serif'}`;
+  // Left: who, where, how many.
+  g.fillStyle = colors.accent; g.font = font(700, 26); g.fillText('ACTIVATION', 56, 74);
+  g.fillStyle = '#e6edf3'; g.font = font(800, 58, true); g.fillText(s.call || '—', 56, 140);
+  g.font = font(600, 30);
+  let y = 192;
+  for (const r of s.refs.slice(0, 3)) {
+    g.fillStyle = '#9fd3ff'; g.fillText(`${r.sig} ${r.ref}`, 56, y);
+    if (r.name) { g.fillStyle = '#8b9bab'; g.font = font(400, 22); g.fillText(r.name.slice(0, 38), 56, y + 28); g.font = font(600, 30); y += 30; }
+    y += 44;
+  }
+  g.fillStyle = '#8b9bab'; g.font = font(400, 22);
+  g.fillText(`${new Date(`${s.date}T00:00:00Z`).toUTCString().slice(0, 16)} · ${s.grid}`, 56, y + 4);
+  // The count.
+  g.fillStyle = s.count >= 10 ? colors.good : '#e6edf3'; g.font = font(800, 120, true);
+  g.fillText(String(s.count), 56, 470);
+  g.fillStyle = '#c9d4de'; g.font = font(600, 28); g.fillText(`QSO${s.count === 1 ? '' : 's'}${s.count >= 10 ? ' · valid activation' : ''}`, 56 + g.measureText(String(s.count)).width * 4.3 + 18, 470);
+  g.fillStyle = '#c9d4de'; g.font = font(400, 24);
+  const dist = (mi: number) => (km ? `${Math.round(mi * 1.609)} km` : `${mi} mi`);
+  const lines = [
+    `${s.calls} station${s.calls === 1 ? '' : 's'}${s.p2p ? ` · ${s.p2p} park-to-park` : ''} · ${hm(minutes(s))} on the air`,
+    `${Object.entries(s.bands).map(([b, n]) => `${b} ${n}`).join('  ')}   ·   ${Object.entries(s.modes).map(([m, n]) => `${m} ${n}`).join('  ')}`,
+    s.farthest ? `Farthest: ${s.farthest.call}, ${dist(s.farthest.mi)}` : '',
+  ];
+  lines.forEach((t, i) => t && g.fillText(t.slice(0, 60), 56, 520 + i * 34));
+  // Right: contacts around you (bearing, distance on a square-root scale so near and far both show).
+  const cx = 920, cy = 320, R = 250;
+  const maxMi = Math.max(500, ...s.points.map((p) => p.mi));
+  g.strokeStyle = '#2b3946'; g.lineWidth = 1.5;
+  for (const f of [0.25, 0.5, 0.75, 1]) { g.beginPath(); g.arc(cx, cy, R * f, 0, Math.PI * 2); g.stroke(); }
+  for (let a = 0; a < 360; a += 45) { const r = (a * Math.PI) / 180; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.sin(r) * R, cy - Math.cos(r) * R); g.stroke(); }
+  g.fillStyle = '#5c6b79'; g.font = font(600, 18); g.textAlign = 'center';
+  [['N', 0], ['E', 90], ['S', 180], ['W', 270]].forEach(([t, a]) => { const r = ((a as number) * Math.PI) / 180; g.fillText(t as string, cx + Math.sin(r) * (R + 20), cy - Math.cos(r) * (R + 20) + 6); });
+  g.font = font(400, 14);
+  for (const f of [0.5, 1]) g.fillText(dist(Math.round(maxMi * f * f)), cx + 4, cy - R * f + 16);
+  g.textAlign = 'start';
+  for (const p of s.points) {
+    const r = R * Math.sqrt(Math.min(1, p.mi / maxMi)), a = (p.brg * Math.PI) / 180;
+    const x = cx + Math.sin(a) * r, yy = cy - Math.cos(a) * r;
+    g.strokeStyle = 'rgba(255,209,102,.35)'; g.beginPath(); g.moveTo(cx, cy); g.lineTo(x, yy); g.stroke();
+    g.fillStyle = '#ffd166'; g.beginPath(); g.arc(x, yy, 6, 0, Math.PI * 2); g.fill();
+  }
+  g.fillStyle = colors.accent; g.beginPath(); g.arc(cx, cy, 8, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#5c6b79'; g.font = font(400, 16); g.fillText('DitDahDeck', 1060, 610);
+}
+
+export interface SummaryDeps {
+  km(): boolean;
+  flash(m: string, bad?: boolean): void;
+  savePng(name: string, blob: Blob): Promise<void>;
+}
+const KEY = 'rigdeck.actsummaries.v1';
+export const loadSummaries = (): ActSummary[] => { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { return []; } };
+export function keepSummary(s: ActSummary) {
+  const all = loadSummaries().filter((x) => x.id !== s.id);
+  all.unshift(s);
+  try { localStorage.setItem(KEY, JSON.stringify(all.slice(0, 500))); } catch { /* full */ }
+}
+
+export function initSummary(d: SummaryDeps) {
+  const dlg = document.createElement('dialog');
+  dlg.id = 'dlgActSum';
+  dlg.innerHTML = `<form method="dialog">
+    <div class="sumhead"><h2>Activation summary</h2><select id="sumPick" class="sm" aria-label="Earlier activations"></select><span class="spacer"></span>
+      <button type="button" class="sm" id="sumSave">${icon('share')} Save picture</button><button value="close" class="sm">Close</button></div>
+    <canvas id="sumCanvas" class="sumcanvas"></canvas>
+    <p class="hint" id="sumNote"></p>
+  </form>`;
+  document.body.append(dlg);
+  const canvas = dlg.querySelector<HTMLCanvasElement>('#sumCanvas')!;
+  const pick = dlg.querySelector<HTMLSelectElement>('#sumPick')!;
+  let cur: ActSummary | null = null;
+  const css = (v: string, f: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || f;
+  const draw = () => { if (cur) drawCard(canvas, cur, d.km(), { accent: css('--accent', '#f5a524'), good: css('--good', '#3ddc97') }); };
+  const fillPick = () => {
+    const all = loadSummaries();
+    pick.innerHTML = all.map((s) => `<option value="${esc(s.id)}">${esc(s.date)} · ${esc(s.refs.map((r) => r.ref).join(', '))} · ${s.count} QSOs</option>`).join('');
+    pick.hidden = all.length < 2;
+    if (cur) pick.value = cur.id;
+  };
+  pick.addEventListener('change', () => { cur = loadSummaries().find((s) => s.id === pick.value) ?? cur; draw(); });
+  dlg.querySelector('#sumSave')!.addEventListener('click', () => {
+    if (!cur) return;
+    canvas.toBlob((b) => { if (b) void d.savePng(`activation-${cur!.date}-${cur!.refs.map((r) => r.ref).join('_') || 'log'}.png`, b); }, 'image/png');
+  });
+  return {
+    /** Show a summary (and keep it), or the most recent kept one. */
+    open(s?: ActSummary) {
+      if (s) { keepSummary(s); cur = s; } else cur = loadSummaries()[0] ?? null;
+      if (!cur) { d.flash('No activation summaries yet: they\'re made when you press QRT', true); return; }
+      fillPick(); draw();
+      dlg.querySelector('#sumNote')!.textContent = cur.points.length < cur.count ? `${cur.count - cur.points.length} contact${cur.count - cur.points.length === 1 ? '' : 's'} without a grid or location aren't on the map.` : '';
+      dlg.showModal();
+    },
+  };
+}

@@ -69,6 +69,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <span class="warn" id="actQueue"></span>
     <div class="spacer"></div>
     <button class="sm" id="btnRespot" title="Spot yourself again on the current frequency">Re-spot</button>
+    <button class="sm" id="btnActSum" title="Summary of this activation so far: QSOs, map, bands and modes, as a picture to share">Summary</button>
     <button class="sm" id="btnQrt" title="Send a QRT spot and finish the activation">QRT</button>
   </div>
 
@@ -148,6 +149,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
               <button type="button" id="btnLogCols">Columns…</button>
               <button type="button" id="btnFindDupes">Find duplicates</button>
               <button type="button" id="btnAwards">Statistics…</button>
+              <button type="button" id="btnSummaries">Activation summaries…</button>
               <button type="button" id="btnContests">Contests…</button>
               <button type="button" id="btnPotaFiles">Activation log files…</button>
               <button type="button" id="btnUploadPending">Upload pending to online logbooks</button>

@@ -1158,3 +1158,8 @@ button.mini .ico { width: 1em; height: 1em; }
   .rigbar > .pwr { border-left: 0; padding-left: 0; }
   #wpm, .pill { white-space: nowrap; }
 }
+/* Activation summary */
+#dlgActSum { max-width: 980px; width: calc(100% - 24px); }
+.sumhead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.sumhead h2 { margin: 0; font-size: 18px; }
+.sumcanvas { width: 100%; aspect-ratio: 1200 / 630; border-radius: 10px; display: block; }
