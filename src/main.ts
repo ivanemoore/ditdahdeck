@@ -52,6 +52,8 @@ import { initGoals } from './ui/goalsui';
 import { speak, spotSpeech } from './speak';
 import { initQslNeed } from './ui/qslneedui';
 import { bandColor, isFresh, isHot, noteFirstSeen } from './spots/hot';
+import { initLocation } from './ui/location';
+import { initHeard } from './ui/heard';
 import { eqslConf, isEqslConfirmed, isLotwConfirmed, lotwConf, pullEqsl, pullLotw } from './net/confirm';
 import { initProp } from './ui/prop';
 import { nightPolygon, sunElevation } from './solar';
@@ -59,7 +61,7 @@ import { parseJs8, parseWsjtx } from './net/companion';
 import { computeAwards, gridBounds, US_STATES, type ModeClass } from './awards';
 import { activationFile, activationGroups, ACT_GOALS as FILE_GOALS, type ActGroup } from './actfiles';
 import { Alerter, alertReason, notify, parseActivatedParks, parseParkList, reasonKind } from './alerts';
-import { parsePskReports, parseRbnSpots, PskReporter, type HeardBy } from './net/pskreporter';
+import { PskReporter } from './net/pskreporter';
 import { parse as parseFt8 } from './ft8/messages';
 import { dxccOf, loadDxcc } from './dxcc';
 import { httpGetJson, httpRequest, udpSend } from './platform';
@@ -1184,8 +1186,6 @@ let settingsNav = null as SettingsNav | null;
 if (upgradeEvents(settings.events)) save(settings);
 
 // ---- Heard me: PSK Reporter + RBN ----
-let heardLayer: L.LayerGroup | null = null;
-let heardTimer: ReturnType<typeof setInterval> | null = null;
 /** US states for the call roster, from the offline callsign database (looked up once per call). */
 const stateCache = new Map<string, string>();
 function rosterState(call: string): string | undefined {
@@ -1195,89 +1195,11 @@ function rosterState(call: string): string | undefined {
   void lookupOffline(c).then((r) => { if (r?.state) stateCache.set(c, r.state); }).catch(() => undefined);
   return undefined;
 }
-/**
- * Who has heard us lately (PSK Reporter receivers, last hour), for the roster's "Hrd me" column. Fetched at most
- * every 5 minutes, PSK Reporter's limit (shared with the map's Heard me), while the roster is showing.
- */
-let rosterHeardSet = new Set<string>();
-function rosterHeard(): Set<string> {
-  if (platform !== 'web' && settings.myCall && Date.now() - heardLastPsk >= 5 * 60_000) {
-    heardLastPsk = Date.now();
-    void httpRequest('GET', `https://retrieve.pskreporter.info/query?senderCallsign=${encodeURIComponent(settings.myCall)}&flowStartSeconds=-3600&rronly=1&appcontact=rigdeck`)
-      .then((r) => { if (r.status === 200) heardCache = parsePskReports(r.text); })
-      .catch(() => undefined);
-  }
-  if (heardCache !== rosterHeardFrom) {
-    rosterHeardFrom = heardCache;
-    rosterHeardSet = new Set(heardCache.filter((h) => h.source === 'PSK').flatMap((h) => [h.call.toUpperCase(), baseCall(h.call).toUpperCase()]));
-  }
-  return rosterHeardSet;
-}
-let rosterHeardFrom: HeardBy[] | null = null;
-let heardLastPsk = 0;
-let heardCache: HeardBy[] = [];
-const heardMin = () => Number(($('#heardWin') as HTMLSelectElement).value) || 15;
-async function refreshHeard() {
-  const call = settings.myCall;
-  const win = heardMin();
-  if (!call) { $('#heardInfo').textContent = 'Set your callsign first'; return; }
-  $('#heardInfo').textContent = 'Checking…';
-  const got: HeardBy[] = [];
-  const notes: string[] = [];
-  try {
-    const rbn = await httpGetJson(`https://spothole.app/api/v3/spots?dx_call_includes=${encodeURIComponent(call)}&max_age=${win * 60}&limit=500`);
-    got.push(...parseRbnSpots(rbn, call));
-  } catch { notes.push('RBN unavailable'); }
-  // PSK Reporter asks clients not to query more than every 5 minutes, so it's fetched for the last hour at most every
-  // 5 minutes and the window is applied here. It also needs the app (no browser access).
-  if (platform === 'web') notes.push('PSK Reporter needs the Mac/Android app');
-  else if (Date.now() - heardLastPsk >= 5 * 60_000) {
-    heardLastPsk = Date.now();
-    try {
-      const r = await httpRequest('GET', `https://retrieve.pskreporter.info/query?senderCallsign=${encodeURIComponent(call)}&flowStartSeconds=-3600&rronly=1&appcontact=rigdeck`);
-      heardCache = r.status === 200 ? parsePskReports(r.text) : heardCache;
-      if (r.status !== 200) notes.push(`PSK Reporter HTTP ${r.status}`);
-    } catch { notes.push('PSK Reporter unavailable'); }
-  }
-  const since = Date.now() - win * 60_000;
-  got.push(...heardCache);
-  plotHeard(got.filter((h) => !h.time || h.time >= since), notes);
-}
-function plotHeard(list: HeardBy[], notes: string[]) {
-  ensureMap();
-  if (!map) return;
-  heardLayer?.remove();
-  heardLayer = L.layerGroup().addTo(map);
-  const home = myLatLon();
-  // One marker per receiver (best SNR).
-  const best = new Map<string, HeardBy>();
-  for (const h of list) { const o = best.get(h.call); if (!o || (h.snr ?? -99) > (o.snr ?? -99)) best.set(h.call, h); }
-  for (const h of best.values()) {
-    const color = h.source === 'RBN' ? '#f5a524' : '#4cc9f0';
-    const path = home ? greatCircle(home, [h.lat, h.lon]) : null;
-    if (path) L.polyline(path, { color, weight: 1, opacity: 0.45 }).addTo(heardLayer);
-    L.circleMarker(path ? path.at(-1)! : [h.lat, h.lon], { radius: 5, color, fillColor: color, fillOpacity: 0.85, weight: 1 })
-      .bindTooltip(`${h.call} · ${h.source} · ${h.snr !== null ? `${h.snr} dB` : ''} ${h.mode} ${(h.freqHz / 1000).toFixed(1)} kHz${home ? ` · ${fmtDist(distanceMiles(home, [h.lat, h.lon]), settings.units)}` : ''}`).addTo(heardLayer);
-  }
-  const vals = [...best.values()];
-  const far = home ? vals.reduce<HeardBy | null>((m, h) => (!m || distanceMiles(home, [h.lat, h.lon]) > distanceMiles(home, [m.lat, m.lon]) ? h : m), null) : null;
-  const n = (s: string) => vals.filter((h) => h.source === s).length;
-  $('#heardInfo').textContent = vals.length
-    ? `Heard by ${vals.length} (RBN ${n('RBN')}, PSK ${n('PSK')}) in ${heardMin()} min${far && home ? ` · farthest ${far.call} ${fmtDist(distanceMiles(home, [far.lat, far.lon]), settings.units)}` : ''}${notes.length ? ` · ${notes.join(', ')}` : ''}`
-    : `Nobody has reported you in the last ${heardMin()} min${notes.length ? ` · ${notes.join(', ')}` : ''}`;
-}
-$('#btnHeard').addEventListener('click', () => {
-  const on = !$('#btnHeard').classList.contains('on');
-  $('#btnHeard').classList.toggle('on', on);
-  if (heardTimer) clearInterval(heardTimer);
-  heardTimer = null;
-  ($('#heardWin') as HTMLElement).hidden = !on;
-  ($('#heardRefresh') as HTMLElement).hidden = !on;
-  if (on) { void refreshHeard(); heardTimer = setInterval(() => void refreshHeard(), 60_000); }
-  else { heardLayer?.remove(); heardLayer = null; $('#heardInfo').textContent = ''; }
+// "Heard me" on the map (src/ui/heard.ts): PSK Reporter receivers and RBN skimmers that reported you.
+const { rosterHeard } = initHeard({
+  myCall: () => settings.myCall, isWeb: () => platform === 'web', units: () => settings.units, home: myLatLon,
+  map: () => { ensureMap(); return map; }, getJson: httpGetJson, get: (url) => httpRequest('GET', url),
 });
-$('#heardWin').addEventListener('change', () => void refreshHeard());
-$('#heardRefresh').addEventListener('click', () => void refreshHeard());
 
 // ---- PSK Reporter upload of FT8/FT4 decodes ----
 const psk = new PskReporter((data) => udpSend('report.pskreporter.info', 4739, data),
@@ -3671,69 +3593,11 @@ $('#btnGps').addEventListener('click', async () => {
   $('#gridHint').innerHTML = `${icon('pin')} ${loc.source === 'gps' ? `Location ${loc.lat.toFixed(4)}, ${loc.lon.toFixed(4)} (±${Math.round(loc.accuracy)} m)` : 'Location set by hand'} → <b class="mono">${esc(g)}</b>`;
 });
 
-// ---- Location: GPS with a retry, then a manual fallback ----
-type Loc = { lat: number; lon: number; accuracy: number; source: 'gps' | 'manual' };
-const geo = (opts: PositionOptions) => new Promise<GeolocationPosition>((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, opts));
-async function getLocation(): Promise<Loc | null> {
-  let why = '';
-  if (!('geolocation' in navigator)) why = 'This device doesn’t offer location.';
-  else {
-    try {
-      // Computers have no GPS: one quick Wi-Fi based fix, then straight to picking it by hand.
-      // Phones: a precise GPS fix, then a short coarse try.
-      const desktop = platform === 'electron' || (platform === 'web' && !/Android|iPhone|iPad/i.test(navigator.userAgent));
-      const p = desktop
-        ? await geo({ enableHighAccuracy: false, timeout: 6000, maximumAge: 30 * 60_000 })
-        : await geo({ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 })
-          .catch((e: GeolocationPositionError) => { if (e.code === e.PERMISSION_DENIED) throw e; return geo({ enableHighAccuracy: false, timeout: 6000, maximumAge: 10 * 60_000 }); });
-      return { lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy, source: 'gps' };
-    } catch (e) {
-      const err = e as GeolocationPositionError;
-      why = err.code === err.PERMISSION_DENIED
-        ? 'Location permission is off for this app. On a Mac: System Settings → Privacy & Security → Location Services, and allow it for DitDahDeck (or Chrome/Electron). On Android: allow Location for DitDahDeck.'
-        : 'Couldn’t get a location fix. A MacBook has no GPS: macOS finds its location from nearby Wi‑Fi networks, so Wi‑Fi must be on (it doesn’t need to be connected) and Location Services allowed for DitDahDeck. In a remote park with no Wi‑Fi around, use your phone, or set the location here.';
-    }
-  }
-  return manualLocation(why);
-}
-const dlgLoc = $('#dlgLoc') as HTMLDialogElement;
-let locMap: L.Map | null = null;
-let locMarker: L.CircleMarker | null = null;
-function parseLoc(text: string): [number, number] | null {
-  const t = text.trim();
-  const m = t.match(/^(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)$/);
-  if (m) { const la = Number(m[1]), lo = Number(m[2]); return Math.abs(la) <= 90 && Math.abs(lo) <= 180 ? [la, lo] : null; }
-  return gridToLatLon(t);
-}
-function manualLocation(why: string): Promise<Loc | null> {
-  return new Promise((resolve) => {
-    let picked: [number, number] | null = parseLoc(inp('#sGrid')?.value ?? '') ?? myLatLon();
-    $('#locWhy').textContent = why;
-    inp('#locInput').value = '';
-    const show = () => {
-      $('#locPicked').textContent = picked ? `Selected ${picked[0].toFixed(4)}, ${picked[1].toFixed(4)} → grid ${latLonToGrid(picked[0], picked[1])}` : '';
-      if (locMap && picked) { (locMarker ??= L.circleMarker(picked, { radius: 7, color: '#fff', weight: 2, fillColor: '#e5484d', fillOpacity: 1 }).addTo(locMap)).setLatLng(picked); }
-    };
-    let result: Loc | null = null;
-    const onUse = () => { if (picked) { result = { lat: picked[0], lon: picked[1], accuracy: 0, source: 'manual' }; dlgLoc.close(); } else inp('#locInput').focus(); };
-    const onInput = () => { const p = parseLoc(inp('#locInput').value); if (p) { picked = p; show(); locMap?.setView(p, Math.max(locMap.getZoom(), 9)); } };
-    const onRetry = async () => { dlgLoc.close(); result = await getLocation(); resolve(result); done = true; };
-    let done = false;
-    $('#btnLocUse').onclick = onUse;
-    $('#btnLocRetry').onclick = onRetry;
-    inp('#locInput').oninput = onInput;
-    dlgLoc.addEventListener('close', () => { if (!done) { done = true; resolve(result); } }, { once: true });
-    dlgLoc.showModal();
-    setTimeout(() => {
-      if (!locMap) {
-        locMap = L.map('locMap', { zoomControl: true }).setView(picked ?? [39, -98], picked ? 9 : 3);
-        L.tileLayer((settings as Settings & { tileUrl?: string }).tileUrl || DEFAULT_TILES, { maxZoom: 15, className: 'tiles-dark', attribution: '© OpenStreetMap contributors' }).addTo(locMap);
-        locMap.on('click', (ev: L.LeafletMouseEvent) => { picked = [ev.latlng.lat, ev.latlng.lng]; show(); });
-      } else { locMap.invalidateSize(); if (picked) locMap.setView(picked, 9); }
-      show();
-    }, 50);
-  });
-}
+// ---- Location: GPS with a retry, then a manual fallback (src/ui/location.ts) ----
+const getLocation = initLocation({
+  platform: () => platform, startText: () => inp('#sGrid')?.value ?? '', home: myLatLon,
+  tileUrl: () => (settings as Settings & { tileUrl?: string }).tileUrl || DEFAULT_TILES,
+});
 
 // Callsign lookup settings
 const readLookup = (): Settings['lookup'] => ({
