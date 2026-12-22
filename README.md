@@ -8,7 +8,7 @@
 # DitDahDeck
 
 Free, open-source rig control, spots, logging, FT8/FT4, CW and other digital modes for amateur radio, in the shack and in the park.
-Works with the **Yaesu FT-710**, **Xiegu G90** and **QRP Labs QMX/QMX+**, on a Mac and on Android.
+Works with the **Yaesu FT-710**, **Xiegu G90**, **QRP Labs QMX/QMX+** and **(tr)uSDX**, on a Mac and on Android.
 
 This exists because I wanted something that worked for me with the things I wanted it to have.  There are some things that I haven't seen elsewhere and a lot of things that everyone else is doing.  No real re-invention of anything here.  I put it up on github in case there are others that line up with what I like and use.  I personally have a FT-710 and a Xiegu G90 and a QMX on the way so those are the radios this will support to begin with. I have some ideas of other things I want to do but for now I'm focusing on these with primary on the FT-710 and G90.   
 
@@ -76,10 +76,13 @@ logbook and uploads, with screenshots.
 - **Xiegu G90:** CAT on the COMM port (CI-V 0x70, 19200 baud). It has no CW-text CAT command and needs an
   audio interface (e.g. Digirig) for FT8. Turn it on before pressing Connect.
 - **QRP Labs QMX/QMX+:** one USB cable gives CAT and a sound card. Power follows the supply voltage.
+- **(tr)uSDX:** CAT over its USB port at 115200 baud (38400 before firmware 2.00t). It has no sound card: connect
+  its audio jacks to the computer or an interface for FT8. No CAT command for CW text or power.
 
 The [How-To guide](docs/HOWTO.md#3-set-up-your-radio) has the details.
 
 ## Not yet confirmed on real hardware
+- The (tr)uSDX (written from DL2MAN's CAT description and tested against a simulator).
 - The G90 power and S-meter scales, and the QMX in general (written from QRP Labs' CAT manual and tested
   against a simulator).
 - FT-710 meter calibration and some Rig ▾ panel commands (taken from the FTDX10 CAT manual, the same family).
@@ -113,7 +116,7 @@ tests and the web build). [docs/PUBLISHING.md](docs/PUBLISHING.md) covers releas
 
 ## Project layout
 ```
-src/radio/          radio interface; FT-710 (Yaesu CAT), G90 (CI-V) and QMX drivers
+src/radio/          radio interface; FT-710 (Yaesu CAT), G90 (CI-V), QMX and (tr)uSDX drivers
 src/transport/      Web Serial, Android USB and simulated radios
 src/ft8/            FT8/FT4 audio engine, message sequencer, hunting, the Digital screen
 src/digi/           CW decoder, PSK31/63/125, RTTY, Olivia, Feld Hell, WSPR beacon and decoder

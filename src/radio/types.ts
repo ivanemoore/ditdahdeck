@@ -96,6 +96,8 @@ export interface SerialSettings {
   baudRate: number;
   stopBits: 1 | 2;
   usbVendorIds?: number[];
+  /** Hold DTR high while open (the (tr)uSDX needs it; RTS stays low, since it keys the transmitter). */
+  dtr?: boolean;
   /** Remembered port to use without asking (Android: "vid:pid:port"). */
   portKey?: string;
 }

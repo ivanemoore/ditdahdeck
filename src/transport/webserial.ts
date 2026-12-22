@@ -45,7 +45,7 @@ export class WebSerialTransport implements Transport {
       bufferSize: 4096,
     });
     // Keep RTS/DTR low so the radio doesn't key up if PTT/CW is mapped to them.
-    try { await this.port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch { /* not supported */ }
+    try { await this.port.setSignals({ dataTerminalReady: !!this.settings.dtr, requestToSend: false }); } catch { /* not supported */ }
     this.closing = false;
     void this.readLoop();
   }

@@ -29,6 +29,7 @@ export interface Settings {
   spotting: { hotaKey: string; spotholeKey: string; gmaPassword: string; tilesPin: string; comment: string; clusterOn: boolean; clusterHost: string; clusterPort: number; spottedHamKey?: string; spottedHamOn?: boolean; spottedHamFeed?: boolean };
   display: { base: number; log: number; table: number; freq: number; font: 'system' | 'rounded' | 'mono'; poUnit: 'pct' | 'w'; poFullW: number;
     /** Field mode: bigger text and higher contrast, for sunlight. */ field?: boolean;
+    /** Colour-blind friendly colours: red-green (deuteranopia, protanopia) or blue-yellow (tritanopia). */ cvd?: 'off' | 'rg' | 'by';
     /** Warn when the radio's supply voltage drops below this (V); 0 = off. */ lowVolts?: number };
   filtersCollapsed: boolean;
   lookup: { primary: string; fallback: string; qrzUser: string; qrzPass: string; hamqthUser: string; hamqthPass: string; hamqthKey: string };
@@ -100,7 +101,7 @@ export const defaultLogView = (): LogViewSettings => ({
   cols: ['time', 'call', 'freq', 'mode', 'sent', 'rcvd', 'dist', 'ref', 'status', 'notes'], together: true, dualLog: false, dupBandMode: false,
 });
 
-export type RigModel = 'ft710' | 'g90' | 'qmx';
+export type RigModel = 'ft710' | 'g90' | 'qmx' | 'trusdx';
 /** A saved setup: which radio, how it's connected, power and audio. */
 /** What the map shows (Settings → Display). */
 export interface MapOpts {
@@ -126,6 +127,7 @@ export const RIG_MODELS: { id: RigModel; label: string; baud: number; stopBits: 
   { id: 'ft710', label: 'Yaesu FT-710', baud: 38400, stopBits: 2, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
   { id: 'g90', label: 'Xiegu G90', baud: 19200, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10'] }, // U-D (firmware 1.8+; falls back to USB)
   { id: 'qmx', label: 'QRP Labs QMX / QMX+', baud: 38400, stopBits: 1, dataMode: 'USB' },
+  { id: 'trusdx', label: '(tr)uSDX', baud: 115200, stopBits: 1, dataMode: 'USB', bands: ['80', '60', '40', '30', '20', '17', '15', '12', '10'] },
 ];
 export const rigInfo = (id: RigModel) => RIG_MODELS.find((r) => r.id === id) ?? RIG_MODELS[0];
 

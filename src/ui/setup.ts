@@ -20,6 +20,7 @@ const RADIO_NOTES: Record<RigModel, string> = {
   ft710: 'Use the Enhanced COM port for CAT, and set the radio\'s CAT-1 RATE to 38400. For FT8 and the other data modes set DATA MOD SOURCE to USB (rear).',
   g90: 'CAT goes to the COMM port (CI-V 0x70, 19200 baud). FT8 and the other data modes need an audio interface such as a Digirig. Turn the radio on before pressing Connect.',
   qmx: 'One USB cable gives CAT and a sound card. Power follows the supply voltage.',
+  trusdx: 'CAT over its USB port at 115200 baud (38400 on firmware before 2.00t). It has no sound card: for FT8 and the other data modes connect its audio jacks to the computer (or an interface such as a Digirig). Power follows the supply voltage.',
 };
 
 export function initSetup(d: SetupDeps) {

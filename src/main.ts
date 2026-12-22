@@ -7,6 +7,8 @@ import { cwDurationMs, Ft710 } from './radio/ft710';
 import { G90 } from './radio/g90';
 import { SimG90Transport } from './transport/sim-g90';
 import { Qmx } from './radio/qmx';
+import { TrUsdx } from './radio/trusdx';
+import { SimTrUsdxTransport } from './transport/sim-trusdx';
 import { SimQmxTransport } from './transport/sim-qmx';
 import type { Mode, Radio, RadioState, RigControl, Transport } from './radio/types';
 import { emptyState } from './radio/types';
@@ -36,7 +38,7 @@ import type { WsprSpot } from './digi/wsprdec';
 import WsprWorker from './digi/wspr.worker.ts?worker&inline';
 import { nextWsprStart, wattsToDbm, wsprAudio, WSPR_DIALS, WSPR_POWERS, wsprSymbols } from './digi/wspr';
 import { renderBandMap } from './bandmap';
-import { applyFieldColors, applyTheme, THEMES } from './themes';
+import { applyCvdColors, applyFieldColors, applyTheme, CVD_COLORS, THEMES } from './themes';
 import { applyLayout, defaultLayout, enableEditing, tagLayout } from './layout';
 import { clublogInsert, confirmKey, eqslInbox, eqslInsert, isUploaded, lotwAdif, lotwConfirmations, markUploaded, qrzInsert, tqslOk, TQSL_CODES, wrlCheck, wrlInsert, wrlLogbooks, type UploadTarget } from './net/uploads';
 import { EVENT_TEMPLATES, eventsFor, isActive, newEvent, progress, progressLabel, stillNeeds, upgradeEvents, type EventDef } from './events';
@@ -129,6 +131,9 @@ const SIG_COLORS: Record<string, string> = {
   GMA: '#e9c46a', HEMA: '#c77dff', Tiles: '#90be6d', DX: '#8b9bab',
   PARC: '#2ec4b6', DTMBA: '#e76f51', JCC: '#f4a6c0', DFCF: '#a8dadc', IIA: '#48cae4', DXpedition: '#ff595e', QRP: '#ffca3a', Satellite: '#8ac926', Contest: '#f15bb5',
 };
+const SIG_COLORS_BASE = { ...SIG_COLORS };
+/** The "worked / good" colour for map drawings (follows the colour-blind setting). */
+const goodColor = () => (settings.display.cvd && settings.display.cvd !== 'off' ? CVD_COLORS[settings.display.cvd].good : '#3ddc97');
 const myLatLon = () => gridToLatLon(settings.myGrid);
 const pane = (): Pane => {
   const st = settings as Settings & { showMap?: boolean; pane?: Pane };
@@ -804,7 +809,7 @@ function renderMapExtras() {
   (extraLayer as L.LayerGroup & { key?: string }).key = key;
   const worked = workedGridSet();
   if (mo.grids === 'worked' || mo.grids === 'both') {
-    for (const g of worked) L.rectangle(gridBounds(g), { color: '#3ddc97', weight: 0.6, fillOpacity: 0.22, interactive: false }).addTo(extraLayer);
+    for (const g of worked) L.rectangle(gridBounds(g), { color: goodColor(), weight: 0.6, fillOpacity: 0.22, interactive: false }).addTo(extraLayer);
   }
   if (mo.qsos !== 'off') {
     const today = new Date().toISOString().slice(0, 10);
@@ -2501,7 +2506,7 @@ async function handleDrop() {
   for (let i = 0; i < 15 && !st.connected && !userDisconnect; i++) {
     await new Promise((r) => setTimeout(r, 2000));
     try {
-      const t = await AndroidUsbTransport.reopen(lastUsbDev.dev, { baudRate: lastUsbDev.baudRate, stopBits: lastUsbDev.stopBits });
+      const t = await AndroidUsbTransport.reopen(lastUsbDev.dev, { baudRate: lastUsbDev.baudRate, stopBits: lastUsbDev.stopBits, dtr: settings.rig === 'trusdx' });
       if (!t) continue;
       lastUsbDev = { ...lastUsbDev, dev: t.dev };
       if (await attach(makeRadio(t), true)) {
@@ -2569,7 +2574,7 @@ async function connectRadio(ask: boolean): Promise<void> {
   portAskNow = ask || cp.mode === 'ask';
   portChosen = null;
   try {
-    const t = await pickSerial({ baudRate: settings.baudRate, stopBits: settings.stopBits, usbVendorIds: settings.rig === 'ft710' ? [SILABS] : undefined,
+    const t = await pickSerial({ baudRate: settings.baudRate, stopBits: settings.stopBits, dtr: settings.rig === 'trusdx', usbVendorIds: settings.rig === 'ft710' ? [SILABS] : undefined,
       portKey: portAskNow ? undefined : cp.key || undefined });
     if (t instanceof AndroidUsbTransport) portChosen = { key: usbKey(t.dev), label: usbLabel(t.dev), auto: t.autoPicked };
     lastUsbDev = t instanceof AndroidUsbTransport ? { dev: t.dev, baudRate: settings.baudRate, stopBits: settings.stopBits } : null;
@@ -2580,12 +2585,14 @@ async function connectRadio(ask: boolean): Promise<void> {
   } catch (e) { if ((e as Error).name !== 'NotFoundError') log('err', (e as Error).message); }
   finally { portAskNow = false; }
 }
-$('#btnDemo').addEventListener('click', () => void attach(makeRadio(settings.rig === 'g90' ? new SimG90Transport() : settings.rig === 'qmx' ? new SimQmxTransport() : new SimFt710Transport())));
+$('#btnDemo').addEventListener('click', () => void attach(makeRadio(settings.rig === 'g90' ? new SimG90Transport() : settings.rig === 'qmx' ? new SimQmxTransport() : settings.rig === 'trusdx' ? new SimTrUsdxTransport() : new SimFt710Transport())));
 function makeRadio(t: Transport): Radio & { stopCw?: () => void } {
-  return settings.rig === 'g90' ? new G90(t) : settings.rig === 'qmx' ? new Qmx(t) : new Ft710(t, { cwMemorySlot: settings.cwSlot });
+  return settings.rig === 'g90' ? new G90(t) : settings.rig === 'qmx' ? new Qmx(t) : settings.rig === 'trusdx' ? new TrUsdx(t) : new Ft710(t, { cwMemorySlot: settings.cwSlot });
 }
 /** Fit the rig bar to what the connected radio can do. */
 function applyCaps(r: Radio) {
+  // No Tune button for radios without a tuner DitDahDeck can start (QMX, (tr)uSDX).
+  ($('#btnTune') as HTMLElement).classList.toggle('gone', !r.caps.hasTuner);
   const pw = inp('#power');
   pw.min = String(r.caps.minPowerW); pw.max = String(r.caps.maxPowerW);
   const sel = $('#rigMode') as HTMLSelectElement;
@@ -2636,6 +2643,7 @@ function choose<T>(title: string, hint: string, items: { label: string; sub?: st
 const portHint = () => settings.rig === 'g90'
   ? 'Pick the USB serial adapter plugged into the G90 head\'s COMM port (often CH340 or CP2102).'
   : settings.rig === 'qmx' ? 'Pick the QMX\'s USB serial port (it appears with a USB sound card; pick the serial one).'
+  : settings.rig === 'trusdx' ? 'Pick the (tr)uSDX\'s USB serial port (usually CH340 / USB-SERIAL).'
   : 'The FT-710 shows two ports. Pick the Enhanced COM port (CAT-1), usually the first.';
 if (platform === 'electron') {
   window.rigdeckNative!.onSerialPortList(async (ports) => {
@@ -2731,9 +2739,10 @@ function renderKeyPortSelect() {
   // The over-CAT choice and the notes are for the radio picked in Settings.
   const rig = ($('#sRig') as HTMLSelectElement).value as RigModel;
   const catOpt = ($('#sCwKey') as HTMLSelectElement).querySelector('option[value=cat]') as HTMLOptionElement;
-  catOpt.textContent = rig === 'g90' ? 'Over CAT (the G90 can\'t: use DTR or RTS)' : rig === 'qmx' ? 'The QMX\'s text buffer, over CAT' : 'Radio\'s keyer memory, over CAT';
-  catOpt.disabled = rig === 'g90';
-  if (rig === 'g90' && ($('#sCwKey') as HTMLSelectElement).value === 'cat') ($('#sCwKey') as HTMLSelectElement).value = 'dtr';
+  const noCatCw = rig === 'g90' || rig === 'trusdx';
+  catOpt.textContent = noCatCw ? `Over CAT (the ${rigInfo(rig).label} can't: use DTR or RTS)` : rig === 'qmx' ? 'The QMX\'s text buffer, over CAT' : 'Radio\'s keyer memory, over CAT';
+  catOpt.disabled = noCatCw;
+  if (noCatCw && ($('#sCwKey') as HTMLSelectElement).value === 'cat') ($('#sCwKey') as HTMLSelectElement).value = 'dtr';
   const m = ($('#sCwKey') as HTMLSelectElement).value;
   const radioName = rigInfo(rig).label;
   ($('#sKeyPortWrap') as HTMLElement).hidden = m === 'cat';
@@ -2741,7 +2750,7 @@ function renderKeyPortSelect() {
   ($('#sSlotWrap') as HTMLElement).style.opacity = m === 'cat' ? '' : '.5';
   $('#sCwKeyNote').textContent = m === 'cat'
     ? (rig === 'qmx' ? 'The QMX sends the text from its buffer (KY) at its own keyer speed.' : 'The FT-710 sends text loaded into a CW memory; that memory must be set to TEXT on the radio. If nothing goes out, use DTR keying instead.')
-    : `DitDahDeck makes the dots and dashes and keys the ${m.toUpperCase()} line of a second serial port (not the CAT port)${rig === 'g90' ? ', for example a Digirig\'s, wired to the G90\'s key jack' : rig === 'ft710' ? ': the FT-710\'s Standard COM port. FT-710 menus: PC KEYING = ' + m.toUpperCase() + ', and RPTT SELECT must NOT be ' + m.toUpperCase() + ' (set it to OFF — DitDahDeck switches transmit over CAT). If the radio clicks in and out of transmit but sends nothing, that line is working the PTT instead of the CW key: fix RPTT SELECT / PC KEYING' : ''}. Use CW mode with break-in on; speed follows DitDahDeck's WPM. "Test key" holds the key down for 2 seconds: you should see power out on the ${radioName}.${platform === 'web' ? ' (Browser: needs Chrome or Edge.)' : ''}`;
+    : `DitDahDeck makes the dots and dashes and keys the ${m.toUpperCase()} line of a second serial port (not the CAT port)${rig === 'g90' || rig === 'trusdx' ? `, for example a Digirig's, wired to the ${rigInfo(rig).label}'s key jack`  : rig === 'ft710' ? ': the FT-710\'s Standard COM port. FT-710 menus: PC KEYING = ' + m.toUpperCase() + ', and RPTT SELECT must NOT be ' + m.toUpperCase() + ' (set it to OFF — DitDahDeck switches transmit over CAT). If the radio clicks in and out of transmit but sends nothing, that line is working the PTT instead of the CW key: fix RPTT SELECT / PC KEYING' : ''}. Use CW mode with break-in on; speed follows DitDahDeck's WPM. "Test key" holds the key down for 2 seconds: you should see power out on the ${radioName}.${platform === 'web' ? ' (Browser: needs Chrome or Edge.)' : ''}`;
 }
 $('#sCwKey').addEventListener('change', renderKeyPortSelect);
 $('#btnKeyTest').addEventListener('click', async () => {
@@ -2921,6 +2930,7 @@ function fillSettingsForm() {
   ($('#dPoUnit') as HTMLSelectElement).value = settings.display.poUnit ?? 'w';
   inp('#dPoFull').value = settings.display.poFullW ? String(settings.display.poFullW) : '';
   inp('#dLowV').value = settings.display.lowVolts ? String(settings.display.lowVolts) : '';
+  ($('#dCvd') as HTMLSelectElement).value = settings.display.cvd ?? 'off';
   ($('#dTheme') as HTMLSelectElement).value = settings.theme.id;
   inp('#dAccent').value = settings.theme.accent || (getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#f5a524');
   accentTouched = !!settings.theme.accent;
@@ -2986,6 +2996,7 @@ function fillSettingsForm() {
   renderColorTable(colorsWithDefaults(settings.ft8.colors));
   $('#sF8Note').textContent = `${settings.rig === 'g90'
     ? 'G90: use an audio interface (e.g. Digirig) on the G90\'s audio jacks; DitDahDeck keys the radio over CI-V.'
+    : settings.rig === 'trusdx' ? '(tr)uSDX: it has no USB sound card. Connect its audio jacks to the computer or an interface (e.g. Digirig) and pick that for input and output; DitDahDeck sets USB mode and keys over CAT.'
     : settings.rig === 'qmx' ? 'QMX: pick the QMX USB sound card for input and output. DitDahDeck sets USB mode with USB audio as the source and keys over CAT.'
     : 'FT-710: set DATA MOD SOURCE to USB. Start with TX level low and raise it until power just stops rising (no ALC).'}${settings.ft8.clockMs ? ` FT8 clock correction: ${(settings.ft8.clockMs / 1000).toFixed(1)} s.` : ''}`;
   ($('#sBaud') as HTMLSelectElement).value = String(settings.baudRate);
@@ -3219,6 +3230,7 @@ function updateRigNote() {
   renderKeyPortSelect();
   $('#rigNote').textContent = id === 'g90'
     ? 'G90: CI-V at 19200 bps, 1 stop bit, address 0x70, cable into the display head\'s COMM port. FT8 uses USB mode; CW text sending is not available over CAT.'
+    : id === 'trusdx' ? '(tr)uSDX: CAT over its USB port at 115200 bps (38400 on firmware before 2.00t); DitDahDeck holds DTR high and RTS low, as it needs. It has no sound card, so for FT8 and the other data modes connect its speaker and mic jacks to the computer or an audio interface. Output power follows the supply voltage; CW text can\'t be sent over CAT.'
     : id === 'qmx' ? 'QMX / QMX+: one USB cable gives CAT and audio. Keyboard CW uses the QMX\'s text buffer (KY); output power is set by its supply voltage. Leave "TS-480 KY mode" off in the QMX System menu. Baud rate doesn\'t matter over USB.'
     : `FT-710: set CAT-1 RATE to match (OPERATION SETTING → GENERAL). For keyboard CW, set CW memory ${($('#sSlot') as HTMLSelectElement).value} to TEXT in the radio's keyer menu (CW SETTING → KEYER); DitDahDeck turns BK-IN on when it sends. FT8 uses DATA-U.`;
 }
@@ -3382,6 +3394,10 @@ function applyDisplay(d = settings.display) {
   document.documentElement.classList.toggle('fieldmode', !!d.field);
   applyTheme(settings.theme.id, settings.theme.accent);
   if (d.field) applyFieldColors(settings.theme.id);
+  applyCvdColors(d.cvd, settings.theme.id);
+  // Program colours on the map, band map and badges follow too.
+  Object.assign(SIG_COLORS, SIG_COLORS_BASE, d.cvd && d.cvd !== 'off' ? CVD_COLORS[d.cvd].sigs : {});
+  mapLayersDirty = true;
   $('#btnField').classList.toggle('on', !!d.field);
   r.setProperty('--font-ui', FONTS[d.font] ?? FONTS.system);
   setTimeout(() => map?.invalidateSize(), 50);
@@ -3393,6 +3409,7 @@ const readDisplay = (): Settings['display'] => ({
   poUnit: ($('#dPoUnit') as HTMLSelectElement).value as 'pct' | 'w', poFullW: Number(inp('#dPoFull').value) || 0,
   field: settings.display.field,
   lowVolts: Number(inp('#dLowV').value) || 0,
+  cvd: ($('#dCvd') as HTMLSelectElement).value as 'off' | 'rg' | 'by',
 });
 $('#btnField').addEventListener('click', () => { settings.display.field = !settings.display.field; save(settings); applyDisplay(); });
 /** PO meter text: watts (measured if the radio reports it, else meter × full scale) or percent. */
@@ -4015,7 +4032,7 @@ async function renderAwards() {
       ensureMap();
       if (!map) return;
       gridLayer?.remove();
-      gridLayer = L.layerGroup(  [...a.grids.keys()].map((g) => L.rectangle(gridBounds(g), { color: '#3ddc97', weight: 0.6, fillOpacity: 0.25 }).bindTooltip(g))).addTo(map);
+      gridLayer = L.layerGroup(  [...a.grids.keys()].map((g) => L.rectangle(gridBounds(g), { color: goodColor(), weight: 0.6, fillOpacity: 0.25 }).bindTooltip(g))).addTo(map);
       flash(`${a.grids.size} worked grids on the map — click Map twice to clear`);
     }, 100);
     dlgAwards.close();
@@ -4032,7 +4049,7 @@ const statsDeps = (): StatsDeps => ({
     setTimeout(() => {
       ensureMap(); if (!map) return;
       gridLayer?.remove();
-      gridLayer = L.layerGroup(grids.map((g) => L.rectangle(gridBounds(g), { color: '#3ddc97', weight: 0.6, fillOpacity: 0.25 }).bindTooltip(g))).addTo(map);
+      gridLayer = L.layerGroup(grids.map((g) => L.rectangle(gridBounds(g), { color: goodColor(), weight: 0.6, fillOpacity: 0.25 }).bindTooltip(g))).addTo(map);
       flash(`${grids.length} worked grids on the map — click Map twice to clear`);
     }, 100);
   },

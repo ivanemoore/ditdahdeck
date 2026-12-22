@@ -73,7 +73,7 @@ Accounts, Display, Advanced), with the open page's sections under it; DitDahDeck
 ![Settings, Radio tab](howto/02-settings-radio.png)
 
 In **Settings → Radio**:
-- **Radio:** FT-710, Xiegu G90 or QRP Labs QMX/QMX+. The baud rate and stop bits follow the choice.
+- **Radio:** FT-710, Xiegu G90, QRP Labs QMX/QMX+ or (tr)uSDX. The baud rate and stop bits follow the choice.
 - **CAT port:** *Automatic* uses the port that worked last time and only asks if it's missing. **Find ports**
   lists them.
 - **Audio from / to the radio:** the radio's USB sound card, used by FT8/FT4, the CW decoder, the other digital modes (PSK, RTTY, Olivia, Feld Hell, WSPR) and the
@@ -130,6 +130,12 @@ decoder only, unless you set up a keying line in Settings → Radio → CW keyin
 interface such as a Digirig. There's no CAT command for sending CW text.
 
 **QMX / QMX+:** one USB cable gives CAT and a sound card. Leave "TS-480 KY mode" off in its System menu.
+
+**(tr)uSDX:** CAT over its USB port at 115200 baud (pick 38400 for firmware before 2.00t); DitDahDeck holds DTR
+high and RTS low as it needs. It covers 80 to 10 m. It has no sound card, so for FT8 and the other data modes connect
+its speaker and mic jacks to the computer or an audio interface (such as a Digirig) and pick that in Settings →
+Radio → Audio. Power follows the supply voltage, and CW text can't be sent over CAT (use DTR or RTS keying). Its
+own audio-over-USB stream (what the truSDX drivers use) isn't supported yet.
 
 ## 4. The main screen
 
@@ -370,6 +376,8 @@ each QSO's notes.
 
 ## 12. In the field
 
+- **Colour-blind colours** (Settings → Display): Red-green or Blue-yellow swaps the good / bad / warning colours
+  (connected, transmitting, worked, errors) and the program colours on the map for ones that stay apart.
 - **☀︎** (next to ⚙︎) switches to field mode: text a quarter bigger and higher contrast, for sunlight. Click again
   for normal.
 - **Battery:** with the FT-710, the radio's supply voltage shows next to the clock. Set **Low battery below V** in

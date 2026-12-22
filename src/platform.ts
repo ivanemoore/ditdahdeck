@@ -171,6 +171,7 @@ export class AndroidUsbTransport implements Transport {
       deviceId: this.dev.deviceId, port: this.dev.port,
       baudRate: this.settings.baudRate, stopBits: this.settings.stopBits,
     });
+    if (this.settings.dtr) { try { await plugin.setSignals({ dtr: true, rts: false }); } catch { /* older app */ } }
   }
   async write(data: Uint8Array) { await capPlugin('RigSerial').write({ data: b64(data) }); }
   async close() {

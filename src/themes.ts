@@ -76,6 +76,35 @@ export function applyFieldColors(themeId: string) {
   for (const [k, v] of Object.entries(vars)) if (k !== '--accent') r.setProperty(k, v);
 }
 
+/**
+ * Colour-blind friendly colours, on top of the theme: the good / bad / warning colours (connected, transmitting,
+ * worked, errors…) move to pairs that stay apart for that kind of colour vision (from the Okabe–Ito palette).
+ * - rg (red-green, the most common): blue for good, orange-vermillion for bad, yellow for warnings.
+ * - by (blue-yellow): teal-green for good, red-pink for bad, orange for warnings.
+ */
+export const CVD_COLORS: Record<'rg' | 'by', { good: string; bad: string; warn: string; tx: string; sigs: Record<string, string> }> = {
+  rg: { good: '#56b4e9', bad: '#e66100', warn: '#f0e442', tx: '#e66100',
+    sigs: { POTA: '#56b4e9', SOTA: '#e69f00', WWFF: '#f0e442', WWBOTA: '#cc79a7', LLOTA: '#0072b2', HOTA: '#d55e00', DX: '#8b9bab' } },
+  by: { good: '#00c49a', bad: '#ff4b6e', warn: '#ff8c42', tx: '#ff4b6e',
+    sigs: { POTA: '#00c49a', SOTA: '#ff8c42', WWFF: '#ff4b6e', WWBOTA: '#c77dff', LLOTA: '#7fd3c8', HOTA: '#ff9db0', DX: '#8b9bab' } },
+};
+export function applyCvdColors(kind: 'off' | 'rg' | 'by' | undefined, themeId: string) {
+  document.documentElement.dataset.cvd = kind && kind !== 'off' ? kind : '';
+  if (!kind || kind === 'off') return;
+  const c = CVD_COLORS[kind];
+  const light = (THEMES.find((x) => x.id === themeId) ?? THEMES[0]).scheme === 'light';
+  const r = document.documentElement.style;
+  // On light themes the same hues, darker, so they read on white.
+  const shade = (hex: string) => light ? `color-mix(in srgb, ${hex} 70%, #000)` : hex;
+  r.setProperty('--good', shade(c.good)); r.setProperty('--bad', shade(c.bad)); r.setProperty('--warn', shade(c.warn)); r.setProperty('--tx', shade(c.tx));
+  r.setProperty('--good-line', `color-mix(in srgb, ${c.good} 55%, transparent)`);
+  r.setProperty('--tint-good', `color-mix(in srgb, ${c.good} ${light ? 14 : 12}%, ${light ? '#fff' : '#000'})`);
+  r.setProperty('--tint-good2', `color-mix(in srgb, ${c.good} ${light ? 28 : 30}%, ${light ? '#fff' : '#000'})`);
+  r.setProperty('--tint-bad', `color-mix(in srgb, ${c.bad} ${light ? 14 : 22}%, ${light ? '#fff' : '#000'})`);
+  r.setProperty('--good-text', light ? `color-mix(in srgb, ${c.good} 45%, #000)` : `color-mix(in srgb, ${c.good} 35%, #fff)`);
+  r.setProperty('--bad-text', light ? `color-mix(in srgb, ${c.bad} 45%, #000)` : `color-mix(in srgb, ${c.bad} 40%, #fff)`);
+}
+
 export function applyTheme(id: string, accent?: string) {
   const t = THEMES.find((x) => x.id === id) ?? THEMES[0];
   const r = document.documentElement.style;
