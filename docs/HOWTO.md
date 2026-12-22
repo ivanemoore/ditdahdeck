@@ -273,7 +273,9 @@ each), and:
 - **Activation plan…** – the planner for that park (sun times, bands, spot comment).
 - **Going / Coming back in Google Maps** – directions with your stops and the points you added, so Google takes the
   same roads (Google takes 9 stops per link, so a long way opens in parts).
-- **Export GPX** – both ways as routes, with the stops, for a GPS or an app such as OsmAnd or Gaia.
+- **Save for GPS (GPX)** – a GPX file is the standard file GPS devices and map apps share routes in. It holds both ways
+  and the stops; open it in a Garmin, or an app such as Gaia GPS, OsmAnd or CalTopo, which keep working where there's
+  no phone signal.
 - **Save trip** (Saved trips menu at the top) and **Add stops to my plans**.
 
 **The Activate page** is built for pile-ups:

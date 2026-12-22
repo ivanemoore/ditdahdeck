@@ -154,7 +154,15 @@ export function initTripPlanner(d: TripDeps) {
       const to = await resolve($<HTMLInputElement>('tpTo').value, false);
       const moved = (a: Place | null, b: Place) => !a || a.ll[0] !== b.ll[0] || a.ll[1] !== b.ll[1];
       // New places: start the routes afresh (keep shaping and stops when only the date or programs changed).
-      if (moved(legs[0].from, from) || moved(legs[0].to, to)) { legs = [newLeg(), newLeg()]; stay.refs = []; stay.stops = []; if (cur === 2) cur = 0; }
+      if (moved(legs[0].from, from) || moved(legs[0].to, to)) {
+        // New start or destination: fresh routes (the old shaping points no longer apply). Stops you picked are kept
+        // if they're still near the new roads or the new destination; the rest are taken off, with a note.
+        const keep = [legs[0].stops, legs[1].stops];
+        legs = [newLeg(), newLeg()];
+        legs[0].stops = keep[0]; legs[1].stops = keep[1];
+        stay.refs = [];
+        if (cur === 2) cur = 0;
+      }
       legs[0].from = from; legs[0].to = to;
       legs[1].from = to; legs[1].to = from;
       if (same()) legs[1].vias = legs[0].vias.slice().reverse();
@@ -177,11 +185,14 @@ export function initTripPlanner(d: TripDeps) {
       stay.failed = false;
     } catch { stay.failed = true; }
     // Keep picked stops that are still inside the circle.
+    const before = stay.stops.length;
     stay.stops = stay.stops.flatMap((s) => {
       if (s.refLl) { const km = kmBetween(c, s.ll); return km <= radiusKm() * 1.5 ? [{ ...s, offKm: km }] : []; }
       const r = stay.refs.find((x) => key(x) === key(s));
       return r ? [{ ...s, ...r, stayMin: s.stayMin, day: s.day, time: s.time }] : [];
     });
+    const lost = before - stay.stops.length;
+    if (lost > 0 && !stay.failed) d.flash(`${lost} stop${lost === 1 ? ' is' : 's are'} no longer near ${destName()} and ${lost === 1 ? 'was' : 'were'} taken off`, true);
     stay.busy = false;
     setStatus(); draw();
   }
@@ -514,7 +525,7 @@ export function initTripPlanner(d: TripDeps) {
       + legPlanHtml(0) + stayPlanHtml() + (round() ? legPlanHtml(1) : '') + `
       ${backEarly ? '<p class="bad">Coming back is set before you leave: check the dates.</p>' : ''}
       <div class="row tpactions tpfooter">
-        <button type="button" class="sm" id="tpGpx">Export GPX</button>
+        <button type="button" class="sm" id="tpGpx" title="A GPX file: the route and stops for a car GPS, a handheld GPS (Garmin) or a map app such as Gaia GPS, OsmAnd or CalTopo, which keep working without phone signal">Save for GPS (GPX)</button>
         <button type="button" class="sm" id="tpSave">${icon('save')} Save trip</button>
         <button type="button" class="sm" id="tpToPlans" ${n ? '' : 'disabled'}>Add stops to my plans</button>
       </div>
@@ -673,7 +684,11 @@ export function initTripPlanner(d: TripDeps) {
   }));
   dlg.querySelectorAll<HTMLElement>('[data-tpleg]').forEach((b) => b.addEventListener('click', () => selectLeg(Number(b.dataset.tpleg))));
   $('tpGo').addEventListener('click', () => void find());
-  $('tpTo').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); void find(); } });
+  // Enter in From or To finds the route; changing either on a trip that already has one updates it straight away.
+  for (const id of ['tpFrom', 'tpTo']) {
+    $(id).addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); void find(); } });
+    $(id).addEventListener('change', () => { if (legs[0].route && $<HTMLInputElement>('tpTo').value.trim()) void find(); });
+  }
   $('tpCorr').addEventListener('change', () => { for (const i of active()) void findRefs(i); });
   dlg.querySelectorAll('[data-tpprog]').forEach((c) => c.addEventListener('change', () => { for (const i of active()) void findRefs(i); void findStay(); }));
   $('tpRadius').addEventListener('change', () => { stayFit = true; void findStay(); });
