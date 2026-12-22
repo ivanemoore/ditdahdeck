@@ -56,6 +56,7 @@ import { checkPartial, clearOffline, exportOfflineText, gunzipText, gzipText, im
 import { httpGetText, tqslLocations, tqslSign, udpListen, watchAndroidUsb } from './platform';
 import { initSatWin } from './ui/satwin';
 import { UndoStack } from './log/undo';
+import { initPlanner } from './ui/planner';
 import { initProp } from './ui/prop';
 import { nightPolygon } from './solar';
 import { parseJs8, parseWsjtx } from './net/companion';
@@ -4506,6 +4507,30 @@ propPill = initProp($('#propPill'), {
   setGreyline: (on) => { settings.mapOpts = { ...settings.mapOpts, greyline: on }; save(settings); mapLayersDirty = true; renderMapExtras(); },
 });
 setInterval(() => { if (settings.mapOpts.greyline) renderMapExtras(); }, 60_000);
+const planner = initPlanner({
+  getJson: httpGetJson, myGrid: () => settings.myGrid, km: () => settings.units === 'km', flash,
+  radioBands: () => radioBandList() ?? BANDS.map((b) => b.name),
+  hasVhf: () => !$('#btnSats').classList.contains('gone'),
+  showOnMap: (lat, lon, label) => {
+    if (pane() !== 'map') setPane('map');
+    setTimeout(() => {
+      ensureMap();
+      if (!map) return;
+      map.setView([lat, lon], 12);
+      L.marker([lat, lon]).bindTooltip(esc(label), { permanent: true, direction: 'top' }).addTo(map);
+      flash('Zoom and pan around the park: the map tiles you see are kept for use without signal');
+    }, 150);
+  },
+  startActivation: (sig, ref) => {
+    settings.activations = [{ sig, ref }];
+    save(settings);
+    renderActRows(settings.activations);
+    actView.render(); renderActStrip(); renderSpots();
+    flash(`Activating ${sig} ${ref}`);
+  },
+});
+$('#btnPlan').addEventListener('click', () => { const r = activeRefs(settings).find((a) => a.sig === 'POTA')?.ref; planner.open(r); });
+$('#avPlan').addEventListener('click', () => { const r = activeRefs(settings).find((a) => a.sig === 'POTA')?.ref; planner.open(r); });
 const satWin = initSatWin({ myGrid: () => settings.myGrid, getText: httpGetText, flash });
 $('#btnSats').addEventListener('click', () => void satWin.open());
 /** The Sats button shows when the radio has 2 m or 70 cm (a handheld or VHF/UHF rig). */
