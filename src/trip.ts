@@ -1,6 +1,7 @@
 // Trip planner logic: references along a driving route, when you'd reach each one, and exports (Google Maps
 // directions links, GPX). Pure functions; the window is in ui/tripplanner.ts.
 import { distanceMiles } from './geo';
+import type { TripSchedEntry } from './plan';
 
 export type LatLon = [number, number];
 const KM = 1.609344;
@@ -206,6 +207,23 @@ export function legWaypoints(route: Route, stops: TripStop[], vias: LatLon[]): L
   return [...stops.map((s) => ({ ll: s.ll, k: s.alongKm })), ...vias.map((v) => ({ ll: v, k: placeOnRoute(route, v).alongKm }))].sort((a, b) => a.k - b.k).map((p) => p.ll);
 }
 
+/** Each stop's planned times, grouped into sites (references activated together). */
+export interface TimedStop { stop: TripStop; arrive: Date; leave: Date; part: string }
+export function tripSched(items: TimedStop[], km = SAME_SITE_KM): TripSchedEntry[] {
+  const out: { first: TimedStop; all: TimedStop[] }[] = [];
+  for (const it of items) {
+    const g = out.find((x) => x.first.part === it.part && Math.abs(x.first.arrive.getTime() - it.arrive.getTime()) < 60_000 && kmBetween(x.first.stop.ll, it.stop.ll) <= km);
+    if (g) g.all.push(it); else out.push({ first: it, all: [it] });
+  }
+  return out.map(({ first, all }) => ({
+    key: `${first.part}:${first.stop.sig}|${first.stop.ref}`,
+    refs: all.map((x) => ({ sig: x.stop.sig, ref: x.stop.ref, name: x.stop.name })),
+    lat: first.stop.ll[0], lon: first.stop.ll[1], grid: first.stop.refLl ? undefined : first.stop.grid,
+    start: first.arrive.toISOString(), minutes: Math.max(...all.map((x) => Math.round((x.leave.getTime() - x.arrive.getTime()) / 60_000))),
+    moved: !!first.stop.refLl,
+  }));
+}
+
 export interface SavedLeg { from: { ll: LatLon; name: string }; to: { ll: LatLon; name: string }; depart: string; vias: LatLon[]; stops: TripStop[] }
 export interface SavedTrip {
   id: string; name: string; corridorKm: number; programs: string[];
@@ -213,6 +231,8 @@ export interface SavedTrip {
   stay?: { radiusKm: number; stops: StayStop[]; days?: Record<string, DayPlan> };
   /** Going, and (for a round trip) coming back. */
   legs: SavedLeg[]; sameWayBack?: boolean;
+  /** Active: its activations show in Schedules (worked out when the trip is saved). */
+  active?: boolean; sched?: TripSchedEntry[];
   // Trips saved before round trips (0.38): one leg.
   from?: { ll: LatLon; name: string }; to?: { ll: LatLon; name: string }; depart?: string; stops?: TripStop[];
 }
@@ -225,13 +245,7 @@ const KEY = 'rigdeck.trips.v1';
 export function loadTrips(): SavedTrip[] { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { return []; } }
 export function saveTrips(t: SavedTrip[]) { try { localStorage.setItem(KEY, JSON.stringify(t.slice(-20))); } catch { /* full */ } }
 
-/** Where each program takes scheduled activations (you sign in there and post it). */
-export const SCHEDULE_SITES: Record<string, { label: string; url: string; how: string }> = {
-  POTA: { label: 'pota.app', url: 'https://pota.app/', how: 'Sign in at pota.app, then add it under your scheduled activations' },
-  SOTA: { label: 'SOTAwatch', url: 'https://sotawatch.sota.org.uk/en/', how: 'Sign in at SOTAwatch, then Alerts → Add Alert' },
-  WWFF: { label: 'WWFF', url: 'https://wwff.co/', how: 'Post it on WWFF Spotline\'s agenda (sign in first)' },
-  ParksnPeaks: { label: 'ParksnPeaks', url: 'https://parksnpeaks.org/alerts.php', how: 'Sign in at ParksnPeaks and add an alert' },
-};
+export { SCHEDULE_SITES, sitesFor } from './schedule';
 /** The text to paste into the program's alert form. */
 export function scheduleText(s: TripStop, arrive: Date, leave: Date, call: string, freqs: string): string {
   const z = (d: Date) => `${d.toISOString().slice(0, 10)} ${d.toISOString().slice(11, 16)} UTC`;

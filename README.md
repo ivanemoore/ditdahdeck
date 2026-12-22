@@ -57,9 +57,11 @@ logbook and uploads, with screenshots.
   distance, and the QSOs drawn on the map beside it. Click a callsign for its page: callbook details, beam
   heading, their local time and every contact you've had with them.
 - **Activating:** set what you're activating (n-fers welcome), self-spot (also to Spotted Ham with its API key), Re-spot and QRT, a full-screen
-  **Activate** page for pile-ups, an **activation planner** (sun times at the park, the bands likely open through
-  your time slot, satellite passes, a drafted spot comment, saved plans), a **trip planner** (the references you
-  could activate along a drive, on a map, with arrival times, scheduling, and export to Google Maps or GPX), a
+  **Activate** page for pile-ups, **Schedules** (your planned activations for any program: where you'll set up from
+  the reference, GPS or a grid, sun times, the bands likely open through your time slot, satellite passes,
+  frequencies and a spot comment, posted to Spothole with your key and the program's own site a click away),
+  **Trips** (the references you could activate along a drive and at the destination, on a map, with arrival times,
+  Active trips listed in Schedules, and export to Google Maps or GPX), a
   **P2P** count of other activators on the air, an **activation summary** card
   after QRT (QSOs, a map of your contacts, bands, modes, time on the air) to save as a picture, and activation log
   files in each program's own format.

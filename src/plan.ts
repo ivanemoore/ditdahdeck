@@ -66,7 +66,49 @@ export function spotComment(o: { sig: string; ref: string; name?: string; modes:
   return parts.join(' · ').slice(0, 120);
 }
 
-export interface SavedPlan { id: string; sig: string; ref: string; name: string; lat: number; lon: number; grid: string; start: string; minutes: number; modes: string[]; comment: string; qrp?: boolean }
+export interface SavedPlan {
+  id: string; sig: string; ref: string; name: string; lat: number; lon: number; grid: string; start: string; minutes: number; modes: string[]; comment: string; qrp?: boolean;
+  /** More references at the same spot, activated together (a 2-fer, 3-fer…). */
+  also?: { sig: string; ref: string }[];
+  /** Frequencies as typed (MHz or kHz). */
+  freqs?: string;
+  /** Where the grid came from: the reference's point, GPS, or typed in (a moved setup spot). */
+  gridFrom?: 'ref' | 'gps' | 'typed';
+  /** When it was posted on Spothole (ISO). */
+  postedAt?: string;
+  /** From an Active trip: its times come from the trip; this record only keeps what you change here. */
+  trip?: { id: string; name: string; key: string };
+}
 const KEY = 'rigdeck.plans.v1';
 export function loadPlans(): SavedPlan[] { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { return []; } }
 export function savePlans(p: SavedPlan[]) { try { localStorage.setItem(KEY, JSON.stringify(p.slice(-40))); } catch { /* full */ } }
+
+/** A trip's activation, as the trip planner works it out when an Active trip is saved. */
+export interface TripSchedEntry { key: string; refs: { sig: string; ref: string; name: string }[]; lat: number; lon: number; grid?: string; start: string; minutes: number; moved?: boolean }
+export interface TripForSchedules { id: string; name: string; active?: boolean; sched?: TripSchedEntry[] }
+
+/**
+ * Everything for the Schedules list: your schedules, plus the activations of Active trips. A trip's activation keeps
+ * the trip's place and times; what you change about it in Schedules (frequencies, modes, comment, a new grid, posted) is
+ * kept in a saved record with the same id, and stays with it when the trip is saved again.
+ */
+export function scheduleEntries(plans: SavedPlan[], trips: TripForSchedules[]): SavedPlan[] {
+  const own = plans.filter((p) => !p.trip);
+  const overlay = new Map(plans.filter((p) => p.trip).map((p) => [p.id, p]));
+  const fromTrips = trips.filter((t) => t.active && t.sched?.length).flatMap((t) => t.sched!.map((e): SavedPlan => {
+    const id = `trip:${t.id}:${e.key}`;
+    const [first, ...rest] = e.refs;
+    const base: SavedPlan = {
+      id, sig: first.sig, ref: first.ref, name: first.name, lat: e.lat, lon: e.lon, grid: e.grid ?? '', start: e.start, minutes: e.minutes,
+      modes: ['SSB', 'CW'], comment: '', also: rest.map((r) => ({ sig: r.sig, ref: r.ref })), gridFrom: e.moved ? 'typed' : 'ref', trip: { id: t.id, name: t.name, key: e.key },
+    };
+    const o = overlay.get(id);
+    if (!o) return base;
+    const moved = o.gridFrom === 'gps' || o.gridFrom === 'typed';
+    return { ...base, modes: o.modes, comment: o.comment, qrp: o.qrp, freqs: o.freqs, postedAt: o.postedAt,
+      ...(moved && o.gridFrom !== base.gridFrom ? { lat: o.lat, lon: o.lon, grid: o.grid, gridFrom: o.gridFrom } : {}) };
+  }));
+  // One you already saved as your own (added before trips could be Active) isn't listed twice.
+  const mine = new Set(own.map((p) => `${p.sig}|${p.ref}|${p.start.slice(0, 16)}`));
+  return [...own, ...fromTrips.filter((p) => !mine.has(`${p.sig}|${p.ref}|${p.start.slice(0, 16)}`))];
+}

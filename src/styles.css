@@ -1378,3 +1378,13 @@ html.nighttheme .fq, html.nighttheme .mb, html.nighttheme .sb, html.nighttheme .
 .plmain { min-width: 0; max-height: 72vh; overflow: auto; }
 .plschedtext { font-size: 12px; padding: 6px 8px; background: color-mix(in srgb, var(--line) 30%, transparent); border-radius: 6px; user-select: all; }
 @media (max-width: 760px) { .plbody { grid-template-columns: 1fr; } .pllist { border-right: none; max-height: 30vh; } }
+.plitem { grid-template-columns: 1fr auto auto; }
+.plitem .pltrip { grid-column: 1; grid-row: 3; font-size: 11px; color: var(--muted); display: inline-flex; gap: 4px; align-items: center; }
+.plitem .pltrip svg { width: 12px; height: 12px; }
+.plitem > .plmark { grid-column: 2; grid-row: 1 / span 3; }
+.plitem > [data-pldel], .plitem > span:last-child { grid-column: 3; grid-row: 1 / span 3; }
+.plpost { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 4px 0 8px; }
+.plpost .hint { flex: 1; min-width: 220px; }
+.pltripnote { margin: 2px 0 6px; padding: 6px 8px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.plform input:disabled, .plform select:disabled { opacity: .55; }
+.tpactive { margin-left: 2px; }

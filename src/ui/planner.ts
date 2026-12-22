@@ -1,10 +1,14 @@
-// Schedules window: your planned activations in a list (coming up first). For each: sun times at the park, the bands
-// likely to be open through it, satellite passes, a spot comment, and scheduling it with its program (POTA, SOTA…);
-// save it, show the park on the map (so its map is kept for use without signal), or start the activation.
+// Schedules window: your planned activations in a list (coming up first), for any program, with the activations of
+// Active trips among them. For each: where you'll set up (the reference's point, GPS, or a grid you type), sun times
+// there, the bands likely to be open through it, satellite passes, frequencies and a spot comment, and scheduling it:
+// posted from here through Spothole where you have a key, and the program's own site a click away with the details.
 import { bearing, distanceMiles, gridToLatLon, latLonToGrid } from '../geo';
-import { bandOutlook, bestBands, loadPlans, savePlans, spotComment, sunTimes, type SavedPlan } from '../plan';
+import { bandOutlook, bestBands, loadPlans, savePlans, scheduleEntries, spotComment, sunTimes, type SavedPlan } from '../plan';
+import { alertForwarding, knownForwarding, parseFreqs, postAlert, scheduleLine, sitesFor, upstreamFor, type ScheduleItem } from '../schedule';
+import { lookupRef, normGrid } from '../spots/refs';
+import { PROGRAMS, SPOT_ONLY_PROGRAMS } from '../spots/spots';
+import { loadTrips } from '../trip';
 import { estimateBands, type Cond, type Propagation } from '../solar';
-import { SCHEDULE_SITES } from '../trip';
 import { icon } from './icons';
 
 const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -21,15 +25,21 @@ export interface PlannerDeps {
   hasVhf: () => boolean;
   /** Pan the main map to a place (and keep its tiles for use without signal). */
   showOnMap: (lat: number, lon: number, label: string) => void;
-  startActivation: (sig: string, ref: string) => void;
+  startActivation: (acts: { sig: string; ref: string }[]) => void;
   flash: (msg: string, bad?: boolean) => void;
   myCall: () => string;
   /** Your alerts already posted (sig|ref|yyyy-mm-dd), from Spothole. */
   postedAlerts: (call: string) => Promise<Set<string>>;
   openUrl: (url: string) => void;
+  spotholeKey: () => string;
+  /** Where the device is (GPS / location services), or null. */
+  locate: () => Promise<{ lat: number; lon: number; accuracy: number } | null>;
+  openTrip: (id: string) => void;
 }
+const SCHED_PROGRAMS = PROGRAMS.filter((p) => !SPOT_ONLY_PROGRAMS.includes(p));
+const EXAMPLE: Record<string, string> = { POTA: 'US-1234', SOTA: 'W7A/CN-001', WWFF: 'KFF-1234', LLOTA: 'US-0001', HOTA: 'US-AZ-001', WWBOTA: 'B/G-0001', GMA: 'W7/AZ-001', HEMA: 'VK3/HVI-001', Tiles: 'DM43gl' };
 
-interface Park { sig: string; ref: string; name: string; short?: string; lat: number; lon: number; grid: string; where?: string }
+interface Park { sig: string; ref: string; name: string; short?: string; lat: number; lon: number; grid: string; where?: string; refLl?: [number, number]; refGrid?: string }
 
 export function initPlanner(d: PlannerDeps) {
   const dlg = document.createElement('dialog');
@@ -40,19 +50,29 @@ export function initPlanner(d: PlannerDeps) {
     <div class="pllist" id="plList"></div>
     <div class="plmain">
     <div class="plform">
-      <label>Park <input id="plRef" class="mono" placeholder="US-1234" autocapitalize="characters" size="10" /></label>
-      <span class="hint">or</span>
-      <label>Grid <input id="plGrid" class="mono" placeholder="e.g. DM43" size="8" /></label>
+      <label>Program <select id="plSig">${SCHED_PROGRAMS.map((p) => `<option>${p}</option>`).join('')}<option value="">None (just a place)</option></select></label>
+      <label class="plrefl">Reference <input id="plRef" class="mono" placeholder="US-1234" autocapitalize="characters" size="13" /></label>
       <button type="button" class="sm" id="plLook">Look up</button>
-      <label>Date <input id="plDate" type="date" /></label>
-      <label>Start <input id="plTime" type="time" /></label>
-      <label>For <select id="plMins"><option value="60">1 hour</option><option value="120" selected>2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option></select></label>
     </div>
     <div class="plform">
-      <span class="hint">Modes</span>${['SSB', 'CW', 'FT8'].map((m) => `<label><span><input type="checkbox" data-plmode="${m}" ${m !== 'FT8' ? 'checked' : ''}/> ${m}</span></label>`).join('')}
+      <label>Grid <input id="plGrid" class="mono" placeholder="e.g. DM43gl" size="8" title="Where you'll set up: sun times, distance and the scheduled activation use it" /></label>
+      <button type="button" class="sm" id="plGridRef" title="Use the reference's own point">From reference</button>
+      <button type="button" class="sm" id="plGridGps" title="Use where this device is now">From GPS</button>
+      <span class="hint" id="plGridNote"></span>
+    </div>
+    <div class="plform" id="plWhen">
+      <label>Date <input id="plDate" type="date" /></label>
+      <label>Start <input id="plTime" type="time" /></label>
+      <label>For <select id="plMins"><option value="30">30 min</option><option value="60">1 hour</option><option value="90">1½ hours</option><option value="120" selected>2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option></select></label>
+      <span class="hint" id="plUtc"></span>
+    </div>
+    <div class="plform">
+      <label>Frequency <input id="plFreqs" class="mono" placeholder="e.g. 14.285 7.185" size="18" title="MHz or kHz; more than one with spaces or commas (optional)" /></label>
+      <span class="hint">Modes</span>${['SSB', 'CW', 'FT8', 'FT4', 'FM'].map((m) => `<label><span><input type="checkbox" data-plmode="${m}" ${m === 'SSB' || m === 'CW' ? 'checked' : ''}/> ${m}</span></label>`).join('')}
       <label><span><input type="checkbox" id="plQrp" /> QRP</span></label>
     </div>
-    <div id="plOut" class="plout"><p class="hint">Enter a POTA park reference (or a grid square for anywhere else) and press Look up.</p></div>
+    <p class="hint pltripnote" id="plTripNote" hidden></p>
+    <div id="plOut" class="plout"><p class="hint">Pick the program, type the reference and press Look up (or pick None and type a grid).</p></div>
     </div></div>
   </form>`;
   document.body.append(dlg);
@@ -63,30 +83,41 @@ export function initPlanner(d: PlannerDeps) {
   // The schedule being edited (saving updates it), and your alerts already posted.
   let planId = '';
   let posted = new Set<string>();
+  // The schedule open, as listed (a trip's activation has its trip set).
+  let cur: SavedPlan | null = null;
+  let gridFrom: 'ref' | 'gps' | 'typed' = 'ref';
+  let also: { sig: string; ref: string }[] = [];
+  let posting = false;
   // Where you'll set up, when that isn't the reference's own point (moved in the trip planner).
   let setupAt: [number, number] | null = null;
   // Orbit maths loads only for radios with 2 m / 70 cm.
   let satMod: typeof import('../sats') | null = null;
 
   const modes = () => [...dlg.querySelectorAll<HTMLInputElement>('[data-plmode]')].filter((c) => c.checked).map((c) => c.dataset.plmode!);
+  const sig = () => $<HTMLSelectElement>('plSig').value;
+  const freqs = () => $<HTMLInputElement>('plFreqs').value.trim();
+  const entries = () => scheduleEntries(loadPlans(), loadTrips());
+  const allRefs = (p: { sig: string; ref: string; also?: { sig: string; ref: string }[] }) => [{ sig: p.sig, ref: p.ref }, ...(p.also ?? [])].filter((r) => r.sig && r.ref);
+  const refLabel = (p: { sig: string; ref: string; also?: { sig: string; ref: string }[]; grid: string }) => allRefs(p).map((r) => r.ref).join(' + ') || p.grid;
   const start = () => { const v = `${$<HTMLInputElement>('plDate').value}T${$<HTMLInputElement>('plTime').value || '09:00'}`; const t = new Date(v); return Number.isNaN(t.getTime()) ? new Date() : t; };
   const minutes = () => Number($<HTMLSelectElement>('plMins').value) || 120;
   const prop = (): Propagation | null => { try { return JSON.parse(localStorage.getItem('rigdeck.prop.v1') ?? 'null'); } catch { return null; } };
 
   const dayHm = (t: Date) => `${t.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} ${hm(t)}`;
-  const isPosted = (p: { sig: string; ref: string; start: string }) => posted.has(`${p.sig}|${p.ref}|${p.start.slice(0, 10)}`);
+  const isPosted = (p: { sig: string; ref: string; start: string; also?: { sig: string; ref: string }[]; postedAt?: string }) => !!p.postedAt || allRefs(p).some((r) => posted.has(`${r.sig}|${r.ref}|${p.start.slice(0, 10)}`));
   /** The list of schedules: coming up first (soonest at the top), then past ones. */
   function fillSaved() {
-    const all = loadPlans();
+    const all = entries();
     const now = Date.now() - 6 * 3600_000;
     const up = all.filter((p) => Date.parse(p.start) >= now).sort((a, b) => a.start.localeCompare(b.start));
     const past = all.filter((p) => Date.parse(p.start) < now).sort((a, b) => b.start.localeCompare(a.start));
     const row = (p: SavedPlan) => `<div class="plitem ${p.id === planId ? 'on' : ''} ${Date.parse(p.start) < now ? 'past' : ''}" data-plid="${esc(p.id)}">
         <span class="tptime">${esc(dayHm(new Date(p.start)))}</span>
-        <span class="plitemname"><b class="mono">${esc(p.ref || p.grid)}</b> ${esc(p.name)}</span>
-        ${isPosted(p) ? '<span class="good" title="Scheduled with the program">✓</span>' : SCHEDULE_SITES[p.sig] && Date.parse(p.start) >= now ? '<span class="hint" title="Not scheduled with the program yet">○</span>' : ''}
-        <button type="button" class="sm" data-pldel="${esc(p.id)}" aria-label="Delete">✕</button></div>`;
-    $('plList').innerHTML = (up.length ? `<h4>Coming up</h4>${up.map(row).join('')}` : '<p class="hint emptystate">No activations planned yet. Look up a park, then Save.</p>')
+        <span class="plitemname"><b class="mono">${esc(refLabel(p))}</b> ${esc(p.name)}</span>
+        ${p.trip ? `<span class="pltrip" title="From the Active trip “${esc(p.trip.name)}”">${icon('map')} ${esc(p.trip.name)}</span>` : ''}
+        ${isPosted(p) ? '<span class="good plmark" title="Scheduled">✓</span>' : p.ref && Date.parse(p.start) >= now ? '<span class="hint plmark" title="Not scheduled yet">○</span>' : '<span class="plmark"></span>'}
+        ${p.trip ? '<span></span>' : `<button type="button" class="sm" data-pldel="${esc(p.id)}" aria-label="Delete">✕</button>`}</div>`;
+    $('plList').innerHTML = (up.length ? `<h4>Coming up</h4>${up.map(row).join('')}` : '<p class="hint emptystate">No activations planned yet. Look up a reference, then Save; or mark a trip Active in Trips.</p>')
       + (past.length ? `<h4>Past</h4>${past.map(row).join('')}` : '');
   }
   async function refreshPosted() {
@@ -94,64 +125,133 @@ export function initPlanner(d: PlannerDeps) {
     try { posted = await d.postedAlerts(d.myCall()); fillSaved(); if (park) render(); } catch { /* offline */ }
   }
   function loadPlan(p: SavedPlan) {
-    planId = p.id;
+    planId = p.id; cur = p;
     park = { sig: p.sig, ref: p.ref, name: p.name, lat: p.lat, lon: p.lon, grid: p.grid };
-    $<HTMLInputElement>('plRef').value = p.ref; $<HTMLInputElement>('plGrid').value = p.ref ? '' : p.grid;
+    also = p.also ?? [];
+    gridFrom = p.gridFrom ?? 'ref';
+    $<HTMLSelectElement>('plSig').value = p.sig; $<HTMLInputElement>('plRef').value = p.ref;
+    $<HTMLInputElement>('plGrid').value = p.grid;
     const t = new Date(p.start);
     $<HTMLInputElement>('plDate').value = localIso(t); $<HTMLInputElement>('plTime').value = hm(t);
     const mins = $<HTMLSelectElement>('plMins');
-    if (![...mins.options].some((o) => o.value === String(p.minutes))) mins.add(new Option(p.minutes < 60 ? `${p.minutes} min` : `${p.minutes / 60} hours`, String(p.minutes)));
+    if (![...mins.options].some((o) => o.value === String(p.minutes))) mins.add(new Option(p.minutes < 60 ? `${p.minutes} min` : `${Math.round(p.minutes / 6) / 10} hours`, String(p.minutes)));
     mins.value = String(p.minutes);
+    $<HTMLInputElement>('plFreqs').value = p.freqs ?? '';
     dlg.querySelectorAll<HTMLInputElement>('[data-plmode]').forEach((c) => { c.checked = p.modes.includes(c.dataset.plmode!); });
     $<HTMLInputElement>('plQrp').checked = !!p.qrp;
-    comment = p.comment; commentEdited = true;
+    comment = p.comment; commentEdited = !!p.comment;
+    syncForm();
     fillSaved();
     render();
+    // Fill in the reference's own point (for From reference) without moving a spot you set.
+    if (p.ref && p.sig) void lookupRef(p.sig, p.ref).then((r) => { if (park && park.ref === p.ref && r.status === 'found') { park.refLl = r.lat != null && r.lon != null ? [r.lat, r.lon] : undefined; park.refGrid = r.grid; park.short ??= r.name; } });
+  }
+  /** Which fields can change: a trip's activation keeps the trip's references and times. */
+  function syncForm() {
+    const fromTrip = !!cur?.trip;
+    for (const id of ['plSig', 'plRef', 'plLook', 'plDate', 'plTime', 'plMins']) $<HTMLInputElement>(id).disabled = fromTrip;
+    $<HTMLInputElement>('plRef').placeholder = EXAMPLE[sig()] ?? 'reference';
+    dlg.querySelector<HTMLElement>('.plrefl')!.hidden = !sig();
+    $('plLook').hidden = !sig();
+    const note = $('plTripNote');
+    note.hidden = !fromTrip;
+    if (fromTrip) note.innerHTML = `From the Active trip <b>${esc(cur!.trip!.name)}</b>: its references and times come from the trip. <button type="button" class="sm" id="plOpenTrip">Open the trip</button>`;
+    $('plGridNote').textContent = !park ? '' : gridFrom === 'gps' ? 'from GPS' : gridFrom === 'typed' ? 'your spot' : park.ref ? 'from the reference' : '';
+    const t0 = start();
+    $('plUtc').textContent = `${t0.toISOString().slice(11, 16)} UTC${t0.toISOString().slice(0, 10) !== localIso(t0) ? ` on ${t0.toISOString().slice(5, 10)}` : ''}`;
   }
   $('plList').addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     const del = t.closest<HTMLElement>('[data-pldel]');
     if (del) {
-      const p = loadPlans().find((x) => x.id === del.dataset.pldel);
+      const p = entries().find((x) => x.id === del.dataset.pldel);
       if (p && confirm(`Delete the schedule for ${p.ref || p.grid} on ${dayHm(new Date(p.start))}?${isPosted(p) ? ' (It stays posted on the program\'s site: remove it there too.)' : ''}`)) {
         savePlans(loadPlans().filter((x) => x.id !== p.id));
+        if (planId === p.id) { cur = null; park = null; $('plOut').innerHTML = ''; }
         if (planId === p.id) planId = '';
         fillSaved();
       }
       return;
     }
     const row = t.closest<HTMLElement>('[data-plid]');
-    const p = row && loadPlans().find((x) => x.id === row.dataset.plid);
+    const p = row && entries().find((x) => x.id === row.dataset.plid);
     if (p) loadPlan(p);
   });
   $('plNew').addEventListener('click', () => {
-    planId = ''; park = null; commentEdited = false;
-    for (const id of ['plRef', 'plGrid']) $<HTMLInputElement>(id).value = '';
-    $('plOut').innerHTML = '<p class="hint">Enter a POTA park reference (or a grid square for anywhere else) and press Look up.</p>';
-    fillSaved();
+    planId = ''; park = null; cur = null; also = []; gridFrom = 'ref'; commentEdited = false;
+    for (const id of ['plRef', 'plGrid', 'plFreqs']) $<HTMLInputElement>(id).value = '';
+    $('plOut').innerHTML = '<p class="hint">Pick the program, type the reference and press Look up (or pick None and type a grid).</p>';
+    syncForm(); fillSaved();
     $<HTMLInputElement>('plRef').focus();
   });
 
   async function lookUp() {
+    const pr = sig();
     const ref = $<HTMLInputElement>('plRef').value.trim().toUpperCase();
-    if (park && park.ref !== ref) planId = ''; // a different park: a new schedule
     const grid = $<HTMLInputElement>('plGrid').value.trim();
+    if (!cur || cur.ref !== ref || cur.sig !== pr) { planId = ''; cur = null; also = []; } // a different reference: a new schedule
     commentEdited = false;
-    if (ref) {
-      $('plOut').innerHTML = '<p class="hint">Looking up the park…</p>';
+    if (pr && ref) {
+      $('plOut').innerHTML = `<p class="hint">Looking up ${esc(pr)} ${esc(ref)}…</p>`;
       try {
-        const p = (await d.getJson(`https://api.pota.app/park/${encodeURIComponent(ref)}`)) as { reference?: string; name?: string; latitude?: number; longitude?: number; grid6?: string; parktypeDesc?: string; locationName?: string } | null;
-        if (!p?.reference || p.latitude == null || p.longitude == null) throw new Error(`${ref} wasn't found on pota.app`);
-        park = { sig: 'POTA', ref: p.reference, short: p.name, name: `${p.name ?? ''}${p.parktypeDesc ? ` ${p.parktypeDesc}` : ''}`.trim(), lat: p.latitude, lon: p.longitude, grid: p.grid6 ?? latLonToGrid(p.latitude, p.longitude), where: p.locationName };
-        if (setupAt) { park.lat = setupAt[0]; park.lon = setupAt[1]; park.grid = latLonToGrid(setupAt[0], setupAt[1]); park.where = `${park.where ?? ''} · your spot`.replace(/^ · /, ''); setupAt = null; }
+        if (pr === 'POTA') {
+          // pota.app has the park type and state; Spothole is the fallback.
+          const p = (await d.getJson(`https://api.pota.app/park/${encodeURIComponent(ref)}`).catch(() => null)) as { reference?: string; name?: string; latitude?: number; longitude?: number; grid6?: string; parktypeDesc?: string; locationName?: string } | null;
+          if (p?.reference && p.latitude != null && p.longitude != null) park = { sig: 'POTA', ref: p.reference, short: p.name, name: `${p.name ?? ''}${p.parktypeDesc ? ` ${p.parktypeDesc}` : ''}`.trim(), lat: p.latitude, lon: p.longitude, grid: p.grid6 ?? latLonToGrid(p.latitude, p.longitude), where: p.locationName };
+          else park = null;
+        } else park = null;
+        if (!park) {
+          const r = await lookupRef(pr, ref);
+          if (r.status !== 'found') throw new Error(r.message ?? `${ref} wasn't found`);
+          const ll: [number, number] | null = r.lat != null && r.lon != null ? [r.lat, r.lon] : r.grid ? gridToLatLon(r.grid) : null;
+          if (!ll) throw new Error(`${pr} ${ref} has no location to plan with: type the grid you'll be in`);
+          park = { sig: pr, ref, short: r.name, name: r.name ?? '', lat: ll[0], lon: ll[1], grid: r.grid ? normGrid(r.grid) : latLonToGrid(ll[0], ll[1]) };
+        }
+        park.refLl = [park.lat, park.lon]; park.refGrid = park.grid;
+        gridFrom = 'ref';
+        if (setupAt) { park.lat = setupAt[0]; park.lon = setupAt[1]; park.grid = latLonToGrid(setupAt[0], setupAt[1]); gridFrom = 'typed'; setupAt = null; }
+        $<HTMLInputElement>('plGrid').value = park.grid;
       } catch (e) { park = null; $('plOut').innerHTML = `<p class="bad">${esc((e as Error).message)}</p>`; return; }
     } else if (grid) {
       const ll = gridToLatLon(grid);
       if (!ll) { $('plOut').innerHTML = '<p class="bad">That isn\'t a grid square.</p>'; return; }
-      park = { sig: '', ref: '', name: `Grid ${grid.toUpperCase()}`, lat: ll[0], lon: ll[1], grid: grid.toUpperCase() };
-    } else return;
+      park = { sig: '', ref: '', name: `Grid ${normGrid(grid)}`, lat: ll[0], lon: ll[1], grid: normGrid(grid) };
+      gridFrom = 'typed';
+    } else { $('plOut').innerHTML = `<p class="hint">${pr ? `Type the ${esc(pr)} reference.` : 'Type the grid square.'}</p>`; return; }
+    syncForm();
     render();
   }
+
+  /** Where you'll set up: the grid you type (a spot within the area), GPS, or back to the reference's point. */
+  function setGrid(g: string, from: 'gps' | 'typed' | 'ref', ll?: [number, number]) {
+    const pos = ll ?? gridToLatLon(g);
+    if (!pos) { d.flash('That isn\'t a grid square', true); return; }
+    if (!park) { void lookUp(); return; }
+    park.lat = pos[0]; park.lon = pos[1]; park.grid = from === 'ref' ? (park.refGrid ?? normGrid(g)) : normGrid(g);
+    gridFrom = from;
+    $<HTMLInputElement>('plGrid').value = park.grid;
+    syncForm(); render();
+  }
+  $('plGrid').addEventListener('change', () => {
+    const g = $<HTMLInputElement>('plGrid').value.trim();
+    if (!g) return;
+    if (park) setGrid(g, 'typed'); else if (!sig()) void lookUp();
+  });
+  $('plGridRef').addEventListener('click', async () => {
+    if (!park?.ref) { d.flash('Look up the reference first', true); return; }
+    if (!park.refLl) { const r = await lookupRef(park.sig, park.ref); if (r.status === 'found' && r.lat != null && r.lon != null) { park.refLl = [r.lat, r.lon]; park.refGrid = r.grid ? normGrid(r.grid) : latLonToGrid(r.lat, r.lon); } }
+    if (!park.refLl) { d.flash('Couldn\'t get the reference\'s point (offline?)', true); return; }
+    setGrid(park.refGrid ?? latLonToGrid(...park.refLl), 'ref', park.refLl);
+  });
+  $('plGridGps').addEventListener('click', async () => {
+    $('plGridNote').textContent = 'Finding where you are…';
+    const at = await d.locate();
+    if (!at) { syncForm(); d.flash('Couldn\'t get your location', true); return; }
+    const g = latLonToGrid(at.lat, at.lon);
+    if (!park) { park = { sig: '', ref: '', name: `Grid ${g}`, lat: at.lat, lon: at.lon, grid: g }; $<HTMLInputElement>('plGrid').value = g; gridFrom = 'gps'; syncForm(); render(); return; }
+    setGrid(g, 'gps', [at.lat, at.lon]);
+    if (at.accuracy > 2000) d.flash(`Location is only good to about ${Math.round(at.accuracy / 1000)} km`);
+  });
 
   function satRows(): string {
     if (!park || !d.hasVhf()) return '';
@@ -168,28 +268,61 @@ export function initPlanner(d: PlannerDeps) {
     return `<h3>Satellite passes during the activation</h3>${passes.length ? `<p>${passes.map((p) => `<b>${esc(p.sat)}</b> ${hm(p.aos)}–${hm(p.los)} (max ${p.maxEl}°)`).join(' · ')}</p>` : '<p class="hint">None above 15° in that window.</p>'}`;
   }
 
-  /** Scheduling it with its program: these sites only take it from you signed in, so the details are ready to copy. */
+  /** What posting does for these programs: Spothole's list always; the program's own site where Spothole forwards it. */
+  function fwdText(it: ScheduleItem): string {
+    const sigs = [...new Set(it.refs.map((r) => r.sig))];
+    const up = upstreamFor(knownForwarding(), sigs);
+    const rest = sigs.filter((x) => !up.includes(x));
+    return `Posts it to Spothole's list of upcoming activations, which hunters and their apps see${up.length ? `, and Spothole sends it on to ${esc(up.join(' and '))}` : ''}.`
+      + (rest.length ? ` Spothole doesn't pass scheduled activations on to ${esc(rest.join(' or '))}'s own site yet, so add it there too.` : '');
+  }
+  /** The schedule as it would be posted. */
+  function item(t0: Date, mins: number): ScheduleItem {
+    // The made-up spot comment repeats the references and modes, so only a comment you wrote goes with it.
+    return { call: d.myCall(), refs: park ? allRefs({ sig: park.sig, ref: park.ref, also }) : [], start: t0, end: new Date(t0.getTime() + mins * 60_000), freqs: freqs(), modes: modes(), comment: commentEdited ? comment : '', grid: park?.grid, lat: park?.lat, lon: park?.lon };
+  }
+  /** Scheduling it: posted from here through Spothole (with a key), and each program's own site with the details. */
   function scheduleHtml(t0: Date, mins: number): string {
     if (!park?.ref) return '';
-    const site = SCHEDULE_SITES[park.sig];
-    if (!site) return `<h3>Schedule it</h3><p class="hint">${esc(park.sig)} has no scheduled activations to post.</p>`;
-    const end = new Date(t0.getTime() + mins * 60_000);
+    const it = item(t0, mins);
+    const done = isPosted({ sig: park.sig, ref: park.ref, start: t0.toISOString(), also, postedAt: cur?.postedAt });
     const z = (t: Date) => t.toISOString().slice(0, 16).replace('T', ' ');
-    const done = isPosted({ sig: park.sig, ref: park.ref, start: t0.toISOString() });
-    const text = `${d.myCall() || 'MYCALL'} · ${z(t0)} to ${z(end)} UTC · ${comment || `${park.sig} ${park.ref}${park.name ? ` (${park.name})` : ''}`}`;
-    return `<h3>Schedule it with ${esc(park.sig)} ${done ? '<span class="good">✓ scheduled</span>' : ''}</h3>
-      <p class="hint">${esc(site.how)}. ${esc(site.label)} only takes it from you, signed in, so here are the details to copy.</p>
+    const sites = [...new Map(it.refs.flatMap((r) => sitesFor(r.sig, r.ref).map((x) => [x.label, { site: x, sig: r.sig }] as const))).values()];
+    const key = d.spotholeKey();
+    const over = it.end.getTime() < Date.now();
+    return `<h3>Schedule it ${done ? '<span class="good">✓ scheduled</span>' : ''}</h3>
+      <div class="plpost">
+        <button type="button" class="sm primary" id="plPost" ${!key || over || posting ? 'disabled' : ''}>${posting ? 'Posting…' : done ? 'Post again' : 'Post it'}</button>
+        <span class="hint">${!key ? 'Posting from here needs a Spothole API key (Settings → Spotting). Until then, use the program\'s own site below.'
+          : over ? 'This one is already over.'
+          : fwdText(it)}</span>
+      </div>
       <table class="sattab"><tbody>
-        <tr><td>Reference</td><td class="mono">${esc(park.ref)}</td></tr>
-        <tr><td>Start (UTC)</td><td class="mono">${esc(z(t0))}</td></tr>
-        <tr><td>End (UTC)</td><td class="mono">${esc(z(end))}</td></tr>
+        <tr><td>Reference${it.refs.length > 1 ? 's' : ''}</td><td class="mono">${esc(it.refs.map((r) => `${r.sig} ${r.ref}`).join(', '))}</td></tr>
+        <tr><td>Start (UTC)</td><td class="mono">${esc(z(it.start))}</td></tr>
+        <tr><td>End (UTC)</td><td class="mono">${esc(z(it.end))}</td></tr>
+        <tr><td>Frequencies</td><td class="mono">${esc(parseFreqs(freqs()).map((f) => `${Number(f.toFixed(4))} MHz`).join(', ') || '—')}</td></tr>
         <tr><td>Modes</td><td>${esc(modes().join(', ') || '—')}</td></tr>
+        <tr><td>Grid</td><td class="mono">${esc(park.grid)}</td></tr>
       </tbody></table>
-      <p class="mono plschedtext" id="plSchedText">${esc(text)}</p>
-      <div class="row plactions"><button type="button" class="sm" id="plSchedCopy">Copy</button><button type="button" class="sm primary" id="plSchedOpen">Open ${esc(site.label)}</button><button type="button" class="sm" id="plSchedCheck" title="Look for your posted alert">Check</button></div>`;
+      <p class="mono plschedtext" id="plSchedText">${esc(scheduleLine(it))}</p>
+      <div class="row plactions"><button type="button" class="sm" id="plSchedCopy">Copy</button>
+        ${sites.map((x) => `<button type="button" class="sm" data-plsite="${esc(x.site.url)}" title="${esc(x.site.how)}">Open ${esc(x.site.label)}</button>`).join('')}
+        <button type="button" class="sm" id="plSchedCheck" title="Look for it on Spothole's list of upcoming activations">Check</button></div>
+      ${sites.length ? `<p class="hint">${sites.map((x) => esc(x.site.how)).join('. ')}. Those sites only take it from you, signed in there.</p>` : `<p class="hint">${esc(park.sig)} has no site of its own for scheduled activations that DitDahDeck knows of.</p>`}`;
   }
 
+  // A field that changes as you click a button (typing a frequency, then Post) would redraw the button under the
+  // pointer and lose the click: redraw once the click is done.
+  let ptrDown = false, pendingRender = false;
+  dlg.addEventListener('pointerdown', () => { ptrDown = true; });
+  window.addEventListener('pointerup', () => { ptrDown = false; if (pendingRender) { pendingRender = false; setTimeout(renderNow, 0); } });
+  window.addEventListener('pointercancel', () => { ptrDown = false; });
   function render() {
+    if (ptrDown) { pendingRender = true; return; }
+    renderNow();
+  }
+  function renderNow() {
     if (!park) return;
     const t0 = start();
     const mins = minutes();
@@ -200,13 +333,16 @@ export function initPlanner(d: PlannerDeps) {
     const slots = bandOutlook(park.lat, park.lon, t0, mins, bands);
     const radio = d.radioBands();
     const best = bestBands(slots, radio);
-    if (!commentEdited) comment = spotComment({ sig: park.sig || 'Portable', ref: park.ref || park.grid, name: park.ref ? (park.short ?? park.name).slice(0, 28) : '', modes: modes(), bands: best.slice(0, 3), qrp: $<HTMLInputElement>('plQrp').checked });
+    if (!commentEdited) comment = spotComment({ sig: park.sig || 'Portable', ref: refLabel({ sig: park.sig, ref: park.ref, also, grid: park.grid }), name: park.ref ? (park.short ?? park.name).slice(0, 28) : '', modes: modes(), bands: best.slice(0, 3), qrp: $<HTMLInputElement>('plQrp').checked });
+    const fp = $<HTMLInputElement>('plFreqs');
+    fp.placeholder = best.length ? `e.g. ${suggestFreqs(best, modes())}` : 'e.g. 14.285 7.185';
+    syncForm();
     const home = gridToLatLon(d.myGrid());
     const dist = home ? distanceMiles(home, [park.lat, park.lon]) : null;
     const far = dist == null ? '' : ` · ${d.km() ? `${Math.round(dist * 1.609)} km` : `${Math.round(dist)} mi`} ${Math.round(bearing(home!, [park.lat, park.lon]))}° from home`;
     const daysOut = (t0.getTime() - Date.now()) / 86_400_000;
     $('plOut').innerHTML = `
-      <div class="plpark"><b>${esc(park.ref ? `${park.ref} ${park.name}` : park.name)}</b><span class="hint">${esc(park.where ?? '')} ${esc(park.grid)}${far}</span></div>
+      <div class="plpark"><b>${esc(park.ref ? `${refLabel({ sig: park.sig, ref: park.ref, also, grid: park.grid })} ${park.name}` : park.name)}</b><span class="hint">${esc(park.where ?? '')} ${esc(park.grid)}${far}</span></div>
       <div class="plsun">
         <span>${icon('sun')} Sunrise <b>${hm(sun.rise)}</b></span><span>Sunset <b>${hm(sun.set)}</b></span>
         <span class="hint">Twilight ${hm(sun.dawn)} and ${hm(sun.dusk)}: the greyline helps 80 and 40 m around then.</span>
@@ -220,48 +356,83 @@ export function initPlanner(d: PlannerDeps) {
       <div class="row"><input id="plComment" class="grow" maxlength="120" value="${esc(comment)}" /><button type="button" class="sm" id="plCopy">Copy</button></div>
       <h3>Before you go</h3>
       <ul class="plcheck">
-        <li><button type="button" class="sm" id="plMap">${icon('map')} Show the park on the map</button> <span class="hint">Look at it zoomed the way you'll want it: map tiles you've looked at are kept, so the map works there without signal.</span></li>
-        <li class="hint">Charge the battery, and check the park's rules and opening hours${park.ref ? ` (<a href="https://pota.app/#/park/${encodeURIComponent(park.ref)}" target="_blank" rel="noopener">${esc(park.ref)} on pota.app</a>)` : ''}.</li>
+        <li><button type="button" class="sm" id="plMap">${icon('map')} Show it on the map</button> <span class="hint">Zoom in the way you'll want it there: map tiles you've looked at are kept, so the map works without signal.</span></li>
+        <li class="hint">Charge the battery, and check the site's rules and opening hours${park.sig === 'POTA' && park.ref ? ` (<a href="https://pota.app/#/park/${encodeURIComponent(park.ref)}" target="_blank" rel="noopener">${esc(park.ref)} on pota.app</a>)` : ''}.</li>
       </ul>
       ${scheduleHtml(t0, mins)}
-      <div class="row plactions"><button type="button" class="sm" id="plSave">${icon('save')} ${planId ? 'Save changes' : 'Save'}</button>${park.ref ? '<button type="button" class="sm primary" id="plStart">Start this activation now</button>' : ''}</div>`;
+      <div class="row plactions"><button type="button" class="sm" id="plSave">${icon('save')} ${planId ? 'Save changes' : 'Save'}</button>${park.ref ? '<button type="button" class="sm" id="plStart">Start this activation now</button>' : ''}</div>`;
     $<HTMLInputElement>('plComment').addEventListener('input', (e) => { comment = (e.target as HTMLInputElement).value; commentEdited = true; });
     $('plCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(comment); d.flash('Spot comment copied'); } catch { d.flash('Couldn\'t copy: select the text and copy it', true); } });
     $('plMap').addEventListener('click', () => { if (park) { d.showOnMap(park.lat, park.lon, park.ref || park.name); dlg.close(); } });
     $('plSave').addEventListener('click', () => {
       if (!park) return;
-      const all = loadPlans();
-      const p: SavedPlan = { id: planId || `${Date.now()}`, sig: park.sig, ref: park.ref, name: park.name, lat: park.lat, lon: park.lon, grid: park.grid, start: t0.toISOString(), minutes: mins, modes: modes(), comment, qrp: $<HTMLInputElement>('plQrp').checked };
-      planId = p.id;
-      savePlans([...all.filter((x) => x.id !== p.id && !(x.ref === p.ref && x.start === p.start)), p]);
+      saveCur(t0, mins);
       fillSaved(); render(); d.flash('Saved');
     });
     const sc = dlg.querySelector<HTMLElement>('#plSchedText');
     dlg.querySelector('#plSchedCopy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(sc?.textContent ?? ''); d.flash('Copied'); } catch { d.flash('Couldn\'t copy', true); } });
-    dlg.querySelector('#plSchedOpen')?.addEventListener('click', () => { const site = SCHEDULE_SITES[park?.sig ?? '']; if (site) d.openUrl(site.url); });
-    dlg.querySelector('#plSchedCheck')?.addEventListener('click', async () => { await refreshPosted(); d.flash(park && isPosted({ sig: park.sig, ref: park.ref, start: t0.toISOString() }) ? 'Found it: scheduled ✓' : 'Not showing yet (it can take a few minutes to appear)'); });
-    dlg.querySelector('#plStart')?.addEventListener('click', () => { if (park) { d.startActivation(park.sig, park.ref); dlg.close(); } });
+    dlg.querySelectorAll<HTMLElement>('[data-plsite]').forEach((b) => b.addEventListener('click', () => d.openUrl(b.dataset.plsite!)));
+    dlg.querySelector('#plSchedCheck')?.addEventListener('click', async () => { await refreshPosted(); d.flash(park && allRefs({ sig: park.sig, ref: park.ref, also }).some((r) => posted.has(`${r.sig}|${r.ref}|${t0.toISOString().slice(0, 10)}`)) ? 'Found it on Spothole: scheduled ✓' : 'Not showing on Spothole yet (it can take a few minutes)'); });
+    dlg.querySelector('#plPost')?.addEventListener('click', async () => {
+      if (!park || posting) return;
+      posting = true; render();
+      const r = await postAlert(item(t0, mins), d.spotholeKey());
+      posting = false;
+      if (r.ok) { saveCur(t0, mins, new Date().toISOString()); fillSaved(); }
+      render();
+      d.flash(r.message, !r.ok);
+    });
+    dlg.querySelector('#plStart')?.addEventListener('click', () => { if (park) { d.startActivation(allRefs({ sig: park.sig, ref: park.ref, also })); dlg.close(); } });
   }
 
   $('plLook').addEventListener('click', () => void lookUp());
   for (const id of ['plRef', 'plGrid']) $(id).addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); void lookUp(); } });
-  for (const id of ['plDate', 'plTime', 'plMins', 'plQrp']) $(id).addEventListener('change', render);
+  for (const id of ['plDate', 'plTime', 'plMins', 'plQrp']) $(id).addEventListener('change', () => { syncForm(); render(); });
+  $('plFreqs').addEventListener('change', render);
+  $('plSig').addEventListener('change', () => { $<HTMLInputElement>('plRef').value = ''; park = null; cur = null; planId = ''; also = []; syncForm(); $<HTMLInputElement>(sig() ? 'plRef' : 'plGrid').focus(); });
+  dlg.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('#plOpenTrip') && cur?.trip) { const id = cur.trip.id; dlg.close(); d.openTrip(id); } });
+
+  /** Save what's open: a schedule of yours, or (for a trip's activation) what you changed about it. */
+  function saveCur(t0: Date, mins: number, postedAt?: string) {
+    if (!park) return;
+    const all = loadPlans();
+    const base: SavedPlan = { id: planId || `${Date.now()}`, sig: park.sig, ref: park.ref, name: park.name, lat: park.lat, lon: park.lon, grid: park.grid, start: t0.toISOString(), minutes: mins, modes: modes(), comment, qrp: $<HTMLInputElement>('plQrp').checked,
+      also: also.length ? also : undefined, freqs: freqs() || undefined, gridFrom, postedAt: postedAt ?? cur?.postedAt, trip: cur?.trip };
+    // Posted, then the time or place changed: it needs posting again.
+    if (!postedAt && cur?.postedAt && (cur.start !== base.start || cur.minutes !== base.minutes || cur.grid !== base.grid)) base.postedAt = undefined;
+    planId = base.id; cur = base;
+    savePlans([...all.filter((x) => x.id !== base.id && !(!x.trip && !base.trip && x.ref === base.ref && x.sig === base.sig && x.start === base.start)), base]);
+  }
   dlg.querySelectorAll('[data-plmode]').forEach((c) => c.addEventListener('change', render));
 
   return {
-    open(ref?: string, at?: [number, number]) {
+    open(ref?: string, at?: [number, number], sigName = 'POTA') {
       setupAt = at ?? null;
       const now = new Date(); now.setMinutes(0, 0, 0); now.setHours(now.getHours() + 1);
       if (!$<HTMLInputElement>('plDate').value) { $<HTMLInputElement>('plDate').value = localIso(now); $<HTMLInputElement>('plTime').value = hm(now); }
       fillSaved();
       dlg.showModal();
       void refreshPosted();
+      void alertForwarding().then(() => { if (park) render(); });
       if (ref) {
         // Open its saved schedule if there is one coming up, otherwise start a new one.
-        const p = loadPlans().filter((x) => x.ref === ref && Date.parse(x.start) > Date.now() - 6 * 3600_000).sort((a, b) => a.start.localeCompare(b.start))[0];
+        const p = entries().filter((x) => x.ref === ref && Date.parse(x.start) > Date.now() - 6 * 3600_000).sort((a, b) => a.start.localeCompare(b.start))[0];
         if (p && !at) { loadPlan(p); return; }
-        planId = ''; $<HTMLInputElement>('plRef').value = ref; void lookUp();
-      } else if (park) render();
+        planId = ''; cur = null; also = [];
+        $<HTMLSelectElement>('plSig').value = SCHED_PROGRAMS.includes(sigName) ? sigName : 'POTA';
+        $<HTMLInputElement>('plRef').value = ref; syncForm(); void lookUp();
+      } else if (park) render(); else syncForm();
     },
   };
+}
+
+/** Typical frequencies to suggest for the best bands (MHz), by mode. */
+const TYPICAL: Record<string, { ssb: string; cw: string; ft8: string }> = {
+  '80': { ssb: '3.860', cw: '3.560', ft8: '3.573' }, '60': { ssb: '5.330', cw: '5.332', ft8: '5.357' }, '40': { ssb: '7.185', cw: '7.030', ft8: '7.074' },
+  '30': { ssb: '', cw: '10.110', ft8: '10.136' }, '20': { ssb: '14.285', cw: '14.060', ft8: '14.074' }, '17': { ssb: '18.130', cw: '18.085', ft8: '18.100' },
+  '15': { ssb: '21.300', cw: '21.060', ft8: '21.074' }, '12': { ssb: '24.950', cw: '24.910', ft8: '24.915' }, '10': { ssb: '28.400', cw: '28.060', ft8: '28.074' },
+};
+function suggestFreqs(bands: string[], modes: string[]): string {
+  const m = modes.includes('SSB') ? 'ssb' : modes.includes('CW') ? 'cw' : 'ft8';
+  return bands.slice(0, 2).map((b) => TYPICAL[b]?.[m] || TYPICAL[b]?.cw).filter(Boolean).join(' ');
 }

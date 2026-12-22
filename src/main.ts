@@ -4404,6 +4404,9 @@ async function postedAlerts(call: string): Promise<Set<string>> {
 const planner = initPlanner({
   getJson: httpGetJson, myGrid: () => settings.myGrid, km: () => settings.units === 'km', flash,
   myCall: () => settings.myCall, postedAlerts: (call) => postedAlerts(call), openUrl: (url) => { window.open(url, '_blank', 'noopener'); },
+  spotholeKey: () => settings.spotting.spotholeKey,
+  locate: () => getLocation(),
+  openTrip: (id) => tripPlanner.open(id),
   radioBands: () => radioBandList() ?? BANDS.map((b) => b.name),
   hasVhf: () => !$('#btnSats').classList.contains('gone'),
   showOnMap: (lat, lon, label) => {
@@ -4416,12 +4419,12 @@ const planner = initPlanner({
       flash('Zoom and pan around the park: the map tiles you see are kept for use without signal');
     }, 150);
   },
-  startActivation: (sig, ref) => {
-    settings.activations = [{ sig, ref }];
+  startActivation: (acts) => {
+    settings.activations = acts.map((a) => ({ sig: a.sig, ref: a.ref }));
     save(settings);
     renderActRows(settings.activations);
     actView.render(); renderActStrip(); renderSpots();
-    flash(`Activating ${sig} ${ref}`);
+    flash(`Activating ${acts.map((a) => `${a.sig} ${a.ref}`).join(' + ')}`);
   },
 });
 const tripPlanner = initTripPlanner({
@@ -4435,12 +4438,13 @@ const tripPlanner = initTripPlanner({
   postedAlerts: (call) => postedAlerts(call),
   saveFile: (name, text) => void downloadText(name, text),
   openUrl: (url) => { window.open(url, '_blank', 'noopener'); },
-  openPlanner: (ref, at) => planner.open(ref, at),
+  openPlanner: (sig, ref, at) => planner.open(ref, at, sig),
 });
 $('#btnTrip').addEventListener('click', () => tripPlanner.open());
 $('#avTrip').addEventListener('click', () => tripPlanner.open());
-$('#btnPlan').addEventListener('click', () => { const r = activeRefs(settings).find((a) => a.sig === 'POTA')?.ref; planner.open(r); });
-$('#avPlan').addEventListener('click', () => { const r = activeRefs(settings).find((a) => a.sig === 'POTA')?.ref; planner.open(r); });
+const openSchedules = () => { const r = activeRefs(settings)[0]; planner.open(r?.ref, undefined, r?.sig); };
+$('#btnPlan').addEventListener('click', openSchedules);
+$('#avPlan').addEventListener('click', openSchedules);
 // The satellites window (and the orbit maths) loads the first time it's opened.
 let satWinP: Promise<{ open(): Promise<void> }> | null = null;
 $('#btnSats').addEventListener('click', async () => {

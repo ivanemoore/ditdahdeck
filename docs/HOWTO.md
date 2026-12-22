@@ -229,21 +229,38 @@ whether you've worked them before.
    during the activation, and Logbook ⋯ → **Activation summaries…** has the earlier ones.
 
 **Schedules:** **Schedules** on the Activate page (or in Settings → Station) lists your planned activations, coming up
-first (✓ when it's scheduled with the program, ○ when it isn't yet), then past ones; ✕ deletes one. Pick one, or
-**New** and type a POTA reference (or a grid square), the date, start time and how long. It shows sunrise, sunset and
-twilight at the park, how each band should be through that time (from today's solar figures, so a rough guide for
-days ahead), the best bands on your radio, satellite passes if your radio has 2 m / 70 cm, and a spot comment you can
-edit and copy. **Schedule it with POTA** (or SOTA, WWFF…): these sites only take a scheduled activation from you,
-signed in, so it shows the reference and times in UTC ready to copy, **Open pota.app** takes you there, and **Check**
-looks for it on the list of upcoming activations. **Show the park on the map** keeps its map tiles for use without
-signal. **Save** (or **Save changes**) keeps it; **Start this activation now** sets the park as what you're
-activating.
+first, then past ones. ✓ means it's scheduled, ○ means not yet, and ✕ deletes one. Activations from an **Active** trip
+are in the list too, marked with the trip's name.
+
+- **New:** pick the program (POTA, SOTA, WWFF, LLOTA, HOTA, WWBOTA, GMA and the rest), type the reference and press
+  **Look up**. Pick **None** to plan for just a grid square.
+- **Grid:** where you'll set up. It starts at the reference's point. **From GPS** uses where the device is now, and you
+  can type a grid for your spot inside a big area such as a forest. **From reference** puts it back. Sun times,
+  distance and what's posted all use it.
+- **Date, start and how long**, with the start shown in UTC too. **Frequency** is optional: type MHz or kHz, more than
+  one with spaces or commas. Then the modes, and QRP.
+- It shows sunrise, sunset and twilight there, how each band should be through the activation (from today's solar
+  figures, so a rough guide days ahead), the best bands on your radio, satellite passes if your radio has 2 m / 70 cm,
+  and a spot comment you can edit and copy.
+- **Schedule it:** **Post it** posts the activation to Spothole's list of upcoming activations, which hunters and the
+  apps that read Spothole see. It needs a Spothole API key (Settings → Spotting). Spothole doesn't pass scheduled
+  activations on to the programs' own sites yet. When it starts doing so for a program, DitDahDeck sends it there too.
+  Until then, add it on the program's own site: **Open pota.app** (SOTAwatch, WWFF and so on) takes you there, and
+  **Copy** copies the details. Those sites only take it from you, signed in there. **Check** looks for it on Spothole.
+- **Save** keeps it. **Start this activation now** sets its references as what you're activating. **Show it on the
+  map** keeps its map tiles for use without signal.
+- **A trip's activation:** its references and times come from the trip, so change those in Trips (**Open the trip**).
+  The frequencies, modes, comment, grid and posting you set here are kept when the trip changes.
 
 **Planning a trip:** **Trip…** on the Activate page (or **Plan a trip…** in Settings → Station). Type where you're
 going (a town, an address, a grid square or coordinates); From is your home grid unless you type somewhere else.
 **Round trip** (on by default) adds the way back, with its own date and time. Pick how far off the road you're
 willing to go and which programs, then **Find references**: the driving route (from OpenStreetMap) is drawn and
 every reference within that distance is listed, in order along the way, marked NEW if you haven't activated it.
+
+**Active trips:** tick **Active** next to Save in Trips, and the trip's activations show in Schedules, each with its
+times from the trip, ready to post. References at the same spot at the same time are one activation (a 2-fer and so
+on). Saving the trip again updates them. Untick Active to take them out. **Show in Schedules** in My trip does the same as ticking Active, and **Schedule** on a stop opens it in Schedules.
 
 - **The exact start or destination:** OpenStreetMap often knows a street but not its house numbers; then it puts the
   point somewhere along the street and the planner says so. Drag the start or destination ring on the map to the
