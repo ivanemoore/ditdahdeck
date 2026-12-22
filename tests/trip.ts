@@ -1,0 +1,27 @@
+// Trip planner: references along a route (Chandler AZ → Flagstaff), times, Google Maps links and GPX.
+import { readFileSync } from 'node:fs';
+import { corridorBoxes, googleMapsLinks, placeOnRoute, refsAlong, routeFromOsrm, stopTimes, tripGpx, type TripStop } from '../src/trip';
+let failed = 0;
+const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) failed++; };
+const route = routeFromOsrm(JSON.parse(readFileSync(new URL('./fixtures-osrm.json', import.meta.url), 'utf8')));
+ok(Math.abs(route.km - 326.4) < 1 && route.points.length > 5, `route ${route.km.toFixed(0)} km, ${Math.round(route.seconds / 60)} min`);
+ok(Math.abs(route.points.at(-1)!.km - route.km) < 0.01, 'positions along the route add up to the road distance');
+const boxes = corridorBoxes(route, 10);
+ok(boxes.length >= 2 && boxes.every((b) => b[2] - b[0] <= 1.01 && b[3] - b[1] <= 1.01), `${boxes.length} search boxes, each at most 1°`);
+const start = placeOnRoute(route, [33.22, -111.84]);
+ok(start.alongKm < 1 && start.offKm < 1, 'the start is at 0 km');
+const raw = JSON.parse(readFileSync(new URL('./fixtures-refs.json', import.meta.url), 'utf8'));
+const refs = refsAlong(route, [...raw, ...raw], 15, ['POTA', 'SOTA']);
+ok(refs.length > 0 && refs.every((r) => r.offKm <= 15) && refs.every((r, i) => !i || r.alongKm >= refs[i - 1].alongKm), `${refs.length} references within 15 km, in order along the way`);
+ok(new Set(refs.map((r) => r.ref)).size === refs.length, 'no repeats');
+const stops: TripStop[] = refs.slice(0, 2).map((r) => ({ ...r, stayMin: 60 }));
+const t = stopTimes(route, new Date('2026-12-26T15:00:00Z'), stops);
+const driveOnly = route.seconds * 1000;
+ok(t.times[0].arrive > new Date('2026-12-26T15:00:00Z') && t.arriveDest.getTime() - Date.parse('2026-12-26T15:00:00Z') >= driveOnly + 120 * 60_000, 'times add the drive, stays and detours');
+const links = googleMapsLinks([33.22, -111.84], [35.2, -112.07], Array.from({ length: 20 }, (_, i) => [34 + i * 0.05, -111.9] as [number, number]));
+ok(links.length === 3 && links.every((l) => l.startsWith('https://www.google.com/maps/dir/?api=1&origin=')) && decodeURIComponent(links[0]).split('|').length === 8, `20 stops make ${links.length} Google Maps links of up to 9 stops`);
+ok(decodeURIComponent(links[1]).includes('origin=34.40000,-111.90000'), 'each leg starts where the last ended');
+const gpx = tripGpx('Test & trip', route, stops, { ll: [33.22, -111.84], name: 'Home' }, { ll: [35.2, -112.07], name: 'Flagstaff' });
+ok(gpx.includes('<rte>') && gpx.includes('Test &amp; trip') && (gpx.match(/<wpt /g) ?? []).length === 4, 'GPX with route and waypoints');
+if (failed) process.exit(1);
+console.log('All trip tests passed');

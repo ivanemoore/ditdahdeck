@@ -1,13 +1,13 @@
 {
   "name": "ditdahdeck",
   "private": true,
-  "version": "0.37.0",
+  "version": "0.38.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
-    "test": "tsx tests/run.ts && tsx tests/manual.ts && tsx tests/sats.ts && tsx tests/solar.ts && tsx tests/plan.ts && tsx tests/goals.ts && tsx tests/speak.ts && tsx tests/qslneed.ts && tsx tests/storage.ts && tsx tests/trusdx.ts && tsx tests/cwpractice.ts && tsx tests/proto.ts && tsx tests/spotting.ts && tsx tests/callbook.ts && tsx tests/g90.ts && tsx tests/ft8seq.ts && tsx tests/hunt.ts && tsx tests/adif.ts && tsx tests/hunting2.ts && tsx tests/rigpanel.ts && tsx tests/awards.ts && tsx tests/qmx.ts && tsx tests/psk31.ts && tsx tests/wspr.ts && tsx tests/companion.ts && tsx tests/events.ts && tsx tests/v18.ts && tsx tests/v19.ts && tsx tests/cwdec.ts && tsx tests/actfiles.ts && tsx tests/colors.ts && tsx tests/customhunt.ts && tsx tests/logview.ts && tsx tests/contests.ts && tsx tests/spotmerge.ts && tsx tests/rtty.ts && tsx tests/olivia.ts && tsx tests/wsprdec.ts && tsx tests/hell.ts && tsx tests/backup.ts && tsx tests/qsotext.ts && tsx tests/diag.ts && tsx tests/spottedham.ts && tsx tests/rigauto.ts && tsx tests/lanes.ts && tsx tests/programs.ts && tsx tests/roster.ts",
+    "test": "tsx tests/run.ts && tsx tests/manual.ts && tsx tests/sats.ts && tsx tests/solar.ts && tsx tests/plan.ts && tsx tests/goals.ts && tsx tests/speak.ts && tsx tests/qslneed.ts && tsx tests/storage.ts && tsx tests/trip.ts && tsx tests/trusdx.ts && tsx tests/cwpractice.ts && tsx tests/proto.ts && tsx tests/spotting.ts && tsx tests/callbook.ts && tsx tests/g90.ts && tsx tests/ft8seq.ts && tsx tests/hunt.ts && tsx tests/adif.ts && tsx tests/hunting2.ts && tsx tests/rigpanel.ts && tsx tests/awards.ts && tsx tests/qmx.ts && tsx tests/psk31.ts && tsx tests/wspr.ts && tsx tests/companion.ts && tsx tests/events.ts && tsx tests/v18.ts && tsx tests/v19.ts && tsx tests/cwdec.ts && tsx tests/actfiles.ts && tsx tests/colors.ts && tsx tests/customhunt.ts && tsx tests/logview.ts && tsx tests/contests.ts && tsx tests/spotmerge.ts && tsx tests/rtty.ts && tsx tests/olivia.ts && tsx tests/wsprdec.ts && tsx tests/hell.ts && tsx tests/backup.ts && tsx tests/qsotext.ts && tsx tests/diag.ts && tsx tests/spottedham.ts && tsx tests/rigauto.ts && tsx tests/lanes.ts && tsx tests/programs.ts && tsx tests/roster.ts",
     "app": "npm run build && electron .",
     "mac": "npm run build && electron-builder --mac",
     "android:sync": "npm run build && cap sync android",

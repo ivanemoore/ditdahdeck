@@ -48,6 +48,7 @@ import { checkPartial, clearOffline, exportOfflineText, gunzipText, gzipText, im
 import { httpGetText, tqslLocations, tqslSign, udpListen, watchAndroidUsb } from './platform';
 import { UndoStack } from './log/undo';
 import { initPlanner } from './ui/planner';
+import { initTripPlanner } from './ui/tripplanner';
 import { initGoals } from './ui/goalsui';
 import { speak, spotSpeech } from './speak';
 import { initQslNeed } from './ui/qslneedui';
@@ -4415,6 +4416,26 @@ const planner = initPlanner({
     flash(`Activating ${sig} ${ref}`);
   },
 });
+const tripPlanner = initTripPlanner({
+  getJson: httpGetJson, myGrid: () => settings.myGrid, myCall: () => settings.myCall, km: () => settings.units === 'km', flash,
+  tileUrl: () => (settings as Settings & { tileUrl?: string }).tileUrl || DEFAULT_TILES,
+  activated: () => {
+    const set = new Set<string>(Object.keys(importedActivated).map((r) => `POTA|${r.toUpperCase()}`));
+    for (const q of qsos) for (const a of q.myActs?.length ? q.myActs : q.mySig && q.myRef ? q.myRef.split(',').map((r) => ({ sig: q.mySig!, ref: r.trim() })) : []) set.add(`${a.sig}|${a.ref.toUpperCase()}`);
+    return set;
+  },
+  postedAlerts: async (call) => {
+    const list = (await httpGetJson(`https://spothole.app/api/v3/alerts?dx_call_includes=${encodeURIComponent(baseCall(call))}&limit=200`)) as { start_time_iso?: string; activity_refs?: { activity: string; id: string }[] }[];
+    const out = new Set<string>();
+    for (const a of Array.isArray(list) ? list : []) for (const r of a.activity_refs ?? []) out.add(`${r.activity}|${r.id}|${(a.start_time_iso ?? '').slice(0, 10)}`);
+    return out;
+  },
+  saveFile: (name, text) => void downloadText(name, text),
+  openUrl: (url) => { window.open(url, '_blank', 'noopener'); },
+  openPlanner: (ref) => planner.open(ref),
+});
+$('#btnTrip').addEventListener('click', () => tripPlanner.open());
+$('#avTrip').addEventListener('click', () => tripPlanner.open());
 $('#btnPlan').addEventListener('click', () => { const r = activeRefs(settings).find((a) => a.sig === 'POTA')?.ref; planner.open(r); });
 $('#avPlan').addEventListener('click', () => { const r = activeRefs(settings).find((a) => a.sig === 'POTA')?.ref; planner.open(r); });
 // The satellites window (and the orbit maths) loads the first time it's opened.

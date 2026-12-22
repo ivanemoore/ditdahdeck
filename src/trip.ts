@@ -1,0 +1,168 @@
+// Trip planner logic: references along a driving route, when you'd reach each one, and exports (Google Maps
+// directions links, GPX). Pure functions; the window is in ui/tripplanner.ts.
+import { distanceMiles } from './geo';
+
+export type LatLon = [number, number];
+const KM = 1.609344;
+export const kmBetween = (a: LatLon, b: LatLon) => distanceMiles(a, b) * KM;
+
+export interface RoutePoint { ll: LatLon; km: number }
+export interface Route { points: RoutePoint[]; km: number; seconds: number }
+
+/** A route from OSRM's GeoJSON coordinates ([lon, lat] pairs). */
+export function routeFromOsrm(json: unknown): Route {
+  const r = (json as { code?: string; routes?: { distance: number; duration: number; geometry: { coordinates: [number, number][] } }[] })?.routes?.[0];
+  if (!r) throw new Error((json as { message?: string })?.message || 'No route found between those places');
+  const pts: RoutePoint[] = [];
+  let km = 0;
+  for (const [lon, lat] of r.geometry.coordinates) {
+    const ll: LatLon = [lat, lon];
+    if (pts.length) km += kmBetween(pts[pts.length - 1].ll, ll);
+    pts.push({ ll, km });
+  }
+  // Scale the summed straight segments to OSRM's road distance so positions along the way line up with it.
+  const k = km > 0 ? r.distance / 1000 / km : 1;
+  for (const p of pts) p.km *= k;
+  return { points: pts, km: r.distance / 1000, seconds: r.duration };
+}
+
+/** Points about every `stepKm` along the route (always keeping the ends). */
+export function resample(route: Route, stepKm: number): RoutePoint[] {
+  const out: RoutePoint[] = [];
+  let next = 0;
+  for (const p of route.points) if (p.km >= next) { out.push(p); next = p.km + stepKm; }
+  const last = route.points[route.points.length - 1];
+  if (last && out[out.length - 1] !== last) out.push(last);
+  return out;
+}
+
+/** Boxes (west, south, east, north) that cover a corridor `corridorKm` either side of the route, each at most `maxDeg` across. */
+export function corridorBoxes(route: Route, corridorKm: number, maxDeg = 1): [number, number, number, number][] {
+  const boxes: [number, number, number, number][] = [];
+  const pad = (lat: number) => [corridorKm / 111, corridorKm / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)))];
+  let cur: [number, number, number, number] | null = null;
+  for (const p of resample(route, Math.max(2, corridorKm / 2))) {
+    const [dLat, dLon] = pad(p.ll[0]);
+    const b: [number, number, number, number] = [p.ll[1] - dLon, p.ll[0] - dLat, p.ll[1] + dLon, p.ll[0] + dLat];
+    if (!cur) { cur = b; continue; }
+    const grown: [number, number, number, number] = [Math.min(cur[0], b[0]), Math.min(cur[1], b[1]), Math.max(cur[2], b[2]), Math.max(cur[3], b[3])];
+    if (grown[2] - grown[0] > maxDeg || grown[3] - grown[1] > maxDeg) { boxes.push(cur); cur = b; } else cur = grown;
+  }
+  if (cur) boxes.push(cur);
+  return boxes;
+}
+
+/** Where a place is relative to the route: how far along (km) and how far off it (km). */
+export function placeOnRoute(route: Route, ll: LatLon): { alongKm: number; offKm: number } {
+  let best = { alongKm: 0, offKm: Infinity };
+  const pts = route.points;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    // Project onto the segment in a local flat frame (fine at these distances).
+    const kx = Math.cos((a.ll[0] * Math.PI) / 180) * 111, ky = 111;
+    const ax = a.ll[1] * kx, ay = a.ll[0] * ky, bx = b.ll[1] * kx, by = b.ll[0] * ky, px = ll[1] * kx, py = ll[0] * ky;
+    const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+    const t = len2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
+    const off = Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+    if (off < best.offKm) best = { alongKm: a.km + t * (b.km - a.km), offKm: off };
+  }
+  return best;
+}
+
+export interface TripRef { sig: string; ref: string; name: string; ll: LatLon; alongKm: number; offKm: number; grid?: string }
+
+/** Spothole references (from any of the boxes) within the corridor, in order along the way, without repeats. */
+export function refsAlong(route: Route, raw: unknown[], corridorKm: number, programs: string[]): TripRef[] {
+  const seen = new Set<string>();
+  const out: TripRef[] = [];
+  for (const r of raw as Record<string, unknown>[]) {
+    const sig = String(r.activity ?? ''), ref = String(r.id ?? '');
+    if (!programs.includes(sig) || !ref || typeof r.latitude !== 'number' || typeof r.longitude !== 'number') continue;
+    const key = `${sig}|${ref}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const ll: LatLon = [r.latitude, r.longitude];
+    const p = placeOnRoute(route, ll);
+    if (p.offKm > corridorKm) continue;
+    out.push({ sig, ref, name: String(r.name ?? '').trim(), ll, alongKm: p.alongKm, offKm: p.offKm, grid: typeof r.grid === 'string' ? r.grid : undefined });
+  }
+  return out.sort((a, b) => a.alongKm - b.alongKm);
+}
+
+export interface TripStop extends TripRef { stayMin: number }
+export interface StopTimes { arrive: Date; leave: Date; driveMin: number }
+
+/**
+ * Arrival and leaving times for the chosen stops: the route's average speed for the road, plus the detour off the
+ * route and back at 50 km/h, plus the time you stay at each.
+ */
+export function stopTimes(route: Route, depart: Date, stops: TripStop[]): { times: StopTimes[]; arriveDest: Date } {
+  const kmh = route.seconds > 0 ? route.km / (route.seconds / 3600) : 80;
+  let t = depart.getTime(), at = 0;
+  const times: StopTimes[] = [];
+  for (const s of stops) {
+    const driveMin = ((s.alongKm - at) / kmh) * 60 + ((s.offKm / 50) * 60);
+    t += driveMin * 60_000;
+    const arrive = new Date(t);
+    t += s.stayMin * 60_000 + ((s.offKm / 50) * 60) * 60_000; // stay, then back to the route
+    times.push({ arrive, leave: new Date(t), driveMin: Math.round(driveMin) });
+    at = s.alongKm;
+  }
+  t += ((route.km - at) / kmh) * 3600_000;
+  return { times, arriveDest: new Date(t) };
+}
+
+const llStr = (ll: LatLon) => `${ll[0].toFixed(5)},${ll[1].toFixed(5)}`;
+/**
+ * Google Maps directions links (https://developers.google.com/maps/documentation/urls): at most 9 stops each, so a
+ * long trip becomes several legs, each starting where the last one ended.
+ */
+export function googleMapsLinks(origin: LatLon, dest: LatLon, stops: LatLon[], perLink = 9): string[] {
+  const legs: { from: LatLon; to: LatLon; via: LatLon[] }[] = [];
+  let from = origin, rest = stops.slice();
+  while (rest.length > perLink) {
+    const via = rest.slice(0, perLink - 1), to = rest[perLink - 1];
+    legs.push({ from, to, via });
+    from = to; rest = rest.slice(perLink);
+  }
+  legs.push({ from, to: dest, via: rest });
+  return legs.map((l) => `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(llStr(l.from))}&destination=${encodeURIComponent(llStr(l.to))}${l.via.length ? `&waypoints=${encodeURIComponent(l.via.map(llStr).join('|'))}` : ''}&travelmode=driving`);
+}
+
+const x = (s: string) => s.replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c]!);
+/** A GPX file with the route and a waypoint for each stop (for Garmin, OsmAnd, Gaia and the like). */
+export function tripGpx(name: string, route: Route, stops: (TripStop & { arrive?: Date })[], from: { ll: LatLon; name: string }, to: { ll: LatLon; name: string }): string {
+  const wpt = (ll: LatLon, n: string, desc = '', t?: Date) => `  <wpt lat="${ll[0].toFixed(6)}" lon="${ll[1].toFixed(6)}"><name>${x(n)}</name>${desc ? `<desc>${x(desc)}</desc>` : ''}${t ? `<time>${t.toISOString()}</time>` : ''}</wpt>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="DitDahDeck" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>${x(name)}</name></metadata>
+${wpt(from.ll, from.name)}
+${stops.map((s) => wpt(s.ll, `${s.ref} ${s.name}`.trim(), `${s.sig} activation, ${s.stayMin} min`, s.arrive)).join('\n')}
+${wpt(to.ll, to.name)}
+  <rte><name>${x(name)}</name>
+${resample(route, 2).map((p) => `    <rtept lat="${p.ll[0].toFixed(6)}" lon="${p.ll[1].toFixed(6)}"/>`).join('\n')}
+  </rte>
+</gpx>
+`;
+}
+
+export interface SavedTrip {
+  id: string; name: string; from: { ll: LatLon; name: string }; to: { ll: LatLon; name: string };
+  depart: string; corridorKm: number; programs: string[]; stops: TripStop[]; route?: { km: number; seconds: number; line: LatLon[] };
+}
+const KEY = 'rigdeck.trips.v1';
+export function loadTrips(): SavedTrip[] { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { return []; } }
+export function saveTrips(t: SavedTrip[]) { try { localStorage.setItem(KEY, JSON.stringify(t.slice(-20))); } catch { /* full */ } }
+
+/** Where each program takes scheduled activations (you sign in there and post it). */
+export const SCHEDULE_SITES: Record<string, { label: string; url: string; how: string }> = {
+  POTA: { label: 'pota.app', url: 'https://pota.app/', how: 'Sign in at pota.app, then add it under your scheduled activations' },
+  SOTA: { label: 'SOTAwatch', url: 'https://sotawatch.sota.org.uk/en/', how: 'Sign in at SOTAwatch, then Alerts → Add Alert' },
+  WWFF: { label: 'WWFF', url: 'https://wwff.co/', how: 'Post it on WWFF Spotline\'s agenda (sign in first)' },
+  ParksnPeaks: { label: 'ParksnPeaks', url: 'https://parksnpeaks.org/alerts.php', how: 'Sign in at ParksnPeaks and add an alert' },
+};
+/** The text to paste into the program's alert form. */
+export function scheduleText(s: TripStop, arrive: Date, leave: Date, call: string, freqs: string): string {
+  const z = (d: Date) => `${d.toISOString().slice(0, 10)} ${d.toISOString().slice(11, 16)} UTC`;
+  return `${call} · ${s.sig} ${s.ref}${s.name ? ` (${s.name})` : ''} · ${z(arrive)} to ${z(leave)}${freqs ? ` · ${freqs}` : ''}`;
+}

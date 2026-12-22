@@ -58,7 +58,9 @@ logbook and uploads, with screenshots.
   heading, their local time and every contact you've had with them.
 - **Activating:** set what you're activating (n-fers welcome), self-spot (also to Spotted Ham with its API key), Re-spot and QRT, a full-screen
   **Activate** page for pile-ups, an **activation planner** (sun times at the park, the bands likely open through
-  your time slot, satellite passes, a drafted spot comment, saved plans), a **P2P** count of other activators on the air, an **activation summary** card
+  your time slot, satellite passes, a drafted spot comment, saved plans), a **trip planner** (the references you
+  could activate along a drive, on a map, with arrival times, scheduling, and export to Google Maps or GPX), a
+  **P2P** count of other activators on the air, an **activation summary** card
   after QRT (QSOs, a map of your contacts, bands, modes, time on the air) to save as a picture, and activation log
   files in each program's own format.
 - **FT8 / FT4:** built-in decoder and transmitter, auto-sequencing, CQ with the program word (CQ POTA),

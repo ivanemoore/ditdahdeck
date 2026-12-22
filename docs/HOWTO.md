@@ -235,6 +235,19 @@ best bands on your radio, satellite passes if your radio has 2 m / 70 cm, and a 
 **Show the park on the map** opens the map there so its tiles are kept for use without signal. **Save plan** keeps
 it in the Saved plans menu; **Start this activation now** sets the park as what you're activating.
 
+**Planning a trip:** **Trip…** on the Activate page (or **Plan a trip…** in Settings → Station). Type where you're
+going (a town, an address, a grid square or coordinates); From is your home grid unless you type somewhere else.
+Pick the date and time you leave, how far off the road you're willing to go, and which programs. **Find references**
+draws the driving route (from OpenStreetMap) and lists every reference within that distance, in order along the way,
+marked NEW if you haven't activated it. Tick the ones you want, on the list or by clicking them on the map.
+**My trip** shows the stops with drive times, when you'd arrive and leave (change how long you stay at each), and:
+- **Schedule on pota.app / SOTAwatch…** – these sites don't let other apps post for you, so it opens the site and
+  gives you the times and reference to copy; once your alert is posted it shows ✓ Scheduled.
+- **Activation plan…** – the planner for that park (sun times, bands, spot comment).
+- **Open in Google Maps** – directions with your stops (Google takes 9 stops per link, so a long trip opens in parts).
+- **Export GPX** – for a GPS or an app such as OsmAnd or Gaia.
+- **Save trip** (Saved trips menu at the top) and **Add stops to my plans**.
+
 **The Activate page** is built for pile-ups:
 
 ![The Activate page](howto/06-activate.png)
