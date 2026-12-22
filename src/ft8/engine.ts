@@ -3,7 +3,13 @@ import { onReopen, useRadioAudio, type AudioUse } from '../audiohub';
 // FT8 audio engine: capture from the radio's sound card, decode each 15 s slot, transmit on schedule.
 // Decoding uses ft8ts (TypeScript port of WSJT-X, GPL-3.0). Audio is resampled to 12 kHz, the rate the
 // decoder is built for; transmit audio is generated at 12 kHz and played on the chosen output device.
-import { decodeFT4, decodeFT8, encodeFT4, encodeFT8, FT8DecoderPool, FT8History, HashCallBook, type DecodedMessage } from '@e04/ft8ts';
+import type { DecodedMessage, FT8DecoderPool, FT8History, HashCallBook } from '@e04/ft8ts';
+
+// The FT8/FT4 library is loaded the first time it's needed (listening or sending on the Digital screen), so the
+// app opens faster.
+type Ft8Lib = typeof import('@e04/ft8ts');
+let libP: Promise<Ft8Lib> | null = null;
+export const ft8Lib = () => (libP ??= import('@e04/ft8ts'));
 
 export const SLOT_MS = 15_000;
 export type DigiMode = 'FT8' | 'FT4';
@@ -52,8 +58,8 @@ export class Ft8Engine {
   private decoding = false;
   private pool: FT8DecoderPool | null = null;
   private poolBroken = false;
-  private book = new HashCallBook();
-  private history = new FT8History();
+  private book: HashCallBook | null = null;
+  private history: FT8History | null = null;
   private outCtx: AudioContext | null = null;
   private outId = '';
   private txSrc: AudioBufferSourceNode | null = null;
@@ -95,6 +101,7 @@ export class Ft8Engine {
   }
 
   async start(inputId?: string) {
+    void ft8Lib(); // start loading the decoder while the audio opens
     this.stop();
     this.use = await useRadioAudio(inputId ?? '', this.tap);
     this.buildNodes();
@@ -162,12 +169,15 @@ export class Ft8Engine {
       const startS = Math.max(0, (this.lastChunkMs - slot) / 1000 - raw.length / this.sampleRate);
       const at = Math.min(samples.length, Math.round(startS * FT8_RATE));
       samples.set(x.subarray(0, samples.length - at), at);
+      const L = await ft8Lib();
+      this.book ??= new L.HashCallBook();
+      this.history ??= new L.FT8History();
       const opts = { sampleRate: FT8_RATE, depth: this.depth, hashCallBook: this.book, history: this.history, slotStart: slot };
       let list: DecodedMessage[];
-      if (mode === 'FT4') list = decodeFT4(samples, { sampleRate: FT8_RATE, depth: this.depth, hashCallBook: this.book });
+      if (mode === 'FT4') list = L.decodeFT4(samples, { sampleRate: FT8_RATE, depth: this.depth, hashCallBook: this.book });
       else if (!this.poolBroken) {
         try {
-          this.pool ??= new FT8DecoderPool();
+          this.pool ??= new L.FT8DecoderPool();
           // A worker that can't start (e.g. file:// pages) may never answer: give it 10 s.
           list = await Promise.race([
             this.pool.decode(samples, opts),
@@ -177,9 +187,9 @@ export class Ft8Engine {
           this.poolBroken = true;
           this.pool?.terminate(); // e.g. workers unavailable: decode on this thread from now on
           this.onError?.(`Decoder workers unavailable (${(e as Error).message}); decoding on the main thread`);
-          list = decodeFT8(samples, opts);
+          list = L.decodeFT8(samples, opts);
         }
-      } else list = decodeFT8(samples, opts);
+      } else list = L.decodeFT8(samples, opts);
       this.onDecodes?.(slot, list.map((d) => ({ ...d, snr: Math.round(d.snr), slot })));
     } catch (e) {
       this.onError?.(`Decode failed: ${(e as Error).message}`);
@@ -208,8 +218,9 @@ export class Ft8Engine {
   /** Schedule `msg` at `audioHz` for the slot starting at `slot` (ms). Resolves true when it was sent, false if halted. */
   async transmit(msg: string, audioHz: number, slot: number): Promise<boolean> {
     this.haltTx();
+    const L = await ft8Lib();
     const ctx = await this.out();
-    const wave = (this.mode === 'FT4' ? encodeFT4 : encodeFT8)(msg, { sampleRate: FT8_RATE, baseFrequency: audioHz });
+    const wave = (this.mode === 'FT4' ? L.encodeFT4 : L.encodeFT8)(msg, { sampleRate: FT8_RATE, baseFrequency: audioHz });
     const buf = ctx.createBuffer(1, wave.length, FT8_RATE);
     buf.getChannelData(0).set(wave);
     const startAt = slot + TX_START_S * 1000;          // epoch ms (corrected clock)

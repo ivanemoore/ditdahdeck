@@ -15,10 +15,10 @@ import { SimQmxTransport } from './transport/sim-qmx';
 import type { Mode, Radio, RadioState, RigControl, Transport } from './radio/types';
 import { emptyState } from './radio/types';
 import { SimFt710Transport } from './transport/sim-ft710';
-import { defaults, expandMacro, load, save, settingsLoadNote, rigInfo, RIG_MODELS, type RigModel, type RigProfile, type Settings } from './settings';
+import { defaults, expandMacro, load, save, settingsLoadNote, rigInfo, type RigModel, type RigProfile, type Settings } from './settings';
 import { AndroidKeyPort, AndroidUsbTransport, WebSerialKeyPort, WebSerialTransport, canSendUdp, listUsbSerial, pickSerial, platform, serialSupported, setUsbChooser, usbKey, usbLabel } from './platform';
-import { adifHeader, adifMode, defaultRst, loadFullLog, loadLog, logLoadReport, newId, saveLog, toAdifFile, toAdifRecord, type Qso } from './log/qso';
-import { myActsOf, theirActsOf, backfillDistance, dateRange, dayLabel, findDuplicates, groupByDay, matchesFilter, programsIn, qsoLatLon, qsoMiles, roleText, type LogFilter } from './log/logview';
+import { adifMode, defaultRst, loadFullLog, loadLog, logLoadReport, newId, saveLog, toAdifFile, type Qso } from './log/qso';
+import { theirActsOf, backfillDistance, dateRange, dayLabel, findDuplicates, groupByDay, matchesFilter, programsIn, qsoLatLon, qsoMiles, type LogFilter } from './log/logview';
 import { WsjtxBroadcaster } from './net/udplog';
 import { adifToQso, parseAdif } from './log/adif';
 import { addToHistory, clearHistory, loadHistory, saveHistory, type History } from './log/history';
@@ -27,43 +27,35 @@ import { flushQueue, queuedSpots, queueFailed, routeFor, sendSelfSpots, type Sel
 import { isRecording, loadClip, playClip, saveClip, startRecording, stopClip, stopRecording } from './voice';
 import { cachedRef, lookupRef, nearbyRefs, normGrid, offlineRefSets, saveRefsForOffline, searchRefs, type NearbyRef, type RefInfo } from './spots/refs';
 import { activeRefs, activationLabel, defaultLogView, LOG_COLUMNS } from './settings';
-import { setAudioRate, openRadioInput, setAudioLog } from './audiorate';
+import { setAudioRate, setAudioLog } from './audiorate';
 import { baseCall, lookupCall, PROVIDERS, clearCallbookSession, type CallInfo, type Provider } from './lookup/callbook';
-import { ft8Html, initFt8, type Ft8Contact } from './ft8/panel';
+import { initFt8, type Ft8Contact } from './ft8/panel';
 import { listAudioDevices } from './ft8/engine';
-import { rfToAudio, WaterfallStrip, type WfMarker } from './waterfall';
-import { encodePsk31, Psk31Decoder, PSK_BAUDS } from './digi/psk31';
-import { encodeRtty, RttyDecoder } from './digi/rtty';
-import { encodeOlivia, OliviaDecoder, OLIVIA_MODES, oliviaName } from './digi/olivia';
-import { encodeHell, HellDecoder, HELL_ROWS } from './digi/hell';
-import type { WsprSpot } from './digi/wsprdec';
-import WsprWorker from './digi/wspr.worker.ts?worker&inline';
-import { nextWsprStart, wattsToDbm, wsprAudio, WSPR_DIALS, WSPR_POWERS, wsprSymbols } from './digi/wspr';
 import { renderBandMap } from './bandmap';
 import { applyCvdColors, applyFieldColors, applyTheme, CVD_COLORS, THEMES } from './themes';
 import { applyLayout, defaultLayout, enableEditing, tagLayout } from './layout';
-import { clublogInsert, confirmKey, eqslInbox, eqslInsert, isUploaded, lotwAdif, lotwConfirmations, markUploaded, qrzInsert, tqslOk, TQSL_CODES, wrlCheck, wrlInsert, wrlLogbooks, type UploadTarget } from './net/uploads';
+import { clublogInsert, eqslInsert, isUploaded, lotwAdif, markUploaded, qrzInsert, tqslOk, TQSL_CODES, wrlCheck, wrlInsert, wrlLogbooks, type UploadTarget } from './net/uploads';
 import { EVENT_TEMPLATES, eventsFor, isActive, newEvent, progress, progressLabel, stillNeeds, upgradeEvents, type EventDef } from './events';
 import { applyHide, defaultHide, hideCount, isActivator, isPotaRef, type HideCtx, type WorkedScope } from './spots/hide';
-import { playSound, SOUNDS, type SoundId } from './sounds';
+import { playSound, type SoundId } from './sounds';
 import { LineKeyer, type KeyPort } from './cwkey';
 import { webSerialSupported } from './transport/webserial';
 import { COLOR_CATS, colorsWithDefaults, type ColorKey, type ColorRule } from './ft8/colors';
 import { CwDecoder } from './digi/cwdecode';
 import { QsoForm, type QsoFields, type QsoFormDeps } from './ui/qsoform';
-import { ActivateView, activateHtml } from './activate';
+import { ActivateView } from './activate';
 import { checkPartial, clearOffline, exportOfflineText, gunzipText, gzipText, importOfflineText, loadScp, lookupOffline, offlineMeta, parseScp, saveScp, scpDate, scpSize } from './callsigns';
 import { httpGetText, tqslLocations, tqslSign, udpListen, watchAndroidUsb } from './platform';
-import { initSatWin } from './ui/satwin';
 import { UndoStack } from './log/undo';
 import { initPlanner } from './ui/planner';
 import { initGoals } from './ui/goalsui';
 import { speak, spotSpeech } from './speak';
 import { initQslNeed } from './ui/qslneedui';
+import { bandColor, isFresh, isHot, noteFirstSeen } from './spots/hot';
+import { eqslConf, isEqslConfirmed, isLotwConfirmed, lotwConf, pullEqsl, pullLotw } from './net/confirm';
 import { initProp } from './ui/prop';
 import { nightPolygon, sunElevation } from './solar';
 import { parseJs8, parseWsjtx } from './net/companion';
-import { parseAdif as parseAdifRecs } from './log/adif';
 import { computeAwards, gridBounds, US_STATES, type ModeClass } from './awards';
 import { activationFile, activationGroups, ACT_GOALS as FILE_GOALS, type ActGroup } from './actfiles';
 import { Alerter, alertReason, notify, parseActivatedParks, parseParkList, reasonKind } from './alerts';
@@ -77,7 +69,7 @@ import { addSplitter, clamp } from './ui/splitter';
 import { initBackup } from './ui/backup';
 import { buildSettingsNav, type SettingsNav } from './ui/settingsnav';
 import { buildSummary, initSummary } from './ui/actsummary';
-import { CwRecorder, defaultPractice, initPractice } from './ui/practice';
+import type { CwRecorder } from './ui/practice';
 import { initRigAuto, opModeKey } from './rigauto';
 import { CachedTiles, clearTileCache, tileCacheStats } from './maptiles';
 import { spottedHamSource } from './spots/spottedham';
@@ -86,11 +78,11 @@ import { hubState, useRadioAudio, type AudioUse } from './audiohub';
 import { appHtml, DEFAULT_TILES, RIG_MODES, type Pane } from './ui/markup';
 import { initSetup } from './ui/setup';
 import { captureErrors, clearErrors, diagReport, loadErrors, noteError } from './diag';
-import { detailsFrom, sendersIn } from './digi/qsotext';
-import { WSPRNET_URL, wsprnetBodies } from './net/wsprnet';
 import { openCallCard as openCallCardUi } from './ui/callcard';
-import { openStats as openStatsUi, type StatsDeps } from './ui/stats';
-import { openContests as openContestsUi } from './ui/contests';
+import type { StatsDeps } from './ui/stats';
+// Statistics and contests load when first opened.
+const openStatsUi = async (d: StatsDeps) => (await import('./ui/stats')).openStats(d);
+const openContestsUi = async (d: Parameters<typeof import('./ui/contests').openContests>[0]) => (await import('./ui/contests')).openContests(d);
 
 // Declared early: the rig status render can run before the code that sets these up.
 let satConnSeen: boolean | null = null;
@@ -159,11 +151,6 @@ const SIG_COLORS: Record<string, string> = {
 };
 const SIG_COLORS_BASE = { ...SIG_COLORS };
 /** A colour per band for frequencies in the spot list (low bands purple, through blue and green, to red on 6 m). */
-const BAND_COLORS: Record<string, string> = {
-  160: '#c77dff', 80: '#a78bfa', 60: '#8ea2ff', 40: '#5aa9ff', 30: '#4cc9f0', 20: '#3ddc97', 17: '#a3d977',
-  15: '#e9c46a', 12: '#f4a261', 10: '#ff8fab', 6: '#ff6b6b', 2: '#b388ff', '1.25': '#90be6d', '70c': '#48cae4',
-};
-const bandColor = (hz: number) => BAND_COLORS[bandOf(hz)?.name ?? ''] ?? 'inherit';
 /** The "worked / good" colour for map drawings (follows the colour-blind setting). */
 const goodColor = () => (settings.display.cvd && settings.display.cvd !== 'off' ? CVD_COLORS[settings.display.cvd].good : '#3ddc97');
 const myLatLon = () => gridToLatLon(settings.myGrid);
@@ -1762,18 +1749,6 @@ async function powerOk(kind: 'digital' | 'CW'): Promise<boolean> {
   return powerAsking;
 }
 
-// "What's hot": spots that just appeared (first seen in the last 3 minutes), and stations several people are spotting.
-const firstSeen = new Map<string, number>();
-let firstSeenPrimed = false;
-const seenKey = (sp: Spot) => `${sp.call}|${bandOf(sp.freqHz)?.name ?? ''}`;
-function noteFirstSeen(list: Spot[]) {
-  const now = Date.now();
-  for (const sp of list) if (!firstSeen.has(seenKey(sp))) firstSeen.set(seenKey(sp), firstSeenPrimed ? now : 0);
-  firstSeenPrimed = true;
-  if (firstSeen.size > 5000) for (const [k, t] of firstSeen) if (now - t > 3 * 3600_000) firstSeen.delete(k);
-}
-const isFresh = (sp: Spot) => Date.now() - (firstSeen.get(seenKey(sp)) ?? 0) < 3 * 60_000;
-const isHot = (sp: Spot) => (sp.merged ?? 0) >= 3 && Date.now() - sp.time < 10 * 60_000;
 /** Merged spots as last shown, by id (a merged line carries every program and reference). */
 const shownSpots = new Map<string, Spot>();
 const spotById = (id?: string) => (id ? shownSpots.get(id) ?? spots.find((x) => x.id === id) : undefined);
@@ -4064,36 +4039,17 @@ $('#btnWrlBooks').addEventListener('click', async () => {
 });
 
 // ---- eQSL received ----
-const EQSL_KEY = 'rigdeck.eqslconf.v1';
-let eqslConf: { since: string; keys: Set<string> } = (() => {
-  try { const j = JSON.parse(localStorage.getItem(EQSL_KEY) ?? '{}'); return { since: j.since ?? '', keys: new Set<string>(j.keys ?? []) }; } catch { return { since: '', keys: new Set<string>() }; }
-})();
-const isEqslConfirmed = (q: Qso) => eqslConf.keys.has(qsoConfKey(q));
+
 $('#btnEqConf').addEventListener('click', async () => {
   const c = { user: inp('#upEqUser').value.trim() || settings.myCall, password: inp('#upEqPass').value, nickname: inp('#upEqNick').value.trim() };
   if (!c.user || !c.password) { $('#eqNote').textContent = 'Enter your eQSL username and password first.'; return; }
   if (platform === 'web') { $('#eqNote').textContent = 'Needs the Mac or Android app.'; return; }
   $('#eqNote').textContent = 'Downloading from eQSL…';
   try {
-    const n = await pullEqsl(c);
+    const n = await pullEqsl(c); renderLog();
     $('#eqNote').textContent = `${n} new eQSL${n === 1 ? '' : 's'} · ${eqslConf.keys.size} received in all`;
   } catch (e) { $('#eqNote').textContent = (e as Error).message; }
 });
-/** Download new eQSLs; returns how many are new. */
-async function pullEqsl(c: { user: string; password: string; nickname: string }): Promise<number> {
-  const text = await eqslInbox(c, (eqslConf.since || '19900101').replace(/-/g, ''));
-  let n = 0;
-  for (const r of parseAdifRecs(text)) {
-    const date = r.QSO_DATE;
-    if (!r.CALL || !r.BAND || !date) continue;
-    const k = confirmKey(r.CALL, r.BAND, r.MODE ?? '', `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`);
-    if (!eqslConf.keys.has(k)) { eqslConf.keys.add(k); n++; }
-  }
-  eqslConf.since = new Date().toISOString().slice(0, 10);
-  try { localStorage.setItem(EQSL_KEY, JSON.stringify({ since: eqslConf.since, keys: [...eqslConf.keys] })); } catch { /* full */ }
-  renderLog();
-  return n;
-}
 
 // ---- TQSL station locations ----
 $('#btnLotwFind').addEventListener('click', async () => {
@@ -4118,12 +4074,7 @@ $('#btnWrlTest').addEventListener('click', async () => {
 });
 
 // ---- LoTW ----
-const LOTW_CONF_KEY = 'rigdeck.lotwconf.v1';
-let lotwConf: { since: string; keys: Set<string> } = (() => {
-  try { const j = JSON.parse(localStorage.getItem(LOTW_CONF_KEY) ?? '{}'); return { since: j.since ?? '', keys: new Set<string>(j.keys ?? []) }; } catch { return { since: '', keys: new Set<string>() }; }
-})();
-const qsoConfKey = (q: Qso) => confirmKey(q.call, bandOf(q.freqHz)?.name ? `${bandOf(q.freqHz)!.name}m` : '', q.mode, q.timeOn.slice(0, 10));
-const isLotwConfirmed = (q: Qso) => lotwConf.keys.has(qsoConfKey(q));
+
 function lotwStatus() {
   const unsent = qsos.filter((q) => !isUploaded('lotw', q.id)).length;
   return `${unsent} QSO${unsent === 1 ? '' : 's'} not yet sent to LoTW · ${lotwConf.keys.size} confirmation${lotwConf.keys.size === 1 ? '' : 's'}${lotwConf.since ? ` (checked ${lotwConf.since})` : ''}`;
@@ -4160,34 +4111,18 @@ $('#btnLotwConf').addEventListener('click', async () => {
   if (platform === 'web') { $('#lotwNote').textContent = 'Needs the Mac or Android app.'; return; }
   $('#lotwNote').textContent = 'Downloading confirmations from LoTW…';
   try {
-    const n = await pullLotw(user, pass);
+    const n = await pullLotw(user, pass); renderLog();
     $('#lotwNote').textContent = `${n} new confirmation${n === 1 ? '' : 's'}. ${lotwStatus()}`;
   } catch (e) { $('#lotwNote').textContent = (e as Error).message; }
 });
-/** Download new LoTW confirmations; returns how many are new. */
-async function pullLotw(user: string, pass: string): Promise<number> {
-  const since = lotwConf.since || '1990-01-01';
-  const text = await lotwConfirmations(user, pass, since);
-  let n = 0;
-  for (const r of parseAdifRecs(text)) {
-    const call = r.CALL, band = r.BAND, mode = r.MODE, date = r.QSO_DATE;
-    if (!call || !band || !date) continue;
-    const k = confirmKey(call, band, mode ?? '', `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`);
-    if (!lotwConf.keys.has(k)) { lotwConf.keys.add(k); n++; }
-  }
-  lotwConf.since = new Date().toISOString().slice(0, 10);
-  try { localStorage.setItem(LOTW_CONF_KEY, JSON.stringify({ since: lotwConf.since, keys: [...lotwConf.keys] })); } catch { /* full */ }
-  renderLog();
-  return n;
-}
 /** Check LoTW and eQSL for new confirmations with the saved accounts (apps only). */
 async function checkConfirmations(quiet: boolean): Promise<string> {
   if (platform === 'web') return 'Checking confirmations needs the Mac or Android app.';
   const u = settings.uploads;
   const out: string[] = [];
   let total = 0;
-  if (u.lotwUser && u.lotwPassword) { try { const n = await pullLotw(u.lotwUser, u.lotwPassword); total += n; out.push(`LoTW: ${n} new`); } catch (e) { out.push(`LoTW: ${(e as Error).message}`); } }
-  if (u.eqslPassword && (u.eqslUser || settings.myCall)) { try { const n = await pullEqsl({ user: u.eqslUser || settings.myCall, password: u.eqslPassword, nickname: u.eqslNickname }); total += n; out.push(`eQSL: ${n} new`); } catch (e) { out.push(`eQSL: ${(e as Error).message}`); } }
+  if (u.lotwUser && u.lotwPassword) { try { const n = await pullLotw(u.lotwUser, u.lotwPassword); renderLog(); total += n; out.push(`LoTW: ${n} new`); } catch (e) { out.push(`LoTW: ${(e as Error).message}`); } }
+  if (u.eqslPassword && (u.eqslUser || settings.myCall)) { try { const n = await pullEqsl({ user: u.eqslUser || settings.myCall, password: u.eqslPassword, nickname: u.eqslNickname }); renderLog(); total += n; out.push(`eQSL: ${n} new`); } catch (e) { out.push(`eQSL: ${(e as Error).message}`); } }
   if (!out.length) return 'Set up LoTW or eQSL in Settings → Accounts to check confirmations.';
   try { localStorage.setItem('rigdeck.confCheck.v1', String(Date.now())); } catch { /* full */ }
   if (!quiet || total) flash(`${total} new confirmation${total === 1 ? '' : 's'} (${out.join(' · ')})`);
@@ -4618,8 +4553,12 @@ const planner = initPlanner({
 });
 $('#btnPlan').addEventListener('click', () => { const r = activeRefs(settings).find((a) => a.sig === 'POTA')?.ref; planner.open(r); });
 $('#avPlan').addEventListener('click', () => { const r = activeRefs(settings).find((a) => a.sig === 'POTA')?.ref; planner.open(r); });
-const satWin = initSatWin({ myGrid: () => settings.myGrid, getText: httpGetText, flash });
-$('#btnSats').addEventListener('click', () => void satWin.open());
+// The satellites window (and the orbit maths) loads the first time it's opened.
+let satWinP: Promise<{ open(): Promise<void> }> | null = null;
+$('#btnSats').addEventListener('click', async () => {
+  satWinP ??= import('./ui/satwin').then((m) => m.initSatWin({ myGrid: () => settings.myGrid, getText: httpGetText, flash }));
+  void (await satWinP).open();
+});
 /** The Sats button shows when the radio has 2 m or 70 cm (a handheld or VHF/UHF rig). */
 function syncSatsButton() {
   const b = (radio && st.connected ? radio.caps.bands : undefined) ?? (settings.rig === 'manual' ? settings.manualRig?.bands : rigInfo(settings.rig).bands) ?? [];
@@ -5123,19 +5062,22 @@ settingsNav = buildSettingsNav(dlg, {
 $('#f8Gear').replaceWith($('#f8Gear').cloneNode(true));
 $('#f8Gear').addEventListener('click', () => { $('#btnSettings').click(); settingsNav?.goTo('digital'); });
 // ---- CW practice: record QSOs from the decoder, practise copying or one side of a QSO (nothing transmits) ----
-const practice = initPractice({
-  settings: () => (settings.cwPractice ??= defaultPractice()),
+// The practice window (and its audio code) loads the first time it's used.
+let practiceP: Promise<{ open(id?: string): Promise<void> | void; saveRecording(r: import('./ui/practice').PracticeRec): Promise<void> }> | null = null;
+const practiceMod = () => import('./ui/practice');
+const getPractice = () => (practiceP ??= practiceMod().then((m) => m.initPractice({
+  settings: () => (settings.cwPractice ??= m.defaultPractice()),
   save: () => save(settings), myCall: () => settings.myCall, flash,
   paletteId: () => settings.ft8.wfPalette ?? 'classic',
   logContacts: () => qsos.slice(-500).filter((q) => q.call).map((q) => ({ call: q.call, name: q.name, st: q.state, park: q.theirRef?.split(',').map((r) => r.trim()).find((r) => isPotaRef(r.toUpperCase())), rst: q.rstSent, mode: q.mode })),
-});
-$('#btnCwPractice').addEventListener('click', () => void practice.open());
+})));
+$('#btnCwPractice').addEventListener('click', async () => void (await getPractice()).open());
 let cwRecTimer: ReturnType<typeof setInterval> | undefined;
 $('#cwRec').addEventListener('click', async () => {
   const b = $('#cwRec');
   if (!cwRecorder) {
     if (!settings.cwDecode.on) $('#cwRxPause').click(); // the decoder has to be listening
-    cwRecorder = new CwRecorder();
+    cwRecorder = new (await practiceMod()).CwRecorder();
     b.classList.add('on');
     const tick = () => { const s = Math.floor(cwRecorder?.seconds ?? 0); b.innerHTML = `${icon('stop')} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (s >= 20 * 60) b.click(); };
     tick(); cwRecTimer = setInterval(tick, 500);
@@ -5147,7 +5089,7 @@ $('#cwRec').addEventListener('click', async () => {
   cwRecorder = null;
   b.classList.remove('on'); b.innerHTML = `${icon('rec')} Rec`;
   if (!rec.overs.length) { flash('Nothing was decoded, so the recording wasn\'t kept', true); return; }
-  try { await practice.saveRecording(rec); flash(`Saved for CW practice: ${rec.title}`); void practice.open(rec.id); }
+  try { const pr = await getPractice(); await pr.saveRecording(rec); flash(`Saved for CW practice: ${rec.title}`); void pr.open(rec.id); }
   catch (e) { flash(`Couldn't save the recording: ${(e as Error).message}`, true); }
 });
 $('#btnCwSettings').addEventListener('click', () => { $('#btnSettings').click(); settingsNav?.goTo('radio', 'cw-keying'); });

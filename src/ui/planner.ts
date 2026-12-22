@@ -3,7 +3,6 @@
 // kept for use without signal), or start the activation.
 import { bearing, distanceMiles, gridToLatLon, latLonToGrid } from '../geo';
 import { bandOutlook, bestBands, loadPlans, savePlans, spotComment, sunTimes, type SavedPlan } from '../plan';
-import { FM_SATS, findPasses, parseTles, satrecOf } from '../sats';
 import { estimateBands, type Cond, type Propagation } from '../solar';
 import { icon } from './icons';
 
@@ -52,6 +51,8 @@ export function initPlanner(d: PlannerDeps) {
   let park: Park | null = null;
   let comment = '';
   let commentEdited = false;
+  // Orbit maths loads only for radios with 2 m / 70 cm.
+  let satMod: typeof import('../sats') | null = null;
 
   const modes = () => [...dlg.querySelectorAll<HTMLInputElement>('[data-plmode]')].filter((c) => c.checked).map((c) => c.dataset.plmode!);
   const start = () => { const v = `${$<HTMLInputElement>('plDate').value}T${$<HTMLInputElement>('plTime').value || '09:00'}`; const t = new Date(v); return Number.isNaN(t.getTime()) ? new Date() : t; };
@@ -102,6 +103,8 @@ export function initPlanner(d: PlannerDeps) {
     let text = '';
     try { text = JSON.parse(localStorage.getItem('rigdeck.tles.v1') ?? 'null')?.text ?? ''; } catch { /* none */ }
     if (!text) return '<p class="hint">Satellites: open Sats once to get the orbits.</p>';
+    if (!satMod) { void import('../sats').then((m) => { satMod = m; render(); }); return '<p class="hint">Working out satellite passes…</p>'; }
+    const { FM_SATS, findPasses, parseTles, satrecOf } = satMod;
     const tles = parseTles(text);
     const from = new Date(start().getTime() - 15 * 60_000);
     const hours = (minutes() + 30) / 60;
