@@ -37,6 +37,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
         <button class="sm" data-tune="1" aria-label="Up">${icon('up')}</button>
         <button class="sm" data-tune="-1" aria-label="Down">${icon('down')}</button>
       </div>
+      <button class="sm backfreq" id="btnBackFreq" hidden title="Back to where you were before clicking spots">${icon('back')} <span id="backFreqVal"></span></button>
     </div>
     <select id="opMode" class="sm opmode" aria-label="SSB, CW or Digital" title="SSB, CW or Digital: sets the radio's mode and frequency, the spot filter and the screen"><option value="ssb">SSB</option><option value="cw">CW</option><option value="digi">Digital</option><option value="" hidden>—</option></select>
     <select id="rigBand" class="sm" aria-label="Band">${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}<option value="" hidden>—</option></select>
@@ -67,6 +68,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <span class="hint" id="actTimer"></span>
     <span class="hint" id="actLast"></span>
     <span class="warn" id="actQueue"></span>
+    <button class="sm p2pchip" id="btnP2p" hidden title="Other activators on the air now that you haven't worked on that band today: click to show only them">P2P <b id="p2pN">0</b></button>
     <div class="spacer"></div>
     <button class="sm" id="btnRespot" title="Spot yourself again on the current frequency">Re-spot</button>
     <button class="sm" id="btnActSum" title="Summary of this activation so far: QSOs, map, bands and modes, as a picture to share">Summary</button>

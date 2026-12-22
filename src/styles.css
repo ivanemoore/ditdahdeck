@@ -1206,3 +1206,6 @@ button.mini .ico { width: 1em; height: 1em; }
 .proppop .propnums { margin: 8px 0 6px; }
 .proppop .propgl { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
 .proppop .hint { margin: 6px 0 0; }
+.backfreq { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--accent-text); border-color: var(--accent-line); }
+.p2pchip { border-color: var(--accent-line); }
+.p2pchip.on { background: var(--tint-accent); color: var(--accent-text); }

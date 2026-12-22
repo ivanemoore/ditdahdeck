@@ -44,7 +44,7 @@ import { applyCvdColors, applyFieldColors, applyTheme, CVD_COLORS, THEMES } from
 import { applyLayout, defaultLayout, enableEditing, tagLayout } from './layout';
 import { clublogInsert, confirmKey, eqslInbox, eqslInsert, isUploaded, lotwAdif, lotwConfirmations, markUploaded, qrzInsert, tqslOk, TQSL_CODES, wrlCheck, wrlInsert, wrlLogbooks, type UploadTarget } from './net/uploads';
 import { EVENT_TEMPLATES, eventsFor, isActive, newEvent, progress, progressLabel, stillNeeds, upgradeEvents, type EventDef } from './events';
-import { applyHide, defaultHide, hideCount, type HideCtx, type WorkedScope } from './spots/hide';
+import { applyHide, defaultHide, hideCount, isActivator, isPotaRef, type HideCtx, type WorkedScope } from './spots/hide';
 import { playSound, SOUNDS, type SoundId } from './sounds';
 import { LineKeyer, type KeyPort } from './cwkey';
 import { webSerialSupported } from './transport/webserial';
@@ -1445,6 +1445,7 @@ let myDxccNo: number | null | undefined;
 let dxccReady = false;
 function hideCtx(): HideCtx {
   const ix = hideIndex();
+  let hpCache: Set<string> | null = null;
   if (settings.spots.hide.dxOnly && (myDxccNo === undefined || (myDxccNo === null && settings.myCall && dxccReady))) {
     myDxccNo = null;
     const first = !dxccReady;
@@ -1466,6 +1467,7 @@ function hideCtx(): HideCtx {
     },
     isEvent: (call: string) => eventsFor(call, settings.events).length > 0,
     isWatched,
+    isNewPark: (sp: Spot) => { const hp = (hpCache ??= huntedParks()); return sp.sigs.includes('POTA') && sp.refs.some((r) => isPotaRef(r.id) && !hp.has(r.id.toUpperCase()) && !ix.refs.has(r.id.toUpperCase())); },
     bandOf: (hz: number) => bandOf(hz)?.name ?? null,
   };
 }
@@ -1507,6 +1509,8 @@ function renderSfMenu() {
       ${item('dxOnly', 'Show DX only', h.dxOnly, 'Only stations outside your own country')}
       ${item('eventsOnly', `Show Event stations only${activeEvents.length ? '' : ' <span class="dim">(no event on now)</span>'}`, h.eventsOnly, 'Only stations in an active event (Settings → Spots & alerts → Events)')}
       ${item('watchOnly', `Show Watch list only${watching ? '' : ' <span class="dim">(list is empty)</span>'}`, h.watchOnly, 'Only spots matching your watch list (★): calls, references and programs in Settings → Spots & alerts')}
+      ${item('newParks', 'Show parks I haven\'t worked', !!h.newParks, 'Only POTA parks that aren\'t in your log or your hunted-parks list (marked ★ in the list)')}
+      ${item('p2pOnly', `Show other activators (park-to-park)${activeRefs(settings).length ? '' : ' <span class="dim">(you\'re not activating)</span>'}`, !!h.p2pOnly, 'Only stations activating a park, summit or other reference, for park-to-park contacts')}
     </div>
     ${n ? '<div class="sfsec"><button class="menuitem nocheck" data-sf="none">✕ Clear all spot filters</button></div>' : ''}`;
 }
@@ -1546,7 +1550,7 @@ $('#sfMenu').addEventListener('click', (e) => {
   if (k === 'allmodes') settings.spots.modes = [];
   else if (k === 'rigBands') { settings.spots.rigBandsOnly = settings.spots.rigBandsOnly === false; save(settings); renderSfMenu(); renderSpots(); return; }
   else if (k === 'dx') { settings.spots.includeDx = !settings.spots.includeDx; save(settings); renderSfMenu(); renderSpots(); void refreshSpots(); return; }
-  else if (k === 'none') { h.worked = h.refs = h.grids = h.dxOnly = h.eventsOnly = h.watchOnly = false; settings.spots.modes = []; }
+  else if (k === 'none') { h.worked = h.refs = h.grids = h.dxOnly = h.eventsOnly = h.watchOnly = h.newParks = h.p2pOnly = false; settings.spots.modes = []; }
   else if (k in h) (h as unknown as Record<string, boolean>)[k] = !(h as unknown as Record<string, boolean>)[k];
   save(settings); renderSfMenu(); renderSpots();
 });
@@ -1730,6 +1734,7 @@ function visibleSpots(): Spot[] {
 
 function renderSpots() {
   renderFilters();
+  updateP2pChip();
   labelRigBand();
   ($('#fAge') as HTMLSelectElement).value = String(settings.spots.maxAgeMin);
   const list = visibleSpots();
@@ -1739,7 +1744,7 @@ function renderSpots() {
   const hunted = huntedParks();
   /** A shape before the call as well as a colour, so it reads in colour-blind mode too: ✓ worked today, ★ new park. */
   const mark = (sp: Spot) => worked.has(sp.call) ? '<span class="mk mk-worked" title="Worked today">✓</span>'
-    : sp.sigs.includes('POTA') && sp.refs.some((r) => /^[A-Z0-9]{1,4}-\d{4,5}$/.test(r.id) && !hunted.has(r.id)) ? '<span class="mk mk-new" title="A park you haven\'t worked">★</span>' : '';
+    : sp.sigs.includes('POTA') && sp.refs.some((r) => isPotaRef(r.id) && !hunted.has(r.id)) ? '<span class="mk mk-new" title="A park you haven\'t worked">★</span>' : '';
   document.querySelectorAll<HTMLElement>('[data-sort]').forEach((th) =>
     th.classList.toggle('sorted', th.dataset.sort === sort.key));
 
@@ -1857,6 +1862,32 @@ async function goToSpot(sp: Spot, r: Radio, m: ReturnType<typeof rigModeForSpot>
   await r.setFrequency(sp.freqHz);
   if (mm && r.caps.modes.includes(mm)) await r.setMode(mm);
 }
+// "Back to where I was": the frequency before a run of spot clicks (kept for 30 minutes).
+let backPoint: { hz: number; mode: Mode; digi: boolean; at: number } | null = null;
+function rememberBackPoint() {
+  if (backPoint && Date.now() - backPoint.at < 30 * 60_000) { backPoint.at = Date.now(); return; }
+  if (!st.freqHz) return;
+  backPoint = { hz: st.freqHz, mode: st.mode as Mode, digi: !!settings.ft8Mode, at: Date.now() };
+  showBackFreq();
+}
+function showBackFreq() {
+  const b = $('#btnBackFreq');
+  b.hidden = !backPoint;
+  if (backPoint) { $('#backFreqVal').textContent = (backPoint.hz / 1e6).toFixed(3); b.title = `Back to ${(backPoint.hz / 1e6).toFixed(3)} MHz ${backPoint.mode}, where you were before clicking spots`; }
+}
+$('#btnBackFreq').addEventListener('click', async () => {
+  const bp = backPoint;
+  backPoint = null; showBackFreq();
+  if (!bp || !radio || !st.connected || st.tx) return;
+  try {
+    if (bp.digi && !settings.ft8Mode) setFt8Mode(true);
+    else if (!bp.digi && settings.ft8Mode) setFt8Mode(false, false);
+    await radio.setFrequency(bp.hz);
+    if (radio.caps.modes.includes(bp.mode)) await radio.setMode(bp.mode);
+    syncOpModeUi();
+  } catch (e) { log('err', (e as Error).message); }
+});
+setInterval(() => { if (backPoint && Date.now() - backPoint.at > 30 * 60_000) { backPoint = null; showBackFreq(); } }, 60_000);
 async function tuneToSpot(sp: Spot) {
   selectedSpot = sp;
   qCall.value = sp.call;
@@ -1867,6 +1898,7 @@ async function tuneToSpot(sp: Spot) {
   qFreqTouched = false;
   qFreq.value = (sp.freqHz / 1000).toFixed(1);
   if (radio && st.connected && !st.tx) {
+    rememberBackPoint();
     try { await goToSpot(sp, radio, m); } catch (e) { log('err', (e as Error).message); }
     syncOpModeUi();
   }
@@ -4295,12 +4327,34 @@ function renderActStrip() {
   $('#actTimer').textContent = first ? `⏱ ${Math.floor(el / 60)}:${String(el % 60).padStart(2, '0')}` : 'no QSOs yet';
   $('#actLast').textContent = last ? `last QSO ${ago(Date.now() - last)}` : '';
   const q = queuedSpots();
+  updateP2pChip();
   $('#actQueue').textContent = q ? `${q} spot${q === 1 ? '' : 's'} waiting for signal` : '';
   // Nudge: quiet for 10 minutes and no spot in the last 10 minutes.
   const quiet = Date.now() - Math.max(last, lastSelfSpotAt) > 10 * 60_000;
   $('#btnRespot').classList.toggle('nudge', quiet && st.connected);
   $('#btnRespot').title = quiet ? 'Quiet for 10 minutes — spot yourself again?' : 'Spot yourself again on the current frequency';
 }
+/** Park-to-park while activating: other activators on bands the radio has, not yet worked on that band today. */
+function updateP2pChip() {
+  const btn = $('#btnP2p');
+  const acts = activeRefs(settings);
+  if (!acts.length) { btn.hidden = true; return; }
+  const today = new Date().toISOString().slice(0, 10);
+  const done = new Set(qsos.filter((q) => q.timeOn.slice(0, 10) === today).map((q) => `${baseCall(q.call)}|${bandOf(q.freqHz)?.name}`));
+  const me = baseCall(settings.myCall || '').toUpperCase();
+  // Same mode, program and age filters as the list (so the count matches what clicking shows), any band the radio has.
+  const pool = filterSpots(spots, { ...spotFilterOpts(), band: null }, (hz) => bandOf(hz)?.name ?? null);
+  const n = new Set(pool.filter((sp) => isActivator(sp) && !sp.qrt && onRadioBand(sp) && !hiddenCalls.has(sp.call)
+    && baseCall(sp.call).toUpperCase() !== me && !done.has(`${baseCall(sp.call)}|${bandOf(sp.freqHz)?.name}`)).map((sp) => sp.call)).size;
+  $('#p2pN').textContent = String(n);
+  btn.hidden = !n && !settings.spots.hide.p2pOnly;
+  btn.classList.toggle('on', !!settings.spots.hide.p2pOnly);
+}
+$('#btnP2p').addEventListener('click', () => {
+  const h = settings.spots.hide;
+  h.p2pOnly = !h.p2pOnly; save(settings); renderSpots();
+  flash(h.p2pOnly ? 'Showing other activators only (Spot Filters → Only Show)' : 'Showing all spots again');
+});
 /** Spot all ready activations on the current frequency, queueing what can't be sent for lack of signal. */
 // The frequency and mode of the last self-spot, so Re-spot and QRT work without the radio connected.
 const LASTSPOT_KEY = 'rigdeck.lastSelfSpot.v1';

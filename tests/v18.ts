@@ -18,6 +18,12 @@ const ctx: HideCtx = {
 const list = [sp('W1AW'), sp('W2P'), sp('K7STY')];
 ok(applyHide(list, { ...defaultHide(), watchOnly: true }, ctx).map((s) => s.call).join() === 'W1AW', 'Show Watch list only');
 ok(applyHide(list, { ...defaultHide(), watchOnly: true, eventsOnly: true }, ctx).map((s) => s.call).join() === 'W1AW,W2P', 'watch + event: either one shows');
+{
+  const l2 = [sp('W1AW'), sp('N0NEW', { refs: [{ id: 'US-9999' }] }), sp('DX1A', { sig: 'DX', sigs: ['DX'], refs: [] })];
+  const c2: HideCtx = { ...ctx, isNewPark: (s) => s.refs.some((r) => r.id === 'US-9999') };
+  ok(applyHide(l2, { ...defaultHide(), newParks: true }, c2).map((s) => s.call).join() === 'N0NEW', 'Show parks I haven\'t worked');
+  ok(applyHide(l2, { ...defaultHide(), p2pOnly: true }, c2).map((s) => s.call).join() === 'W1AW,N0NEW', 'Show other activators (no DX cluster spots)');
+}
 ok(PROGRAMS.includes('DXpedition') && PROGRAMS.includes('PARC') && PROGRAMS.includes('Satellite') && PROGRAMS.includes('Contest') && PROGRAMS.includes('QRP'), 'new programs');
 ok(DATA_MODES.includes('JTTY') && !DATA_MODES.includes('DATA') && NOT_A_MODE.has('DATA') && modeKey('JTTY') === 'JTTY', 'JTTY listed, DATA is not a mode');
 
