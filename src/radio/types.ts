@@ -83,6 +83,10 @@ export interface Radio {
   tune(): Promise<void>;
   sendCw?(text: string): Promise<void>;
   setKeySpeed?(wpm: number): Promise<void>;
+  /** CW pitch / offset (Hz), where the radio takes it over CAT. */
+  setCwPitch?(hz: number): Promise<void>;
+  /** Receive filter width (Hz) for the current mode (the radio picks its nearest width). */
+  setFilterHz?(hz: number): Promise<void>;
   /** Play / stop the radio's own voice memory (DVS) channel 1–5. */
   playVoice?(channel: number): Promise<void>;
   stopVoice?(): Promise<void>;

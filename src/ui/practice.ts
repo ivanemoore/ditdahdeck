@@ -173,7 +173,7 @@ class PracticeAudio {
     return this.until(t - ctx.currentTime + 0.1);
   }
   /** Sidetone for the user's keying. */
-  key(down: boolean, tone: number) {
+  key(down: boolean, tone: number, volume = this.volume) {
     const ctx = this.ac();
     if (!this.side) {
       const osc = ctx.createOscillator(), gain = ctx.createGain();
@@ -184,7 +184,7 @@ class PracticeAudio {
     osc.frequency.value = tone;
     const t = ctx.currentTime;
     gain.gain.cancelScheduledValues(t);
-    gain.gain.setTargetAtTime(down ? this.volume * 0.6 : 0, t, 0.003);
+    gain.gain.setTargetAtTime(down ? volume * 0.6 : 0, t, 0.003);
   }
 }
 
@@ -199,6 +199,10 @@ export interface PracticeDeps {
   /** Contacts from your log to build made-up QSOs from (CW ones first). */
   logContacts?(): (QsoFacts & { mode?: string })[];
   saveFile?(name: string, blob: Blob): void;
+  /** The CW keyer settings (Settings → Radio → CW keyer): type, mode, swap, MIDI device, speed, sidetone. */
+  keyer?(): import('../settings').CwKeyerSettings;
+  /** Open those settings. */
+  openKeyerSettings?(): void;
 }
 type Item = { kind: 'rec'; rec: PracticeRec } | { kind: 'gen'; title: string; overs: { side: 'A' | 'B'; text: string }[] } | { kind: 'drill'; carousel: 'BC1' | 'BC2'; lesson: number; weak?: string[] };
 
@@ -220,12 +224,12 @@ export function initPractice(d: PracticeDeps) {
         <b class="hint">Your key and sound</b>
         <div class="prkeyset">
           <label>Key <select id="prInput"><option value="keys">Keyboard / USB paddle</option><option value="midi">MIDI (e.g. Vail adapter)</option><option value="mic">Microphone (sidetone)</option><option value="screen">On-screen key</option></select></label>
-          <label id="prKeyerL">Keyer <select id="prKeyer"><option value="straight">Straight key / bug</option><option value="A">Iambic A</option><option value="B">Iambic B</option></select></label>
+          <div id="prKeyerL" class="prkeyer"><span class="hint" id="prKeyerInfo"></span><button type="button" class="linkbtn" id="prKeyerSet" title="Keyer type, mode, swap, MIDI device, speed and sidetone: Settings → Radio → CW keyer">Change…</button></div>
           <label id="prMicL" hidden>Microphone <select id="prMic"></select></label>
           <div class="prnums">
             <label>WPM <input id="prWpm" type="number" min="5" max="45" /></label>
             <label title="Letters at WPM, gaps as slow as this (Farnsworth)">Spacing <input id="prFw" type="number" min="5" max="45" /></label>
-            <label>Tone <input id="prTone" type="number" min="300" max="1200" step="10" /></label>
+            <label title="The tone of the QSOs played to you (your own keying uses the sidetone pitch in the CW keyer settings)">Playback tone <input id="prTone" type="number" min="300" max="1200" step="10" /></label>
           </div>
           <label>Volume <input id="prVol" type="range" min="0" max="1" step="0.05" /></label>
           <p class="hint" id="prKeyHint"></p>
@@ -503,18 +507,23 @@ export function initPractice(d: PracticeDeps) {
   }
 
   // ---- your key ----
-  const decoder = new TimingDecoder(P().wpm, true);
+  const K = () => d.keyer?.() ?? { type: 'iambic' as const, mode: 'A' as const, swap: false, input: 'keys' as const, midiId: '', wpm: P().wpm, sidetone: true, tone: P().tone, volume: P().volume };
+  const decoder = new TimingDecoder(K().wpm, true);
   let mine = '';
   decoder.onText = (t) => { mine += t; $('prMine').textContent = mine; lastSent = performance.now(); };
   let lastSent = 0;
-  const keyDown = (down: boolean) => { audio.key(down, P().tone); if (down) decoder.down(); else decoder.up(); lastSent = performance.now(); };
+  const keyDown = (down: boolean) => { audio.key(down, K().tone, K().volume); if (down) decoder.down(); else decoder.up(); lastSent = performance.now(); };
   let iambic: IambicKeyer | null = null;
-  const ensureKeyer = () => { const s = P(); if (!iambic) iambic = new IambicKeyer(s.wpm, s.keyer === 'B' ? 'B' : 'A', keyDown); iambic.wpm = s.wpm; iambic.mode = s.keyer === 'B' ? 'B' : 'A'; return iambic; };
+  const ensureKeyer = () => { const k = K(); if (!iambic) iambic = new IambicKeyer(k.wpm, k.mode, keyDown); iambic.wpm = k.wpm; iambic.mode = k.mode; return iambic; };
   /** Paddles and keys from any input: straight key, or a paddle side. */
   function input(which: 'straight' | 'dit' | 'dah', down: boolean) {
     if (!dlg.open) return;
-    const s = P();
-    if (s.keyer === 'straight' || which === 'straight') keyDown(down);
+    const k = K();
+    // Swapped paddles: dit and dah change sides.
+    if (k.swap && which !== 'straight') which = which === 'dit' ? 'dah' : 'dit';
+    if (k.type === 'straight' || which === 'straight') keyDown(down);
+    // A bug: the dit side makes dits by itself, dahs are sent by hand.
+    else if (k.type === 'bug' && which === 'dah') keyDown(down);
     else ensureKeyer().paddle(which, down);
   }
   // Keyboard: [ or Left Ctrl or Z = dit, ] or Right Ctrl or X = dah, Space = straight key. Most USB paddle
@@ -552,6 +561,7 @@ export function initPractice(d: PracticeDeps) {
       const hook = () => midi!.inputs.forEach((inp) => {
         inp.onmidimessage = (m) => {
           if (P().input !== 'midi' || !m.data) return;
+          if (K().midiId && inp.id !== K().midiId) return; // only the MIDI device picked in Settings
           const [st, note, vel] = m.data;
           const on = (st & 0xf0) === 0x90 && vel > 0, off = (st & 0xf0) === 0x80 || ((st & 0xf0) === 0x90 && vel === 0);
           if (!on && !off) return;
@@ -597,12 +607,16 @@ export function initPractice(d: PracticeDeps) {
     $('prKey').hidden = s.input !== 'screen';
     $('prMicL').hidden = s.input !== 'mic';
     $('prKeyerL').hidden = s.input === 'mic' || s.input === 'screen';
+    const k = K();
+    $('prKeyerInfo').textContent = `Keyer: ${k.type === 'straight' ? 'straight key' : k.type === 'bug' ? 'bug' : k.mode === 'U' ? 'Ultimatic' : `iambic ${k.mode}`}${k.swap ? ', paddles swapped' : ''}, ${k.wpm} WPM, sidetone ${k.tone} Hz`;
   }
+
+  $('prKeyerSet').addEventListener('click', () => d.openKeyerSettings?.());
 
   // ---- settings fields ----
   const fields: [string, keyof PracticeSettings, 'num' | 'str'][] = [
     ['prMode', 'mode', 'str'], ['prSide', 'side', 'str'], ['prChunk', 'chunk', 'num'], ['prShow', 'show', 'str'], ['prInput', 'input', 'str'],
-    ['prKeyer', 'keyer', 'str'], ['prWpm', 'wpm', 'num'], ['prFw', 'farnsworth', 'num'], ['prTone', 'tone', 'num'], ['prVol', 'volume', 'num'], ['prMic', 'micId', 'str'],
+    ['prWpm', 'wpm', 'num'], ['prFw', 'farnsworth', 'num'], ['prTone', 'tone', 'num'], ['prVol', 'volume', 'num'], ['prMic', 'micId', 'str'],
   ];
   function fill() {
     const s = P();
@@ -789,7 +803,7 @@ export function initPractice(d: PracticeDeps) {
     marks = [...by].map(([side, t]) => ({ side: side as 'A' | 'B', hz: t.reduce((a, b) => a + b, 0) / t.length }));
     if (!marks.length && item?.kind === 'gen') marks = [{ side: 'A', hz: P().tone }];
   };
-  dlg.addEventListener('close', () => { stop(); audio.stop(); stopMic(); audio.key(false, P().tone); cancelAnimationFrame(wfRaf); });
+  dlg.addEventListener('close', () => { stop(); audio.stop(); stopMic(); audio.key(false, K().tone, K().volume); cancelAnimationFrame(wfRaf); });
 
   return {
     async open(selectId?: string) {

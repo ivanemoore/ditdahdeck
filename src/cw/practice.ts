@@ -139,10 +139,13 @@ export class IambicKeyer {
   private last: '.' | '-' | '' = '';
   private ditMem = false;
   private dahMem = false;
-  constructor(public wpm: number, public mode: 'A' | 'B', private key: (down: boolean) => void,
+  /** The paddle pressed last (Ultimatic sends it while both are held). */
+  private lastPressed: 'dit' | 'dah' | '' = '';
+  constructor(public wpm: number, public mode: 'A' | 'B' | 'U', private key: (down: boolean) => void,
     private sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))) {}
   paddle(which: 'dit' | 'dah', down: boolean) {
     // A press while an element is being sent is remembered and sent next (paddle memory).
+    if (down) this.lastPressed = which;
     if (which === 'dit') { this.dit = down; if (down && this.running) this.ditMem = true; } else { this.dah = down; if (down && this.running) this.dahMem = true; }
     if (down && !this.running) void this.run();
   }
@@ -153,7 +156,9 @@ export class IambicKeyer {
         const ditMs = 1200 / this.wpm;
         const alt = this.last === '.' ? '-' : '.';
         let next: '.' | '-' | '' = '';
-        if ((this.dit && this.dah) || (this.ditMem && this.dahMem)) next = alt;
+        // Ultimatic: with both held, the paddle pressed last keeps sending; iambic alternates.
+        if (this.mode === 'U' && this.dit && this.dah) next = this.lastPressed === 'dah' ? '-' : '.';
+        else if ((this.dit && this.dah) || (this.ditMem && this.dahMem)) next = alt;
         else if (this.dit || this.ditMem) next = '.';
         else if (this.dah || this.dahMem) next = '-';
         // Mode B: letting go of a squeeze still sends one more, opposite element.

@@ -538,12 +538,39 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <p class="hint" id="rigNote"></p>
     <label><span><input type="checkbox" id="sAwake" /> Keep screen awake while connected</span></label>
     <label title="If the USB cable is bumped or RF knocks the connection off, open the radio again when it comes back, and make sure it isn't left transmitting"><span><input type="checkbox" id="sReconnect" /> Reconnect by itself if the USB connection drops</span></label>
+    <h3>Radio tuning</h3>
+    <div class="row">
+      <label class="grow" title="The pitch you hear a CW signal at when it's tuned in (also called CW offset). The CW decoder listens there and the waterfall marks it; set on the radio too where it takes it over CAT (FT-710).">CW offset (Hz) <input id="tnCwOff" type="number" min="300" max="1050" step="10" /></label>
+      <label class="grow" title="Receive filter width set when the radio goes to SSB (FT-710). 0 = leave the radio's setting alone.">SSB filter width (Hz) <input id="tnSsbW" type="number" min="0" max="4000" step="50" /></label>
+      <label class="grow" title="Receive filter width set when the radio goes to a data mode for FT8, FT4, PSK and the rest (FT-710). 0 = leave the radio's setting alone.">Digital filter width (Hz) <input id="tnDigiW" type="number" min="0" max="4000" step="50" /></label>
+    </div>
+    <p class="hint" id="tnNote">The widths are set on radios that take them over CAT (the FT-710 picks its nearest width). You can still change the width yourself afterwards; it's set again on the next mode change.</p>
+    <h3>CW keyer</h3>
+    <div class="row">
+      <label class="grow">Keyer type <select id="ckType"><option value="iambic">Iambic paddle</option><option value="straight">Straight key</option><option value="bug">Bug (automatic dits)</option></select></label>
+      <label class="grow" title="How a squeeze (both paddles) is sent">Keyer mode <select id="ckMode"><option value="A">Iambic A</option><option value="B">Iambic B</option><option value="U">Ultimatic (last paddle wins)</option></select></label>
+      <label class="grow" title="For left-handed operators, or a paddle wired the other way round"><span><input type="checkbox" id="ckSwap" /> Swap paddles</span></label>
+    </div>
+    <div class="row">
+      <label class="grow">Key comes in from <select id="ckInput"><option value="keys">Keyboard or USB paddle (types keys)</option><option value="midi">MIDI (e.g. a Vail adapter)</option></select></label>
+      <label class="grow" id="ckMidiWrap">MIDI device <select id="ckMidi"><option value="">Any MIDI input</option></select></label>
+      <button type="button" class="sm" id="ckMidiFind" style="align-self:flex-end">Find MIDI devices</button>
+    </div>
+    <div class="row">
+      <label class="grow" title="Keyer speed. Also set on the radio's keyer where it takes it over CAT, and the − / + buttons on the CW keyboard change it.">Speed (WPM) <input id="ckWpm" type="number" min="5" max="50" /></label>
+      <label class="grow" title="A tone from this computer or phone while CW is sent: for your paddle in CW practice, and for keyboard CW when the radio's own sidetone is off"><span><input type="checkbox" id="ckSide" /> Local sidetone</span></label>
+      <label class="grow">Sidetone pitch (Hz) <input id="ckTone" type="number" min="300" max="1200" step="10" /></label>
+      <label class="grow">Sidetone volume <input id="ckVol" type="range" min="0" max="1" step="0.05" /></label>
+      <button type="button" class="sm" id="ckTest" style="align-self:flex-end" title="Play a short test with the sidetone (nothing is transmitted)">Test sidetone</button>
+    </div>
+    <p class="hint">Keyboard: [ or Z = dit, ] or X = dah, Space = straight key. MIDI: note 1 = dit, note 2 = dah, other notes = straight key. Your key keys the sidetone and CW practice; DitDahDeck doesn't key the radio from a paddle, so plug the paddle into the radio for on-air sending (its own keyer).</p>
     <h3>FT8</h3>
     <div class="row">
       <label class="grow">Decode depth <select id="sF8Depth"><option value="1">Fast</option><option value="2">Normal</option><option value="3">Deep</option></select></label>
       <label style="width:110px">Give up after <input id="sF8Rep" inputmode="numeric" /></label>
       <label style="width:150px" title="How long a skipped (or given-up) station is left alone when hunting">Skip for (min) <input id="sF8Skip" inputmode="numeric" /></label>
     </div>
+    <div class="row"><label><span><input type="checkbox" id="sF8CmtOn" /> Comment on FT8/FT4 QSOs</span></label><label class="grow">Comment <input id="sF8Cmt" placeholder="DitDahDeck FT8" maxlength="80" /></label></div>
     <div class="row"><label><span><input type="checkbox" id="sF8Queue" /> Work everyone who calls: stations calling while I'm in a QSO wait in line and are answered in turn</span></label></div>
     <div class="row"><label title="A station on the Waiting list may be in a QSO with someone else when it's their turn">Call waiting stations <select id="sF8QWhen"><option value="now">right away, even if they're in another QSO</option><option value="free">when they're free (calling CQ, or done with their other QSO)</option></select></label></div>
     <div class="row"><button type="button" class="sm" id="btnGpsTime">Set FT8 clock from GPS</button><span class="hint" id="gpsTimeNote">For the field without internet. Works where the device reports satellite time (most Android phones); Macs don't.</span></div>
@@ -629,6 +656,12 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <span class="hint" id="lotwNote"></span>
     </div>
     <p class="hint">LoTW only takes logs signed with your callsign certificate, which lives in ARRL's TQSL program. On the Mac app, DitDahDeck hands the log to TQSL (installed, with a station location set up) to sign and upload. On Android, export the file and sign it with TQSL on a computer. Confirmations show as <i class="upb">L</i> in the logbook and count toward awards.</p>
+    <h3>Spot list</h3>
+    <div class="row">
+      <label class="grow" title="Leave out spots older than this (also in Spot Filters)">Max age <select id="spMaxAge">${[5, 10, 15, 20, 30, 60].map((m) => `<option value="${m}">${m} min</option>`).join('')}</select></label>
+      <label class="grow" title="How often spots are fetched">Refresh every <select id="spRefresh">${[30, 60, 90, 120, 180, 300].map((s) => `<option value="${s}">${s < 120 ? `${s} s` : `${s / 60} min`}</option>`).join('')}</select></label>
+      <label class="grow" title="Hide spots farther away than this. 0 = no limit. Spots with no known location always show.">Max distance (<span id="spDistUnit">mi</span>) <input id="spMaxDist" type="number" min="0" step="50" placeholder="0 = no limit" /></label>
+    </div>
     <h3>Alerts</h3>
     <div class="row">
       <label class="grow">Watch calls <input id="alCalls" placeholder="VK9XX, 3Y*, W1AW" autocapitalize="characters" /></label>
@@ -691,6 +724,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow">Text size <select id="dBase">${[12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
       <label class="grow" title="Buttons and menus in the bars at the top of each screen">Menus <select id="dMenu"><option value="0">Same as text</option>${[11, 12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
       <label class="grow">Spot list <select id="dTable">${[12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
+      <label class="grow"><span><input type="checkbox" id="dLogBar" /> Show the log bar</span></label>
       <label class="grow">Log bar <select id="dLog">${[11, 12, 13, 14, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
       <label class="grow">Frequency <select id="dFreq">${[26, 30, 34, 40, 48].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
       <label class="grow">Theme <select id="dTheme">${THEMES.map((t) => `<option value="${t.id}">${t.label}</option>`).join('')}</select></label>

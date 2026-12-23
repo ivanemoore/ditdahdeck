@@ -61,6 +61,17 @@ ok(segmentOvers(flat).map((o) => o.side).join('') === 'ABAB', 'same tone: sides 
   k.paddle('dit', false); k.paddle('dah', false);
   for (let i = 0; i < 50; i++) await Promise.resolve();
   ok(log.length >= 2 && log[0] === '.' && log[1] === '-', `squeeze alternates: ${log.join('')}`);
+  // Ultimatic: hold dit, then add dah: dahs keep coming while both are held.
+  const ul: string[] = [];
+  let uDown = 0;
+  const ku = new IambicKeyer(20, 'U', (d) => { if (d) uDown = clock; else ul.push(clock - uDown > 100 ? '-' : '.'); }, sleep);
+  ku.paddle('dit', true);
+  for (let i = 0; i < 2; i++) await Promise.resolve();
+  ku.paddle('dah', true);
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  ku.paddle('dit', false); ku.paddle('dah', false);
+  for (let i = 0; i < 50; i++) await Promise.resolve();
+  ok(ul[0] === '.' && ul.slice(1).length >= 2 && ul.slice(1).every((x) => x === '-'), `ultimatic: last paddle wins (${ul.join('')})`);
 
   const c = compareCopy('K7STY TU UR 5NN AZ BK', 'K7STY UR 5NN AZ BK');
   ok(Math.abs(c.score - 5 / 6) < 0.01 && c.words.filter((w) => !w.ok).map((w) => w.w).join() === 'TU', `scores copy (${c.score.toFixed(2)}; missed TU)`);

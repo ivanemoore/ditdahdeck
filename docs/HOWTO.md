@@ -182,6 +182,11 @@ whether you've worked them before.
 
 ![A spot clicked: the radio tunes and the log bar fills in](howto/04-spot-to-logbar.png)
 
+- **Settings → Spots & alerts → Spot list:** **Max age** (10 minutes to start; also in Spot Filters), **Refresh
+  every** (60 seconds to start) and **Max distance** in miles or km (0 = no limit; spots with no known location
+  always show).
+- **Settings → Display → Show the log bar:** untick it to hide the log bar on the main screen (log with **@** on a
+  spot, or the Activate page). The keyboard digital modes still show it, since that's how they log.
 - Make the contact, fix the reports if needed, and press **Enter** (or **Log**). **Esc** clears the log bar;
   **/** or **c** jumps to the call field.
 - **Undo** appears next to the log status for 15 seconds after you log, edit, delete or clear QSOs; Cmd+Z (Ctrl+Z)
@@ -373,7 +378,8 @@ the settings):
    a park and a plain CQ otherwise.
 2. Press **CQ**. It stays green while calling; press it again to stop after the current QSO.
 3. DitDahDeck answers the first caller and runs the exchange. Everyone else who calls goes on the
-   **Waiting** list and is worked in turn. Each completed QSO is logged automatically, with your references.
+   **Waiting** list and is worked in turn. Each completed QSO is logged automatically, with your references and the
+   comment "DitDahDeck FT8" (Settings → Digital → FT8: change it, or untick it for no comment).
 4. Before the first transmission, DitDahDeck checks the power (see Ask above in [section 3](#3-set-up-your-radio)).
 
 **Hunting with FT8**
@@ -455,6 +461,17 @@ Pick **CW** in the SSB / CW / Digital menu at the top.
   Enter again sends TU and logs. **Repeat CQ** keeps calling until you type a call.
 - **CW decode** listens to the radio audio at your CW pitch. **AFC** follows the strongest signal nearby;
   **Squelch** stops it printing noise. Drag the border above it to make the text area taller.
+- **Settings → Radio → CW keyer:** keyer type (iambic paddle, straight key or bug), keyer mode (Iambic A, Iambic B,
+  or Ultimatic, where the paddle pressed last wins), **Swap paddles**, where your key comes in (keyboard or a USB
+  paddle that types keys, or MIDI such as a Vail adapter, with **Find MIDI devices** to pick one), **Speed**, and the
+  **local sidetone** (on/off, pitch and volume; **Test sidetone** plays it). The speed is also the radio's keyer
+  speed: it's set on the radio where it takes it over CAT, the − / + buttons change it, and turning the radio's knob
+  updates it. Local sidetone plays your keyboard CW on this computer or phone, for when the radio's own sidetone is
+  off (it's off to start with). CW practice uses all of these for your paddle. DitDahDeck doesn't key the radio from a
+  paddle: plug the paddle into the radio for on-air sending.
+- **Settings → Radio → Radio tuning:** **CW offset** (the pitch you hear CW at, 600 Hz to start; the decoder listens
+  there and it's set on the FT-710), and the **SSB** and **Digital filter widths** (2700 and 3000 Hz to start), set on
+  the radio each time it changes to SSB or a data mode (the FT-710 picks its nearest width; 0 leaves it alone).
 
 ### CW practice
 

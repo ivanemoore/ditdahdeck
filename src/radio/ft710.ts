@@ -266,6 +266,23 @@ export class Ft710 implements Radio {
     await this.link.send('AC002;'); // internal tuner: start tuning
   }
 
+  /** CW pitch (Hz): KP 00–75 = 300–1050 Hz in 10 Hz steps. */
+  async setCwPitch(hz: number): Promise<void> {
+    const n = Math.round((Math.max(300, Math.min(1050, hz)) - 300) / 10);
+    this.update({ cwPitchHz: 300 + n * 10 });
+    await this.link.send(`KP${String(n).padStart(2, '0')};`);
+  }
+
+  /** Receive filter width (Hz): the nearest width in the table for the current mode (SH0). */
+  async setFilterHz(hz: number): Promise<void> {
+    const m = this.state.mode;
+    if (m === 'AM' || m === 'FM') return;
+    const table = m.startsWith('CW') || m.startsWith('RTTY') ? CW_WIDTHS : SSB_WIDTHS;
+    let best = 0;
+    table.forEach((w, i) => { if (Math.abs(w - hz) < Math.abs(table[best] - hz)) best = i; });
+    await this.setControl('width', best + 1);
+  }
+
   async setKeySpeed(wpm: number): Promise<void> {
     wpm = Math.round(Math.max(4, Math.min(60, wpm)));
     this.update({ keySpeedWpm: wpm });

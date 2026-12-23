@@ -15,7 +15,7 @@ import { SimQmxTransport } from './transport/sim-qmx';
 import type { Mode, Radio, RadioState, RigControl, Transport } from './radio/types';
 import { emptyState } from './radio/types';
 import { SimFt710Transport } from './transport/sim-ft710';
-import { defaults, expandMacro, load, save, settingsLoadNote, rigInfo, type RigModel, type RigProfile, type Settings } from './settings';
+import { defaultCwKeyer, defaults, defaultTuning, expandMacro, load, save, settingsLoadNote, rigInfo, type CwKeyerSettings, type RigModel, type RigProfile, type Settings } from './settings';
 import { AndroidKeyPort, AndroidUsbTransport, WebSerialKeyPort, WebSerialTransport, canSendUdp, listUsbSerial, pickSerial, platform, serialSupported, setUsbChooser, usbKey, usbLabel } from './platform';
 import { adifMode, defaultRst, loadFullLog, loadLog, logLoadReport, newId, saveLog, toAdifFile, type Qso } from './log/qso';
 import { theirActsOf, backfillDistance, dateRange, dayLabel, findDuplicates, groupByDay, matchesFilter, programsIn, qsoLatLon, qsoMiles, type LogFilter } from './log/logview';
@@ -73,6 +73,7 @@ import { initBackup } from './ui/backup';
 import { buildSettingsNav, type SettingsNav } from './ui/settingsnav';
 import { buildSummary, initSummary } from './ui/actsummary';
 import { cwHelp, showHelp, ssbHelp } from './ui/help';
+import { Sidetone } from './cw/sidetone';
 import type { CwRecorder } from './ui/practice';
 import { initRigAuto, opModeKey } from './rigauto';
 import { CachedTiles, clearTileCache, tileCacheStats } from './maptiles';
@@ -386,11 +387,14 @@ async function sendCw(raw: string) {
   cwLog.scrollLeft = cwLog.scrollWidth;
   if (!st.mode.startsWith('CW')) log('err', 'Radio is not in CW mode; the keyer will not transmit.');
   const seq = ++cwSeq;
+  // Local sidetone (Settings → CW keyer), for when the radio's own sidetone is off.
+  const ks = keyerS();
+  if (ks.sidetone) void sidetone.playText(text, st.keySpeedWpm ?? ks.wpm, ks.tone, ks.volume);
   try {
     if (lineKeying()) {
       const k = await getKeyer();
       await (radio as { prepareLineKeying?: () => Promise<void> }).prepareLineKeying?.();
-      await k.send(text, st.keySpeedWpm ?? 20);
+      await k.send(text, st.keySpeedWpm ?? keyerS().wpm);
     } else if (radio.sendCw) await radio.sendCw(text);
   } catch (e) { log('err', (e as Error).message); flash((e as Error).message, true); }
   finally { releaseAfterCw(seq); }
@@ -399,13 +403,18 @@ inp('#cwText').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { void sendCw((e.target as HTMLInputElement).value); (e.target as HTMLInputElement).value = ''; }
 });
 $('#btnCwStop').addEventListener('click', () => {
+  sidetone.stop();
   radio?.stopCw?.();
   keyer?.stop();
   cwSeq++;
   void (radio as { endLineKeying?: () => Promise<void> } | null)?.endLineKeying?.();
 });
 document.querySelectorAll<HTMLButtonElement>('[data-wpm]').forEach((b) =>
-  b.addEventListener('click', () => radio?.setKeySpeed?.((st.keySpeedWpm ?? 20) + Number(b.dataset.wpm))));
+  b.addEventListener('click', () => {
+    const w = Math.max(5, Math.min(50, (st.keySpeedWpm ?? keyerS().wpm) + Number(b.dataset.wpm)));
+    keyerS().wpm = w; save(settings);
+    if (radio?.setKeySpeed) void radio.setKeySpeed(w); else $('#wpm').textContent = `${w} wpm`;
+  }));
 function renderMacros() {
   $('#macros').innerHTML = settings.macros.map((m, i) => `<button class="sm" data-macro="${i}" title="${esc(m.text)}">${esc(m.label)}</button>`).join('');
   document.querySelectorAll<HTMLButtonElement>('[data-macro]').forEach((b) =>
@@ -687,7 +696,19 @@ let cwRecorder: CwRecorder | null = null;
 /** The CW decoder's share of the radio audio (audiohub.ts). */
 let cwRxAudio: AudioUse | null = null;
 let cwRxStarting = false;
-const cwPitch = () => st.cwPitchHz ?? 600;
+/** Radio tuning (Settings → Radio → Radio tuning). */
+const tuningS = () => settings.tuning ?? defaultTuning();
+/** The CW keyer (Settings → Radio → CW keyer); first time, taken from what CW practice used. */
+function keyerS(): CwKeyerSettings {
+  if (!settings.cwKeyer) {
+    const d = defaultCwKeyer(), p = settings.cwPractice as (PracticeSettingsLike | undefined);
+    settings.cwKeyer = p ? { ...d, type: p.keyer === 'straight' ? 'straight' : 'iambic', mode: p.keyer === 'B' ? 'B' : 'A', input: p.input === 'midi' ? 'midi' : 'keys', tone: p.tone || d.tone, volume: p.volume ?? d.volume } : d;
+  }
+  return settings.cwKeyer;
+}
+type PracticeSettingsLike = { keyer?: string; input?: string; tone?: number; volume?: number };
+const sidetone = new Sidetone();
+const cwPitch = () => st.cwPitchHz ?? tuningS().cwOffset;
 inp('#cwRxAfc').checked = settings.cwDecode.afc;
 const cwSquelch = () => settings.cwDecode.squelch ?? 14;
 inp('#cwRxSq').value = String(cwSquelch()); $('#cwRxSqV').textContent = `${cwSquelch()} dB`;
@@ -1444,7 +1465,7 @@ const isWatched = (sp: Spot) => {
   const why = alertReason(sp, { ...settings.alerts, newPark: false, newDxcc: false }, { newDxcc: () => false, newPark: () => false });
   return !!why;
 };
-const sfCount = () => hideCount(settings.spots.hide) + settings.spots.modes.length + (settings.spots.maxAgeMin !== 30 ? 1 : 0);
+const sfCount = () => hideCount(settings.spots.hide) + settings.spots.modes.length + (settings.spots.maxAgeMin !== 10 ? 1 : 0);
 function spotModesOffered(): string[] {
   const present = spots.map((sp) => modeKey(sp.mode)).filter((m) => m !== 'CW' && m !== 'SSB' && !NOT_A_MODE.has(m));
   return [...new Set([...DATA_MODES, ...present, ...settings.spots.modes.filter((m) => m !== 'CW' && m !== 'SSB' && !NOT_A_MODE.has(m))])];
@@ -1460,7 +1481,7 @@ function renderSfMenu() {
   const activeEvents = settings.events.filter((e) => isActive(e));
   const watching = settings.alerts.calls.length + settings.alerts.refs.length + settings.alerts.programs.length;
   $('#sfMenu').innerHTML = `
-    <div class="sfsec"><button class="menuitem" data-sf="reset" title="All programs, all modes, all bands, the last 30 minutes, nothing hidden"><span class="check">↺</span>Reset all spot filters</button></div>
+    <div class="sfsec"><button class="menuitem" data-sf="reset" title="All programs, all modes, all bands, the last 10 minutes, nothing hidden"><span class="check">↺</span>Reset all spot filters</button></div>
     <div class="sfsec"><label class="sfage" title="Leave out spots older than this">Spots from the last <select id="fAge" class="sm">${[10, 20, 30, 60].map((m) => `<option value="${m}" ${settings.spots.maxAgeMin === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></label></div>
     <div class="sfsec"><div class="sfh">Modes <button class="linkbtn" data-sf="allmodes">${ms.size ? 'All modes' : ''}</button></div>
       <div class="sfchips">${chip('CW')}${chip('SSB')}</div>
@@ -1511,7 +1532,7 @@ $('#sfMenu').addEventListener('click', (e) => {
   const k = b.dataset.sf!;
   const h = settings.spots.hide;
   if (k === 'reset') {
-    settings.spots = { ...settings.spots, sigs: [], modes: [], maxAgeMin: 30, hideQrt: true, hide: defaultHide() };
+    settings.spots = { ...settings.spots, sigs: [], modes: [], maxAgeMin: 10, hideQrt: true, hide: defaultHide() };
     ($('#fBand') as HTMLSelectElement).value = ''; inp('#fCall').value = ''; hiddenCalls.clear();
     save(settings); renderSfMenu(); renderSpots(); void refreshSpots(); return;
   }
@@ -1593,6 +1614,13 @@ function labelRigBand() {
   const rb = rigBand();
   if (o) o.textContent = `Rig's${rb ? ` (${rb.name}m)` : ''}`;
 }
+/** Max distance (Settings → Spot list): spots farther away are hidden; 0 = no limit; spots with no location show. */
+function withinDist(sp: Spot): boolean {
+  const max = settings.spots.maxDist ?? 0;
+  if (!max) return true;
+  const mi = spotDist(sp);
+  return mi === null || (settings.units === 'km' ? mi * 1.609 : mi) <= max;
+}
 /** The spot filters as set now (Programs, band, modes, age, QRT). */
 function spotFilterOpts() {
   const fb = ($('#fBand') as HTMLSelectElement).value;
@@ -1618,7 +1646,7 @@ function emptySpotsText(): string {
   if (!spots.length) return lastSpotFetch ? 'No spots right now.' : 'Loading spots…';
   const o = spotFilterOpts();
   const bandFn = (hz: number) => bandOf(hz)?.name ?? null;
-  const n = (x: typeof o, rb = true) => filterSpots(spots, x, bandFn).filter((sp) => !hiddenCalls.has(sp.call) && (!rb || onRadioBand(sp))).length;
+  const n = (x: typeof o, rb = true, dist = true) => filterSpots(spots, x, bandFn).filter((sp) => !hiddenCalls.has(sp.call) && (!rb || onRadioBand(sp)) && (!dist || withinDist(sp))).length;
   const why: string[] = [];
   if (o.sigs.size && n({ ...o, sigs: new Set() })) why.push(`Programs (${[...o.sigs].join(', ')})`);
   if (o.band && n({ ...o, band: null })) why.push(`band ${o.band} m${($('#fBand') as HTMLSelectElement).value === '@rig' ? ' (the radio\'s band)' : ''}`);
@@ -1683,7 +1711,7 @@ const spotById = (id?: string) => (id ? shownSpots.get(id) ?? spots.find((x) => 
 function visibleSpots(): Spot[] {
   const fb = ($('#fBand') as HTMLSelectElement).value;
   const band = fb === '@rig' ? rigBand()?.name ?? null : fb || null;
-  let list = filterSpots(spots, { ...spotFilterOpts(), band }, (hz) => bandOf(hz)?.name ?? null).filter((s) => !hiddenCalls.has(s.call) && onRadioBand(s));
+  let list = filterSpots(spots, { ...spotFilterOpts(), band }, (hz) => bandOf(hz)?.name ?? null).filter((s) => !hiddenCalls.has(s.call) && onRadioBand(s) && withinDist(s));
   for (const sp of list) shownSpots.set(sp.id, sp);
   if (shownSpots.size > 3000) { shownSpots.clear(); for (const sp of list) shownSpots.set(sp.id, sp); }
   list = applyHide(list, settings.spots.hide, hideCtx());
@@ -2039,6 +2067,7 @@ async function logFt8(c: Ft8Contact): Promise<Qso | null> {
     mySig: activeRefs(settings)[0]?.sig, myRef: activationLabel(settings) || undefined,
     myActs: activeRefs(settings).length ? activeRefs(settings).map((a) => ({ ...a })) : undefined,
     myCall: settings.myCall, myGrid: settings.myGrid || undefined, powerW: st.powerW ?? undefined,
+    comment: settings.ft8.logCommentOn !== false ? (settings.ft8.logComment ?? 'DitDahDeck FT8').trim() || undefined : undefined,
   };
   // The sequencer can see the same exchange twice (e.g. the partner repeats after our RR73): log once.
   const dup = findDup(q);
@@ -2464,7 +2493,23 @@ function renderBattery(s: RadioState) {
   if (low && !lowWarned) { lowWarned = true; flash(`Low battery: ${v!.toFixed(1)} V (warning below ${warnAt} V)`, true); }
   if (!low && warnAt > 0 && v! >= warnAt + 0.3) lowWarned = false;
 }
+let lastTunedMode = '';
+/** On a mode change, set the receive filter width for SSB or data (Settings → Radio tuning), on radios that take it. */
+function applyFilterWidth(s: RadioState) {
+  if (!s.connected) { lastTunedMode = ''; return; }
+  if (s.mode === lastTunedMode) return;
+  const first = !lastTunedMode;
+  lastTunedMode = s.mode;
+  if (first || !radio?.setFilterHz) return; // not on connect: only when the mode changes
+  const t = tuningS();
+  const w = s.mode === 'USB' || s.mode === 'LSB' ? t.ssbWidth : s.mode.startsWith('DATA') ? t.digiWidth : 0;
+  // A moment later: the radio sets its own width for the new mode first.
+  if (w > 0) setTimeout(() => { if (st.mode === s.mode) void radio?.setFilterHz?.(w).catch((e: Error) => log('err', `Filter width: ${e.message}`)); }, 400);
+}
 function render(s: RadioState) {
+  applyFilterWidth(s);
+  // The radio's keyer speed (its knob) is the keyer speed while connected.
+  if (s.connected && s.keySpeedWpm && settings.cwKeyer && settings.cwKeyer.wpm !== s.keySpeedWpm) settings.cwKeyer.wpm = s.keySpeedWpm;
   renderBattery(s);
   // Remember where the Digital screen is used (band menu, tuning, clicking a spot), to come back to it next time.
   if (settings.ft8Mode && s.connected && s.freqHz && !s.tx && Date.now() > digiRestoringUntil && s.freqHz !== settings.ft8.lastFreqHz && bandOf(s.freqHz)) {
@@ -2509,7 +2554,7 @@ function render(s: RadioState) {
   $('#vSWR').textContent = s.tx ? s.swrLabel : '';
   const pw = inp('#power');
   if (s.powerW !== null && document.activeElement !== pw) { pw.value = String(s.powerW); $('#powerVal').textContent = `${s.powerW} W`; }
-  $('#wpm').textContent = s.keySpeedWpm ? `${s.keySpeedWpm} wpm` : '— wpm';
+  $('#wpm').textContent = `${s.keySpeedWpm ?? keyerS().wpm} wpm`;
   updateCwStrip();
   syncLogBar();
   if (s.connected) {
@@ -3033,6 +3078,7 @@ function fillSettingsForm() {
   ($('#dBase') as HTMLSelectElement).value = String(settings.display.base);
   ($('#dTable') as HTMLSelectElement).value = String(settings.display.table);
   ($('#dMenu') as HTMLSelectElement).value = String(settings.display.menu ?? 0);
+  inp('#dLogBar').checked = settings.display.logBar !== false;
   ($('#dLog') as HTMLSelectElement).value = String(settings.display.log);
   ($('#dFreq') as HTMLSelectElement).value = String(settings.display.freq);
   ($('#dFont') as HTMLSelectElement).value = settings.display.font;
@@ -3110,6 +3156,21 @@ function fillSettingsForm() {
   inp('#sF8Rep').value = String(settings.ft8.maxRepeats);
   inp('#sF8Skip').value = String(settings.ft8.skipMin ?? 30);
   inp('#sF8Queue').checked = settings.ft8.queueCallers !== false;
+  inp('#sF8CmtOn').checked = settings.ft8.logCommentOn !== false;
+  inp('#sF8Cmt').value = settings.ft8.logComment ?? 'DitDahDeck FT8';
+  { const t = tuningS(); inp('#tnCwOff').value = String(t.cwOffset); inp('#tnSsbW').value = String(t.ssbWidth); inp('#tnDigiW').value = String(t.digiWidth); }
+  { const k = keyerS();
+    ($('#ckType') as HTMLSelectElement).value = k.type; ($('#ckMode') as HTMLSelectElement).value = k.mode; inp('#ckSwap').checked = k.swap;
+    ($('#ckInput') as HTMLSelectElement).value = k.input;
+    const ms = $('#ckMidi') as HTMLSelectElement;
+    if (k.midiId && ![...ms.options].some((o) => o.value === k.midiId)) ms.add(new Option('The device picked before', k.midiId));
+    ms.value = k.midiId;
+    inp('#ckWpm').value = String(k.wpm); inp('#ckSide').checked = k.sidetone; inp('#ckTone').value = String(k.tone); inp('#ckVol').value = String(k.volume);
+    syncKeyerForm(); }
+  ($('#spMaxAge') as HTMLSelectElement).value = String(settings.spots.maxAgeMin);
+  { const r = $('#spRefresh') as HTMLSelectElement; const v = String(settings.spots.refreshSec ?? 60); if (![...r.options].some((o) => o.value === v)) r.add(new Option(`${v} s`, v)); r.value = v; }
+  inp('#spMaxDist').value = settings.spots.maxDist ? String(settings.spots.maxDist) : '';
+  $('#spDistUnit').textContent = settings.units === 'km' ? 'km' : 'mi';
   ($('#sF8QWhen') as HTMLSelectElement).value = settings.ft8.queueWhen === 'free' ? 'free' : 'now';
   renderColorTable(colorsWithDefaults(settings.ft8.colors));
   $('#sF8Note').textContent = `${settings.rig === 'g90'
@@ -3143,6 +3204,29 @@ dlg.querySelector('form')!.addEventListener('change', (e) => {
 });
 dlg.addEventListener('close', () => { clearTimeout(settingsApplyT); applySettingsForm(true); });
 /** "Reset" on a section: its fields go back to the defaults, then are saved. */
+/** The CW keyer form: show only what applies (mode for a paddle, the MIDI device for MIDI). */
+function syncKeyerForm() {
+  const type = ($('#ckType') as HTMLSelectElement).value, midi = ($('#ckInput') as HTMLSelectElement).value === 'midi';
+  ($('#ckMode') as HTMLSelectElement).disabled = type !== 'iambic';
+  ($('#ckMidiWrap') as HTMLElement).hidden = !midi; ($('#ckMidiFind') as HTMLElement).hidden = !midi;
+}
+$('#ckType').addEventListener('change', syncKeyerForm);
+$('#ckInput').addEventListener('change', syncKeyerForm);
+$('#ckMidiFind').addEventListener('click', async () => {
+  if (!('requestMIDIAccess' in navigator)) { flash('MIDI isn\'t available here', true); return; }
+  try {
+    const m = await navigator.requestMIDIAccess();
+    const sel = $('#ckMidi') as HTMLSelectElement, keep = sel.value;
+    sel.innerHTML = '<option value="">Any MIDI input</option>';
+    m.inputs.forEach((i) => sel.add(new Option(i.name || i.id, i.id)));
+    sel.value = [...sel.options].some((o) => o.value === keep) ? keep : '';
+    flash(m.inputs.size ? `${m.inputs.size} MIDI input${m.inputs.size === 1 ? '' : 's'} found` : 'No MIDI inputs found: plug in the adapter and try again');
+  } catch (e) { flash(`MIDI: ${(e as Error).message}`, true); }
+});
+$('#ckTest').addEventListener('click', () => {
+  const tone = Number(inp('#ckTone').value) || 600, vol = Number(inp('#ckVol').value) || 0.5, wpm = Number(inp('#ckWpm').value) || 20;
+  void sidetone.playText('TEST', wpm, tone, vol);
+});
 function resetSettingsSection(sec: HTMLElement) {
   const fields = [...sec.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input[id], select[id], textarea[id]')];
   const real = settings;
@@ -3233,7 +3317,27 @@ function applySettingsForm(final: boolean) {
     colors: readColorTable(),
     queueCallers: inp('#sF8Queue').checked,
     queueWhen: ($('#sF8QWhen') as HTMLSelectElement).value === 'free' ? 'free' : 'now',
+    logCommentOn: inp('#sF8CmtOn').checked,
+    logComment: inp('#sF8Cmt').value.trim(),
   };
+  { const n = (id: string, lo: number, hi: number, d: number) => { const v = Number(inp(id).value); return Number.isFinite(v) && inp(id).value !== '' ? Math.max(lo, Math.min(hi, Math.round(v))) : d; };
+    const old = tuningS(), dt = defaultTuning();
+    const t = { cwOffset: n('#tnCwOff', 300, 1050, dt.cwOffset), ssbWidth: n('#tnSsbW', 0, 4000, dt.ssbWidth), digiWidth: n('#tnDigiW', 0, 4000, dt.digiWidth) };
+    settings.tuning = t;
+    if (t.cwOffset !== old.cwOffset && st.connected) void radio?.setCwPitch?.(t.cwOffset).catch((e: Error) => log('err', e.message));
+    const ok = keyerS(), dk = defaultCwKeyer();
+    const k: CwKeyerSettings = {
+      type: ($('#ckType') as HTMLSelectElement).value as CwKeyerSettings['type'], mode: ($('#ckMode') as HTMLSelectElement).value as CwKeyerSettings['mode'],
+      swap: inp('#ckSwap').checked, input: ($('#ckInput') as HTMLSelectElement).value === 'midi' ? 'midi' : 'keys', midiId: ($('#ckMidi') as HTMLSelectElement).value,
+      wpm: n('#ckWpm', 5, 50, dk.wpm), sidetone: inp('#ckSide').checked, tone: n('#ckTone', 300, 1200, dk.tone), volume: Math.max(0, Math.min(1, Number(inp('#ckVol').value) || 0)),
+    };
+    settings.cwKeyer = k;
+    if (k.wpm !== ok.wpm && st.connected) void radio?.setKeySpeed?.(k.wpm).catch((e: Error) => log('err', e.message));
+    syncKeyerForm(); }
+  { const age = Number(($('#spMaxAge') as HTMLSelectElement).value) || 10, ref = Number(($('#spRefresh') as HTMLSelectElement).value) || 60;
+    const dist = Math.max(0, Math.round(Number(inp('#spMaxDist').value) || 0));
+    if (age !== settings.spots.maxAgeMin || dist !== (settings.spots.maxDist ?? 0)) queueMicrotask(() => { renderSpots(); renderSfMenu(); });
+    settings.spots = { ...settings.spots, maxAgeMin: age, refreshSec: ref, maxDist: dist }; }
   ft8.applySettings();
   const list = (sel: string) => inp(sel).value.split(',').map((x) => x.trim()).filter(Boolean);
   settings.alerts = { calls: list('#alCalls').map((x) => x.toUpperCase()), refs: list('#alRefs').map((x) => x.toUpperCase()),
@@ -3530,6 +3634,7 @@ function applyDisplay(d = settings.display) {
   r.setProperty('--fs-log', `${Math.round(d.log * k)}px`);
   r.setProperty('--fs-freq', `${Math.round(d.freq * k)}px`);
   document.documentElement.classList.toggle('menufs', !!d.menu);
+  document.getElementById('shell')?.classList.toggle('nologbar', d.logBar === false);
   if (d.menu) r.setProperty('--fs-menu', `${Math.round(d.menu * k)}px`);
   document.documentElement.classList.toggle('fieldmode', !!d.field);
   // Night theme after dark (it keeps the accent the user picked out, so everything stays red).
@@ -3547,7 +3652,7 @@ function applyDisplay(d = settings.display) {
   setTimeout(() => map?.invalidateSize(), 50);
 }
 const readDisplay = (): Settings['display'] => ({
-  base: Number(($('#dBase') as HTMLSelectElement).value), table: Number(($('#dTable') as HTMLSelectElement).value), menu: Number(($('#dMenu') as HTMLSelectElement).value) || undefined,
+  logBar: inp('#dLogBar').checked, base: Number(($('#dBase') as HTMLSelectElement).value), table: Number(($('#dTable') as HTMLSelectElement).value), menu: Number(($('#dMenu') as HTMLSelectElement).value) || undefined,
   log: Number(($('#dLog') as HTMLSelectElement).value), freq: Number(($('#dFreq') as HTMLSelectElement).value),
   font: ($('#dFont') as HTMLSelectElement).value as Settings['display']['font'],
   poUnit: ($('#dPoUnit') as HTMLSelectElement).value as 'pct' | 'w', poFullW: Number(inp('#dPoFull').value) || 0,
@@ -3565,7 +3670,7 @@ function poText(frac: number): string {
   const w = frac * full;
   return `${w < 10 ? w.toFixed(1) : Math.round(w)} W`;
 }
-['#dBase', '#dTable', '#dMenu', '#dLog', '#dFreq', '#dFont'].forEach((id) => $(id).addEventListener('change', () => applyDisplay(readDisplay())));
+['#dBase', '#dTable', '#dMenu', '#dLogBar', '#dLog', '#dFreq', '#dFont'].forEach((id) => $(id).addEventListener('change', () => applyDisplay(readDisplay())));
 
 // Grid: offer the activation site's grid, or this device's GPS position.
 function siteGrid(): { grid: string; ref: string; name: string } | null {
@@ -4917,7 +5022,7 @@ setInterval(() => {
   renderActStrip();
 }, 1000);
 setInterval(() => {
-  if (document.visibilityState === 'visible' && Date.now() - lastSpotFetch >= 120_000) void refreshSpots();
+  if (document.visibilityState === 'visible' && Date.now() - lastSpotFetch >= (settings.spots.refreshSec ?? 60) * 1000) void refreshSpots();
   else if (spots.length) $('#spStatus').textContent = $('#spStatus').textContent!.replace(/· \d+[smh] ago/, `· ${ageText(lastSpotFetch)} ago`);
 }, 5_000);
 if (platform === 'web' && 'serviceWorker' in navigator && import.meta.env.PROD) {
@@ -5004,6 +5109,8 @@ const getPractice = () => (practiceP ??= practiceMod().then((m) => m.initPractic
   settings: () => (settings.cwPractice ??= m.defaultPractice()),
   save: () => save(settings), myCall: () => settings.myCall, flash,
   paletteId: () => settings.ft8.wfPalette ?? 'classic',
+  keyer: () => keyerS(),
+  openKeyerSettings: () => openSettings('radio', 'cw-keyer'),
   logContacts: () => qsos.slice(-500).filter((q) => q.call).map((q) => ({ call: q.call, name: q.name, st: q.state, park: q.theirRef?.split(',').map((r) => r.trim()).find((r) => isPotaRef(r.toUpperCase())), rst: q.rstSent, mode: q.mode })),
 })));
 $('#btnCwPractice').addEventListener('click', async () => void (await getPractice()).open());

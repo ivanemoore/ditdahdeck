@@ -75,12 +75,12 @@ let pskTx: { ctx: AudioContext; src: AudioBufferSourceNode } | null = null;
 let wsprTimer: ReturnType<typeof setTimeout> | null = null;
 let wsprCycle = 0;
 let wsprTx: { ctx: AudioContext; src: AudioBufferSourceNode } | null = null;
-const wfRig = () => ({ dialHz: D.st().freqHz, mode: D.st().mode, connected: D.st().connected, pitchHz: D.st().cwPitchHz ?? CW_PITCH });
+const wfRig = () => ({ dialHz: D.st().freqHz, mode: D.st().mode, connected: D.st().connected, pitchHz: D.st().cwPitchHz ?? S().tuning?.cwOffset ?? CW_PITCH });
 const wf: WaterfallStrip = new WaterfallStrip($('#wfCanvas') as HTMLCanvasElement, $('#wfScale') as HTMLCanvasElement, {
   rig: wfRig,
   markers: (): WfMarker[] => {
     if (!D.st().connected || !D.st().freqHz) return [];
-    const pitch = D.st().cwPitchHz ?? CW_PITCH;
+    const pitch = D.st().cwPitchHz ?? S().tuning?.cwOffset ?? CW_PITCH;
     return visibleSpots().slice(0, 300).map((sp) => {
       const a = rfToAudio(D.st().freqHz, D.st().mode, sp.freqHz, pitch);
       return { hz: a, label: sp.call, color: SIG_COLORS[sp.sig] ?? '#ffb020' };

@@ -29,7 +29,7 @@ export interface Settings {
   mySig: string;          // legacy (pre-0.4); migrated into activations
   activations: { sig: string; ref: string }[];
   spotting: { hotaKey: string; spotholeKey: string; gmaPassword: string; tilesPin: string; comment: string; clusterOn: boolean; clusterHost: string; clusterPort: number; spottedHamKey?: string; spottedHamOn?: boolean; spottedHamFeed?: boolean };
-  display: { base: number; log: number; table: number; freq: number; /** Menu bar text (px); 0 = same as text. */ menu?: number; font: 'system' | 'rounded' | 'mono'; poUnit: 'pct' | 'w'; poFullW: number;
+  display: { base: number; log: number; table: number; freq: number; /** The log bar at the bottom of the main screen (missing = shown). */ logBar?: boolean; /** Menu bar text (px); 0 = same as text. */ menu?: number; font: 'system' | 'rounded' | 'mono'; poUnit: 'pct' | 'w'; poFullW: number;
     /** Field mode: bigger text and higher contrast, for sunlight. */ field?: boolean;
     /** Colour-blind friendly colours: red-green (deuteranopia, protanopia) or blue-yellow (tritanopia). */ cvd?: 'off' | 'rg' | 'by';
     /** Switch to the red Night theme from dusk to dawn where you are. */ autoNight?: boolean;
@@ -37,7 +37,9 @@ export interface Settings {
   filtersCollapsed: boolean;
   lookup: { primary: string; fallback: string; qrzUser: string; qrzPass: string; hamqthUser: string; hamqthPass: string; hamqthKey: string };
   udp: { enabled: boolean; host: string; port: number; clientId: string; sendStatus: boolean; sendDecodes?: boolean };
-  spots: { sigs: string[]; includeDx: boolean; /** Hide spots on bands the radio doesn't have (missing = on). */ rigBandsOnly?: boolean; currentBandOnly: boolean; modes: string[]; maxAgeMin: number; hideQrt: boolean; hide: HideOpts };
+  spots: { sigs: string[]; includeDx: boolean; /** Hide spots on bands the radio doesn't have (missing = on). */ rigBandsOnly?: boolean; currentBandOnly: boolean; modes: string[]; maxAgeMin: number; hideQrt: boolean; hide: HideOpts;
+    /** How often spots are fetched (s); default 60. */ refreshSec?: number;
+    /** Hide spots farther than this (in the units picked: mi or km); 0 = no limit. */ maxDist?: number };
   events: EventDef[];
   waterfall: {
     show: boolean; height: number; source: string;
@@ -60,6 +62,10 @@ export interface Settings {
   goalStrip?: boolean;
   /** CAT port: auto = use the last port that worked (ask if it's missing or fails), ask = always ask, fixed = the one picked in Settings. */
   catPort: CatPort;
+  /** Radio tuning: the CW offset (pitch) and the filter widths set on mode changes. */
+  tuning?: RadioTuning;
+  /** The CW keyer: your key or paddle, the keyer, speed and the local sidetone. */
+  cwKeyer?: CwKeyerSettings;
   /** How keyboard CW is sent: the radio's keyer memory over CAT, or keying DTR/RTS on a second port. */
   cwKey: CwKey;
   rig: RigModel;
@@ -126,6 +132,33 @@ export interface MapOpts {
 }
 export const defaultMapOpts = (): MapOpts => ({ spots: true, spotModes: 'filters', labels: false, grids: 'off', qsos: 'off', range: 0 });
 
+export interface RadioTuning {
+  /** CW offset (Hz): the pitch a CW signal is heard at when tuned in; sets the radio's CW pitch where it takes it over CAT. */
+  cwOffset: number;
+  /** Receive filter width (Hz) set when the radio goes to SSB, and to a data mode (FT8, PSK…); 0 = leave it. */
+  ssbWidth: number;
+  digiWidth: number;
+}
+export const defaultTuning = (): RadioTuning => ({ cwOffset: 600, ssbWidth: 2700, digiWidth: 3000 });
+export interface CwKeyerSettings {
+  /** Straight key, iambic paddle, or a bug (automatic dits, hand-sent dahs). */
+  type: 'straight' | 'iambic' | 'bug';
+  /** Iambic A, Iambic B, or Ultimatic (the last paddle pressed wins). */
+  mode: 'A' | 'B' | 'U';
+  swap: boolean;
+  /** Where the key comes in: the keyboard / a USB paddle that types keys, or MIDI (e.g. a Vail adapter). */
+  input: 'keys' | 'midi';
+  /** The MIDI input to listen to ('' = any). */
+  midiId: string;
+  /** Keyer speed (WPM): also the radio's keyer speed where it takes it over CAT. */
+  wpm: number;
+  /** Local sidetone for keyboard CW on the air (CW practice always plays it). */
+  sidetone: boolean;
+  /** Sidetone pitch (Hz) and volume (0–1). */
+  tone: number;
+  volume: number;
+}
+export const defaultCwKeyer = (): CwKeyerSettings => ({ type: 'iambic', mode: 'A', swap: false, input: 'keys', midiId: '', wpm: 20, sidetone: false, tone: 600, volume: 0.5 });
 export interface CwKey { method: 'cat' | 'dtr' | 'rts'; key: string; label: string }
 export interface CatPort { mode: 'auto' | 'ask' | 'fixed'; key: string; label: string }
 
@@ -174,6 +207,8 @@ export interface Ft8Settings {
   wfSpeed?: string;     // slow | normal | fast
   wfSmooth?: number;    // 0 off, 1 some, 2 lots
   wfSlots?: boolean;    // FT8/FT4 slot lines (default on)
+  logComment?: string;  // comment added to FT8/FT4 QSOs (default 'DitDahDeck FT8')
+  logCommentOn?: boolean; // add it at all (default on)
   skipMin: number;      // how long a skipped / given-up station is left alone when hunting
   bandShow?: 'all' | 'cq' | 'cq73'; // Band activity filter
   roster?: boolean;       // Band activity as a call roster (one line per station)
@@ -214,7 +249,7 @@ export const defaults = (): Settings => ({
   filtersCollapsed: false,
   lookup: { primary: 'spothole', fallback: 'hamdb', qrzUser: '', qrzPass: '', hamqthUser: '', hamqthPass: '', hamqthKey: '' },
   udp: { enabled: true, host: '127.0.0.1', port: 2237, clientId: 'DitDahDeck', sendStatus: false },
-  spots: { sigs: [], includeDx: false, currentBandOnly: false, modes: [], maxAgeMin: 30, hideQrt: true, hide: defaultHide() },
+  spots: { sigs: [], includeDx: false, currentBandOnly: false, modes: [], maxAgeMin: 10, hideQrt: true, hide: defaultHide(), refreshSec: 60, maxDist: 0 },
   events: [],
   waterfall: { show: false, height: 140, source: '' },
   cwDecode: { on: true, afc: true },
