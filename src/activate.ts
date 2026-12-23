@@ -47,7 +47,7 @@ export const activateHtml = () => `
     <span class="hint ell" id="avDetail"></span>
     <div class="spacer"></div>
     <button class="sm icob" id="avHelp" title="Help: what every button does" aria-label="Help">${icon('help')}</button>
-    <button class="sm icob" id="avPlan" title="Schedules: your planned activations (sun times, likely bands, frequencies, and scheduling them with the program)" aria-label="Schedules">${icon('calendar')}</button>
+    <button class="sm icob" id="avPlan" title="Schedules: your planned activations (sun times, likely bands, frequencies, and scheduling them with the program)" aria-label="Schedules">${icon('schedule')}</button>
     <button class="sm icob" id="avTrip" title="Trips: references you could activate along the way and at the destination" aria-label="Trips">${icon('route')}</button>
     <button class="sm icob" id="avSpot" title="Spot me: spot yourself on the current frequency" aria-label="Spot me">${icon('spotme')}</button>
     <button class="sm icob" id="avBack" title="Spots: back to the spots" aria-label="Spots">${icon('spots')}</button>
@@ -207,13 +207,14 @@ export class ActivateView {
 
   render() {
     const hd = this.d.header();
-    this.$('avTitle').textContent = hd.title;
+    // While activating, the activation strip above already shows the references and the count toward the goal.
+    this.$('avTitle').textContent = hd.activating ? 'Activate' : hd.title;
     // Activating: QSOs toward the program's goal (7/10). Not activating: today's QSOs, labelled, or nothing yet.
     const cnt = this.$('avCount');
     if (hd.activating && hd.goal) { cnt.textContent = `${hd.count}/${hd.goal}${hd.count >= hd.goal ? ' ✓' : ''}`; cnt.title = `QSOs for this activation today; ${hd.goal} make it valid`; }
     else if (hd.activating) { cnt.textContent = `${hd.count} QSO${hd.count === 1 ? '' : 's'}`; cnt.title = 'QSOs for this activation today'; }
     else { cnt.textContent = `${hd.count} today`; cnt.title = 'QSOs you\'ve logged today (UTC)'; }
-    cnt.hidden = !hd.activating && hd.count === 0;
+    cnt.hidden = hd.activating || hd.count === 0;
     cnt.classList.toggle('ok', hd.goal > 0 && hd.count >= hd.goal);
     this.$('avDetail').textContent = hd.detail;
     this.$('avDetail').classList.toggle('warn', hd.detail.startsWith('Set your'));

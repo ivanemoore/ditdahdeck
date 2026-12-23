@@ -98,6 +98,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button id="btnAct" class="sm icob" title="Activate: note the calls you hear in a pile-up and log them one by one" aria-label="Activate">${icon('megaphone')}</button>
       <button id="btnCwToggle" class="sm gone" title="CW keyboard">CW</button>
       <button id="btnVkToggle" class="sm" hidden title="Voice keyer">Voice</button>
+      <button id="btnCal" class="sm icob" title="Calendar: contests and operating events coming up, with their rules, exchange and how to take part" aria-label="Calendar">${icon('calendar')}</button>
       <button id="btnWf" class="sm icob" title="Waterfall across the bottom of the screen: click a signal to tune the radio to it. PSK, RTTY, Olivia, Feld Hell and WSPR are on the Digital screen." aria-label="Waterfall">${icon('waterfall')}</button>
       <button id="btnSats" class="sm gone" title="FM satellite passes over you, with the Doppler-corrected frequencies to dial on a handheld">Sats</button>
       <button id="btnLogbook" class="sm icob ${logShown() ? 'on' : ''}" title="Logbook: show it on the right (click again to hide)" aria-label="Logbook">${icon('book')}<span id="logCount" class="pill icopill">0</span></button>
@@ -139,7 +140,6 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
           <span class="hint" id="logSelN"></span>
           <button class="sm" id="btnLogPlace" ${pane() === 'map' && logShown() ? '' : 'hidden'} title="Put the logbook below the map or to its right">${settings.logView.place === 'below' ? `${icon('right')} Right` : `${icon('below')} Below`}</button>
           <button class="sm" id="btnLogStats" title="Statistics: programs, countries, states, events">Stats</button>
-          <button class="sm" id="btnLogContests" title="Contests: what's on, your QSOs in each, Cabrillo logs">Contests</button>
           <div class="pmenu-wrap"><button class="sm" id="btnLogMore" aria-label="More" title="Import, export, upload, columns…">⋯</button>
             <div class="pmenu" id="logMore" hidden>
               <b class="pmh">Selected <span id="logMoreSelN"></span></b>
@@ -157,7 +157,6 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
               <button type="button" id="btnSummaries">Activation summaries…</button>
               <button type="button" id="btnGoals">Goals and streak…</button>
               <button type="button" id="btnQslNeed">Still to confirm…</button>
-              <button type="button" id="btnContests">Contests…</button>
               <button type="button" id="btnPotaFiles">Activation log files…</button>
               <button type="button" id="btnUploadPending">Upload pending to online logbooks</button>
               <button type="button" id="btnResend">Re-send today's QSOs to the logger</button>

@@ -87,8 +87,8 @@ logbook and uploads, with screenshots.
 - **Getting started and help:** a first-run setup (callsign, grid, radio, audio) and a diagnostics report for bug
   reports (Settings → Advanced), with passwords and keys taken out.
 - **Also:** a waterfall strip, JS8Call/WSJT-X companion logging, statistics (programs,
-  states by band and mode, DXCC, grids, events such as 12 Days of Christmas), a contest calendar with
-  Cabrillo export, special-event tracking, offline callsign database, and miles or kilometres.
+  states by band and mode, DXCC, grids, events such as 12 Days of Christmas), a calendar of contests and
+  operating events (exchange, bands, sign-up and logging for each), special-event tracking, offline callsign database, and miles or kilometres.
 
 ## Radio notes
 - **FT-710:** use the **Enhanced** COM port for CAT; **CAT-1 RATE** must match DitDahDeck's baud rate (default
@@ -149,7 +149,7 @@ src/spots/          Spothole/POTA/HOTA sources, filters and merging, self-spotti
 src/log/            QSO model and ADIF, imported history, logbook filters, statistics
 src/lookup/         callsign lookup services
 src/net/            WSJT-X UDP protocol, online logbook uploads
-src/ui/             callsign page, statistics, contests, draggable borders
+src/ui/             callsign page, statistics, calendar, draggable borders
 src/platform.ts     web / Mac (Electron) / Android differences
 electron/           Mac app shell
 android/            Android app (Capacitor) with USB serial and UDP plugins (Java)

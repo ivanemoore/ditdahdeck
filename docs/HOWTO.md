@@ -15,7 +15,7 @@ come from the Mac app connected to an FT-710 during a POTA activation. The phone
 8. [CW](#8-cw)
 9. [The logbook](#9-the-logbook)
 10. [After the activation: log files and uploads](#10-after-the-activation-log-files-and-uploads)
-11. [Statistics and contests](#11-statistics-and-contests)
+11. [Statistics and the calendar](#11-statistics-and-the-calendar)
 12. [In the field](#12-in-the-field)
 13. [On a phone](#13-on-a-phone)
 14. [Troubleshooting](#14-troubleshooting)
@@ -339,7 +339,7 @@ each), and:
   one for its name. The Activate button in the toolbar also returns you there.
 - **Freq kHz**, **Mode** and **TX power (W)** fill in from the radio and follow it as you retune or change power
   (with no radio connected, from the band and mode picked in the rig bar). Type over one and it stays as you typed it
-  until the next QSO. TX power is saved with the QSO and goes out as `TX_PWR` in ADIF files. The QSO window in the
+  until the next QSO. TX power (transmit power in watts) is saved with the QSO and goes into your ADIF exports. The QSO window in the
   Logbook has the same field.
 - **This activation's log** at the bottom is your logbook (with the columns you picked for it) narrowed to this
   activation: today's QSOs (UTC) at the references you're activating, newest first, or all of today's when you're
@@ -577,7 +577,7 @@ activations are listed: the most recent one (all the references you activated to
   off the computer). On a phone, Logbook ⋯ → **Back up the log now** saves through the share sheet, and you can turn
   on a weekly reminder. Restore with Logbook ⋯ → Import ADIF.
 
-## 11. Statistics and contests
+## 11. Statistics and the calendar
 
 **Stats** (in the logbook header) has tabs for an overview, programs (activated, valid and hunted references),
 states by band with worked ● and confirmed ★, countries, grids, and events.
@@ -590,11 +590,27 @@ states by band with worked ● and confirmed ★, countries, grids, and events.
 from event stations are tagged, and Stats → Events shows which stations you've worked on which bands and modes.
 **Remove** deletes an event.
 
-**Contests** (in the logbook header) lists contests on now and coming up, with links to the rules, your QSOs in
-each, and earlier years. **Cabrillo…** and **ADIF** export the log for a contest; the received exchange comes from
-each QSO's notes.
+**The calendar** (the calendar icon in the toolbar) shows contests and operating events coming up:
 
-![Contests](howto/12-contests.png)
+![The calendar](howto/12-calendar.png)
+
+- **Month**, **Week**, **Day**, **Next 4 days** or **List** (the next 60 days, in order). ‹ and › (or the arrow keys)
+  move back and forward; **Today** comes back. Click a day number in Month view to open that day.
+- The chips pick what's shown: **Contests**, **Weekly sprints** (CWT, SST, NCCC Sprint, SKCC; off at first, since
+  they're on most days), **Events** (Field Day, Winter Field Day, POTA weekends, 13 Colonies…) and **My events** (the
+  ones under Settings → Spots & alerts → Events). **CW**, **Phone** and **Digital** narrow it to those modes.
+  Times are your local time; tick **UTC times** to see them in UTC.
+- Click an entry for its details: when it runs (your time and UTC), how long, the bands and modes, what you send
+  (the exchange), who to work, power and operating-time limits, categories, scoring, whether you need to register,
+  what to log, how and when to send in your log, the Cabrillo contest name, tips, and **Official rules and site**.
+  If you made QSOs during it, it says how many.
+- Special events with their own stations (13 Colonies, 12 Days of Christmas, Bigfoot) have **Add to my Events**:
+  that adds the event with its station list and spot alerts on, so its stations are tagged and alert you when
+  spotted, and your progress shows. **Add N calls to the alert list** puts the stations on your spot alert list instead
+  (or as well).
+- The dates come from each contest's usual weekend and the summaries are written from the sponsors' rules. Rules
+  and dates change, so check the official rules before you operate. The
+  [WA7BNM Contest Calendar](https://www.contestcalendar.com/) lists many more contests.
 
 ## 12. In the field
 

@@ -73,6 +73,7 @@ function topSections(mode: 'ssb' | 'cw'): HelpSection[] {
       { ico: ib('map'), text: 'Map: spots, your location and the band × continent activity grid. Click again to hide.' },
       { ico: ib('bandmap'), text: 'Band map: spots on a frequency scale. Click again to hide.' },
       { ico: ib('megaphone'), text: 'Activate: the pile-up page, for noting calls you hear and logging them in turn.' },
+      { ico: ib('calendar'), text: 'Calendar: contests and operating events coming up (month, week, day, next few days or a list). Click one for its exchange, bands, modes, sign-up, logging and the official rules.' },
       { ico: ib('waterfall'), text: 'Waterfall across the bottom: click a signal to tune to it. Its palette button sets the look: a spectrum above it, colours, speed, smoothing.' },
       { ico: `${ib('book')}`, text: 'Logbook on the right (the number is how many QSOs). Click again to hide.' },
       { ico: ib('sun'), text: 'Field mode: bigger text and higher contrast for sunlight.' },
@@ -91,7 +92,7 @@ function topSections(mode: 'ssb' | 'cw'): HelpSection[] {
     ] },
     { id: 'activate', title: 'Activate page', rows: [
       { ico: ib('help'), text: 'This help.' },
-      { ico: ib('calendar'), text: 'Schedules: your planned activations (sun times, bands, frequencies) and posting them.' },
+      { ico: ib('schedule'), text: 'Schedules: your planned activations (sun times, bands, frequencies) and posting them.' },
       { ico: ib('route'), text: 'Trips: references you could activate along a drive and at the destination.' },
       { ico: ib('spotme'), text: 'Spot me: spot yourself on the current frequency.' },
       { ico: ib('spots'), text: 'Spots: back to the spots.' },

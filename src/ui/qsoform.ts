@@ -53,7 +53,7 @@ export class QsoForm {
         <div class="qfrow">
           <label>Freq kHz <input data-f="freqKhz" class="mono" inputmode="decimal" value="${esc(f.freqKhz)}" /></label>
           <label>Mode <select data-f="mode">${deps.modes.map((m) => `<option ${m === f.mode ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>
-          <label title="Transmit power in watts (TX_PWR in ADIF)">TX power (W) <input data-f="power" class="mono pw" inputmode="decimal" value="${esc(f.power)}" /></label>
+          <label title="Transmit power in watts">TX power (W) <input data-f="power" class="mono pw" inputmode="decimal" value="${esc(f.power)}" /></label>
           <label>Date <input data-f="date" type="date" value="${esc(f.date)}" /></label>
           <label>UTC <input data-f="time" class="mono t" inputmode="numeric" maxlength="4" value="${esc(f.time)}" /></label>
         </div>

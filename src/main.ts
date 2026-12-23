@@ -85,9 +85,8 @@ import { initSetup } from './ui/setup';
 import { captureErrors, clearErrors, diagReport, loadErrors, noteError } from './diag';
 import { openCallCard as openCallCardUi } from './ui/callcard';
 import type { StatsDeps } from './ui/stats';
-// Statistics and contests load when first opened.
+// Statistics and the calendar load when first opened.
 const openStatsUi = async (d: StatsDeps) => (await import('./ui/stats')).openStats(d);
-const openContestsUi = async (d: Parameters<typeof import('./ui/contests').openContests>[0]) => (await import('./ui/contests')).openContests(d);
 
 // Declared early: the rig status render can run before the code that sets these up.
 let satConnSeen: boolean | null = null;
@@ -2433,13 +2432,35 @@ $('#colReset').addEventListener('click', () => {
   document.querySelectorAll<HTMLInputElement>('#colList input').forEach((c) => { c.checked = d.includes(c.value); });
 });
 $('#btnLogStats').addEventListener('click', () => $('#btnAwards').click());
-const openContestsNow = () => void openContestsUi({
-  qsos: allQsos, http: (url) => httpRequest('GET', url, { Accept: 'application/rss+xml, text/xml' }), canFetch: () => platform !== 'web',
-  me: () => ({ call: settings.myCall, grid: settings.myGrid, state: settings.myState, name: '', powerW: st.powerW ?? null }),
-  version: __APP_VERSION__, save: downloadText,
+// Calendar: contests and operating events.
+let calWinP: Promise<{ open(): void }> | null = null;
+$('#btnCal').addEventListener('click', async () => {
+  calWinP ??= import('./ui/calendar').then((m) => m.initCalendar({
+    events: () => settings.events,
+    qsos: allQsos,
+    addEvent: (name, start, end) => {
+      const t = EVENT_TEMPLATES.find((x) => x.name === name);
+      if (!t) return;
+      settings.events = [...settings.events, newEvent({ ...t, start, end, enabled: true, alert: true })];
+      save(settings);
+      if (dlg.open) renderEvents(settings.events.map((e) => ({ ...e, calls: [...e.calls] })));
+      renderSpots();
+    },
+    watchCalls: (calls) => {
+      const have = new Set(settings.alerts.calls.map((c) => c.toUpperCase()));
+      const add = calls.map((c) => c.toUpperCase()).filter((c) => !have.has(c));
+      settings.alerts.calls = [...settings.alerts.calls, ...add];
+      save(settings);
+      if (dlg.open) inp('#alCalls').value = settings.alerts.calls.join(', ');
+      renderSpots();
+      return add.length;
+    },
+    watched: () => settings.alerts.calls,
+    openEvents: () => openSettings('spots', 'events'),
+    flash,
+  }));
+  (await calWinP).open();
 });
-$('#btnLogContests').addEventListener('click', openContestsNow);
-$('#btnContests').addEventListener('click', openContestsNow);
 $('#btnLogbook').addEventListener('click', () => setPane('log'));
 // "⋯" menu
 $('#btnLogMore').addEventListener('click', (e) => { e.stopPropagation(); $('#logMore').hidden = !$('#logMore').hidden; });
