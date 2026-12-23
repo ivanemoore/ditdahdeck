@@ -244,6 +244,8 @@ whether you've worked them before.
 first, then past ones. ✓ means it's scheduled, ○ means not yet, and ✕ deletes one. Activations from an **Active** trip
 are in the list too, marked with the trip's name.
 
+![Schedules: a planned activation with sun times and likely bands](howto/18-schedules.png)
+
 - **New:** pick the program (POTA, SOTA, WWFF, LLOTA, HOTA, WWBOTA, GMA and the rest), type the reference and press
   **Look up**. Pick **None** to plan for just a grid square.
 - **Grid:** where you'll set up. It starts at the reference's point. **From GPS** uses where the device is now, and you
@@ -311,6 +313,8 @@ on). Saving the trip again updates them. Untick Active to take them out. **Show 
 **Saving trips:** give the trip a name at the top and press **Save**. **Saved trips** (top left) opens one to view or
 change; saving again updates it. **Delete** removes the open trip (after asking), and **New** starts a fresh one.
 Activation plans you added from a trip are kept when it's deleted.
+
+![Planning a trip: the route, references along the way, and My trip](howto/17-trip.png)
 
 **My trip** is in sections (Going, At the destination, Coming back) that open and close, with **Open all** / **Close
 all**. Each stop is one line (time, reference, name; ✓ when it's scheduled, a pin when you moved it, ! when its time
@@ -453,6 +457,8 @@ Digital screen remembers the mode you last used.
 The **Waterfall** button in the main toolbar still shows a plain waterfall at the bottom of the main screen: click a
 signal to tune the radio to it.
 
+![The Waterfall strip on the main screen, with the CW decoder](howto/19-waterfall.png)
+
 Things on hold, such as FT2 and JTTY, are listed in [FUTURE.md](FUTURE.md).
 
 ## 8. CW
@@ -480,6 +486,8 @@ Pick **CW** in the SSB / CW / Digital menu at the top.
   the radio each time it changes to SSB or a data mode (the FT-710 picks its nearest width; 0 leaves it alone).
 
 ### CW practice
+
+![CW practice with a made-up POTA QSO](howto/20-cw-practice.png)
 
 Nothing in practice transmits: the sound comes from your computer or phone, and the radio isn't keyed.
 
@@ -547,6 +555,8 @@ Press **Logbook**. With **Map and Logbook together** on (Settings → Display), 
   check the preview, then **Save the .log file** and upload it on the contest's log page (or **Copy** and paste it into
   the sponsor's web form). Their exchange comes from each QSO's received serial, its State or its Notes; QSOs
   missing one are listed so you can fix them first.
+
+  ![The Cabrillo log window](howto/16-cabrillo.png)
 - **Columns…** chooses what's shown: date, time, call, frequency, band, mode, reports, power, grid, state,
   country, name, distance, their reference, my activation, upload status and notes.
 - **Dupes** highlights the same call on the same UTC day, band and mode at the same place. Another band, mode or
@@ -627,6 +637,8 @@ from event stations are tagged, and Stats → Events shows which stations you've
   and dates change, so check the official rules before you operate. The
   [WA7BNM Contest Calendar](https://www.contestcalendar.com/) lists many more contests.
 
+![A contest's details in the calendar](howto/15-calendar-details.png)
+
 ## 12. In the field
 
 - **Colour-blind colours** (Settings → Display): Red-green or Blue-yellow swaps the good / bad / warning colours
@@ -658,7 +670,11 @@ from event stations are tagged, and Stats → Events shows which stations you've
 
 ## 13. On a phone
 
-![DitDahDeck on a phone](howto/14-phone.png)
+<p>
+<img src="howto/14-phone.png" alt="Spots on a phone" width="240" />
+<img src="howto/31-phone-activate.png" alt="Activating on a phone" width="240" />
+<img src="howto/26-phone-keypad.png" alt="The frequency number pad" width="240" />
+</p>
 
 On a phone the frequency is at the top and spots are cards. Settings → Display → **Phone** has the options below.
 
@@ -682,6 +698,11 @@ On a phone the frequency is at the top and spots are cards. Settings → Display
   timeout still applies.
 - **Pocket lock:** More → **Pocket lock** ignores touches until you press and hold the lock. The radio, decoding and
   logging carry on underneath.
+
+<p>
+<img src="howto/27-phone-pocket-lock.png" alt="Pocket lock" width="240" />
+<img src="howto/21-settings-phone.png" alt="Settings, Phone" width="240" />
+</p>
 
 **Activating from a phone**
 - The Activate page has a bigger call box and **report buttons** (59, 57… 599, 579…) for the report you received.
