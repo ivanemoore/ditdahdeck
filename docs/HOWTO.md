@@ -605,7 +605,8 @@ from event stations are tagged, and Stats → Events shows which stations you've
 - **Month**, **Week**, **Day**, **Next 4 days** or **List** (the next 60 days, in order). ‹ and › (or the arrow keys)
   move back and forward; **Today** comes back. Click a day number in Month view to open that day.
 - The calendar icon turns green with a dot while a contest or event is on (of the kinds picked below); point at
-  it to see what's on.
+  it to see what's on. To stop one lighting it up, open it and tick **Ignore … for the calendar icon** (it covers
+  every running of that contest or event). Ignored entries stay on the calendar with a 🔕.
 - The chips pick what's shown: **Contests**, **Weekly sprints** (CWT, SST, NCCC Sprint, SKCC; off at first, since
   they're on most days), **Events** (Field Day, Winter Field Day, POTA weekends, 13 Colonies…) and **My events** (the
   ones under Settings → Spots & alerts → Events). **CW**, **Phone** and **Digital** narrow it to those modes.

@@ -5,6 +5,11 @@ import { EVENT_TEMPLATES, progress, progressLabel, type EventDef } from '../even
 import type { Qso } from '../log/qso';
 import { icon } from './icons';
 
+/** What "ignore" applies to: every running of a contest or event, or one of your own Events. */
+export const muteKey = (e: CalEntry) => (e.event ? `mine:${e.event.id}` : e.def?.id ?? e.key);
+/** Ignored for the calendar icon (it doesn't go green for these). */
+export function mutedKeys(): string[] { try { const m = JSON.parse(localStorage.getItem(KEY) ?? '{}').muted; return Array.isArray(m) ? m : []; } catch { return []; } }
+
 export interface CalendarDeps {
   events: () => EventDef[];
   qsos: () => Qso[];
@@ -14,13 +19,15 @@ export interface CalendarDeps {
   watchCalls: (calls: string[]) => number;
   watched: () => string[];
   openEvents: () => void;
+  /** The ignore list changed (the toolbar icon updates). */
+  mutedChanged: () => void;
   /** Open the Cabrillo log window for these QSOs. */
   cabrillo: (list: Qso[], e: CalEntry) => void;
   flash: (msg: string, warn?: boolean) => void;
 }
 
 type View = 'month' | 'week' | 'day' | 'next' | 'list';
-interface CalPrefs { view: View; utc: boolean; kinds: CalKind[]; modes: string[] }
+interface CalPrefs { view: View; utc: boolean; kinds: CalKind[]; modes: string[]; muted: string[] }
 const KEY = 'rigdeck.cal.v1';
 const DAY = 86_400_000;
 const NEXT_DAYS = 4;
@@ -29,7 +36,7 @@ const MODE_GROUPS: [string, CalMode[]][] = [['CW', ['CW']], ['Phone', ['SSB', 'F
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 function loadPrefs(): CalPrefs {
-  const d: CalPrefs = { view: 'month', utc: false, kinds: ['contest', 'event', 'mine'], modes: [] };
+  const d: CalPrefs = { view: 'month', utc: false, kinds: ['contest', 'event', 'mine'], modes: [], muted: [] };
   try { return { ...d, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return d; }
 }
 
@@ -94,16 +101,17 @@ export function initCalendar(d: CalendarDeps) {
   };
   const onDay = (list: CalEntry[], day: Date) => { const a = day.getTime(), b = addDays(day, 1).getTime(); return list.filter((e) => e.start.getTime() < b && e.end.getTime() > a); };
   const now = () => Date.now();
+  const muted = (e: CalEntry) => prefs.muted.includes(muteKey(e));
   const live = (e: CalEntry) => e.start.getTime() <= now() && e.end.getTime() > now();
 
   const chip = (e: CalEntry, day?: Date) => {
     const cont = day && e.start.getTime() < day.getTime();
     const t = cont ? '…' : hm(e.start);
-    return `<button type="button" class="calent k-${e.kind}${live(e) ? ' live' : ''}${e.end.getTime() < now() ? ' past' : ''}" data-ent="${esc(e.key)}" title="${esc(`${e.name}\n${localStr(e.start)} – ${localStr(e.end)}`)}"><span class="calt">${t}</span> ${esc(e.name)}</button>`;
+    return `<button type="button" class="calent k-${e.kind}${live(e) ? ' live' : ''}${e.end.getTime() < now() ? ' past' : ''}" data-ent="${esc(e.key)}" title="${esc(`${e.name}\n${localStr(e.start)} – ${localStr(e.end)}`)}"><span class="calt">${t}</span> ${muted(e) ? '<span class="calmute" title="Ignored for the calendar icon">🔕</span> ' : ''}${esc(e.name)}</button>`;
   };
   const row = (e: CalEntry) => `<button type="button" class="calrow k-${e.kind}${live(e) ? ' live' : ''}${e.end.getTime() < now() ? ' past' : ''}" data-ent="${esc(e.key)}">
       <span class="calrt">${span(e)}${e.end.getTime() - e.start.getTime() >= DAY ? ` <span class="dim">(${dur(e.end.getTime() - e.start.getTime())})</span>` : ''}</span>
-      <b>${esc(e.name)}</b>${live(e) ? ' <span class="pill ok">On now</span>' : ''}
+      <b>${esc(e.name)}</b>${live(e) ? ' <span class="pill ok">On now</span>' : ''}${muted(e) ? ' <span class="calmute" title="Ignored for the calendar icon">🔕</span>' : ''}
       <span class="calrm">${esc([e.modes.join(', '), e.def?.bands].filter(Boolean).join(' · '))}</span>
       ${e.def?.exchange.length ? `<span class="calrx">Exchange: ${esc(e.def.exchange[0])}</span>` : e.event?.note ? `<span class="calrx">${esc(e.event.note)}</span>` : ''}
     </button>`;
@@ -206,6 +214,7 @@ export function initCalendar(d: CalendarDeps) {
           ${already && (addable || ev) ? `<span class="pill ok">In your Events</span> <button type="button" class="sm" id="cdOpenEv">Edit in Settings</button>` : ''}
           ${unwatched.length ? `<button type="button" class="sm" id="cdWatch" title="Add ${esc(unwatched.join(', '))} to the spot alert list (Settings → Spots & alerts)">Add ${unwatched.length} call${unwatched.length === 1 ? '' : 's'} to the alert list</button>` : calls.length ? '<span class="hint">All its calls are on your alert list.</span>' : ''}
         </div>
+        <label class="cdmute"><input type="checkbox" id="cdMute" ${muted(e) ? 'checked' : ''} /> Ignore ${e.event ? 'this Event' : c?.kind === 'sprint' ? 'these sessions' : 'every running of this'} for the calendar icon (it won't turn green for it)</label>
         ${calls.length ? `<div class="cdsec"><h3>Special-event stations</h3><p class="mono">${esc([...new Set(calls)].join('  '))}</p></div>` : ''}
         ${prog}
         ${spHtml}
@@ -227,6 +236,11 @@ export function initCalendar(d: CalendarDeps) {
       d.addEvents(add);
       d.flash(`${add.length} events added to your Events, each alerting only on its own station during its own dates.`);
       render(); openDetail(e);
+    });
+    det.querySelector('#cdMute')?.addEventListener('change', (ev) => {
+      const k = muteKey(e);
+      prefs.muted = (ev.target as HTMLInputElement).checked ? [...new Set([...prefs.muted, k])] : prefs.muted.filter((x) => x !== k);
+      savePrefs(); render(); d.mutedChanged();
     });
     det.querySelector('#cdCab')?.addEventListener('click', () => d.cabrillo(counted, e));
     det.querySelector('#cdOpenEv')?.addEventListener('click', () => { det.close(); dlg.close(); d.openEvents(); });

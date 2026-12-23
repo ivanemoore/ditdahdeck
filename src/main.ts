@@ -2467,10 +2467,12 @@ $('#btnSelCabrillo').addEventListener('click', () => openCabrilloNow(selectedQso
 // The calendar icon lights up while a contest or event is on (the kinds picked in the calendar's filter).
 function updateCalLive() {
   let kinds = ['contest', 'event', 'mine'];
-  try { const k = JSON.parse(localStorage.getItem('rigdeck.cal.v1') ?? '{}').kinds; if (Array.isArray(k)) kinds = k; } catch { /* defaults */ }
+  let muted: string[] = [];
+  try { const p = JSON.parse(localStorage.getItem('rigdeck.cal.v1') ?? '{}'); if (Array.isArray(p.kinds)) kinds = p.kinds; if (Array.isArray(p.muted)) muted = p.muted; } catch { /* defaults */ }
+  const key = (e: CalEntry) => (e.event ? `mine:${e.event.id}` : e.def?.id ?? e.key);
   const now = new Date();
   const on = entriesBetween(new Date(now.getTime() - 60_000), new Date(now.getTime() + 60_000), settings.events)
-    .filter((e) => kinds.includes(e.kind) && e.start <= now && e.end > now);
+    .filter((e) => kinds.includes(e.kind) && !muted.includes(key(e)) && e.start <= now && e.end > now);
   const b = $('#btnCal');
   b.classList.toggle('live', on.length > 0);
   b.title = on.length ? `On now: ${on.map((e) => e.name).join(', ')}. Click for the calendar.` : 'Calendar: contests and operating events coming up, with their rules, exchange and how to take part';
@@ -2500,6 +2502,7 @@ $('#btnCal').addEventListener('click', async () => {
     },
     watched: () => settings.alerts.calls,
     openEvents: () => openSettings('spots', 'events'),
+    mutedChanged: updateCalLive,
     cabrillo: (list, e) => openCabrilloNow(list, { title: `${e.name} ${e.start.getUTCFullYear()}`, contest: e.def?.cabrillo ?? '', ...e.def?.cab }),
     flash,
   }));

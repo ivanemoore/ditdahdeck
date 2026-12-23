@@ -1545,3 +1545,5 @@ dialog.cabdlg { max-width: 820px; padding: 0; }
 .cabbody .warn { color: var(--warn); }
 #btnCal.live { color: var(--good); border-color: color-mix(in srgb, var(--good) 60%, transparent); position: relative; }
 #btnCal.live::after { content: ''; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 2px var(--panel); }
+.calmute { font-size: .85em; opacity: .8; }
+.cdmute { display: flex !important; align-items: center; gap: 8px; color: var(--dim); font-size: 13px; margin: 4px 0 8px !important; }
