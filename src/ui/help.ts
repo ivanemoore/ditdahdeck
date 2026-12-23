@@ -53,7 +53,7 @@ function topSections(mode: 'ssb' | 'cw'): HelpSection[] {
       { ico: tb('12:34:56z'), text: 'UTC time, and the radio\'s supply voltage where it reports it.' },
     ] },
     { id: 'act', title: 'Activation bar', rows: [
-      { ico: tb('US-1234'), text: 'What you\'re activating (Settings → Station), with the QSOs toward the goal, per-band counts, time on the air and since your last QSO.' },
+      { ico: tb('US-1234'), text: 'What you\'re activating (on the Activate page), with the QSOs toward the goal, per-band counts, time on the air and since your last QSO.' },
       { ico: tb('P2P 3'), text: 'Other activators on the air you haven\'t worked on that band today: click to show only them.' },
       { ico: tb('Re-spot'), text: 'Spot yourself again on the current frequency (it glows after 10 quiet minutes).' },
       { ico: tb('Summary'), text: 'The activation so far as a picture: QSOs, a map or compass of your contacts, bands and modes.' },

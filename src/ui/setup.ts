@@ -60,7 +60,7 @@ export function initSetup(d: SetupDeps) {
         <ul class="setupnext">
           <li>Plug in the radio and press <b>Connect</b> at the top left.</li>
           <li>Tap a spot to tune to it and fill in the log bar. Press <b>Log</b> to log.</li>
-          <li>Activating? Settings → Station → <b>What I'm activating</b>, then the <b>Activate</b> page.</li>
+          <li>Activating? Open the <b>Activate</b> page and add your references under <b>What I'm activating</b>.</li>
           <li>On the <b>Digital</b> screen, press <b>Test TX</b> once to check your audio level and power before your first FT8 QSO.</li>
           <li>The <a href="https://github.com/ivanemoore/ditdahdeck/blob/main/docs/HOWTO.md" target="_blank" rel="noopener">How-To guide</a> walks through everything with screenshots (also linked at the bottom of Settings).</li>
         </ul>`;

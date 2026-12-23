@@ -187,6 +187,14 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     </aside>
   </main>
   ${ft8Html(PROGRAMS.filter((p) => p !== 'Tiles'))}
+  <div id="actEditorHome" hidden><div id="actEditor">
+    <h3>What I'm activating <span class="hint">(leave empty when hunting from home)</span></h3>
+    <div id="actRows" class="actrows"></div>
+    <div class="row">
+      <button type="button" class="sm" id="btnAddAct">+ Add reference</button>
+      <button type="button" class="sm" id="btnNearMe" title="Use GPS to find parks, summits and sites you can activate here">${icon('pin')} What can I activate here?</button>
+    </div>
+    </div></div>
   ${activateHtml()}
 
   <section class="cwstrip" id="cwStrip" hidden>
@@ -419,16 +427,6 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button type="button" class="sm" id="btnGps" title="Set grid from this device's location">${icon('pin')} GPS</button>
     </div>
     <div id="gridHint" class="gridhint" hidden></div>
-    <div id="actEditorHome"><div id="actEditor">
-    <h3>What I'm activating <span class="hint">(leave empty when hunting from home)</span></h3>
-    <div id="actRows" class="actrows"></div>
-    <div class="row">
-      <button type="button" class="sm" id="btnAddAct">+ Add reference</button>
-      <button type="button" class="sm" id="btnNearMe" title="Use GPS to find parks, summits and sites you can activate here">${icon('pin')} What can I activate here?</button>
-      <button type="button" class="sm" id="btnPlan" title="Plan an activation: sun times at the park, likely bands, satellite passes and a spot comment">${icon('flag')} Schedules</button>
-      <button type="button" class="sm" id="btnTrip" title="Plan a trip: references you could activate along the way, on a map">${icon('map')} Trips</button>
-    </div>
-    </div></div>
     <h3>Self-spotting</h3>
     <div class="row">
       <label class="grow">HOTA integration key <input id="sHotaKey" type="password" placeholder="from cqhota.app → My account" autocomplete="off" /></label>

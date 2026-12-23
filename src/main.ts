@@ -3066,9 +3066,7 @@ function openSettings(page?: string, section?: string) {
 }
 /** Put the current settings into the form's fields. */
 function fillSettingsForm() {
-  placeActEditor(true);
   inp('#sCall').value = settings.myCall; inp('#sState').value = settings.myState; inp('#sGrid').value = settings.myGrid;
-  renderActRows(settings.activations);
   inp('#sHotaKey').value = settings.spotting.hotaKey; inp('#sSpotholeKey').value = settings.spotting.spotholeKey;
   inp('#sClusterOn').checked = settings.spotting.clusterOn; inp('#sClusterHost').value = settings.spotting.clusterHost; inp('#sClusterPort').value = String(settings.spotting.clusterPort);
   inp('#sShOn').checked = !!settings.spotting.spottedHamOn; inp('#sShKey').value = settings.spotting.spottedHamKey ?? ''; inp('#sShFeed').checked = settings.spotting.spottedHamFeed !== false;
@@ -3264,7 +3262,6 @@ function applySettingsForm(final: boolean) {
   settings.myCall = inp('#sCall').value.trim().toUpperCase();
   settings.myState = inp('#sState').value.trim().toUpperCase();
   settings.myGrid = ((g) => g.slice(0, 4).toUpperCase() + g.slice(4).toLowerCase())(inp('#sGrid').value.trim());
-  settings.activations = readActRows();
   settings.spotting = {
     hotaKey: inp('#sHotaKey').value.trim(), spotholeKey: inp('#sSpotholeKey').value.trim(),
     gmaPassword: inp('#sGmaPw').value, tilesPin: inp('#sTilesPin').value.trim(), comment: inp('#sSpotComment').value.trim(),
@@ -4578,10 +4575,8 @@ const tripPlanner = initTripPlanner({
   openUrl: (url) => { window.open(url, '_blank', 'noopener'); },
   openPlanner: (sig, ref, at) => planner.open(ref, at, sig),
 });
-$('#btnTrip').addEventListener('click', () => tripPlanner.open());
 $('#avTrip').addEventListener('click', () => tripPlanner.open());
 const openSchedules = () => { const r = activeRefs(settings)[0]; planner.open(r?.ref, undefined, r?.sig); };
-$('#btnPlan').addEventListener('click', openSchedules);
 $('#avPlan').addEventListener('click', openSchedules);
 $('#avHelp').addEventListener('click', () => showHelp(curOpMode() === 'cw' ? 'CW' : 'SSB', curOpMode() === 'cw' ? cwHelp() : ssbHelp(), 'activate'));
 // The satellites window (and the orbit maths) loads the first time it's opened.
@@ -4876,16 +4871,12 @@ const actView = new ActivateView({
     return qsos.some((q) => q.call === call && q.timeOn.slice(0, 10) === today && bandOf(q.freqHz)?.name === band && q.mode === b.mode);
   },
 });
-// The "What I'm activating" editor lives in Settings → Station, and on the Activate screen while that's open
+// The "What I'm activating" editor lives on the Activate page
 // (where changes apply straight away).
 const actEditorOnActivate = () => $('#actEditor').parentElement?.id === 'avSetup';
-function placeActEditor(toSettings = false) {
-  const onAct = !toSettings && $('#shell').classList.contains('actmode') && !dlg.open;
-  const home = onAct ? $('#avSetup') : $('#actEditorHome');
-  if ($('#actEditor').parentElement !== home) {
-    home.append($('#actEditor'));
-    if (onAct) renderActRows(settings.activations);
-  }
+function placeActEditor() {
+  // It lives on the Activate page (it used to be in Settings → Station too).
+  if ($('#actEditor').parentElement?.id !== 'avSetup') { $('#avSetup').append($('#actEditor')); renderActRows(settings.activations); }
 }
 function applyActEdits() {
   if (!actEditorOnActivate()) return;
@@ -4897,10 +4888,10 @@ function applyActEdits() {
   renderSpots();
 }
 let actEditTimer: ReturnType<typeof setTimeout> | undefined;
+placeActEditor();
 $('#actEditor').addEventListener('change', () => applyActEdits());
 $('#actEditor').addEventListener('input', () => { clearTimeout(actEditTimer); actEditTimer = setTimeout(applyActEdits, 900); });
 $('#actEditor').addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('.actdel')) setTimeout(applyActEdits, 0); });
-dlg.addEventListener('close', () => placeActEditor());
 function setActMode(on: boolean) {
   const s2 = settings as Settings & { actMode?: boolean; actFrom?: 'digital' | 'main' };
   // Remember where Activate was opened from, for Return.

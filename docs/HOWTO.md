@@ -60,10 +60,6 @@ Accounts, Display, Advanced), with the open page's sections under it; DitDahDeck
 
 - **My call, State, Grid.** 📍 **GPS** fills in your grid from the device's location. On a MacBook (no GPS chip)
   Wi-Fi must be on so macOS can locate it; if there's no fix, you can type a grid or click the map.
-- **What I'm activating:** leave it empty when you're hunting from home. When you're activating, add every
-  reference you're at (a POTA two-fer, POTA + LLOTA + WWFF, and so on). Every QSO you log carries them.
-  **📍 What can I activate here?** finds the parks, summits, lighthouses and other references near you and
-  ticks the ones you're clearly at.
 
 **Display** has text sizes, the font, miles or kilometres, the map options, and **Map and Logbook together**
 (see [section 9](#9-the-logbook)).
@@ -226,7 +222,10 @@ whether you've worked them before.
 
 ## 6. Activating
 
-1. **Settings → Station → What I'm activating:** add your references (or use **📍 What can I activate here?**).
+1. Open the **Activate** page and, under **What I'm activating**, add every reference you're at (a POTA two-fer,
+   POTA + LLOTA + WWFF, and so on), or use **📍 What can I activate here?**, which finds the parks, summits,
+   lighthouses and other references near you and ticks the ones you're clearly at. Leave it empty when you're
+   hunting from home. Every QSO you log carries them.
 2. Pick a frequency and **Spot me** (on the Activate page). POTA spots go straight to pota.app and HOTA to
    cqhota.app; the other programs go through Spothole (it needs a Spothole API key). With a Spotted Ham API key
    (Settings → Spots & alerts → Self-spotting; get it at spottedham.com → API Keys), every Spot me also goes to
