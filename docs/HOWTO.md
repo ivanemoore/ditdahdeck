@@ -331,7 +331,8 @@ each), and:
   It's ticked off and the next one comes up. **Skip** marks one that faded, **Delete** removes it. The broom
   clears the logged and skipped calls; the trash can empties the list.
 - The icons at the top right: **?** help, Schedules (calendar), Trips (route), **Spot me** (pin with waves), back
-  to the Spots, and the Digital screen. Point at one for its name.
+  to the Spots, and **Return** (back to the screen you opened Activate from, such as the Digital screen). Point at
+  one for its name. The Activate button in the toolbar also returns you there.
 - DitDahDeck warns about dupes (already logged today on this band and mode).
 - The count at the top shows progress toward the program's goal (10 for POTA, 4 for SOTA, 44 for WWFF).
 - The SSB / CW / Digital menu switches screens; your activation keeps going.

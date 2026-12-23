@@ -23,7 +23,8 @@ export interface ActivateDeps {
   onBack: () => void;
   onSpotMe: () => void;
   /** Switch to the Digital page. */
-  onDigital?: () => void;
+  /** Back to the screen you were on before Activate. */
+  onReturn?: () => void;
   isDupe: (call: string) => boolean;
 }
 
@@ -47,7 +48,7 @@ export const activateHtml = () => `
     <button class="sm icob" id="avTrip" title="Trips: references you could activate along the way and at the destination" aria-label="Trips">${icon('route')}</button>
     <button class="sm icob" id="avSpot" title="Spot me: spot yourself on the current frequency" aria-label="Spot me">${icon('spotme')}</button>
     <button class="sm icob" id="avBack" title="Spots: back to the spots" aria-label="Spots">${icon('spots')}</button>
-    <button class="sm icob" id="avDigital" title="Digital: FT8/FT4 and the other data modes" aria-label="Digital">${icon('digital')}</button>
+    <button class="sm icob" id="avReturn" title="Return to the screen you were on before Activate" aria-label="Return">${icon('ret')}</button>
   </div>
   <div class="avbody">
     <div class="avqueue">
@@ -116,7 +117,7 @@ export class ActivateView {
     this.$('avClearAll').addEventListener('click', () => { if (!this.queue.length || confirm('Empty the list of heard calls? Logged QSOs stay in your log.')) { this.queue = []; this.current = null; this.persist(); this.render(); } });
     this.$('avBack').addEventListener('click', () => d.onBack());
     this.$('avSpot').addEventListener('click', () => d.onSpotMe());
-    this.$('avDigital').addEventListener('click', () => d.onDigital?.());
+    this.$('avReturn').addEventListener('click', () => (d.onReturn ?? d.onBack)());
     this.$('avForm').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); void this.logCurrent(); } });
   }
 

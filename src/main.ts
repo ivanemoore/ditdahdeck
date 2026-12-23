@@ -4761,7 +4761,7 @@ const actView = new ActivateView({
     return qsos.filter((q) => q.timeOn.slice(0, 10) === today && (!label || q.myRef === label)).slice().reverse();
   },
   onBack: () => setActMode(false),
-  onDigital: () => setFt8Mode(true),
+  onReturn: () => returnFromAct(),
   onSpotMe: () => $('#btnSpotMe').click(),
   isDupe: (call) => {
     const b = rigFields();
@@ -4797,7 +4797,10 @@ $('#actEditor').addEventListener('input', () => { clearTimeout(actEditTimer); ac
 $('#actEditor').addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('.actdel')) setTimeout(applyActEdits, 0); });
 dlg.addEventListener('close', () => placeActEditor());
 function setActMode(on: boolean) {
-  (settings as Settings & { actMode?: boolean }).actMode = on;
+  const s2 = settings as Settings & { actMode?: boolean; actFrom?: 'digital' | 'main' };
+  // Remember where Activate was opened from, for Return.
+  if (on && !s2.actMode) s2.actFrom = settings.ft8Mode ? 'digital' : 'main';
+  s2.actMode = on;
   save(settings);
   if (on && settings.ft8Mode) setFt8Mode(false);
   $('#shell').classList.toggle('actmode', on);
@@ -4807,7 +4810,13 @@ function setActMode(on: boolean) {
   if (on) actView.show();
   else setTimeout(() => map?.invalidateSize(), 50);
 }
-$('#btnAct').addEventListener('click', () => setActMode(!$('#shell').classList.contains('actmode')));
+/** Return: back to the screen Activate was opened from (the Digital screen, or the spots). */
+function returnFromAct() {
+  const from = (settings as Settings & { actFrom?: 'digital' | 'main' }).actFrom;
+  setActMode(false);
+  if (from === 'digital') setFt8Mode(true);
+}
+$('#btnAct').addEventListener('click', () => { if ($('#shell').classList.contains('actmode')) returnFromAct(); else setActMode(true); });
 setInterval(() => { if ($('#shell').classList.contains('actmode')) { actView.refreshBase(); actView.render(); } }, 5000);
 if ((settings as Settings & { actMode?: boolean }).actMode) setActMode(true);
 
