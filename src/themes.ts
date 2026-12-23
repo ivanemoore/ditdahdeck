@@ -34,6 +34,18 @@ export const THEMES: Theme[] = [
     },
   },
   {
+    // Dim and warm, low contrast and little blue: easy on the eyes after dark without the harsh red.
+    id: 'dusk', label: 'Dusk (dim, warm)', scheme: 'dark', vars: {
+      ...DARK, '--bg': '#0b0907', '--bg2': '#090705', '--panel': '#13100c', '--panel2': '#1b1610', '--panel3': '#0f0c09', '--hover': '#211b13',
+      '--line': '#2b2419', '--line2': '#221c14', '--text': '#bfae90', '--dim': '#7d705b', '--accent': '#c8924a', '--good': '#8fa36a',
+      '--warn': '#c9984d', '--bad': '#c06a52', '--call': '#c9b98f', '--sel': '#1f1a12',
+      '--tint-good': '#141a0e', '--tint-good2': '#1d2614', '--good-line': '#3a4a26', '--good-text': '#a9bb86',
+      '--tint-bad': '#24120c', '--bad-text': '#d08a72', '--tint-accent': '#21180c', '--accent-line': '#4a3618', '--accent-text': '#d6a766',
+      '--wf-bg': '#060504',
+      '--tile-filter': 'invert(1) hue-rotate(180deg) brightness(.55) sepia(.6) saturate(.8)',
+    },
+  },
+  {
     id: 'night', label: 'Night (red, keeps night vision)', scheme: 'dark', vars: {
       ...DARK, '--bg': '#0a0000', '--bg2': '#080000', '--panel': '#140303', '--panel2': '#1f0606', '--panel3': '#100202', '--hover': '#240808',
       '--line': '#3d0c0c', '--line2': '#2a0808', '--text': '#ff5a4a', '--dim': '#a8302a', '--accent': '#ff3b2f', '--good': '#ff6a55',

@@ -593,8 +593,11 @@ each QSO's notes.
 
 - **Colour-blind colours** (Settings → Display): Red-green or Blue-yellow swaps the good / bad / warning colours
   (connected, transmitting, worked, errors) and the program colours on the map for ones that stay apart.
-- **Night theme after dark** (Settings → Display): from dusk to dawn at your grid square the app switches to the red
-  Night theme, with the map, waterfalls and pictures turned red too, so it doesn't spoil your night vision.
+- **Change theme after dark** (Settings → Display): from dusk to dawn at your grid square the app switches to the
+  theme picked under **After dark use**: **Dusk** (dim and warm, the default), the red **Night** theme (it keeps your
+  night vision, and turns the map, waterfalls and pictures red too), or any other theme. **Darken after dark** dims
+  the whole screen as well (0–70 %).
+- **Text sizes** (Settings → Display) go down to 8 px for the text, menus, spot list and log bar.
 - **☀︎** (next to ⚙︎) switches to field mode: text a quarter bigger and higher contrast, for sunlight. Click again
   for normal.
 - **Battery:** with the FT-710, the radio's supply voltage shows next to the clock. Set **Low battery below V** in

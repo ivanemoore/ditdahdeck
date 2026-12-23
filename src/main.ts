@@ -3088,6 +3088,9 @@ function fillSettingsForm() {
   inp('#dLowV').value = settings.display.lowVolts ? String(settings.display.lowVolts) : '';
   ($('#dCvd') as HTMLSelectElement).value = settings.display.cvd ?? 'off';
   inp('#dAutoNight').checked = !!settings.display.autoNight;
+  ($('#dNightTheme') as HTMLSelectElement).value = settings.display.nightTheme || 'dusk';
+  inp('#dNightDim').value = String(settings.display.nightDim ?? 0);
+  syncNightForm();
   ($('#dTheme') as HTMLSelectElement).value = settings.theme.id;
   inp('#dAccent').value = settings.theme.accent || (getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#f5a524');
   accentTouched = !!settings.theme.accent;
@@ -3622,6 +3625,11 @@ function darkOutside(): boolean {
   return sunElevation(ll[0], ll[1], new Date()) < -6;
 }
 setInterval(() => { if (settings.display.autoNight && darkOutside() !== nightNow) applyDisplay(); }, 60_000);
+function syncNightForm() {
+  const on = inp('#dAutoNight').checked;
+  ($('#dNightWrap') as HTMLElement).hidden = !on; ($('#dNightDimWrap') as HTMLElement).hidden = !on;
+  $('#dNightDimV').textContent = `${inp('#dNightDim').value || 0}%`;
+}
 function applyDisplay(d = settings.display) {
   const r = document.documentElement.style;
   // Field mode: everything a quarter bigger and higher contrast (styles.css .fieldmode), for sunlight.
@@ -3634,9 +3642,13 @@ function applyDisplay(d = settings.display) {
   document.getElementById('shell')?.classList.toggle('nologbar', d.logBar === false);
   if (d.menu) r.setProperty('--fs-menu', `${Math.round(d.menu * k)}px`);
   document.documentElement.classList.toggle('fieldmode', !!d.field);
-  // Night theme after dark (it keeps the accent the user picked out, so everything stays red).
+  // After dark: the theme picked for it (Dusk unless changed), with its own colours (not your accent), and the
+  // screen darkened as much as asked.
   nightNow = !!d.autoNight && darkOutside();
-  const themeId = nightNow ? 'night' : settings.theme.id;
+  const themeId = nightNow ? d.nightTheme || 'dusk' : settings.theme.id;
+  let dim = document.getElementById('nightDim');
+  if (!dim) { dim = document.createElement('div'); dim.id = 'nightDim'; dim.setAttribute('aria-hidden', 'true'); document.body.append(dim); }
+  dim.style.opacity = String(nightNow ? Math.max(0, Math.min(70, d.nightDim ?? 0)) / 100 : 0);
   applyTheme(themeId, nightNow ? undefined : settings.theme.accent);
   document.documentElement.classList.toggle('nighttheme', themeId === 'night');
   if (d.field && !nightNow) applyFieldColors(themeId);
@@ -3656,7 +3668,7 @@ const readDisplay = (): Settings['display'] => ({
   field: settings.display.field,
   lowVolts: Number(inp('#dLowV').value) || 0,
   cvd: ($('#dCvd') as HTMLSelectElement).value as 'off' | 'rg' | 'by',
-  autoNight: inp('#dAutoNight').checked,
+  autoNight: inp('#dAutoNight').checked, nightTheme: ($('#dNightTheme') as HTMLSelectElement).value, nightDim: Number(inp('#dNightDim').value) || 0,
 });
 $('#btnField').addEventListener('click', () => { settings.display.field = !settings.display.field; save(settings); applyDisplay(); });
 /** PO meter text: watts (measured if the radio reports it, else meter × full scale) or percent. */
@@ -3668,6 +3680,7 @@ function poText(frac: number): string {
   return `${w < 10 ? w.toFixed(1) : Math.round(w)} W`;
 }
 ['#dBase', '#dTable', '#dMenu', '#dLogBar', '#dLog', '#dFreq', '#dFont'].forEach((id) => $(id).addEventListener('change', () => applyDisplay(readDisplay())));
+['#dAutoNight', '#dNightTheme', '#dNightDim'].forEach((id) => $(id).addEventListener('input', () => { syncNightForm(); applyDisplay(readDisplay()); }));
 
 // Grid: offer the activation site's grid, or this device's GPS position.
 function siteGrid(): { grid: string; ref: string; name: string } | null {
@@ -4349,7 +4362,9 @@ function currentProfile(name: string): RigProfile {
 function renderProfiles() {
   const sel = $('#profSel') as HTMLSelectElement;
   sel.hidden = !settings.profiles.length;
-  sel.innerHTML = `<option value="">Profile…</option>${settings.profiles.map((p) => `<option ${p.name === settings.activeProfile ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}`;
+  // Names are kept to 15 characters; older, longer ones are shortened here so the bar stays tidy.
+  const short = (n: string) => (n.length > 15 ? `${n.slice(0, 14)}…` : n);
+  sel.innerHTML = `<option value="">Profile…</option>${settings.profiles.map((p) => `<option value="${esc(p.name)}" title="${esc(p.name)}" ${p.name === settings.activeProfile ? 'selected' : ''}>${esc(short(p.name))}</option>`).join('')}`;
 }
 async function applyProfile(name: string) {
   const p = settings.profiles.find((x) => x.name === name);
@@ -4375,7 +4390,7 @@ async function applyProfile(name: string) {
 }
 ($('#profSel') as HTMLSelectElement).addEventListener('change', (e) => void applyProfile((e.target as HTMLSelectElement).value));
 $('#btnProfSave').addEventListener('click', () => {
-  const name = inp('#sProfName').value.trim();
+  const name = inp('#sProfName').value.trim().slice(0, 15);
   if (!name) { inp('#sProfName').focus(); return; }
   // Save with the values currently in the dialog (so the radio choice in this dialog counts).
   const p = currentProfile(name);

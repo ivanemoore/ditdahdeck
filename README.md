@@ -81,7 +81,7 @@ logbook and uploads, with screenshots.
   stations too.
 - **Satellites:** with a 2 m / 70 cm radio (such as a UV-K5 set up as "Other radio"), FM satellite passes over your
   grid with the Doppler-corrected frequencies to dial, where to point, and a sky track.
-- **In the field:** a red **Night theme** that can switch on by itself after dark, automatic daily log backups (Mac, with an optional second copy in iCloud Drive or another synced
+- **In the field:** a theme that switches on by itself after dark (a dim, warm **Dusk** or the red **Night**, with optional darkening), automatic daily log backups (Mac, with an optional second copy in iCloud Drive or another synced
   folder), reconnecting by itself when the radio's USB connection drops, map tiles kept for use without signal, the radio's supply
   voltage with a low-battery warning (FT-710), and ☀︎ field mode (bigger text, higher contrast for sunlight).
 - **Getting started and help:** a first-run setup (callsign, grid, radio, audio) and a diagnostics report for bug

@@ -32,7 +32,8 @@ export interface Settings {
   display: { base: number; log: number; table: number; freq: number; /** The log bar at the bottom of the main screen (missing = shown). */ logBar?: boolean; /** Menu bar text (px); 0 = same as text. */ menu?: number; font: 'system' | 'rounded' | 'mono'; poUnit: 'pct' | 'w'; poFullW: number;
     /** Field mode: bigger text and higher contrast, for sunlight. */ field?: boolean;
     /** Colour-blind friendly colours: red-green (deuteranopia, protanopia) or blue-yellow (tritanopia). */ cvd?: 'off' | 'rg' | 'by';
-    /** Switch to the red Night theme from dusk to dawn where you are. */ autoNight?: boolean;
+    /** Switch theme from dusk to dawn where you are. */ autoNight?: boolean;
+    /** The theme used after dark (default Dusk), and how much to darken the screen then (0–70 %). */ nightTheme?: string; nightDim?: number;
     /** Warn when the radio's supply voltage drops below this (V); 0 = off. */ lowVolts?: number };
   filtersCollapsed: boolean;
   lookup: { primary: string; fallback: string; qrzUser: string; qrzPass: string; hamqthUser: string; hamqthPass: string; hamqthKey: string };

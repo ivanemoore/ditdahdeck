@@ -1466,3 +1466,6 @@ button.icob.on .icopill { background: var(--accent); color: #111; }
 /* Log bar turned off (Settings → Display); keyboard digital modes still show it, as that's how they log */
 .app.nologbar:not(.ft8mode) .logbar { display: none !important; }
 .prkeyer { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+/* After dark: darken the whole screen as much as asked (Settings → Display); clicks go through */
+#nightDim { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 2147483000; transition: opacity .4s; }
+#profSel { max-width: 140px; text-overflow: ellipsis; }

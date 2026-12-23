@@ -493,7 +493,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <p class="hint" id="udpNote"></p>
     <h3>Radio</h3>
     <div class="row">
-      <label class="grow">Profile <span class="profrow"><input id="sProfName" placeholder="e.g. Home FT-710, Field G90" /><button type="button" class="sm" id="btnProfSave">Save</button><button type="button" class="sm" id="btnProfDel">Delete</button></span></label>
+      <label class="grow">Profile <span class="profrow"><input id="sProfName" placeholder="e.g. Home FT-710" maxlength="15" title="Up to 15 characters (it shows next to Connect)" /><button type="button" class="sm" id="btnProfSave">Save</button><button type="button" class="sm" id="btnProfDel">Delete</button></span></label>
     </div>
     <p class="hint">A profile remembers the radio, CAT port and its settings, power, audio devices, TX level, CQ program and voice keyer source. Switch profiles from the menu next to Connect.</p>
     <div class="row">
@@ -658,7 +658,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="row">
       <label class="grow" title="Leave out spots older than this (also in Spot Filters)">Max age <select id="spMaxAge">${[5, 10, 15, 20, 30, 60].map((m) => `<option value="${m}">${m} min</option>`).join('')}</select></label>
       <label class="grow" title="How often spots are fetched">Refresh every <select id="spRefresh">${[30, 60, 90, 120, 180, 300].map((s) => `<option value="${s}">${s < 120 ? `${s} s` : `${s / 60} min`}</option>`).join('')}</select></label>
-      <label class="grow" title="Hide spots farther away than this. 0 = no limit. Spots with no known location always show.">Max distance (<span id="spDistUnit">mi</span>) <input id="spMaxDist" type="number" min="0" step="50" placeholder="0 = no limit" /></label>
+      <label class="grow" title="Hide spots farther away than this. 0 = no limit. Spots with no known location always show."><span>Max distance (<span id="spDistUnit">mi</span>)</span> <input id="spMaxDist" type="number" min="0" step="50" placeholder="0 = no limit" /></label>
     </div>
     <h3>Alerts</h3>
     <div class="row">
@@ -719,14 +719,16 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <p class="hint">The Waterfall button shows the radio's receive audio across the bottom of the screen. Click a signal to tune to it. It uses the radio audio chosen above (one input, shared with FT8, the CW decoder and the other digital modes, so the radio's USB audio is only opened once). PSK, RTTY, Olivia, Feld Hell and WSPR on the Digital screen use the same height. It works with any radio whose audio reaches this device (FT-710 and QMX over USB; G90 through an audio interface). The FT-710 doesn't send its own scope over CAT, so DitDahDeck draws it from the audio.</p>
     <h3>Display</h3>
     <div class="row">
-      <label class="grow">Text size <select id="dBase">${[12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
-      <label class="grow" title="Buttons and menus in the bars at the top of each screen">Menus <select id="dMenu"><option value="0">Same as text</option>${[11, 12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
-      <label class="grow">Spot list <select id="dTable">${[12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
+      <label class="grow">Text size <select id="dBase">${[8, 9, 10, 11, 12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
+      <label class="grow" title="Buttons and menus in the bars at the top of each screen">Menus <select id="dMenu"><option value="0">Same as text</option>${[8, 9, 10, 11, 12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
+      <label class="grow">Spot list <select id="dTable">${[8, 9, 10, 11, 12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
       <label class="grow"><span><input type="checkbox" id="dLogBar" /> Show the log bar</span></label>
-      <label class="grow">Log bar <select id="dLog">${[11, 12, 13, 14, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
+      <label class="grow">Log bar <select id="dLog">${[8, 9, 10, 11, 12, 13, 14, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
       <label class="grow">Frequency <select id="dFreq">${[26, 30, 34, 40, 48].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
       <label class="grow">Theme <select id="dTheme">${THEMES.map((t) => `<option value="${t.id}">${t.label}</option>`).join('')}</select></label>
-      <label title="From dusk to dawn at your grid square, use the red Night theme so the screen doesn't spoil your night vision"><span><input type="checkbox" id="dAutoNight" /> Night theme after dark</span></label>
+      <label title="From dusk to dawn at your grid square, switch to the theme picked here"><span><input type="checkbox" id="dAutoNight" /> Change theme after dark</span></label>
+      <label class="grow" id="dNightWrap" title="Dusk is dim and warm; Night is red (keeps night vision, but hard on some eyes)">After dark use <select id="dNightTheme">${THEMES.map((t) => `<option value="${t.id}">${t.label}</option>`).join('')}</select></label>
+      <label class="grow" id="dNightDimWrap" title="Darken the whole screen after dark as well">Darken after dark <input type="range" id="dNightDim" min="0" max="70" step="5" /> <span id="dNightDimV" class="hint"></span></label>
       <label style="width:130px">Accent <span class="profrow"><input type="color" id="dAccent" style="min-width:44px;padding:2px" /><button type="button" class="sm" id="dAccentReset" title="Use the theme's accent">↺</button></span></label>
       <label class="grow">Power meter <select id="dPoUnit"><option value="w">Watts</option><option value="pct">Percent</option></select></label>
       <label style="width:150px" title="Watts at the right-hand end of the PO meter. 0 = the radio's maximum power. Set it so the meter agrees with a wattmeter.">PO full scale W <input id="dPoFull" inputmode="numeric" placeholder="auto" /></label>
