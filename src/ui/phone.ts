@@ -228,6 +228,30 @@ export function initPhone(d: PhoneDeps) {
   setInterval(enhanceActivate, 1500);
   enhanceActivate();
 
+  // Phone: fold "What I'm activating" to one line while activating, and bring the log form into view when a call is picked.
+  const phoneSize = () => window.matchMedia('(max-width: 760px)').matches;
+  let foldedFor = '';
+  setInterval(() => {
+    const ed = document.getElementById('actEditor');
+    const h3 = ed?.querySelector('h3');
+    if (!ed || !h3) return;
+    const label = d.status().activating;
+    ed.classList.toggle('foldable', phoneSize() && !!label);
+    if (!phoneSize() || !label) { ed.classList.remove('folded'); foldedFor = ''; return; }
+    if (foldedFor !== label) { foldedFor = label; ed.classList.add('folded'); }   // fold again when what you're activating changes
+    let sum = h3.querySelector<HTMLElement>('.foldsum');
+    if (!sum) { sum = document.createElement('span'); sum.className = 'foldsum'; h3.append(sum); }
+    sum.textContent = ed.classList.contains('folded') ? label : '';
+  }, 800);
+  document.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const h3 = t.closest('#actEditor.foldable h3');
+    if (h3) { document.getElementById('actEditor')?.classList.toggle('folded'); return; }
+    if (phoneSize() && !t.closest('[data-avdel]') && t.closest('#avList [data-avid], #avNext')) {
+      setTimeout(() => document.querySelector('.avwork')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+    }
+  }, true);   // before the list redraws itself
+
   return {
     /** Battery saver on (slower spot refresh and waterfall). */
     get saver() { return saver; },

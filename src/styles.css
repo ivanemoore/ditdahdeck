@@ -1610,3 +1610,20 @@ dialog.cabdlg { max-width: 820px; padding: 0; }
   button.sm, select.sm { min-height: 38px; }
   .spots td { padding-top: 7px; padding-bottom: 7px; }
 }
+/* Activate on a phone: one page that scrolls (radio bar included), not boxes that each scroll in a corner. */
+@media (max-width: 760px) {
+  .app.actmode { overflow-y: auto; overscroll-behavior: contain; }
+  .app.actmode > * { flex: none; }
+  .app.actmode .actview { flex: none; min-height: auto; }
+  .app.actmode .avbody { display: block; }
+  .app.actmode .avqueue { max-height: none; overflow: visible; }
+  .app.actmode .avlist { flex: none; min-height: 0; max-height: none; overflow: visible; }
+  .app.actmode .avwork { overflow: visible; min-height: auto; padding-bottom: 16px; }
+  .app.actmode .avlogtbl { max-height: none; overflow-x: auto; overflow-y: visible; }
+  /* "What I'm activating" folds to one line while activating: tap it to change. */
+  #actEditor.folded > :not(h3) { display: none !important; }
+  #actEditor.foldable h3 { cursor: pointer; display: flex; align-items: center; gap: 6px; }
+  #actEditor.foldable h3::after { content: '▾'; color: var(--dim); }
+  #actEditor.folded h3::after { content: '▸ change'; font-weight: 400; font-size: 12px; }
+  #actEditor .foldsum { color: var(--accent); font-family: var(--mono); font-weight: 600; }
+}
