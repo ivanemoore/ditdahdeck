@@ -4,4 +4,11 @@
     <string name="title_activity_main">DitDahDeck</string>
     <string name="package_name">com.ditdahdeck.app</string>
     <string name="custom_url_scheme">com.ditdahdeck.app</string>
+    <string name="widget_desc">Your activation and QSO count, or the next contest</string>
+    <string name="sc_activate">Activate</string>
+    <string name="sc_activate_long">Open the Activate page</string>
+    <string name="sc_spotme">Spot me</string>
+    <string name="sc_spotme_long">Spot yourself on your activation</string>
+    <string name="sc_log">Log</string>
+    <string name="sc_log_long">Log a QSO</string>
 </resources>

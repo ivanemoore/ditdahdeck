@@ -36,6 +36,8 @@ import { applyCvdColors, applyFieldColors, applyTheme, CVD_COLORS, THEMES } from
 import { applyLayout, defaultLayout, enableEditing, tagLayout } from './layout';
 import { clublogInsert, eqslInsert, isUploaded, lotwAdif, markUploaded, qrzInsert, tqslOk, TQSL_CODES, wrlCheck, wrlInsert, wrlLogbooks, type UploadTarget } from './net/uploads';
 import { contestQsos, entriesBetween, splitSeriesEvents, type CalEntry } from './calendar';
+import { BluetoothTransport, isAndroid, keepingRunning, listBluetooth, notify as phoneNotify, shareFiles } from './android';
+import { initPhone } from './ui/phone';
 import { EVENT_TEMPLATES, eventsFor, isActive, newEvent, progress, progressLabel, stillNeeds, upgradeEvents, type EventDef } from './events';
 import { applyHide, defaultHide, hideCount, isActivator, isPotaRef, type HideCtx, type WorkedScope } from './spots/hide';
 import { playSound, type SoundId } from './sounds';
@@ -90,6 +92,7 @@ import type { StatsDeps } from './ui/stats';
 const openStatsUi = async (d: StatsDeps) => (await import('./ui/stats')).openStats(d);
 
 // Declared early: the rig status render can run before the code that sets these up.
+let phone: ReturnType<typeof initPhone> | null = null;
 let satConnSeen: boolean | null = null;
 let propPill: ReturnType<typeof initProp> | undefined;
 let goalsUi: ReturnType<typeof initGoals> | undefined;
@@ -2043,8 +2046,14 @@ const findDup = (q: Qso) => qsos.find((x) => x.call === q.call && x.mode === q.m
 async function commitQso(q: Qso) {
   backfillDistance([q], settings.myGrid);
   remember(`Logged ${q.call}`, false, settings.udp.enabled || (!settings.uploads.hold && (settings.uploads.qrzAuto || settings.uploads.clublogAuto || settings.uploads.wrlAuto || settings.uploads.eqslAuto || settings.uploads.lotwAuto)) ? 'If it already went to your logger or an online logbook, remove it there too.' : undefined);
+  const before = activationQsos().length;
   qsos.push(q);
   saveLog(qsos);
+  phone?.buzz('log');
+  { // Activation valid: tell the phone (a buzz and a notification when the screen's off).
+    const goal = actGoal(), n = activationQsos().length;
+    if (goal && before < goal && n >= goal) { phone?.buzz('goal'); void phoneNotify(`${activationLabel(settings)} is valid`, `${n} QSOs: that's the ${goal} needed. Nice work!`, 'activate'); }
+  }
   await udp.logQso(q);
   void autoUpload(q);
   renderLog();
@@ -2363,6 +2372,7 @@ async function exportDay(date: string) {
 }
 async function saveAdif(list: Qso[], name: string) {
   if (!list.length) { flash('Nothing to export'); return; }
+  if (isAndroid()) { try { await shareFiles([{ name, text: toAdifFile(list) }]); } catch (e) { flash((e as Error).message, true); } return; }
   const file = new File([toAdifFile(list)], name, { type: 'text/plain' });
   try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } } catch { /* fall through */ }
   const a = document.createElement('a');
@@ -2475,6 +2485,14 @@ function updateCalLive() {
     .filter((e) => kinds.includes(e.kind) && !muted.includes(key(e)) && e.start <= now && e.end > now);
   const b = $('#btnCal');
   b.classList.toggle('live', on.length > 0);
+  // A contest or event just started: a notification on the phone (once each).
+  if (isAndroid() && on.length) {
+    let seen: string[] = [];
+    try { seen = JSON.parse(localStorage.getItem('dd.calNotified') ?? '[]'); } catch { /* none */ }
+    const fresh = on.filter((e) => !seen.includes(e.key) && now.getTime() - e.start.getTime() < 30 * 60_000);
+    for (const e of fresh) void phoneNotify(`On now: ${e.name}`, e.def?.exchange?.[0] ? `Exchange: ${e.def.exchange[0]}` : 'Open the calendar for the details.', 'spots');
+    if (fresh.length) { try { localStorage.setItem('dd.calNotified', JSON.stringify([...seen, ...fresh.map((e) => e.key)].slice(-60))); } catch { /* storage off */ } }
+  }
   b.title = on.length ? `On now: ${on.map((e) => e.name).join(', ')}. Click for the calendar.` : 'Calendar: contests and operating events coming up, with their rules, exchange and how to take part';
 }
 updateCalLive();
@@ -2538,6 +2556,7 @@ $('#btnClearHist').addEventListener('click', async () => {
 });
 void loadHistory().then((h) => { history = h; wbIndex = null; renderLog(); updateQInfo(); });
 async function downloadText(name: string, text: string) {
+  if (isAndroid()) { try { await shareFiles([{ name, text }]); } catch (e) { flash((e as Error).message, true); } return; }
   const file = new File([text], name, { type: 'text/plain' });
   try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } } catch { /* fall through */ }
   const a = document.createElement('a');
@@ -2813,14 +2832,26 @@ function makeManual() {
   const cfg = (settings.manualRig ??= defaultManualRig());
   return new ManualRadio(cfg, (hz, mode) => { cfg.freqHz = hz; cfg.mode = mode; save(settings); });
 }
+/** A Bluetooth serial adapter (paired in Android's settings): the remembered one, or pick from the paired list. */
+async function pickBluetooth(ask: boolean): Promise<BluetoothTransport> {
+  const ph = settings.phone;
+  if (!ask && ph.btAddress) return new BluetoothTransport({ name: ph.btName || ph.btAddress, address: ph.btAddress });
+  const list = await listBluetooth();
+  if (!list.length) throw new Error('No paired Bluetooth devices. Pair the radio\'s Bluetooth serial adapter in Android\'s Bluetooth settings first.');
+  const dev = await choose('Bluetooth adapter', 'Paired devices. Pick the radio\'s Bluetooth serial (CAT) adapter.', list.map((d) => ({ label: d.name, sub: d.address, value: d })));
+  if (!dev) { const e = new Error('cancelled'); e.name = 'NotFoundError'; throw e; }
+  ph.btAddress = dev.address; ph.btName = dev.name; save(settings);
+  return new BluetoothTransport(dev);
+}
 async function connectRadio(ask: boolean): Promise<void> {
   if (settings.rig === 'manual') { await attach(makeManual()); return; }
   const cp = settings.catPort;
   portAskNow = ask || cp.mode === 'ask';
   portChosen = null;
   try {
-    const t = await pickSerial({ baudRate: settings.baudRate, stopBits: settings.stopBits, dtr: settings.rig === 'trusdx', usbVendorIds: settings.rig === 'ft710' ? [SILABS] : undefined,
-      portKey: portAskNow ? undefined : cp.key || undefined });
+    const t = isAndroid() && settings.phone.useBluetooth ? await pickBluetooth(portAskNow)
+      : await pickSerial({ baudRate: settings.baudRate, stopBits: settings.stopBits, dtr: settings.rig === 'trusdx', usbVendorIds: settings.rig === 'ft710' ? [SILABS] : undefined,
+        portKey: portAskNow ? undefined : cp.key || undefined });
     if (t instanceof AndroidUsbTransport) portChosen = { key: usbKey(t.dev), label: usbLabel(t.dev), auto: t.autoPicked };
     lastUsbDev = t instanceof AndroidUsbTransport ? { dev: t.dev, baudRate: settings.baudRate, stopBits: settings.stopBits } : null;
     lastSerialInfo = t instanceof WebSerialTransport ? t.portInfo : null;
@@ -3155,6 +3186,11 @@ function openSettings(page?: string, section?: string) {
 }
 /** Put the current settings into the form's fields. */
 function fillSettingsForm() {
+  { const ph = settings.phone;
+    inp('#phKeep').checked = ph.keepRunning; inp('#phUnkey').checked = ph.unkeyOnBackground; ($('#phSaver') as HTMLSelectElement).value = ph.batterySaver;
+    inp('#phTabs').checked = ph.tabs; inp('#phHaptic').checked = ph.haptics; inp('#phNear').checked = ph.nearbyOnActivate; inp('#phBt').checked = ph.useBluetooth;
+    $('#phBtName').textContent = ph.btAddress ? `Adapter: ${ph.btName || ph.btAddress}` : isAndroid() ? 'No adapter chosen yet.' : 'Bluetooth needs the Android app.';
+    ($('#phBtPick') as HTMLButtonElement).disabled = !isAndroid(); }
   inp('#sCall').value = settings.myCall; inp('#sState').value = settings.myState; inp('#sGrid').value = settings.myGrid;
   inp('#sHotaKey').value = settings.spotting.hotaKey; inp('#sSpotholeKey').value = settings.spotting.spotholeKey;
   inp('#sClusterOn').checked = settings.spotting.clusterOn; inp('#sClusterHost').value = settings.spotting.clusterHost; inp('#sClusterPort').value = String(settings.spotting.clusterPort);
@@ -3340,6 +3376,9 @@ function resetSettingsSection(sec: HTMLElement) {
 /** Read the form into the settings and apply them. final = the window is closing (asks about the grid). */
 function applySettingsForm(final: boolean) {
   queueMicrotask(syncSatsButton);
+  settings.phone = { ...settings.phone, keepRunning: inp('#phKeep').checked, unkeyOnBackground: inp('#phUnkey').checked,
+    batterySaver: ($('#phSaver') as HTMLSelectElement).value as 'auto' | 'on' | 'off', tabs: inp('#phTabs').checked, haptics: inp('#phHaptic').checked,
+    nearbyOnActivate: inp('#phNear').checked, useBluetooth: inp('#phBt').checked };
   settings.theme = { id: ($('#dTheme') as HTMLSelectElement).value, accent: accentTouched ? inp('#dAccent').value : '' };
   const site = siteGrid();
   const gridNow = inp('#sGrid').value.trim();
@@ -4009,6 +4048,7 @@ $('#btnSendSpot').addEventListener('click', async () => {
 // ======================================================================
 /** Save one or more text files: share sheet where available (Android), otherwise downloads. */
 async function saveFiles(files: { name: string; text: string }[]) {
+  if (isAndroid()) { try { await shareFiles(files); } catch (e) { flash((e as Error).message, true); } return; }
   const objs = files.map((f) => new File([f.text], f.name, { type: 'text/plain' }));
   try { if (navigator.canShare?.({ files: objs })) { await navigator.share({ files: objs, title: files.length === 1 ? files[0].name : `${files.length} files` }); return; } } catch { /* fall back */ }
   for (const f of objs) {
@@ -4676,6 +4716,7 @@ const tripPlanner = initTripPlanner({
   },
   postedAlerts: (call) => postedAlerts(call),
   saveFile: (name, text) => void downloadText(name, text),
+  saveOffline: (pts) => void saveMapsOffline(pts.map(([lat, lon]) => ({ lat, lon }))),
   openUrl: (url) => { window.open(url, '_blank', 'noopener'); },
   openPlanner: (sig, ref, at) => planner.open(ref, at, sig),
 });
@@ -4946,6 +4987,8 @@ $('#lqSubmit').addEventListener('click', (e) => { if (logForm && !logForm.valid(
 
 // ---- Activate screen ----
 const ACT_GOALS: Record<string, number> = { POTA: 10, SOTA: 4, WWFF: 44, WWBOTA: 10, LLOTA: 10, HOTA: 10, GMA: 4, HEMA: 4 };
+/** QSOs needed for a valid activation of what's being activated (the largest goal of its programs). */
+function actGoal() { return Math.max(0, ...activeRefs(settings).map((a) => ACT_GOALS[a.sig] ?? 0)); }
 const actView = new ActivateView({
   form: formDeps(),
   base: rigFields,
@@ -5015,6 +5058,7 @@ function setActMode(on: boolean) {
   ($('#actView') as HTMLElement).hidden = !on;
   placeActEditor();
   if (on) actView.show();
+  if (on) void suggestNearby();
   else setTimeout(() => map?.invalidateSize(), 50);
 }
 /** Return: back to the screen Activate was opened from (the Digital screen, or the spots). */
@@ -5124,7 +5168,7 @@ setInterval(() => {
   renderActStrip();
 }, 1000);
 setInterval(() => {
-  if (document.visibilityState === 'visible' && Date.now() - lastSpotFetch >= (settings.spots.refreshSec ?? 60) * 1000) void refreshSpots();
+  if ((document.visibilityState === 'visible' || keepingRunning()) && Date.now() - lastSpotFetch >= (settings.spots.refreshSec ?? 60) * 1000 * (phone?.saver ? 3 : 1)) void refreshSpots();
   else if (spots.length) $('#spStatus').textContent = $('#spStatus').textContent!.replace(/· \d+[smh] ago/, `· ${ageText(lastSpotFetch)} ago`);
 }, 5_000);
 if (platform === 'web' && 'serviceWorker' in navigator && import.meta.env.PROD) {
@@ -5236,4 +5280,103 @@ $('#cwRec').addEventListener('click', async () => {
   try { const pr = await getPractice(); await pr.saveRecording(rec); flash(`Saved for CW practice: ${rec.title}`); void pr.open(rec.id); }
   catch (e) { flash(`Couldn't save the recording: ${(e as Error).message}`, true); }
 });
+$('#phBtPick').addEventListener('click', async () => {
+  try { await pickBluetooth(true); inp('#phBt').checked = true; settings.phone.useBluetooth = true; save(settings); fillSettingsForm(); flash(`Bluetooth adapter: ${settings.phone.btName}. Connect to use it.`); }
+  catch (e) { if ((e as Error).name !== 'NotFoundError') flash((e as Error).message, true); }
+});
 $('#btnCwSettings').addEventListener('click', () => { $('#btnSettings').click(); settingsNav?.goTo('radio', 'cw-keying'); });
+
+// ======================================================================
+// Phone (Android): keep running, never leave the radio keyed, Back, shortcuts, opened files, tabs…
+// ======================================================================
+function unkeyAll() {
+  try { ft8.haltTx(); } catch { /* not running */ }
+  try { strip.stopTx(); } catch { /* not running */ }
+  ($('#btnCwStop') as HTMLButtonElement).click();
+  ($('#vkStop') as HTMLButtonElement).click();
+  if (st.tx || st.connected) void setPtt(false);
+}
+/** Android Back: close the top window or menu, then go back a screen. False when there's nowhere left to go back. */
+function phoneBack(): boolean {
+  const open = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')];
+  if (open.length) { open[open.length - 1].close(); return true; }
+  const menu = [...document.querySelectorAll<HTMLElement>('.pmenu, .fmenu, .lookmenu, .menu')].find((m) => !m.hidden && m.offsetParent !== null);
+  if (menu) { menu.hidden = true; return true; }
+  if ($('#shell').classList.contains('actmode')) { returnFromAct(); return true; }
+  if (settings.ft8Mode) { setFt8Mode(false); return true; }
+  if (pane() !== 'none' && window.matchMedia('(max-width: 700px)').matches) { setPane(pane()); return true; }
+  if (activationLabel(settings) || st.connected) {
+    // Leaving mid-activation or connected: keep going in the background (Android moves the app back) — say so.
+    flash(keepingRunning() ? 'Still running in the background (see the notification).' : 'DitDahDeck is in the background.');
+  }
+  return false;
+}
+async function importAdifText(name: string, text: string) {
+  try {
+    const recs = parseAdif(text).map(adifToQso).filter((q): q is Qso => !!q);
+    if (!recs.length) { flash(`${name} has no QSOs DitDahDeck can read (is it an ADIF file?).`, true); return; }
+    const added = await addToHistory(history, recs, name);
+    wbIndex = null; renderLog(); updateQInfo();
+    flash(`Imported ${name}: ${added} new QSO${added === 1 ? '' : 's'} of ${recs.length}.`);
+  } catch (e) { flash(`Couldn't import ${name}: ${(e as Error).message}`, true); }
+}
+phone = initPhone({
+  settings: () => settings.phone,
+  save: () => save(settings),
+  unkey: unkeyAll,
+  transmitting: () => !!st.tx,
+  status: () => ({
+    connected: st.connected, rig: rigInfo(settings.rig).label, freqHz: st.connected ? st.freqHz : 0, mode: st.mode,
+    activating: activationLabel(settings), count: activationQsos().length, goal: actGoal(), digital: !!settings.ft8Mode,
+    listening: ft8.running, spots: spots.length, logShown: logShown(),
+  }),
+  spotMe: () => ($('#btnSpotMe') as HTMLButtonElement).click(),
+  openSpots: () => { if ($('#shell').classList.contains('actmode')) setActMode(false); if (settings.ft8Mode) setFt8Mode(false); if (pane() !== 'none' && window.matchMedia('(max-width: 700px)').matches) setPane(pane()); },
+  openActivate: () => { if (!$('#shell').classList.contains('actmode')) setActMode(true); },
+  openDigital: () => { if ($('#shell').classList.contains('actmode')) setActMode(false); if (!settings.ft8Mode) setFt8Mode(true); },
+  openLog: () => { if ($('#shell').classList.contains('actmode')) setActMode(false); if (settings.ft8Mode) setFt8Mode(false); if (!logShown()) setPane('log'); },
+  importAdif: (name, text) => void importAdifText(name, text),
+  back: phoneBack,
+  refreshSpots: () => void refreshSpots(),
+  nextContest: () => {
+    const now = new Date();
+    const next = entriesBetween(now, new Date(now.getTime() + 21 * 86_400_000), settings.events).find((e) => (e.kind === 'contest' || e.kind === 'event') && e.end > now);
+    return next ? `${next.start <= now ? 'On now' : `Next ${next.start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`}: ${next.name}` : '';
+  },
+  flash, log,
+});
+
+/** Opening Activate with nothing set on a phone: look up what's nearby and offer it (once every 20 minutes). */
+let nearbyAt = 0;
+async function suggestNearby() {
+  if (!settings.phone.nearbyOnActivate || activeRefs(settings).length || Date.now() - nearbyAt < 20 * 60_000) return;
+  if (!isAndroid() && !window.matchMedia('(max-width: 700px)').matches) return;
+  nearbyAt = Date.now();
+  const host = $('#avSetup');
+  let box = document.getElementById('avNearby');
+  if (!box) { box = document.createElement('div'); box.id = 'avNearby'; box.className = 'avnearby'; host.prepend(box); }
+  box.innerHTML = `<span class="hint">${icon('pin')} Looking for places to activate near you…</span>`;
+  try {
+    const loc = navigator.geolocation ? await new Promise<GeolocationPosition | null>((res) => navigator.geolocation.getCurrentPosition(res, () => res(null), { timeout: 15_000, maximumAge: 5 * 60_000 })) : null;
+    if (!loc) { box.remove(); return; }
+    const found = (await nearbyRefs(loc.coords.latitude, loc.coords.longitude, SIGS)).slice(0, 4);
+    if (!found.length || activeRefs(settings).length) { box.remove(); return; }
+    box.innerHTML = `<b>Near you</b>${found.map((r) => `<span class="nb"><span class="sb" style="--c:${SIG_COLORS[r.sig] ?? '#8b9bab'}">${esc(r.sig)}</span> ${esc(r.ref)} ${esc(r.name)} <span class="hint">${fmtNear(r.distM)}${r.likely ? ' · likely here' : ''}</span></span>`).join('')}
+      <button type="button" class="sm" id="avNearPick">${icon('pin')} Choose…</button> <button type="button" class="sm icob" id="avNearX" aria-label="Dismiss" title="Dismiss">${icon('x')}</button>`;
+    box.querySelector('#avNearPick')?.addEventListener('click', () => { box?.remove(); ($('#btnNearMe') as HTMLButtonElement).click(); });
+    box.querySelector('#avNearX')?.addEventListener('click', () => box?.remove());
+  } catch { box.remove(); }
+}
+
+/** Trips → Save maps for offline: the map tiles along the route and around the stops (zoom 6–12). */
+async function saveMapsOffline(points: { lat: number; lon: number }[]) {
+  const { tilesAlong, prefetchTiles } = await import('./maptiles');
+  const tiles = tilesAlong(points, 6, 12, 1);
+  const mb = Math.round(tiles.length * 0.02);
+  if (tiles.length > 12000) { flash(`That's ${tiles.length} map tiles (about ${mb} MB): too many. Try one leg of the trip at a time.`, true); return; }
+  if (!confirm(`Download ${tiles.length} map tiles (about ${mb} MB) along this trip, so the map works without signal?${isAndroid() ? ' Wi-Fi is best.' : ''}`)) return;
+  const url = (settings as Settings & { tileUrl?: string }).tileUrl || DEFAULT_TILES;
+  let last = 0;
+  const r = await prefetchTiles(url, tiles, (done, total) => { if (Date.now() - last > 800 || done === total) { last = Date.now(); flash(`Saving maps: ${done} of ${total}…`); } });
+  flash(r.failed ? `Saved ${r.done - r.failed} map tiles (${r.failed} couldn't be downloaded).` : `Saved ${r.done} map tiles: the map works along this trip without signal.`);
+}

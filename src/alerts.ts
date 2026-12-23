@@ -1,3 +1,4 @@
+import { isAndroid, notify as androidNotify } from './android';
 // Watch list + alerts for spots: wanted calls, references, programs, new DXCC entities, parks you haven't hunted.
 import type { Spot } from './spots/spots';
 import type { SoundId } from './sounds';
@@ -83,6 +84,8 @@ export function chime() {
 }
 
 export async function notify(title: string, body: string) {
+  // The Android app shows real notifications (they work with the screen off).
+  if (isAndroid()) { await androidNotify(title, body); return true; }
   if (!('Notification' in window)) return false;
   try {
     if (Notification.permission === 'default') await Notification.requestPermission();

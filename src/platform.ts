@@ -41,7 +41,7 @@ export const platform: PlatformKind =
     : typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.() && window.Capacitor.getPlatform() === 'android' ? 'android'
       : 'web';
 
-const capPlugin = (name: string) => window.Capacitor?.Plugins?.[name];
+export const capPlugin = (name: string) => window.Capacitor?.Plugins?.[name];
 
 const b64 = (data: Uint8Array) => {
   let s = '';

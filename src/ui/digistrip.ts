@@ -598,7 +598,14 @@ if (S().waterfall.show) void showWaterfall(true);
 
 
 
+/** Stop a PSK or WSPR transmission under way (the phone was locked, a call came in…). */
+function stopTx() {
+  for (const t of [pskTx, wsprTx]) { try { t?.src.stop(); } catch { /* already stopped */ } }
+  pskTx = null; wsprTx = null;
+  void D.radio()?.setPtt(false).catch(() => undefined);
+}
 return {
+  stopTx,
   wf,
   get wfMode() { return wfMode; },
   KBD_MODES, applyWaterfallSettings, fillWfDevices, kbdLogMode, restartRadioAudio, setDigiOther, startKbdDecoder, syncWfLook,

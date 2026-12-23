@@ -5,6 +5,27 @@ import { defaultAlerts, type AlertSettings } from './alerts';
 import { defaultHide, type HideOpts } from './spots/hide';
 import type { EventDef } from './events';
 // Small persisted settings store (per device, per browser).
+export interface PhoneSettings {
+  /** Keep the radio, spots, decoding and logging going with the screen off (shows a notification). */
+  keepRunning: boolean;
+  /** Stop transmitting when the app goes to the background or the screen locks (a phone call always stops it). */
+  unkeyOnBackground: boolean;
+  /** Battery saver: 'auto' below 30% when not charging. Slower spot refresh and waterfall. */
+  batterySaver: 'off' | 'auto' | 'on';
+  /** Tabs along the bottom on narrow screens. */
+  tabs: boolean;
+  /** Vibrate when a QSO is logged and for alerts. */
+  haptics: boolean;
+  /** Suggest nearby parks and summits when Activate opens with nothing set. */
+  nearbyOnActivate: boolean;
+  /** Bluetooth serial adapter for CAT (address), when the radio connects over Bluetooth. */
+  btAddress: string;
+  btName: string;
+  /** Connect over Bluetooth instead of USB. */
+  useBluetooth: boolean;
+}
+export const defaultPhone = (): PhoneSettings => ({ keepRunning: true, unkeyOnBackground: true, batterySaver: 'auto', tabs: true, haptics: true, nearbyOnActivate: true, btAddress: '', btName: '', useBluetooth: false });
+
 export interface Settings {
   myCall: string;
   myState: string;
@@ -67,6 +88,8 @@ export interface Settings {
   tuning?: RadioTuning;
   /** The CW keyer: your key or paddle, the keyer, speed and the local sidetone. */
   cwKeyer?: CwKeyerSettings;
+  /** Phone (Android app) behaviour. */
+  phone: PhoneSettings;
   /** How keyboard CW is sent: the radio's keyer memory over CAT, or keying DTR/RTS on a second port. */
   cwKey: CwKey;
   rig: RigModel;
@@ -186,6 +209,8 @@ export interface Ft8Settings {
   lastFreqHz?: number;
   other?: string;       // Digital screen in a keyboard/beacon mode (PSK31, RTTY, OLIVIA, HELL, WSPR); '' = FT8/FT4
   input: string;        // audio input deviceId ('' = default)
+  /** The input's name, to find it again if its id changes (Android, replugged USB). */
+  inputLabel?: string;
   output: string;       // audio output deviceId ('' = default)
   level: number;        // TX audio level 0..1
   depth: 1 | 2 | 3;     // decoder depth
@@ -242,6 +267,7 @@ export const defaults = (): Settings => ({
   ],
   bandMemory: {},
   keepAwake: true,
+  phone: defaultPhone(),
   myGrid: '',
   mySig: 'POTA',
   activations: [],
@@ -324,6 +350,7 @@ export function load(): Settings {
       out.uploads = { ...d.uploads, ...p.uploads };
       out.theme = { ...d.theme, ...p.theme };
       out.layout = { ...d.layout, ...p.layout };
+      out.phone = { ...d.phone, ...p.phone };
       if (!RIG_MODELS.some((r) => r.id === out.rig)) out.rig = 'ft710';
       return out;
     }

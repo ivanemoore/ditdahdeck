@@ -1547,3 +1547,63 @@ dialog.cabdlg { max-width: 820px; padding: 0; }
 #btnCal.live::after { content: ''; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 2px var(--panel); }
 .calmute { font-size: .85em; opacity: .8; }
 .cdmute { display: flex !important; align-items: center; gap: 8px; color: var(--dim); font-size: 13px; margin: 4px 0 8px !important; }
+
+/* ---- Phone ---- */
+/* Edge to edge: keep clear of the status bar, notch and gesture bar. */
+.app { padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+#phoneTabs, #phoneMore { display: none; }
+.actbatt.warn { color: var(--warn); }
+@media (max-width: 700px) {
+  html.phonetabs .app { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
+  html.phonetabs .tools { display: none !important; }
+  html.phonetabs #phoneTabs { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; background: var(--panel); border-top: 1px solid var(--line);
+    padding: 4px env(safe-area-inset-right) calc(4px + env(safe-area-inset-bottom)) env(safe-area-inset-left); }
+  #phoneTabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: transparent; color: var(--dim); font-size: 11px; padding: 6px 0; min-height: 48px; border-radius: 10px; }
+  #phoneTabs button svg { width: 22px; height: 22px; }
+  #phoneTabs button.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  html.phonetabs #phoneMore:not([hidden]) { display: block; position: fixed; left: 8px; right: 8px; bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 901;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px; box-shadow: 0 -8px 30px rgba(0,0,0,.45); }
+  .pmore { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .pmore button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pmore button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; min-height: 64px; font-size: 11.5px; border-radius: 12px; }
+  .pmore button svg { width: 24px; height: 24px; }
+  .pmore button.on { border-color: var(--accent); color: var(--accent); }
+  /* Bigger touch targets */
+  button.sm, select.sm, input.sm { min-height: 40px; }
+  .spots td { padding-top: 9px; padding-bottom: 9px; }
+  /* Field logging on the Activate page */
+  #avAdd { font-size: 20px; min-height: 52px; }
+  #avForm [data-f="call"] { font-size: 22px; min-height: 52px; }
+  #avForm .rst { font-size: 18px; min-height: 48px; }
+  #avLog { min-height: 52px; font-size: 17px; flex: 1; }
+  #avForm .qfinfo { font-size: 13px; }
+  /* The log form slides up from the bottom like a sheet */
+  .actview .avwork { border-radius: 16px 16px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.35); }
+  dialog { max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+}
+/* Swipe a spot: right to tune, left to hide */
+.spots tbody tr { transition: transform .15s ease-out; }
+.spots tbody tr.swr { box-shadow: inset 4px 0 0 var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.spots tbody tr.swl { box-shadow: inset -4px 0 0 var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.pullhint { height: 0; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; color: var(--dim); font-size: 12px; transition: height .15s; }
+.pullhint.ready { color: var(--accent); }
+/* Report buttons and the microphone on the Activate page */
+.rptchips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; }
+.rptchips .chip { min-height: 38px; min-width: 52px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+#avVoice.on { color: var(--bad); border-color: var(--bad); animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+.avnearby { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; margin-bottom: 8px; border: 1px solid color-mix(in srgb, var(--good) 50%, var(--line)); border-radius: 10px; background: color-mix(in srgb, var(--good) 8%, transparent); font-size: 13px; }
+.avnearby .nb { white-space: nowrap; }
+/* Landscape phone: the Digital screen and waterfall side by side, less chrome */
+@media (max-height: 500px) and (orientation: landscape) {
+  .rigbar { padding: 2px 8px; }
+  #actStrip { padding-top: 2px; padding-bottom: 2px; }
+  html.phonetabs .app { padding-bottom: 0; }
+  html.phonetabs #phoneTabs { display: none; }
+  html.phonetabs .tools { display: flex !important; }
+}
+/* Tablet: side pane next to the spots, roomier */
+@media (min-width: 701px) and (max-width: 1100px) and (pointer: coarse) {
+  button.sm, select.sm { min-height: 38px; }
+  .spots td { padding-top: 7px; padding-bottom: 7px; }
+}

@@ -1,0 +1,123 @@
+// The phone side of DitDahDeck on Android: notifications, the keep-running service, the share sheet, vibration,
+// battery, speech, phone-call / screen-off / background events, launch actions and the home-screen widget.
+// Every function is a quiet no-op (or a web fallback) off Android.
+import { capPlugin, platform } from './platform';
+import type { SerialSettings, Transport } from './radio/types';
+
+export const isAndroid = () => platform === 'android';
+const dev = () => capPlugin('RigDevice');
+const b64 = (u: Uint8Array) => { let s = ''; u.forEach((b) => { s += String.fromCharCode(b); }); return btoa(s); };
+const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+// ---------- notifications ----------
+let notifyOk: boolean | null = null;
+/** Ask (once, when asked to) for permission to show notifications (Android 13+). */
+export async function notificationsAllowed(ask = false): Promise<boolean> {
+  if (!isAndroid()) return false;
+  if (notifyOk && !ask) return true;
+  try { notifyOk = ((await dev().notifyPermission({ ask })) as { granted: boolean }).granted; } catch { notifyOk = false; }
+  return notifyOk;
+}
+export async function notify(title: string, text: string, open = 'spots', id?: number) {
+  if (!isAndroid() || !(await notificationsAllowed())) return;
+  try { await dev().notify({ title, text, open, id }); } catch { /* notifications off */ }
+}
+
+// ---------- keep running ----------
+let serviceOn = false;
+let lastNote = '';
+export async function keepRunning(on: boolean, title = 'DitDahDeck', text = '', mic = false) {
+  if (!isAndroid()) return;
+  try {
+    if (on && !serviceOn) { await dev().startService({ title, text, mic }); serviceOn = true; lastNote = title + text; }
+    else if (on && title + text !== lastNote) { await dev().updateService({ title, text }); lastNote = title + text; }
+    else if (!on && serviceOn) { await dev().stopService(); serviceOn = false; lastNote = ''; }
+  } catch { /* refused: carries on without it */ }
+}
+export const keepingRunning = () => serviceOn;
+
+// ---------- share sheet (saving files on the phone) ----------
+/** Save or send files with Android's share sheet (Files, Drive, email…). Returns false off Android. */
+export async function shareFiles(files: { name: string; text: string }[], title?: string): Promise<boolean> {
+  if (!isAndroid()) return false;
+  await dev().share({ files, title: title ?? (files.length === 1 ? files[0].name : `${files.length} files`), mime: 'text/plain' });
+  return true;
+}
+
+// ---------- vibration ----------
+export function vibrate(pattern: number | number[] = 40) {
+  if (isAndroid()) { void dev().vibrate(Array.isArray(pattern) ? { pattern } : { ms: pattern }).catch(() => undefined); return; }
+  try { navigator.vibrate?.(pattern); } catch { /* not supported */ }
+}
+
+// ---------- battery ----------
+export interface BatteryInfo { level: number; charging: boolean; tempC?: number }
+export async function battery(): Promise<BatteryInfo | null> {
+  if (isAndroid()) { try { const b = (await dev().battery()) as BatteryInfo; return b.level >= 0 ? b : null; } catch { return null; } }
+  const nb = (navigator as Navigator & { getBattery?: () => Promise<{ level: number; charging: boolean }> }).getBattery;
+  if (!nb) return null;
+  try { const b = await nb.call(navigator); return { level: Math.round(b.level * 100), charging: b.charging }; } catch { return null; }
+}
+
+// ---------- speech ----------
+/** Listen for a phrase; resolves with the recognizer's guesses (best first). */
+export async function listen(): Promise<string[]> {
+  if (!isAndroid()) throw new Error('Speaking calls in needs the Android app');
+  const r = (await dev().listen({})) as { text: string; alternatives?: string[] };
+  return r.alternatives?.length ? r.alternatives : [r.text];
+}
+
+// ---------- widget ----------
+let lastWidget = '';
+export function setWidget(title: string, line: string, line2 = '') {
+  if (!isAndroid() || lastWidget === title + line + line2) return;
+  lastWidget = title + line + line2;
+  void dev().setWidget({ title, line, line2 }).catch(() => undefined);
+}
+
+// ---------- events ----------
+type Off = { remove(): void };
+async function on<T>(ev: string, cb: (v: T) => void): Promise<Off | null> {
+  if (!isAndroid()) return null;
+  try { return await dev().addListener(ev, cb); } catch { return null; }
+}
+/** A call ringing or in progress ('ringing' | 'call' | 'idle'). */
+export const onPhone = (cb: (state: string) => void) => on<{ state: string }>('phone', (v) => cb(v.state));
+/** The screen turned off or on. */
+export const onScreen = (cb: (screenOn: boolean) => void) => on<{ on: boolean }>('screen', (v) => cb(v.on));
+/** The app went to the background ('pause' / 'stop') or came back ('resume'). */
+export const onLifecycle = (cb: (state: string) => void) => on<{ state: string }>('lifecycle', (v) => cb(v.state));
+/** A button on the keep-running notification ('spotme' | 'stop'). */
+export const onServiceAction = (cb: (action: string) => void) => on<{ action: string }>('action', (v) => cb(v.action));
+export interface LaunchAction { action?: string; name?: string; text?: string }
+/** Shortcuts, notification taps and opened/shared files; includes one that came before the page was ready. */
+export async function onLaunch(cb: (a: LaunchAction) => void) {
+  if (!isAndroid()) return;
+  await on<LaunchAction>('launch', cb);
+  try { const p = (await dev().takeLaunch()) as LaunchAction; if (p.action) cb(p); } catch { /* older app */ }
+}
+
+// ---------- Bluetooth serial (classic SPP adapters) ----------
+export interface BtDevice { name: string; address: string }
+export async function listBluetooth(): Promise<BtDevice[]> {
+  return ((await capPlugin('RigBt').list()) as { devices: BtDevice[] }).devices;
+}
+export class BluetoothTransport implements Transport {
+  onData: ((chunk: Uint8Array) => void) | null = null;
+  onClose: (() => void) | null = null;
+  label: string;
+  private subs: Off[] = [];
+  constructor(readonly device: BtDevice, _settings?: SerialSettings) { this.label = `${device.name} (Bluetooth)`; }
+  async open() {
+    const p = capPlugin('RigBt');
+    this.subs.push(await p.addListener('data', (ev: { data: string }) => this.onData?.(unb64(ev.data))));
+    this.subs.push(await p.addListener('closed', () => this.onClose?.()));
+    await p.open({ address: this.device.address });
+  }
+  async write(data: Uint8Array) { await capPlugin('RigBt').write({ data: b64(data) }); }
+  async close() {
+    try { await capPlugin('RigBt').close(); } catch { /* already closed */ }
+    this.subs.forEach((s) => s.remove());
+    this.subs = [];
+  }
+}

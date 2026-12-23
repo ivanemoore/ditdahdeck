@@ -434,6 +434,15 @@ export function initFt8(deps: Ft8Deps) {
         if (!S().output) { const o = guessRadioDevice(outputs, deps.settings().rig); if (o) S().output = o; }
         if (input) { S().input = input; deps.save(); }
       }
+      // Android (and some USB sound cards) give a device a new id now and then: find it again by its name.
+      if (input) {
+        const { inputs } = await listAudioDevices();
+        if (inputs.length && !inputs.some((d) => d.id === input)) {
+          const byName = S().inputLabel ? inputs.find((d) => d.label === S().inputLabel) : undefined;
+          const found = byName?.id || guessRadioDevice(inputs, deps.settings().rig) || '';
+          if (found !== input) { deps.log('info', `Audio input moved: now using ${inputs.find((d) => d.id === found)?.label ?? 'the default input'}`); input = found; S().input = found; deps.save(); }
+        }
+      }
       await engine.start(input || undefined);
       if (S().output) await engine.setOutput(S().output);
       startedAt = engine.now();
@@ -441,6 +450,7 @@ export function initFt8(deps: Ft8Deps) {
       requestAnimationFrame(drawWf);
       void Promise.race([toDataMode(), new Promise((r) => setTimeout(r, 3000))]);
       const label = (await listAudioDevices()).inputs.find((d) => d.id === input)?.label;
+      if (label && input && S().inputLabel !== label) { S().inputLabel = label; deps.save(); }
       deps.log('info', `FT8 listening on ${label ?? 'default input'} at ${engine.sampleRate} Hz${engine.deviceRate && engine.deviceRate !== engine.sampleRate ? ` (device reports ${engine.deviceRate} Hz)` : ''}`);
       silentSince = 0;
       inputLabel = label ?? 'the default input';
@@ -1247,6 +1257,8 @@ export function initFt8(deps: Ft8Deps) {
   scale.addEventListener('click', clickHz);
 
   return {
+    /** Stop transmitting now, and stop CQ and hunting (the phone was locked, a call came in…). */
+    haltTx() { halt(true); },
     /** The radio changed: list only its bands. */
     refreshBands() { syncModeUi(); },
     setVisible(v: boolean) {

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="activate" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_activate" android:shortcutLongLabel="@string/sc_activate_long">
+        <intent android:action="android.intent.action.VIEW" android:data="ditdahdeck://activate"
+            android:targetPackage="com.ditdahdeck.app" android:targetClass="com.ditdahdeck.app.MainActivity"/>
+    </shortcut>
+    <shortcut android:shortcutId="spotme" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_spotme" android:shortcutLongLabel="@string/sc_spotme_long">
+        <intent android:action="android.intent.action.VIEW" android:data="ditdahdeck://spotme"
+            android:targetPackage="com.ditdahdeck.app" android:targetClass="com.ditdahdeck.app.MainActivity"/>
+    </shortcut>
+    <shortcut android:shortcutId="log" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_log" android:shortcutLongLabel="@string/sc_log_long">
+        <intent android:action="android.intent.action.VIEW" android:data="ditdahdeck://log"
+            android:targetPackage="com.ditdahdeck.app" android:targetClass="com.ditdahdeck.app.MainActivity"/>
+    </shortcut>
+</shortcuts>

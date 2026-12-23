@@ -660,8 +660,48 @@ from event stations are tagged, and Stats → Events shows which stations you've
 
 ![DitDahDeck on a phone](howto/14-phone.png)
 
-On a phone the frequency is at the top, spots are cards, the map is a strip above them (drag its bottom edge to
-make it taller), and the log bar is pinned to the bottom. Everything else works the same.
+On a phone the frequency is at the top and spots are cards. Settings → Display → **Phone** has the options below.
+
+**Getting around**
+- **Tabs along the bottom:** Spots, Activate, Digital, Log and **More** (Help, band conditions, Map, Band map,
+  Calendar, Waterfall, sunlight mode and Settings). Turn the tabs off under Settings → Display → Phone.
+- **Swipe a spot** right to tune to it, left to hide it. **Pull the spot list down** to refresh it.
+- **Back** closes the window or menu that's open, then goes back a screen (Activate or Digital to the spots). From
+  the main screen it puts DitDahDeck in the background rather than closing it.
+- Turned sideways, a phone shows more of the screen (the tabs move back to the toolbar).
+
+**Activating from a phone**
+- The Activate page has a bigger call box and **report buttons** (59, 57… 599, 579…) for the report you received.
+- The **microphone** button next to the call box lets you say a call: "kilo seven sierra tango yankee" (or just the
+  letters and numbers) adds K7STY to the list.
+- Your phone **vibrates** when a QSO is logged and buzzes twice when the activation is valid.
+- Opening Activate with nothing set looks up **parks and summits near you** and offers them. **Choose…** opens the
+  list to add them.
+- The activation strip shows the **phone's battery**. Below 30% (not charging), **battery saver** refreshes spots a
+  third as often.
+
+**With the screen off (Android app)**
+- **Keep running:** while the radio's connected, you're activating, or FT8 is listening, DitDahDeck keeps going
+  with the screen off or another app in front: the radio connection, spots, FT8 decoding and logging. A notification
+  shows what you're activating, the count and the frequency, with **Log**, **Spot me** and **Stop** buttons.
+- **The radio is never left keyed:** a phone call coming in always stops transmitting (FT8 and the other digital
+  modes, CW, the voice keyer and PTT). By default the screen turning off or the app going to the background stops it
+  too; you can turn that part off.
+- **Notifications:** watch-list and special-event stations spotted, a contest or event starting, and your activation
+  becoming valid. Android asks once for permission.
+
+**Android extras**
+- **Saving files** (ADIF, Cabrillo, POTA logs, backups) opens Android's share sheet: save to Files or Drive, or email
+  them.
+- **Opening logs:** tap an ADIF file in Files, Drive or an email and choose DitDahDeck to import it.
+- **Shortcuts:** long-press the app icon for Activate, Spot me and Log.
+- **Widget:** add DitDahDeck to the home screen to see what you're activating and the QSO count, or the next contest.
+- **Bluetooth:** with a Bluetooth serial (SPP) adapter on the radio's CAT port, pair it in Android's Bluetooth settings,
+  then tick **Connect to the radio over Bluetooth** in Settings → Display → Phone and **Choose the adapter**. Bluetooth
+  keyboards work for typing CW.
+- **Offline maps:** Trips → **Save maps for offline** downloads the map along the route and around each stop, so it
+  works where there's no signal.
+- **USB audio:** if Android gives the radio's USB sound card a new ID, DitDahDeck finds it again by name.
 
 ## 14. Troubleshooting
 

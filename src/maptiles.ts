@@ -5,6 +5,7 @@
 // Storage: the Cache API where it works, otherwise IndexedDB (the Mac app's file:// pages can't always use the
 // Cache API).
 import L from 'leaflet';
+export { tilesAlong, tilesFor } from './tilemath';
 
 const CACHE = 'rigdeck-tiles-v1';
 const DB = 'ditdahdeck-tiles';
@@ -103,3 +104,22 @@ export const CachedTiles = L.TileLayer.extend({
 
 export async function tileCacheStats() { const s = await store(); return s ? s.stats() : null; }
 export async function clearTileCache() { const s = await store(); await s?.clear(); }
+
+/** Download and keep the map tiles for an area, for use without a connection (a trip into the hills). */
+export async function prefetchTiles(template: string, tiles: { z: number; x: number; y: number }[], onProgress: (done: number, total: number) => void, signal?: { cancelled: boolean }) {
+  const subs = ['a', 'b', 'c'];
+  let done = 0, failed = 0;
+  const queue = [...tiles];
+  const worker = async () => {
+    while (queue.length && !signal?.cancelled) {
+      const t = queue.shift()!;
+      const url = template.replace('{s}', subs[(t.x + t.y) % 3]).replace('{z}', String(t.z)).replace('{x}', String(t.x)).replace('{y}', String(t.y)).replace('{r}', '');
+      const b = await loadTile(url).catch(() => null);
+      if (!b) failed++;
+      onProgress(++done, tiles.length);
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  return { done, failed };
+}
+

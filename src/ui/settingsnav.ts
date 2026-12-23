@@ -48,6 +48,7 @@ const SECTION_PLACES: { match: RegExp; page: string; title?: string; reset?: boo
   { match: /^eQSL/, page: 'accounts' },
   { match: /^LoTW/, page: 'accounts' },
   { match: /^Spotting services/, page: 'accounts' },
+  { match: /^Phone/, page: 'display', reset: true },
   { match: /^Display/, page: 'display', reset: true },
   { match: /^Map/, page: 'display', reset: true },
   { match: /^Waterfall strip/, page: 'display', reset: true },

@@ -38,6 +38,8 @@ export interface TripDeps {
   /** The activation planner for a park; `at` is where you'll set up, if you moved it. */
   openPlanner: (sig: string, ref: string, at?: LatLon) => void;
   flash: (msg: string, bad?: boolean) => void;
+  /** Download the map tiles along these points for use without a connection. */
+  saveOffline?: (points: LatLon[]) => void;
 }
 
 interface Place { ll: LatLon; name: string }
@@ -696,6 +698,7 @@ export function initTripPlanner(d: TripDeps) {
       ${backEarly ? '<p class="bad">Coming back is set before you leave: check the dates.</p>' : ''}
       <div class="row tpactions tpfooter">
         <button type="button" class="sm" id="tpGpx" title="A GPX file: the route and stops for a car GPS, a handheld GPS (Garmin) or a map app such as Gaia GPS, OsmAnd or CalTopo, which keep working without phone signal">Save for GPS (GPX)</button>
+        <button type="button" class="sm" id="tpOffline" title="Download the map along the route and around each stop, so the map still works where there's no phone signal">Save maps for offline</button>
         <button type="button" class="sm" id="tpSave">${icon('save')} Save trip</button>
         <button type="button" class="sm" id="tpToPlans" ${n ? '' : 'disabled'} title="Makes the trip Active: its activations show in Schedules">Show in Schedules</button>
       </div>`;
@@ -835,6 +838,19 @@ export function initTripPlanner(d: TripDeps) {
       });
       const extra = hasStay() ? stay.stops.map((s, j) => ({ ll: s.ll, name: `${s.ref} ${s.name}`.trim(), desc: `${s.sig} activation, ${s.stayMin} min (at ${destName()}, ${s.day})`, time: stayTimesAt(j).arrive })) : [];
       d.saveFile(`${c.name.replace(/[^\w .-]+/g, ' ').replace(/\s+/g, ' ').trim() || 'trip'}.gpx`, tripGpx(c.name, gl, extra), 'application/gpx+xml');
+    }
+    if (t.closest('#tpOffline') && d.saveOffline) {
+      const pts: LatLon[] = [];
+      for (const i of active()) {
+        const l = legs[i];
+        if (l.route) l.route.points.forEach((p, k) => { if (k % 8 === 0) pts.push(p.ll); });
+        l.stops.forEach((s) => pts.push(s.ll));
+        if (l.from) pts.push(l.from.ll);
+        if (l.to) pts.push(l.to.ll);
+      }
+      if (hasStay()) stay.stops.forEach((s) => pts.push(s.ll));
+      if (!pts.length) { d.flash('Plan a route first', true); return; }
+      d.saveOffline(pts);
     }
     if (t.closest('#tpSave')) saveTrip();
     if (t.closest('#tpToPlans')) {
