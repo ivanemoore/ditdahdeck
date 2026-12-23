@@ -169,6 +169,11 @@ export interface Ft8Settings {
   wfPalette: string;    // waterfall colours (also the Waterfall strip)
   wfBright: number;     // dB added before colouring
   wfContrast: number;   // dB range from dark to bright
+  wfLayout?: string;    // wf | scope | fill | spec (wfview.ts)
+  wfSpecPct?: number;   // spectrum share of the height (%)
+  wfSpeed?: string;     // slow | normal | fast
+  wfSmooth?: number;    // 0 off, 1 some, 2 lots
+  wfSlots?: boolean;    // FT8/FT4 slot lines (default on)
   skipMin: number;      // how long a skipped / given-up station is left alone when hunting
   bandShow?: 'all' | 'cq' | 'cq73'; // Band activity filter
   roster?: boolean;       // Band activity as a call roster (one line per station)

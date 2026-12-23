@@ -11,6 +11,7 @@ import { type Spot } from '../spots/spots';
 import { initFt8 } from '../ft8/panel';
 import { listAudioDevices } from '../ft8/engine';
 import { rfToAudio, WaterfallStrip, type WfMarker } from '../waterfall';
+import { bindLookMenu, lookFrom } from '../wfview';
 import { encodePsk31, Psk31Decoder, PSK_BAUDS } from '../digi/psk31';
 import { encodeRtty, RttyDecoder } from '../digi/rtty';
 import { encodeOlivia, OliviaDecoder, OLIVIA_MODES, oliviaName } from '../digi/olivia';
@@ -104,7 +105,12 @@ const wf: WaterfallStrip = new WaterfallStrip($('#wfCanvas') as HTMLCanvasElemen
     $('#wfInfo').textContent = `${(rf / 1000).toFixed(3)} kHz (audio ${audio} Hz) put in the log bar`;
   },
 });
-function syncWfLook() { wf.look = { palette: S().ft8.wfPalette ?? 'classic', bright: S().ft8.wfBright ?? 6, contrast: S().ft8.wfContrast ?? 36 }; }
+function syncWfLook() { wf.look = lookFrom(S().ft8); stripLook?.refresh(); }
+// The strip's own look menu (the same settings as the Digital screen's).
+// eslint-disable-next-line prefer-const
+let stripLook: { refresh(): void } | null = null;
+stripLook = bindLookMenu(document, 'wf', () => S().ft8, () => saveSettings(S()), () => { wf.look = lookFrom(S().ft8); });
+wf.view.onSpecPct = (pct, done) => { S().ft8.wfSpecPct = pct; if (done) { saveSettings(S()); stripLook?.refresh(); } };
 syncWfLook();
 function snapPeak(hz: number, span: number) {
   const a = wf.analyser, ctx = wf.ctx;

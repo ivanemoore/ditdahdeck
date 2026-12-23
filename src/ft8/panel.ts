@@ -11,7 +11,7 @@ import type { Radio, RadioState } from '../radio/types';
 import { rigInfo, type Settings } from '../settings';
 import { Ft8Engine, guessRadioDevice, listAudioDevices, type DigiMode, type Ft8Decode } from './engine';
 import { cqIsForMe, DEFAULT_CUSTOM_HUNT, HUNT_MODES, matches, pickTarget, tagsFor, type HuntCtx, type HuntMode } from './hunt';
-import { level, palette, PALETTES } from '../palettes';
+import { bindLookMenu, lookFrom, lookMenuHtml, WfView } from '../wfview';
 import { categoryOf, colorCss, colorsWithDefaults, COLOR_CATS } from './colors';
 import { ib, showHelp, tb, type HelpSection } from '../ui/help';
 import { afterTx, answer, callCq, fmtReport, newQso, onDecode, parse, txMessage, type Parsed, type Qso as SeqQso } from './messages';
@@ -64,15 +64,7 @@ export const ft8Html = (programs: string[]) => `
     <div class="spacer"></div>
     <span class="hint" id="f8Dt" title="Median time offset (DT) of recent decodes">DT —</span>
     <button class="sm icob" id="f8Sync" title="Time sync: shift DitDahDeck's FT8 clock by the median DT of recent decodes" aria-label="Time sync">${icon('sync')}</button>
-    <div class="dropdown">
-      <button class="sm" id="f8PalBtn" title="Waterfall colours, brightness and contrast" aria-label="Waterfall colours">${icon('palette')}</button>
-      <div class="menu f8palmenu" id="f8PalMenu" hidden>
-        <label>Colours <select id="f8Pal">${PALETTES.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}</select></label>
-        <label>Brightness <input type="range" id="f8Bright" min="-12" max="24" step="1" /></label>
-        <label>Contrast <input type="range" id="f8Contrast" min="12" max="70" step="1" title="Left = more contrast" /></label>
-        <p class="hint">Also used by the Waterfall strip on the main screen.</p>
-      </div>
-    </div>
+    ${lookMenuHtml('f8', true)}
     <button class="sm icob" id="f8Help" title="Help for the Digital screen: what every button does" aria-label="Help">${icon('help')}</button>
     <button class="sm icob" id="f8Back" title="Spots: show them beside the Digital screen (click again to hide)" aria-label="Spots">${icon('spots')}</button>
     <button class="sm icob" id="f8Act" title="Activate: your activation and the hunter pile-up" aria-label="Activate">${icon('megaphone')}</button>
@@ -876,7 +868,7 @@ export function initFt8(deps: Ft8Deps) {
       { id: 'top', title: 'Top bar', rows: [
         { ico: tb('FT8 ▾') + tb('20m ▾'), text: 'The mode (FT8, FT4, PSK, RTTY, Olivia, Feld Hell, WSPR) and band: the radio goes to that frequency.' },
         { ico: tb('DT') + ib('sync'), text: 'How far off the decodes\' timing is; <b>Time sync</b> shifts DitDahDeck\'s FT8 clock to match.' },
-        { ico: ib('palette'), text: 'Waterfall colours, brightness and contrast.' },
+        { ico: ib('palette'), text: 'Waterfall look: layout (waterfall only, a spectrum above it like Icom radios, a filled spectrum with peak hold, or spectrum only), colours (including Icom, Yaesu, SmartSDR and SDR++ looks), brightness, contrast, spectrum height (or drag the line between them), speed, smoothing, and slot lines with the time. Shared with the Waterfall strip.' },
         { ico: ib('help'), text: 'This help.' },
         { ico: ib('spots'), text: 'Spots beside the Digital screen (with Spot Filters there). Click again to hide.' },
         { ico: ib('megaphone'), text: 'Activate: your activation and the hunter pile-up.' },
@@ -1157,29 +1149,19 @@ export function initFt8(deps: Ft8Deps) {
   const wf = $<HTMLCanvasElement>('f8Wf');
   const scale = $<HTMLCanvasElement>('f8Scale');
   let spec: Float32Array<ArrayBuffer> | null = null;
+  let rowDb: Float32Array | null = null;
   let frame = 0;
   let floor: number | null = null;
-  // Colours: picked from the 🎨 menu on this screen.
-  const wfPal = () => palette(S().wfPalette ?? 'classic');
-  const fillPal = () => {
-    $<HTMLSelectElement>('f8Pal').value = S().wfPalette ?? 'classic';
-    $<HTMLInputElement>('f8Bright').value = String(S().wfBright ?? 6);
-    $<HTMLInputElement>('f8Contrast').value = String(S().wfContrast ?? 36);
-  };
-  fillPal();
-  $('f8PalBtn').addEventListener('click', (e) => { e.stopPropagation(); const m = $('f8PalMenu'); m.hidden = !m.hidden; });
-  $('f8PalMenu').addEventListener('click', (e) => e.stopPropagation());
-  document.addEventListener('click', () => { $('f8PalMenu').hidden = true; });
-  $('f8PalMenu').addEventListener('input', () => {
-    S().wfPalette = $<HTMLSelectElement>('f8Pal').value;
-    S().wfBright = Number($<HTMLInputElement>('f8Bright').value);
-    S().wfContrast = Number($<HTMLInputElement>('f8Contrast').value);
-    deps.onPalette?.();
-  });
-  $('f8PalMenu').addEventListener('change', () => deps.save());
+  // How it looks (layout, colours, speed…): the look menu on this screen, shared with the Waterfall strip.
+  const view = new WfView(wf);
+  view.look = lookFrom(S());
+  view.onSpecPct = (pct, done) => { S().wfSpecPct = pct; if (done) { deps.save(); deps.onPalette?.(); lookMenu.refresh(); } };
+  const lookMenu = bindLookMenu(document, 'f8', () => S(), () => deps.save(), () => { view.look = lookFrom(S()); view.paint(); deps.onPalette?.(); });
   function fit() {
-    const w = Math.max(200, Math.round(wf.clientWidth * (window.devicePixelRatio || 1)));
-    if (wf.width !== w) { wf.width = w; drawScale(); }
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.max(200, Math.round(wf.clientWidth * dpr));
+    const h = Math.max(40, Math.round(wf.clientHeight * dpr));
+    if (wf.width !== w || wf.height !== h) { wf.width = w; wf.height = h; drawScale(); }
   }
   function drawScale() {
     const base = drawScaleBase(scale, { maxHz: MAX_HZ });
@@ -1222,26 +1204,24 @@ export function initFt8(deps: Ft8Deps) {
     if (!energy || energy.length !== spec.length) energy = new Float32Array(spec.length);
     energyBin = engine.sampleRate / a.fftSize;
     for (let k = 0; k < spec.length; k++) { const p = Number.isFinite(spec[k]) ? 10 ** (spec[k] / 10) : 0; energy[k] = energy[k] * 0.98 + p * 0.02; }
-    const c = wf.getContext('2d')!;
-    const w = wf.width, h = wf.height;
-    c.drawImage(wf, 0, 0, w, h - 1, 0, 1, w, h - 1);
-    const row = c.createImageData(w, 1);
+    const w = wf.width;
     const binHz = engine.sampleRate / a.fftSize;
     const band = Array.from(spec.subarray(Math.round(200 / binHz), Math.round(MAX_HZ / binHz))).sort((x, y) => x - y);
     const m0 = band[Math.floor(band.length / 2)];
     const med = Number.isFinite(m0) ? m0 : -140;
     floor = floor === null ? med : floor * 0.95 + med * 0.05;
     let sum = 0;
-    const pal = wfPal();
+    if (!rowDb || rowDb.length !== w) rowDb = new Float32Array(w);
     for (let x = 0; x < w; x++) {
       const bin = Math.min(spec.length - 1, Math.round(((x / w) * MAX_HZ) / binHz));
       const db = spec[bin];
       sum += Number.isFinite(db) ? db : -140;
-      const v = Number.isFinite(db) ? level(db - floor, S().wfBright ?? 6, S().wfContrast ?? 36) : 0;
-      const [r, g, b] = pal[v] ?? pal[0];
-      row.data.set([r, g, b, 255], x * 4);
+      rowDb[x] = Number.isFinite(db) ? db - floor : NaN;
     }
-    c.putImageData(row, 0, 0);
+    // Slot lines on FT8 / FT4 (not the keyboard modes, which use the strip).
+    view.slots = engine.mode === 'FT8' || engine.mode === 'FT4' ? { ms: engine.slotMs, now: () => engine.now() } : null;
+    view.look = lookFrom(S()); // the Waterfall strip's look menu changes it too
+    view.push(rowDb);
     const mean = sum / w;
     // The radio mutes its receive audio while transmitting (and for a moment after): that silence is expected.
     const txing = transmitting || !!deps.state().tx || !!txNow;

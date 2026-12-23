@@ -73,7 +73,7 @@ function topSections(mode: 'ssb' | 'cw'): HelpSection[] {
       { ico: ib('map'), text: 'Map: spots, your location and the band × continent activity grid. Click again to hide.' },
       { ico: ib('bandmap'), text: 'Band map: spots on a frequency scale. Click again to hide.' },
       { ico: ib('megaphone'), text: 'Activate: the pile-up page, for noting calls you hear and logging them in turn.' },
-      { ico: ib('waterfall'), text: 'Waterfall across the bottom: click a signal to tune to it.' },
+      { ico: ib('waterfall'), text: 'Waterfall across the bottom: click a signal to tune to it. Its palette button sets the look: a spectrum above it, colours, speed, smoothing.' },
       { ico: `${ib('book')}`, text: 'Logbook on the right (the number is how many QSOs). Click again to hide.' },
       { ico: ib('sun'), text: 'Field mode: bigger text and higher contrast for sunlight.' },
       { ico: ib('gear'), text: 'Settings.' },

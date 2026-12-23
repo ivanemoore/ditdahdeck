@@ -345,6 +345,19 @@ top left picks FT8 or FT4 (described first) or one of the [other digital modes](
 
 ![The Digital screen](howto/05-digital.png)
 
+**The waterfall's look** (the palette button at the top, and the same button on the Waterfall strip; the two share
+the settings):
+- **Layout:** waterfall only; **spectrum + waterfall** (a live signal trace with a dB grid above the waterfall, like
+  Icom radios); **filled spectrum + peak hold** (the trace filled in, with a faint line holding recent peaks, handy
+  for catching signals between FT8 slots); or **spectrum only**.
+- **Colours:** DitDahDeck blue, WSJT-X, Icom-style, Yaesu-style, SmartSDR-style, Turbo (SDR++ style), Fire, Green
+  phosphor, Grayscale, Viridis and Ice. The radio looks are close look-alikes, not exact copies.
+- **Brightness** and **contrast** (the spectrum's scale follows them too), **Spectrum height** (or drag the line
+  between the spectrum and the waterfall), **Speed** (slow, normal, fast) and **Smoothing** (off, some, lots: steadier
+  but slower to react).
+- **Slot lines with the time** (FT8/FT4): a thin line across the waterfall at each slot change, labelled with the UTC
+  time, like WSJT-X.
+
 **Getting going**
 - Choose **FT8** or **FT4**, then **Band…** to tune the radio to the band's digital frequency (DATA-U on the
   FT-710).

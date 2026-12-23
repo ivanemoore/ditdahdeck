@@ -28,11 +28,15 @@ export function rfToAudio(dialHz: number, mode: string, rfHz: number, pitchHz = 
   return (lower ? dialHz - rfHz : rfHz - dialHz) + off;
 }
 
-import { level, palette } from './palettes';
+import { lookFrom, WfView, type WfLook } from './wfview';
 
 export class WaterfallStrip {
-  /** Colour scheme, brightness and contrast (shared with the Digital screen). */
-  look = { palette: 'classic', bright: 6, contrast: 36 };
+  /** How it looks: layout, colours, brightness, contrast, speed… (shared with the Digital screen). */
+  get look(): WfLook { return this.view.look; }
+  set look(l: WfLook) { this.view.look = l; this.view.paint(); }
+  /** Spectrum and waterfall drawing (wfview.ts). */
+  readonly view: WfView;
+  private rowDb: Float32Array | null = null;
   ctx: AudioContext | null = null;
   analyser: AnalyserNode | null = null;
   /** Audio span shown: 3 kHz for voice/data, narrower in CW so the signals in the CW filter are easy to see. */
@@ -52,6 +56,10 @@ export class WaterfallStrip {
   taps = new Set<(d: Float32Array, rate: number) => void>();
 
   constructor(private wf: HTMLCanvasElement, private scale: HTMLCanvasElement, private deps: WfDeps) {
+    this.view = new WfView(wf);
+    this.view.look = lookFrom({});
+    // The receive cursor (PSK etc.) leaves a thin trail down the waterfall.
+    this.view.onRow = (g, w) => { const cur = this.deps.cursorHz?.(); if (cur != null) { g.fillStyle = 'rgba(61,220,151,.9)'; g.fillRect(Math.round((cur / this.maxHz) * w), 0, 1, 1); } };
     const pick = (e: MouseEvent) => {
       const r = this.wf.getBoundingClientRect();
       const audio = Math.round(((e.clientX - r.left) / r.width) * this.maxHz);
@@ -132,13 +140,10 @@ export class WaterfallStrip {
     this.fit();
     const rig = this.deps.rig();
     const span = rig.mode.startsWith('CW') ? 1200 : 3000;
-    const c = this.wf.getContext('2d')!;
-    const w = this.wf.width, h = this.wf.height;
-    if (span !== this.maxHz) { this.maxHz = span; c.clearRect(0, 0, w, h); this.drawScale(); }
+    const w = this.wf.width;
+    if (span !== this.maxHz) { this.maxHz = span; this.view.clear(); this.drawScale(); }
     if (!this.spec || this.spec.length !== a.frequencyBinCount) { this.spec = new Float32Array(a.frequencyBinCount); this.binFloor = null; }
     a.getFloatFrequencyData(this.spec);
-    c.drawImage(this.wf, 0, 0, w, h - 1, 0, 1, w, h - 1);
-    const row = c.createImageData(w, 1);
     const binHz = ctx.sampleRate / a.fftSize;
     const nBins = Math.min(this.spec.length, Math.ceil(this.maxHz / binHz) + 2);
     // Noise floor per bin: follows the noise down quickly and up slowly, so signals don't raise it.
@@ -156,21 +161,15 @@ export class WaterfallStrip {
     const sorted = Array.from(fl.subarray(Math.max(1, Math.round(100 / binHz)), nBins)).sort((x, y) => x - y);
     const ref = sorted.length ? sorted[Math.floor(sorted.length * 0.9)] : -100;
     this.floor = ref;
-    const pal = palette(this.look.palette);
+    if (!this.rowDb || this.rowDb.length !== w) this.rowDb = new Float32Array(w);
     for (let x = 0; x < w; x++) {
       const bin = Math.min(this.spec.length - 1, Math.round(((x / w) * this.maxHz) / binHz));
       const db = this.spec[bin];
-      let v = 0;
-      if (Number.isFinite(db)) {
-        const gap = ref - fl[bin]; // how far this bin's noise is below the passband noise
-        v = gap > 18 ? level(db - ref, this.look.bright, this.look.contrast) : level(db - fl[bin] - Math.max(0, gap), this.look.bright, this.look.contrast);
-      }
-      const [r, g, b] = pal[v] ?? pal[0];
-      row.data.set([r, g, b, 255], x * 4);
+      if (!Number.isFinite(db)) { this.rowDb[x] = NaN; continue; }
+      const gap = ref - fl[bin]; // how far this bin's noise is below the passband noise
+      this.rowDb[x] = gap > 18 ? db - ref : db - fl[bin] - Math.max(0, gap);
     }
-    c.putImageData(row, 0, 0);
-    const cur = this.deps.cursorHz?.();
-    if (cur != null) { c.fillStyle = 'rgba(61,220,151,.9)'; c.fillRect(Math.round((cur / this.maxHz) * w), 0, 1, 1); }
+    this.view.push(this.rowDb);
     if (this.drawn++ % 15 === 0) this.drawScale();
   }
 }

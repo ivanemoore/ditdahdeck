@@ -1,4 +1,5 @@
 // The page: every screen and dialog, as one HTML string. main.ts puts it in #app and wires it up.
+import { lookMenuHtml } from '../wfview';
 import { activateHtml } from '../activate';
 import { icon } from './icons';
 import { BANDS } from '../bands';
@@ -235,6 +236,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       </span>
       <span class="hint ell" id="wfInfo"></span>
       <span class="spacer"></span>
+      ${lookMenuHtml('wf', false)}
       <button class="mini" id="wfClose" title="Hide the waterfall" data-wfm="">${icon('x')}</button>
     </div>
     <canvas id="wfScale" class="wfscale" height="22"></canvas>
