@@ -32,6 +32,7 @@ const want: [string, string][] = [
 for (const [id, t] of want) { const got = first(id); ok(got.includes(t), `${id} ${t} (got ${got.join(', ')})`); }
 ok(first('na-sprint-cw').includes('2027-09-12T00:00'), 'NA Sprint September: Sunday 12 Sep 0000Z');
 ok(first('pota-syp').includes('2027-01-16T00:00') && first('pota-syp').includes('2027-04-17T00:00'), 'POTA Support Your Parks: 3rd full weekends');
+ok(first('w7p').includes('2027-02-13T00:00') && runsOf(CAL_DEFS.find((x) => x.id === 'w7p')!, new Date('2030-01-01T00:00:00Z'), new Date('2031-01-01T00:00:00Z'))[0]?.end.toISOString() === '2030-02-25T00:00:00.000Z', 'W7P Pluto: listed dates, 9 days (2030: 16–24 Feb)');
 // weekly and monthly
 const wk = entriesBetween(new Date('2026-12-21T00:00:00Z'), new Date('2026-12-28T00:00:00Z')).filter((e) => e.def?.id === 'cwt').map((e) => iso(e.start));
 ok(wk.length === 4 && wk.includes('2026-12-23T13:00') && wk.includes('2026-12-24T07:00'), `CWT four sessions a week (${wk.join(' ')})`);
@@ -46,6 +47,13 @@ ok(jul().length === 1 && jul()[0].kind === 'mine' && jul()[0].def?.id === '13col
 ok(inMyEvents(jul([])[0], [ev]) && !inMyEvents(jul([])[0], []), 'knows when it is already in your Events');
 ok(CAL_DEFS.filter((d) => d.template).every((d) => EVENT_TEMPLATES.some((t) => t.name === d.template)), 'every event template exists');
 
+// a year-long challenge keeps its separate events, linked to your Event
+const tcc = EVENT_TEMPLATES.find((t) => t.name === 'Chasing Cornwallis Challenge')!;
+const cc = newEvent({ ...tcc, start: '2027-01-01', end: '2027-12-31' });
+const oct = (evs: (typeof cc)[]) => entriesBetween(new Date('2027-10-01T00:00:00Z'), new Date('2027-11-01T00:00:00Z'), evs).filter((e) => /K4|Cornwallis/.test(e.name));
+ok(oct([]).length === 2 && oct([cc]).length === 2 && oct([cc]).every((e) => e.event === cc), 'Chasing Cornwallis: K4M and K4Y stay separate, linked to your Event');
+ok(inMyEvents(oct([])[0], [cc]) && !inMyEvents(oct([])[0], []), 'knows the challenge is in your Events');
+ok(first('cc-k4a').includes('2027-06-25T00:00') && runsOf(CAL_DEFS.find((x) => x.id === 'cc-k4a')!, Y0, Y1)[0].end.toISOString() === '2027-07-11T00:00:00.000Z', 'K4A: Jun 25 – Jul 10');
 // Cabrillo
 const q = (call: string, t: string, mode: string, extra: Partial<Qso> = {}) => ({ id: call, call, timeOn: t, freqHz: 7025000, mode, rstSent: '599', rstRcvd: '579', myCall: 'K7STY', ...extra }) as Qso;
 const cab = cabrillo([q('W1AW', '2026-11-28T01:02:00Z', 'CW', { comment: '5' })], { call: 'K7STY', contest: 'CQ-WW-CW', sentExch: '{RST} 3', power: 'LOW', operator: 'K7STY', version: '1', mode: 'CW' });

@@ -29,6 +29,12 @@ export const EVENT_TEMPLATES: Omit<EventDef, 'id'>[] = [
   { name: '13 Colonies', emoji: '🇺🇸', start: `${y}-07-01`, end: `${y}-07-06`, goal: 13, enabled: true, alert: true,
     calls: ['K2A', 'K2B', 'K2C', 'K2D', 'K2E', 'K2F', 'K2G', 'K2H', 'K2I', 'K2J', 'K2K', 'K2L', 'K2M'], bonus: ['WM3PEN', 'GB13COL', 'TM13COL'],
     note: 'Thirteen colony stations plus bonus stations.' },
+  { name: 'W7P Pluto', emoji: '🪐', start: `${y}-02-13`, end: `${y}-02-21`, goal: 1, enabled: true, alert: true,
+    calls: ['W7P'], bonus: ['W7P/0'],
+    note: 'Pluto discovery countdown from Lowell Observatory, Flagstaff (NADXA), 9 days each February through 2030. Work W7P once a year for the 10-year Clean Sweep; W7P/0 (N3PDT) can fill a missed year. Try 7.290, 14.090, 14.290, 21.290 MHz.' },
+  { name: 'Chasing Cornwallis Challenge', emoji: '🎖️', start: `${y}-01-01`, end: `${y}-12-31`, goal: 5, enabled: true, alert: true,
+    calls: ['K4C', 'K4B', 'K4G', 'K4A', 'K4N', 'K4M', 'K4Y'],
+    note: 'history.radio special events for the Southern Campaign of the American Revolution: Cowpens K4C, Moores Creek Bridge K4B, Guilford Courthouse K4G, Declaration of Independence K4A, Camden K4N, Kings Mountain K4M, Yorktown K4Y. Work 5 of the year events for the certificate.' },
   { name: 'W1AW portable (all states)', emoji: '📻', start: `${y}-01-01`, end: `${y}-12-31`, calls: ['W1AW/*'], goal: 50, enabled: false, alert: false, note: '' },
   { name: 'Custom event', emoji: '⭐', start: `${y}-01-01`, end: `${y}-12-31`, calls: [], goal: 0, enabled: true, alert: true, note: '' },
 ];
