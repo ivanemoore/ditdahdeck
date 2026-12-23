@@ -1388,3 +1388,27 @@ html.nighttheme .fq, html.nighttheme .mb, html.nighttheme .sb, html.nighttheme .
 .pltripnote { margin: 2px 0 6px; padding: 6px 8px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .plform input:disabled, .plform select:disabled { opacity: .55; }
 .tpactive { margin-left: 2px; }
+
+/* FT8 waiting list: a station in another QSO, and when to call them */
+.qchip.busy { opacity: .6; border-style: dashed; }
+.qwhen { margin-left: auto; font-size: 12px; color: var(--dim); display: inline-flex; gap: 4px; align-items: center; }
+.qwhen select { font-size: 12px; padding: 1px 4px; }
+/* Band activity key */
+.f8keybtn { font-weight: 700; min-width: 24px; border-radius: 999px; }
+#dlgF8Key { width: min(680px, 96vw); }
+#dlgF8Key h3 { margin: 14px 0 6px; font-size: 14px; }
+.f8keytab { width: 100%; border-collapse: collapse; font-size: 13px; }
+.f8keytab td { padding: 4px 8px; vertical-align: middle; border-bottom: 1px solid var(--line); }
+.f8keytab td:first-child { white-space: nowrap; width: 1%; }
+.f8keytab .tag { font-size: 11px; }
+.f8keyrows { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.f8keyrow { display: grid; grid-template-columns: 210px 1fr; gap: 10px; align-items: center; }
+.f8keyrow .msg { padding: 2px 8px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.f8keyhunt { display: inline-block; padding: 2px 8px; box-shadow: inset 3px 0 0 var(--accent); background: var(--tint-accent); }
+.f8keycall { text-decoration: underline dotted; text-underline-offset: 3px; font-weight: 700; }
+/* Two or more buttons acting as one choice (Map / Compass) */
+.segbtns { display: inline-flex; }
+.segbtns > button { border-radius: 0; margin: 0; }
+.segbtns > button:first-child { border-radius: 8px 0 0 8px; }
+.segbtns > button:last-child { border-radius: 0 8px 8px 0; margin-left: -1px; }
+.segbtns > button.on { background: var(--tint-accent); color: var(--accent); border-color: var(--accent); position: relative; }

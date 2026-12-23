@@ -12,7 +12,7 @@ import { rigInfo, type Settings } from '../settings';
 import { Ft8Engine, guessRadioDevice, listAudioDevices, type DigiMode, type Ft8Decode } from './engine';
 import { cqIsForMe, DEFAULT_CUSTOM_HUNT, HUNT_MODES, matches, pickTarget, tagsFor, type HuntCtx, type HuntMode } from './hunt';
 import { level, palette, PALETTES } from '../palettes';
-import { categoryOf, colorCss, colorsWithDefaults } from './colors';
+import { categoryOf, colorCss, colorsWithDefaults, COLOR_CATS } from './colors';
 import { afterTx, answer, callCq, fmtReport, newQso, onDecode, parse, txMessage, type Parsed, type Qso as SeqQso } from './messages';
 
 export interface Ft8Contact { mode: DigiMode; call: string; grid?: string; rstSent: string; rstRcvd: string; freqHz: number; timeOn: string; country?: string }
@@ -118,7 +118,7 @@ export const ft8Html = (programs: string[]) => `
   <div class="f8cols">
     <div class="f8col">
       <div class="f8colh"><b>Band activity</b><span class="hint" id="f8BandN"></span><div class="spacer"></div>
-        <select id="f8Show" class="sm" aria-label="Show" title="Which decodes to list (stations calling you always show)"><option value="all">All decodes</option><option value="cq">CQs only</option><option value="cq73">CQs and 73s</option></select><button class="mini" id="f8RosterTgl" title="Call roster: one line per station heard (call, grid, country, state, signal, how long ago, whether they heard you), instead of every decode">Roster</button><select id="f8RosterExp" class="sm" aria-label="Keep stations" title="Drop a station from the roster when it hasn't been heard for this long" hidden>${[2, 5, 10, 15, 30].map((m) => `<option value="${m}">${m} min</option>`).join('')}</select><button class="mini" id="f8ClrBand" title="Clear band activity">Clear</button><button class="mini" id="f8EndBand" title="Jump to the newest decodes">${icon('save')}</button><label class="f8follow" title="Keep jumping to the newest decodes"><input type="checkbox" id="f8FollowBand" /> Follow</label></div>
+        <select id="f8Show" class="sm" aria-label="Show" title="Which decodes to list (stations calling you always show)"><option value="all">All decodes</option><option value="cq">CQs only</option><option value="cq73">CQs and 73s</option></select><button class="mini" id="f8RosterTgl" title="Call roster: one line per station heard (call, grid, country, state, signal, how long ago, whether they heard you), instead of every decode">Roster</button><select id="f8RosterExp" class="sm" aria-label="Keep stations" title="Drop a station from the roster when it hasn't been heard for this long" hidden>${[2, 5, 10, 15, 30].map((m) => `<option value="${m}">${m} min</option>`).join('')}</select><button class="mini" id="f8ClrBand" title="Clear band activity">Clear</button><button class="mini f8keybtn" id="f8Key" title="What the colours and labels mean" aria-label="Key to the colours and labels">?</button><button class="mini" id="f8EndBand" title="Jump to the newest decodes">${icon('save')}</button><label class="f8follow" title="Keep jumping to the newest decodes"><input type="checkbox" id="f8FollowBand" /> Follow</label></div>
       <div class="f8list" id="f8List"><p class="hint pad">Decodes appear here every 15 seconds. Click a station's line to call it now, or click its callsign to add it to the Waiting list.</p></div>
       <div class="f8list f8roster" id="f8Roster" hidden><p class="hint pad">Stations appear here as they're heard, one line each. Click one to call it.</p></div>
     </div>
@@ -491,8 +491,13 @@ export function initFt8(deps: Ft8Deps) {
     if (!who) { deps.flash('No station to skip'); return; }
     gaveUp.set(who, Date.now());
     if (priority?.call === who) priority = null;
+    for (let i = waiting.length - 1; i >= 0; i--) if (waiting[i].call === who) waiting.splice(i, 1);
     mineNote(`Skipped ${who} for ${S().skipMin ?? 30} min`);
+    const wasOn = txEnabled || S().hunt !== 'off';
     clearSequence();
+    // Someone waiting: they're next (before hunting picks a new station).
+    if (wasOn && waiting.length && checkReadyQuiet() && engine.running && takeNext()) void enableTx();
+    else renderQueue();
   });
   $('f8Clear').addEventListener('click', () => { priority = null; clearSequence(); mineNote('Cleared — nothing queued'); });
   /** Drop the current sequence (and stop a transmission that's queued or under way). Hunting, if on, keeps going. */
@@ -705,7 +710,9 @@ export function initFt8(deps: Ft8Deps) {
       const hit = parsed.find(({ p }) => p.from === priority!.call && (p.kind === 'CQ' || p.kind === 'RR73' || p.kind === '73'));
       if (hit) { const c = priority.call; priority = null; mineNote(`Calling ${c} (picked on the map)`); pick(hit.d, hit.p); renderQso(); }
     }
-    if (S().hunt !== 'off' && S().autoCall && free && !transmitting) {
+    // The Waiting list comes before hunting for new stations.
+    if (S().hunt !== 'off' && S().autoCall && free && !transmitting && waiting.length && takeNext()) void enableTx();
+    else if (S().hunt !== 'off' && S().autoCall && free && !transmitting) {
       for (const [c, t] of gaveUp) if (Date.now() - t > skipMs()) gaveUp.delete(c);
       const target = pickTarget(parsed.map(({ d, p }) => ({ p, snr: d.snr, item: d })), S().hunt, ctx, new Set(gaveUp.keys()));
       if (target) pick(target.item, target.p, true);
@@ -837,6 +844,46 @@ export function initFt8(deps: Ft8Deps) {
   setInterval(renderRoster, 2000);
   applyRosterUi();
 
+  // ---------------- Key: what the labels, colours and marks in Band activity mean ----------------
+  const keyDlg = document.createElement('dialog');
+  keyDlg.id = 'dlgF8Key';
+  document.body.append(keyDlg);
+  function openKey() {
+    const b = huntCtx().band ? `${huntCtx().band}m` : '40m';
+    const c = rowColors();
+    const tag = (kind: string, text: string, what: string) => `<tr><td><b class="tag ${kind}">${esc(text)}</b></td><td>${what}</td></tr>`;
+    const sample: Record<string, string> = { tome: `${deps.settings().myCall || 'N0CALL'} K1ABC FN42`, ends: 'W1AW K1ABC RR73', cq: 'CQ K1ABC FN42' };
+    keyDlg.innerHTML = `<form method="dialog">
+      <div class="sumhead"><h2>Band activity key</h2><span class="spacer"></span><button value="close" class="sm">Close</button></div>
+      <h3>Labels</h3>
+      <table class="f8keytab"><tbody>
+        ${tag('newdxcc', 'NEW DXCC', 'A country (DXCC entity) you\'ve never worked')}
+        ${tag('newdxccband', `DXCC ${b}`, `A country you've worked, but not on ${b}`)}
+        ${tag('newgrid', 'NEW GRID', 'A grid square you\'ve never worked')}
+        ${tag('newgridband', `GRID ${b}`, `A grid you've worked, but not on ${b}`)}
+        ${tag('act', 'POTA US-1234', 'An activator: calling CQ POTA, SOTA… or spotted as activating (with the reference when it\'s known)')}
+        ${tag('wkdband', `B4 ${b}`, `Worked before on ${b} (in your log)`)}
+        ${tag('wkd', 'WKD', 'Worked before, but on another band')}
+        <tr><td><span class="cty">United States</span></td><td>The station's country</td></tr>
+        <tr><td></td><td class="hint">No B4 or WKD label means a callsign you've never worked.</td></tr>
+      </tbody></table>
+      <h3>Line colours <span class="hint">(the first that applies wins; change them in Settings → Digital)</span></h3>
+      <div class="f8keyrows">${COLOR_CATS.filter((k) => c[k.key].on).map((k) =>
+        `<div class="f8keyrow"><span class="msg mono" style="color:${esc(c[k.key].fg)};${c[k.key].bg ? `background:${esc(c[k.key].bg)};` : ''}${k.key === 'tome' ? 'font-weight:600' : ''}">${esc(sample[k.key] ?? 'CQ K1ABC FN42')}</span><span><b>${esc(k.label)}</b> <span class="hint">${esc(k.hint)}</span></span></div>`).join('')}
+        <div class="f8keyrow"><span class="msg mono">W1AW K1ABC -12</span><span><b>Anything else</b> <span class="hint">Two other stations working each other</span></span></div>
+      </div>
+      <h3>Other marks</h3>
+      <table class="f8keytab"><tbody>
+        <tr><td><span class="f8keyhunt mono">CQ K1ABC FN42</span></td><td>Gold bar on the left: a station your Hunt setting would call</td></tr>
+        <tr><td><span class="mono"><u class="f8keycall">K1ABC</u></span></td><td>Dotted underline: click the callsign to add it to the Waiting list; click anywhere else on the line to call it now</td></tr>
+        <tr><td class="mono">-12 &nbsp;0.3 &nbsp;1150</td><td>Signal (dB), time offset (DT, seconds) and audio frequency (Hz)</td></tr>
+        <tr><td class="mono">&lt;W1AW/4&gt;</td><td>A callsign in angle brackets was sent as a short code: it's the call last heard with that code</td></tr>
+      </tbody></table>
+    </form>`;
+    keyDlg.showModal();
+  }
+  $('f8Key').addEventListener('click', openKey);
+
   function decorate(el: HTMLElement, p: Parsed, ctx: HuntCtx) {
     const tags = tagsFor(p, ctx);
     const d = p.from ? dxccOf(p.from) : null;
@@ -877,7 +924,7 @@ export function initFt8(deps: Ft8Deps) {
   }
 
   // ---------------- Callers waiting: stations that call while we're in another QSO are worked in turn ----------------
-  interface Waiting { call: string; p: Parsed; snr: number; freq: number; slot: number; at: number }
+  interface Waiting { call: string; p: Parsed; snr: number; freq: number; slot: number; at: number; last?: Parsed; lastAt?: number }
   const waiting: Waiting[] = [];
   const FRESH_MS = 45_000; // a caller heard this recently is still in their exchange with us
   const CALLING_KINDS = new Set(['GRID', 'CALLS', 'REPORT', 'RREPORT']);
@@ -890,7 +937,7 @@ export function initFt8(deps: Ft8Deps) {
       if (picked && w.p.to === deps.settings().myCall.toUpperCase()) { renderQueue(); return; }
       Object.assign(w, { p, snr: d.snr, freq: d.freq, slot: d.slot, at: Date.now() }); renderQueue(); return;
     }
-    waiting.push({ call: p.from, p, snr: d.snr, freq: d.freq, slot: d.slot, at: Date.now() });
+    waiting.push({ call: p.from, p, snr: d.snr, freq: d.freq, slot: d.slot, at: Date.now(), last: p, lastAt: Date.now() });
     mineNote(picked ? `${p.from} added to the Waiting list (${waiting.length} in line)` : `${p.from} called — waiting (${waiting.length} in line)`);
     renderQueue();
   }
@@ -904,17 +951,34 @@ export function initFt8(deps: Ft8Deps) {
     for (const { d, p } of parsed) {
       const w = p.from ? waiting.find((x) => x.call === p.from) : undefined;
       if (!w) continue;
-      w.freq = d.freq; w.snr = d.snr; w.slot = d.slot;
+      w.freq = d.freq; w.snr = d.snr; w.slot = d.slot; w.last = p; w.lastAt = Date.now();
       if (p.kind === 'CQ' && w.p.to !== deps.settings().myCall.toUpperCase()) { w.p = p; w.at = Date.now(); }
     }
   }
   /** Start the QSO with the next waiting caller. Keeps our slot and offset (they call us in our slot's partner slot). */
+  /**
+   * Whether a waiting station can be called now. "Right away" (the default) calls them whatever they're doing; "When
+   * they're free" waits until they call us, call CQ, or end their other QSO (RR73 / 73), or haven't been heard for a minute.
+   */
+  function freeNow(w: Waiting, my: string): boolean {
+    if (S().queueWhen !== 'free') return true;
+    const last = w.last ?? w.p;
+    if (last.to === my) return true;
+    if (last.kind === 'CQ' || last.kind === 'RR73' || last.kind === '73') return true;
+    return Date.now() - (w.lastAt ?? w.at) > 60_000;
+  }
+  let busyNoted = '';
   function takeNext(): boolean {
     pruneQueue();
-    const w = waiting.shift();
-    if (!w) { renderQueue(); return false; }
-    const wasCq = qso.cqMode;
     const my = deps.settings().myCall.toUpperCase();
+    const i = waiting.findIndex((x) => freeNow(x, my));
+    if (i < 0) {
+      if (waiting.length && busyNoted !== waiting[0].call) { busyNoted = waiting[0].call; mineNote(`${waiting[0].call} is in another QSO — calling them when it ends`); }
+      renderQueue(); return false;
+    }
+    const [w] = waiting.splice(i, 1);
+    busyNoted = '';
+    const wasCq = qso.cqMode;
     // Still in the middle of calling us: carry on from their message. Otherwise call them from the start.
     const fresh = w.p.to === my && Date.now() - w.at < FRESH_MS;
     const p = fresh ? w.p : parse(`CQ ${w.call}${w.p.grid ? ` ${w.p.grid}` : ''}`);
@@ -936,8 +1000,13 @@ export function initFt8(deps: Ft8Deps) {
     const el = $('f8Queue');
     el.hidden = !waiting.length;
     el.innerHTML = waiting.length ? `<span class="hint">Waiting:</span>${waiting.map((w, i) =>
-      `<span class="qchip" data-qi="${i}" title="Click to work ${esc(w.call)} next">${esc(w.call)} <em>${w.snr >= 0 ? '+' : ''}${w.snr}</em><button class="mini" data-qdel="${i}" aria-label="Remove">${icon('x')}</button></span>`).join('')}` : '';
+      `<span class="qchip ${freeNow(w, deps.settings().myCall.toUpperCase()) ? '' : 'busy'}" data-qi="${i}" title="Click to work ${esc(w.call)} next${freeNow(w, deps.settings().myCall.toUpperCase()) ? '' : ' (in another QSO now)'}">${esc(w.call)} <em>${w.snr >= 0 ? '+' : ''}${w.snr}</em><button class="mini" data-qdel="${i}" aria-label="Remove">${icon('x')}</button></span>`).join('')}`
+      + `<label class="qwhen" title="Call waiting stations right away, or wait until they're free (calling CQ, or done with their other QSO)">Call <select id="f8QWhen"><option value="now">right away</option><option value="free" ${S().queueWhen === 'free' ? 'selected' : ''}>when they're free</option></select></label>` : '';
   }
+  $('f8Queue').addEventListener('change', (e) => {
+    const t = e.target as HTMLSelectElement;
+    if (t.id === 'f8QWhen') { S().queueWhen = t.value === 'free' ? 'free' : 'now'; deps.save(); renderQueue(); }
+  });
   $('f8Queue').addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     const del = t.closest<HTMLElement>('[data-qdel]');

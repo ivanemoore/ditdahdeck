@@ -175,6 +175,7 @@ export interface Ft8Settings {
   rosterExpMin?: number;  // roster: drop stations not heard for this long
   rosterSort?: string; rosterDir?: 1 | -1;
   queueCallers?: boolean; // work stations that call while busy, in turn (default on)
+  queueWhen?: 'now' | 'free'; // call a waiting station right away (default) or when they're free of another QSO
   followBand?: boolean;   // keep Band activity scrolled to the newest decodes
   followMine?: boolean;   // keep My activity scrolled to the newest line
   colors?: Partial<Record<import('./ft8/colors').ColorKey, import('./ft8/colors').ColorRule>>; // Band activity colours

@@ -304,7 +304,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
   <form method="dialog">
     <h2 style="margin-top:0" id="potaTitle">Activation log files</h2>
     <p class="hint">One file per reference per UTC day, in each programme's format: POTA ADIF (CALL@PARK-YYYYMMDD.adi), SOTA CSV V2, WWFF ADIF (CALL@REF YYYYMMDD.adi), and ADIF for the others. None of these programmes accepts logs from apps directly, so upload the files on their websites.</p>
-    <div class="row" style="margin:4px 0 8px"><label>Programme <select id="potaSig"><option value="">All</option></select></label><span class="hint" id="potaCount"></span></div>
+    <div class="row" style="margin:4px 0 8px"><label>Programme <select id="potaSig"><option value="">All</option></select></label><label title="Which activations to list, by when they were">Show <select id="potaWhen"><option value="recent">Most recent activation</option><option value="24h">Last 24 hours</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="all">All</option></select></label><span class="hint" id="potaCount"></span></div>
     <div id="potaList" class="potalist"></div>
     <section id="potaUp" class="potaup">
       <h3>Online logbooks</h3>
@@ -544,6 +544,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label style="width:150px" title="How long a skipped (or given-up) station is left alone when hunting">Skip for (min) <input id="sF8Skip" inputmode="numeric" /></label>
     </div>
     <div class="row"><label><span><input type="checkbox" id="sF8Queue" /> Work everyone who calls: stations calling while I'm in a QSO wait in line and are answered in turn</span></label></div>
+    <div class="row"><label title="A station on the Waiting list may be in a QSO with someone else when it's their turn">Call waiting stations <select id="sF8QWhen"><option value="now">right away, even if they're in another QSO</option><option value="free">when they're free (calling CQ, or done with their other QSO)</option></select></label></div>
     <div class="row"><button type="button" class="sm" id="btnGpsTime">Set FT8 clock from GPS</button><span class="hint" id="gpsTimeNote">For the field without internet. Works where the device reports satellite time (most Android phones); Macs don't.</span></div>
     <p class="hint" id="sF8Note"></p>
     <h3>Band activity colours <span class="hint">(first matching line wins, like WSJT-X)</span></h3>

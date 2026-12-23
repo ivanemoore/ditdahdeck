@@ -25,6 +25,14 @@ export function bearing(a: [number, number], b: [number, number]): number {
   return (Math.atan2(y, x) / rad + 360) % 360;
 }
 
+/** The point a distance (miles) away on a bearing (°) from a. */
+export function destination(a: [number, number], brg: number, miles: number): [number, number] {
+  const rad = Math.PI / 180, d = miles / 3958.8, t = brg * rad, la = a[0] * rad, lo = a[1] * rad;
+  const lat = Math.asin(Math.sin(la) * Math.cos(d) + Math.cos(la) * Math.sin(d) * Math.cos(t));
+  const lon = lo + Math.atan2(Math.sin(t) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(lat));
+  return [lat / rad, ((lon / rad + 540) % 360) - 180];
+}
+
 /** Lat/lon → 6-character Maidenhead locator (e.g. DM43gl). */
 export function latLonToGrid(lat: number, lon: number): string {
   let x = lon + 180, y = lat + 90;

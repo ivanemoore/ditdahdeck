@@ -1,7 +1,8 @@
-// Activation summary: after QRT (or any time during an activation) a card with the QSO count, a map of where the
-// contacts were (bearing and distance from you), bands, modes and time on the air. It can be saved as a picture
-// to share, and each one is kept on this device with the log.
-import { bearing, distanceMiles, gridToLatLon } from '../geo';
+// Activation summary: after QRT (or any time during an activation) a card with the QSO count, where the contacts
+// were (on a world map, or as a compass of bearing and distance from you), bands, modes and time on the air. It can be
+// saved as a picture to share, and each one is kept on this device with the log.
+import { bearing, destination, distanceMiles, gridToLatLon } from '../geo';
+import { drawWorld, isWorldView, loadWorld, worldLoaded } from './worldmap';
 import { bandOf } from '../bands';
 import type { Qso } from '../log/qso';
 import { icon } from './icons';
@@ -21,7 +22,7 @@ export interface ActSummary {
   first: string;
   last: string;
   /** Contacts as bearing (°) and distance (mi) from where you were. */
-  points: { call: string; brg: number; mi: number }[];
+  points: { call: string; brg: number; mi: number; lat?: number; lon?: number }[];
   farthest?: { call: string; mi: number };
   grid: string;
 }
@@ -37,7 +38,7 @@ export function buildSummary(list: Qso[], refs: ActSummary['refs'], call: string
     bands[bl] = (bands[bl] ?? 0) + 1;
     modes[q.mode] = (modes[q.mode] ?? 0) + 1;
     const to = latLon(q);
-    if (home && to) points.push({ call: q.call, brg: bearing(home, to), mi: distanceMiles(home, to) });
+    if (home && to) points.push({ call: q.call, brg: bearing(home, to), mi: distanceMiles(home, to), lat: to[0], lon: to[1] });
   }
   const far = points.reduce<ActSummary['points'][number] | null>((m, p) => (!m || p.mi > m.mi ? p : m), null);
   const date = (sorted[0]?.timeOn ?? new Date().toISOString()).slice(0, 10);
@@ -53,7 +54,8 @@ const minutes = (s: ActSummary) => (s.first && s.last ? Math.max(0, Math.round((
 const hm = (m: number) => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
 
 /** Draw the card (1200 × 630, the usual size for a shared picture). `km` switches the distances. */
-export function drawCard(c: HTMLCanvasElement, s: ActSummary, km: boolean, colors: { accent: string; good: string }) {
+export type SumView = 'map' | 'compass';
+export function drawCard(c: HTMLCanvasElement, s: ActSummary, km: boolean, colors: { accent: string; good: string }, view: SumView = 'map') {
   c.width = 1200; c.height = 630;
   const g = c.getContext('2d')!;
   const bg = g.createLinearGradient(0, 0, 0, 630);
@@ -84,6 +86,7 @@ export function drawCard(c: HTMLCanvasElement, s: ActSummary, km: boolean, color
     s.farthest ? `Farthest: ${s.farthest.call}, ${dist(s.farthest.mi)}` : '',
   ];
   lines.forEach((t, i) => t && g.fillText(t.slice(0, 60), 56, 520 + i * 34));
+  if (view === 'map') { drawMap(g, s, colors); g.fillStyle = '#5c6b79'; g.font = font(400, 16); g.fillText('DitDahDeck', 1060, 610); return; }
   // Right: contacts around you (bearing, distance on a square-root scale so near and far both show).
   const cx = 920, cy = 320, R = 250;
   const maxMi = Math.max(500, ...s.points.map((p) => p.mi));
@@ -105,6 +108,21 @@ export function drawCard(c: HTMLCanvasElement, s: ActSummary, km: boolean, color
   g.fillStyle = '#5c6b79'; g.font = font(400, 16); g.fillText('DitDahDeck', 1060, 610);
 }
 
+/** Right half: the contacts on a world map (zoomed to fit them), great-circle lines from where you were. */
+function drawMap(g: CanvasRenderingContext2D, s: ActSummary, colors: { accent: string }) {
+  const home = gridToLatLon(s.grid);
+  if (!home) return;
+  // Older summaries kept only bearing and distance: work the place out from those.
+  const pts = s.points.map((p) => ({ call: p.call, mi: p.mi, ll: (p.lat != null && p.lon != null ? [p.lat, p.lon] : destination(home, p.brg, p.mi)) as [number, number] }));
+  const far = s.farthest?.call;
+  // The whole world is wide: give it more of the card (the text on the left stops short of x 530).
+  const world = isWorldView(home, pts.map((p) => p.ll));
+  drawWorld(g, world ? { x: 535, y: 60, w: 640, h: 510 } : { x: 640, y: 44, w: 520, h: 530 }, home, pts.map((p) => ({ ll: p.ll, label: p.call === far ? p.call : undefined })), {
+    sea: '#0d161e', land: '#2b3c4a', coast: '#4a5f70', border: 'rgba(140,160,178,.38)', grid: 'rgba(120,140,158,.10)',
+    line: 'rgba(255,209,102,.45)', dot: '#ffd166', home: colors.accent,
+  }, worldLoaded());
+}
+
 export interface SummaryDeps {
   km(): boolean;
   flash(m: string, bad?: boolean): void;
@@ -122,7 +140,8 @@ export function initSummary(d: SummaryDeps) {
   const dlg = document.createElement('dialog');
   dlg.id = 'dlgActSum';
   dlg.innerHTML = `<form method="dialog">
-    <div class="sumhead"><h2>Activation summary</h2><select id="sumPick" class="sm" aria-label="Earlier activations"></select><span class="spacer"></span>
+    <div class="sumhead"><h2>Activation summary</h2><select id="sumPick" class="sm" aria-label="Earlier activations"></select>
+      <span class="segbtns" role="group" aria-label="Show contacts as"><button type="button" class="sm" data-sumview="map">Map</button><button type="button" class="sm" data-sumview="compass">Compass</button></span><span class="spacer"></span>
       <button type="button" class="sm" id="sumSave">${icon('share')} Save picture</button><button value="close" class="sm">Close</button></div>
     <canvas id="sumCanvas" class="sumcanvas"></canvas>
     <p class="hint" id="sumNote"></p>
@@ -132,7 +151,20 @@ export function initSummary(d: SummaryDeps) {
   const pick = dlg.querySelector<HTMLSelectElement>('#sumPick')!;
   let cur: ActSummary | null = null;
   const css = (v: string, f: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || f;
-  const draw = () => { if (cur) drawCard(canvas, cur, d.km(), { accent: css('--accent', '#f5a524'), good: css('--good', '#3ddc97') }); };
+  const VKEY = 'rigdeck.sumview.v1';
+  let view: SumView = (() => { try { return localStorage.getItem(VKEY) === 'compass' ? 'compass' : 'map'; } catch { return 'map'; } })();
+  const draw = () => {
+    dlg.querySelectorAll<HTMLElement>('[data-sumview]').forEach((b) => b.classList.toggle('on', b.dataset.sumview === view));
+    if (!cur) return;
+    drawCard(canvas, cur, d.km(), { accent: css('--accent', '#f5a524'), good: css('--good', '#3ddc97') }, view);
+    // The map outlines load on first use: draw again once they're here.
+    if (view === 'map' && !worldLoaded()) void loadWorld().then(draw).catch(() => { /* drawn without land */ });
+  };
+  dlg.querySelectorAll<HTMLElement>('[data-sumview]').forEach((b) => b.addEventListener('click', () => {
+    view = b.dataset.sumview === 'compass' ? 'compass' : 'map';
+    try { localStorage.setItem(VKEY, view); } catch { /* private mode */ }
+    draw();
+  }));
   const fillPick = () => {
     const all = loadSummaries();
     pick.innerHTML = all.map((s) => `<option value="${esc(s.id)}">${esc(s.date)} · ${esc(s.refs.map((r) => r.ref).join(', '))} · ${s.count} QSOs</option>`).join('');

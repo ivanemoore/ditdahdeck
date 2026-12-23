@@ -223,8 +223,10 @@ whether you've worked them before.
 3. Work your hunters: on the Activate page for phone and CW, or on the Digital screen for FT8/FT4.
 4. **Re-spot** when it goes quiet. **P2P** in the activation bar counts other activators you haven't worked on
    that band today; click it to show only them.
-5. **QRT** sends a QRT spot to every program, shows the **activation summary** (QSOs, a map of where your contacts
-   were, bands, modes and time on the air; **Save picture** to share it) and offers to finish the activation (log
+5. **QRT** sends a QRT spot to every program, shows the **activation summary** (QSOs, where your contacts were, bands,
+   modes and time on the air; **Save picture** to share it). **Map** shows the contacts on a world map, zoomed to
+   fit them, with great-circle lines from you; **Compass** shows their bearing and distance. It remembers which you
+   picked. and offers to finish the activation (log
    files and uploads, [section 10](#10-after-the-activation-log-files-and-uploads)). **Summary** shows it any time
    during the activation, and Logbook ⋯ → **Activation summaries…** has the earlier ones.
 
@@ -355,13 +357,19 @@ top left picks FT8 or FT4 (described first) or one of the [other digital modes](
 - Click a station's line in **Band activity** to call it now.
 - Click just its **callsign** to add it to the **Waiting** list without interrupting what you're doing. Stations
   stay in the list until you work them or remove them (✕). Click a chip to work that station next (or now, if
-  nothing's going on).
+  nothing's going on). The Waiting list comes first: when a QSO ends, or you **Skip** one, the next station in line
+  is called before Hunt looks for anyone new.
+- **Call (waiting stations):** at the end of the Waiting list, or in Settings → Digital. **Right away** (the
+  default) calls the next station even if they're in a QSO with someone else. **When they're free** waits until
+  they call you, call CQ, end their other QSO (RR73 / 73) or go quiet for a minute, and works anyone free in the
+  meantime. A station that's busy shows faded, with a dashed outline.
 - **Hunt** picks stations for you: Anyone, DX, Activators, New grids, New countries, or **Custom…** (your own
   lists of calls, countries and grids). With auto-call on it answers the best match each slot.
 
 **Reading the lists**
 - Band activity is coloured: calling you, new DXCC, new grid, activators, worked before (B4), CQ, 73. The tags
-  show NEW DXCC, NEW GRID and the activator's park. Colours can be changed in Settings → Digital.
+  show NEW DXCC, NEW GRID and the activator's park. Colours can be changed in Settings → Digital. **?** in the
+  Band activity heading shows a key to every label, colour and mark.
 - Band activity and My activity each have **Clear**, **⤓** (jump to the newest line) and **Follow** (keep
   jumping to the newest).
 - **Roster** turns Band activity into a call roster like GridTracker's: one line per station instead of every
@@ -500,7 +508,9 @@ Android apps check for new confirmations every six hours by themselves; **Check 
 
 ## 10. After the activation: log files and uploads
 
-Press **QRT** and finish the activation, or use Logbook ⋯ → **Activation log files…**:
+Press **QRT** and finish the activation, or use Logbook ⋯ → **Activation log files…**. **Show** picks which
+activations are listed: the most recent one (all the references you activated together), the last 24 hours, 7 or
+30 days, or all. After QRT it starts at the most recent activation.
 
 ![Activation log files](howto/13-activation-files.png)
 

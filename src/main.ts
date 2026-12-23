@@ -3105,6 +3105,7 @@ function fillSettingsForm() {
   inp('#sF8Rep').value = String(settings.ft8.maxRepeats);
   inp('#sF8Skip').value = String(settings.ft8.skipMin ?? 30);
   inp('#sF8Queue').checked = settings.ft8.queueCallers !== false;
+  ($('#sF8QWhen') as HTMLSelectElement).value = settings.ft8.queueWhen === 'free' ? 'free' : 'now';
   renderColorTable(colorsWithDefaults(settings.ft8.colors));
   $('#sF8Note').textContent = `${settings.rig === 'g90'
     ? 'G90: use an audio interface (e.g. Digirig) on the G90\'s audio jacks; DitDahDeck keys the radio over CI-V.'
@@ -3226,6 +3227,7 @@ function applySettingsForm(final: boolean) {
     skipMin: Math.max(1, Math.min(720, Number(inp('#sF8Skip').value) || 30)),
     colors: readColorTable(),
     queueCallers: inp('#sF8Queue').checked,
+    queueWhen: ($('#sF8QWhen') as HTMLSelectElement).value === 'free' ? 'free' : 'now',
   };
   ft8.applySettings();
   const list = (sel: string) => inp(sel).value.split(',').map((x) => x.trim()).filter(Boolean);
@@ -4004,9 +4006,29 @@ const dlgPota = $('#dlgPota') as HTMLDialogElement;
 let actG: ActGroup[] = [];
 let actPreselect: Set<string> | null = null;
 const groupKey = (g: ActGroup) => `${g.sig}|${g.ref}|${g.date}`;
+/** The first and last QSO times of an activation (ms). */
+const groupSpan = (g: ActGroup): [number, number] => { const t = g.qsos.map((q) => Date.parse(q.timeOn)).filter(Number.isFinite); return t.length ? [Math.min(...t), Math.max(...t)] : [0, 0]; };
+/**
+ * The most recent activation: the references worked last, together (an n-fer is several references at once, so all
+ * whose QSOs overlap the newest one, give or take an hour).
+ */
+function recentGroups(): Set<ActGroup> {
+  const spans = actG.map((g) => [g, groupSpan(g)] as const);
+  const newest = spans.reduce<readonly [ActGroup, [number, number]] | null>((m, x) => (!m || x[1][1] > m[1][1] ? x : m), null);
+  if (!newest) return new Set();
+  const [a, b] = newest[1], hr = 3600_000;
+  return new Set(spans.filter(([, [s0, s1]]) => s1 >= a - hr && s0 <= b + hr).map(([g]) => g));
+}
+function inWhen(g: ActGroup, when: string): boolean {
+  if (when === 'all') return true;
+  if (when === 'recent') return recentGroups().has(g);
+  const days = when === '24h' ? 1 : when === '7d' ? 7 : 30;
+  return groupSpan(g)[1] >= Date.now() - days * 86_400_000;
+}
 function renderActFiles() {
   const sig = ($('#potaSig') as HTMLSelectElement).value;
-  const list = actG.filter((g) => !sig || g.sig === sig);
+  const when = ($('#potaWhen') as HTMLSelectElement).value;
+  const list = actG.filter((g) => (!sig || g.sig === sig) && inWhen(g, when));
   $('#potaCount').textContent = `${list.length} activation${list.length === 1 ? '' : 's'}`;
   $('#potaList').innerHTML = list.length ? list.map((g) => {
     const i = actG.indexOf(g);
@@ -4039,12 +4061,15 @@ function openActFiles(opts: { preselect?: ActGroup[]; title?: string } = {}) {
   const sigs = [...new Set(actG.map((g) => g.sig))];
   ($('#potaSig') as HTMLSelectElement).innerHTML = '<option value="">All</option>' + sigs.map((x) => `<option>${esc(x)}</option>`).join('');
   $('#potaTitle').textContent = opts.title ?? 'Activation log files';
+  // Just finished: only that activation (change Show for older ones). Opened from the menu: the last 30 days.
+  ($('#potaWhen') as HTMLSelectElement).value = opts.preselect ? 'recent' : (actG.length > 20 ? '30d' : 'all');
   renderActFiles();
   renderUploadNote();
   if (!dlgPota.open) dlgPota.showModal();
 }
 $('#btnPotaFiles').addEventListener('click', () => openActFiles());
 $('#potaSig').addEventListener('change', renderActFiles);
+$('#potaWhen').addEventListener('change', renderActFiles);
 $('#btnPotaSave').addEventListener('click', async () => {
   const chosen = [...document.querySelectorAll<HTMLInputElement>('[data-pg]')].filter((c) => c.checked).map((c) => actG[Number(c.dataset.pg)]);
   if (!chosen.length) return;
