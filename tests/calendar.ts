@@ -34,6 +34,7 @@ for (const [id, t] of want) { const got = first(id); ok(got.includes(t), `${id} 
 ok(first('na-sprint-cw').includes('2027-09-12T00:00'), 'NA Sprint September: Sunday 12 Sep 0000Z');
 ok(first('pota-syp').includes('2027-01-16T00:00') && first('pota-syp').includes('2027-04-17T00:00'), 'POTA Support Your Parks: 3rd full weekends');
 ok(first('w7p').includes('2027-02-13T00:00') && runsOf(CAL_DEFS.find((x) => x.id === 'w7p')!, new Date('2030-01-01T00:00:00Z'), new Date('2031-01-01T00:00:00Z'))[0]?.end.toISOString() === '2030-02-25T00:00:00.000Z', 'W7P Pluto: listed dates, 9 days (2030: 16–24 Feb)');
+{ const r = runsOf(CAL_DEFS.find((x) => x.id === 'rt66')!, Y0, Y1)[0]; ok(iso(r.start) === '2027-09-11T00:01' && r.end.toISOString() === '2027-09-20T00:00:00.000Z', `Route 66: 0001Z Sep 11 – 2359Z Sep 19 (${iso(r.start)} – ${iso(r.end)})`); }
 // weekly and monthly
 const wk = entriesBetween(new Date('2026-12-21T00:00:00Z'), new Date('2026-12-28T00:00:00Z')).filter((e) => e.def?.id === 'cwt').map((e) => iso(e.start));
 ok(wk.length === 4 && wk.includes('2026-12-23T13:00') && wk.includes('2026-12-24T07:00'), `CWT four sessions a week (${wk.join(' ')})`);

@@ -615,7 +615,7 @@ from event stations are tagged, and Stats → Events shows which stations you've
   (the exchange), who to work, power and operating-time limits, categories, scoring, whether you need to register,
   what to log, how and when to send in your log, the Cabrillo contest name, tips, and **Official rules and site**.
   If you made QSOs during it, it says how many.
-- Special events with their own stations (13 Colonies, 12 Days of Christmas, Bigfoot, W7P Pluto from Lowell
+- Special events with their own stations (13 Colonies, 12 Days of Christmas, Bigfoot, Route 66 On The Air, W7P Pluto from Lowell
   Observatory, and the Chasing Cornwallis Challenge stations K4C–K4Y) have **Add to my Events**:
   that adds the event with its station list and spot alerts on, so its stations are tagged and alert you when
   spotted, and your progress shows. **Add N calls to the alert list** puts the stations on your spot alert list instead

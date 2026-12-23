@@ -32,6 +32,9 @@ export const EVENT_TEMPLATES: Omit<EventDef, 'id'>[] = [
   { name: 'W7P Pluto', emoji: '🪐', start: `${y}-02-13`, end: `${y}-02-21`, goal: 1, enabled: true, alert: true,
     calls: ['W7P'], bonus: ['W7P/0'],
     note: 'Pluto discovery countdown from Lowell Observatory, Flagstaff (NADXA), 9 days each February through 2030. Work W7P once a year for the 10-year Clean Sweep; W7P/0 (N3PDT) can fill a missed year. Try 7.290, 14.090, 14.290, 21.290 MHz.' },
+  { name: 'Route 66 On The Air', emoji: '🛣️', start: `${y}-09-11`, end: `${y}-09-19`, goal: 22, enabled: true, alert: true,
+    calls: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((c) => `W6${c}`),
+    note: 'Citrus Belt ARC (w6jbt.org): about 22 stations with 1×1 W6 calls along Route 66, Santa Monica to Chicago. The list covers W6A–W6Z since the exact calls change each year. Certificate and decals: apply on w6jbt.org after working at least one.' },
   { name: 'W1AW portable (all states)', emoji: '📻', start: `${y}-01-01`, end: `${y}-12-31`, calls: ['W1AW/*'], goal: 50, enabled: false, alert: false, note: '' },
   { name: 'Custom event', emoji: '⭐', start: `${y}-01-01`, end: `${y}-12-31`, calls: [], goal: 0, enabled: true, alert: true, note: '' },
 ];
