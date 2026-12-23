@@ -72,6 +72,7 @@ import { addSplitter, clamp } from './ui/splitter';
 import { initBackup } from './ui/backup';
 import { buildSettingsNav, type SettingsNav } from './ui/settingsnav';
 import { buildSummary, initSummary } from './ui/actsummary';
+import { cwHelp, showHelp, ssbHelp } from './ui/help';
 import type { CwRecorder } from './ui/practice';
 import { initRigAuto, opModeKey } from './rigauto';
 import { CachedTiles, clearTileCache, tileCacheStats } from './maptiles';
@@ -359,9 +360,10 @@ async function setPtt(on: boolean) {
   await radio.setPtt(on).catch((e) => log('err', e.message));
 }
 $('#btnPtt').addEventListener('click', () => void setPtt(!st.tx));
+// ? help for the screen you're on: SSB or CW (the Digital screen has its own).
+$('#btnHelp').addEventListener('click', () => showHelp(curOpMode() === 'cw' ? 'CW' : 'SSB', curOpMode() === 'cw' ? cwHelp() : ssbHelp()));
 $('#power').addEventListener('change', (e) => radio?.setPower(Number((e.target as HTMLInputElement).value)));
 $('#power').addEventListener('input', (e) => { $('#powerVal').textContent = `${(e.target as HTMLInputElement).value} W`; });
-$('#btnTune').addEventListener('click', () => void rigAuto.tune());
 
 // ======================================================================
 // CW strip
@@ -595,6 +597,8 @@ function syncOpModeUi() {
   const sel = $('#opMode') as HTMLSelectElement | null;
   if (sel && !sel.dataset.picking && sel.value !== m) sel.value = m;
   if (settings.opMode !== m) { settings.opMode = m; save(settings); }
+  // PTT only on SSB (it's still there while transmitting, to stop).
+  $('#btnPtt').classList.toggle('nomode', m !== 'ssb' && !st.tx);
 }
 /**
  * Switch between SSB, CW and Digital. This is the one place the band and mode change by themselves:
@@ -1440,7 +1444,7 @@ const isWatched = (sp: Spot) => {
   const why = alertReason(sp, { ...settings.alerts, newPark: false, newDxcc: false }, { newDxcc: () => false, newPark: () => false });
   return !!why;
 };
-const sfCount = () => hideCount(settings.spots.hide) + settings.spots.modes.length;
+const sfCount = () => hideCount(settings.spots.hide) + settings.spots.modes.length + (settings.spots.maxAgeMin !== 30 ? 1 : 0);
 function spotModesOffered(): string[] {
   const present = spots.map((sp) => modeKey(sp.mode)).filter((m) => m !== 'CW' && m !== 'SSB' && !NOT_A_MODE.has(m));
   return [...new Set([...DATA_MODES, ...present, ...settings.spots.modes.filter((m) => m !== 'CW' && m !== 'SSB' && !NOT_A_MODE.has(m))])];
@@ -1449,7 +1453,7 @@ function renderSfMenu() {
   const h = settings.spots.hide;
   const ms = new Set(settings.spots.modes);
   const n = sfCount();
-  for (const id of ['#btnSf', '#f8Sf']) { $(id).innerHTML = n ? `Spot Filters: <b>${n}</b> ▾` : 'Spot Filters ▾'; $(id).classList.toggle('on', n > 0); }
+  for (const id of ['#btnSf']) { $(id).innerHTML = n ? `Spot Filters: <b>${n}</b> ▾` : 'Spot Filters ▾'; $(id).classList.toggle('on', n > 0); }
   const item = (key: string, label: string, on: boolean, title = '') => `<button class="menuitem ${on ? 'on' : ''}" data-sf="${key}" title="${esc(title)}"><span class="check">${on ? '✓' : ''}</span>${label}</button>`;
   const chip = (m: string) => `<button class="sm ${ms.has(m) ? 'on' : ''}" data-spmode="${esc(m)}">${esc(m)}</button>`;
   const scopes: [WorkedScope, string][] = [['bandToday', 'on this band today'], ['today', 'today, any band'], ['band', 'ever, on this band'], ['ever', 'ever, any band']];
@@ -1457,6 +1461,7 @@ function renderSfMenu() {
   const watching = settings.alerts.calls.length + settings.alerts.refs.length + settings.alerts.programs.length;
   $('#sfMenu').innerHTML = `
     <div class="sfsec"><button class="menuitem" data-sf="reset" title="All programs, all modes, all bands, the last 30 minutes, nothing hidden"><span class="check">↺</span>Reset all spot filters</button></div>
+    <div class="sfsec"><label class="sfage" title="Leave out spots older than this">Spots from the last <select id="fAge" class="sm">${[10, 20, 30, 60].map((m) => `<option value="${m}" ${settings.spots.maxAgeMin === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></label></div>
     <div class="sfsec"><div class="sfh">Modes <button class="linkbtn" data-sf="allmodes">${ms.size ? 'All modes' : ''}</button></div>
       <div class="sfchips">${chip('CW')}${chip('SSB')}</div>
       <div class="sfchips">${spotModesOffered().map(chip).join('')}</div>
@@ -1492,7 +1497,6 @@ function toggleSfMenu(btn: HTMLElement) {
   }
 }
 $('#btnSf').addEventListener('click', (e) => { e.stopPropagation(); toggleSfMenu($('#btnSf')); });
-$('#f8Sf').addEventListener('click', (e) => { e.stopPropagation(); toggleSfMenu($('#f8Sf')); });
 $('#sfMenu').addEventListener('click', (e) => {
   e.stopPropagation();
   const t = e.target as HTMLElement;
@@ -1524,7 +1528,7 @@ $('#sfMenu').addEventListener('change', (e) => {
   settings.spots.hide.workedScope = r.value as WorkedScope; settings.spots.hide.worked = true;
   save(settings); renderSfMenu(); renderSpots();
 });
-document.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('#sfDrop, #sfMenu, #f8Sf')) ($('#sfMenu') as HTMLElement).hidden = true; });
+document.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('#sfDrop, #sfMenu')) ($('#sfMenu') as HTMLElement).hidden = true; });
 
 function renderFilters() {
   const present = new Set(spots.flatMap((s) => s.sigs).filter((x) => x !== 'DX' && /OTA$/.test(x)));
@@ -1566,7 +1570,8 @@ $('#sigChips').addEventListener('click', (e) => {
   if (v === 'DX' || COMMENT_PROGRAMS.includes(v)) void refreshSpots();
 });
 $('#fBand').addEventListener('change', () => renderSpots());
-$('#fAge').addEventListener('change', (e) => { settings.spots.maxAgeMin = Number((e.target as HTMLSelectElement).value); save(settings); renderSpots(); });
+// The age select lives in the Spot Filters menu, which is redrawn: listen on the menu.
+$('#sfMenu').addEventListener('change', (e) => { const t = e.target as HTMLSelectElement; if (t.id !== 'fAge') return; settings.spots.maxAgeMin = Number(t.value); save(settings); renderSpots(); renderSfMenu(); });
 inp('#fCall').addEventListener('input', () => renderSpots());
 $('#btnSpRefresh').addEventListener('click', () => void refreshSpots());
 document.querySelectorAll<HTMLElement>('[data-sort]').forEach((th) => th.addEventListener('click', () => {
@@ -1586,7 +1591,7 @@ function rigBand() {
 function labelRigBand() {
   const o = ($('#fBand') as HTMLSelectElement).querySelector('option[value="@rig"]');
   const rb = rigBand();
-  if (o) o.textContent = `Rig's band${rb ? ` (${rb.name}m)` : st.connected ? '' : ' (not connected)'}`;
+  if (o) o.textContent = `Rig's${rb ? ` (${rb.name}m)` : ''}`;
 }
 /** The spot filters as set now (Programs, band, modes, age, QRT). */
 function spotFilterOpts() {
@@ -1700,7 +1705,7 @@ function renderSpots() {
   renderFilters();
   updateP2pChip();
   labelRigBand();
-  ($('#fAge') as HTMLSelectElement).value = String(settings.spots.maxAgeMin);
+  { const a = document.querySelector<HTMLSelectElement>('#fAge'); if (a) a.value = String(settings.spots.maxAgeMin); }
   const list = visibleSpots();
   const today = new Date().toISOString().slice(0, 10);
   const worked = new Set(qsos.filter((q) => q.timeOn.slice(0, 10) === today).map((q) => q.call));
@@ -1747,8 +1752,7 @@ function renderSpots() {
     </div>`).join('') || `<p class="hint" style="padding:16px">${esc(emptySpotsText())}</p>`;
   const base = $('#spStatus').dataset.base;
   $('#spStatus').textContent = `${list.length} spots${lastSpotFetch ? ` · ${ageText(lastSpotFetch)} ago` : ''}${base ? ` · ${base}` : ''}`;
-  $('#btnSpRefresh').innerHTML = `${icon('refresh')} ${list.length}`;
-  $('#btnSpRefresh').title = $('#spStatus').textContent;
+  $('#btnSpRefresh').title = `Refresh spots · ${$('#spStatus').textContent}`;
   renderMap(list);
   renderActivity(list);
   renderBand();
@@ -2494,6 +2498,7 @@ function render(s: RadioState) {
   const rm = $('#rigMode') as HTMLSelectElement;
   if (document.activeElement !== rm && RIG_MODES.includes(s.mode)) rm.value = s.mode;
   $('#btnPtt').classList.toggle('tx', s.tx);
+  $('#btnPtt').classList.toggle('nomode', curOpMode() !== 'ssb' && !s.tx);
   $('#btnPtt').textContent = s.tx ? 'TX' : 'PTT';
   const pct = (v: number | null) => `${Math.round((v ?? 0) * 100)}%`;
   $('#mS').style.width = s.tx ? '0%' : pct(s.sMeter);
@@ -2699,7 +2704,6 @@ function makeRadio(t: Transport): Radio & { stopCw?: () => void } {
 /** Fit the rig bar to what the connected radio can do. */
 function applyCaps(r: Radio) {
   // No Tune button for radios without a tuner DitDahDeck can start (QMX, (tr)uSDX).
-  ($('#btnTune') as HTMLElement).classList.toggle('gone', !r.caps.hasTuner);
   const pw = inp('#power');
   pw.min = String(r.caps.minPowerW); pw.max = String(r.caps.maxPowerW);
   const sel = $('#rigMode') as HTMLSelectElement;
@@ -3028,6 +3032,7 @@ function fillSettingsForm() {
   inp('#sTiles').value = (settings as Settings & { tileUrl?: string }).tileUrl ?? '';
   ($('#dBase') as HTMLSelectElement).value = String(settings.display.base);
   ($('#dTable') as HTMLSelectElement).value = String(settings.display.table);
+  ($('#dMenu') as HTMLSelectElement).value = String(settings.display.menu ?? 0);
   ($('#dLog') as HTMLSelectElement).value = String(settings.display.log);
   ($('#dFreq') as HTMLSelectElement).value = String(settings.display.freq);
   ($('#dFont') as HTMLSelectElement).value = settings.display.font;
@@ -3524,6 +3529,8 @@ function applyDisplay(d = settings.display) {
   r.setProperty('--fs-table', `${Math.round(d.table * k)}px`);
   r.setProperty('--fs-log', `${Math.round(d.log * k)}px`);
   r.setProperty('--fs-freq', `${Math.round(d.freq * k)}px`);
+  document.documentElement.classList.toggle('menufs', !!d.menu);
+  if (d.menu) r.setProperty('--fs-menu', `${Math.round(d.menu * k)}px`);
   document.documentElement.classList.toggle('fieldmode', !!d.field);
   // Night theme after dark (it keeps the accent the user picked out, so everything stays red).
   nightNow = !!d.autoNight && darkOutside();
@@ -3540,7 +3547,7 @@ function applyDisplay(d = settings.display) {
   setTimeout(() => map?.invalidateSize(), 50);
 }
 const readDisplay = (): Settings['display'] => ({
-  base: Number(($('#dBase') as HTMLSelectElement).value), table: Number(($('#dTable') as HTMLSelectElement).value),
+  base: Number(($('#dBase') as HTMLSelectElement).value), table: Number(($('#dTable') as HTMLSelectElement).value), menu: Number(($('#dMenu') as HTMLSelectElement).value) || undefined,
   log: Number(($('#dLog') as HTMLSelectElement).value), freq: Number(($('#dFreq') as HTMLSelectElement).value),
   font: ($('#dFont') as HTMLSelectElement).value as Settings['display']['font'],
   poUnit: ($('#dPoUnit') as HTMLSelectElement).value as 'pct' | 'w', poFullW: Number(inp('#dPoFull').value) || 0,
@@ -3558,7 +3565,7 @@ function poText(frac: number): string {
   const w = frac * full;
   return `${w < 10 ? w.toFixed(1) : Math.round(w)} W`;
 }
-['#dBase', '#dTable', '#dLog', '#dFreq', '#dFont'].forEach((id) => $(id).addEventListener('change', () => applyDisplay(readDisplay())));
+['#dBase', '#dTable', '#dMenu', '#dLog', '#dFreq', '#dFont'].forEach((id) => $(id).addEventListener('change', () => applyDisplay(readDisplay())));
 
 // Grid: offer the activation site's grid, or this device's GPS position.
 function siteGrid(): { grid: string; ref: string; name: string } | null {
@@ -4169,7 +4176,7 @@ function renderRigPanel() {
   if (!radio || !st.connected) { el.innerHTML = `<span class="hint">${st.connected ? 'No extra controls for this radio.' : 'Connect the radio to use these controls.'}</span>`; return; }
   rigPanelMode = st.mode;
   const groups = ['Receive', 'Filter', 'Noise', 'Transmit'] as const;
-  const vfo = `<div class="rpgroup"><span class="rplabel">VFO</span><button class="sm" data-vfo="1" title="Switch between VFO A and B">A/B <span class="hint">(on ${esc(st.vfo ?? 'A')})</span></button></div>`;
+  const vfo = `<div class="rpgroup"><span class="rplabel">VFO</span><button class="sm" data-vfo="1" title="Switch between VFO A and B">A/B <span class="hint">(on ${esc(st.vfo ?? 'A')})</span></button>${radio.caps.hasTuner ? `<button class="sm" data-atu="1" title="Run the radio's antenna tuner (at low power, then back to your power)">${icon('tune')} Tune</button>` : ''}</div>`;
   el.innerHTML = vfo + groups.map((g) => {
     const items = ctrls.filter((c) => c.group === g);
     if (!items.length) return '';
@@ -4202,6 +4209,7 @@ $('#btnRigPanel').addEventListener('click', () => {
   }
 });
 $('#rigPanel').addEventListener('click', async (e) => {
+  if ((e.target as HTMLElement).closest('[data-atu]')) { void rigAuto.tune(); return; }
   if ((e.target as HTMLElement).closest('[data-vfo]')) {
     if (radio) { await radio.selectVfo(st.vfo === 'A' ? 'B' : 'A').catch((err: Error) => log('err', err.message)); setTimeout(renderRigPanel, 400); }
     return;
@@ -4470,6 +4478,7 @@ $('#avTrip').addEventListener('click', () => tripPlanner.open());
 const openSchedules = () => { const r = activeRefs(settings)[0]; planner.open(r?.ref, undefined, r?.sig); };
 $('#btnPlan').addEventListener('click', openSchedules);
 $('#avPlan').addEventListener('click', openSchedules);
+$('#avHelp').addEventListener('click', () => showHelp(curOpMode() === 'cw' ? 'CW' : 'SSB', curOpMode() === 'cw' ? cwHelp() : ssbHelp(), 'activate'));
 // The satellites window (and the orbit maths) loads the first time it's opened.
 let satWinP: Promise<{ open(): Promise<void> }> | null = null;
 $('#btnSats').addEventListener('click', async () => {

@@ -29,7 +29,7 @@ export interface Settings {
   mySig: string;          // legacy (pre-0.4); migrated into activations
   activations: { sig: string; ref: string }[];
   spotting: { hotaKey: string; spotholeKey: string; gmaPassword: string; tilesPin: string; comment: string; clusterOn: boolean; clusterHost: string; clusterPort: number; spottedHamKey?: string; spottedHamOn?: boolean; spottedHamFeed?: boolean };
-  display: { base: number; log: number; table: number; freq: number; font: 'system' | 'rounded' | 'mono'; poUnit: 'pct' | 'w'; poFullW: number;
+  display: { base: number; log: number; table: number; freq: number; /** Menu bar text (px); 0 = same as text. */ menu?: number; font: 'system' | 'rounded' | 'mono'; poUnit: 'pct' | 'w'; poFullW: number;
     /** Field mode: bigger text and higher contrast, for sunlight. */ field?: boolean;
     /** Colour-blind friendly colours: red-green (deuteranopia, protanopia) or blue-yellow (tritanopia). */ cvd?: 'off' | 'rg' | 'by';
     /** Switch to the red Night theme from dusk to dawn where you are. */ autoNight?: boolean;

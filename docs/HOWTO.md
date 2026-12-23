@@ -149,15 +149,21 @@ own audio-over-USB stream (what the truSDX drivers use) isn't supported yet.
 
 From the top:
 - **Rig bar:** the frequency (scroll, drag or click the digits; ↑/↓ and ←/→ on the Mac), band, mode, S / PO /
-  SWR meters, power, **Tune**, **Rig ▾** (filters, noise reduction, notch, split, VFO A/B) and **PTT**.
+  SWR meters, power, **Rig ▾** (VFO A/B, **Tune** for the radio's antenna tuner, filters, noise reduction, notch,
+  split) and **PTT** (on SSB only).
 - **Activation bar** (while activating): your references, QSOs toward the goal (10 for POTA), per-band counts,
   the time on the air, time since your last QSO, **P2P** (other activators on the air), **Re-spot** (it glows
   after 10 quiet minutes), **Summary** and **QRT**.
-- **Filters and toolbar:** Programs, Spot Filters, band, age and call search on the left. On the right: the
-  **SFI / K** pill (solar flux and K-index; the dot shows how the radio's band is doing right now; click it for
-  band conditions by day and night and to turn on the greyline), **Sats** (with a 2 m / 70 cm radio), **Map**,
-  **Band** (a band map), **Activate**,
-  **Waterfall** (a plain waterfall: click a signal to tune to it) and **Logbook**.
+- **Filters and toolbar:** Programs, **Spot Filters** (including how old a spot can be), band (**All**, **Rig's**
+  or one band), call search and ↻ refresh (point at it for how many spots there are) on the left. On the right, as
+  icons (point at one for its name): **?** help for the screen you're on, band conditions (solar flux and K-index;
+  the dot shows how the radio's band is doing right now; click it for band conditions by day and night and to turn
+  on the greyline), **Sats** (with a 2 m / 70 cm radio), Map, Band map, Activate, Waterfall (a plain waterfall:
+  click a signal to tune to it), Logbook (with the QSO count), Field mode and Settings.
+- **Help:** **?** on the main screen, the Activate page and the Digital screen shows what every button and icon
+  does there (SSB, CW or Digital).
+- **Menu text size:** Settings → Display → **Menus** sets the size of the text in the bars at the top of each
+  screen, separately from the rest.
 - **Spots:** one line per station, with the frequency in its band's colour. Spots of the same station from
   different sources are merged (the ×2 next to the age). ✓ marks stations worked today and ★ parks you haven't
   hunted. On the Mac the row's buttons appear when you point at it.
@@ -226,8 +232,8 @@ whether you've worked them before.
 5. **QRT** sends a QRT spot to every program, shows the **activation summary** (QSOs, where your contacts were, bands,
    modes and time on the air; **Save picture** to share it). **Map** shows the contacts on a world map, zoomed to
    fit them, with great-circle lines from you; **Compass** shows their bearing and distance. It remembers which you
-   picked. and offers to finish the activation (log
-   files and uploads, [section 10](#10-after-the-activation-log-files-and-uploads)). **Summary** shows it any time
+   picked. Then it offers to finish the activation (log files and uploads,
+   [section 10](#10-after-the-activation-log-files-and-uploads)). **Summary** shows it any time
    during the activation, and Logbook ⋯ → **Activation summaries…** has the earlier ones.
 
 **Schedules:** **Schedules** on the Activate page (or in Settings → Station) lists your planned activations, coming up
@@ -370,8 +376,10 @@ top left picks FT8 or FT4 (described first) or one of the [other digital modes](
 - Band activity is coloured: calling you, new DXCC, new grid, activators, worked before (B4), CQ, 73. The tags
   show NEW DXCC, NEW GRID and the activator's park. Colours can be changed in Settings → Digital. **?** in the
   Band activity heading shows a key to every label, colour and mark.
-- Band activity and My activity each have **Clear**, **⤓** (jump to the newest line) and **Follow** (keep
-  jumping to the newest).
+- Band activity has icons for **Filters** (all decodes, CQs only, or CQs and 73s; lit when one is on), **Roster**,
+  **Clear**, **Stay at the bottom** (keep showing the newest lines; click again to scroll back freely) and **?**
+  (help for the whole Digital screen, including what every label and colour means). My activity has Clear, Stay
+  at the bottom and ?.
 - **Roster** turns Band activity into a call roster like GridTracker's: one line per station instead of every
   decode.
   - **Columns:** callsign, grid, country, US state (from the offline callsign database, Settings → Field &

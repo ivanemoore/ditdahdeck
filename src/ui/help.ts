@@ -1,0 +1,125 @@
+// Help pages: what every button and icon on a screen does. One window, used by the ? buttons: SSB and CW (the main
+// screen and the Activate page) and Digital (built by the Digital screen, which adds its colour key).
+import { icon } from './icons';
+
+export interface HelpRow { ico: string; text: string }
+export interface HelpSection { id: string; title: string; rows?: HelpRow[]; html?: string; note?: string }
+
+/** An icon button as it looks on screen. */
+export const ib = (name: string) => `<span class="hbtn">${icon(name)}</span>`;
+/** A text button as it looks on screen. */
+export const tb = (text: string) => `<span class="hbtn">${text}</span>`;
+
+let dlg: HTMLDialogElement | null = null;
+/** Show a help page, scrolled to a section if one is given. */
+export function showHelp(title: string, sections: HelpSection[], at?: string) {
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.id = 'dlgHelp';
+    document.body.append(dlg);
+    dlg.addEventListener('click', (e) => {
+      const a = (e.target as HTMLElement).closest<HTMLElement>('[data-hgo]');
+      if (a) { e.preventDefault(); dlg!.querySelector(`#help-${a.dataset.hgo}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+    });
+  }
+  dlg.innerHTML = `<form method="dialog">
+    <div class="sumhead"><h2>${icon('help')} ${title}</h2><span class="spacer"></span><button value="close" class="sm">Close</button></div>
+    <nav class="helpnav">${sections.map((s) => `<a href="#" data-hgo="${s.id}">${s.title}</a>`).join('')}</nav>
+    <div class="helpbody">${sections.map((s) => `<section id="help-${s.id}"><h3>${s.title}</h3>
+      ${s.rows ? `<table class="helptab"><tbody>${s.rows.map((r) => `<tr><td>${r.ico}</td><td>${r.text}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${s.html ?? ''}${s.note ? `<p class="hint">${s.note}</p>` : ''}</section>`).join('')}
+      <p class="hint">Pointing at any button also says what it does. The full guide is docs/HOWTO.md on GitHub.</p></div>
+  </form>`;
+  if (!dlg.open) dlg.showModal();
+  const go = at ? dlg.querySelector(`#help-${at}`) : null;
+  (dlg.querySelector('.helpbody') as HTMLElement).scrollTop = 0;
+  if (go) setTimeout(() => go.scrollIntoView({ block: 'start' }), 30);
+}
+
+/** The bars at the top, shared by the SSB and CW pages. */
+function topSections(mode: 'ssb' | 'cw'): HelpSection[] {
+  return [
+    { id: 'rig', title: 'Rig bar', rows: [
+      { ico: tb('Connect'), text: 'Connect to the radio (USB, Bluetooth or the companion app). The dot is green when connected.' },
+      { ico: tb('14.074.00'), text: 'The frequency: scroll, drag or click a digit. ↑ ↓ tune, ← → change the step (Mac).' },
+      { ico: ib('up') + ib('down'), text: 'Tune up or down one step.' },
+      { ico: tb(`${icon('back')} Back`), text: 'Shows after you click spots: back to the frequency, mode and screen you were on.' },
+      { ico: tb('SSB ▾'), text: 'SSB, CW or Digital: sets the radio\'s mode and frequency, the spot filter and the screen.' },
+      { ico: tb('20m ▾') + tb('USB ▾'), text: 'The radio\'s band and mode.' },
+      { ico: tb('S · PO · SWR'), text: 'S-meter on receive; power and SWR on transmit.' },
+      { ico: tb('— W'), text: 'Transmit power.' },
+      { ico: tb('Rig ▾'), text: 'More rig controls: VFO A/B, <b>Tune</b> (the radio\'s antenna tuner, at low power), filters, noise blanker and reduction, AGC, split, RIT and the rest your radio has.' },
+      ...(mode === 'ssb' ? [{ ico: tb('PTT'), text: 'Push to talk: click to transmit, click again to stop. Only on SSB.' }] : []),
+      { ico: tb('12:34:56z'), text: 'UTC time, and the radio\'s supply voltage where it reports it.' },
+    ] },
+    { id: 'act', title: 'Activation bar', rows: [
+      { ico: tb('US-1234'), text: 'What you\'re activating (Settings → Station), with the QSOs toward the goal, per-band counts, time on the air and since your last QSO.' },
+      { ico: tb('P2P 3'), text: 'Other activators on the air you haven\'t worked on that band today: click to show only them.' },
+      { ico: tb('Re-spot'), text: 'Spot yourself again on the current frequency (it glows after 10 quiet minutes).' },
+      { ico: tb('Summary'), text: 'The activation so far as a picture: QSOs, a map or compass of your contacts, bands and modes.' },
+      { ico: tb('QRT'), text: 'Send a QRT spot and finish the activation (summary, then log files and uploads).' },
+    ] },
+    { id: 'spotsbar', title: 'Spots bar', rows: [
+      { ico: tb('All programs ▾'), text: 'Which programs to show: POTA, SOTA, WWFF, LLOTA, HOTA… and DX.' },
+      { ico: tb('Spot Filters ▾'), text: 'How old a spot can be, modes, DX cluster / RBN spots, what to hide (worked stations, parks, grids) and what to show only. The number counts the filters that are on; <b>Reset</b> turns them all off.' },
+      { ico: tb('All ▾'), text: 'Band: all bands, <b>Rig\'s</b> (the band the radio is on) or one band.' },
+      { ico: tb('Find call / ref'), text: 'Show only spots matching a call or reference.' },
+      { ico: ib('refresh'), text: 'Refresh the spots now (they refresh by themselves). Point at it for how many there are and how fresh.' },
+    ] },
+    { id: 'tools', title: 'Toolbar icons', rows: [
+      { ico: ib('help'), text: 'This help.' },
+      { ico: ib('prop'), text: 'Band conditions: solar flux and K-index; the dot shows how the radio\'s band is doing now. Click for day and night conditions and the greyline.' },
+      { ico: tb('Sats'), text: 'FM satellite passes (with a 2 m / 70 cm radio).' },
+      { ico: ib('map'), text: 'Map: spots, your location and the band × continent activity grid. Click again to hide.' },
+      { ico: ib('bandmap'), text: 'Band map: spots on a frequency scale. Click again to hide.' },
+      { ico: ib('megaphone'), text: 'Activate: the pile-up page, for noting calls you hear and logging them in turn.' },
+      { ico: ib('waterfall'), text: 'Waterfall across the bottom: click a signal to tune to it.' },
+      { ico: `${ib('book')}`, text: 'Logbook on the right (the number is how many QSOs). Click again to hide.' },
+      { ico: ib('sun'), text: 'Field mode: bigger text and higher contrast for sunlight.' },
+      { ico: ib('gear'), text: 'Settings.' },
+    ], note: 'Settings → Display → Menus sets the size of the text in these bars. Settings → Display → Layout moves or hides buttons.' },
+    { id: 'spots', title: 'Spots', rows: [
+      { ico: tb('Click'), text: 'Tune the radio to it and fill in the log bar.' },
+      { ico: tb('@'), text: 'Open the full Log QSO window filled in from the spot.' },
+      { ico: tb('✕'), text: 'Hide that station for the session.' },
+      { ico: tb('✓') + tb('★'), text: '✓ worked today; ★ a park you haven\'t hunted, or an alert.' },
+      { ico: tb('NEW') + tb('×2'), text: 'A spot that just appeared (three minutes); ×2 = spotted twice (bold when busy).' },
+    ] },
+    { id: 'logbar', title: 'Log bar', rows: [
+      { ico: tb('Enter') + tb('Log'), text: 'Log the QSO. <b>Esc</b> clears; <b>/</b> or <b>c</b> jumps to the call.' },
+      { ico: tb('Undo'), text: 'For 15 seconds after logging, editing or deleting (Cmd/Ctrl+Z too).' },
+    ] },
+    { id: 'activate', title: 'Activate page', rows: [
+      { ico: tb('Schedules'), text: 'Your planned activations: sun times, bands, frequencies, and posting them.' },
+      { ico: tb('Trips'), text: 'References you could activate along a drive and at the destination.' },
+      { ico: tb('Spot me'), text: 'Spot yourself on the current frequency.' },
+      { ico: tb('Spots') + tb('Digital'), text: 'Back to the spots, or to the Digital screen.' },
+      { ico: tb('Type calls…'), text: 'Type the calls you hear; Enter adds them to the list.' },
+      { ico: tb('Next ▶'), text: 'Work the next call; <b>Log</b>, <b>Skip</b> (didn\'t complete) or <b>Delete</b>. <b>Clear done</b> and <b>Clear all</b> tidy the list.' },
+    ] },
+  ];
+}
+
+export function ssbHelp(): HelpSection[] { return topSections('ssb'); }
+
+export function cwHelp(): HelpSection[] {
+  const s = topSections('cw');
+  s.splice(s.findIndex((x) => x.id === 'logbar') + 1, 0,
+    { id: 'cwkey', title: 'CW keyboard', rows: [
+      { ico: tb('Type CW'), text: 'Type and press Enter to send.' },
+      { ico: tb('CQ') + tb('Exch') + tb('TU'), text: 'Macros (also AGN, ?, Call; F1–F8 on the Mac).' },
+      { ico: tb('−') + tb('+'), text: 'Sending speed. <b>Stop</b> stops sending.' },
+      { ico: tb('Practice'), text: 'CW practice: copy recorded or made-up QSOs, or send one side with your key. Nothing is transmitted.' },
+      { ico: ib('gear'), text: 'CW keying and macro settings.' },
+      { ico: tb('ESM'), text: 'Enter Sends Message: Enter sends CQ with no call, your exchange with a call, then TU and logs.' },
+      { ico: tb('Repeat CQ'), text: 'Keep calling CQ every so many seconds until you type a call.' },
+    ] },
+    { id: 'cwrx', title: 'CW decoder', rows: [
+      { ico: tb('— wpm') + tb('— Hz'), text: 'The speed and tone being decoded (click a signal in the waterfall to tune to it).' },
+      { ico: tb('AFC'), text: 'Follow the strongest signal near your CW pitch.' },
+      { ico: tb('Squelch'), text: 'Stop it printing noise: slide right for less.' },
+      { ico: tb(`${icon('rec')} Rec`), text: 'Record what you hear (audio and text) for CW practice.' },
+      { ico: tb('Pause') + tb('Clear'), text: 'Pause or clear the decoded text.' },
+    ] });
+  return s;
+}

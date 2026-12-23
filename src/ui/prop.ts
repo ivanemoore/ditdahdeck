@@ -1,5 +1,6 @@
 // Propagation at a glance: a small pill with the solar flux and K-index (and how the radio's band is doing right
 // now, day or night where you are), opening a panel with the band conditions. Refreshed every 30 minutes.
+import { icon } from './icons';
 import { estimateBands, groupOf, parseHamqsl, sunElevation, type Cond, type Propagation } from '../solar';
 
 const KEY = 'rigdeck.prop.v1';
@@ -41,13 +42,14 @@ export function initProp(pill: HTMLElement, d: PropDeps) {
 
   const isDay = () => { const ll = d.latLon(); return ll ? sunElevation(ll[0], ll[1], new Date()) > -6 : new Date().getHours() >= 7 && new Date().getHours() < 19; };
   function render() {
-    if (!prop) { pill.innerHTML = '<span class="muted">SFI —</span>'; pill.title = 'Solar flux and K-index (not loaded yet)'; return; }
+    if (!prop) { pill.innerHTML = icon('prop'); pill.title = 'Band conditions: solar flux and K-index (not loaded yet)'; return; }
     const g = groupOf(d.rigBand() ?? '');
     const day = isDay();
     const bc = g ? prop.bands.find((b) => b.band === g) : undefined;
     const now = bc ? (day ? bc.day : bc.night) : undefined;
-    pill.innerHTML = `SFI <b>${prop.sfi ?? '—'}</b> <span class="${kClass(prop.k)}">K<b>${prop.k ?? '—'}</b></span>${now ? ` <i class="pdot ${condClass(now)}" aria-hidden="true"></i>` : ''}`;
-    pill.title = `Solar flux ${prop.sfi}, K-index ${prop.k}${now ? ` · ${d.rigBand()} m looks ${now.toLowerCase()} (${day ? 'day' : 'night'} here)` : ''}. Click for band conditions.`;
+    // An icon with a dot for how the radio's band is doing; the numbers are in the tooltip and the popup.
+    pill.innerHTML = `${icon('prop')}${now ? `<i class="pdot ${condClass(now)}" aria-hidden="true"></i>` : ''}`;
+    pill.title = `Band conditions · solar flux ${prop.sfi}, K-index ${prop.k}${now ? ` · ${d.rigBand()} m looks ${now.toLowerCase()} (${day ? 'day' : 'night'} here)` : ''}. Click for band conditions.`;
   }
   function renderPop() {
     if (!prop) return;

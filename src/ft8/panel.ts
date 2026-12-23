@@ -13,6 +13,7 @@ import { Ft8Engine, guessRadioDevice, listAudioDevices, type DigiMode, type Ft8D
 import { cqIsForMe, DEFAULT_CUSTOM_HUNT, HUNT_MODES, matches, pickTarget, tagsFor, type HuntCtx, type HuntMode } from './hunt';
 import { level, palette, PALETTES } from '../palettes';
 import { categoryOf, colorCss, colorsWithDefaults, COLOR_CATS } from './colors';
+import { ib, showHelp, tb, type HelpSection } from '../ui/help';
 import { afterTx, answer, callCq, fmtReport, newQso, onDecode, parse, txMessage, type Parsed, type Qso as SeqQso } from './messages';
 
 export interface Ft8Contact { mode: DigiMode; call: string; grid?: string; rstSent: string; rstRcvd: string; freqHz: number; timeOn: string; country?: string }
@@ -72,11 +73,11 @@ export const ft8Html = (programs: string[]) => `
         <p class="hint">Also used by the Waterfall strip on the main screen.</p>
       </div>
     </div>
-    <button class="sm" id="f8Sf" title="Spot filters (they decide which spots the map shows)">Spot Filters ▾</button>
-    <button class="sm" id="f8Back" title="Show the spots beside the Digital screen (click again to hide)">Spots</button>
-    <button class="sm" id="f8Act" title="Activate: your activation and the hunter pile-up">Activate</button>
-    <button class="sm" id="f8Map" title="Show the map beside FT8 (click again to hide)">Map</button>
-    <button class="sm" id="f8Log" title="Show the logbook beside FT8 (click again to hide)">Logbook</button>
+    <button class="sm icob" id="f8Help" title="Help for the Digital screen: what every button does" aria-label="Help">${icon('help')}</button>
+    <button class="sm icob" id="f8Back" title="Spots: show them beside the Digital screen (click again to hide)" aria-label="Spots">${icon('spots')}</button>
+    <button class="sm icob" id="f8Act" title="Activate: your activation and the hunter pile-up" aria-label="Activate">${icon('megaphone')}</button>
+    <button class="sm icob" id="f8Map" title="Map: show it beside the Digital screen (click again to hide)" aria-label="Map">${icon('map')}</button>
+    <button class="sm icob" id="f8Log" title="Logbook: show it beside the Digital screen (click again to hide)" aria-label="Logbook">${icon('book')}</button>
     <button class="sm" id="f8Gear" aria-label="Settings" title="Digital settings">${icon('gear')}</button>
   </div>
   <div class="f8wfwrap">
@@ -118,12 +119,17 @@ export const ft8Html = (programs: string[]) => `
   <div class="f8cols">
     <div class="f8col">
       <div class="f8colh"><b>Band activity</b><span class="hint" id="f8BandN"></span><div class="spacer"></div>
-        <select id="f8Show" class="sm" aria-label="Show" title="Which decodes to list (stations calling you always show)"><option value="all">All decodes</option><option value="cq">CQs only</option><option value="cq73">CQs and 73s</option></select><button class="mini" id="f8RosterTgl" title="Call roster: one line per station heard (call, grid, country, state, signal, how long ago, whether they heard you), instead of every decode">Roster</button><select id="f8RosterExp" class="sm" aria-label="Keep stations" title="Drop a station from the roster when it hasn't been heard for this long" hidden>${[2, 5, 10, 15, 30].map((m) => `<option value="${m}">${m} min</option>`).join('')}</select><button class="mini" id="f8ClrBand" title="Clear band activity">Clear</button><button class="mini f8keybtn" id="f8Key" title="What the colours and labels mean" aria-label="Key to the colours and labels">?</button><button class="mini" id="f8EndBand" title="Jump to the newest decodes">${icon('save')}</button><label class="f8follow" title="Keep jumping to the newest decodes"><input type="checkbox" id="f8FollowBand" /> Follow</label></div>
+        <div class="dropdown"><button class="mini icob" id="f8FiltBtn" title="Filters: which decodes to list" aria-label="Filters" aria-haspopup="true">${icon('filter')}</button>
+          <div class="menu f8filtmenu" id="f8FiltMenu" hidden>
+            <label>Show <select id="f8Show" class="sm" aria-label="Show" title="Which decodes to list (stations calling you always show)"><option value="all">All decodes</option><option value="cq">CQs only</option><option value="cq73">CQs and 73s</option></select></label>
+            <label id="f8RosterExpL" hidden>Roster keeps stations for <select id="f8RosterExp" class="sm" aria-label="Keep stations" title="Drop a station from the roster when it hasn't been heard for this long">${[2, 5, 10, 15, 30].map((m) => `<option value="${m}">${m} min</option>`).join('')}</select></label>
+            <p class="hint">Stations calling you always show.</p>
+          </div></div><button class="mini icob" id="f8RosterTgl" title="Call roster: one line per station heard (call, grid, country, state, signal, how long ago, whether they heard you), instead of every decode" aria-label="Call roster">${icon('roster')}</button><button class="mini icob" id="f8ClrBand" title="Clear band activity" aria-label="Clear band activity">${icon('trash')}</button><button class="mini icob" id="f8FollowBand" title="Stay at the bottom: keep showing the newest decodes" aria-label="Stay at the bottom" aria-pressed="false">${icon('follow')}</button><button class="mini icob" id="f8Key" title="Help: what every button, label and colour means" aria-label="Help">${icon('help')}</button></div>
       <div class="f8list" id="f8List"><p class="hint pad">Decodes appear here every 15 seconds. Click a station's line to call it now, or click its callsign to add it to the Waiting list.</p></div>
       <div class="f8list f8roster" id="f8Roster" hidden><p class="hint pad">Stations appear here as they're heard, one line each. Click one to call it.</p></div>
     </div>
     <div class="f8col">
-      <div class="f8colh"><b>My activity</b><span class="hint" id="f8MineN"></span><div class="spacer"></div><button class="mini" id="f8ClrMine" title="Clear my activity">Clear</button><button class="mini" id="f8EndMine" title="Jump to the newest line">${icon('save')}</button><label class="f8follow" title="Keep jumping to the newest line"><input type="checkbox" id="f8FollowMine" /> Follow</label></div>
+      <div class="f8colh"><b>My activity</b><span class="hint" id="f8MineN"></span><div class="spacer"></div><button class="mini icob" id="f8ClrMine" title="Clear my activity" aria-label="Clear my activity">${icon('trash')}</button><button class="mini icob" id="f8FollowMine" title="Stay at the bottom: keep showing the newest lines" aria-label="Stay at the bottom" aria-pressed="false">${icon('follow')}</button><button class="mini icob" id="f8HelpMine" title="Help: what every button means" aria-label="Help">${icon('help')}</button></div>
       <div class="f8list" id="f8Mine"><p class="hint pad">Your transmissions, stations calling you, and logged QSOs.</p></div>
     </div>
   </div>
@@ -334,7 +340,9 @@ export function initFt8(deps: Ft8Deps) {
   const applyShow = (v: string) => { for (const id of ['f8List', 'f8Roster']) { $(id).classList.toggle('cqonly', v === 'cq'); $(id).classList.toggle('cq73', v === 'cq73'); } };
   $<HTMLSelectElement>('f8Show').value = S().bandShow ?? 'all';
   applyShow(S().bandShow ?? 'all');
-  $<HTMLSelectElement>('f8Show').addEventListener('change', (e) => { const v = (e.target as HTMLSelectElement).value as 'all' | 'cq' | 'cq73'; S().bandShow = v; deps.save(); applyShow(v); });
+  const syncFiltBtn = () => { const v = S().bandShow ?? 'all'; $('f8FiltBtn').classList.toggle('on', v !== 'all'); $('f8FiltBtn').title = `Filters: showing ${v === 'cq' ? 'CQs only' : v === 'cq73' ? 'CQs and 73s' : 'all decodes'}`; };
+  syncFiltBtn();
+  $<HTMLSelectElement>('f8Show').addEventListener('change', (e) => { const v = (e.target as HTMLSelectElement).value as 'all' | 'cq' | 'cq73'; S().bandShow = v; deps.save(); applyShow(v); syncFiltBtn(); });
 
   // ---------------- Open lanes (clear spots to transmit) ----------------
   /** Signals decoded recently (lower edge, slot), and the waterfall's average energy, for finding clear spots. */
@@ -478,12 +486,27 @@ export function initFt8(deps: Ft8Deps) {
   $('f8ClrBand').addEventListener('click', () => { $('f8List').innerHTML = ''; $('f8BandN').textContent = ''; roster.clear(); renderRoster(); });
   $('f8ClrMine').addEventListener('click', () => { $('f8Mine').innerHTML = ''; });
   const toEnd = (id: string) => { const l = $(id); l.scrollTop = l.scrollHeight; };
-  $('f8EndBand').addEventListener('click', () => toEnd('f8List'));
-  $('f8EndMine').addEventListener('click', () => toEnd('f8Mine'));
-  $<HTMLInputElement>('f8FollowBand').checked = S().followBand === true;
-  $<HTMLInputElement>('f8FollowMine').checked = S().followMine === true;
-  $('f8FollowBand').addEventListener('change', () => { S().followBand = $<HTMLInputElement>('f8FollowBand').checked; deps.save(); if (S().followBand) toEnd('f8List'); });
-  $('f8FollowMine').addEventListener('change', () => { S().followMine = $<HTMLInputElement>('f8FollowMine').checked; deps.save(); if (S().followMine) toEnd('f8Mine'); });
+  // Stay at the bottom: one button, on or off (turning it on jumps to the newest line).
+  const syncFollow = () => {
+    for (const [id, on] of [['f8FollowBand', S().followBand === true], ['f8FollowMine', S().followMine === true]] as const) {
+      $(id).classList.toggle('on', on); $(id).setAttribute('aria-pressed', String(on));
+    }
+  };
+  syncFollow();
+  $('f8FollowBand').addEventListener('click', () => { S().followBand = !S().followBand; deps.save(); syncFollow(); if (S().followBand) toEnd('f8List'); });
+  $('f8FollowMine').addEventListener('click', () => { S().followMine = !S().followMine; deps.save(); syncFollow(); if (S().followMine) toEnd('f8Mine'); });
+  // Filters menu.
+  $('f8FiltBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const m = $('f8FiltMenu');
+    m.hidden = !m.hidden;
+    if (m.hidden) return;
+    // Menus are fixed to the window: put it under the button, kept on screen.
+    const r = $('f8FiltBtn').getBoundingClientRect();
+    m.style.top = `${r.bottom + 4}px`;
+    m.style.left = `${Math.max(6, Math.min(r.right - 240, window.innerWidth - 250))}px`;
+  });
+  document.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('#f8FiltMenu, #f8FiltBtn')) $('f8FiltMenu').hidden = true; });
   // Following: also jump back down now and then (after scrolling up to read, or when the list was hidden).
   setInterval(() => { if (S().followBand) toEnd('f8List'); if (S().followMine) toEnd('f8Mine'); }, 30_000);
   $('f8Skip').addEventListener('click', () => {
@@ -794,10 +817,9 @@ export function initFt8(deps: Ft8Deps) {
   function applyRosterUi() {
     $('f8List').hidden = rosterOn();
     $('f8Roster').hidden = !rosterOn();
-    $('f8RosterExp').hidden = !rosterOn();
+    $('f8RosterExpL').hidden = !rosterOn();
     $('f8RosterTgl').classList.toggle('on', rosterOn());
-    $('f8EndBand').hidden = rosterOn();
-    (document.querySelector('label:has(#f8FollowBand)') as HTMLElement | null)?.toggleAttribute('hidden', rosterOn());
+    $('f8FollowBand').hidden = rosterOn();
     $<HTMLSelectElement>('f8RosterExp').value = String(S().rosterExpMin ?? 10);
     renderRoster();
   }
@@ -844,45 +866,84 @@ export function initFt8(deps: Ft8Deps) {
   setInterval(renderRoster, 2000);
   applyRosterUi();
 
-  // ---------------- Key: what the labels, colours and marks in Band activity mean ----------------
-  const keyDlg = document.createElement('dialog');
-  keyDlg.id = 'dlgF8Key';
-  document.body.append(keyDlg);
-  function openKey() {
+  // ---------------- Help: every button on the Digital screen, and what the labels and colours mean ----------------
+  function openHelp(at?: string) {
     const b = huntCtx().band ? `${huntCtx().band}m` : '40m';
     const c = rowColors();
-    const tag = (kind: string, text: string, what: string) => `<tr><td><b class="tag ${kind}">${esc(text)}</b></td><td>${what}</td></tr>`;
+    const tag = (kind: string, text: string, what: string) => ({ ico: `<b class="tag ${kind}">${esc(text)}</b>`, text: what });
     const sample: Record<string, string> = { tome: `${deps.settings().myCall || 'N0CALL'} K1ABC FN42`, ends: 'W1AW K1ABC RR73', cq: 'CQ K1ABC FN42' };
-    keyDlg.innerHTML = `<form method="dialog">
-      <div class="sumhead"><h2>Band activity key</h2><span class="spacer"></span><button value="close" class="sm">Close</button></div>
-      <h3>Labels</h3>
-      <table class="f8keytab"><tbody>
-        ${tag('newdxcc', 'NEW DXCC', 'A country (DXCC entity) you\'ve never worked')}
-        ${tag('newdxccband', `DXCC ${b}`, `A country you've worked, but not on ${b}`)}
-        ${tag('newgrid', 'NEW GRID', 'A grid square you\'ve never worked')}
-        ${tag('newgridband', `GRID ${b}`, `A grid you've worked, but not on ${b}`)}
-        ${tag('act', 'POTA US-1234', 'An activator: calling CQ POTA, SOTA… or spotted as activating (with the reference when it\'s known)')}
-        ${tag('wkdband', `B4 ${b}`, `Worked before on ${b} (in your log)`)}
-        ${tag('wkd', 'WKD', 'Worked before, but on another band')}
-        <tr><td><span class="cty">United States</span></td><td>The station's country</td></tr>
-        <tr><td></td><td class="hint">No B4 or WKD label means a callsign you've never worked.</td></tr>
-      </tbody></table>
-      <h3>Line colours <span class="hint">(the first that applies wins; change them in Settings → Digital)</span></h3>
-      <div class="f8keyrows">${COLOR_CATS.filter((k) => c[k.key].on).map((k) =>
-        `<div class="f8keyrow"><span class="msg mono" style="color:${esc(c[k.key].fg)};${c[k.key].bg ? `background:${esc(c[k.key].bg)};` : ''}${k.key === 'tome' ? 'font-weight:600' : ''}">${esc(sample[k.key] ?? 'CQ K1ABC FN42')}</span><span><b>${esc(k.label)}</b> <span class="hint">${esc(k.hint)}</span></span></div>`).join('')}
-        <div class="f8keyrow"><span class="msg mono">W1AW K1ABC -12</span><span><b>Anything else</b> <span class="hint">Two other stations working each other</span></span></div>
-      </div>
-      <h3>Other marks</h3>
-      <table class="f8keytab"><tbody>
-        <tr><td><span class="f8keyhunt mono">CQ K1ABC FN42</span></td><td>Gold bar on the left: a station your Hunt setting would call</td></tr>
-        <tr><td><span class="mono"><u class="f8keycall">K1ABC</u></span></td><td>Dotted underline: click the callsign to add it to the Waiting list; click anywhere else on the line to call it now</td></tr>
-        <tr><td class="mono">-12 &nbsp;0.3 &nbsp;1150</td><td>Signal (dB), time offset (DT, seconds) and audio frequency (Hz)</td></tr>
-        <tr><td class="mono">&lt;W1AW/4&gt;</td><td>A callsign in angle brackets was sent as a short code: it's the call last heard with that code</td></tr>
-      </tbody></table>
-    </form>`;
-    keyDlg.showModal();
+    const sections: HelpSection[] = [
+      { id: 'top', title: 'Top bar', rows: [
+        { ico: tb('FT8 ▾') + tb('20m ▾'), text: 'The mode (FT8, FT4, PSK, RTTY, Olivia, Feld Hell, WSPR) and band: the radio goes to that frequency.' },
+        { ico: tb('DT') + tb('Sync'), text: 'How far off the decodes\' timing is; <b>Sync</b> shifts DitDahDeck\'s FT8 clock to match.' },
+        { ico: ib('palette'), text: 'Waterfall colours, brightness and contrast.' },
+        { ico: ib('help'), text: 'This help.' },
+        { ico: ib('spots'), text: 'Spots beside the Digital screen (with Spot Filters there). Click again to hide.' },
+        { ico: ib('megaphone'), text: 'Activate: your activation and the hunter pile-up.' },
+        { ico: ib('map') + ib('book'), text: 'Map or Logbook beside the Digital screen. Click again to hide.' },
+        { ico: ib('gear'), text: 'Digital settings.' },
+      ] },
+      { id: 'send', title: 'Sending', rows: [
+        { ico: tb('CQ'), text: 'Call CQ until you click it again (green while calling). Callers are answered and logged in turn.' },
+        { ico: tb('Enable TX') + tb('TX on'), text: 'Transmitting on or off for the current sequence.' },
+        { ico: tb('Halt'), text: 'Stop transmitting now (also stops CQ and hunting).' },
+        { ico: tb('Skip'), text: 'Give up on this station for a while and go on to the next one waiting.' },
+        { ico: tb('Clear'), text: 'Clear the current sequence so nothing is sent next.' },
+        { ico: tb('Test TX'), text: 'A 5-second tone at your Tx offset: check audio level, power and the USB connection.' },
+        { ico: tb('CQ Program'), text: 'The word in your CQ: POTA → CQ POTA (your call) (your grid). Blank = plain CQ.' },
+        { ico: tb('Hunt ▾'), text: 'Call stations for you: anyone, DX, activators, new grids or countries, or <b>Custom…</b>.' },
+        { ico: tb('Tx Hz') + tb('Tx 1st ▾'), text: 'Your audio offset, and which 15-second slot you send in.' },
+        { ico: tb('Clear spot'), text: 'Move your offset to a quiet spot (the green marks on the scale).' },
+        { ico: tb('Hold Tx'), text: 'Keep your offset when answering, instead of moving to theirs.' },
+        { ico: tb('TX level'), text: 'Transmit audio: raise until the power stops rising (no ALC).' },
+      ] },
+      { id: 'waiting', title: 'Waiting list', rows: [
+        { ico: `<span class="qchip">K1ABC <em>-12</em></span>`, text: 'Stations waiting to be worked: callers while you\'re busy, and callsigns you clicked. Click a chip to work it next (or now); ✕ removes it.' },
+        { ico: `<span class="qchip busy">K1ABC <em>-12</em></span>`, text: 'Faded with a dashed edge: in another QSO right now.' },
+        { ico: tb('Call ▾'), text: '<b>Right away</b> calls the next station whatever they\'re doing; <b>when they\'re free</b> waits for their CQ, RR73 or 73.' },
+      ] },
+      { id: 'band', title: 'Band activity buttons', rows: [
+        { ico: ib('filter'), text: 'Filters: all decodes, CQs only, or CQs and 73s (stations calling you always show); in the roster, how long stations stay. Lit when a filter is on.' },
+        { ico: ib('roster'), text: 'Call roster: one line per station (call, grid, country, state, signal, how long ago, heard you) instead of every decode. Click a heading to sort.' },
+        { ico: ib('trash'), text: 'Clear the list.' },
+        { ico: ib('follow'), text: 'Stay at the bottom: keep showing the newest lines (lit when on). Click again to stop and scroll back freely.' },
+      ] },
+      { id: 'labels', title: 'Labels', rows: [
+        tag('newdxcc', 'NEW DXCC', 'A country (DXCC entity) you\'ve never worked'),
+        tag('newdxccband', `DXCC ${b}`, `A country you've worked, but not on ${b}`),
+        tag('newgrid', 'NEW GRID', 'A grid square you\'ve never worked'),
+        tag('newgridband', `GRID ${b}`, `A grid you've worked, but not on ${b}`),
+        tag('act', 'POTA US-1234', 'An activator: calling CQ POTA, SOTA… or spotted as activating (with the reference when it\'s known)'),
+        tag('wkdband', `B4 ${b}`, `Worked before on ${b} (in your log)`),
+        tag('wkd', 'WKD', 'Worked before, but on another band'),
+        { ico: '<span class="cty">United States</span>', text: 'The station\'s country. No B4 or WKD label means a callsign you\'ve never worked.' },
+      ] },
+      { id: 'colours', title: 'Line colours', note: 'The first that applies wins. Change them in Settings → Digital.',
+        html: `<div class="f8keyrows">${COLOR_CATS.filter((k) => c[k.key].on).map((k) =>
+          `<div class="f8keyrow"><span class="msg mono" style="color:${esc(c[k.key].fg)};${c[k.key].bg ? `background:${esc(c[k.key].bg)};` : ''}${k.key === 'tome' ? 'font-weight:600' : ''}">${esc(sample[k.key] ?? 'CQ K1ABC FN42')}</span><span><b>${esc(k.label)}</b> <span class="hint">${esc(k.hint)}</span></span></div>`).join('')}
+          <div class="f8keyrow"><span class="msg mono">W1AW K1ABC -12</span><span><b>Anything else</b> <span class="hint">Two other stations working each other</span></span></div></div>` },
+      { id: 'marks', title: 'Other marks', rows: [
+        { ico: '<span class="f8keyhunt mono">CQ K1ABC FN42</span>', text: 'Gold bar on the left: a station your Hunt setting would call.' },
+        { ico: '<span class="mono"><u class="f8keycall">K1ABC</u></span>', text: 'Dotted underline: click the callsign to add it to the Waiting list; click anywhere else on the line to call it now.' },
+        { ico: '<span class="mono">-12 &nbsp;0.3 &nbsp;1150</span>', text: 'Signal (dB), time offset (DT, seconds) and audio frequency (Hz).' },
+        { ico: '<span class="mono">&lt;W1AW/4&gt;</span>', text: 'A callsign sent as a short code: the call last heard with that code.' },
+      ] },
+      { id: 'mine', title: 'My activity', rows: [
+        { ico: ib('trash'), text: 'Clear the list.' },
+        { ico: ib('follow'), text: 'Stay at the bottom: keep showing the newest lines.' },
+        { ico: '<span class="mono"><b class="txing">TX</b> K1ABC N0CALL DM43</span>', text: 'What you sent; messages to you are highlighted; <b>✓ Logged</b> when a QSO is logged; notes say what happened (skipped, gave up, next in line).' },
+      ] },
+      { id: 'kbd', title: 'Keyboard modes and WSPR', rows: [
+        { ico: tb('PSK31') + tb('RTTY'), text: 'PSK, RTTY, Olivia and Feld Hell: click a signal on the waterfall to receive it; type and press Enter or <b>Send</b>; <b>CQ</b>, <b>Answer</b>, <b>Exch</b> and <b>73</b> are macros, <b>Stop</b> stops sending. Click a callsign in the text to put it in the log bar.' },
+        { ico: tb('Clear spot') + tb('Band…'), text: '<b>Clear spot</b> moves to a quiet stretch; <b>Band…</b> lists each mode\'s usual frequencies.' },
+        { ico: tb('WSPR'), text: '<b>Start beacon</b> transmits WSPR; <b>Decode</b> lists stations heard every even minute; <b>Upload</b> reports them to WSPRnet.' },
+      ] },
+    ];
+    showHelp('Digital screen', sections, at);
   }
-  $('f8Key').addEventListener('click', openKey);
+  $('f8Key').addEventListener('click', () => openHelp('band'));
+  $('f8Help').addEventListener('click', () => openHelp());
+  $('f8HelpMine').addEventListener('click', () => openHelp('mine'));
 
   function decorate(el: HTMLElement, p: Parsed, ctx: HuntCtx) {
     const tags = tagsFor(p, ctx);

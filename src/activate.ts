@@ -2,6 +2,7 @@
 // log each with a click, fix or delete wrong ones.
 import type { Qso } from './log/qso';
 import { QsoForm, type QsoFields, type QsoFormDeps } from './ui/qsoform';
+import { icon } from './ui/icons';
 
 export interface Heard { id: string; call: string; status: 'waiting' | 'logged' | 'skipped'; qsoId?: string; at: number; note?: string }
 
@@ -41,6 +42,7 @@ export const activateHtml = () => `
     <span class="pill" id="avCount">0/10</span>
     <span class="hint ell" id="avDetail"></span>
     <div class="spacer"></div>
+    <button class="sm icob" id="avHelp" title="Help: what every button does" aria-label="Help">${icon('help')}</button>
     <button class="sm" id="avPlan" title="Your planned activations: sun times, likely bands, spot comment, and scheduling them with the program">Schedules</button>
     <button class="sm" id="avTrip" title="Plan a trip: references you could activate along the way and at the destination">Trips</button>
     <button class="sm" id="avSpot" title="Spot yourself">Spot me</button>

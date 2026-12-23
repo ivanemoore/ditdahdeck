@@ -48,10 +48,9 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <div class="m"><span>SWR</span><i><b id="mSWR"></b></i><em id="vSWR">—</em></div>
     </div>
     <div class="pwr"><input type="range" id="power" min="5" max="100" aria-label="Power" /><span id="powerVal">— W</span></div>
-    <button id="btnTune" class="sm">Tune</button>
     <button id="btnSpotMe" class="sm" hidden title="Self-spot your activation">Spot me</button>
     <button id="btnRigPanel" class="sm" title="More rig controls: filters, noise blanker, AGC, split, RIT…">Rig ▾</button>
-    <button id="btnPtt" class="ptt sm">PTT</button>
+    <button id="btnPtt" class="ptt sm" title="Push to talk (SSB): click to transmit, click again to stop">PTT</button>
     <div class="spacer"></div>
     <div class="clockbatt">
       <span class="utc" id="utc">--:--:--z</span>
@@ -85,22 +84,22 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button class="sm" id="btnSf" aria-haspopup="true" title="Modes, hide worked, only show…">Spot Filters ▾</button>
       <div class="menu sfmenu" id="sfMenu" hidden></div>
     </div>
-    <select id="fBand" class="sm" aria-label="Band filter"><option value="">All bands</option><option value="@rig">Rig's band</option>${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}</select>
-    <select id="fAge" class="sm" aria-label="Max age">${[10, 20, 30, 60].map((m) => `<option value="${m}">≤ ${m} min</option>`).join('')}</select>
+    <select id="fBand" class="sm" aria-label="Band filter" title="Which band's spots to show: all, the band the radio is on, or one band"><option value="">All</option><option value="@rig">Rig's</option>${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}</select>
     <input id="fCall" class="sm" placeholder="Find call / ref" autocapitalize="characters" />
     <span class="hint" id="spStatus"></span>
-    <button id="btnSpRefresh" class="sm" title="Refresh spots">${icon('refresh')}</button>
+    <button id="btnSpRefresh" class="sm icob" title="Refresh spots" aria-label="Refresh spots">${icon('refresh')}</button>
     <div class="tools">
-      <button type="button" id="propPill" class="sm proppill" aria-label="Solar flux, K-index and band conditions"></button>
-      <button id="btnMap" class="sm ${pane() === 'map' ? 'on' : ''}" title="Show the map on the right (click again to hide)">Map</button>
-      <button id="btnBandMap" class="sm ${pane() === 'band' ? 'on' : ''}" title="Band map: spots on a frequency scale (click again to hide)">Band</button>
+      <button type="button" id="btnHelp" class="sm icob" title="Help for this screen: what every button does" aria-label="Help">${icon('help')}</button>
+      <button type="button" id="propPill" class="sm proppill icob" aria-label="Solar flux, K-index and band conditions"></button>
+      <button id="btnMap" class="sm icob ${pane() === 'map' ? 'on' : ''}" title="Map: show the map on the right (click again to hide)" aria-label="Map">${icon('map')}</button>
+      <button id="btnBandMap" class="sm icob ${pane() === 'band' ? 'on' : ''}" title="Band map: spots on a frequency scale (click again to hide)" aria-label="Band map">${icon('bandmap')}</button>
       <button id="btnFt8" class="sm gone" title="Digital modes full screen (FT8, FT4, PSK, RTTY, Olivia, Feld Hell, WSPR); click again to go back to spots">Digital</button>
-      <button id="btnAct" class="sm" title="Activate: note the calls you hear in a pile-up and log them one by one">Activate</button>
+      <button id="btnAct" class="sm icob" title="Activate: note the calls you hear in a pile-up and log them one by one" aria-label="Activate">${icon('megaphone')}</button>
       <button id="btnCwToggle" class="sm gone" title="CW keyboard">CW</button>
       <button id="btnVkToggle" class="sm" hidden title="Voice keyer">Voice</button>
-      <button id="btnWf" class="sm" title="Waterfall across the bottom of the screen: click a signal to tune the radio to it. PSK, RTTY, Olivia, Feld Hell and WSPR are on the Digital screen.">Waterfall</button>
+      <button id="btnWf" class="sm icob" title="Waterfall across the bottom of the screen: click a signal to tune the radio to it. PSK, RTTY, Olivia, Feld Hell and WSPR are on the Digital screen." aria-label="Waterfall">${icon('waterfall')}</button>
       <button id="btnSats" class="sm gone" title="FM satellite passes over you, with the Doppler-corrected frequencies to dial on a handheld">Sats</button>
-      <button id="btnLogbook" class="sm ${logShown() ? 'on' : ''}" title="Show the logbook on the right (click again to hide)">Logbook <span id="logCount" class="pill">0</span></button>
+      <button id="btnLogbook" class="sm icob ${logShown() ? 'on' : ''}" title="Logbook: show it on the right (click again to hide)" aria-label="Logbook">${icon('book')}<span id="logCount" class="pill icopill">0</span></button>
       <button id="btnField" class="sm fieldbtn" title="Field mode: bigger text and higher contrast for sunlight (click again for normal)" aria-label="Field mode">${icon('sun')}</button>
       <button id="btnSettings" class="sm" aria-label="Settings" title="Settings">${icon('gear')}</button>
     </div>
@@ -688,6 +687,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <h3>Display</h3>
     <div class="row">
       <label class="grow">Text size <select id="dBase">${[12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
+      <label class="grow" title="Buttons and menus in the bars at the top of each screen">Menus <select id="dMenu"><option value="0">Same as text</option>${[11, 12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
       <label class="grow">Spot list <select id="dTable">${[12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
       <label class="grow">Log bar <select id="dLog">${[11, 12, 13, 14, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
       <label class="grow">Frequency <select id="dFreq">${[26, 30, 34, 40, 48].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>

@@ -41,7 +41,6 @@ export const CONTAINERS: Container[] = [
       { sel: '#rigMode', id: 'mode', label: 'Mode' },
       { sel: '.rigbar > .meters', id: 'meters', label: 'Meters' },
       { sel: '.rigbar > .pwr', id: 'pwr', label: 'Power' },
-      { sel: '#btnTune', id: 'tune', label: 'Tune' },
       { sel: '#btnVfo', id: 'vfo', label: 'A/B' },
       { sel: '#btnRigPanel', id: 'rigbtn', label: 'Rig ▾' },
       { sel: '#btnPtt', id: 'ptt', label: 'PTT' },
@@ -51,6 +50,8 @@ export const CONTAINERS: Container[] = [
   },
   {
     key: 'tools', sel: '.filters .tools', dir: 'row', items: [
+      { sel: '#btnHelp', id: 'tHelp', label: 'Help ?' },
+      { sel: '#propPill', id: 'tProp', label: 'Band conditions' },
       { sel: '#btnMap', id: 'tMap', label: 'Map' },
       { sel: '#btnBandMap', id: 'tBand', label: 'Band map' },
       { sel: '#btnAct', id: 'tAct', label: 'Activate' },
