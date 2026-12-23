@@ -226,6 +226,26 @@ export function lookMenuHtml(p: string, withSlots: boolean): string {
     </div></div>`;
 }
 
+/**
+ * Put a menu by its button, kept on screen: below it if it fits, otherwise above it (the Waterfall strip is at the
+ * bottom of the window), and scrolling if it fits neither way.
+ */
+export function placeMenu(menu: HTMLElement, r: DOMRect, width: number) {
+  const pad = 8, vh = window.innerHeight;
+  menu.style.maxHeight = '';
+  menu.style.left = `${Math.max(6, Math.min(r.right - width, window.innerWidth - width - 10))}px`;
+  const h = menu.scrollHeight;
+  const below = vh - r.bottom - pad - 4, above = r.top - pad - 4;
+  if (h <= below || below >= above) {
+    menu.style.top = `${r.bottom + 4}px`;
+    menu.style.maxHeight = `${Math.max(120, below)}px`;
+  } else {
+    const fit = Math.min(h, above);
+    menu.style.top = `${r.top - 4 - fit}px`;
+    menu.style.maxHeight = `${fit}px`;
+  }
+}
+
 type LookSettings = { wfPalette?: string; wfBright?: number; wfContrast?: number; wfLayout?: string; wfSpecPct?: number; wfSpeed?: string; wfSmooth?: number; wfSlots?: boolean };
 /** Wire up a look menu: fill it from settings, save changes, and call back so the views redraw. */
 export function bindLookMenu(root: ParentNode, p: string, s: () => LookSettings, save: () => void, changed: () => void) {
@@ -249,9 +269,7 @@ export function bindLookMenu(root: ParentNode, p: string, s: () => LookSettings,
     menu.hidden = !menu.hidden;
     if (menu.hidden) return;
     fill();
-    const r = $(`${p}LookBtn`).getBoundingClientRect();
-    menu.style.top = `${r.bottom + 4}px`;
-    menu.style.left = `${Math.max(6, Math.min(r.right - 330, window.innerWidth - 340))}px`;
+    placeMenu(menu, $(`${p}LookBtn`).getBoundingClientRect(), 330);
   });
   menu.addEventListener('click', (e) => e.stopPropagation());
   document.addEventListener('click', () => { menu.hidden = true; });
