@@ -47,12 +47,21 @@ ok(jul().length === 1 && jul()[0].kind === 'mine' && jul()[0].def?.id === '13col
 ok(inMyEvents(jul([])[0], [ev]) && !inMyEvents(jul([])[0], []), 'knows when it is already in your Events');
 ok(CAL_DEFS.filter((d) => d.template).every((d) => EVENT_TEMPLATES.some((t) => t.name === d.template)), 'every event template exists');
 
-// a year-long challenge keeps its separate events, linked to your Event
-const tcc = EVENT_TEMPLATES.find((t) => t.name === 'Chasing Cornwallis Challenge')!;
-const cc = newEvent({ ...tcc, start: '2027-01-01', end: '2027-12-31' });
-const oct = (evs: (typeof cc)[]) => entriesBetween(new Date('2027-10-01T00:00:00Z'), new Date('2027-11-01T00:00:00Z'), evs).filter((e) => /K4|Cornwallis/.test(e.name));
-ok(oct([]).length === 2 && oct([cc]).length === 2 && oct([cc]).every((e) => e.event === cc), 'Chasing Cornwallis: K4M and K4Y stay separate, linked to your Event');
-ok(inMyEvents(oct([])[0], [cc]) && !inMyEvents(oct([])[0], []), 'knows the challenge is in your Events');
+// a series: each event is added on its own (its station, its dates), and progress counts a station only in its window
+import { eventFromRun, seriesProgress, splitSeriesEvents } from '../src/calendar';
+const k4bRun = runsOf(CAL_DEFS.find((x) => x.id === 'cc-k4b')!, Y0, Y1)[0];
+const k4b = eventFromRun(k4bRun)!;
+ok(k4b.start === '2027-02-26' && k4b.end === '2027-02-28' && k4b.calls.join() === 'K4B' && k4b.alert, `K4B event: only K4B, Feb 26–28 (${k4b.start}–${k4b.end} ${k4b.calls})`);
+const feb = (evs: ReturnType<typeof newEvent>[]) => entriesBetween(new Date('2027-02-20T00:00:00Z'), new Date('2027-03-05T00:00:00Z'), evs).filter((e) => /K4B/.test(e.name));
+const mineK4b = newEvent(k4b);
+ok(feb([mineK4b]).length === 1 && feb([mineK4b])[0].kind === 'mine' && inMyEvents(k4bRun, [mineK4b]), 'added K4B shows once and is known to be in your Events');
+const sp = seriesProgress(CAL_DEFS.find((x) => x.id === 'cc-k4b')!, 2027, [
+  { id: 'a', call: 'K4B', timeOn: '2027-02-27T15:00:00Z', freqHz: 14250000, mode: 'SSB', rstSent: '59', rstRcvd: '59' } as Qso,
+  { id: 'b', call: 'K4C', timeOn: '2027-02-27T15:00:00Z', freqHz: 14250000, mode: 'SSB', rstSent: '59', rstRcvd: '59' } as Qso])!;
+ok(sp.runs.length === 7 && sp.worked.length === 1 && sp.worked[0].def?.id === 'cc-k4b', 'series progress: K4B in its window counts, K4C outside its window does not');
+const old = [newEvent({ name: 'Chasing Cornwallis Challenge', emoji: '🎖️', start: '2027-01-01', end: '2027-12-31', calls: ['K4C', 'K4B', 'K4G', 'K4A', 'K4N', 'K4M', 'K4Y'], bonus: [], goal: 5, enabled: true, alert: true, note: '' })];
+const split = splitSeriesEvents(old)!;
+ok(split.length === 7 && split.every((e) => e.calls.length === 1) && split.find((e) => e.calls[0] === 'K4Y')?.start === '2027-10-16', 'the year-long event from 0.47.1 is split into one per station');
 ok(first('cc-k4a').includes('2027-06-25T00:00') && runsOf(CAL_DEFS.find((x) => x.id === 'cc-k4a')!, Y0, Y1)[0].end.toISOString() === '2027-07-11T00:00:00.000Z', 'K4A: Jun 25 – Jul 10');
 // Cabrillo
 const q = (call: string, t: string, mode: string, extra: Partial<Qso> = {}) => ({ id: call, call, timeOn: t, freqHz: 7025000, mode, rstSent: '599', rstRcvd: '579', myCall: 'K7STY', ...extra }) as Qso;

@@ -608,8 +608,10 @@ from event stations are tagged, and Stats → Events shows which stations you've
   Observatory, and the Chasing Cornwallis Challenge stations K4C–K4Y) have **Add to my Events**:
   that adds the event with its station list and spot alerts on, so its stations are tagged and alert you when
   spotted, and your progress shows. **Add N calls to the alert list** puts the stations on your spot alert list instead
-  (or as well). For the Chasing Cornwallis Challenge, one Event covers the whole year with all seven stations (work 5
-  for the certificate), and the calendar still shows each station's own dates.
+  (or as well). Events in a series (the Chasing Cornwallis Challenge stations K4C–K4Y)
+  are added one at a time, each with only its own station and its own dates, so you're alerted on K4B only during the
+  Moores Creek Bridge event. **Add all N upcoming** adds the rest the same way, and the details show which you've worked
+  toward the certificate (5 of 7). **Register** opens the sign-up page for events that need one.
 - The dates come from each contest's usual weekend and the summaries are written from the sponsors' rules. Rules
   and dates change, so check the official rules before you operate. The
   [WA7BNM Contest Calendar](https://www.contestcalendar.com/) lists many more contests.

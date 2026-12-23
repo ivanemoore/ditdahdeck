@@ -39,12 +39,13 @@ export interface CalDef {
   submit: string;         // how, where and by when
   cabrillo?: string;      // CONTEST: name in a Cabrillo log
   url: string;            // official rules / page
+  registerUrl?: string;   // where to sign up, when it's needed
   /** An Events template (events.ts) with its station list: one click adds it to your Events for spot alerts. */
   template?: string;
-  /** The template covers the whole year (a challenge across several events): add it for Jan 1 – Dec 31. */
-  yearTemplate?: boolean;
-  /** This entry's own stations, when the template lists a whole series. */
+  /** Its special-event stations, when it has no Events template: "Add to my Events" makes an Event of just these, for just its dates. */
   calls?: string[];
+  /** Part of a series with an award for working several of its events (each event counts only in its own dates). */
+  series?: { name: string; goal: number };
   tips?: string;
 }
 
@@ -67,6 +68,8 @@ const NAQP = (mode: CalMode, label: string, m: number[], n: number[]): CalDef[] 
   cabrillo: `NAQP-${label === 'SSB' ? 'SSB' : label}`, url: 'https://ncjweb.com/naqp/',
   tips: 'Use the same name all contest long. Sending "your call + name + state" quickly is what it\'s all about.',
 }));
+
+const CORNWALLIS = { name: 'Chasing Cornwallis Challenge', goal: 5 };
 
 export const CAL_DEFS: CalDef[] = [
   // ---- January ----
@@ -119,7 +122,7 @@ export const CAL_DEFS: CalDef[] = [
     work: 'Each station once per band and mode (phone, CW, digital).',
     power: '100 W maximum.', categories: 'Indoor, Outdoor, Home and Mobile, by number of transmitters.',
     scoring: 'Phone contacts 1 point, CW and digital 2 points, plus bonus points (see the rules). FT8 and FT4 don\'t count.',
-    register: 'Yes: register your station on the WFDA web site before the event (free).', log: `${BASIC_LOG} Log the category and section received.`,
+    register: 'Yes: register your station on the WFDA web site before the event (free).', registerUrl: 'https://winterfieldday.org/', log: `${BASIC_LOG} Log the category and section received.`,
     submit: 'Submit your log and summary on the WFDA web site after the event (see the rules for the deadline).', cabrillo: 'WFD', url: 'https://winterfieldday.org/',
     tips: 'Read the bonus list early: some bonuses need preparation (outdoor, alternative power, satellite, copying the bulletin).' },
   { id: 'cq160-cw', name: 'CQ WW 160-Meter Contest, CW', kind: 'contest', sponsor: 'CQ Magazine', modes: ['CW'], bands: '160 m only',
@@ -376,52 +379,59 @@ export const CAL_DEFS: CalDef[] = [
   { id: 'cc-k4c', name: 'K4C – Battle of Cowpens', kind: 'event', sponsor: 'Friends of the Overmountain Victory Trail (history.radio)', modes: [], bands: 'See the event page',
     when: { t: 'dates', s: ['2027-01-15T00:00:00Z'], dur: 24 * 3 }, calls: ['K4C'],
     about: 'Special-event station K4C commemorating the Battle of Cowpens (South Carolina, January 17, 1781). Part of the Chasing Cornwallis Challenge, which marks the battles of the Southern Campaign of the American Revolution.',
-    exchange: ['A normal exchange (signal report, name, state); see the event page for the details'], register: NO_REG,
+    exchange: ['A normal exchange (signal report, name, state); see the event page for the details'],
+    register: 'Yes: register an account with your callsign at history.radio/register to take part in their events (one account; it covers all of them).', registerUrl: 'https://www.history.radio/register',
     log: 'Note the date, time (UTC), band and mode of your K4C contact.',
     submit: 'Commemorative QSL cards: see the QSL page on history.radio. Work 5 of the year events for the Chasing Cornwallis Challenge certificate.',
-    url: 'https://www.history.radio/events', template: 'Chasing Cornwallis Challenge', yearTemplate: true },
+    url: 'https://www.history.radio/events', series: CORNWALLIS },
   { id: 'cc-k4b', name: 'K4B – Battle of Moores Creek Bridge', kind: 'event', sponsor: 'Friends of the Overmountain Victory Trail (history.radio)', modes: [], bands: 'See the event page',
     when: { t: 'dates', s: ['2027-02-26T00:00:00Z'], dur: 24 * 3 }, calls: ['K4B'],
     about: 'Special-event station K4B commemorating the Battle of Moores Creek Bridge (North Carolina, February 27, 1776). Part of the Chasing Cornwallis Challenge, which marks the battles of the Southern Campaign of the American Revolution.',
-    exchange: ['A normal exchange (signal report, name, state); see the event page for the details'], register: NO_REG,
+    exchange: ['A normal exchange (signal report, name, state); see the event page for the details'],
+    register: 'Yes: register an account with your callsign at history.radio/register to take part in their events (one account; it covers all of them).', registerUrl: 'https://www.history.radio/register',
     log: 'Note the date, time (UTC), band and mode of your K4B contact.',
     submit: 'Commemorative QSL cards: see the QSL page on history.radio. Work 5 of the year events for the Chasing Cornwallis Challenge certificate.',
-    url: 'https://www.history.radio/events', template: 'Chasing Cornwallis Challenge', yearTemplate: true },
+    url: 'https://www.history.radio/events', series: CORNWALLIS },
   { id: 'cc-k4g', name: 'K4G – Battle of Guilford Courthouse', kind: 'event', sponsor: 'Friends of the Overmountain Victory Trail (history.radio)', modes: [], bands: 'See the event page',
     when: { t: 'dates', s: ['2027-03-13T00:00:00Z'], dur: 24 * 3 }, calls: ['K4G'],
     about: 'Special-event station K4G commemorating the Battle of Guilford Courthouse (North Carolina, March 15, 1781). Part of the Chasing Cornwallis Challenge, which marks the battles of the Southern Campaign of the American Revolution.',
-    exchange: ['A normal exchange (signal report, name, state); see the event page for the details'], register: NO_REG,
+    exchange: ['A normal exchange (signal report, name, state); see the event page for the details'],
+    register: 'Yes: register an account with your callsign at history.radio/register to take part in their events (one account; it covers all of them).', registerUrl: 'https://www.history.radio/register',
     log: 'Note the date, time (UTC), band and mode of your K4G contact.',
     submit: 'Commemorative QSL cards: see the QSL page on history.radio. Work 5 of the year events for the Chasing Cornwallis Challenge certificate.',
-    url: 'https://www.history.radio/events', template: 'Chasing Cornwallis Challenge', yearTemplate: true },
+    url: 'https://www.history.radio/events', series: CORNWALLIS },
   { id: 'cc-k4a', name: 'K4A – Declaration of Independence', kind: 'event', sponsor: 'Friends of the Overmountain Victory Trail (history.radio)', modes: [], bands: 'See the event page',
     when: { t: 'dates', s: ['2027-06-25T00:00:00Z'], dur: 24 * 16 }, calls: ['K4A'],
     about: 'Special-event station K4A commemorating the Declaration of Independence (July 4, 1776). Part of the Chasing Cornwallis Challenge, which marks the battles of the Southern Campaign of the American Revolution.',
-    exchange: ['A normal exchange (signal report, name, state); see the event page for the details'], register: NO_REG,
+    exchange: ['A normal exchange (signal report, name, state); see the event page for the details'],
+    register: 'Yes: register an account with your callsign at history.radio/register to take part in their events (one account; it covers all of them).', registerUrl: 'https://www.history.radio/register',
     log: 'Note the date, time (UTC), band and mode of your K4A contact.',
     submit: 'Commemorative QSL cards: see the QSL page on history.radio. Work 5 of the year events for the Chasing Cornwallis Challenge certificate.',
-    url: 'https://www.history.radio/events', template: 'Chasing Cornwallis Challenge', yearTemplate: true },
+    url: 'https://www.history.radio/events', series: CORNWALLIS },
   { id: 'cc-k4n', name: 'K4N – Battle of Camden', kind: 'event', sponsor: 'Friends of the Overmountain Victory Trail (history.radio)', modes: [], bands: 'See the event page',
     when: { t: 'dates', s: ['2027-08-14T00:00:00Z'], dur: 24 * 3 }, calls: ['K4N'],
     about: 'Special-event station K4N commemorating the Battle of Camden (South Carolina, August 16, 1780). Part of the Chasing Cornwallis Challenge, which marks the battles of the Southern Campaign of the American Revolution.',
-    exchange: ['A normal exchange (signal report, name, state); see the event page for the details'], register: NO_REG,
+    exchange: ['A normal exchange (signal report, name, state); see the event page for the details'],
+    register: 'Yes: register an account with your callsign at history.radio/register to take part in their events (one account; it covers all of them).', registerUrl: 'https://www.history.radio/register',
     log: 'Note the date, time (UTC), band and mode of your K4N contact.',
     submit: 'Commemorative QSL cards: see the QSL page on history.radio. Work 5 of the year events for the Chasing Cornwallis Challenge certificate.',
-    url: 'https://www.history.radio/events', template: 'Chasing Cornwallis Challenge', yearTemplate: true },
+    url: 'https://www.history.radio/events', series: CORNWALLIS },
   { id: 'cc-k4m', name: 'K4M – Battle of Kings Mountain', kind: 'event', sponsor: 'Friends of the Overmountain Victory Trail (history.radio)', modes: [], bands: 'See the event page',
     when: { t: 'dates', s: ['2027-10-07T00:00:00Z'], dur: 24 * 4 }, calls: ['K4M'],
     about: 'Special-event station K4M commemorating the Battle of Kings Mountain (South Carolina, October 7, 1780). Part of the Chasing Cornwallis Challenge, which marks the battles of the Southern Campaign of the American Revolution.',
-    exchange: ['A normal exchange (signal report, name, state); see the event page for the details'], register: NO_REG,
+    exchange: ['A normal exchange (signal report, name, state); see the event page for the details'],
+    register: 'Yes: register an account with your callsign at history.radio/register to take part in their events (one account; it covers all of them).', registerUrl: 'https://www.history.radio/register',
     log: 'Note the date, time (UTC), band and mode of your K4M contact.',
     submit: 'Commemorative QSL cards: see the QSL page on history.radio. Work 5 of the year events for the Chasing Cornwallis Challenge certificate.',
-    url: 'https://www.history.radio/events', template: 'Chasing Cornwallis Challenge', yearTemplate: true },
+    url: 'https://www.history.radio/events', series: CORNWALLIS },
   { id: 'cc-k4y', name: 'K4Y – Battle of Yorktown', kind: 'event', sponsor: 'Friends of the Overmountain Victory Trail (history.radio)', modes: [], bands: 'See the event page',
     when: { t: 'dates', s: ['2027-10-16T00:00:00Z'], dur: 24 * 4 }, calls: ['K4Y'],
     about: 'Special-event station K4Y commemorating the Siege of Yorktown, where Cornwallis surrendered (Virginia, October 19, 1781). Part of the Chasing Cornwallis Challenge, which marks the battles of the Southern Campaign of the American Revolution.',
-    exchange: ['A normal exchange (signal report, name, state); see the event page for the details'], register: NO_REG,
+    exchange: ['A normal exchange (signal report, name, state); see the event page for the details'],
+    register: 'Yes: register an account with your callsign at history.radio/register to take part in their events (one account; it covers all of them).', registerUrl: 'https://www.history.radio/register',
     log: 'Note the date, time (UTC), band and mode of your K4Y contact.',
     submit: 'Commemorative QSL cards: see the QSL page on history.radio. Work 5 of the year events for the Chasing Cornwallis Challenge certificate.',
-    url: 'https://www.history.radio/events', template: 'Chasing Cornwallis Challenge', yearTemplate: true },
+    url: 'https://www.history.radio/events', series: CORNWALLIS },
   // ---- Weekly and monthly ----
   { id: 'cwt', name: 'CWops Test (CWT)', kind: 'sprint', sponsor: 'CWops', modes: ['CW'], bands: '160–10 m',
     when: { t: 'weekly', s: [[3, 13, 0, 60], [3, 19, 0, 60], [4, 3, 0, 60], [4, 7, 0, 60]] },
@@ -526,20 +536,14 @@ export function eventEntries(events: EventDef[], from: Date, to: Date): CalEntry
 }
 
 /** The built-in entry one of your Events was made from (same template, overlapping dates). */
-const sameEvent = (mine: CalEntry, run: CalEntry) => !!run.def?.template && !!mine.event
-  && mine.event.name.toLowerCase() === run.def.template.toLowerCase() && mine.start < new Date(run.end.getTime() + 7 * DAY) && run.start < new Date(mine.end.getTime() + 7 * DAY);
+const eventName = (d?: CalDef | null) => (d?.template ?? (d?.calls?.length ? d.name : '')).toLowerCase();
+const sameEvent = (mine: CalEntry, run: CalEntry) => !!eventName(run.def) && !!mine.event
+  && mine.event.name.toLowerCase() === eventName(run.def) && mine.start < new Date(run.end.getTime() + 7 * DAY) && run.start < new Date(mine.end.getTime() + 7 * DAY);
 
 /** Everything on the calendar in [from, to), sorted by start. Your own Event replaces the built-in one it came from. */
 export function entriesBetween(from: Date, to: Date, events: EventDef[] = [], defs = CAL_DEFS): CalEntry[] {
   let runs = defs.flatMap((d) => runsOf(d, from, to));
   const mine = eventEntries(events, from, to);
-  const yearT = new Set(defs.filter((d) => d.yearTemplate && d.template).map((d) => d.template!.toLowerCase()));
-  for (const m of [...mine]) {
-    if (!m.event || !yearT.has(m.event.name.toLowerCase())) continue;
-    // A year-long challenge: the calendar keeps its separate events, each linked to your Event for progress.
-    for (const r of runs) if (r.def?.template?.toLowerCase() === m.event.name.toLowerCase() && r.start >= m.start && r.start < m.end) r.event = m.event;
-    mine.splice(mine.indexOf(m), 1);
-  }
   for (const m of mine) {
     const twin = runs.find((r) => sameEvent(m, r));
     if (twin) { m.def = twin.def; m.modes = twin.modes; runs = runs.filter((r) => r !== twin); }
@@ -547,12 +551,48 @@ export function entriesBetween(from: Date, to: Date, events: EventDef[] = [], de
   return [...runs, ...mine].sort((a, b) => a.start.getTime() - b.start.getTime() || a.name.localeCompare(b.name));
 }
 /** Is a built-in event already in your Events (for this run)? */
-export const inMyEvents = (run: CalEntry, events: EventDef[]) => run.def?.yearTemplate
-  ? events.some((e) => e.enabled && e.name.toLowerCase() === run.def!.template!.toLowerCase() && e.start <= run.start.toISOString().slice(0, 10) && e.end >= run.start.toISOString().slice(0, 10))
-  : eventEntries(events, new Date(run.start.getTime() - 30 * DAY), new Date(run.end.getTime() + 30 * DAY)).some((m) => sameEvent(m, run));
+export const inMyEvents = (run: CalEntry, events: EventDef[]) =>
+  eventEntries(events, new Date(run.start.getTime() - 30 * DAY), new Date(run.end.getTime() + 30 * DAY)).some((m) => sameEvent(m, run));
 
 /** Your QSOs made during a run. */
 export function qsosDuring(e: CalEntry, list: Qso[]): Qso[] {
   const s = e.start.toISOString(), en = e.end.toISOString();
   return list.filter((q) => q.timeOn >= s && q.timeOn < en);
+}
+
+const utcDay = (t: Date) => t.toISOString().slice(0, 10);
+/** An Event (for Settings → Events) made from a calendar entry with its own stations: just them, just its dates (UTC days). */
+export function eventFromRun(run: CalEntry): Omit<EventDef, 'id'> | null {
+  const c = run.def;
+  if (!c?.calls?.length) return null;
+  return { name: c.name, emoji: c.series ? '🎖️' : '📻', start: utcDay(run.start), end: utcDay(new Date(run.end.getTime() - 1)), calls: [...c.calls], bonus: [],
+    goal: c.calls.length, enabled: true, alert: true, note: `${c.about} ${c.url}` };
+}
+
+export interface SeriesProgress { name: string; goal: number; runs: CalEntry[]; worked: CalEntry[] }
+/** How a series is going in a year: which of its events you've worked (a station counts only inside its own event's dates). */
+export function seriesProgress(def: CalDef, year: number, qsos: Qso[], defs = CAL_DEFS): SeriesProgress | null {
+  if (!def.series) return null;
+  const from = new Date(Date.UTC(year, 0, 1)), to = new Date(Date.UTC(year + 1, 0, 1));
+  const runs = defs.filter((d) => d.series?.name === def.series!.name).flatMap((d) => runsOf(d, from, to)).sort((a, b) => a.start.getTime() - b.start.getTime());
+  const worked = runs.filter((r) => qsosDuring(r, qsos).some((q) => r.def!.calls!.some((c) => q.call.toUpperCase() === c || q.call.toUpperCase().split('/').includes(c))));
+  return { name: def.series.name, goal: def.series.goal, runs, worked };
+}
+
+/** Events added as one year-long Event for a whole series (0.47.1) become one Event per station, each in its own dates. */
+export function splitSeriesEvents(events: EventDef[], defs = CAL_DEFS): Omit<EventDef, 'id'>[] | null {
+  const names = new Set(defs.filter((d) => d.series).map((d) => d.series!.name.toLowerCase()));
+  if (!events.some((e) => names.has(e.name.toLowerCase()))) return null;
+  const out: Omit<EventDef, 'id'>[] = [];
+  for (const e of events) {
+    if (!names.has(e.name.toLowerCase())) { out.push(e); continue; }
+    const from = new Date(`${e.start}T00:00:00Z`), to = new Date(new Date(`${e.end}T00:00:00Z`).getTime() + 86_400_000);
+    for (const d of defs.filter((x) => x.series?.name.toLowerCase() === e.name.toLowerCase())) {
+      for (const r of runsOf(d, from, to)) {
+        const ev = eventFromRun(r);
+        if (ev && !events.some((x) => x.name.toLowerCase() === ev.name.toLowerCase() && x.start === ev.start)) out.push({ ...ev, enabled: e.enabled, alert: e.alert });
+      }
+    }
+  }
+  return out;
 }

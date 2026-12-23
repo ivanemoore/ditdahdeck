@@ -1,6 +1,6 @@
 // Calendar window: contests and operating events by month, week, day, the next few days, or as a list. Click one
 // for what it is, its exchange, bands, modes, sign-up and logging, and a link to the official rules.
-import { CAL_DEFS, entriesBetween, inMyEvents, qsosDuring, type CalEntry, type CalKind, type CalMode } from '../calendar';
+import { CAL_DEFS, entriesBetween, eventFromRun, inMyEvents, qsosDuring, seriesProgress, type CalEntry, type CalKind, type CalMode } from '../calendar';
 import { EVENT_TEMPLATES, progress, progressLabel, type EventDef } from '../events';
 import type { Qso } from '../log/qso';
 import { icon } from './icons';
@@ -8,8 +8,8 @@ import { icon } from './icons';
 export interface CalendarDeps {
   events: () => EventDef[];
   qsos: () => Qso[];
-  /** Add an Events template with these dates (alerts on). */
-  addEvent: (template: string, start: string, end: string) => void;
+  /** Add Events (alerts on). */
+  addEvents: (events: Omit<EventDef, 'id'>[]) => void;
   /** Put calls on the spot alert (watch) list; returns how many were new. */
   watchCalls: (calls: string[]) => number;
   watched: () => string[];
@@ -176,26 +176,36 @@ export function initCalendar(d: CalendarDeps) {
     const mine = d.qsos();
     const made = e.start.getTime() < nowMs ? qsosDuring(e, mine) : [];
     const tpl = c?.template ? EVENT_TEMPLATES.find((t) => t.name === c.template) : undefined;
+    const fromRun = !tpl ? eventFromRun(e) : null;
+    const addable = !!tpl || !!fromRun;
     const already = !!ev || (c ? inMyEvents(e, d.events()) : false);
+    const sp = c ? seriesProgress(c, e.start.getUTCFullYear(), mine) : null;
+    const spMissing = sp ? sp.runs.filter((r) => r.end.getTime() > nowMs && !inMyEvents(r, d.events())) : [];
+    const spHtml = sp ? `<div class="cdsec"><h3>${esc(sp.name)} ${e.start.getUTCFullYear()}</h3>
+      <p>Work ${sp.goal} of its ${sp.runs.length} events for the certificate; each station counts only during its own event. You've worked <b>${sp.worked.length} of ${sp.runs.length}</b>${sp.worked.length >= sp.goal ? ' ✓' : ''}.</p>
+      <ul>${sp.runs.map((r) => `<li>${sp.worked.includes(r) ? '✓' : '○'} ${esc(r.name)}: ${utcStr(r.start).slice(6)} – ${utcStr(new Date(r.end.getTime() - 1)).slice(6)}</li>`).join('')}</ul>
+      ${spMissing.length > 1 ? `<button type="button" class="sm" id="cdAddSeries">Add all ${spMissing.length} upcoming to my Events (each with its own station and dates)</button>` : ''}</div>` : '';
     const calls = c?.calls ?? (ev ? [...ev.calls, ...(ev.bonus ?? [])] : tpl ? [...tpl.calls, ...(tpl.bonus ?? [])] : []);
     const watched = new Set(d.watched().map((x) => x.toUpperCase()));
     const unwatched = [...new Set(calls)].filter((x) => !watched.has(x.toUpperCase()));
     let prog = '';
-    if (ev) { const pr = progress(ev, mine); prog = `<div class="cdsec"><h3>Your progress${c?.yearTemplate ? ` (${esc(ev.name)})` : ''}</h3><p><b>${progressLabel(pr)}</b>${pr.done ? ' ✓ done' : ''}${ev.goal ? ` (goal ${ev.goal})` : ''}</p></div>`; }
+    if (ev) { const pr = progress(ev, mine); prog = `<div class="cdsec"><h3>Your progress</h3><p><b>${progressLabel(pr)}</b>${pr.done ? ' ✓ done' : ''}${ev.goal ? ` (goal ${ev.goal})` : ''}</p></div>`; }
     det.innerHTML = `<form method="dialog">
       <div class="sumhead"><h2>${esc(e.name)}</h2><span class="spacer"></span><button value="close" class="sm">Close</button></div>
       <div class="cdbody">
         <p class="cdwhen"><b>${localStr(e.start)} – ${localStr(e.end)}</b> your time<br><span class="dim">${utcStr(e.start)} – ${utcStr(e.end)} · ${dur(e.end.getTime() - e.start.getTime())}</span><br>${state}</p>
         ${c ? `<p class="cdmeta">${esc([c.sponsor, c.kind === 'sprint' ? 'Weekly / monthly' : c.kind === 'event' ? 'Operating event' : 'Contest', c.modes.join(', '), c.bands].filter(Boolean).join(' · '))}</p><p>${esc(c.about)}</p>` : ''}
-        ${ev?.note ? `<p>${esc(ev.note)}</p>` : ''}
+        ${ev?.note && !(c && ev.note.startsWith(c.about)) ? `<p>${esc(ev.note)}</p>` : ''}
         <div class="cdacts">
           ${c ? `<a class="btn sm" href="${esc(c.url)}" target="_blank" rel="noopener">${icon('help')} Official rules and site</a>` : ''}
-          ${tpl && !already ? `<button type="button" class="sm" id="cdAddEv" title="Add this event to your Events with its station list: spot alerts for its stations, and your progress">${icon('megaphone')} ${c?.yearTemplate ? `Add ${esc(tpl.name)} to my Events (all its stations, spot alerts)` : 'Add to my Events (spot alerts)'}</button>` : ''}
-          ${already && (tpl || ev) ? `<span class="pill ok">In your Events</span> <button type="button" class="sm" id="cdOpenEv">Edit in Settings</button>` : ''}
+          ${c?.registerUrl ? `<a class="btn sm" href="${esc(c.registerUrl)}" target="_blank" rel="noopener">Register</a>` : ''}
+          ${addable && !already ? `<button type="button" class="sm" id="cdAddEv" title="Add this event to your Events with its station list: spot alerts for its stations, and your progress">${icon('megaphone')} Add to my Events (spot alerts)</button>` : ''}
+          ${already && (addable || ev) ? `<span class="pill ok">In your Events</span> <button type="button" class="sm" id="cdOpenEv">Edit in Settings</button>` : ''}
           ${unwatched.length ? `<button type="button" class="sm" id="cdWatch" title="Add ${esc(unwatched.join(', '))} to the spot alert list (Settings → Spots & alerts)">Add ${unwatched.length} call${unwatched.length === 1 ? '' : 's'} to the alert list</button>` : calls.length ? '<span class="hint">All its calls are on your alert list.</span>' : ''}
         </div>
         ${calls.length ? `<div class="cdsec"><h3>Special-event stations</h3><p class="mono">${esc([...new Set(calls)].join('  '))}</p></div>` : ''}
         ${prog}
+        ${spHtml}
         ${c ? [sec('What you send (the exchange)', c.exchange), sec('Who to work', c.work), sec('Power', c.power), sec('Operating time', c.hours), sec('Categories', c.categories),
           sec('Scoring', c.scoring), sec('Do I need to register?', c.register), sec('What to log', c.log), sec('Sending in your log', c.submit),
           c.cabrillo ? sec('Cabrillo contest name', c.cabrillo) : '', sec('Tips', c.tips)].join('') : ''}
@@ -203,11 +213,16 @@ export function initCalendar(d: CalendarDeps) {
         ${c ? '<p class="hint">Summary written from the sponsor\'s rules. Rules change from year to year: check the official rules before you operate.</p>' : ''}
       </div></form>`;
     det.querySelector('#cdAddEv')?.addEventListener('click', () => {
-      const yr = e.start.getUTCFullYear();
-      if (c?.yearTemplate) d.addEvent(tpl!.name, `${yr}-01-01`, `${yr}-12-31`);
-      else d.addEvent(tpl!.name, e.start.toISOString().slice(0, 10), new Date(e.end.getTime() - 1).toISOString().slice(0, 10));
-      d.flash(`${tpl!.name} added to your Events: you'll get alerts when its stations are spotted.`);
+      const add = tpl ? { ...tpl, calls: [...tpl.calls], bonus: [...(tpl.bonus ?? [])], start: e.start.toISOString().slice(0, 10), end: new Date(e.end.getTime() - 1).toISOString().slice(0, 10), enabled: true, alert: true } : fromRun!;
+      d.addEvents([add]);
+      d.flash(`${add.name} added to your Events: you'll get alerts when its stations are spotted during it.`);
       render(); openDetail(entriesBetween(new Date(e.start.getTime() - DAY), new Date(e.end.getTime() + DAY), d.events()).find((x) => x.event && x.def?.id === c?.id) ?? e);
+    });
+    det.querySelector('#cdAddSeries')?.addEventListener('click', () => {
+      const add = spMissing.map(eventFromRun).filter((x): x is Omit<EventDef, 'id'> => !!x);
+      d.addEvents(add);
+      d.flash(`${add.length} events added to your Events, each alerting only on its own station during its own dates.`);
+      render(); openDetail(e);
     });
     det.querySelector('#cdOpenEv')?.addEventListener('click', () => { det.close(); dlg.close(); d.openEvents(); });
     det.querySelector('#cdWatch')?.addEventListener('click', () => {

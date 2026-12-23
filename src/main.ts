@@ -35,6 +35,7 @@ import { renderBandMap } from './bandmap';
 import { applyCvdColors, applyFieldColors, applyTheme, CVD_COLORS, THEMES } from './themes';
 import { applyLayout, defaultLayout, enableEditing, tagLayout } from './layout';
 import { clublogInsert, eqslInsert, isUploaded, lotwAdif, markUploaded, qrzInsert, tqslOk, TQSL_CODES, wrlCheck, wrlInsert, wrlLogbooks, type UploadTarget } from './net/uploads';
+import { splitSeriesEvents } from './calendar';
 import { EVENT_TEMPLATES, eventsFor, isActive, newEvent, progress, progressLabel, stillNeeds, upgradeEvents, type EventDef } from './events';
 import { applyHide, defaultHide, hideCount, isActivator, isPotaRef, type HideCtx, type WorkedScope } from './spots/hide';
 import { playSound, type SoundId } from './sounds';
@@ -1209,6 +1210,10 @@ $('#evList').addEventListener('click', (e) => {
 const settingsPane = (_page: string) => $('#dlgSettings form') as HTMLElement;
 let settingsNav = null as SettingsNav | null;
 if (upgradeEvents(settings.events)) save(settings);
+{ // 0.47.1 added a whole series (Chasing Cornwallis) as one year-long Event: make it one Event per station and its dates.
+  const split = splitSeriesEvents(settings.events);
+  if (split) { settings.events = split.map((e) => ('id' in e ? e as EventDef : newEvent(e))); save(settings); }
+}
 
 // ---- Heard me: PSK Reporter + RBN ----
 /** US states for the call roster, from the offline callsign database (looked up once per call). */
@@ -2438,10 +2443,8 @@ $('#btnCal').addEventListener('click', async () => {
   calWinP ??= import('./ui/calendar').then((m) => m.initCalendar({
     events: () => settings.events,
     qsos: allQsos,
-    addEvent: (name, start, end) => {
-      const t = EVENT_TEMPLATES.find((x) => x.name === name);
-      if (!t) return;
-      settings.events = [...settings.events, newEvent({ ...t, start, end, enabled: true, alert: true })];
+    addEvents: (list) => {
+      settings.events = [...settings.events, ...list.map((e) => newEvent(e))];
       save(settings);
       if (dlg.open) renderEvents(settings.events.map((e) => ({ ...e, calls: [...e.calls] })));
       renderSpots();
