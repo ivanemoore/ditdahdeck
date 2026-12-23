@@ -1,6 +1,8 @@
 // A clean QSO entry form, used by the Log window (@ on a spot) and the Activate screen.
 export interface QsoFields {
   call: string; date: string; time: string; freqKhz: string; mode: string;
+  /** TX power (W), as TX_PWR in ADIF. */
+  power: string;
   rstSent: string; rstRcvd: string; sig: string; ref: string;
   name: string; qth: string; state: string; grid: string; notes: string;
 }
@@ -22,7 +24,7 @@ const AUTO = ['name', 'qth', 'state', 'grid'] as const;
 
 export function emptyFields(): QsoFields {
   const now = new Date();
-  return { call: '', date: now.toISOString().slice(0, 10), time: now.toISOString().slice(11, 16).replace(':', ''), freqKhz: '', mode: 'SSB',
+  return { call: '', date: now.toISOString().slice(0, 10), time: now.toISOString().slice(11, 16).replace(':', ''), freqKhz: '', mode: 'SSB', power: '',
     rstSent: '', rstRcvd: '', sig: '', ref: '', name: '', qth: '', state: '', grid: '', notes: '' };
 }
 
@@ -30,6 +32,8 @@ export class QsoForm {
   readonly el: HTMLElement;
   private id = `qf${++seq}`;
   private autoFilled = new Set<string>();
+  /** Fields typed into by hand since the form was last filled (they stop following the radio). */
+  private typed = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private lookSeq = 0;
   onChange: (() => void) | null = null;
@@ -49,6 +53,7 @@ export class QsoForm {
         <div class="qfrow">
           <label>Freq kHz <input data-f="freqKhz" class="mono" inputmode="decimal" value="${esc(f.freqKhz)}" /></label>
           <label>Mode <select data-f="mode">${deps.modes.map((m) => `<option ${m === f.mode ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>
+          <label title="Transmit power in watts (TX_PWR in ADIF)">TX power (W) <input data-f="power" class="mono pw" inputmode="decimal" value="${esc(f.power)}" /></label>
           <label>Date <input data-f="date" type="date" value="${esc(f.date)}" /></label>
           <label>UTC <input data-f="time" class="mono t" inputmode="numeric" maxlength="4" value="${esc(f.time)}" /></label>
         </div>
@@ -71,6 +76,7 @@ export class QsoForm {
       const k = t.dataset.f;
       if (!k) return;
       if ((AUTO as readonly string[]).includes(k)) this.autoFilled.delete(k);
+      this.typed.add(k);
       if (k === 'call') { t.value = t.value.toUpperCase(); this.callChanged(); }
       if (k === 'mode') this.rstPlaceholders();
       this.onChange?.();
@@ -93,6 +99,13 @@ export class QsoForm {
     if (vals.mode) this.rstPlaceholders();
     if (vals.call !== undefined) this.callChanged(true);
   }
+  /** Fill fields from the radio (frequency, mode, power, time) unless they've been typed into by hand. */
+  follow(vals: Partial<QsoFields>) {
+    const keep = Object.fromEntries(Object.entries(vals).filter(([k]) => !this.typed.has(k)));
+    this.set(keep as Partial<QsoFields>, true);
+  }
+  /** Start fresh: every field follows the radio again (a new QSO). */
+  untouched() { this.typed.clear(); }
   focus(k: keyof QsoFields = 'call') { const el = this.q(k); el.focus(); if ('select' in el) el.select(); }
 
   private rstPlaceholders() {

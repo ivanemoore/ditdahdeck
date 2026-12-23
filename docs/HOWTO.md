@@ -337,6 +337,13 @@ each), and:
 - The icons at the top right: **?** help, Schedules (calendar), Trips (route), **Spot me** (pin with waves), back
   to the Spots, and **Return** (back to the screen you opened Activate from, such as the Digital screen). Point at
   one for its name. The Activate button in the toolbar also returns you there.
+- **Freq kHz**, **Mode** and **TX power (W)** fill in from the radio and follow it as you retune or change power
+  (with no radio connected, from the band and mode picked in the rig bar). Type over one and it stays as you typed it
+  until the next QSO. TX power is saved with the QSO and goes out as `TX_PWR` in ADIF files. The QSO window in the
+  Logbook has the same field.
+- **This activation's log** at the bottom is your logbook (with the columns you picked for it) narrowed to this
+  activation: today's QSOs (UTC) at the references you're activating, newest first, or all of today's when you're
+  hunting. ✎ edits a QSO, ✕ deletes it, and a call opens its details.
 - DitDahDeck warns about dupes (already logged today on this band and mode).
 - The count at the top shows progress toward the program's goal (10 for POTA, 4 for SOTA, 44 for WWFF).
 - The SSB / CW / Digital menu switches screens; your activation keeps going.

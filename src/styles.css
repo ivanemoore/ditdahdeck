@@ -677,9 +677,12 @@ td.acts .mini + .mini { margin-left: 2px; }
 .avbtns { display: flex; gap: 8px; }
 .avbtns button { min-height: 44px; padding: 6px 18px; font-size: 15px; }
 .avbtns .primary { min-width: 120px; }
-.avrecent { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12.5px; }
-.avrecent .hint { width: 100%; }
-.avr b { color: var(--call); }
+.avlog { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.avloghead { font-size: 12.5px; }
+.avlogtbl { max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
+.avlogtbl .logtbl { width: 100%; }
+.avlogtbl .hint { padding: 6px 8px; margin: 0; }
+.qform input.pw { width: 5em; }
 @media (max-width: 760px) {
   .avbody { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   .avqueue { border-right: 0; border-bottom: 1px solid var(--line); max-height: 38dvh; }

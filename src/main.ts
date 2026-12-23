@@ -2226,6 +2226,7 @@ function renderLog() {
   const today = new Date().toISOString().slice(0, 10);
   const todays = qsos.filter((q) => q.timeOn.slice(0, 10) === today);
   renderLogHint();
+  if (typeof actView !== 'undefined' && $('#shell').classList.contains('actmode')) actView.renderLog();
   histIds = new Set(history.qsos.map((q) => q.id));
   for (const id of [...logSel]) if (!findQso(id)) logSel.delete(id);
   updateLogSelUi();
@@ -2297,21 +2298,37 @@ function selectLog(id: string, how: 'only' | 'toggle' | 'range') {
   refreshLogSel();
   if (logSel.has(id)) focusQsoOnMap(id);
 }
-$('#logList').addEventListener('click', (e) => {
+/** A call link, ✎ or ✕ in a logbook row (the Logbook, or the Activate page's). True when it was one. */
+function logRowAction(e: Event): boolean {
   const t = e.target as HTMLElement;
   const callA = t.closest<HTMLElement>('[data-call]');
-  if (callA) { e.preventDefault(); void openCallCard(callA.dataset.call!); return; }
+  if (callA) { e.preventDefault(); void openCallCard(callA.dataset.call!); return true; }
   const ed = t.closest<HTMLElement>('[data-edit]');
-  if (ed) { openEditWindow(ed.dataset.edit!); return; }
+  if (ed) { openEditWindow(ed.dataset.edit!); return true; }
   const del = t.closest<HTMLElement>('[data-del]');
   if (del) {
-    if (!confirm('Delete this QSO from DitDahDeck\'s log? (It stays in your logger if it was already sent.)')) return;
+    if (!confirm('Delete this QSO from DitDahDeck\'s log? (It stays in your logger if it was already sent.)')) return true;
     const id = del.dataset.del!;
     remember('Deleted a QSO', histIds.has(id));
     if (histIds.has(id)) { history.qsos = history.qsos.filter((q) => q.id !== id); void saveHistory(history); wbIndex = null; }
     else { qsos = qsos.filter((q) => q.id !== id); saveLog(qsos); }
-    logSel.delete(id); renderLog(); offerUndo(); return;
+    logSel.delete(id); renderLog(); offerUndo(); return true;
   }
+  return false;
+}
+/** The logbook's table (your chosen columns) for a short list, without the selection boxes. */
+function miniLogTable(list: Qso[]): string {
+  const cols = settings.logView.cols.filter((c) => LOG_COLUMNS.some((x) => x.id === c) && c !== 'status');
+  const head = `<thead><tr><th></th>${cols.map((c) => {
+    const l = c === 'dist' ? (settings.units === 'km' ? 'Km' : 'Mi') : c === 'sent' ? 'Sent' : c === 'rcvd' ? 'Rcvd' : c === 'freq' ? 'kHz' : c === 'ref' ? 'Their ref' : LOG_COLUMNS.find((x) => x.id === c)!.label;
+    return `<th class="lc-${c}">${esc(l)}</th>`; }).join('')}<th></th></tr></thead>`;
+  const rows = list.map((q) => `<tr class="logr" data-id="${q.id}"><td class="lsel"><button class="mini ledit" data-edit="${q.id}" title="Edit this QSO">✎</button></td>${cols.map((c) => logCell(c, q)).join('')}
+    <td class="lacts"><button class="mini" data-del="${q.id}" title="Delete this QSO">✕</button></td></tr>`).join('');
+  return `<table class="logtbl">${head}<tbody>${rows}</tbody></table>`;
+}
+$('#logList').addEventListener('click', (e) => {
+  const t = e.target as HTMLElement;
+  if (logRowAction(e)) return;
   const pick = t.closest<HTMLInputElement>('[data-pick]');
   if (pick) { selectLog(pick.dataset.pick!, (e as MouseEvent).shiftKey ? 'range' : 'toggle'); return; }
   if (t.id === 'logSelAll') {
@@ -2508,6 +2525,8 @@ function applyFilterWidth(s: RadioState) {
 }
 function render(s: RadioState) {
   applyFilterWidth(s);
+  // The Activate page's frequency, mode and power follow the radio (unless typed over).
+  if (typeof actView !== 'undefined' && document.getElementById('shell')?.classList.contains('actmode')) queueMicrotask(() => actView.refreshBase());
   // The radio's keyer speed (its knob) is the keyer speed while connected.
   if (s.connected && s.keySpeedWpm && settings.cwKeyer && settings.cwKeyer.wpm !== s.keySpeedWpm) settings.cwKeyer.wpm = s.keySpeedWpm;
   renderBattery(s);
@@ -4724,8 +4743,10 @@ const formDeps = (): QsoFormDeps => ({
 const rigFields = (): Partial<QsoFields> => {
   const now = new Date();
   return {
-    freqKhz: st.connected ? (st.freqHz / 1000).toFixed(1) : qFreq.value,
-    mode: st.connected ? (adifMode(st.mode).mode === 'SSB' ? 'SSB' : adifMode(st.mode).mode) : qMode.value,
+    // The radio's frequency and mode, or (no radio) the band and mode picked in the rig bar, or the log bar's.
+    freqKhz: st.freqHz ? (st.freqHz / 1000).toFixed(1) : qFreq.value,
+    mode: st.freqHz && st.mode ? (adifMode(st.mode).mode === 'SSB' ? 'SSB' : adifMode(st.mode).mode) : qMode.value,
+    power: st.connected && st.powerW != null ? String(Math.round(st.powerW * 10) / 10) : '',
     date: now.toISOString().slice(0, 10), time: now.toISOString().slice(11, 16).replace(':', ''),
   };
 };
@@ -4751,12 +4772,14 @@ function qsoFromFields(f: QsoFields, base?: Qso): Qso | null {
     theirSig: f.sig || undefined, theirRef: f.ref.toUpperCase() || undefined,
     name: f.name || undefined, qth: f.qth || undefined, state: f.state.toUpperCase() || undefined, grid: f.grid || undefined,
     comment: f.notes || undefined,
+    ...(f.power.trim() ? { powerW: Number(f.power.replace(',', '.')) > 0 ? Number(f.power.replace(',', '.')) : undefined } : {}),
   } as Qso;
 }
 const qsoToFields = (q: Qso): Partial<QsoFields> => ({
   call: q.call, date: q.timeOn.slice(0, 10), time: q.timeOn.slice(11, 16).replace(':', ''), freqKhz: (q.freqHz / 1000).toFixed(1),
   mode: q.mode, rstSent: q.rstSent, rstRcvd: q.rstRcvd, sig: q.theirSig ?? '', ref: q.theirRef ?? '',
   name: q.name ?? '', qth: q.qth ?? '', state: q.state ?? '', grid: q.grid ?? '', notes: q.comment ?? '',
+  power: q.powerW != null ? String(q.powerW) : '',
 });
 async function logFromFields(f: QsoFields, extra: Partial<Qso> = {}): Promise<Qso | null> {
   if (!settings.myCall) { flash('Set your callsign in Settings first', true); return null; }
@@ -4876,6 +4899,8 @@ const actView = new ActivateView({
     const today = new Date().toISOString().slice(0, 10);
     return qsos.filter((q) => q.timeOn.slice(0, 10) === today && (!label || q.myRef === label)).slice().reverse();
   },
+  logTable: miniLogTable,
+  onLogClick: (e) => { logRowAction(e); },
   onBack: () => setActMode(false),
   onReturn: () => returnFromAct(),
   onSpotMe: () => $('#btnSpotMe').click(),

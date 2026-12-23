@@ -20,6 +20,9 @@ export interface ActivateDeps {
   toFields: (q: Qso) => Partial<QsoFields>;
   /** Today's QSOs for the current activation (newest first). */
   recent: () => Qso[];
+  /** The logbook table for these QSOs, and what its ✎ / ✕ / call links do. */
+  logTable: (list: Qso[]) => string;
+  onLogClick: (e: MouseEvent) => void;
   onBack: () => void;
   onSpotMe: () => void;
   /** Switch to the Digital page. */
@@ -70,7 +73,7 @@ export const activateHtml = () => `
         <button id="avSkip" title="Didn't complete: mark skipped and go to the next one">Skip</button>
         <button id="avDel" title="Delete this entry (and its logged QSO, if any)">Delete</button>
       </div>
-      <div class="avrecent" id="avRecent"></div>
+      <div class="avlog"><div class="avloghead"><b>This activation's log</b> <span class="hint" id="avLogN"></span></div><div class="avlogtbl" id="avRecent"></div></div>
     </div>
   </div>
 </section>`;
@@ -109,6 +112,7 @@ export class ActivateView {
       const it = t.closest<HTMLElement>('[data-avid]');
       if (it) this.select(it.dataset.avid!);
     });
+    this.$('avRecent').addEventListener('click', (e) => d.onLogClick(e));
     this.$('avNext').addEventListener('click', () => this.next());
     this.$('avLog').addEventListener('click', () => void this.logCurrent());
     this.$('avSkip').addEventListener('click', () => this.skip());
@@ -144,9 +148,9 @@ export class ActivateView {
     this.current = id;
     if (h.status === 'logged' && h.qsoId) {
       const q = this.d.find(h.qsoId);
-      this.form.set({ ...this.d.base(), rstSent: '', rstRcvd: '', sig: '', ref: '', name: '', qth: '', state: '', grid: '', notes: '', ...(q ? this.d.toFields(q) : { call: h.call }) });
+      this.form.untouched(); this.form.set({ ...this.d.base(), rstSent: '', rstRcvd: '', sig: '', ref: '', name: '', qth: '', state: '', grid: '', notes: '', ...(q ? this.d.toFields(q) : { call: h.call }) });
     } else {
-      this.form.set({ ...this.d.base(), call: h.call, rstSent: '', rstRcvd: '', sig: '', ref: '', name: '', qth: '', state: '', grid: '', notes: '' });
+      this.form.untouched(); this.form.set({ ...this.d.base(), call: h.call, rstSent: '', rstRcvd: '', sig: '', ref: '', name: '', qth: '', state: '', grid: '', notes: '' });
     }
     this.render();
     this.form.focus('rstSent');
@@ -156,7 +160,7 @@ export class ActivateView {
     const i = this.queue.findIndex((h) => h.id === this.current);
     const after = this.queue.slice(i + 1).find((h) => h.status === 'waiting') ?? this.queue.find((h) => h.status === 'waiting');
     if (after) this.select(after.id);
-    else { this.current = null; this.form.set({ ...this.d.base(), call: '', rstSent: '', rstRcvd: '', sig: '', ref: '', name: '', qth: '', state: '', grid: '', notes: '' }); this.render(); (this.$('avAdd') as HTMLInputElement).focus(); }
+    else { this.current = null; this.form.untouched(); this.form.set({ ...this.d.base(), call: '', rstSent: '', rstRcvd: '', sig: '', ref: '', name: '', qth: '', state: '', grid: '', notes: '' }); this.render(); (this.$('avAdd') as HTMLInputElement).focus(); }
   }
 
   /** Typing in the form's call box corrects the queue entry. */
@@ -215,9 +219,18 @@ export class ActivateView {
     this.$('avDetail').classList.toggle('warn', hd.detail.startsWith('Set your'));
     this.renderList();
     this.renderWorking();
-    const recent = this.d.recent().slice(0, 30);
-    this.$('avRecent').innerHTML = recent.length ? `<div class="hint">Logged this activation</div>` + recent.map((q) =>
-      `<span class="avr">${q.timeOn.slice(11, 16)} <b>${esc(q.call)}</b> ${esc(q.rstSent)}/${esc(q.rstRcvd)}${q.theirRef ? ` <span class="ref">${esc(q.theirRef)}</span>` : ''}</span>`).join('') : '';
+    this.renderLog();
+  }
+
+  /** The logbook, filtered to this activation (today, UTC, at the references you're activating; or today's when hunting). */
+  renderLog() {
+    const list = this.d.recent();
+    const key = list.map((q) => q.id + q.call + q.rstSent + q.rstRcvd + q.freqHz + q.mode + (q.theirRef ?? '') + (q.powerW ?? '')).join('|');
+    this.$('avLogN').textContent = list.length ? `${list.length} QSO${list.length === 1 ? '' : 's'}, newest first` : '';
+    const host = this.$('avRecent');
+    if (host.dataset.k === key) return;
+    host.dataset.k = key;
+    host.innerHTML = list.length ? this.d.logTable(list) : '<p class="hint">Nothing logged for this activation yet.</p>';
   }
 
   private renderList() {
@@ -246,6 +259,6 @@ export class ActivateView {
     if (document.activeElement?.closest('#avForm')) return;
     const h = this.current ? this.item(this.current) : undefined;
     if (h?.status === 'logged') return;
-    this.form.set({ freqKhz: b.freqKhz, mode: b.mode, date: b.date, time: b.time }, true);
+    this.form.follow({ freqKhz: b.freqKhz, mode: b.mode, power: b.power, date: b.date, time: b.time });
   }
 }
