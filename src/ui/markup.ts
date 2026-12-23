@@ -146,11 +146,13 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
               <button type="button" id="btnSelLogger" data-needsel>Send selected to the logger (UDP)</button>
               <button type="button" id="btnSelUpload" data-needsel>Send selected to online logbooks</button>
               <button type="button" id="btnSelExport" data-needsel>Export selected as ADIF</button>
+              <button type="button" id="btnSelCabrillo" data-needsel title="A Cabrillo log (the format contest sponsors ask for) of the selected QSOs">Export selected as Cabrillo (contest log)…</button>
               <button type="button" id="btnSelDelete" data-needsel>Delete selected</button>
               <button type="button" id="btnSelClear" data-needsel>Clear the selection</button>
               <b class="pmh">Logbook</b>
               <button type="button" id="btnImport">Import ADIF…</button>
               <button type="button" id="btnExport">Export ADIF (what's shown)</button>
+              <button type="button" id="btnExportCab" title="A Cabrillo log (the format contest sponsors ask for) of what's shown">Export Cabrillo (what's shown)…</button>
               <button type="button" id="btnLogCols">Columns…</button>
               <button type="button" id="btnFindDupes">Find duplicates</button>
               <button type="button" id="btnAwards">Statistics…</button>

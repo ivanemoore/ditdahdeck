@@ -27,6 +27,10 @@ export interface Qso {
   myGrid?: string;
   powerW?: number;
   comment?: string;
+  /** Contest exchange: serial number (or exchange) received and sent, and the contest (ADIF SRX/STX, CONTEST_ID). */
+  srx?: string;
+  stx?: string;
+  contestId?: string;
   dxcc?: number;        // DXCC entity number, when known (from imports)
   lat?: number;         // their position from the callbook (more exact than the grid)
   lon?: number;
@@ -98,7 +102,7 @@ export function toAdifRecord(q: Qso): string {
     f('COUNTRY', q.country) + f('GRIDSQUARE', q.grid) +
     sigField(q.theirSig, q.theirRef) + myFields(q) +
     f('STATION_CALLSIGN', q.myCall) + f('OPERATOR', q.myCall) + f('MY_GRIDSQUARE', q.myGrid) +
-    f('TX_PWR', q.powerW) + f('COMMENT', q.comment) + '<EOR>'
+    f('TX_PWR', q.powerW) + f('SRX_STRING', q.srx) + f('STX_STRING', q.stx) + f('CONTEST_ID', q.contestId) + f('COMMENT', q.comment) + '<EOR>'
   );
 }
 

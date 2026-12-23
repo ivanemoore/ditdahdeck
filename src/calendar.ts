@@ -1,6 +1,7 @@
 // The calendar: contests and operating events, with their usual dates worked out from each one's rules, plus your
 // own Events (Settings → Spots & alerts). Summaries are written from the sponsors' rules; rules change, so every
 // entry links to the official page. No DOM here.
+import { cabMode, type CabCat } from './cabrillo';
 import type { EventDef } from './events';
 import type { Qso } from './log/qso';
 
@@ -38,6 +39,8 @@ export interface CalDef {
   log: string;            // what to log
   submit: string;         // how, where and by when
   cabrillo?: string;      // CONTEST: name in a Cabrillo log
+  /** Cabrillo export: the exchange you send after the report ({STATE} {SERIAL} {GRID} {NAME} {CQZ} {CALL}), for US/Canada and for DX. */
+  cab?: { sent?: string; dxSent?: string; noRst?: boolean; modes?: CabCat[] };
   url: string;            // official rules / page
   registerUrl?: string;   // where to sign up, when it's needed
   /** An Events template (events.ts) with its station list: one click adds it to your Events for spot alerts. */
@@ -65,7 +68,7 @@ const NAQP = (mode: CalMode, label: string, m: number[], n: number[]): CalDef[] 
   register: 'No. Team entries must be registered on the NCJ site before the contest starts.',
   log: `${BASIC_LOG} Log the name and location you received.`,
   submit: 'Upload a Cabrillo log through the NAQP log submission page on ncjweb.com (see the rules for the deadline).',
-  cabrillo: `NAQP-${label === 'SSB' ? 'SSB' : label}`, url: 'https://ncjweb.com/naqp/',
+  cabrillo: `NAQP-${label === 'SSB' ? 'SSB' : label}`, cab: { sent: '{NAME} {STATE}', dxSent: '{NAME}', noRst: true }, url: 'https://ncjweb.com/naqp/',
   tips: 'Use the same name all contest long. Sending "your call + name + state" quickly is what it\'s all about.',
 }));
 
@@ -92,7 +95,7 @@ export const CAL_DEFS: CalDef[] = [
     hours: 'Single operators: 24 of the 30 hours; off times at least 30 minutes.',
     categories: 'Single operator (high, low 150 W, QRP 5 W), single operator unlimited, multi-operator; RTTY-only and mixed digital entries.',
     scoring: '1 point per contact × states, provinces and countries (the US and Canada count only as states/provinces).',
-    register: NO_REG, log: BASIC_LOG, submit: ARRL_UP, cabrillo: 'ARRL-RTTY', url: 'https://www.arrl.org/rtty-roundup',
+    register: NO_REG, log: BASIC_LOG, submit: ARRL_UP, cabrillo: 'ARRL-RTTY', cab: { sent: '{STATE}', dxSent: '{SERIAL}', modes: ['RTTY', 'DIGI', 'MIXED'] }, url: 'https://www.arrl.org/rtty-roundup',
     tips: 'In FT8/FT4 the exchange is sent with the "ARRL RTTY Roundup" mode in WSJT-X (it sends state/province or serial).' },
   ...NAQP('CW', 'CW', [1, 8], [2, 1]),
   ...NAQP('SSB', 'SSB', [1, 8], [3, 3]),
@@ -114,7 +117,7 @@ export const CAL_DEFS: CalDef[] = [
     categories: 'Single operator (high, low, portable), limited and unlimited multi-operator, rover classes.',
     scoring: 'Points per contact rise with frequency; multiplier = grid squares worked on each band.',
     register: NO_REG, log: `${BASIC_LOG} Log the grid square received.`, submit: 'Upload a Cabrillo log at contest-log-submission.arrl.org (see the rules for the VHF deadline).',
-    cabrillo: 'ARRL-VHF-JAN', url: 'https://www.arrl.org/january-vhf' },
+    cabrillo: 'ARRL-VHF-JAN', cab: { sent: '{GRID}', noRst: true }, url: 'https://www.arrl.org/january-vhf' },
   { id: 'wfd', name: 'Winter Field Day', kind: 'event', sponsor: 'Winter Field Day Association (WFDA)', modes: ['CW', 'SSB', 'FM', 'Digital'],
     bands: 'HF (160–10 m, no WARC bands), 6 m, 2 m and up', when: { t: 'fw', m: 1, n: -1, h: 16, dur: 30 }, moved: { 2027: '2027-01-23T16:00:00Z' },
     about: 'A winter emergency-preparedness exercise run like a contest: set up, operate in winter conditions, and earn bonus points for operating outdoors and off commercial power.',
@@ -130,7 +133,7 @@ export const CAL_DEFS: CalDef[] = [
     about: 'Two days of top-band CW from Friday evening (UTC): work as many states, provinces and countries on 160 m as you can.',
     exchange: ['US and Canada: RST + state or province', 'Everyone else: RST + CQ zone'],
     work: 'Everyone works everyone, once.', register: NO_REG, log: BASIC_LOG, submit: CQ_UP + ' (cq160.com/logcheck).',
-    cabrillo: 'CQ-160-CW', url: 'https://cq160.com/rules/' },
+    cabrillo: 'CQ-160-CW', cab: { sent: '{STATE}', dxSent: '{CQZ}' }, url: 'https://cq160.com/rules/' },
   // ---- February ----
   { id: 'w7p', name: 'W7P Pluto Special Event', kind: 'event', sponsor: 'Northern Arizona DX Association (NADXA)', modes: ['CW', 'SSB', 'FT8/FT4', 'Digital'], bands: 'Any band',
     when: { t: 'dates', s: ['2027-02-13', '2028-02-12', '2029-02-10', '2030-02-16'].map((d) => `${d}T00:00:00Z`), dur: 24 * 9 },
@@ -148,7 +151,7 @@ export const CAL_DEFS: CalDef[] = [
     exchange: ['The other station\'s call + your call + serial number + your name + state, province or country'],
     work: 'Each station once per band. QSY rule: if you call CQ (or otherwise ask for a call) you may work only one station, then the frequency belongs to the station you worked: move at least 1 kHz.',
     register: 'No. Teams register on the NCJ site before the contest.', log: `${BASIC_LOG} Log the serial number, name and location received.`,
-    submit: 'Upload your log at ncjweb.com within 7 days.', cabrillo: 'NA-SPRINT-CW', url: 'https://ncjweb.com/Sprint-Rules.pdf',
+    submit: 'Upload your log at ncjweb.com within 7 days.', cabrillo: 'NA-SPRINT-CW', cab: { sent: '{SERIAL} {NAME} {STATE}', noRst: true }, url: 'https://ncjweb.com/Sprint-Rules.pdf',
     tips: 'The station sending its call last keeps the frequency, so send the calls in the right order.' },
   { id: 'arrl-dx-cw', name: 'ARRL International DX Contest, CW', kind: 'contest', sponsor: 'ARRL', modes: ['CW'], bands: '160, 80, 40, 20, 15, 10 m',
     when: { t: 'fw', m: 2, n: 3, h: 0, dur: 48 },
@@ -156,30 +159,30 @@ export const CAL_DEFS: CalDef[] = [
     exchange: ['US and Canada: RST + state or province', 'Everyone else: RST + power (e.g. 100, or KW)'],
     work: 'US/Canada stations work only DX; DX stations work only US/Canada. Each station once per band.',
     scoring: '3 points per contact × multipliers (US/Canada: countries on each band; DX: states, DC and provinces on each band).',
-    register: NO_REG, log: BASIC_LOG, submit: ARRL_UP, cabrillo: 'ARRL-DX-CW', url: 'https://www.arrl.org/arrl-dx' },
+    register: NO_REG, log: BASIC_LOG, submit: ARRL_UP, cabrillo: 'ARRL-DX-CW', cab: { sent: '{STATE}', dxSent: '100' }, url: 'https://www.arrl.org/arrl-dx' },
   { id: 'wpx-rtty', name: 'CQ WW WPX RTTY Contest', kind: 'contest', sponsor: 'CQ Magazine', modes: ['RTTY'], bands: '80, 40, 20, 15, 10 m',
     when: { t: 'fw', m: 2, n: 2, h: 0, dur: 48 },
     about: 'Work as many different call-sign prefixes as you can on RTTY. Everyone works everyone.',
     exchange: ['RST + serial number'], work: 'Each station once per band.',
     scoring: 'Points depend on continent and band × the number of different prefixes worked.', register: NO_REG, log: BASIC_LOG, submit: CQ_UP,
-    cabrillo: 'CQ-WPX-RTTY', url: 'https://www.cqwpxrtty.com/' },
+    cabrillo: 'CQ-WPX-RTTY', cab: { sent: '{SERIAL}' }, url: 'https://www.cqwpxrtty.com/' },
   { id: 'cq160-ssb', name: 'CQ WW 160-Meter Contest, SSB', kind: 'contest', sponsor: 'CQ Magazine', modes: ['SSB'], bands: '160 m only',
     when: { t: 'fw', m: 2, n: -1, day: -1, h: 22, dur: 48 },
     about: 'The phone weekend of the CQ 160 contest.', exchange: ['US and Canada: RS + state or province', 'Everyone else: RS + CQ zone'],
-    work: 'Everyone works everyone, once.', register: NO_REG, log: BASIC_LOG, submit: CQ_UP + ' (cq160.com/logcheck).', cabrillo: 'CQ-160-SSB', url: 'https://cq160.com/rules/' },
+    work: 'Everyone works everyone, once.', register: NO_REG, log: BASIC_LOG, submit: CQ_UP + ' (cq160.com/logcheck).', cabrillo: 'CQ-160-SSB', cab: { sent: '{STATE}', dxSent: '{CQZ}' }, url: 'https://cq160.com/rules/' },
   // ---- March ----
   { id: 'arrl-dx-ssb', name: 'ARRL International DX Contest, SSB', kind: 'contest', sponsor: 'ARRL', modes: ['SSB'], bands: '160, 80, 40, 20, 15, 10 m',
     when: { t: 'fw', m: 3, n: 1, h: 0, dur: 48 },
     about: 'The phone weekend of the ARRL DX contest: US and Canada work the world.',
     exchange: ['US and Canada: RS + state or province', 'Everyone else: RS + power'],
     work: 'US/Canada stations work only DX; DX stations work only US/Canada. Each station once per band.',
-    scoring: '3 points per contact × multipliers (as in the CW weekend).', register: NO_REG, log: BASIC_LOG, submit: ARRL_UP, cabrillo: 'ARRL-DX-SSB', url: 'https://www.arrl.org/arrl-dx' },
+    scoring: '3 points per contact × multipliers (as in the CW weekend).', register: NO_REG, log: BASIC_LOG, submit: ARRL_UP, cabrillo: 'ARRL-DX-SSB', cab: { sent: '{STATE}', dxSent: '100' }, url: 'https://www.arrl.org/arrl-dx' },
   { id: 'wpx-ssb', name: 'CQ WW WPX Contest, SSB', kind: 'contest', sponsor: 'CQ Magazine', modes: ['SSB'], bands: '160, 80, 40, 20, 15, 10 m',
     when: { t: 'fw', m: 3, n: -1, h: 0, dur: 48 },
     about: 'One of the biggest phone contests: work as many different prefixes as you can. Everyone works everyone.',
     exchange: ['RS + serial number (001, 002…)'], work: 'Each station once per band.', hours: 'Single operators: 36 of the 48 hours; off times at least 60 minutes.',
     scoring: 'Points depend on continent and band (more on 160/80/40) × the number of different prefixes worked.', register: NO_REG, log: BASIC_LOG, submit: CQ_UP,
-    cabrillo: 'CQ-WPX-SSB', url: 'https://www.cqwpx.com/rules.htm' },
+    cabrillo: 'CQ-WPX-SSB', cab: { sent: '{SERIAL}' }, url: 'https://www.cqwpx.com/rules.htm' },
   // ---- April ----
   { id: 'rr-ssb', name: 'ARRL Rookie Roundup, SSB', kind: 'contest', sponsor: 'ARRL', modes: ['SSB'], bands: '80, 40, 20, 15, 10 m',
     when: { t: 'fw', m: 4, n: 3, day: 1, h: 18, dur: 6 },
@@ -210,20 +213,20 @@ export const CAL_DEFS: CalDef[] = [
     about: 'The CW weekend of WPX: work as many different prefixes as you can.',
     exchange: ['RST + serial number'], work: 'Each station once per band.', hours: 'Single operators: 36 of the 48 hours; off times at least 60 minutes.',
     scoring: 'Points depend on continent and band × the number of different prefixes worked.', register: NO_REG, log: BASIC_LOG, submit: CQ_UP,
-    cabrillo: 'CQ-WPX-CW', url: 'https://www.cqwpx.com/rules.htm' },
+    cabrillo: 'CQ-WPX-CW', cab: { sent: '{SERIAL}' }, url: 'https://www.cqwpx.com/rules.htm' },
   // ---- June ----
   { id: 'arrl-digi', name: 'ARRL International Digital Contest', kind: 'contest', sponsor: 'ARRL', modes: ['FT8/FT4', 'Digital'], bands: '160–6 m (no WARC bands)',
     when: { t: 'fw', m: 6, n: 1, h: 18, dur: 30 },
     about: 'A worldwide contest for the digital modes, FT8 and FT4 above all. Everyone works everyone.',
     exchange: ['4-character grid square'], register: NO_REG, log: `${BASIC_LOG} Log the grid received.`,
-    submit: 'Upload a Cabrillo log at contest-log-submission.arrl.org within 7 days (by 2359 UTC). Cabrillo logs only.', cabrillo: 'ARRL-DIGI', url: 'https://www.arrl.org/arrl-digital-contest',
+    submit: 'Upload a Cabrillo log at contest-log-submission.arrl.org within 7 days (by 2359 UTC). Cabrillo logs only.', cabrillo: 'ARRL-DIGI', cab: { sent: '{GRID}', noRst: true }, url: 'https://www.arrl.org/arrl-digital-contest',
     tips: 'WSJT-X has an "ARRL Digi" contest mode that sends the grid exchange.' },
   { id: 'vhf-jun', name: 'ARRL June VHF Contest', kind: 'contest', sponsor: 'ARRL', modes: ['SSB', 'CW', 'FM', 'FT8/FT4', 'Digital'], bands: '6 m and up',
     when: { t: 'fw', m: 6, n: 2, h: 18, dur: 33 },
     about: 'The summer VHF contest, often with big 6 m openings. Your grid square is the exchange.', exchange: ['4-character grid square'],
     work: 'Each station once per band (rovers again from each new grid).', scoring: 'Points per contact rise with frequency × grid squares on each band.',
     register: NO_REG, log: `${BASIC_LOG} Log the grid received.`, submit: 'Upload a Cabrillo log at contest-log-submission.arrl.org (see the rules for the VHF deadline).',
-    cabrillo: 'ARRL-VHF-JUN', url: 'https://www.arrl.org/june-vhf' },
+    cabrillo: 'ARRL-VHF-JUN', cab: { sent: '{GRID}', noRst: true }, url: 'https://www.arrl.org/june-vhf' },
   { id: 'fd', name: 'ARRL Field Day', kind: 'event', sponsor: 'ARRL', modes: ['CW', 'SSB', 'FM', 'Digital'], bands: 'All bands except 60, 30, 17 and 12 m',
     when: { t: 'fw', m: 6, n: 4, h: 18, dur: 27 },
     about: 'The most popular operating event of the year: set up a station (often outdoors, on emergency power), make as many contacts as you can, and show off radio to the public. Not a contest, but scored like one.',
@@ -267,13 +270,13 @@ export const CAL_DEFS: CalDef[] = [
     about: 'Islands on the Air: island stations (and expeditions) against the rest of the world. Everyone works everyone.',
     exchange: ['RS(T) + serial number, plus your IOTA reference if you\'re on an island'], register: NO_REG,
     log: `${BASIC_LOG} Log the serial and any IOTA reference received.`, submit: 'Submit your log through the RSGB contest site (see the rules for the deadline).',
-    cabrillo: 'RSGB-IOTA', url: 'https://www.rsgbcc.org/' },
+    cabrillo: 'RSGB-IOTA', cab: { sent: '{SERIAL}' }, url: 'https://www.rsgbcc.org/' },
   // ---- August ----
   { id: 'wae-cw', name: 'WAE DX Contest, CW', kind: 'contest', sponsor: 'DARC', modes: ['CW'], bands: '80, 40, 20, 15, 10 m',
     when: { t: 'fw', m: 8, n: 2, h: 0, dur: 48 },
     about: 'Worked All Europe: stations outside Europe work Europeans. Extra points come from QTCs, short lists of earlier contacts sent from one station to another.',
     exchange: ['RST + serial number'], work: 'Stations outside Europe work only European stations.', hours: 'Single operators: 36 of the 48 hours.',
-    register: NO_REG, log: BASIC_LOG, submit: 'Upload your log on the DARC contest site (see the rules for the deadline).', cabrillo: 'DARC-WAEDC-CW',
+    register: NO_REG, log: BASIC_LOG, submit: 'Upload your log on the DARC contest site (see the rules for the deadline).', cabrillo: 'DARC-WAEDC-CW', cab: { sent: '{SERIAL}' },
     url: 'https://www.darc.de/der-club/referate/conteste/wae-dx-contest/en/' },
   { id: 'rr-rtty', name: 'ARRL Rookie Roundup, RTTY', kind: 'contest', sponsor: 'ARRL', modes: ['RTTY'], bands: '80, 40, 20, 15, 10 m',
     when: { t: 'fw', m: 8, n: 3, day: 1, h: 18, dur: 6 },
@@ -288,18 +291,18 @@ export const CAL_DEFS: CalDef[] = [
     bands: '160–10 m (no WARC bands)', when: { t: 'fw', m: 8, n: -1, h: 12, dur: 24 },
     about: 'A 24-hour FT4/FT8 contest. Points grow with distance, so long-haul contacts count most.',
     exchange: ['4-character grid square'], scoring: 'Distance-based points × the number of 2-character grid fields on each band.',
-    register: NO_REG, log: `${BASIC_LOG} Log the grid received.`, submit: CQ_UP, cabrillo: 'WW-DIGI', url: 'https://ww-digi.com/',
+    register: NO_REG, log: `${BASIC_LOG} Log the grid received.`, submit: CQ_UP, cabrillo: 'WW-DIGI', cab: { sent: '{GRID}', noRst: true }, url: 'https://ww-digi.com/',
     tips: 'WSJT-X has a "WW Digi" contest mode.' },
   // ---- September ----
   { id: 'vhf-sep', name: 'ARRL September VHF Contest', kind: 'contest', sponsor: 'ARRL', modes: ['SSB', 'CW', 'FM', 'FT8/FT4', 'Digital'], bands: '6 m and up',
     when: { t: 'fw', m: 9, n: 2, h: 18, dur: 33 },
     about: 'The autumn VHF contest. Your grid square is the exchange.', exchange: ['4-character grid square'],
     work: 'Each station once per band (rovers again from each new grid).', register: NO_REG, log: `${BASIC_LOG} Log the grid received.`,
-    submit: 'Upload a Cabrillo log at contest-log-submission.arrl.org (see the rules for the VHF deadline).', cabrillo: 'ARRL-VHF-SEP', url: 'https://www.arrl.org/september-vhf' },
+    submit: 'Upload a Cabrillo log at contest-log-submission.arrl.org (see the rules for the VHF deadline).', cabrillo: 'ARRL-VHF-SEP', cab: { sent: '{GRID}', noRst: true }, url: 'https://www.arrl.org/september-vhf' },
   { id: 'wae-ssb', name: 'WAE DX Contest, SSB', kind: 'contest', sponsor: 'DARC', modes: ['SSB'], bands: '80, 40, 20, 15, 10 m',
     when: { t: 'fw', m: 9, n: 2, h: 0, dur: 48 },
     about: 'The phone weekend of Worked All Europe.', exchange: ['RS + serial number'], work: 'Stations outside Europe work only European stations.',
-    register: NO_REG, log: BASIC_LOG, submit: 'Upload your log on the DARC contest site.', cabrillo: 'DARC-WAEDC-SSB', url: 'https://www.darc.de/der-club/referate/conteste/wae-dx-contest/en/' },
+    register: NO_REG, log: BASIC_LOG, submit: 'Upload your log on the DARC contest site.', cabrillo: 'DARC-WAEDC-SSB', cab: { sent: '{SERIAL}' }, url: 'https://www.darc.de/der-club/referate/conteste/wae-dx-contest/en/' },
   { id: 'txqp', name: 'Texas QSO Party', kind: 'contest', sponsor: 'Texas QSO Party committee', modes: ['CW', 'SSB', 'Digital'], bands: 'HF (see rules)',
     when: { t: 'fw', m: 9, n: 3, h: 14, dur: 30 },
     about: 'Work Texas\'s 254 counties; mobiles travel the state all weekend. Runs Saturday and Sunday with an overnight break.',
@@ -310,14 +313,14 @@ export const CAL_DEFS: CalDef[] = [
     about: 'The RTTY member of the CQ WW family. Everyone works everyone.',
     exchange: ['RST + CQ zone (Arizona is zone 3); US and Canadian stations add state or province'],
     scoring: 'Points by continent × CQ zones, countries and US states/Canadian provinces on each band.', register: NO_REG, log: BASIC_LOG, submit: CQ_UP,
-    cabrillo: 'CQ-WW-RTTY', url: 'https://www.cqwwrtty.com/' },
+    cabrillo: 'CQ-WW-RTTY', cab: { sent: '{CQZ} {STATE}', dxSent: '{CQZ}' }, url: 'https://www.cqwwrtty.com/' },
   // ---- October ----
   { id: 'cqp', name: 'California QSO Party', kind: 'contest', sponsor: 'Northern California Contest Club', modes: ['CW', 'SSB'], bands: 'HF (no WARC bands)',
     when: { t: 'fw', m: 10, n: 1, h: 16, dur: 30 },
     about: 'Work California\'s 58 counties; California stations work everyone.',
     exchange: ['Serial number + location: California county abbreviation, or your state, province or DX'],
     work: 'Each station once per mode (CW and phone), on any band.', scoring: 'Phone 2 points, CW 3 points × counties/states/provinces worked.',
-    register: NO_REG, log: BASIC_LOG, submit: 'Upload your log on cqp.org (see the rules for the deadline).', cabrillo: 'CA-QSO-PARTY', url: 'https://www.cqp.org/' },
+    register: NO_REG, log: BASIC_LOG, submit: 'Upload your log on cqp.org (see the rules for the deadline).', cabrillo: 'CA-QSO-PARTY', cab: { sent: '{SERIAL} {STATE}', dxSent: '{SERIAL} DX', noRst: true }, url: 'https://www.cqp.org/' },
   { id: 'azqp', name: 'Arizona QSO Party', kind: 'contest', sponsor: 'Arizona QSO Party committee', modes: ['CW', 'SSB', 'Digital'], bands: '160–10 m, 6 m, 2 m',
     when: { t: 'wd', m: 10, wd: 6, n: 2, h: 15, dur: 14 },
     about: 'Work Arizona\'s 15 counties. A chance to put a rare county on the air from home or as a county expedition.',
@@ -334,7 +337,7 @@ export const CAL_DEFS: CalDef[] = [
     about: 'The world\'s largest phone contest: work as many CQ zones and countries as you can.',
     exchange: ['RS + CQ zone (Arizona is zone 3)'], work: 'Each station once per band.',
     scoring: 'Contacts with other continents 3 points, same continent 1 point (2 within North America), own country 0 × zones + countries on each band.',
-    register: NO_REG, log: BASIC_LOG, submit: CQ_UP, cabrillo: 'CQ-WW-SSB', url: 'https://cqww.com/rules.htm' },
+    register: NO_REG, log: BASIC_LOG, submit: CQ_UP, cabrillo: 'CQ-WW-SSB', cab: { sent: '{CQZ}' }, url: 'https://cqww.com/rules.htm' },
   // ---- November ----
   { id: 'ss-cw', name: 'ARRL November Sweepstakes, CW', kind: 'contest', sponsor: 'ARRL', modes: ['CW'], bands: '160, 80, 40, 20, 15, 10 m',
     when: { t: 'fw', m: 11, n: 1, h: 21, dur: 30 },
@@ -353,24 +356,24 @@ export const CAL_DEFS: CalDef[] = [
   { id: 'wae-rtty', name: 'WAE DX Contest, RTTY', kind: 'contest', sponsor: 'DARC', modes: ['RTTY'], bands: '80, 40, 20, 15, 10 m',
     when: { t: 'fw', m: 11, n: 2, h: 0, dur: 48 },
     about: 'The RTTY weekend of Worked All Europe; here everyone works everyone.', exchange: ['RST + serial number'],
-    register: NO_REG, log: BASIC_LOG, submit: 'Upload your log on the DARC contest site.', cabrillo: 'DARC-WAEDC-RTTY', url: 'https://www.darc.de/der-club/referate/conteste/wae-dx-contest/en/' },
+    register: NO_REG, log: BASIC_LOG, submit: 'Upload your log on the DARC contest site.', cabrillo: 'DARC-WAEDC-RTTY', cab: { sent: '{SERIAL}' }, url: 'https://www.darc.de/der-club/referate/conteste/wae-dx-contest/en/' },
   { id: 'cqww-cw', name: 'CQ WW DX Contest, CW', kind: 'contest', sponsor: 'CQ Magazine', modes: ['CW'], bands: '160, 80, 40, 20, 15, 10 m',
     when: { t: 'fw', m: 11, n: -1, h: 0, dur: 48 },
     about: 'The world\'s largest CW contest.', exchange: ['RST + CQ zone (Arizona is zone 3)'], work: 'Each station once per band.',
     scoring: 'As in the SSB weekend: points by continent × zones + countries on each band.', register: NO_REG, log: BASIC_LOG, submit: CQ_UP,
-    cabrillo: 'CQ-WW-CW', url: 'https://cqww.com/rules.htm' },
+    cabrillo: 'CQ-WW-CW', cab: { sent: '{CQZ}' }, url: 'https://cqww.com/rules.htm' },
   // ---- December ----
   { id: 'arrl-160', name: 'ARRL 160-Meter Contest', kind: 'contest', sponsor: 'ARRL', modes: ['CW'], bands: '160 m only',
     when: { t: 'fw', m: 12, n: 1, day: -1, h: 22, dur: 42 },
     about: 'Top-band CW from Friday evening (UTC) to Sunday morning: work the ARRL/RAC sections and the DX.',
     exchange: ['US and Canada: RST + ARRL/RAC section', 'Everyone else: RST'], work: 'US/Canada work everyone; DX stations work only US/Canada.',
-    register: NO_REG, log: BASIC_LOG, submit: ARRL_UP, cabrillo: 'ARRL-160', url: 'https://www.arrl.org/160-meter' },
+    register: NO_REG, log: BASIC_LOG, submit: ARRL_UP, cabrillo: 'ARRL-160', cab: { sent: '{STATE}', dxSent: '' }, url: 'https://www.arrl.org/160-meter' },
   { id: 'arrl-10', name: 'ARRL 10-Meter Contest', kind: 'contest', sponsor: 'ARRL', modes: ['CW', 'SSB'], bands: '10 m only',
     when: { t: 'fw', m: 12, n: 2, h: 0, dur: 48 },
     about: 'A weekend on 10 m, CW and phone. Everyone works everyone.',
     exchange: ['US and Canada: RS(T) + state or province', 'Mexico: RS(T) + state', 'Everyone else: RS(T) + serial number', 'Maritime/aeronautical mobile: RS(T) + ITU region'],
     work: 'Each station once per mode (CW and phone).', hours: 'Single operators: 36 of the 48 hours.',
-    register: NO_REG, log: BASIC_LOG, submit: ARRL_UP, cabrillo: 'ARRL-10', url: 'https://www.arrl.org/10-meter' },
+    register: NO_REG, log: BASIC_LOG, submit: ARRL_UP, cabrillo: 'ARRL-10', cab: { sent: '{STATE}', dxSent: '{SERIAL}' }, url: 'https://www.arrl.org/10-meter' },
   { id: 'rr-cw', name: 'ARRL Rookie Roundup, CW', kind: 'contest', sponsor: 'ARRL', modes: ['CW'], bands: '80, 40, 20, 15, 10 m',
     when: { t: 'fw', m: 12, n: 3, day: 1, h: 18, dur: 6 },
     about: 'The CW running of the Rookie Roundup.', exchange: ['Name + 2-digit year first licensed + state, province or DX'],
@@ -595,4 +598,20 @@ export function splitSeriesEvents(events: EventDef[], defs = CAL_DEFS): Omit<Eve
     }
   }
   return out;
+}
+
+const CAB_OF: Record<CalMode, string[]> = { CW: ['CW'], SSB: ['PH'], FM: ['FM'], RTTY: ['RY'], 'FT8/FT4': ['DG'], Digital: ['DG'] };
+/** Your QSOs that count for a contest run: inside its window and in its modes. */
+export function contestQsos(e: CalEntry, list: Qso[]): Qso[] {
+  const ok = new Set(e.modes.flatMap((m) => CAB_OF[m]));
+  return qsosDuring(e, list).filter((q) => !ok.size || ok.has(cabMode(q.mode)));
+}
+/** CQ zone of a US state (for the CQ WW exchange). */
+export function cqZoneOfState(st: string): string {
+  const s = st.toUpperCase();
+  if (['WA', 'OR', 'CA', 'NV', 'ID', 'UT', 'AZ'].includes(s)) return '3';
+  if (['ME', 'NH', 'VT', 'MA', 'RI', 'CT', 'NY', 'NJ', 'PA', 'DE', 'MD', 'DC', 'VA', 'WV', 'NC', 'SC', 'GA', 'FL'].includes(s)) return '5';
+  if (s === 'AK') return '1';
+  if (s === 'HI') return '31';
+  return /^[A-Z]{2}$/.test(s) ? '4' : '';
 }

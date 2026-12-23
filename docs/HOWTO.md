@@ -539,6 +539,14 @@ Press **Logbook**. With **Map and Logbook together** on (Settings → Display), 
   map. **✎** edits a QSO, **✕** deletes it.
 - **⋯ menu:** with QSOs selected, send them to the logger (UDP) or the online logbooks, export them or delete
   them. Also Import / Export ADIF, **Columns…**, **Find duplicates**, Activation log files, Upload pending.
+- **Cabrillo contest logs:** most contest sponsors (ARRL, CQ, NCJ and others) want a Cabrillo log. **Export
+  Cabrillo (what's shown)** and **Export selected as Cabrillo** in the ⋯ menu, **Cabrillo** on each day, and
+  **Cabrillo log…** on a contest in the calendar all open the same window. If the QSOs fall in a contest on the
+  calendar it starts from that contest (its CONTEST: name, your exchange, and only the QSOs in its window and
+  modes). Fill in the category (operators, assisted, power, mode, station) and your name and email (remembered),
+  check the preview, then **Save the .log file** and upload it on the contest's log page (or **Copy** and paste it into
+  the sponsor's web form). Their exchange comes from each QSO's received serial, its State or its Notes; QSOs
+  missing one are listed so you can fix them first.
 - **Columns…** chooses what's shown: date, time, call, frequency, band, mode, reports, power, grid, state,
   country, name, distance, their reference, my activation, upload status and notes.
 - **Dupes** highlights the same call on the same UTC day, band and mode at the same place. Another band, mode or
@@ -596,6 +604,8 @@ from event stations are tagged, and Stats → Events shows which stations you've
 
 - **Month**, **Week**, **Day**, **Next 4 days** or **List** (the next 60 days, in order). ‹ and › (or the arrow keys)
   move back and forward; **Today** comes back. Click a day number in Month view to open that day.
+- The calendar icon turns green with a dot while a contest or event is on (of the kinds picked below); point at
+  it to see what's on.
 - The chips pick what's shown: **Contests**, **Weekly sprints** (CWT, SST, NCCC Sprint, SKCC; off at first, since
   they're on most days), **Events** (Field Day, Winter Field Day, POTA weekends, 13 Colonies…) and **My events** (the
   ones under Settings → Spots & alerts → Events). **CW**, **Phone** and **Digital** narrow it to those modes.

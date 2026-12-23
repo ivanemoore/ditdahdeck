@@ -1,6 +1,7 @@
 // Calendar: contest dates from their rules, your Events merged in, and the Cabrillo writer.
 import { CAL_DEFS, entriesBetween, fullWeekendSaturday, inMyEvents, nthWeekday, runsOf } from '../src/calendar';
-import { cabrillo } from '../src/cabrillo';
+import { cabCategory, cabrillo } from '../src/cabrillo';
+import { cqZoneOfState } from '../src/calendar';
 import { EVENT_TEMPLATES, newEvent } from '../src/events';
 import type { Qso } from '../src/log/qso';
 let failed = 0;
@@ -63,10 +64,25 @@ const old = [newEvent({ name: 'Chasing Cornwallis Challenge', emoji: '🎖️', 
 const split = splitSeriesEvents(old)!;
 ok(split.length === 7 && split.every((e) => e.calls.length === 1) && split.find((e) => e.calls[0] === 'K4Y')?.start === '2027-10-16', 'the year-long event from 0.47.1 is split into one per station');
 ok(first('cc-k4a').includes('2027-06-25T00:00') && runsOf(CAL_DEFS.find((x) => x.id === 'cc-k4a')!, Y0, Y1)[0].end.toISOString() === '2027-07-11T00:00:00.000Z', 'K4A: Jun 25 – Jul 10');
-// Cabrillo
-const q = (call: string, t: string, mode: string, extra: Partial<Qso> = {}) => ({ id: call, call, timeOn: t, freqHz: 7025000, mode, rstSent: '599', rstRcvd: '579', myCall: 'K7STY', ...extra }) as Qso;
-const cab = cabrillo([q('W1AW', '2026-11-28T01:02:00Z', 'CW', { comment: '5' })], { call: 'K7STY', contest: 'CQ-WW-CW', sentExch: '{RST} 3', power: 'LOW', operator: 'K7STY', version: '1', mode: 'CW' });
-ok(/QSO: 7025  CW 2026-11-28 0102 K7STY {9}599 3 {10}W1AW {10}579 5/.test(cab), 'Cabrillo QSO line');
-ok(cab.startsWith('START-OF-LOG: 3.0') && cab.includes('END-OF-LOG:'), 'Cabrillo header/footer');
+// Cabrillo: an ARRL RTTY Roundup log from Arizona
+import { contestQsos } from '../src/calendar';
+const ru = runsOf(CAL_DEFS.find((x) => x.id === 'rtty-ru')!, Y0, Y1)[0];
+const mk = (call: string, t: string, mode: string, extra: Partial<Qso> = {}) => ({ id: call + t, call, timeOn: t, freqHz: 14085000, mode, rstSent: '599', rstRcvd: '599', myCall: 'K7STY', ...extra }) as Qso;
+const ruLog = [mk('W1AW', '2027-01-02T18:05:00Z', 'RTTY', { state: 'CT' }), mk('DL1ABC', '2027-01-02T18:07:30Z', 'RTTY', { srx: '012' }),
+  mk('K1ABC', '2027-01-02T19:00:00Z', 'FT8', { state: 'ma', rstSent: '559', rstRcvd: '-07', freqHz: 7074000 }), mk('N0CALL', '2027-01-02T19:30:00Z', 'CW', { state: 'MN' }),
+  mk('VE3XYZ', '2027-01-04T01:00:00Z', 'RTTY', { state: 'ON' })];
+const counted = contestQsos(ru, ruLog);
+ok(counted.map((q) => q.call).join() === 'W1AW,DL1ABC,K1ABC', `RTTY Roundup counts RTTY and FT8 inside its window, not CW or after it (${counted.map((q) => q.call)})`);
+const cab = cabrillo(counted, { call: 'K7STY', contest: 'ARRL-RTTY', sentExch: 'AZ', location: 'AZ', operator: 'SINGLE-OP', assisted: 'NON-ASSISTED', power: 'LOW', mode: cabCategory(counted), station: 'FIXED', version: '1', name: 'Ivan Moore', email: 'k7sty@example.com', grid: 'DM43cf' });
+const L = cab.split('\r\n');
+ok(L[0] === 'START-OF-LOG: 3.0' && L.includes('CONTEST: ARRL-RTTY') && L.includes('CALLSIGN: K7STY') && L.includes('LOCATION: AZ') && L.includes('CATEGORY-MODE: MIXED') && L.includes('CATEGORY-POWER: LOW') && L.includes('GRID-LOCATOR: DM43') && L.includes('NAME: Ivan Moore') && L.includes('EMAIL: k7sty@example.com') && L.at(-2) === 'END-OF-LOG:', 'Cabrillo header');
+ok(L.includes('QSO: 14085 RY 2027-01-02 1805 K7STY         599 AZ     W1AW          599 CT'), `RTTY line: ${L.find((l) => l.includes('W1AW'))}`);
+ok(L.includes('QSO: 14085 RY 2027-01-02 1807 K7STY         599 AZ     DL1ABC        599 012'), 'DX station: their serial');
+ok(L.includes('QSO: 7074  DG 2027-01-02 1900 K7STY         559 AZ     K1ABC         599 MA'), `FT8 line, a dB report written as 599: ${L.find((l) => l.includes('K1ABC'))}`);
+const dx = cabrillo(counted.slice(0, 2), { call: 'DL9ZZ', contest: 'ARRL-RTTY', sentExch: '{SERIAL}', operator: 'SINGLE-OP', assisted: 'NON-ASSISTED', power: 'LOW', mode: 'RTTY', station: 'FIXED', version: '1' });
+ok(/DL9ZZ +599 001 +W1AW/.test(dx) && /DL9ZZ +599 002 +DL1ABC/.test(dx), 'serial numbers in time order');
+const naqp = cabrillo([mk('W1AW', '2027-01-09T18:05:00Z', 'CW', { srx: 'JOE CT' })], { call: 'K7STY', contest: 'NAQP-CW', sentExch: 'IVAN AZ', noRst: true, operator: 'SINGLE-OP', assisted: 'NON-ASSISTED', power: 'LOW', mode: 'CW', station: 'FIXED', version: '1' });
+ok(naqp.includes('QSO: 14085 CW 2027-01-09 1805 K7STY         IVAN AZ    W1AW          JOE CT'), 'no-report exchanges (NAQP)');
+ok(cqZoneOfState('AZ') === '3' && cqZoneOfState('TX') === '4' && cqZoneOfState('NY') === '5', 'CQ zones by state');
 console.log(failed ? `${failed} FAILED` : 'All calendar tests passed');
 process.exit(failed ? 1 : 0);

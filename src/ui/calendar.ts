@@ -1,6 +1,6 @@
 // Calendar window: contests and operating events by month, week, day, the next few days, or as a list. Click one
 // for what it is, its exchange, bands, modes, sign-up and logging, and a link to the official rules.
-import { CAL_DEFS, entriesBetween, eventFromRun, inMyEvents, qsosDuring, seriesProgress, type CalEntry, type CalKind, type CalMode } from '../calendar';
+import { CAL_DEFS, contestQsos, entriesBetween, eventFromRun, inMyEvents, qsosDuring, seriesProgress, type CalEntry, type CalKind, type CalMode } from '../calendar';
 import { EVENT_TEMPLATES, progress, progressLabel, type EventDef } from '../events';
 import type { Qso } from '../log/qso';
 import { icon } from './icons';
@@ -14,6 +14,8 @@ export interface CalendarDeps {
   watchCalls: (calls: string[]) => number;
   watched: () => string[];
   openEvents: () => void;
+  /** Open the Cabrillo log window for these QSOs. */
+  cabrillo: (list: Qso[], e: CalEntry) => void;
   flash: (msg: string, warn?: boolean) => void;
 }
 
@@ -175,6 +177,7 @@ export function initCalendar(d: CalendarDeps) {
       : `<div class="cdsec"><h3>${label}</h3>${Array.isArray(v) ? (v.length > 1 ? `<ul>${v.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p>${esc(v[0])}</p>`) : `<p>${esc(v)}</p>`}</div>`;
     const mine = d.qsos();
     const made = e.start.getTime() < nowMs ? qsosDuring(e, mine) : [];
+    const counted = c?.cabrillo && e.start.getTime() < nowMs ? contestQsos(e, mine) : [];
     const tpl = c?.template ? EVENT_TEMPLATES.find((t) => t.name === c.template) : undefined;
     const fromRun = !tpl ? eventFromRun(e) : null;
     const addable = !!tpl || !!fromRun;
@@ -209,7 +212,8 @@ export function initCalendar(d: CalendarDeps) {
         ${c ? [sec('What you send (the exchange)', c.exchange), sec('Who to work', c.work), sec('Power', c.power), sec('Operating time', c.hours), sec('Categories', c.categories),
           sec('Scoring', c.scoring), sec('Do I need to register?', c.register), sec('What to log', c.log), sec('Sending in your log', c.submit),
           c.cabrillo ? sec('Cabrillo contest name', c.cabrillo) : '', sec('Tips', c.tips)].join('') : ''}
-        ${made.length ? `<div class="cdsec"><h3>Your QSOs during it</h3><p>${made.length} QSO${made.length === 1 ? '' : 's'} in your log between its start and end.</p></div>` : ''}
+        ${made.length ? `<div class="cdsec"><h3>Your QSOs during it</h3><p>${made.length} QSO${made.length === 1 ? '' : 's'} in your log between its start and end${c?.cabrillo ? `, ${counted.length} in its modes` : ''}.</p>
+          ${c?.cabrillo && counted.length ? `<button type="button" class="sm primary" id="cdCab" title="Make the Cabrillo log to upload to the sponsor">Cabrillo log… (${counted.length} QSO${counted.length === 1 ? '' : 's'})</button>` : ''}</div>` : ''}
         ${c ? '<p class="hint">Summary written from the sponsor\'s rules. Rules change from year to year: check the official rules before you operate.</p>' : ''}
       </div></form>`;
     det.querySelector('#cdAddEv')?.addEventListener('click', () => {
@@ -224,6 +228,7 @@ export function initCalendar(d: CalendarDeps) {
       d.flash(`${add.length} events added to your Events, each alerting only on its own station during its own dates.`);
       render(); openDetail(e);
     });
+    det.querySelector('#cdCab')?.addEventListener('click', () => d.cabrillo(counted, e));
     det.querySelector('#cdOpenEv')?.addEventListener('click', () => { det.close(); dlg.close(); d.openEvents(); });
     det.querySelector('#cdWatch')?.addEventListener('click', () => {
       const n = d.watchCalls(unwatched);

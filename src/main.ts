@@ -35,7 +35,7 @@ import { renderBandMap } from './bandmap';
 import { applyCvdColors, applyFieldColors, applyTheme, CVD_COLORS, THEMES } from './themes';
 import { applyLayout, defaultLayout, enableEditing, tagLayout } from './layout';
 import { clublogInsert, eqslInsert, isUploaded, lotwAdif, markUploaded, qrzInsert, tqslOk, TQSL_CODES, wrlCheck, wrlInsert, wrlLogbooks, type UploadTarget } from './net/uploads';
-import { splitSeriesEvents } from './calendar';
+import { contestQsos, entriesBetween, splitSeriesEvents, type CalEntry } from './calendar';
 import { EVENT_TEMPLATES, eventsFor, isActive, newEvent, progress, progressLabel, stillNeeds, upgradeEvents, type EventDef } from './events';
 import { applyHide, defaultHide, hideCount, isActivator, isPotaRef, type HideCtx, type WorkedScope } from './spots/hide';
 import { playSound, type SoundId } from './sounds';
@@ -2256,7 +2256,7 @@ function renderLog() {
     const refs = [...new Set(g.qsos.flatMap((q) => (q.myActs ?? []).map((a) => `${a.sig} ${a.ref}`)))];
     body.push(`<tr class="logday${g.date === today ? ' today' : ''}"><td colspan="${cols.length + 2}"><span class="ldate">${esc(dayLabel(g.date))}</span>
       <span class="hint">${g.qsos.length} QSO${g.qsos.length === 1 ? '' : 's'}${refs.length ? ` · ${esc(refs.join(', '))}` : ''}</span>
-      <span class="ldayacts"><button class="mini" data-dsel="${g.date}" title="Select this day's QSOs">Select</button><button class="mini" data-dexp="${g.date}" title="Export this day's QSOs (ADIF, or the activation files)">Export</button></span></td></tr>`);
+      <span class="ldayacts"><button class="mini" data-dsel="${g.date}" title="Select this day's QSOs">Select</button><button class="mini" data-dexp="${g.date}" title="Export this day's QSOs (ADIF, or the activation files)">Export</button><button class="mini" data-dcab="${g.date}" title="This day's QSOs as a Cabrillo contest log">Cabrillo</button></span></td></tr>`);
     for (const q of g.qsos) {
       if (shown++ >= logLimit) break;
       const cls = [logSel.has(q.id) ? 'sel' : '', logDupes?.has(q.id) ? 'dupe' : ''].join(' ');
@@ -2342,6 +2342,8 @@ $('#logList').addEventListener('click', (e) => {
   }
   const ds = t.closest<HTMLElement>('[data-dsel]');
   if (ds) { filteredLog().filter((q) => q.timeOn.startsWith(ds.dataset.dsel!)).forEach((q) => logSel.add(q.id)); refreshLogSel(); return; }
+  const dc = t.closest<HTMLElement>('[data-dcab]');
+  if (dc) { openCabrilloNow(filteredLog().filter((q) => q.timeOn.startsWith(dc.dataset.dcab!)), { title: dayLabel(dc.dataset.dcab!), contest: '' }); return; }
   const dx = t.closest<HTMLElement>('[data-dexp]');
   if (dx) { void exportDay(dx.dataset.dexp!); return; }
   if (t.id === 'logMoreRows') { logLimit += 400; renderLog(); return; }
@@ -2437,6 +2439,44 @@ $('#colReset').addEventListener('click', () => {
   document.querySelectorAll<HTMLInputElement>('#colList input').forEach((c) => { c.checked = d.includes(c.value); });
 });
 $('#btnLogStats').addEventListener('click', () => $('#btnAwards').click());
+// Cabrillo contest logs (from a contest in the calendar, or the selected QSOs).
+const openCabrilloNow = (list: Qso[], preset: import('./ui/cabrilloui').CabrilloPreset) => {
+  if (!list.length) { flash('Nothing to export'); return; }
+  // No contest named: if the QSOs fall in a contest on the calendar, start from that one (and only its QSOs).
+  if (!preset.contest) {
+    const g = guessContest(list);
+    if (g) { list = g.list; preset = { ...preset, title: `${g.entry.name} ${g.entry.start.getUTCFullYear()}`, contest: g.entry.def!.cabrillo!, ...g.entry.def!.cab }; }
+  }
+  void openCabrilloUi(list, preset);
+};
+const openCabrilloUi = (list: Qso[], preset: import('./ui/cabrilloui').CabrilloPreset) => import('./ui/cabrilloui').then((m) => m.openCabrillo({
+  me: () => ({ call: settings.myCall, state: settings.myState, grid: settings.myGrid }), version: __APP_VERSION__, save: downloadText, flash,
+}, list, preset));
+/** The calendar contest most of these QSOs were made in (at least half of them), with its QSOs. */
+function guessContest(list: Qso[]) {
+  const times = list.map((q) => q.timeOn).sort();
+  const from = new Date(new Date(times[0]).getTime() - 86_400_000), to = new Date(new Date(times[times.length - 1]).getTime() + 86_400_000);
+  let best: { entry: CalEntry; list: Qso[] } | null = null;
+  for (const e of entriesBetween(from, to).filter((x) => x.def?.cabrillo && x.kind !== 'sprint')) {
+    const got = contestQsos(e, list);
+    if (got.length && (!best || got.length > best.list.length)) best = { entry: e, list: got };
+  }
+  return best && best.list.length * 2 >= list.length ? best : null;
+}
+$('#btnSelCabrillo').addEventListener('click', () => openCabrilloNow(selectedQsos(), { title: 'selected QSOs', contest: '' }));
+// The calendar icon lights up while a contest or event is on (the kinds picked in the calendar's filter).
+function updateCalLive() {
+  let kinds = ['contest', 'event', 'mine'];
+  try { const k = JSON.parse(localStorage.getItem('rigdeck.cal.v1') ?? '{}').kinds; if (Array.isArray(k)) kinds = k; } catch { /* defaults */ }
+  const now = new Date();
+  const on = entriesBetween(new Date(now.getTime() - 60_000), new Date(now.getTime() + 60_000), settings.events)
+    .filter((e) => kinds.includes(e.kind) && e.start <= now && e.end > now);
+  const b = $('#btnCal');
+  b.classList.toggle('live', on.length > 0);
+  b.title = on.length ? `On now: ${on.map((e) => e.name).join(', ')}. Click for the calendar.` : 'Calendar: contests and operating events coming up, with their rules, exchange and how to take part';
+}
+updateCalLive();
+setInterval(updateCalLive, 60_000);
 // Calendar: contests and operating events.
 let calWinP: Promise<{ open(): void }> | null = null;
 $('#btnCal').addEventListener('click', async () => {
@@ -2460,9 +2500,11 @@ $('#btnCal').addEventListener('click', async () => {
     },
     watched: () => settings.alerts.calls,
     openEvents: () => openSettings('spots', 'events'),
+    cabrillo: (list, e) => openCabrilloNow(list, { title: `${e.name} ${e.start.getUTCFullYear()}`, contest: e.def?.cabrillo ?? '', ...e.def?.cab }),
     flash,
   }));
   (await calWinP).open();
+  $('#dlgCal')?.addEventListener('close', updateCalLive, { once: true });
 });
 $('#btnLogbook').addEventListener('click', () => setPane('log'));
 // "⋯" menu
@@ -2503,6 +2545,7 @@ $('#btnExport').addEventListener('click', () => {
   const name = `rigdeck-${activationLabel(settings).replace(/[^A-Z0-9-]+/gi, '_') || 'log'}-${new Date().toISOString().slice(0, 10)}.adi`;
   void saveAdif(filteredLog(), name);
 });
+$('#btnExportCab').addEventListener('click', () => openCabrilloNow(filteredLog(), { title: 'the logbook as shown', contest: '' }));
 $('#btnResend').addEventListener('click', async () => {
   const today = new Date().toISOString().slice(0, 10);
   const todays = qsos.filter((q) => q.timeOn.slice(0, 10) === today);

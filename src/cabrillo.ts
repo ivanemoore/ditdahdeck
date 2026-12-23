@@ -1,26 +1,78 @@
-// Cabrillo 3.0 logs for contest entries. Kept for contest logging (the calendar replaced the old Contests page).
+// Cabrillo 3.0 logs for contest entries (what ARRL, CQ, NCJ and most sponsors' log uploaders take). No DOM here.
 import { modeClassOf } from './awards';
 import type { Qso } from './log/qso';
 
-export type CMode = 'CW' | 'PH' | 'RY' | 'DG' | 'MIXED';
-const cabMode = (m: string): 'CW' | 'PH' | 'RY' | 'DG' | 'FM' => (m === 'CW' ? 'CW' : m === 'RTTY' ? 'RY' : m === 'FM' ? 'FM' : modeClassOf(m) === 'PHONE' ? 'PH' : 'DG');
-export interface CabrilloOpts { call: string; contest: string; sentExch: string; power: 'HIGH' | 'LOW' | 'QRP'; operator: string; grid?: string; name?: string; version: string; mode: CMode }
-/** Cabrillo 3.0 log. The received exchange is the QSO's report plus its notes (or their state). */
+export type CabCat = 'CW' | 'SSB' | 'RTTY' | 'DIGI' | 'FM' | 'MIXED';
+/** QSO-line mode: CW, PH (phone), FM, RY (RTTY), DG (other digital, FT8/FT4/PSK…). */
+export const cabMode = (m: string): 'CW' | 'PH' | 'RY' | 'DG' | 'FM' =>
+  (m === 'CW' ? 'CW' : m === 'RTTY' ? 'RY' : m === 'FM' ? 'FM' : modeClassOf(m) === 'PHONE' ? 'PH' : 'DG');
+
+export interface CabrilloOpts {
+  call: string;
+  contest: string;              // CONTEST: name (e.g. ARRL-RTTY)
+  /** Sent exchange after the report, with {SERIAL} for a serial number (001, 002…), e.g. "AZ" or "{SERIAL}". */
+  sentExch: string;
+  /** Leave the report out of the exchange (contests without RST: Sweepstakes, NAQP, grid contests). */
+  noRst?: boolean;
+  location?: string;            // LOCATION: ARRL section, state or DX
+  operator: 'SINGLE-OP' | 'MULTI-OP' | 'CHECKLOG';
+  assisted: 'NON-ASSISTED' | 'ASSISTED';
+  power: 'HIGH' | 'LOW' | 'QRP';
+  mode: CabCat;
+  station: 'FIXED' | 'MOBILE' | 'PORTABLE' | 'ROVER' | 'EXPEDITION' | 'HQ' | 'SCHOOL';
+  transmitter?: 'ONE' | 'TWO' | 'LIMITED' | 'UNLIMITED';
+  band?: string;                // CATEGORY-BAND, default ALL
+  operators?: string;
+  name?: string;
+  address?: string;
+  email?: string;
+  club?: string;
+  grid?: string;
+  soapbox?: string;
+  version: string;
+}
+
+/** The report as logged, or 599/59 when the log has a dB report (FT8 outside contest mode) or nothing. */
+export function cabRst(r: string | undefined, mode: string): string {
+  const v = (r ?? '').trim();
+  if (/^\d{2,3}$/.test(v)) return v;
+  return cabMode(mode) === 'PH' || cabMode(mode) === 'FM' ? '59' : '599';
+}
+/** What they sent after the report: their serial, state/province, or whatever's in the notes. */
+export const rcvdExch = (q: Qso) => (q.srx?.trim() || q.state?.trim() || q.comment?.trim() || '').toUpperCase();
+
+/** Best Cabrillo mode category for a set of QSOs. */
+export function cabCategory(list: Qso[]): CabCat {
+  const m = new Set(list.map((q) => cabMode(q.mode)));
+  if (m.size === 1) return ({ CW: 'CW', PH: 'SSB', FM: 'FM', RY: 'RTTY', DG: 'DIGI' } as const)[[...m][0]];
+  if ([...m].every((x) => x === 'RY' || x === 'DG')) return 'MIXED';
+  return 'MIXED';
+}
+
 export function cabrillo(list: Qso[], o: CabrilloOpts): string {
   const pad = (s: string, n: number) => s.padEnd(n);
+  const sorted = [...list].sort((a, b) => a.timeOn.localeCompare(b.timeOn));
+  const h = (k: string, v?: string) => (v?.trim() ? [`${k}: ${v.trim()}`] : []);
   const lines = [
-    'START-OF-LOG: 3.0', `CONTEST: ${o.contest}`, `CALLSIGN: ${o.call}`, 'CATEGORY-OPERATOR: SINGLE-OP', 'CATEGORY-ASSISTED: NON-ASSISTED',
-    'CATEGORY-BAND: ALL', `CATEGORY-MODE: ${o.mode === 'MIXED' ? 'MIXED' : o.mode === 'PH' ? 'SSB' : o.mode === 'RY' ? 'RTTY' : o.mode === 'DG' ? 'DIGI' : 'CW'}`,
-    `CATEGORY-POWER: ${o.power}`, 'CATEGORY-STATION: FIXED', 'CATEGORY-TRANSMITTER: ONE', `CLAIMED-SCORE: ${list.length}`,
-    ...(o.grid ? [`GRID-LOCATOR: ${o.grid.slice(0, 4).toUpperCase()}`] : []), ...(o.name ? [`NAME: ${o.name}`] : []),
-    `OPERATORS: ${o.operator || o.call}`, `CREATED-BY: DitDahDeck ${o.version}`,
+    'START-OF-LOG: 3.0', `CONTEST: ${o.contest}`, `CALLSIGN: ${o.call.toUpperCase()}`, ...h('LOCATION', o.location?.toUpperCase()),
+    `CATEGORY-OPERATOR: ${o.operator}`, `CATEGORY-ASSISTED: ${o.assisted}`, `CATEGORY-BAND: ${o.band || 'ALL'}`, `CATEGORY-MODE: ${o.mode}`,
+    `CATEGORY-POWER: ${o.power}`, `CATEGORY-STATION: ${o.station}`, `CATEGORY-TRANSMITTER: ${o.transmitter ?? 'ONE'}`,
+    ...h('GRID-LOCATOR', o.grid?.slice(0, 4).toUpperCase()), ...h('CLUB', o.club), ...h('NAME', o.name),
+    ...(o.address ?? '').split('\n').filter((x) => x.trim()).slice(0, 6).map((x) => `ADDRESS: ${x.trim()}`),
+    ...h('EMAIL', o.email), `OPERATORS: ${(o.operators || o.call).toUpperCase()}`, `CREATED-BY: DitDahDeck ${o.version}`,
+    ...(o.soapbox ?? '').split('\n').filter((x) => x.trim()).map((x) => `SOAPBOX: ${x.trim()}`),
   ];
-  for (const q of list) {
-    const khz = Math.round(q.freqHz / 1000);
+  sorted.forEach((q, i) => {
+    const khz = String(Math.round(q.freqHz / 1000));
     const t = q.timeOn;
-    const rcvd = [q.rstRcvd, q.comment?.trim() || q.state || ''].filter(Boolean).join(' ');
-    lines.push(`QSO: ${pad(String(khz), 5)} ${cabMode(q.mode)} ${t.slice(0, 10)} ${t.slice(11, 13)}${t.slice(14, 16)} ${pad(o.call, 13)} ${pad(o.sentExch.replace(/\{RST\}/g, q.rstSent), 14)} ${pad(q.call, 13)} ${rcvd}`.trimEnd());
-  }
+    const serial = String(i + 1).padStart(3, '0');
+    const sent = [o.noRst ? '' : cabRst(q.rstSent, q.mode), (q.stx && /\{SERIAL\}/.test(o.sentExch) ? o.sentExch.replace(/\{SERIAL\}/g, q.stx) : o.sentExch.replace(/\{SERIAL\}/g, serial)).toUpperCase()].filter(Boolean).join(' ');
+    const rcvd = [o.noRst ? '' : cabRst(q.rstRcvd, q.mode), rcvdExch(q)].filter(Boolean).join(' ');
+    lines.push(`QSO: ${pad(khz, 5)} ${cabMode(q.mode)} ${t.slice(0, 10)} ${t.slice(11, 13)}${t.slice(14, 16)} ${pad(o.call.toUpperCase(), 13)} ${pad(sent, 10)} ${pad(q.call.toUpperCase(), 13)} ${rcvd}`.trimEnd());
+  });
   lines.push('END-OF-LOG:');
   return lines.join('\r\n') + '\r\n';
 }
+
+/** QSOs whose exchange looks incomplete (nothing received after the report), so the user can fix them before sending. */
+export const missingExch = (list: Qso[]) => list.filter((q) => !rcvdExch(q));

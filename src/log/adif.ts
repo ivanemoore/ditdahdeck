@@ -61,6 +61,8 @@ export function adifToQso(r: Record<string, string>): Qso | null {
     myCall: r.STATION_CALLSIGN || r.OPERATOR || '', myGrid: r.MY_GRIDSQUARE || undefined,
     mySig: r.MY_POTA_REF ? 'POTA' : r.MY_SIG || undefined, myRef: r.MY_POTA_REF || r.MY_SIG_INFO || undefined,
     comment: r.COMMENT || undefined,
+    srx: r.SRX_STRING || r.SRX || undefined, stx: r.STX_STRING || r.STX || undefined, contestId: r.CONTEST_ID || undefined,
+    powerW: Number(r.TX_PWR) > 0 ? Number(r.TX_PWR) : undefined,
     dxcc: r.DXCC ? Number(r.DXCC) : undefined,
   };
 }
