@@ -721,16 +721,16 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <p class="hint">The Waterfall button shows the radio's receive audio across the bottom of the screen. Click a signal to tune to it. It uses the radio audio chosen above (one input, shared with FT8, the CW decoder and the other digital modes, so the radio's USB audio is only opened once). PSK, RTTY, Olivia, Feld Hell and WSPR on the Digital screen use the same height. It works with any radio whose audio reaches this device (FT-710 and QMX over USB; G90 through an audio interface). The FT-710 doesn't send its own scope over CAT, so DitDahDeck draws it from the audio.</p>
     <h3>Phone</h3>
     <p class="hint">For DitDahDeck on a phone (most of these need the Android app).</p>
-    <label class="cbx"><input type="checkbox" id="phKeep" /> Keep running with the screen off (radio, spots, FT8 decoding and logging carry on; shows a notification with Log and Spot me)</label>
-    <label class="cbx"><input type="checkbox" id="phUnkey" /> Stop transmitting when the app goes to the background or the screen turns off (a phone call always stops it)</label>
+    <label><span><input type="checkbox" id="phKeep" /> Keep running with the screen off (radio, spots, FT8 decoding and logging carry on; shows a notification with Log and Spot me)</span></label>
+    <label><span><input type="checkbox" id="phUnkey" /> Stop transmitting when the app goes to the background or the screen turns off (a phone call always stops it)</span></label>
     <div class="row">
       <label style="width:220px">Battery saver <select id="phSaver"><option value="auto">Below 30% (not charging)</option><option value="on">Always on</option><option value="off">Off</option></select></label>
     </div>
     <p class="hint">Battery saver refreshes spots a third as often. The phone's battery shows in the activation strip.</p>
-    <label class="cbx"><input type="checkbox" id="phTabs" /> Tabs along the bottom on a phone (Spots, Activate, Digital, Log, More)</label>
-    <label class="cbx"><input type="checkbox" id="phHaptic" /> Vibrate when a QSO is logged, an activation is valid, and on swipes</label>
-    <label class="cbx"><input type="checkbox" id="phNear" /> Suggest nearby parks and summits when Activate opens with nothing set (uses the phone's location)</label>
-    <label class="cbx"><input type="checkbox" id="phBt" /> Connect to the radio over Bluetooth (a Bluetooth serial adapter for CAT, paired in Android's settings)</label>
+    <label><span><input type="checkbox" id="phTabs" /> Tabs along the bottom on a phone (Spots, Activate, Digital, Log, More)</span></label>
+    <label><span><input type="checkbox" id="phHaptic" /> Vibrate when a QSO is logged, an activation is valid, and on swipes</span></label>
+    <label><span><input type="checkbox" id="phNear" /> Suggest nearby parks and summits when Activate opens with nothing set (uses the phone's location)</span></label>
+    <label><span><input type="checkbox" id="phBt" /> Connect to the radio over Bluetooth (a Bluetooth serial adapter for CAT, paired in Android's settings)</span></label>
     <div class="row"><span class="hint grow" id="phBtName"></span><button type="button" class="sm" id="phBtPick">Choose the adapter…</button></div>
     <h3>Display</h3>
     <div class="row">

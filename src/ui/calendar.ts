@@ -37,6 +37,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 function loadPrefs(): CalPrefs {
   const d: CalPrefs = { view: 'month', utc: false, kinds: ['contest', 'event', 'mine'], modes: [], muted: [] };
+  // On a phone, start with the list (month cells are too small to read); once you pick a view it's remembered.
+  if (window.matchMedia('(max-width: 700px)').matches) d.view = 'list';
   try { return { ...d, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return d; }
 }
 
