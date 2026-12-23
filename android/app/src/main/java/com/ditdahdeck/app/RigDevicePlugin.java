@@ -4,6 +4,9 @@ import android.Manifest;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.app.backup.BackupManager;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.appwidget.AppWidgetManager;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
@@ -369,6 +372,130 @@ public class RigDevicePlugin extends Plugin {
         p.edit().putString("title", call.getString("title", "DitDahDeck")).putString("line", call.getString("line", "")).putString("line2", call.getString("line2", "")).apply();
         RigWidget.updateAll(getContext());
         call.resolve();
+    }
+
+    // ---------- battery optimization ----------
+    @PluginMethod
+    public void batteryExempt(PluginCall call) {
+        PowerManager pm = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+        JSObject r = new JSObject();
+        r.put("exempt", pm != null && pm.isIgnoringBatteryOptimizations(getContext().getPackageName()));
+        call.resolve(r);
+    }
+    /** Android's own "Let app always run in background?" question. */
+    @PluginMethod
+    public void askBatteryExempt(PluginCall call) {
+        try {
+            Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        } catch (Exception e) {
+            Intent i = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try { getContext().startActivity(i); } catch (Exception ignored) { }
+        }
+        call.resolve();
+    }
+
+    // ---------- hardware buttons ----------
+    /** Volume keys: "off" (normal volume), "tune" or "ptt"; headset button as PTT. */
+    @PluginMethod
+    public void setKeys(PluginCall call) {
+        MainActivity.volumeMode = call.getString("volume", "off");
+        MainActivity.headsetPtt = call.getBoolean("headset", false);
+        main.post(() -> { if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).syncMediaSession(); });
+        call.resolve();
+    }
+    static void key(String key, boolean down) {
+        if (instance == null) return;
+        JSObject o = new JSObject();
+        o.put("key", key);
+        o.put("down", down);
+        instance.notifyListeners("key", o);
+    }
+
+    // ---------- backups (app storage, which Android's Google backup copies) ----------
+    @PluginMethod
+    public void backupWrite(PluginCall call) {
+        try {
+            JSArray files = call.getArray("files");
+            int keep = call.getInt("keep", 30);
+            File root = new File(getContext().getFilesDir(), "backups");
+            String stamp = new java.text.SimpleDateFormat("yyyy-MM-dd_HHmm", java.util.Locale.US).format(new java.util.Date());
+            File dir = new File(root, stamp);
+            //noinspection ResultOfMethodCallIgnored
+            dir.mkdirs();
+            for (int k = 0; k < files.length(); k++) {
+                JSONObject f = files.getJSONObject(k);
+                String name = f.optString("name", "log.adi").replaceAll("[\\/:*?\"<>|]", "_");
+                try (FileOutputStream os = new FileOutputStream(new File(dir, name))) { os.write(f.optString("text", "").getBytes(StandardCharsets.UTF_8)); }
+            }
+            File[] all = root.listFiles();
+            if (all != null && all.length > keep) {
+                java.util.Arrays.sort(all, (a, b) -> a.getName().compareTo(b.getName()));
+                for (int k = 0; k < all.length - keep; k++) deleteTree(all[k]);
+            }
+            new BackupManager(getContext()).dataChanged();
+            JSObject r = new JSObject();
+            r.put("dir", "app storage/backups/" + stamp);
+            r.put("count", all == null ? 1 : Math.min(all.length, keep));
+            call.resolve(r);
+        } catch (Exception e) { call.reject("Backup failed: " + e.getMessage()); }
+    }
+    /** The newest backup in app storage (after a restore from Google backup, on a new phone). */
+    @PluginMethod
+    public void backupLatest(PluginCall call) {
+        JSObject r = new JSObject();
+        File[] all = new File(getContext().getFilesDir(), "backups").listFiles();
+        if (all == null || all.length == 0) { call.resolve(r); return; }
+        java.util.Arrays.sort(all, (a, b) -> b.getName().compareTo(a.getName()));
+        File dir = all[0];
+        JSArray files = new JSArray();
+        File[] kids = dir.listFiles();
+        if (kids != null) for (File k : kids) {
+            try {
+                byte[] b = java.nio.file.Files.readAllBytes(k.toPath());
+                JSObject f = new JSObject();
+                f.put("name", k.getName());
+                f.put("text", new String(b, StandardCharsets.UTF_8));
+                files.put(f);
+            } catch (Exception ignored) { }
+        }
+        r.put("stamp", dir.getName());
+        r.put("files", files);
+        call.resolve(r);
+    }
+    private static void deleteTree(File f) {
+        File[] kids = f.listFiles();
+        if (kids != null) for (File k : kids) deleteTree(k);
+        //noinspection ResultOfMethodCallIgnored
+        f.delete();
+    }
+
+    // ---------- links and system colors ----------
+    @PluginMethod
+    public void openUrl(PluginCall call) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(call.getString("url", "")));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) { call.reject("Couldn't open the link"); }
+    }
+    /** Android 12+ wallpaper ("Material You") colors, as #rrggbb. */
+    @PluginMethod
+    public void systemColors(PluginCall call) {
+        JSObject r = new JSObject();
+        if (Build.VERSION.SDK_INT >= 31) {
+            int[][] ids = {
+                { android.R.color.system_accent1_200, android.R.color.system_accent1_300, android.R.color.system_accent2_200, android.R.color.system_accent3_200 },
+                { android.R.color.system_neutral1_900, android.R.color.system_neutral1_800, android.R.color.system_neutral2_700, android.R.color.system_neutral1_100, android.R.color.system_neutral2_300 },
+            };
+            String[] a = { "accent", "accent2", "accentAlt", "tertiary" }, n = { "bg", "panel", "line", "text", "dim" };
+            for (int k = 0; k < a.length; k++) r.put(a[k], String.format("#%06X", 0xFFFFFF & getContext().getColor(ids[0][k])));
+            for (int k = 0; k < n.length; k++) r.put(n[k], String.format("#%06X", 0xFFFFFF & getContext().getColor(ids[1][k])));
+        }
+        call.resolve(r);
     }
 
     // ---------- permissions info ----------

@@ -3,8 +3,8 @@
 // the spot list, report buttons and saying calls into the Activate page.
 import { bestCall } from '../phonetic';
 import {
-  battery, isAndroid, keepRunning, listen, notificationsAllowed, onLaunch, onLifecycle, onPhone, onScreen,
-  onServiceAction, setWidget, vibrate, type BatteryInfo,
+  askBatteryExempt, battery, batteryExempt, isAndroid, keepRunning, listen, notificationsAllowed, onKey, onLaunch, onLifecycle,
+  onPhone, onScreen, onServiceAction, setKeys, setWidget, vibrate, type BatteryInfo,
 } from '../android';
 import type { PhoneSettings } from '../settings';
 import { icon } from './icons';
@@ -32,6 +32,13 @@ export interface PhoneDeps {
   nextContest: () => string;
   flash: (msg: string, warn?: boolean) => void;
   log: (dir: 'info' | 'err', msg: string) => void;
+  /** Tune one step up (+1) or down (-1). */
+  tune: (dir: number) => void;
+  /** Key or unkey the radio (the usual PTT, with its transmit timeout). */
+  ptt: (on: boolean) => void;
+  connected: () => boolean;
+  /** The radio's USB cable was plugged in: connect if not connected. */
+  connectUsb: () => void;
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -67,12 +74,20 @@ export function initPhone(d: PhoneDeps) {
       try { asked = !!localStorage.getItem('dd.notifyAsked'); if (!asked) localStorage.setItem('dd.notifyAsked', '1'); } catch { /* storage off */ }
       void notificationsAllowed(!asked);
     }
+    if (active && !wasActive && isAndroid() && S().keepRunning) void askBatteryOnce();
     wasActive = active;
     const title = st.activating ? `Activating ${st.activating} · ${st.count}${st.goal ? `/${st.goal}` : ''}` : st.connected ? `Connected to ${st.rig}` : 'DitDahDeck is listening';
     const text = [freqText(st), st.digital ? 'Digital screen' : '', st.spots ? `${st.spots} spots` : ''].filter(Boolean).join(' · ');
     await keepRunning(S().keepRunning && active && !stoppedByUser, title, text, st.listening);
     if (st.activating) setWidget(`Activating ${st.activating}`, `${st.count}${st.goal ? ` / ${st.goal}` : ''} QSOs`, freqText(st));
     else setWidget('DitDahDeck', st.connected ? freqText(st) || `Connected to ${st.rig}` : 'Not connected', d.nextContest());
+  }
+  /** Android's battery optimization can stop the keep-running service after a while: ask once to be left alone. */
+  async function askBatteryOnce() {
+    try { if (localStorage.getItem('dd.battAsked')) return; localStorage.setItem('dd.battAsked', '1'); } catch { return; }
+    if (await batteryExempt()) return;
+    d.flash('So the radio and logging keep going with the screen off, let DitDahDeck run in the background (Android asks next).');
+    setTimeout(() => void askBatteryExempt(), 2500);
   }
   async function batteryTick() {
     batt = await battery();
@@ -97,6 +112,7 @@ export function initPhone(d: PhoneDeps) {
 
   // ---------- Back button ----------
   (window as Window & { ddBack?: () => boolean }).ddBack = () => {
+    if (!document.getElementById('pocketLock')?.hidden) return true;   // locked: Back does nothing
     const more = document.getElementById('phoneMore');
     if (more && !more.hidden) { more.hidden = true; return true; }
     return d.back();
@@ -107,6 +123,7 @@ export function initPhone(d: PhoneDeps) {
     if (a.action === 'activate') d.openActivate();
     else if (a.action === 'log') { d.openActivate(); setTimeout(() => (document.getElementById('avAdd') as HTMLInputElement | null)?.focus(), 300); }
     else if (a.action === 'spotme') d.spotMe();
+    else if (a.action === 'usb') { if (S().autoConnectUsb && !d.connected()) { d.flash('Radio plugged in: connecting…'); setTimeout(() => d.connectUsb(), 800); } }
     else if (a.action === 'file' && a.text) d.importAdif(a.name ?? 'file', a.text);
     else if (a.action === 'file') d.flash(`Couldn't read ${a.name ?? 'that file'}.`, true);
   });
@@ -137,7 +154,9 @@ export function initPhone(d: PhoneDeps) {
     const tools = [...document.querySelectorAll<HTMLButtonElement>('.tools button')]
       .filter((b) => !b.hidden && !b.classList.contains('gone') && !['btnAct', 'btnLogbook', 'btnFt8'].includes(b.id));
     more.innerHTML = `<div class="pmore">${tools.map((b, i) => `<button type="button" data-mi="${i}" class="${b.classList.contains('on') ? 'on' : ''}">${b.querySelector('svg')?.outerHTML ?? ''}<span>${esc(b.id === 'propPill' ? 'Bands' : b.id === 'btnField' ? 'Sunlight' : (b.getAttribute('aria-label') || b.textContent?.trim() || b.title.split(':')[0]).split(',')[0])}</span></button>`).join('')}</div>`;
+    more.querySelector('.pmore')!.insertAdjacentHTML('beforeend', `<button type="button" data-lock>${icon('lock')}<span>Pocket lock</span></button>`);
     more.querySelectorAll<HTMLElement>('[data-mi]').forEach((x) => x.addEventListener('click', () => { more.hidden = true; tools[Number(x.dataset.mi)].click(); }));
+    more.querySelector('[data-lock]')?.addEventListener('click', () => { more.hidden = true; lock(); });
   }
   const syncTabs = () => {
     document.documentElement.classList.toggle('phonetabs', S().tabs);
@@ -252,7 +271,57 @@ export function initPhone(d: PhoneDeps) {
     }
   }, true);   // before the list redraws itself
 
+  // ---------- volume keys and headset button ----------
+  let pttHeld = false;
+  const applyKeys = () => void setKeys(S().volumeKeys, S().headsetPtt);
+  applyKeys();
+  void onKey((key, down) => {
+    if (key === 'headset') {
+      if (!down || !d.connected()) return;
+      const on = !d.transmitting();
+      d.ptt(on);
+      vibrate(on ? 60 : [30, 40, 30]);
+      return;
+    }
+    const mode = S().volumeKeys;
+    if (mode === 'tune' && down) { d.tune(key === 'volup' ? 1 : -1); if (S().haptics) vibrate(8); }
+    if (mode === 'ptt' && d.connected()) {
+      if (down && !pttHeld) { pttHeld = true; d.ptt(true); vibrate(40); }
+      else if (!down && pttHeld) { pttHeld = false; d.ptt(false); }
+    }
+  });
+  // Never leave it keyed if the release got lost (the app went away mid-press).
+  void onLifecycle(() => { if (pttHeld) { pttHeld = false; d.ptt(false); } });
+
+  // ---------- pocket lock: ignore touches until you press and hold ----------
+  const lockEl = document.createElement('div');
+  lockEl.id = 'pocketLock'; lockEl.hidden = true;
+  lockEl.innerHTML = `<div class="plbox"><div class="plring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" /></svg>${icon('lock')}</div>
+    <b>Locked</b><span>Press and hold to unlock</span><span class="hint" id="plInfo"></span></div>`;
+  document.body.append(lockEl);
+  let holdTimer = 0;
+  function lock() {
+    lockEl.hidden = false;
+    const st = d.status();
+    (lockEl.querySelector('#plInfo') as HTMLElement).textContent = st.activating ? `${st.activating} · ${st.count} QSOs` : freqText(st);
+    if (S().haptics) vibrate(30);
+  }
+  const unhold = () => { clearTimeout(holdTimer); lockEl.classList.remove('holding'); };
+  lockEl.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (!(e.target as HTMLElement).closest('.plring')) return;
+    lockEl.classList.add('holding');
+    holdTimer = window.setTimeout(() => { unhold(); lockEl.hidden = true; if (S().haptics) vibrate([20, 40, 20]); }, 1200);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => lockEl.addEventListener(ev, unhold));
+  lockEl.addEventListener('contextmenu', (e) => e.preventDefault());
+  (window as Window & { ddLocked?: () => boolean }).ddLocked = () => !lockEl.hidden;
+
   return {
+    /** Lock the screen against pocket touches. */
+    lock,
+    /** After the phone settings change. */
+    applyKeys,
     /** Battery saver on (slower spot refresh and waterfall). */
     get saver() { return saver; },
     /** A short buzz for a logged QSO (longer pattern for an alert). */

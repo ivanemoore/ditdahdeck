@@ -36,7 +36,8 @@ import { applyCvdColors, applyFieldColors, applyTheme, CVD_COLORS, THEMES } from
 import { applyLayout, defaultLayout, enableEditing, tagLayout } from './layout';
 import { clublogInsert, eqslInsert, isUploaded, lotwAdif, markUploaded, qrzInsert, tqslOk, TQSL_CODES, wrlCheck, wrlInsert, wrlLogbooks, type UploadTarget } from './net/uploads';
 import { contestQsos, entriesBetween, splitSeriesEvents, type CalEntry } from './calendar';
-import { BluetoothTransport, isAndroid, keepingRunning, listBluetooth, notify as phoneNotify, shareFiles } from './android';
+import { askBatteryExempt, batteryExempt, BluetoothTransport, isAndroid, keepingRunning, listBluetooth, notify as phoneNotify, openUrl, shareFiles, systemColors, vibrate, type SystemColors } from './android';
+import { checkForUpdate, RELEASES_URL } from './update';
 import { initPhone } from './ui/phone';
 import { EVENT_TEMPLATES, eventsFor, isActive, newEvent, progress, progressLabel, stillNeeds, upgradeEvents, type EventDef } from './events';
 import { applyHide, defaultHide, hideCount, isActivator, isPotaRef, type HideCtx, type WorkedScope } from './spots/hide';
@@ -166,7 +167,8 @@ const pane = (): Pane => {
   const st = settings as Settings & { showMap?: boolean; pane?: Pane };
   if (st.pane) return (st.pane as string) === 'ft8' ? 'map' : st.pane;
   if (st.showMap !== undefined) return st.showMap ? 'map' : 'none';
-  return window.innerWidth > 760 ? 'map' : 'none';
+  // Phones start without the map; tablets, computers and opened-up foldables (nearly square, 600 px or more) with it.
+  return window.innerWidth > 760 || (window.innerWidth >= 600 && window.innerWidth / window.innerHeight >= 0.8) ? 'map' : 'none';
 };
 const showMap = () => pane() === 'map';
 /** Logbook visible: on its own, or beside the map when Map + Logbook together is on. */
@@ -245,14 +247,50 @@ document.addEventListener('keydown', (ev) => {
 // ======================================================================
 const freqEl = $('#freq');
 // Double-click the frequency to type one (MHz like 146.52, or kHz like 14062): handy for radios without CAT.
-freqEl.addEventListener('dblclick', () => {
+freqEl.addEventListener('dblclick', () => openKeypad());
+/** Typed frequency → Hz: MHz below 1000 (14.074), kHz below a million (14074), else Hz. 0 when it isn't a number. */
+const typedHz = (v: string) => { const n = Number(v.replace(',', '.')); return !n ? 0 : Math.round(n < 1000 ? n * 1e6 : n < 1e6 ? n * 1e3 : n); };
+/** A number pad for the frequency (big keys for a touch screen; typing works too). */
+function openKeypad() {
   if (!radio || !st.connected) return;
-  const v = prompt('Frequency (MHz, e.g. 146.52, or kHz, e.g. 14062)', (st.freqHz / 1e6).toFixed(st.freqHz >= 1e8 ? 4 : 3));
-  const n = Number((v ?? '').replace(',', '.'));
-  if (!n) return;
-  const hz = Math.round(n < 1000 ? n * 1e6 : n < 1e6 ? n * 1e3 : n);
-  void radio.setFrequency(hz).catch((e: Error) => log('err', e.message));
-});
+  let dlg = document.getElementById('dlgKeypad') as HTMLDialogElement | null;
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.id = 'dlgKeypad'; dlg.className = 'keypad';
+    const bands = [...($('#rigBand') as HTMLSelectElement).options].map((o) => o.value).filter(Boolean);
+    dlg.innerHTML = `<form method="dialog">
+      <div class="kpshow"><input id="kpVal" autocomplete="off" inputmode="none" aria-label="Frequency" /><span class="hint" id="kpHint">MHz (14.074) or kHz (14074)</span></div>
+      <div class="kpkeys">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'].map((k) => `<button type="button" data-k="${k}">${k}</button>`).join('')}</div>
+      <div class="kpbands">${bands.map((b) => `<button type="button" class="chip" data-band="${b}">${b}m</button>`).join('')}</div>
+      <div class="row"><button type="button" id="kpClear">Clear</button><span class="grow"></span><button value="cancel">Cancel</button><button type="button" class="primary" id="kpSet">Tune</button></div>
+    </form>`;
+    document.body.append(dlg);
+    const val = dlg.querySelector('#kpVal') as HTMLInputElement;
+    const hint = () => { const hz = typedHz(val.value); (dlg!.querySelector('#kpHint') as HTMLElement).textContent = hz ? `${(hz / 1e6).toFixed(hz % 1000 ? 6 : hz % 1e3 === 0 && hz % 1e4 ? 3 : 3).replace(/(\.\d{3}\d*?)0+$/, '$1')} MHz` : 'MHz (14.074) or kHz (14074)'; };
+    const go = (hz: number) => { if (!hz) return; dlg!.close(); void radio?.setFrequency(hz).catch((e: Error) => log('err', e.message)); };
+    dlg.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-k], [data-band]');
+      if (!b) return;
+      if (settings.phone.haptics && isAndroid()) phone?.buzz('log');
+      // A band: the same as picking it in the radio bar (last frequency used there, for this mode).
+      if (b.dataset.band) { dlg!.close(); const sel = $('#rigBand') as HTMLSelectElement; sel.value = b.dataset.band; sel.dispatchEvent(new Event('change')); return; }
+      const k = b.dataset.k!;
+      val.value = k === '⌫' ? val.value.slice(0, -1) : k === '.' && val.value.includes('.') ? val.value : val.value + k;
+      hint();
+    });
+    val.addEventListener('input', hint);
+    val.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(typedHz(val.value)); } });
+    dlg.querySelector('#kpClear')!.addEventListener('click', () => { val.value = ''; hint(); });
+    dlg.querySelector('#kpSet')!.addEventListener('click', () => go(typedHz(val.value)));
+  }
+  const val = dlg.querySelector('#kpVal') as HTMLInputElement;
+  // A touch screen gets the big keys only; with a keyboard you can type straight away.
+  val.inputMode = window.matchMedia('(pointer: coarse)').matches ? 'none' : 'decimal';
+  val.value = '';
+  (dlg.querySelector('#kpHint') as HTMLElement).textContent = `Now ${(st.freqHz / 1e6).toFixed(3)} MHz`;
+  dlg.showModal();
+  if (!window.matchMedia('(pointer: coarse)').matches) val.focus();
+}
 function renderFreq(hz: number) {
   const s = String(Math.max(0, hz)).padStart(8, '0');
   const n = s.length;
@@ -277,26 +315,52 @@ freqEl.addEventListener('wheel', (e) => {
   const d = (e.target as HTMLElement).closest<HTMLElement>('.d');
   void tuneBy((e.deltaY < 0 ? 1 : -1) * (d ? Number(d.dataset.place) : step));
 }, { passive: false });
-let drag: { y: number; place: number; acc: number; moved: boolean } | null = null;
+// Drag a digit up or down to tune by that digit. On a touch screen, also drag sideways anywhere on the frequency to
+// tune by the step (a little buzz per step), and press and hold for the number pad.
+let drag: { x: number; y: number; x0: number; y0: number; place: number; acc: number; moved: boolean; side: boolean | null; touch: boolean; hold: number } | null = null;
+const SIDE_PX = 14;
 freqEl.addEventListener('pointerdown', (e) => {
   const d = (e.target as HTMLElement).closest<HTMLElement>('.d');
-  if (!d) return;
+  const touch = e.pointerType === 'touch';
+  if (!d && !touch) return;
   freqEl.setPointerCapture(e.pointerId);
-  drag = { y: e.clientY, place: Number(d.dataset.place), acc: 0, moved: false };
+  drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, place: d ? Number(d.dataset.place) : step, acc: 0, moved: false, side: null, touch, hold: 0 };
+  if (touch) drag.hold = window.setTimeout(() => { if (drag && !drag.moved) { drag.moved = true; phone?.buzz('log'); openKeypad(); } }, 550);
 });
 freqEl.addEventListener('pointermove', (e) => {
   if (!drag) return;
+  if (drag.side === null && drag.touch) {
+    const dx = Math.abs(e.clientX - drag.x0), dy = Math.abs(e.clientY - drag.y0);
+    if (dx < 8 && dy < 8) return;
+    drag.side = dx > dy;
+    clearTimeout(drag.hold);
+  }
+  if (drag.side) {
+    drag.acc += e.clientX - drag.x;
+    drag.x = e.clientX;
+    while (Math.abs(drag.acc) >= SIDE_PX) {
+      drag.moved = true;
+      const dir = Math.sign(drag.acc);
+      drag.acc -= dir * SIDE_PX;
+      void tuneBy(dir * step);
+      if (settings.phone.haptics) vibrate(6);
+    }
+    return;
+  }
   drag.acc += drag.y - e.clientY;
   drag.y = e.clientY;
   while (Math.abs(drag.acc) >= 12) {
     drag.moved = true;
+    clearTimeout(drag.hold);
     const dir = Math.sign(drag.acc);
     drag.acc -= dir * 12;
     void tuneBy(dir * drag.place);
   }
 });
+freqEl.addEventListener('pointercancel', () => { if (drag) clearTimeout(drag.hold); drag = null; });
 freqEl.addEventListener('pointerup', (e) => {
   if (!drag) return;
+  clearTimeout(drag.hold);
   if (!drag.moved) {
     const d = (e.target as HTMLElement).closest<HTMLElement>('.d');
     if (d) {
@@ -2638,7 +2702,8 @@ function render(s: RadioState) {
   if (s.connected !== satConnSeen) { satConnSeen = s.connected; queueMicrotask(syncSatsButton); }
   $('#dot').classList.toggle('ok', s.connected);
   $('#dot').title = s.connected ? s.model : 'Not connected';
-  $('#btnConnect').textContent = s.connected ? 'Disconnect' : 'Connect';
+  { const b = $('#btnConnect'), label = s.connected ? 'Disconnect' : 'Connect';
+    if (b.dataset.label !== label) { b.dataset.label = label; b.innerHTML = `${icon('power')}<span>${label}</span>`; b.setAttribute('aria-label', label); } }
   $('#btnConnect').classList.toggle('primary', !s.connected);
   ($('#btnDemo') as HTMLButtonElement).hidden = s.connected || !DEV_DEMO;
   renderFreq(s.freqHz);
@@ -3190,7 +3255,12 @@ function fillSettingsForm() {
     inp('#phKeep').checked = ph.keepRunning; inp('#phUnkey').checked = ph.unkeyOnBackground; ($('#phSaver') as HTMLSelectElement).value = ph.batterySaver;
     inp('#phTabs').checked = ph.tabs; inp('#phHaptic').checked = ph.haptics; inp('#phNear').checked = ph.nearbyOnActivate; inp('#phBt').checked = ph.useBluetooth;
     $('#phBtName').textContent = ph.btAddress ? `Adapter: ${ph.btName || ph.btAddress}` : isAndroid() ? 'No adapter chosen yet.' : 'Bluetooth needs the Android app.';
-    ($('#phBtPick') as HTMLButtonElement).disabled = !isAndroid(); }
+    ($('#phBtPick') as HTMLButtonElement).disabled = !isAndroid();
+    inp('#phUsb').checked = ph.autoConnectUsb; ($('#phVol') as HTMLSelectElement).value = ph.volumeKeys; inp('#phHead').checked = ph.headsetPtt;
+    inp('#phYou').checked = ph.materialYou; inp('#phUpd').checked = ph.updateCheck;
+    ($('#phBattBtn') as HTMLButtonElement).disabled = !isAndroid();
+    $('#phBattState').textContent = isAndroid() ? '' : 'Background running needs the Android app.';
+    if (isAndroid()) void batteryExempt().then((ok) => { $('#phBattState').textContent = ok ? 'Android lets DitDahDeck run in the background.' : 'Android may stop DitDahDeck in the background to save battery.'; ($('#phBattBtn') as HTMLButtonElement).hidden = ok; }); }
   inp('#sCall').value = settings.myCall; inp('#sState').value = settings.myState; inp('#sGrid').value = settings.myGrid;
   inp('#sHotaKey').value = settings.spotting.hotaKey; inp('#sSpotholeKey').value = settings.spotting.spotholeKey;
   inp('#sClusterOn').checked = settings.spotting.clusterOn; inp('#sClusterHost').value = settings.spotting.clusterHost; inp('#sClusterPort').value = String(settings.spotting.clusterPort);
@@ -3378,7 +3448,10 @@ function applySettingsForm(final: boolean) {
   queueMicrotask(syncSatsButton);
   settings.phone = { ...settings.phone, keepRunning: inp('#phKeep').checked, unkeyOnBackground: inp('#phUnkey').checked,
     batterySaver: ($('#phSaver') as HTMLSelectElement).value as 'auto' | 'on' | 'off', tabs: inp('#phTabs').checked, haptics: inp('#phHaptic').checked,
-    nearbyOnActivate: inp('#phNear').checked, useBluetooth: inp('#phBt').checked };
+    nearbyOnActivate: inp('#phNear').checked, useBluetooth: inp('#phBt').checked, autoConnectUsb: inp('#phUsb').checked,
+    volumeKeys: ($('#phVol') as HTMLSelectElement).value as 'off' | 'tune' | 'ptt', headsetPtt: inp('#phHead').checked,
+    materialYou: inp('#phYou').checked, updateCheck: inp('#phUpd').checked };
+  phone?.applyKeys();
   settings.theme = { id: ($('#dTheme') as HTMLSelectElement).value, accent: accentTouched ? inp('#dAccent').value : '' };
   const site = siteGrid();
   const gridNow = inp('#sGrid').value.trim();
@@ -3746,6 +3819,24 @@ const FONTS: Record<string, string> = {
   mono: 'ui-monospace, "SF Mono", "Roboto Mono", Menlo, monospace',
 };
 let nightNow = false;
+/** The phone's wallpaper colors (Android 12+), read once at start-up. */
+let sysColors: SystemColors = {};
+void systemColors().then((c) => { sysColors = c; if (c.accent && settings.phone.materialYou) applyDisplay(); });
+/** "Material You": the accent and the panels' tint follow the wallpaper; the dark backgrounds stay dark for contrast. */
+function applySystemColors() {
+  const c = sysColors, r = document.documentElement.style;
+  if (!c.accent) return;
+  if (!settings.theme.accent) r.setProperty('--accent', c.accent);
+  const a = settings.theme.accent || c.accent;
+  r.setProperty('--tint-accent', `color-mix(in srgb, ${a} 16%, var(--panel))`);
+  r.setProperty('--accent-line', `color-mix(in srgb, ${a} 45%, var(--panel))`);
+  r.setProperty('--accent-text', `color-mix(in srgb, ${a} 55%, white)`);
+  if (document.documentElement.style.getPropertyValue('color-scheme') === 'dark' && c.panel && c.bg) {
+    r.setProperty('--panel', `color-mix(in srgb, ${c.panel} 35%, var(--panel))`);
+    r.setProperty('--panel2', `color-mix(in srgb, ${c.panel} 30%, var(--panel2))`);
+    r.setProperty('--bg', `color-mix(in srgb, ${c.bg} 35%, var(--bg))`);
+  }
+}
 /** The sun more than 6 degrees below the horizon at your grid square (local clock as a fallback). */
 function darkOutside(): boolean {
   const ll = gridToLatLon(settings.myGrid);
@@ -3778,6 +3869,7 @@ function applyDisplay(d = settings.display) {
   if (!dim) { dim = document.createElement('div'); dim.id = 'nightDim'; dim.setAttribute('aria-hidden', 'true'); document.body.append(dim); }
   dim.style.opacity = String(nightNow ? Math.max(0, Math.min(70, d.nightDim ?? 0)) / 100 : 0);
   applyTheme(themeId, nightNow ? undefined : settings.theme.accent);
+  if (settings.phone.materialYou && !nightNow && !d.field) applySystemColors();
   document.documentElement.classList.toggle('nighttheme', themeId === 'night');
   if (d.field && !nightNow) applyFieldColors(themeId);
   applyCvdColors(d.cvd, themeId);
@@ -4061,6 +4153,16 @@ async function saveFiles(files: { name: string; text: string }[]) {
 const backupUi = initBackup({
   backup: () => settings.backup, save: () => save(settings), qsos: () => qsos, history: () => history.qsos,
   flash, saveFiles, settingsPane: settingsPane('logging'), menuAfter: $('#btnExport'),
+  restore: async (files) => {
+    for (const f of files) {
+      const recs = parseAdif(f.text).map(adifToQso).filter((q): q is Qso => !!q);
+      if (!recs.length) continue;
+      if (/imported/.test(f.name)) await addToHistory(history, recs, f.name);
+      else { qsos = recs; backfillDistance(qsos, settings.myGrid); saveLog(qsos); }
+    }
+    wbIndex = null; renderLog(); updateQInfo();
+    flash(`Log put back from the phone's backup: ${qsos.length} QSOs${history.qsos.length ? ` and ${history.qsos.length} imported` : ''}.`);
+  },
 });
 type ApiTarget = 'qrz' | 'clublog' | 'wrl' | 'eqsl';
 const TARGET_NAME: Record<UploadTarget, string> = { qrz: 'QRZ', clublog: 'Club Log', wrl: 'World Radio League', lotw: 'LoTW', eqsl: 'eQSL' };
@@ -5344,7 +5446,35 @@ phone = initPhone({
     return next ? `${next.start <= now ? 'On now' : `Next ${next.start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`}: ${next.name}` : '';
   },
   flash, log,
+  tune: (dir) => void tuneBy(dir * step),
+  ptt: (on) => { if (st.connected) void setPtt(on); },
+  connected: () => !!st.connected,
+  connectUsb: () => { if (!st.connected && !settings.phone.useBluetooth) void connectRadio(false); },
 });
+
+$('#phBattBtn').addEventListener('click', () => { void askBatteryExempt(); setTimeout(fillSettingsForm, 4000); });
+
+// ---------- "A newer version is out" (the app builds: Android and Mac) ----------
+async function updateCheck() {
+  if (platform === 'web' || !settings.phone.updateCheck) return;
+  let dismissed = '';
+  try { dismissed = localStorage.getItem('dd.updDismissed') ?? ''; } catch { /* storage off */ }
+  const v = await checkForUpdate(__APP_VERSION__, dismissed);
+  if (!v || document.getElementById('updBar')) return;
+  const bar = document.createElement('div');
+  bar.id = 'updBar'; bar.className = 'updbar';
+  bar.innerHTML = `<span>DitDahDeck ${esc(v.version)} is out (you have ${esc(__APP_VERSION__)}).</span><button type="button" class="sm primary" data-u="get">Get it</button><button type="button" class="sm" data-u="later">Later</button><button type="button" class="sm" data-u="skip">Skip this version</button>`;
+  bar.addEventListener('click', (e) => {
+    const k = (e.target as HTMLElement).closest<HTMLElement>('[data-u]')?.dataset.u;
+    if (!k) return;
+    if (k === 'get') void openUrl(v.url || RELEASES_URL);
+    if (k === 'skip') { try { localStorage.setItem('dd.updDismissed', v.version); } catch { /* storage off */ } }
+    bar.remove();
+  });
+  document.body.append(bar);
+}
+setTimeout(() => void updateCheck(), 30_000);
+setInterval(() => void updateCheck(), 12 * 3600_000);
 
 /** Opening Activate with nothing set on a phone: look up what's nearby and offer it (once every 20 minutes). */
 let nearbyAt = 0;

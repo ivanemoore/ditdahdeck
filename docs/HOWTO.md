@@ -669,6 +669,19 @@ On a phone the frequency is at the top and spots are cards. Settings → Display
 - **Back** closes the window or menu that's open, then goes back a screen (Activate or Digital to the spots). From
   the main screen it puts DitDahDeck in the background rather than closing it.
 - Turned sideways, a phone shows more of the screen (the tabs move back to the toolbar).
+- An opened-up **foldable** or a small tablet shows the spots and the map side by side.
+- **Connect** sits at the start of the frequency row; once connected it shrinks to a power button.
+
+**Tuning on a touch screen**
+- **Drag sideways** anywhere on the frequency to tune by the step (the highlighted digit). The phone gives a small
+  tick for each step. Dragging a digit up or down still tunes by that digit.
+- **Press and hold** (or double-tap) the frequency for a **number pad**: type 7.0305 or 7030.5 and tap **Tune**, or tap
+  a band to go to it.
+- **Volume keys** can tune the radio one step at a time, or be a hold-to-talk **PTT** (Settings → Display → Phone).
+  A Bluetooth or wired headset button can turn PTT on and off. Both work only while connected, and the transmit
+  timeout still applies.
+- **Pocket lock:** More → **Pocket lock** ignores touches until you press and hold the lock. The radio, decoding and
+  logging carry on underneath.
 
 **Activating from a phone**
 - The Activate page has a bigger call box and **report buttons** (59, 57… 599, 579…) for the report you received.
@@ -687,6 +700,9 @@ On a phone the frequency is at the top and spots are cards. Settings → Display
 - **The radio is never left keyed:** a phone call coming in always stops transmitting (FT8 and the other digital
   modes, CW, the voice keyer and PTT). By default the screen turning off or the app going to the background stops it
   too; you can turn that part off.
+- **Let it run in the background:** the first time it keeps running, DitDahDeck asks Android to stop optimizing its
+  battery, so the phone doesn't put it to sleep in the middle of an activation. Settings → Display → Phone shows
+  whether that's allowed and has a button to ask again.
 - **Notifications:** watch-list and special-event stations spotted, a contest or event starting, and your activation
   becoming valid. Android asks once for permission.
 
@@ -695,6 +711,17 @@ On a phone the frequency is at the top and spots are cards. Settings → Display
   them.
 - **Opening logs:** tap an ADIF file in Files, Drive or an email and choose DitDahDeck to import it.
 - **Shortcuts:** long-press the app icon for Activate, Spot me and Log.
+- **Quick Settings tiles:** pull down from the top of the screen, tap the pencil, and drag **Spot me** and **Activate**
+  into your tiles.
+- **Plugging in the radio** connects to it (Android asks the first time which app should open for it; tick
+  "Always"). Turn this off with **Connect when the radio's USB cable is plugged in**.
+- **Log backups:** once a day, and when you press QRT, DitDahDeck keeps ADIF copies of the log on the phone, and
+  Android's Google backup copies them to your Google account. On a new or reset phone, DitDahDeck offers to put the
+  log back. Settings → Logging → Log backups shows the last backup and has **Save a copy to Drive…**.
+- **New versions:** DitDahDeck says when a newer version is out, with a button to get it (turn this off in
+  Settings → Display → Phone).
+- **Wallpaper colors:** on Android 12 and newer, **Use the phone's wallpaper colors** gives DitDahDeck the accent
+  color of your wallpaper.
 - **Widget:** add DitDahDeck to the home screen to see what you're activating and the QSO count, or the next contest.
 - **Bluetooth:** with a Bluetooth serial (SPP) adapter on the radio's CAT port, pair it in Android's Bluetooth settings,
   then tick **Connect to the radio over Bluetooth** in Settings → Display → Phone and **Choose the adapter**. Bluetooth

@@ -732,6 +732,15 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <label><span><input type="checkbox" id="phNear" /> Suggest nearby parks and summits when Activate opens with nothing set (uses the phone's location)</span></label>
     <label><span><input type="checkbox" id="phBt" /> Connect to the radio over Bluetooth (a Bluetooth serial adapter for CAT, paired in Android's settings)</span></label>
     <div class="row"><span class="hint grow" id="phBtName"></span><button type="button" class="sm" id="phBtPick">Choose the adapter…</button></div>
+    <label><span><input type="checkbox" id="phUsb" /> Connect when the radio's USB cable is plugged in</span></label>
+    <div class="row">
+      <label style="width:240px">Volume keys <select id="phVol"><option value="off">Change the volume</option><option value="tune">Tune the radio (one step each)</option><option value="ptt">Hold to transmit (PTT)</option></select></label>
+      <label class="grow"><span><input type="checkbox" id="phHead" /> A headset or Bluetooth button turns PTT on and off</span></label>
+    </div>
+    <p class="hint">PTT from the buttons only works while connected, and the usual transmit timeout still applies.</p>
+    <div class="row"><span class="hint grow" id="phBattState"></span><button type="button" class="sm" id="phBattBtn">Let it run in the background…</button></div>
+    <label><span><input type="checkbox" id="phYou" /> Use the phone's wallpaper colors (Android 12 and newer)</span></label>
+    <label><span><input type="checkbox" id="phUpd" /> Tell me when a newer version of DitDahDeck is out</span></label>
     <h3>Display</h3>
     <div class="row">
       <label class="grow">Text size <select id="dBase">${[8, 9, 10, 11, 12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>

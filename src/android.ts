@@ -75,6 +75,50 @@ export function setWidget(title: string, line: string, line2 = '') {
   void dev().setWidget({ title, line, line2 }).catch(() => undefined);
 }
 
+// ---------- battery optimization ----------
+/** True when Android lets DitDahDeck run in the background without battery optimization (always true off Android). */
+export async function batteryExempt(): Promise<boolean> {
+  if (!isAndroid()) return true;
+  try { return !!((await dev().batteryExempt()) as { exempt: boolean }).exempt; } catch { return true; }
+}
+/** Shows Android's own "Let DitDahDeck always run in the background?" question. */
+export async function askBatteryExempt() { if (isAndroid()) { try { await dev().askBatteryExempt(); } catch { /* older app */ } } }
+
+// ---------- hardware buttons ----------
+export type VolumeKeys = 'off' | 'tune' | 'ptt';
+/** Tell the app what the volume keys and a headset button should do. */
+export async function setKeys(volume: VolumeKeys, headset: boolean) {
+  if (!isAndroid()) return;
+  try { await dev().setKeys({ volume, headset }); } catch { /* older app */ }
+}
+/** A hardware button: 'volup' | 'voldown' (down repeats while held in tune mode) | 'headset'. */
+export const onKey = (cb: (key: string, down: boolean) => void) => on<{ key: string; down: boolean }>('key', (v) => cb(v.key, v.down));
+
+// ---------- backups kept in app storage (Android's Google backup copies them) ----------
+export async function appBackupWrite(files: { name: string; text: string }[], keep: number): Promise<{ dir: string; count: number }> {
+  return (await dev().backupWrite({ files, keep })) as { dir: string; count: number };
+}
+export async function appBackupLatest(): Promise<{ stamp: string; files: { name: string; text: string }[] } | null> {
+  if (!isAndroid()) return null;
+  try {
+    const r = (await dev().backupLatest()) as { stamp?: string; files?: { name: string; text: string }[] };
+    return r.stamp && r.files?.length ? { stamp: r.stamp, files: r.files } : null;
+  } catch { return null; }
+}
+
+// ---------- links and system colors ----------
+/** Open a web page in the phone's browser (the app's own WebView would replace DitDahDeck). */
+export async function openUrl(url: string) {
+  if (isAndroid()) { try { await dev().openUrl({ url }); return; } catch { /* fall through */ } }
+  window.open(url, '_blank', 'noopener');
+}
+export interface SystemColors { accent?: string; accent2?: string; accentAlt?: string; tertiary?: string; bg?: string; panel?: string; line?: string; text?: string; dim?: string }
+/** Android 12+ wallpaper colors ("Material You"); empty elsewhere. */
+export async function systemColors(): Promise<SystemColors> {
+  if (!isAndroid()) return {};
+  try { return (await dev().systemColors()) as SystemColors; } catch { return {}; }
+}
+
 // ---------- events ----------
 type Off = { remove(): void };
 async function on<T>(ev: string, cb: (v: T) => void): Promise<Off | null> {

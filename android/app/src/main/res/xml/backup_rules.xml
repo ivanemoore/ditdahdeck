@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: Google backup copies only the log backups DitDahDeck writes (ADIF files),
+     not the WebView's caches and map tiles, which could push it past Google's 25 MB limit. -->
+<full-backup-content>
+    <include domain="file" path="backups/" />
+</full-backup-content>

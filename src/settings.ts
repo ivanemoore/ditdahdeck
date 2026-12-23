@@ -21,10 +21,20 @@ export interface PhoneSettings {
   /** Bluetooth serial adapter for CAT (address), when the radio connects over Bluetooth. */
   btAddress: string;
   btName: string;
+  /** Volume keys: change the volume (off), tune the radio, or hold for PTT. */
+  volumeKeys: 'off' | 'tune' | 'ptt';
+  /** A headset or Bluetooth button toggles PTT. */
+  headsetPtt: boolean;
+  /** Connect when the radio's USB cable is plugged in. */
+  autoConnectUsb: boolean;
+  /** Use the phone's wallpaper colors (Android 12+). */
+  materialYou: boolean;
+  /** Say when a newer version is out. */
+  updateCheck: boolean;
   /** Connect over Bluetooth instead of USB. */
   useBluetooth: boolean;
 }
-export const defaultPhone = (): PhoneSettings => ({ keepRunning: true, unkeyOnBackground: true, batterySaver: 'auto', tabs: true, haptics: true, nearbyOnActivate: true, btAddress: '', btName: '', useBluetooth: false });
+export const defaultPhone = (): PhoneSettings => ({ keepRunning: true, unkeyOnBackground: true, batterySaver: 'auto', tabs: true, haptics: true, nearbyOnActivate: true, btAddress: '', btName: '', useBluetooth: false, volumeKeys: 'off', headsetPtt: false, autoConnectUsb: true, materialYou: false, updateCheck: true });
 
 export interface Settings {
   myCall: string;
