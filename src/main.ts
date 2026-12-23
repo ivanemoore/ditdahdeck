@@ -4862,8 +4862,9 @@ const actView = new ActivateView({
     const today = new Date().toISOString().slice(0, 10);
     const count = qsos.filter((q) => q.timeOn.slice(0, 10) === today && (!label || q.myRef === label)).length;
     const goal = Math.max(0, ...acts.map((a) => ACT_GOALS[a.sig] ?? 0));
-    const rig = st.connected ? `${(st.freqHz / 1000).toFixed(1)} kHz ${st.mode}` : 'radio not connected';
-    return { title: label ? `Activating ${label}` : 'Not activating — add a reference below', count, goal, detail: `${settings.myCall || 'no call set'} · ${rig}` };
+    // Just the callsign QSOs are logged under (the rig bar already shows the radio).
+    return { title: label ? `Activating ${label}` : 'Not activating — add a reference below', count, goal, activating: !!label,
+      detail: settings.myCall ? `Logging as ${settings.myCall}` : 'Set your callsign in Settings' };
   },
   log: (f) => logFromFields(f),
   update: updateQso,

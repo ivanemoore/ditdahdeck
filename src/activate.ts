@@ -10,7 +10,7 @@ export interface ActivateDeps {
   form: QsoFormDeps;
   /** What the screen should start each new QSO with (freq/mode from the rig, my activation). */
   base: () => Partial<QsoFields>;
-  header: () => { title: string; count: number; goal: number; detail: string };
+  header: () => { title: string; count: number; goal: number; activating?: boolean; detail: string };
   /** Log a new QSO; returns the record (or null if cancelled, e.g. dupe declined). */
   log: (f: QsoFields) => Promise<Qso | null>;
   /** Save changes to an existing QSO. */
@@ -204,9 +204,15 @@ export class ActivateView {
   render() {
     const hd = this.d.header();
     this.$('avTitle').textContent = hd.title;
-    this.$('avCount').textContent = hd.goal ? `${hd.count}/${hd.goal}${hd.count >= hd.goal ? ' ✓' : ''}` : String(hd.count);
-    this.$('avCount').classList.toggle('ok', hd.goal > 0 && hd.count >= hd.goal);
+    // Activating: QSOs toward the program's goal (7/10). Not activating: today's QSOs, labelled, or nothing yet.
+    const cnt = this.$('avCount');
+    if (hd.activating && hd.goal) { cnt.textContent = `${hd.count}/${hd.goal}${hd.count >= hd.goal ? ' ✓' : ''}`; cnt.title = `QSOs for this activation today; ${hd.goal} make it valid`; }
+    else if (hd.activating) { cnt.textContent = `${hd.count} QSO${hd.count === 1 ? '' : 's'}`; cnt.title = 'QSOs for this activation today'; }
+    else { cnt.textContent = `${hd.count} today`; cnt.title = 'QSOs you\'ve logged today (UTC)'; }
+    cnt.hidden = !hd.activating && hd.count === 0;
+    cnt.classList.toggle('ok', hd.goal > 0 && hd.count >= hd.goal);
     this.$('avDetail').textContent = hd.detail;
+    this.$('avDetail').classList.toggle('warn', hd.detail.startsWith('Set your'));
     this.renderList();
     this.renderWorking();
     const recent = this.d.recent().slice(0, 30);
