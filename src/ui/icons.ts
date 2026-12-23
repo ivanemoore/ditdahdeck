@@ -40,6 +40,13 @@ const P: Record<string, string> = {
   prop: '<circle cx="8" cy="8" r="3.5"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/><path d="M10 20c2-3 4-3 6 0s4 3 6 0" /><path d="M10 16c2-3 4-3 6 0s4 3 6 0" opacity=".6"/>',
   help: '<circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 2-2.7 2.4-2.7 4.3"/><circle cx="12" cy="17.6" r="1" fill="currentColor" stroke="none"/>',
   spots: '<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 14h2M14 14h2M8 17h2"/>',
+  route: '<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/>',
+  spotme: '<path d="M12 21s-5-4.4-5-8.5a5 5 0 0 1 10 0c0 4.1-5 8.5-5 8.5z"/><circle cx="12" cy="12.5" r="1.6"/><path d="M5.5 5.5a9 9 0 0 1 13 0M8 8a5.5 5.5 0 0 1 8 0"/>',
+  digital: '<path d="M2 16h3V8h4v8h4V8h4v8h3"/><path d="M2 20h20" opacity=".5"/>',
+  sync: '<circle cx="12" cy="12" r="4.5"/><path d="M12 10v2.2l1.4 1"/><path d="M20 12a8 8 0 0 1-14.2 5M4 12a8 8 0 0 1 14.2-5"/><path d="M18.5 3.5v3.7h-3.7M5.5 20.5v-3.7h3.7"/>',
+  broom: '<path d="M14 3l-4.5 9"/><path d="M6 12h8l2 9H4z"/><path d="M8 16l-.6 5M12 16l.3 5"/>',
+  next: '<path d="M5 5v14l10-7z"/><path d="M19 5v14"/>',
   tune: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
 };
 

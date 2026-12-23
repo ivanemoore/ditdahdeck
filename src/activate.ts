@@ -43,11 +43,11 @@ export const activateHtml = () => `
     <span class="hint ell" id="avDetail"></span>
     <div class="spacer"></div>
     <button class="sm icob" id="avHelp" title="Help: what every button does" aria-label="Help">${icon('help')}</button>
-    <button class="sm" id="avPlan" title="Your planned activations: sun times, likely bands, spot comment, and scheduling them with the program">Schedules</button>
-    <button class="sm" id="avTrip" title="Plan a trip: references you could activate along the way and at the destination">Trips</button>
-    <button class="sm" id="avSpot" title="Spot yourself">Spot me</button>
-    <button class="sm" id="avBack" title="Back to spots">Spots</button>
-    <button class="sm" id="avDigital" title="Digital: FT8/FT4 and the other data modes">Digital</button>
+    <button class="sm icob" id="avPlan" title="Schedules: your planned activations (sun times, likely bands, frequencies, and scheduling them with the program)" aria-label="Schedules">${icon('calendar')}</button>
+    <button class="sm icob" id="avTrip" title="Trips: references you could activate along the way and at the destination" aria-label="Trips">${icon('route')}</button>
+    <button class="sm icob" id="avSpot" title="Spot me: spot yourself on the current frequency" aria-label="Spot me">${icon('spotme')}</button>
+    <button class="sm icob" id="avBack" title="Spots: back to the spots" aria-label="Spots">${icon('spots')}</button>
+    <button class="sm icob" id="avDigital" title="Digital: FT8/FT4 and the other data modes" aria-label="Digital">${icon('digital')}</button>
   </div>
   <div class="avbody">
     <div class="avqueue">
@@ -56,9 +56,9 @@ export const activateHtml = () => `
       <datalist id="avAddDl"></datalist>
       <div class="avlist" id="avList"></div>
       <div class="avqfoot">
-        <button class="sm" id="avNext" title="Work the next waiting call">Next ▶</button>
-        <button class="sm" id="avClearDone" title="Remove logged and skipped calls from the list">Clear done</button>
-        <button class="sm" id="avClearAll" title="Empty the list">Clear all</button>
+        <button class="sm icob" id="avNext" title="Next: work the next waiting call" aria-label="Next">${icon('next')}</button>
+        <button class="sm icob" id="avClearDone" title="Clear done: remove logged and skipped calls from the list" aria-label="Clear done">${icon('broom')}</button>
+        <button class="sm icob" id="avClearAll" title="Clear all: empty the list" aria-label="Clear all">${icon('trash')}</button>
       </div>
     </div>
     <div class="avwork">

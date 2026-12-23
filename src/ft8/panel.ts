@@ -63,7 +63,7 @@ export const ft8Html = (programs: string[]) => `
     <select id="f8Band" class="sm" aria-label="Band"></select>
     <div class="spacer"></div>
     <span class="hint" id="f8Dt" title="Median time offset (DT) of recent decodes">DT —</span>
-    <button class="sm" id="f8Sync" title="Shift DitDahDeck's FT8 clock by the median DT">Sync</button>
+    <button class="sm icob" id="f8Sync" title="Time sync: shift DitDahDeck's FT8 clock by the median DT of recent decodes" aria-label="Time sync">${icon('sync')}</button>
     <div class="dropdown">
       <button class="sm" id="f8PalBtn" title="Waterfall colours, brightness and contrast" aria-label="Waterfall colours">${icon('palette')}</button>
       <div class="menu f8palmenu" id="f8PalMenu" hidden>
@@ -875,7 +875,7 @@ export function initFt8(deps: Ft8Deps) {
     const sections: HelpSection[] = [
       { id: 'top', title: 'Top bar', rows: [
         { ico: tb('FT8 ▾') + tb('20m ▾'), text: 'The mode (FT8, FT4, PSK, RTTY, Olivia, Feld Hell, WSPR) and band: the radio goes to that frequency.' },
-        { ico: tb('DT') + tb('Sync'), text: 'How far off the decodes\' timing is; <b>Sync</b> shifts DitDahDeck\'s FT8 clock to match.' },
+        { ico: tb('DT') + ib('sync'), text: 'How far off the decodes\' timing is; <b>Time sync</b> shifts DitDahDeck\'s FT8 clock to match.' },
         { ico: ib('palette'), text: 'Waterfall colours, brightness and contrast.' },
         { ico: ib('help'), text: 'This help.' },
         { ico: ib('spots'), text: 'Spots beside the Digital screen (with Spot Filters there). Click again to hide.' },

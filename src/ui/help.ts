@@ -90,12 +90,15 @@ function topSections(mode: 'ssb' | 'cw'): HelpSection[] {
       { ico: tb('Undo'), text: 'For 15 seconds after logging, editing or deleting (Cmd/Ctrl+Z too).' },
     ] },
     { id: 'activate', title: 'Activate page', rows: [
-      { ico: tb('Schedules'), text: 'Your planned activations: sun times, bands, frequencies, and posting them.' },
-      { ico: tb('Trips'), text: 'References you could activate along a drive and at the destination.' },
-      { ico: tb('Spot me'), text: 'Spot yourself on the current frequency.' },
-      { ico: tb('Spots') + tb('Digital'), text: 'Back to the spots, or to the Digital screen.' },
+      { ico: ib('help'), text: 'This help.' },
+      { ico: ib('calendar'), text: 'Schedules: your planned activations (sun times, bands, frequencies) and posting them.' },
+      { ico: ib('route'), text: 'Trips: references you could activate along a drive and at the destination.' },
+      { ico: ib('spotme'), text: 'Spot me: spot yourself on the current frequency.' },
+      { ico: ib('spots') + ib('digital'), text: 'Back to the spots, or to the Digital screen.' },
       { ico: tb('Type calls…'), text: 'Type the calls you hear; Enter adds them to the list.' },
-      { ico: tb('Next ▶'), text: 'Work the next call; <b>Log</b>, <b>Skip</b> (didn\'t complete) or <b>Delete</b>. <b>Clear done</b> and <b>Clear all</b> tidy the list.' },
+      { ico: ib('next'), text: 'Next: work the next call in the list.' },
+      { ico: ib('broom') + ib('trash'), text: 'Clear done (logged and skipped calls) or clear the whole list.' },
+      { ico: tb('Log') + tb('Skip') + tb('Delete'), text: 'Log the QSO, mark it skipped (didn\'t complete), or delete the entry and its QSO.' },
     ] },
   ];
 }

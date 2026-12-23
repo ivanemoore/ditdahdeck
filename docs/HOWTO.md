@@ -320,15 +320,18 @@ each), and:
 - **Save for GPS (GPX)** – a GPX file is the standard file GPS devices and map apps share routes in. It holds both ways
   and the stops; open it in a Garmin, or an app such as Gaia GPS, OsmAnd or CalTopo, which keep working where there's
   no phone signal.
-- **Save trip** (Saved trips menu at the top) and **Add stops to my plans**.
+- **Save trip** (Saved trips menu at the top) and **Show in Schedules** (makes the trip Active).
 
 **The Activate page** is built for pile-ups:
 
 ![The Activate page](howto/06-activate.png)
 
 - Type the calls you hear into the box on the left (space or Enter between them); they line up underneath.
-- Click one (or **Next ▶**) to work it. Fill in the reports and press **Log** or Enter. It's ticked off and the
-  next one comes up. **Skip** marks one that faded, **Delete** removes it.
+- Click one (or **Next**, the ▶| icon under the list) to work it. Fill in the reports and press **Log** or Enter.
+  It's ticked off and the next one comes up. **Skip** marks one that faded, **Delete** removes it. The broom
+  clears the logged and skipped calls; the trash can empties the list.
+- The icons at the top right: **?** help, Schedules (calendar), Trips (route), **Spot me** (pin with waves), back
+  to the Spots, and the Digital screen. Point at one for its name.
 - DitDahDeck warns about dupes (already logged today on this band and mode).
 - The count at the top shows progress toward the program's goal (10 for POTA, 4 for SOTA, 44 for WWFF).
 - The SSB / CW / Digital menu switches screens; your activation keeps going.
@@ -344,7 +347,7 @@ top left picks FT8 or FT4 (described first) or one of the [other digital modes](
 **Getting going**
 - Choose **FT8** or **FT4**, then **Band…** to tune the radio to the band's digital frequency (DATA-U on the
   FT-710).
-- **DT** is the average timing of the decodes. If it stays above about ±0.5 s, press **Sync**.
+- **DT** is the average timing of the decodes. If it stays above about ±0.5 s, press **Time sync** (the clock with arrows, next to DT).
 - Click the waterfall to set your transmit offset. The red line is where you transmit; the dashed green line
   is the station you're working. **Hold Tx** keeps your offset when you answer someone.
 - **Clear spot** moves your Tx offset to the clearest open lane, judged from everything decoded in the last
@@ -600,7 +603,7 @@ make it taller), and the log bar is pinned to the bottom. Everything else works 
   **Open Anyway**.
 - **CW: the PTT clicks but nobody hears you (FT-710):** set the radio's **PC KEYING** to the line you chose in
   Settings → Radio → CW sending. Use **Test key** to check.
-- **FT8: few or no decodes:** check DT and press **Sync** if it's off by more than about half a second. Check the
+- **FT8: few or no decodes:** check DT and press **Time sync** if it's off by more than about half a second. Check the
   audio input in Settings → Radio.
 - **"No audio from the radio":** the audio input in Settings → Radio is wrong, or the radio's USB audio isn't
   connected.
