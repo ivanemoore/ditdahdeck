@@ -4142,7 +4142,10 @@ $('#btnSendSpot').addEventListener('click', async () => {
 /** Save one or more text files: share sheet where available (Android), otherwise downloads. */
 /** Before saving several files at once: one row per file with its name to check or change. Names that clash, are
  *  empty or have characters the phone or computer can't save are shown in red, and Save waits until they're fixed. */
-function reviewFileNames(files: { name: string; text: string }[]): Promise<{ name: string; text: string }[] | null> {
+/** What a file is, shown above its name in the review (an activation's programme, reference, park, day and QSOs). */
+interface FileAbout { sig: string; ref: string; name?: string; date?: string; qsos?: number; how?: string }
+type SaveFile = { name: string; text: string; about?: FileAbout };
+function reviewFileNames(files: SaveFile[]): Promise<SaveFile[] | null> {
   return new Promise((resolve) => {
     const dlg = document.createElement('dialog');
     dlg.className = 'fnreview';
@@ -4151,7 +4154,7 @@ function reviewFileNames(files: { name: string; text: string }[]): Promise<{ nam
     dlg.innerHTML = `<form method="dialog">
       <h3>Save ${files.length} files</h3>
       <p class="hint">Check the file names${changed ? ' (two had the same name, so one got a number added)' : ''}. ${platform === 'electron' ? 'Next you choose the folder they all go in.' : isAndroid() ? 'Next the share sheet opens.' : 'They go to your downloads.'}</p>
-      <div class="fnlist">${start.map((n, i) => `<label class="fnrow"><input data-i="${i}" value="${esc(n)}" spellcheck="false" autocomplete="off" /><span class="fnerr" data-e="${i}"></span></label>`).join('')}</div>
+      <div class="fnlist">${start.map((n, i) => { const a = files[i].about; return `<label class="fnrow">${a ? `<span class="fnabout"><b class="pill">${esc(a.sig)}</b> <b class="mono">${esc(a.ref)}</b>${a.name ? ` <span>${esc(a.name)}</span>` : ''}${a.date ? ` <span class="mono dim">${esc(a.date)}</span>` : ''}${a.qsos != null ? ` <span class="dim">${a.qsos} QSO${a.qsos === 1 ? '' : 's'}</span>` : ''}${a.how ? `<span class="hint fnhow">Upload: ${esc(a.how)}</span>` : ''}</span>` : ''}<input data-i="${i}" value="${esc(n)}" spellcheck="false" autocomplete="off" aria-label="File name${a ? ` for ${esc(a.sig)} ${esc(a.ref)}` : ''}" /><span class="fnerr" data-e="${i}"></span></label>`; }).join('')}</div>
       <div class="row"><span class="grow hint" id="fnSum"></span><button value="cancel">Cancel</button><button type="button" class="primary" id="fnSave">Save</button></div>
     </form>`;
     document.body.append(dlg);
@@ -4166,7 +4169,7 @@ function reviewFileNames(files: { name: string; text: string }[]): Promise<{ nam
     };
     inputs.forEach((x) => x.addEventListener('input', check));
     let done = false;
-    const finish = (v: { name: string; text: string }[] | null) => { if (done) return; done = true; dlg.close(); dlg.remove(); resolve(v); };
+    const finish = (v: SaveFile[] | null) => { if (done) return; done = true; dlg.close(); dlg.remove(); resolve(v); };
     dlg.querySelector('#fnSave')!.addEventListener('click', () => { if (check()) finish(files.map((f, i) => ({ name: inputs[i].value.trim(), text: f.text }))); });
     dlg.addEventListener('close', () => finish(null));
     dlg.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); (dlg.querySelector('#fnSave') as HTMLButtonElement).click(); } });
@@ -4175,12 +4178,13 @@ function reviewFileNames(files: { name: string; text: string }[]): Promise<{ nam
   });
 }
 
-async function saveFiles(files: { name: string; text: string }[]) {
+async function saveFiles(files: SaveFile[]) {
   if (files.length > 1) {
     const ok = await reviewFileNames(files);
     if (!ok) return;
     files = ok;
   }
+  files = files.map((f) => ({ name: f.name, text: f.text }));
   if (isAndroid()) { try { await shareFiles(files); } catch (e) { flash((e as Error).message, true); } return; }
   const nat = window.rigdeckNative;
   if (files.length > 1 && nat?.saveFilesTo) {
@@ -4475,7 +4479,10 @@ $('#potaWhen').addEventListener('change', renderActFiles);
 $('#btnPotaSave').addEventListener('click', async () => {
   const chosen = [...document.querySelectorAll<HTMLInputElement>('[data-pg]')].filter((c) => c.checked).map((c) => actG[Number(c.dataset.pg)]);
   if (!chosen.length) return;
-  await saveFiles(chosen.map((g) => { const f = activationFile(g, settings.myCall, __APP_VERSION__); return { name: f.name, text: f.text }; }));
+  await saveFiles(chosen.map((g) => {
+    const f = activationFile(g, settings.myCall, __APP_VERSION__);
+    return { name: f.name, text: f.text, about: { sig: g.sig, ref: g.ref, name: cachedRef(g.sig, g.ref)?.name ?? '', date: g.date, qsos: g.qsos.length, how: f.how } };
+  }));
 });
 $('#btnPotaUpload').addEventListener('click', async () => {
   const b = $('#btnPotaUpload') as HTMLButtonElement;

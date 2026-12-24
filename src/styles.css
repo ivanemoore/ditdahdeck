@@ -1768,8 +1768,10 @@ dialog.keypad { width: min(360px, calc(100vw - 24px)); padding: 14px; }
 
 /* Checking names before saving several files */
 dialog.fnreview { width: min(640px, calc(100vw - 24px)); }
-.fnlist { display: grid; gap: 8px; max-height: 55vh; overflow: auto; margin: 10px 0 14px; }
-.fnrow { display: grid; gap: 2px; }
+.fnlist { display: grid; gap: 10px; max-height: 55vh; overflow: auto; margin: 10px 0 14px; }
+.fnrow { display: grid; gap: 4px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); }
+.fnabout { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.fnabout .fnhow { flex-basis: 100%; }
 .fnrow input { font-family: var(--mono); width: 100%; }
 .fnrow input.bad { border-color: var(--bad); }
 .fnerr { color: var(--bad); font-size: 12px; min-height: 0; }
