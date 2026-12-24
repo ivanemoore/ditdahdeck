@@ -17,7 +17,7 @@ export const DEVICE_KEYS = new Set([
   'rig', 'rigAuto', 'baudRate', 'audioRate', 'stopBits', 'catPort', 'cwKey', 'manualRig', 'profiles', 'activeProfile',
   'bandMemory', 'powerWarnW', 'autoReconnect', 'keepAwake', 'ft8', 'ft8Mode', 'opMode', 'udp', 'companion', 'phone',
   'desktop', 'display', 'layout', 'splits', 'filtersCollapsed', 'settingsTab', 'bandMapZoom', 'backup', 'setupDone',
-  'esm', 'sync',
+  'esm', 'sync', 'stats',
 ]);
 
 /** Other saved lists that are shared, and how two copies combine. */

@@ -62,6 +62,10 @@ DitDahDeck is open source (GPL-3.0): github.com/ivanemoore/ditdahdeck
     - **Personal info → Name / other info (callsign):** shared when the user spots or uploads → *Other info —
       shared, optional, App functionality*.
     - **Audio:** processed on device only, not collected or shared.
+    - **App activity → App interactions** and **App info and performance → Other app performance data:**
+      *collected* (anonymous usage report, only after the user says yes), not shared, **optional**, purpose
+      *Analytics*, not linked to the user's identity. **Device or other IDs:** collected (a random install id
+      made by the app), optional, Analytics. Users can turn it off; data deleted after 90 days.
     - Data encrypted in transit: **Yes** (HTTPS) — except DX cluster telnet, which is plain text: answer
       "Yes" only if you consider that acceptable, otherwise note it.
     - Users can request deletion: data is stored on device; uninstalling deletes it.

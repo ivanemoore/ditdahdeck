@@ -312,6 +312,18 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
   </form>
 </dialog>
 
+<dialog id="dlgUsage">
+  <form method="dialog">
+    <h2 style="margin-top:0">Help improve DitDahDeck?</h2>
+    <p>May DitDahDeck send a short, anonymous report once a day? It helps decide which radios and features to work on, and shows how many people use the app.</p>
+    <p class="hint">It says: the app version, Mac or Android, your radio model, which features and modes you used, which services are set up (yes or no) and roughly how many QSOs. Never your callsign, grid, frequencies, passwords or log. Your country is worked out from the connection; your address isn't kept. You can change this any time in Settings → Advanced → Usage statistics, and see the totals at ditdahdeck.com/stats.</p>
+    <div class="row" style="justify-content:flex-end;margin-top:10px">
+      <button value="no">No thanks</button>
+      <button value="yes" class="primary" autofocus>Yes, send it</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="dlgTiles">
   <form method="dialog">
     <h2 style="margin-top:0">Send to Tiles on the Air</h2>
@@ -743,6 +755,11 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow">Antenna (optional) <input id="pskAnt" placeholder="EFHW on POTA33H mast" /></label>
     </div>
     <p class="hint" id="pskNote"></p>
+    <h3>Usage statistics</h3>
+    <label><span><input type="checkbox" id="usOn" /> Send an anonymous usage report once a day</span></label>
+    <p class="hint">It says which app version, Mac or Android, which radio model, which features and modes you used, which services are set up (yes or no) and roughly how many QSOs (0, 1–9, 10–49, 50+). No callsign, grid, frequencies, passwords or log. Your country is worked out from the connection; your address isn't kept. Totals are on <a href="https://www.ditdahdeck.com/stats.html" target="_blank" rel="noopener">ditdahdeck.com/stats</a>.</p>
+    <div class="row"><button type="button" class="sm" id="btnUsShow">Show the report</button></div>
+    <pre id="usReport" class="mono" hidden style="white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto"></pre>
     <h3>Offline (field) use</h3>
     <div class="row">
       <button type="button" class="sm" id="btnSaveRefs">Save parks &amp; summits near my grid</button>

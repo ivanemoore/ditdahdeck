@@ -11,7 +11,7 @@ const read = (p) => readFileSync(root + p, 'utf8');
 const REPO = 'https://github.com/ivanemoore/ditdahdeck';
 /** Google Analytics for the website only, never the app: the "G-" measurement ID, or '' for none. */
 const ANALYTICS = 'G-THWHR3F6GB';
-const NAV = [['how-it-works', 'How it works'], ['download', 'Download'], ['guide', 'Guide'], ['support', 'Get help'], ['contribute', 'Contribute']];
+const NAV = [['how-it-works', 'How it works'], ['download', 'Download'], ['guide', 'Guide'], ['stats', 'Numbers'], ['support', 'Get help'], ['contribute', 'Contribute']];
 
 /** The same heading ids GitHub makes, so links between sections work in both places. */
 const slug = (s) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s/g, '-');

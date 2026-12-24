@@ -833,6 +833,14 @@ files stay on your Mac (Help → **Show Crash Reports**) and nothing is sent any
 **Your data** is in `~/Library/Application Support/DitDahDeck`. (Versions before 0.51 used a `RigDeck` folder: it's
 copied across the first time and left as it was, so you can delete it once everything looks right.)
 
+### Usage statistics
+
+When the app first opens it asks whether it may send an anonymous report once a day: app version, Mac or Android,
+radio model, which features and modes you used, which services are set up (yes or no) and roughly how many QSOs.
+Never your callsign, grid, frequencies, passwords or log. Change it, or see the exact report, in Settings →
+Advanced → Usage statistics. The totals from everyone who said yes are at
+[ditdahdeck.com/stats](https://www.ditdahdeck.com/stats.html), with the download counts.
+
 ## 15. Troubleshooting
 
 - **"Save-file check" message at start-up:** DitDahDeck checks what it has stored each time it opens. Small problems

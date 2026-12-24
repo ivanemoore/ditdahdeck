@@ -123,6 +123,8 @@ export interface Settings {
   uploads: UploadSettings;
   desktop: DesktopSettings;
   sync: import('./sync/engine').SyncSettings;
+  /** Anonymous usage reports (asked once; this device only). */
+  stats?: import('./usage').UsageSettings;
   theme: { id: string; accent: string };
   layout: LayoutSettings;
   activeProfile: string;

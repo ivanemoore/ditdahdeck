@@ -30,3 +30,102 @@
 })();
 // On a phone the guide's contents start closed.
 if (matchMedia('(max-width: 900px)').matches) document.querySelector('.toc')?.removeAttribute('open');
+
+// ---- Stats page: downloads from GitHub, use from the stats server (server/stats). ----
+// The stats server's address (the same as STATS_URL in src/statsconfig.ts). Empty: only downloads are shown.
+const STATS_URL = '';
+(async () => {
+  const root = document.querySelector('[data-stats]');
+  if (!root) return;
+  const set = (k, v) => { const el = root.querySelector(`[data-k="${k}"]`); if (el) el.textContent = v == null ? '–' : Number(v).toLocaleString(); };
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const status = root.querySelector('[data-status]');
+  const tip = Object.assign(document.createElement('div'), { className: 'tip', hidden: true });
+  document.body.append(tip);
+  const showTip = (e, html) => { tip.innerHTML = html; tip.hidden = false; tip.style.left = `${Math.min(e.clientX + 14, innerWidth - 220)}px`; tip.style.top = `${e.clientY + 14}px`; };
+  root.addEventListener('pointerleave', () => { tip.hidden = true; });
+
+  /** Horizontal bars: rows of [label, [values…]], coloured by series slot. */
+  const hbars = (name, rows, opts = {}) => {
+    const box = root.querySelector(`[data-chart="${name}"]`);
+    if (!box) return;
+    if (!rows.length) { box.innerHTML = '<span class="dim">Nothing yet</span><span></span><span></span>'; return; }
+    const max = Math.max(...rows.map(([, v]) => v.reduce((a, b) => a + b, 0)), 1);
+    box.innerHTML = rows.map(([label, v]) => {
+      const tot = v.reduce((a, b) => a + b, 0);
+      const title = opts.tip ? opts.tip(label, v) : `${esc(label)}: ${tot.toLocaleString()}`;
+      return `<span class="lbl" title="${esc(label)}">${esc(label)}</span>
+        <span class="track" data-tip="${esc(title)}">${v.map((x, i) => x ? `<i style="width:${(x / max) * 100}%;background:var(--s${i + 1})"></i>` : '').join('')}</span>
+        <span class="val">${tot.toLocaleString()}${opts.of ? ` <small>(${Math.round((tot / opts.of) * 100)}%)</small>` : ''}</span>`;
+    }).join('');
+    for (const t of box.querySelectorAll('[data-tip]')) t.addEventListener('pointermove', (e) => showTip(e, t.dataset.tip));
+  };
+
+  // Downloads: every published release's .dmg and .apk files.
+  try {
+    const r = await fetch('https://api.github.com/repos/ivanemoore/ditdahdeck/releases?per_page=100');
+    const rels = r.ok ? (await r.json()).filter((x) => !x.draft) : [];
+    const rows = rels.map((rel) => {
+      const n = (re) => rel.assets.filter((a) => re.test(a.name)).reduce((s, a) => s + a.download_count, 0);
+      return [rel.tag_name, [n(/\.dmg$/i), n(/\.apk$/i)]];
+    });
+    set('downloads', rows.reduce((s, [, v]) => s + v[0] + v[1], 0));
+    hbars('downloads', rows, { tip: (l, v) => `${esc(l)}<br>Mac ${v[0].toLocaleString()} · Android ${v[1].toLocaleString()}` });
+  } catch { hbars('downloads', []); }
+
+  if (!STATS_URL) { status.textContent = 'Usage numbers start once the first reports come in.'; return; }
+  let s;
+  try { const r = await fetch(`${STATS_URL.replace(/\/$/, '')}/v1/summary`); s = r.ok ? await r.json() : null; } catch { s = null; }
+  if (!s) { status.textContent = 'Usage numbers can\'t be loaded right now.'; return; }
+  set('month', s.active.month); set('week', s.active.week); set('day', s.active.day);
+  status.textContent = `Use counts updated ${new Date(s.generated).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}. ${Number(s.allTime).toLocaleString()} installs have sent a report since counting began.`;
+  root.querySelector('[data-usage]').hidden = false;
+
+  const NAMES = {
+    ft710: 'Yaesu FT-710', g90: 'Xiegu G90', qmx: 'QRP Labs QMX', trusdx: '(tr)uSDX', manual: 'Other radio (no CAT)', none: 'No radio set',
+    mac: 'Mac', windows: 'Windows', linux: 'Linux', android: 'Android', web: 'Web browser', other: 'Other',
+    activate: 'Activate screen', digital: 'Digital screen', 'cw-keyboard': 'CW keyboard', 'voice-keyer': 'Voice keyer', calendar: 'Calendar & contests',
+    waterfall: 'Waterfall', satellites: 'Satellite passes', logbook: 'Logbook', map: 'Map', 'band-map': 'Band map', 'field-mode': 'Field mode',
+    'who-hears-me': 'Who hears me', statistics: 'Log statistics', 'cw-practice': 'CW practice', 'rig-panel': 'Rig panel',
+    'activation-summary': 'Activation summary', qrt: 'QRT', p2p: 'Park to park', respot: 'Re-spot', 'self-spot': 'Self-spot', 'near-me': 'Near me',
+    cabrillo: 'Cabrillo export', 'logbook-download': 'Logbook download', upload: 'Logbook upload', 'tiles-send': 'Send to Tiles', awards: 'Awards',
+    'cq-activators': 'CQ activators', 'activation-files': 'Activation log files', settings: 'Settings', hunting: 'Hunting', 'log-columns': 'Log columns',
+    ssb: 'SSB', cw: 'CW', ft8: 'FT8', ft4: 'FT4', fm: 'FM', am: 'AM', rtty: 'RTTY', psk: 'PSK', olivia: 'Olivia', hell: 'Feld Hell', js8: 'JS8', wspr: 'WSPR',
+    sync: 'Sync between devices', qrz: 'QRZ logbook', clublog: 'Club Log', wrl: 'World Radio League', eqsl: 'eQSL', lotw: 'LoTW', tiles: 'Tiles on the Air',
+    spothole: 'Spothole', hota: 'HOTA', spottedham: 'Spotted Ham', 'dx-cluster': 'DX cluster', 'psk-reporter': 'PSK Reporter', 'udp-log': 'UDP logging',
+    'wsjtx-companion': 'WSJT-X / JS8Call', desktop: 'Computer', phone: 'Phone', tablet: 'Tablet',
+  };
+  const nice = (k) => NAMES[k] ?? (k.startsWith('lookup-') ? `Lookups: ${k.slice(7)}` : k);
+  const list = (o, named = true) => Object.entries(o ?? {}).sort((a, b) => (a[0] === 'other') - (b[0] === 'other') || b[1] - a[1]).map(([k, n]) => [named ? nice(k) : k, [n]]);
+  const of = s.active.month || 1;
+  hbars('platforms', [...list(s.platforms), ...list(s.forms)], { of });
+  hbars('rigs', list(s.rigs), { of });
+  hbars('features', list(s.features), { of });
+  hbars('modes', list(s.modes), { of });
+  hbars('setup', list(s.setup), { of });
+  hbars('versions', list(s.versions, false), { of });
+  let dn; try { dn = new Intl.DisplayNames(undefined, { type: 'region' }); } catch { dn = null; }
+  hbars('countries', list(s.countries, false).map(([k, v]) => [k === 'other' ? 'Other' : dn?.of(k) ?? k, v]), { of });
+  hbars('qsos', ['0', '1-9', '10-49', '50+'].filter((k) => s.qsos?.[k]).map((k) => [k === '0' ? 'None' : `${k.replace('-', '–')} QSOs`, [s.qsos[k]]]), { of });
+
+  // Installs used each day: one bar per day, hover for the count.
+  const box = root.querySelector('[data-chart="daily"]');
+  box.className = 'daily';
+  const days = s.daily.slice(-90);
+  if (!days.length) { box.innerHTML = '<p class="dim">Nothing yet</p>'; return; }
+  const W = 900, H = 200, L = 36, B = 22, T = 8;
+  const tot = days.map((d) => Object.entries(d).filter(([k]) => k !== 'day').reduce((a, [, v]) => a + v, 0));
+  const max = Math.max(...tot, 1), step = Math.pow(10, Math.floor(Math.log10(max)));
+  const top = Math.ceil(max / step) * step, bw = (W - L) / days.length;
+  const y = (v) => T + (H - T - B) * (1 - v / top);
+  const ticks = [0, top / 2, top];
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Installs used each day, last ${days.length} days">
+    ${ticks.map((v) => `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`).join('')}
+    ${days.map((d, i) => `<g data-i="${i}"><rect class="hit" x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}"/><rect class="bar" x="${L + i * bw + 1}" y="${y(tot[i])}" width="${Math.max(bw - 2, 1)}" height="${Math.max(H - B - y(tot[i]), tot[i] ? 2 : 0)}" rx="2"/></g>`).join('')}
+    <text x="${L}" y="${H - 4}">${days[0].day}</text><text x="${W}" y="${H - 4}" text-anchor="end">${days.at(-1).day}</text>
+  </svg>`;
+  for (const g of box.querySelectorAll('g[data-i]')) g.addEventListener('pointermove', (e) => {
+    const d = days[Number(g.dataset.i)];
+    showTip(e, `<b>${d.day}</b><br>${tot[Number(g.dataset.i)]} installs${Object.entries(d).filter(([k]) => k !== 'day').map(([k, v]) => `<br>${esc(nice(k))} ${v}`).join('')}`);
+  });
+})();

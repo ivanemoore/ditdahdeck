@@ -2,8 +2,9 @@
 
 _Last updated: December 2026_
 
-DitDahDeck is an amateur radio app. It is written by Ivan Moore (K7STY) and has **no server of its own**: the
-developer does not collect, receive or store any of the data you put in the app.
+DitDahDeck is an amateur radio app. It is written by Ivan Moore (K7STY). The developer does not collect, receive or
+store any of the data you put in the app. The one thing that reaches the developer is the anonymous usage report
+described below, and only if you say yes to it.
 
 ## What stays on your device
 Your log, settings, callsign, grid square, activation references and any keys or passwords you enter
@@ -25,6 +26,28 @@ passwords and API keys, they're locked with a passphrase you choose before they 
 stays on your devices. Turning sync off stops it on that device; you can delete the folder's contents in Google Drive
 → Settings → Manage apps → DitDahDeck → Delete hidden app data. Exported **settings files** are saved where you
 choose; passwords go in them only if you tick that, and then locked with your passphrase.
+
+## Anonymous usage reports (only if you say yes)
+
+When the app first opens it asks whether it may send a short report once a day. If you say yes, it sends:
+- a random install id made on your device (not linked to you, your callsign or your Google account),
+- the app version, Mac/Windows/Linux/Android/web, and computer, phone or tablet,
+- your radio model (for example FT-710 or QMX),
+- which features you opened and which modes you logged in that time (from a fixed list, for example "Activate
+  screen", "CW practice", "FT8"),
+- which services are set up, as yes or no only (for example "QRZ logbook", "Sync"), never their keys or passwords,
+- roughly how many QSOs you logged: none, 1–9, 10–49 or 50 and over.
+
+It never sends your callsign, grid or location, frequencies, the calls you worked, your log, or any key or password.
+The report goes to a small server run by the developer on Cloudflare
+([its code](https://github.com/ivanemoore/ditdahdeck/tree/main/server/stats)). Cloudflare works out the country
+from the connection; the server keeps the country but not your IP address, and stores the install id only in a
+hashed form. Daily reports are deleted after 90 days; after that only counts per day are kept. Totals are published
+at [ditdahdeck.com/stats](https://www.ditdahdeck.com/stats.html), with countries shown only when at least 5
+installs share one.
+
+You can see the exact report and turn this on or off at any time in Settings → Advanced → Usage statistics. Each
+device has its own setting and its own id; they aren't synced.
 
 ## Permissions
 - **Microphone / audio input:** to hear your radio's receive audio for FT8, FT4, CW, PSK, RTTY, Olivia, Feld Hell and

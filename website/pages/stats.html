@@ -1,0 +1,47 @@
+<!-- title: DitDahDeck in numbers
+     description: How many people download and use DitDahDeck, and which radios, features and modes they use. Anonymous totals, updated through the day. -->
+<h1>DitDahDeck in numbers</h1>
+<p class="lead">Downloads, and what people use the app for. Totals only: nothing here is about one person.</p>
+
+<div class="stats" data-stats>
+<div class="tiles">
+  <div class="tile"><b data-k="downloads">–</b><span>downloads</span></div>
+  <div class="tile"><b data-k="month">–</b><span>used in the last 30 days</span></div>
+  <div class="tile"><b data-k="week">–</b><span>used in the last 7 days</span></div>
+  <div class="tile"><b data-k="day">–</b><span>used today (UTC)</span></div>
+</div>
+<p class="dim" data-status>Loading…</p>
+
+<section>
+<h2>Downloads by release</h2>
+<div class="legend"><span><i style="background:var(--s1)"></i>Mac</span><span><i style="background:var(--s2)"></i>Android</span></div>
+<div data-chart="downloads" class="hbars"></div>
+</section>
+
+<section data-usage hidden>
+<h2>Installs used each day</h2>
+<div data-chart="daily"></div>
+<div class="half bars2">
+  <div><h3>Mac, Android…</h3><div data-chart="platforms" class="hbars"></div></div>
+  <div><h3>Radios</h3><div data-chart="rigs" class="hbars"></div></div>
+  <div><h3>Features used</h3><div data-chart="features" class="hbars"></div></div>
+  <div><h3>Modes logged</h3><div data-chart="modes" class="hbars"></div></div>
+  <div><h3>Services set up</h3><div data-chart="setup" class="hbars"></div></div>
+  <div><h3>Countries</h3><div data-chart="countries" class="hbars"></div></div>
+  <div><h3>App versions</h3><div data-chart="versions" class="hbars"></div></div>
+  <div><h3>QSOs logged in a day</h3><div data-chart="qsos" class="hbars"></div></div>
+</div>
+<p class="dim">Bars show how many of the installs used in the last 30 days had each one. Countries with fewer than 5 installs are counted under “other”.</p>
+</section>
+</div>
+
+<section class="text">
+<h2>How this is counted</h2>
+<p><strong>Downloads</strong> are GitHub's count of each release file, so they include people who downloaded twice or
+never installed. <strong>Use</strong> comes from installs whose owners said yes, when the app first opened, to an
+anonymous report once a day: the app version, Mac or Android, the radio model, which features and modes were used,
+which services are set up (yes or no) and roughly how many QSOs. Never a callsign, grid, frequency, password or log.
+People who said no aren't counted, so real use is higher than shown.</p>
+<p>The details are in the <a href="{{REPO}}/blob/main/docs/privacy.md">privacy policy</a>, and the code that
+receives the reports is in <a href="{{REPO}}/tree/main/server/stats">server/stats</a>.</p>
+</section>

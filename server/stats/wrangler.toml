@@ -1,0 +1,13 @@
+# Cloudflare Worker for DitDahDeck's anonymous usage statistics. Setup: server/stats/README.md
+name = "ditdahdeck-stats"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ditdahdeck-stats"
+database_id = "PUT-THE-DATABASE-ID-HERE"
+
+# Once a day: roll up yesterday's counts and delete pings older than 90 days.
+[triggers]
+crons = ["17 3 * * *"]

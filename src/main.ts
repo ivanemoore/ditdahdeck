@@ -39,6 +39,7 @@ import { applyLayout, defaultLayout, enableEditing, tagLayout } from './layout';
 import { clublogInsert, eqslInsert, isUploaded, lotwAdif, markUploaded, qrzInsert, tqslOk, TQSL_CODES, wrlCheck, wrlInsert, wrlLogbooks, type UploadTarget } from './net/uploads';
 import { contestQsos, entriesBetween, splitSeriesEvents, type CalEntry } from './calendar';
 import { askBatteryExempt, batteryExempt, BluetoothTransport, isAndroid, keepingRunning, listBluetooth, notify as phoneNotify, openUrl, shareFiles, systemColors, vibrate, type SystemColors } from './android';
+import { defaultUsage, hookUsage, newId as newInstallId, report as usageReport, sendIfDue, statsAvailable } from './usage';
 import { crashNotice, desktopNotify, initDesktop, macChecks, showChecks } from './desktop';
 import { showKeypad } from './ui/keypad';
 import { saveFiles as saveFilesNow, type SaveFile } from './ui/savefiles';
@@ -54,7 +55,7 @@ import { CwDecoder } from './digi/cwdecode';
 import { QsoForm, type QsoFields, type QsoFormDeps } from './ui/qsoform';
 import { ActivateView } from './activate';
 import { checkPartial, clearOffline, exportOfflineText, gunzipText, gzipText, importOfflineText, loadScp, lookupOffline, offlineMeta, parseScp, saveScp, scpDate, scpSize } from './callsigns';
-import { httpGetText, tqslLocations, tqslSign, udpListen, watchAndroidUsb } from './platform';
+import { httpGetText, httpPostJson, tqslLocations, tqslSign, udpListen, watchAndroidUsb } from './platform';
 import { UndoStack } from './log/undo';
 import type { initPlanner } from './ui/planner';
 import type { initTripPlanner } from './ui/tripplanner';
@@ -3242,6 +3243,7 @@ function fillSettingsForm() {
   inp('#sClusterOn').checked = settings.spotting.clusterOn; inp('#sClusterHost').value = settings.spotting.clusterHost; inp('#sClusterPort').value = String(settings.spotting.clusterPort);
   inp('#sShOn').checked = !!settings.spotting.spottedHamOn; inp('#sShKey').value = settings.spotting.spottedHamKey ?? ''; inp('#sShFeed').checked = settings.spotting.spottedHamFeed !== false;
   inp('#sGmaPw').value = settings.spotting.gmaPassword; inp('#sTilesPin').value = settings.spotting.tilesPin;
+  inp('#usOn').checked = !!settings.stats?.on; ($('#usReport') as HTMLElement).hidden = true;
   inp('#sSpotComment').value = settings.spotting.comment;
   inp('#sTiles').value = (settings as Settings & { tileUrl?: string }).tileUrl ?? '';
   ($('#dBase') as HTMLSelectElement).value = String(settings.display.base);
@@ -5667,6 +5669,33 @@ setTimeout(() => void showMacChecks(false), 3000);
 $('#mcCheck').addEventListener('click', () => void showMacChecks(true));
 // After a crash: offer the diagnostics report (crash details stay on this Mac).
 setTimeout(() => void crashNotice((c) => noteError('crash', `The app's page stopped (${c.reason}, code ${c.exitCode}) at ${c.at} in ${c.version}`), () => document.getElementById('btnDiag')?.click()), 5000);
+
+// ---------- Anonymous usage reports (src/usage.ts): asked once, then one report a day ----------
+hookUsage();
+function setUsage(on: boolean) {
+  settings.stats = { ...(settings.stats ?? defaultUsage()), asked: true, on };
+  if (on && !settings.stats.id) settings.stats.id = newInstallId();
+  save(settings);
+  if (on) void sendUsage();
+}
+const sendUsage = () => sendIfDue(settings, qsos, platform, __APP_VERSION__, (url, body) => httpPostJson(url, body), () => save(settings));
+function askUsage() {
+  if (!statsAvailable() || settings.stats?.asked || !settings.setupDone) return;
+  if (document.querySelector('dialog[open]')) { setTimeout(askUsage, 60_000); return; }
+  const d = $('#dlgUsage') as HTMLDialogElement;
+  d.addEventListener('close', () => setUsage(d.returnValue === 'yes'), { once: true });
+  d.showModal();
+}
+setTimeout(askUsage, 20_000);
+setTimeout(() => void sendUsage(), 60_000);
+setInterval(() => void sendUsage(), 6 * 3600_000);
+$('#usOn').addEventListener('change', () => setUsage(inp('#usOn').checked));
+$('#btnUsShow').addEventListener('click', () => {
+  const pre = $('#usReport') as HTMLElement;
+  const r = usageReport(settings, qsos, platform, __APP_VERSION__);
+  pre.textContent = `${statsAvailable() ? '' : '(Reporting isn\'t switched on in this build yet, so nothing is sent.)\n'}${JSON.stringify({ ...r, id: r.id ? `${r.id.slice(0, 8)}… (random, made on this device)` : '(made when you turn this on)' }, null, 2)}`;
+  pre.hidden = false;
+});
 
 // ---------- "A newer version is out" (src/ui/updatebar.ts) ----------
 const updateCheck = (manual = false) => checkUpdates(manual, { enabled: () => platform !== 'web' && settings.phone.updateCheck, version: __APP_VERSION__, flash });

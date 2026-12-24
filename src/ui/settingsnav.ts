@@ -58,6 +58,7 @@ const SECTION_PLACES: { match: RegExp; page: string; title?: string; reset?: boo
   { match: /^Map/, page: 'display', reset: true },
   { match: /^Waterfall strip/, page: 'display', reset: true },
   { match: /^Offline callsigns/, page: 'advanced' },
+  { match: /^Usage statistics/, page: 'advanced' },
   { match: /^Offline \(field\)/, page: 'advanced' },
   { match: /^Diagnostics/, page: 'advanced' },
 ];
