@@ -11,6 +11,10 @@
     const rel = (await r.json()).find((x) => !x.draft);
     if (!rel) { note.textContent = 'The first public release isn\'t out yet. It will appear here when it is.'; return; }
     if (rel.prerelease) document.querySelector('[data-beta]')?.removeAttribute('hidden');
+    // Known problems in a release that's still the newest (shown until the next one is out).
+    const KNOWN = { 'v1.0.0-beta.1': 'Sync between devices still has a few bugs that will be fixed in next beta.' };
+    const known = document.querySelector('[data-known]');
+    if (known && KNOWN[rel.tag_name]) { known.innerHTML = `<strong>${KNOWN[rel.tag_name]}</strong>`; known.removeAttribute('hidden'); }
     const find = { mac: /(universal|arm64)\.dmg$/i, apk: /\.apk$/i };
     for (const [k, re] of Object.entries(find)) {
       const a = box.querySelector(`[data-file="${k}"]`), f = rel.assets.find((x) => re.test(x.name));
