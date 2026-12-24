@@ -64,7 +64,7 @@ The first time DitDahDeck opens, a short **setup** asks for your callsign and gr
 devices. You can run it again from the bottom of Settings. Everything it sets is also in **⚙︎ Settings**:
 
 Open **⚙︎ Settings**. The pages are listed down the left (Station, Radio, Spots & alerts, Digital, Logging,
-Accounts, Display, Advanced), with the open page's sections under it; DitDahDeck reopens the page you used last.
+Accounts, Sync & backup, Display, Advanced), with the open page's sections under it; DitDahDeck reopens the page you used last.
 - **Search** at the top finds a setting on any page (type "baud", "LoTW" or "power").
 - **Changes save as you go** ("✓ Saved" shows at the top); **Done** closes the window.
 - **Accounts** has every API key and sign-in in one place, with a list showing which are set up.
@@ -77,6 +77,9 @@ Accounts, Display, Advanced), with the open page's sections under it; DitDahDeck
 
 - **My call, State, Grid.** 📍 **GPS** fills in your grid from the device's location. On a MacBook (no GPS chip)
   Wi-Fi must be on so macOS can locate it; if there's no fix, you can type a grid or click the map.
+  When the park or summit you're activating is in a different grid, a note offers to switch to its grid.
+- **Radio profiles** remember a whole radio setup (radio, port, power, audio devices, TX level…) under a name, such
+  as "Home FT-710" or "Park QMX". What you're activating is set on the Activate page, not here.
 
 **Display** has text sizes, the font, miles or kilometres, the map options, and **Map and Logbook together**
 (see [section 9](#9-the-logbook)).
