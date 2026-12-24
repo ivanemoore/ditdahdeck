@@ -6,7 +6,7 @@ compatibility_date = "2026-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "ditdahdeck-stats"
-database_id = "PUT-THE-DATABASE-ID-HERE"
+database_id = "b0ac94b5-5ed5-42c3-a1b5-99ef0df761ca"
 
 # Once a day: roll up yesterday's counts and delete pings older than 90 days.
 [triggers]
