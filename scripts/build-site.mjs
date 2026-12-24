@@ -118,12 +118,14 @@ page('privacy', 'DitDahDeck privacy policy', 'What DitDahDeck keeps on your devi
 // Every link and picture inside the site must exist.
 const files = Object.fromEntries(readdirSync(`${root}site`).filter((n) => n.endsWith('.html')).map((n) => [n, read(`site/${n}`)]));
 const bad = [];
+// (Windows lists sub-folders with backslashes.)
+const siteFiles = new Set(readdirSync(`${root}site`, { recursive: true }).map((f) => String(f).replaceAll('\\', '/')));
 for (const [n, html] of Object.entries(files)) {
   for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
     if (/^(https?:|mailto:)/.test(url)) continue;
     const [file, id] = url.split('#');
     const target = file === '' ? n : file === './' ? 'index.html' : file;
-    if (target.endsWith('.html') ? !files[target] || (id && !files[target].includes(`id="${id}"`)) : !readdirSync(`${root}site`, { recursive: true }).includes(target)) bad.push(`${n}: ${url}`);
+    if (target.endsWith('.html') ? !files[target] || (id && !files[target].includes(`id="${id}"`)) : !siteFiles.has(target)) bad.push(`${n}: ${url}`);
   }
 }
 if (bad.length) { console.error(`Broken links in the website:\n  ${bad.join('\n  ')}`); process.exit(1); }

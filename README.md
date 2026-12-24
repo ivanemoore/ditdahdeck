@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue"></a>
-  <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/ivanemoore/ditdahdeck"></a>
+  <a href="../../releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/ivanemoore/ditdahdeck?include_prereleases&label=release"></a>
 </p>
 
 # DitDahDeck
