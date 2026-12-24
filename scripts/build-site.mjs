@@ -1,0 +1,111 @@
+// Builds the website (ditdahdeck.com) into site/. Runs at the end of `npm run build`; `npm run site` runs it alone.
+//   website/pages/*.html   the pages: a <!-- title / description --> comment, then the page's content
+//   website/style.css, website/site.js
+//   docs/HOWTO.md          becomes guide.html, docs/privacy.md becomes privacy.html, so they never fall behind
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { Marked } from 'marked';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const read = (p) => readFileSync(root + p, 'utf8');
+const REPO = 'https://github.com/ivanemoore/ditdahdeck';
+const NAV = [['how-it-works', 'How it works'], ['download', 'Download'], ['guide', 'Guide'], ['support', 'Get help'], ['contribute', 'Contribute']];
+
+/** The same heading ids GitHub makes, so links between sections work in both places. */
+const slug = (s) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s/g, '-');
+const attr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+function markdown(text) {
+  const heads = [];
+  const md = new Marked({
+    renderer: {
+      heading({ tokens, depth, text: raw }) {
+        const id = slug(raw);
+        heads.push({ id, depth, text: raw });
+        return `<h${depth} id="${id}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
+      },
+      image({ href, text: alt }) { return `<img class="shot" loading="lazy" src="${href}" alt="${attr(alt)}">`; },
+      table(t) {
+        const cell = (c, tag) => `<${tag}>${this.parser.parseInline(c.tokens)}</${tag}>`;
+        const head = t.header.some((c) => c.text) ? `<thead><tr>${t.header.map((c) => cell(c, 'th')).join('')}</tr></thead>` : '';
+        return `<div class="scroll"><table>${head}<tbody>${t.rows.map((r) => `<tr>${r.map((c) => cell(c, 'td')).join('')}</tr>`).join('')}</tbody></table></div>\n`;
+      },
+    },
+  });
+  return { html: md.parse(text), heads };
+}
+
+function page(name, title, description, body, wide = false) {
+  const nav = NAV.map(([n, t]) => `<a href="${n}.html"${n === name ? ' aria-current="page"' : ''}>${t}</a>`).join('');
+  writeFileSync(`${root}site/${name}.html`, `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${attr(title)}</title>
+<meta name="description" content="${attr(description)}">
+<meta property="og:title" content="${attr(title)}">
+<meta property="og:description" content="${attr(description)}">
+<meta property="og:image" content="https://www.ditdahdeck.com/howto/01-main.png">
+<meta name="theme-color" content="#0f1419">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap">
+<a class="name" href="./"><img src="icon.svg" alt="" width="40" height="40"><span><span class="a">Dit</span><span class="b">Dah</span><span class="c">Deck</span></span></a>
+<nav aria-label="Main">${nav}</nav>
+</div></header>
+<main id="main" class="wrap${wide ? ' wide' : ''}">
+${body.trim().replaceAll('{{REPO}}', REPO)}
+</main>
+<footer><div class="wrap">
+<p>Copyright © 2026 Ivan Moore, K7STY. Free software under the <a href="${REPO}/blob/main/LICENSE">GNU GPL v3.0 or later</a>.</p>
+<p><a href="${REPO}">Source code</a> <a href="${REPO}/blob/main/CHANGELOG.md">What's new</a> <a href="privacy.html">Privacy</a> <a href="mailto:ivan@k7sty.com">ivan@k7sty.com</a></p>
+</div></footer>
+<script src="site.js" defer></script>
+</body>
+</html>
+`);
+}
+
+rmSync(`${root}site`, { recursive: true, force: true });
+mkdirSync(`${root}site`, { recursive: true });
+for (const f of ['style.css', 'site.js']) cpSync(`${root}website/${f}`, `${root}site/${f}`);
+cpSync(`${root}public/icon.svg`, `${root}site/icon.svg`);
+cpSync(`${root}docs/howto`, `${root}site/howto`, { recursive: true });
+
+for (const f of readdirSync(`${root}website/pages`).filter((n) => n.endsWith('.html'))) {
+  const src = read(`website/pages/${f}`);
+  const m = /^<!--\s*title:\s*(.+?)\s*\n\s*description:\s*(.+?)\s*-->/.exec(src);
+  if (!m) throw new Error(`website/pages/${f} must start with a title and description comment`);
+  page(f.slice(0, -5), m[1], m[2], src.slice(m[0].length));
+}
+
+// The guide: its own contents list becomes the menu at the side.
+const howto = read('docs/HOWTO.md')
+  .replace(/\*\*Contents\*\*\n[\s\S]*?\n---\n/, '')
+  .replace(/\]\((?:\.\.\/)+releases\/latest\)/g, '](download.html)')
+  .replace(/\]\((?:docs\/)?([A-Z-]+\.md)\)/g, `](${REPO}/blob/main/docs/$1)`)
+  .replace("project's GitHub issues page", 'project\'s [help page](support.html)');
+const g = markdown(howto);
+const toc = g.heads.filter((h) => h.depth === 2).map((h) => `<li><a href="#${h.id}">${h.text.replace(/^\d+\.\s*/, '')}</a></li>`).join('');
+page('guide', 'DitDahDeck guide', 'How to set up and use DitDahDeck: radios, spots, activating, FT8, CW, the logbook and uploads.',
+  `<div class="guide"><aside><details class="toc" open><summary>Contents</summary><ol>${toc}</ol></details></aside><article>${g.html}</article></div>`, true);
+
+page('privacy', 'DitDahDeck privacy policy', 'What DitDahDeck keeps on your device and what it sends when you ask it to.', `<article>${markdown(read('docs/privacy.md').replace(/^([^\n-].*:)\n- /gm, '$1\n\n- ')).html}</article>`);
+
+// Every link and picture inside the site must exist.
+const files = Object.fromEntries(readdirSync(`${root}site`).filter((n) => n.endsWith('.html')).map((n) => [n, read(`site/${n}`)]));
+const bad = [];
+for (const [n, html] of Object.entries(files)) {
+  for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+    if (/^(https?:|mailto:)/.test(url)) continue;
+    const [file, id] = url.split('#');
+    const target = file === '' ? n : file === './' ? 'index.html' : file;
+    if (target.endsWith('.html') ? !files[target] || (id && !files[target].includes(`id="${id}"`)) : !readdirSync(`${root}site`, { recursive: true }).includes(target)) bad.push(`${n}: ${url}`);
+  }
+}
+if (bad.length) { console.error(`Broken links in the website:\n  ${bad.join('\n  ')}`); process.exit(1); }
+console.log(`Website: ${Object.keys(files).length} pages in site/`);

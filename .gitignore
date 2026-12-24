@@ -1,6 +1,8 @@
 node_modules/
 dist/
 release/
+# The website, built from website/ and docs/ (npm run site)
+site/
 .DS_Store
 # Generated copies of the web build inside the native projects
 android/app/src/main/assets/public/

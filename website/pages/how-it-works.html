@@ -1,0 +1,68 @@
+<!-- title: How DitDahDeck works
+     description: How DitDahDeck connects your radio, spots and log, and what a POTA activation looks like from start to finish. -->
+<h1>How DitDahDeck works</h1>
+<p class="lead">DitDahDeck sits between your radio and the services you use. It controls the radio, shows you who's on the air, and logs the contact without switching programs.</p>
+
+<div class="chain">
+<div><h3>Your radio</h3><p>Connected by USB. DitDahDeck reads and sets its frequency, mode and power, and listens to its audio.</p></div>
+<span>USB</span>
+<div class="mid"><h3>DitDahDeck</h3><p>Runs on your Mac or Android device. It decodes FT8 and CW there, and keeps your log and settings there too.</p></div>
+<span>Internet, when you have it</span>
+<div><h3>Services you choose</h3><p>Spots from POTA, SOTA and others, callsign lookup, maps, and uploads to logbooks such as QRZ and LoTW.</p></div>
+</div>
+<p class="text">You can operate and log with no signal at all. Uploads and self-spots wait and go out when you're back online.</p>
+
+<section>
+<h2>Hunting</h2>
+<div class="text">
+<ol>
+<li><strong>Pick a station.</strong> The spot list merges spots from many sources, so each station appears once. Filter it by program, band and mode.</li>
+<li><strong>Click it.</strong> The radio tunes and changes mode, and the log bar fills in the call, park and frequency.</li>
+<li><strong>Work them and press Enter.</strong> The contact is in your log, and goes to your online logbooks if you've set them up.</li>
+</ol>
+</div>
+<img class="shot" src="howto/04-spot-to-logbar.png" loading="lazy" width="1400" height="860" alt="A clicked spot, with the radio tuned and the log bar filled in">
+</section>
+
+<section>
+<h2>Activating</h2>
+<div class="text">
+<ol>
+<li><strong>Say where you are.</strong> Add each reference, or let DitDahDeck find the parks and summits near you. One contact can count for several programs.</li>
+<li><strong>Spot yourself</strong> with one button.</li>
+<li><strong>Work the pile-up.</strong> Type calls as you hear them and work down the list, or run FT8 and let it answer callers in turn.</li>
+<li><strong>Finish.</strong> Press QRT to see a summary and save a log file for each program, ready to upload on its website.</li>
+</ol>
+</div>
+<img class="shot" src="howto/06-activate.png" loading="lazy" width="1400" height="860" alt="The Activate page with a list of waiting callers and the contact being logged">
+</section>
+
+<section class="half">
+<div>
+<h2>FT8 and other digital modes</h2>
+<p>FT8 and FT4 decoding and sending are built in. So are PSK, RTTY, Olivia, Feld Hell and WSPR.</p>
+<p>Before a high-power transmission DitDahDeck asks first, and you stay the control operator the whole time.</p>
+<p><a href="guide.html#7-the-digital-screen-ft8-ft4-psk-rtty-olivia-hell-wspr">Digital modes in the guide</a></p>
+</div>
+<div>
+<h2>Mac and Android together</h2>
+<p>Turn on sync and your log and settings stay the same on every device, through a hidden folder in your own Google Drive.</p>
+<p>It's off until you switch it on. I can't see your data, and DitDahDeck can't see the rest of your Drive.</p>
+<p><a href="privacy.html">Read the privacy policy</a></p>
+</div>
+</section>
+
+<section>
+<h2>What works with which radio</h2>
+<div class="scroll"><table>
+<thead><tr><th>Radio</th><th>Control</th><th>FT8 audio</th><th>CW from the keyboard</th></tr></thead>
+<tbody>
+<tr><td>Yaesu FT-710</td><td>USB</td><td>Same USB cable</td><td>Yes</td></tr>
+<tr><td>Xiegu G90</td><td>CAT cable</td><td>Needs an audio interface, such as a Digirig</td><td>Only with a keying line</td></tr>
+<tr><td>QRP Labs QMX, QMX+ *</td><td>USB</td><td>Same USB cable</td><td>Yes</td></tr>
+<tr><td>(tr)uSDX *</td><td>USB</td><td>Needs an audio interface</td><td>Only with a keying line</td></tr>
+<tr><td>Any other radio</td><td>You set the radio by hand</td><td>No</td><td>No</td></tr>
+</tbody></table></div>
+<p class="dim">* Written from the maker's documentation and tested on a simulator, not yet on a real radio.</p>
+<div class="actions" style="margin-top:28px"><a class="btn main" href="download.html">Download</a><a class="btn" href="guide.html">Read the guide</a></div>
+</section>

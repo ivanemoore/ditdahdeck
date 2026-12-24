@@ -54,4 +54,5 @@ feature you use.
 DitDahDeck is a tool for licensed amateur radio operators and is not directed at children.
 
 ## Contact
-Questions: open an issue on the project's GitHub page, or email the developer at the address on ditdahdeck.com.
+Questions: open an issue on the project's
+[GitHub page](https://github.com/ivanemoore/ditdahdeck/issues), or email ivan@k7sty.com.

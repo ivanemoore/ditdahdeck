@@ -2,16 +2,17 @@
 
 Thanks for helping! DitDahDeck is a hobby project by K7STY, open to everyone.
 
-## Reporting a problem
-Open an issue with:
-- your radio (FT-710, G90, QMX…), computer or phone, and the DitDahDeck version (shown at the bottom of Settings)
-- what you did, what you expected, and what happened
-- a screenshot, and for radio problems the **CAT traffic log** (Settings → Field & Advanced)
+## Reporting a problem or suggesting a feature
+Use the forms: [report a bug](https://github.com/ivanemoore/ditdahdeck/issues/new?template=bug_report.yml),
+[suggest a feature](https://github.com/ivanemoore/ditdahdeck/issues/new?template=feature_request.yml) or
+[send a radio report](https://github.com/ivanemoore/ditdahdeck/issues/new?template=radio_report.yml).
 
-Never paste passwords or API keys into an issue.
+For a bug, attach the diagnostics report (Settings → Advanced → **Save diagnostics report…**). It includes the CAT
+log and leaves out passwords, API keys and email addresses, but issues are public and it does contain your settings,
+so read it first. Never paste passwords or API keys into an issue. For a security problem, email ivan@k7sty.com instead.
 
 ## Building it yourself
-You need Node.js 22 or newer.
+You need Node.js 24 or newer.
 
 ```bash
 npm ci
@@ -33,3 +34,7 @@ Open the app with `?demo` (e.g. http://localhost:5173/?demo) to get a simulated 
 ## Spotting and logging services
 DitDahDeck talks to POTA, HOTA, Spothole, QRZ, Club Log, World Radio League, eQSL and LoTW using each user's
 own keys. Please respect each service's API rules and rate limits in any change.
+
+## The website
+[ditdahdeck.com](https://www.ditdahdeck.com) is built from `website/` (pages, styles) and `docs/HOWTO.md` (the
+guide). `npm run site` builds it into `site/`; open `site/index.html` to look at it. A push to `main` publishes it.

@@ -16,10 +16,10 @@ The project lives at **github.com/ivanemoore/ditdahdeck** (private for now). The
   (once the repository is public, Actions minutes are free). Mac test builds are usually made locally instead
   (`npm run build`, then `npm run app` or `npm run mac:unsigned`).
 - When you're ready to make it public: **Settings → General → Danger Zone → Change visibility → Public**.
-- Optional: **Settings → Pages → Source: GitHub Actions** publishes the web version, including `version.json`, which
-  the apps read to say "a newer version is out" (and Help → Check for Updates on the Mac). While Pages is off, the
-  apps simply never show the notice. Turning it on makes the web version public even while the repository is
-  private.
+- **The website:** every push to `main` also publishes [ditdahdeck.com](https://www.ditdahdeck.com) through GitHub
+  Pages, if the tests pass. It's built from `website/` and `docs/HOWTO.md` (see `CONTRIBUTING.md`), and carries
+  `version.json`, which the apps read to say "a newer version is out" (and Help → Check for Updates on the Mac). So
+  raise the version in `package.json` only when you're about to release it. The web app itself isn't published.
 
 `.gitignore` already keeps out `node_modules`, build output, the generated Android web copy and any signing
 keys. Your log, settings and passwords are never in the project folder (they live in the app's own storage).

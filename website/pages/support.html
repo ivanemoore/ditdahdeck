@@ -1,0 +1,47 @@
+<!-- title: Get help with DitDahDeck
+     description: Fix common problems, report a bug, suggest a feature or share how your radio works with DitDahDeck. -->
+<h1>Get help</h1>
+<p class="lead">Try the quick fixes first. If they don't help, or you have an idea, tell me about it.</p>
+<div class="actions"><a class="btn main" href="{{REPO}}/issues/new?template=bug_report.yml">Report a bug</a><a class="btn main" href="{{REPO}}/issues/new?template=feature_request.yml">Suggest a feature</a><a class="btn" href="{{REPO}}/issues">See what's been reported</a></div>
+<p class="dim">These open a short form on GitHub, which needs a free account. No account? <a href="#email">Send an email</a>.</p>
+
+<section>
+<h2 id="fixes">Quick fixes</h2>
+<div class="grid">
+<div><h3>The Mac won't open DitDahDeck</h3><p>Go to System Settings → Privacy &amp; Security and press Open Anyway.</p></div>
+<div><h3>The radio won't connect</h3><p>Check the port and baud rate in Settings → Radio against your radio's menu. See <a href="guide.html#3-set-up-your-radio">Set up your radio</a>.</p></div>
+<div><h3>FT8 decodes little or nothing</h3><p>Press Time sync if DT is off by more than about half a second, then check the audio input in Settings → Radio.</p></div>
+<div><h3>CW clicks but nobody hears you</h3><p>On the FT-710, set PC KEYING to the same line you picked in DitDahDeck, then use Test key.</p></div>
+<div><h3>Android keeps dropping the radio</h3><p>The phone may not supply enough power. Try a powered USB hub or an OTG cable that takes a charger.</p></div>
+<div><h3>No spots</h3><p>A filter is probably hiding them. Use Spot Filters → Reset all spot filters.</p></div>
+</div>
+<p style="margin-top:22px"><a href="guide.html#15-troubleshooting">More fixes in the guide</a></p>
+</section>
+
+<section class="text">
+<h2 id="bug">Report a bug</h2>
+<ol>
+<li><strong><a href="{{REPO}}/issues">Search the reports</a></strong> in case someone has already found it. If so, add what you know there.</li>
+<li><strong>Save a diagnostics report:</strong> in DitDahDeck, go to Settings → Advanced and press <strong>Save diagnostics report…</strong></li>
+<li><strong><a href="{{REPO}}/issues/new?template=bug_report.yml">Fill in the bug form</a>.</strong> Say what you did, what you expected and what happened, and attach the report.</li>
+</ol>
+<div class="note"><p><strong>GitHub reports are public.</strong> The diagnostics report leaves out passwords, API keys and email addresses, but it does include your settings, such as your callsign and grid. Read it before you attach it, or email it instead.</p></div>
+</section>
+
+<section class="text">
+<h2 id="feature">Suggest a feature</h2>
+<p><a href="{{REPO}}/issues?q=is%3Aissue+label%3Aenhancement">Look through the ideas so far</a>, and give one a 👍 if it's already there. That shows me what people want most.</p>
+<p>If it's new, <a href="{{REPO}}/issues/new?template=feature_request.yml">fill in the feature form</a>. What you're trying to do on the air helps more than how you'd build it.</p>
+<p>Some ideas, such as FT2 and JTTY, are on hold. <a href="{{REPO}}/blob/main/docs/FUTURE.md">Here's why</a>.</p>
+</section>
+
+<section class="text">
+<h2 id="radio">Tell me about your radio</h2>
+<p>I can only test on the radios I own. If you've tried a QMX, QMX+ or (tr)uSDX, <a href="{{REPO}}/issues/new?template=radio_report.yml">send a radio report</a>, even if everything worked.</p>
+</section>
+
+<section class="text">
+<h2 id="email">Email</h2>
+<p>Write to <a href="mailto:ivan@k7sty.com?subject=DitDahDeck">ivan@k7sty.com</a> if you don't use GitHub, or for anything private such as a security problem.</p>
+<p>For a bug, include your radio, your Mac or phone, the DitDahDeck version (at the bottom of Settings) and the diagnostics report. This is a one-person hobby project, so a reply can take a few days.</p>
+</section>

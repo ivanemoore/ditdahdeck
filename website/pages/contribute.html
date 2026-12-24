@@ -1,0 +1,39 @@
+<!-- title: Contribute to DitDahDeck
+     description: Ways to help DitDahDeck: test a radio, report problems, improve the guide or write code. -->
+<h1>Help make DitDahDeck better</h1>
+<p class="lead">You don't have to write code. Trying it on your radio and telling me what happened is one of the most useful things you can do.</p>
+
+<section style="padding-top:20px">
+<h2>Ways to help</h2>
+<div class="grid">
+<div><h3>Test your radio</h3><p>The QMX, QMX+ and (tr)uSDX haven't been tried on real hardware yet. <a href="{{REPO}}/issues/new?template=radio_report.yml">Send a radio report</a>.</p></div>
+<div><h3>Report what breaks</h3><p>A clear report with a diagnostics file often gets a bug fixed. <a href="support.html#bug">How to report a bug</a>.</p></div>
+<div><h3>Suggest or vote on ideas</h3><p>Tell me what would help on your next activation. <a href="support.html#feature">Suggest a feature</a>.</p></div>
+<div><h3>Improve the guide</h3><p>Fix a mistake or explain something better. You can <a href="{{REPO}}/edit/main/docs/HOWTO.md">edit it on GitHub</a> in your browser.</p></div>
+<div><h3>Add a radio</h3><p>Each radio has its own driver file in <code>src/radio/</code>. <a href="{{REPO}}/issues/new?template=feature_request.yml">Open a request</a> first so we can compare notes.</p></div>
+<div><h3>Fix or build something</h3><p>Pick an <a href="{{REPO}}/issues">open issue</a>, say you're taking it, and send a pull request.</p></div>
+</div>
+</section>
+
+<section class="text">
+<h2 id="build">Run it from source</h2>
+<p>You need <a href="https://nodejs.org/">Node.js</a> 24 or newer. You don't need a radio.</p>
+<pre><code>git clone https://github.com/ivanemoore/ditdahdeck.git
+cd ditdahdeck
+npm install
+npm run dev</code></pre>
+<p>Then open <code>http://localhost:5173/?demo</code> in Chrome or Edge to use a simulated radio. To run the Mac app, use <code>npm run app</code>.</p>
+<p>For Android, install Android Studio, then run <code>npm run android:sync</code> and <code>npm run android:open</code>.</p>
+</section>
+
+<section class="text">
+<h2 id="pr">Send a pull request</h2>
+<ol>
+<li><strong>Talk about big changes first</strong> in an issue, so you don't spend a weekend on something that won't fit.</li>
+<li><strong>Keep it to one thing.</strong> One fix or feature per pull request is easier to review.</li>
+<li><strong>Add a test</strong> in <code>tests/</code> if you change radio, logging, spotting or FT8 code.</li>
+<li><strong>Run the checks:</strong> <code>npm test</code> and <code>npm run build</code>.</li>
+<li><strong>Say how you tested it,</strong> and on which radio if you used one.</li>
+</ol>
+<p>DitDahDeck is released under the GPL, version 3 or later, and so is anything you contribute. <a href="{{REPO}}/blob/main/CONTRIBUTING.md">Read the full contributing notes</a>.</p>
+</section>
