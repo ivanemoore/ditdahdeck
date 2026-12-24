@@ -172,8 +172,8 @@ From the top:
   SWR meters, power, **Rig ▾** (VFO A/B, **Tune** for the radio's antenna tuner, filters, noise reduction, notch,
   split) and **PTT** (on SSB only).
 - **Activation bar** (while activating): your references, QSOs toward the goal (10 for POTA), per-band counts,
-  the time on the air, time since your last QSO, **P2P** (other activators on the air), **Re-spot** (it glows
-  after 10 quiet minutes), **Summary** and **QRT**.
+  the time on the air, time since your last QSO, **P2P** (other activators on the air), **Spot me** (until the activation's
+  first spot; it then becomes **Re-spot**, which glows after 10 quiet minutes), **Summary** and **QRT**.
 - **Filters and toolbar:** Programs, **Spot Filters** (including how old a spot can be), band (**All**, **Rig's**
   or one band), call search and ↻ refresh (point at it for how many spots there are) on the left. On the right, as
   icons (point at one for its name): **?** help for the screen you're on, band conditions (solar flux and K-index;
@@ -250,7 +250,8 @@ whether you've worked them before.
    POTA + LLOTA + WWFF, and so on), or use **📍 What can I activate here?**, which finds the parks, summits,
    lighthouses and other references near you and ticks the ones you're clearly at. Leave it empty when you're
    hunting from home. Every QSO you log carries them.
-2. Pick a frequency and **Spot me** (on the Activate page). POTA spots go straight to pota.app, HOTA to
+2. Pick a frequency and press **Spot me** in the activation bar. The first time, it opens the spot window to check the
+   frequency, mode and comment; after that the button is **Re-spot** and spots again at once. POTA spots go straight to pota.app, HOTA to
    cqhota.app, PARC to parc-community.com (with your own PARC API key), and Tiles to tilesontheair.com (with your Tiles spot PIN from the Tiles Profile page; QRT clears your
    Tiles spots); the other programs go through Spothole (it needs a Spothole API key) or, without one, a DX cluster.
    The keys go in Settings → Accounts → Spotting services. With a Spotted Ham API key (get it at spottedham.com →

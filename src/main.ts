@@ -4100,7 +4100,8 @@ $('#btnSendSpot').addEventListener('click', async () => {
   const acts = activeRefs(settings);
   const chosen = [...document.querySelectorAll<HTMLInputElement>('[data-act]')].filter((c) => c.checked).map((c) => acts[Number(c.dataset.act)]);
   const khz = parseFloat(inp('#spFreq').value.replace(',', '.'));
-  if (!chosen.length || !Number.isFinite(khz)) return;
+  if (!chosen.length) { $('#spResults').innerHTML = '<div class="bad">Tick at least one reference to spot.</div>'; return; }
+  if (!Number.isFinite(khz) || khz <= 0) { $('#spResults').innerHTML = '<div class="bad">Type the frequency in kHz (for example 14285).</div>'; inp('#spFreq').focus(); return; }
   const btn = $('#btnSendSpot') as HTMLButtonElement;
   btn.disabled = true; btn.textContent = 'Sending…';
   let results: SpotResult[] = [];
@@ -4113,7 +4114,7 @@ $('#btnSendSpot').addEventListener('click', async () => {
   const sp: SelfSpot = { myCall: settings.myCall, freqHz: khz * 1000, mode: ($('#spMode') as HTMLSelectElement).value, comment: inp('#spComment').value.trim(), activations: chosen };
   const queued = queueFailed(sp, results);
   if (queued) $('#spResults').innerHTML += `<div class="hint">No signal: ${queued} spot${queued === 1 ? '' : 's'} queued — sent automatically when you're back online (within 20 minutes).</div>`;
-  if (results.some((r) => r.ok)) { flash(`Spotted: ${results.filter((r) => r.ok).map((r) => r.target).join(', ')}`); lastSpotFetch = 0; lastSelfSpotAt = Date.now(); rememberSpot(khz * 1000, ($('#spMode') as HTMLSelectElement).value); }
+  if (results.some((r) => r.ok)) { flash(`Spotted: ${results.filter((r) => r.ok).map((r) => r.target).join(', ')}`); lastSpotFetch = 0; markSpotted(); renderActStrip(); rememberSpot(khz * 1000, ($('#spMode') as HTMLSelectElement).value); }
 });
 
 // ======================================================================
@@ -4758,6 +4759,11 @@ renderProfiles();
 // Activation dashboard
 // ======================================================================
 let lastSelfSpotAt = 0;
+// Whether this activation (these references, this UTC day) has been spotted yet: the button says Spot me until it has.
+const SPOTTED_KEY = 'ditdahdeck.spottedActivation.v1';
+const activationSig = () => `${new Date().toISOString().slice(0, 10)}|${activeRefs(settings).map((a) => `${a.sig}:${a.ref.toUpperCase()}`).sort().join(',')}`;
+function markSpotted() { lastSelfSpotAt = Date.now(); try { localStorage.setItem(SPOTTED_KEY, activationSig()); } catch { /* ignore */ } }
+const spottedThisActivation = () => { try { return localStorage.getItem(SPOTTED_KEY) === activationSig(); } catch { return lastSelfSpotAt > 0; } };
 function activationQsos() {
   const acts = activeRefs(settings);
   if (!acts.length) return [];
@@ -4790,8 +4796,12 @@ function renderActStrip() {
   $('#actQueue').textContent = q ? `${q} spot${q === 1 ? '' : 's'} waiting for signal` : '';
   // Nudge: quiet for 10 minutes and no spot in the last 10 minutes.
   const quiet = Date.now() - Math.max(last, lastSelfSpotAt) > 10 * 60_000;
-  $('#btnRespot').classList.toggle('nudge', quiet && st.connected);
-  $('#btnRespot').title = quiet ? 'Quiet for 10 minutes — spot yourself again?' : 'Spot yourself again on the current frequency';
+  const spotted = spottedThisActivation();
+  const rb = $('#btnRespot');
+  rb.textContent = spotted ? 'Re-spot' : 'Spot me';
+  rb.classList.toggle('nudge', !spotted || (quiet && st.connected));
+  rb.title = !spotted ? 'Spot this activation: choose the frequency, mode and comment'
+    : quiet ? 'Quiet for 10 minutes — spot yourself again?' : 'Spot yourself again on the current frequency';
 }
 /** Park-to-park while activating: other activators on bands the radio has, not yet worked on that band today. */
 function updateP2pChip() {
@@ -4839,7 +4849,7 @@ async function quickSpot(comment: string, detailed = false): Promise<void> {
   try { results = await sendSelfSpots(sp, settings.spotting); } catch (e) { results = [{ target: 'Spot', ok: false, message: (e as Error).message, network: true, acts }]; }
   const queued = queueFailed(sp, results);
   const ok = results.filter((r) => r.ok);
-  if (ok.length) { lastSelfSpotAt = Date.now(); lastSpotFetch = 0; if (!/\bQRT\b/i.test(comment)) rememberSpot(freqHz, mode); }
+  if (ok.length) { if (!/\bQRT\b/i.test(comment)) markSpotted(); else lastSelfSpotAt = Date.now(); lastSpotFetch = 0; if (!/\bQRT\b/i.test(comment)) rememberSpot(freqHz, mode); }
   for (const r of results) log(r.ok ? 'info' : 'err', `Spot ${r.target}: ${r.message}`);
   // QRT: say what each site answered, so a refused QRT doesn't look like it went out.
   if (detailed) { alert(results.map((r) => `${r.ok ? '✓' : '✗'} ${r.target}: ${r.message}`).join('\n') || 'Nothing was spotted.'); renderActStrip(); return; }
@@ -4847,7 +4857,8 @@ async function quickSpot(comment: string, detailed = false): Promise<void> {
     : queued ? `No signal — spot queued, it goes out when you're back online` : `Spot failed: ${results.map((r) => r.message).join('; ')}`, !ok.length && !queued);
   renderActStrip();
 }
-$('#btnRespot').addEventListener('click', () => void quickSpot(settings.spotting.comment));
+// The first spot of an activation opens Spot me (frequency, mode and comment to check); after that it re-spots at once.
+$('#btnRespot').addEventListener('click', () => { if (spottedThisActivation()) void quickSpot(settings.spotting.comment); else $('#btnSpotMe').click(); });
 // ---- Activation summary (after QRT, or the Summary button while activating) ----
 const actSummary = initSummary({
   km: () => settings.units === 'km', flash,
@@ -4969,7 +4980,7 @@ $('#btnQrt').addEventListener('click', async () => {
 async function tryFlushSpots() {
   if (!queuedSpots() || !navigator.onLine) return;
   const r = await flushQueue(settings.spotting).catch(() => []);
-  if (r.some((x) => x.ok)) { lastSelfSpotAt = Date.now(); flash(`Sent queued spot: ${r.filter((x) => x.ok).map((x) => x.target).join(', ')}`); }
+  if (r.some((x) => x.ok)) { markSpotted(); flash(`Sent queued spot: ${r.filter((x) => x.ok).map((x) => x.target).join(', ')}`); }
   renderActStrip();
 }
 window.addEventListener('online', () => void tryFlushSpots());

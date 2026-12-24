@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Spot me / Re-spot:** the activation bar's button says **Spot me** until this activation has been spotted, and opens
+  the spot window (frequency, mode and comment) for that first spot; then it becomes **Re-spot**. An empty frequency
+  in the spot window now says so instead of doing nothing.
 - **Schedules → Pick on map:** click where you'll set up and tick the references near it to activate (POTA, SOTA,
   WWFF and the rest, within about 10 km).
 - **Trips → Save maps for offline is turned off for now**: OpenStreetMap's tile servers don't allow downloading map
