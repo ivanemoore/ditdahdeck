@@ -2,6 +2,9 @@
 
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
+## Next version
+- **Trips → Save maps for offline no longer downloads from OpenStreetMap's tile servers**, which don't allow it.
+
 ## 1.0.0-beta.2
 - **Fix: sync could wipe imported logs.** A device with no imported logs (from other apps' ADIF files) could replace
   another device's when it synced. Imported logs now sync contact by contact like the main log, so nothing is lost
