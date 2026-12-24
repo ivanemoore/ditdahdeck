@@ -86,6 +86,8 @@ export function activationFile(g: ActGroup, myCall: string, version: string): Ac
       return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'cqhota.app → upload log' };
     case 'GMA':
       return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'cqgma.org → Log upload (ADIF)' };
+    case 'Tiles':
+      return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'send to Tiles below, or tilesontheair.com → New Activation' };
     case 'LLOTA':
       return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'llota.app → upload log' };
     default:

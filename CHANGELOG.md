@@ -10,6 +10,9 @@ The full history is in the git log; this lists what changed for users from 0.50 
   for about 30 days.
 - **Download from QRZ, LoTW, Club Log…** (Logbook ⋯): your QSOs from those online logbooks come in as imported logs
   (and sync to your other devices).
+- **Tiles on the Air:** send tile activations to Tiles from Activation log files (with distance, elevation, carried
+  weight and bonuses), using the API key from your Tiles Profile. Self-spots for Tiles now go straight to Tiles with
+  your spot PIN, so a Spothole key isn't needed for them, and QRT clears them.
 - A device's first sync now joins what's in Drive: its settings don't overwrite your other devices' with defaults.
 - Sync waits until the whole log has loaded, and clearing the log or imported logs warns that it reaches your other
   devices.

@@ -312,16 +312,53 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
   </form>
 </dialog>
 
+<dialog id="dlgTiles">
+  <form method="dialog">
+    <h2 style="margin-top:0">Send to Tiles on the Air</h2>
+    <p id="tlHead"></p>
+    <p class="hint" id="tlStack"></p>
+    <div class="row">
+      <label style="width:130px">Distance (miles) <input id="tlDist" type="number" min="0" step="0.01" inputmode="decimal" /></label>
+      <label style="width:130px">Elevation gain (ft) <input id="tlElev" type="number" min="0" step="1" inputmode="numeric" /></label>
+      <label style="width:130px">Carried weight (lb) <input id="tlCarry" type="number" min="0" step="1" inputmode="numeric" /></label>
+    </div>
+    <p class="hint">Leave distance empty for a drive-up (mobile) activation. You can also upload a GPS track on the Tiles website afterwards.</p>
+    <div class="row wrap">
+      <label><span><input type="checkbox" id="tlQrp" /> QRP (10 W or less, HF)</span></label>
+      <label><span><input type="checkbox" id="tlPets" /> Pets along</span></label>
+      <label><span><input type="checkbox" id="tlKids" /> Kids along</span></label>
+      <label><span><input type="checkbox" id="tlAdaptive" /> Adaptive sport</span></label>
+    </div>
+    <div class="row wrap">
+      <label><span><input type="checkbox" id="tlWinlink" /> Winlink RF sent</span></label>
+      <label><span><input type="checkbox" id="tlAprs" /> APRS RF sent</span></label>
+      <label><span><input type="checkbox" id="tlVarac" /> VarAC gateway email sent</span></label>
+      <label><span><input type="checkbox" id="tlPublic" checked /> Public</span></label>
+    </div>
+    <label>Notes <input id="tlNotes" maxlength="500" /></label>
+    <p class="hint" id="tlMsg"></p>
+    <div class="row" style="justify-content:flex-end;margin-top:10px">
+      <button value="cancel">Skip</button>
+      <button type="button" id="btnTlSend" class="primary">Send</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="dlgPota">
   <form method="dialog">
     <h2 style="margin-top:0" id="potaTitle">Activation log files</h2>
-    <p class="hint">One file per reference per UTC day, in each programme's format: POTA ADIF (CALL@PARK-YYYYMMDD.adi), SOTA CSV V2, WWFF ADIF (CALL@REF YYYYMMDD.adi), and ADIF for the others. None of these programmes accepts logs from apps directly, so upload the files on their websites.</p>
+    <p class="hint">One file per reference per UTC day, in each programme's format: POTA ADIF (CALL@PARK-YYYYMMDD.adi), SOTA CSV V2, WWFF ADIF (CALL@REF YYYYMMDD.adi), and ADIF for the others. Most programmes don't take logs from apps, so upload these files on their websites. Tiles on the Air is the exception: send tile activations straight to Tiles below.</p>
     <div class="row" style="margin:4px 0 8px"><label>Programme <select id="potaSig"><option value="">All</option></select></label><label title="Which activations to list, by when they were">Show <select id="potaWhen"><option value="recent">Most recent activation</option><option value="24h">Last 24 hours</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="all">All</option></select></label><span class="hint" id="potaCount"></span></div>
     <div id="potaList" class="potalist"></div>
     <section id="potaUp" class="potaup">
       <h3>Online logbooks</h3>
       <p class="hint" id="potaUpNote"></p>
       <div class="row"><button type="button" class="sm" id="btnPotaUpload">Upload pending now</button></div>
+    </section>
+    <section id="potaTiles" class="potaup" hidden>
+      <h3>Tiles on the Air</h3>
+      <p class="hint" id="potaTilesNote"></p>
+      <div class="row"><button type="button" class="sm" id="btnPotaTiles">Send ticked tiles to Tiles…</button></div>
     </section>
     <div class="row" style="justify-content:flex-end;margin-top:10px">
       <button value="cancel">Close</button>
@@ -622,6 +659,11 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label><span><input type="checkbox" id="upWrlAuto" /> Upload each QSO</span></label>
       <button type="button" class="sm" id="btnWrlTest">Test key</button><span class="hint" id="wrlNote"></span>
     </div>
+    <h3>Tiles on the Air</h3>
+    <div class="row">
+      <label class="grow">Tiles API key <input id="upTilesKey" type="password" autocomplete="off" placeholder="tilesontheair.com → Profile → API key" /></label>
+    </div>
+    <p class="hint">Sends a tile activation (its ADIF plus distance, elevation and bonuses) from Logbook ⋯ → Activation log files. Self-spots to Tiles use the spot PIN under Spots.</p>
     <h3>eQSL.cc</h3>
     <div class="row">
       <label class="grow">eQSL username (callsign) <input id="upEqUser" autocomplete="off" autocapitalize="characters" /></label>

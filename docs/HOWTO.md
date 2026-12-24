@@ -227,8 +227,9 @@ whether you've worked them before.
    POTA + LLOTA + WWFF, and so on), or use **📍 What can I activate here?**, which finds the parks, summits,
    lighthouses and other references near you and ticks the ones you're clearly at. Leave it empty when you're
    hunting from home. Every QSO you log carries them.
-2. Pick a frequency and **Spot me** (on the Activate page). POTA spots go straight to pota.app and HOTA to
-   cqhota.app; the other programs go through Spothole (it needs a Spothole API key). With a Spotted Ham API key
+2. Pick a frequency and **Spot me** (on the Activate page). POTA spots go straight to pota.app, HOTA to
+   cqhota.app, and Tiles to tilesontheair.com (with your Tiles spot PIN from the Tiles Profile page; QRT clears your
+   Tiles spots); the other programs go through Spothole (it needs a Spothole API key). With a Spotted Ham API key
    (Settings → Spots & alerts → Self-spotting; get it at spottedham.com → API Keys), every Spot me also goes to
    Spotted Ham. Self-spots made without signal are sent when you're back online.
 3. Work your hunters: on the Activate page for phone and CW, or on the Digital screen for FT8/FT4.
@@ -585,6 +586,13 @@ clash or a character that can't be saved is marked in red); on the Mac you then 
 if a file is already there you choose to replace it or keep both.
 
 ![Activation log files](howto/13-activation-files.png)
+
+- **Tiles on the Air** takes activations straight from the app. Add your Tiles API key (tilesontheair.com → Profile)
+  in Settings → Accounts → Tiles on the Air, tick the tile activations and press **Send ticked tiles to Tiles…**.
+  For each one, fill in distance, elevation gain and carried weight if you walked, biked or paddled in (leave them
+  empty for a drive-up), and tick the bonuses that apply. QRP is ticked for you when every contact was 10 W or less
+  on HF. The ADIF goes with it, and a park or summit you activated at the same time is sent as stacked. Tiles works
+  out the points and the app shows them. To add a GPS track, open the activation on the Tiles website.
 
 - One file per reference per UTC day, in each program's own format: POTA ADIF (`CALL@PARK-YYYYMMDD.adi`), SOTA
   CSV, WWFF ADIF, and ADIF for HOTA, LLOTA, WWBOTA and the others. Upload them on each program's website

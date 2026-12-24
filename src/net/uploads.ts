@@ -11,6 +11,8 @@ export interface UploadSettings {
   eqslUser: string; eqslPassword: string; eqslNickname: string; eqslAuto: boolean;
   lotwCall: string; lotwKeyPassword: string;
   lotwLocation: string; lotwTqslPath: string; lotwAuto: boolean; lotwUser: string; lotwPassword: string;
+  /** Tiles on the Air API key (tilesontheair.com → Profile) and the tile activations already sent (key → points). */
+  tilesKey?: string; tilesSent?: Record<string, number | null>;
   /** Hold new QSOs for review: nothing goes to the online logbooks until you upload. */
   hold?: boolean;
 }

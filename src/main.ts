@@ -3281,7 +3281,7 @@ function fillSettingsForm() {
   inp('#upQrzKey').value = u.qrzKey; inp('#upQrzAuto').checked = u.qrzAuto;
   inp('#upClEmail').value = u.clublogEmail; inp('#upClPass').value = u.clublogPassword; inp('#upClCall').value = u.clublogCall;
   inp('#upClApi').value = u.clublogApi; inp('#upClAuto').checked = u.clublogAuto;
-  inp('#upWrlKey').value = u.wrlKey; inp('#upWrlAuto').checked = u.wrlAuto;
+  inp('#upWrlKey').value = u.wrlKey; inp('#upWrlAuto').checked = u.wrlAuto; inp('#upTilesKey').value = u.tilesKey ?? '';
   ($('#upWrlBook') as HTMLSelectElement).innerHTML = `<option value="">Default logbook</option>${u.wrlLogbook ? `<option value="${esc(u.wrlLogbook)}">${esc(u.wrlLogbookName || u.wrlLogbook)}</option>` : ''}`;
   ($('#upWrlBook') as HTMLSelectElement).value = u.wrlLogbook;
   inp('#upEqUser').value = u.eqslUser; inp('#upEqPass').value = u.eqslPassword; inp('#upEqNick').value = u.eqslNickname; inp('#upEqAuto').checked = u.eqslAuto;
@@ -3467,7 +3467,8 @@ function applySettingsForm(final: boolean) {
     eqslUser: inp('#upEqUser').value.trim().toUpperCase(), eqslPassword: inp('#upEqPass').value, eqslNickname: inp('#upEqNick').value.trim(), eqslAuto: inp('#upEqAuto').checked,
     lotwCall: inp('#upLotwCall').value.trim().toUpperCase(), lotwKeyPassword: '',
     lotwLocation: inp('#upLotwLoc').value.trim(), lotwTqslPath: inp('#upLotwPath').value.trim(), lotwAuto: inp('#upLotwAuto').checked, hold: inp('#upHold').checked,
-    lotwUser: inp('#upLotwUser').value.trim().toUpperCase(), lotwPassword: inp('#upLotwPass').value };
+    lotwUser: inp('#upLotwUser').value.trim().toUpperCase(), lotwPassword: inp('#upLotwPass').value,
+    tilesKey: inp('#upTilesKey').value.trim(), tilesSent: settings.uploads.tilesSent };
   settings.events = readEvents();
   settings.mapOpts = { spots: inp('#moSpots').checked, spotModes: ($('#moModes') as HTMLSelectElement).value as Settings['mapOpts']['spotModes'], labels: inp('#moLabels').checked, greyline: inp('#moGrey').checked,
     grids: ($('#moGrids') as HTMLSelectElement).value as Settings['mapOpts']['grids'], qsos: ($('#moQsos') as HTMLSelectElement).value as Settings['mapOpts']['qsos'], range: Number(($('#moRange') as HTMLSelectElement).value) || 0 };
@@ -4414,10 +4415,12 @@ function openActFiles(opts: { preselect?: ActGroup[]; title?: string } = {}) {
   ($('#potaWhen') as HTMLSelectElement).value = opts.preselect ? 'recent' : (actG.length > 20 ? '30d' : 'all');
   renderActFiles();
   renderUploadNote();
+  renderTilesNote();
   if (!dlgPota.open) dlgPota.showModal();
 }
 $('#btnPotaFiles').addEventListener('click', () => openActFiles());
 $('#potaSig').addEventListener('change', renderActFiles);
+$('#potaList').addEventListener('change', renderTilesNote);
 $('#potaWhen').addEventListener('change', renderActFiles);
 $('#btnPotaSave').addEventListener('click', async () => {
   const chosen = [...document.querySelectorAll<HTMLInputElement>('[data-pg]')].filter((c) => c.checked).map((c) => actG[Number(c.dataset.pg)]);
@@ -4434,6 +4437,71 @@ $('#btnPotaUpload').addEventListener('click', async () => {
   if (platform === 'electron' && settings.uploads.lotwLocation) await lotwUpload(true);
   b.textContent = 'Upload pending now';
   renderUploadNote();
+});
+
+// Tiles on the Air: send tile activations (ADIF + details) with the Tiles API key.
+const tickedGroups = () => [...document.querySelectorAll<HTMLInputElement>('[data-pg]')].filter((c) => c.checked).map((c) => actG[Number(c.dataset.pg)]);
+function renderTilesNote() {
+  const has = actG.some((g) => g.sig === 'Tiles');
+  ($('#potaTiles') as HTMLElement).hidden = !has;
+  if (!has) return;
+  const sent = settings.uploads.tilesSent ?? {};
+  const ticked = tickedGroups().filter((g) => g.sig === 'Tiles');
+  const done = ticked.filter((g) => groupKey(g) in sent).length;
+  const key = settings.uploads.tilesKey;
+  $('#potaTilesNote').textContent = !key ? 'Add your Tiles API key in Settings → Accounts → Tiles on the Air to send tile activations from here.'
+    : !ticked.length ? 'Tick the tile activations to send.'
+    : `${ticked.length} tile activation${ticked.length === 1 ? '' : 's'} ticked${done ? `, ${done} already sent` : ''}.`;
+  ($('#btnPotaTiles') as HTMLButtonElement).disabled = !key || !ticked.length;
+}
+const dlgTiles = $('#dlgTiles') as HTMLDialogElement;
+function askTiles(g: ActGroup): Promise<'sent' | 'skip'> {
+  const { tilesCounts, looksQrp, stackedWith } = tilesMod!;
+  const n = tilesCounts(g.qsos);
+  const st = stackedWith(g);
+  const prev = settings.uploads.tilesSent?.[groupKey(g)];
+  $('#tlHead').innerHTML = `Tile <b class="mono">${esc(g.ref)}</b> on ${g.date}: ${n.qso} contact${n.qso === 1 ? '' : 's'}${n.ft8 ? ` + ${n.ft8} FT8/FT4` : ''}.${prev !== undefined ? ' <span class="warn">Already sent once; sending again makes a second activation.</span>' : ''}`;
+  $('#tlStack').textContent = st.types.length > 1 ? `Stacked with: ${st.types.filter((t) => t !== 'Tile').join(', ')}${st.pota.length ? ` (${st.pota.join(', ')})` : ''}${st.sota.length ? ` (${st.sota.join(', ')})` : ''}.` : '';
+  for (const id of ['tlDist', 'tlElev', 'tlCarry', 'tlNotes']) inp(`#${id}`).value = '';
+  for (const id of ['tlPets', 'tlKids', 'tlAdaptive', 'tlWinlink', 'tlAprs', 'tlVarac']) inp(`#${id}`).checked = false;
+  inp('#tlQrp').checked = looksQrp(g.qsos);
+  inp('#tlPublic').checked = true;
+  $('#tlMsg').textContent = '';
+  const btn = $('#btnTlSend') as HTMLButtonElement;
+  btn.disabled = false; btn.textContent = 'Send';
+  return new Promise((resolve) => {
+    let sent = false;
+    const num = (id: string) => { const v = parseFloat(inp(`#${id}`).value); return v > 0 ? v : undefined; };
+    const send = async () => {
+      btn.disabled = true; btn.textContent = 'Sending…';
+      const r = await tilesMod!.sendTilesActivation(settings.uploads.tilesKey ?? '', g, settings.myCall, __APP_VERSION__, {
+        distance: num('tlDist'), elevation: num('tlElev'), carry: num('tlCarry'),
+        qrp: inp('#tlQrp').checked, pets: inp('#tlPets').checked, kids: inp('#tlKids').checked, adaptive: inp('#tlAdaptive').checked,
+        winlink: inp('#tlWinlink').checked, aprs: inp('#tlAprs').checked, varac: inp('#tlVarac').checked,
+        isPublic: inp('#tlPublic').checked, notes: inp('#tlNotes').value,
+      });
+      if (r.ok) {
+        settings.uploads.tilesSent = { ...(settings.uploads.tilesSent ?? {}), [groupKey(g)]: r.points ?? null };
+        save(settings);
+        sent = true; flash(`${g.ref}: ${r.message}`); dlgTiles.close();
+      } else {
+        $('#tlMsg').textContent = r.network ? `Couldn't reach Tiles: ${r.message}` : r.message;
+        btn.disabled = false; btn.textContent = 'Try again';
+      }
+    };
+    btn.onclick = () => void send();
+    dlgTiles.addEventListener('close', () => { btn.onclick = null; resolve(sent ? 'sent' : 'skip'); }, { once: true });
+    dlgTiles.showModal();
+  });
+}
+let tilesMod: typeof import('./net/tiles') | null = null;
+$('#btnPotaTiles').addEventListener('click', async () => {
+  tilesMod ??= await import('./net/tiles');
+  const list = tickedGroups().filter((g) => g.sig === 'Tiles');
+  let n = 0;
+  for (const g of list) if (await askTiles(g) === 'sent') n++;
+  renderTilesNote();
+  if (list.length > 1) flash(`Sent ${n} of ${list.length} tile activations to Tiles`);
 });
 
 // Awards

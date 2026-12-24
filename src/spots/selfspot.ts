@@ -3,6 +3,7 @@
 import { clusterTelnet } from '../platform';
 import { httpPostJson } from '../platform';
 import { spotOnSpottedHam } from './spottedham';
+import { tilesSelfSpot } from '../net/tiles';
 
 export interface Activation { sig: string; ref: string }
 export interface SelfSpot { myCall: string; freqHz: number; mode: string; comment: string; activations: Activation[] }
@@ -15,16 +16,16 @@ export interface SpotResult { target: string; ok: boolean; message: string; netw
 export function routeFor(sig: string, k: SpotKeys): { via: string; ready: boolean; need?: string } {
   if (sig === 'POTA') return { via: 'pota.app', ready: true };
   if (sig === 'HOTA') return k.hotaKey ? { via: 'cqhota.app', ready: true } : { via: 'cqhota.app', ready: false, need: 'HOTA integration key (cqhota.app → My account)' };
+  if (sig === 'Tiles') return k.tilesPin ? { via: 'tilesontheair.com', ready: true } : { via: 'tilesontheair.com', ready: false, need: 'Tiles Offline Spot Gateway PIN (tilesontheair.com → Profile)' };
   if (!k.spotholeKey) return k.clusterOn && k.clusterHost
     ? { via: `DX cluster ${k.clusterHost}`, ready: true }
     : { via: 'Spothole', ready: false, need: 'a Spothole API key, or turn on DX cluster spotting' };
   if (sig === 'GMA' && !k.gmaPassword) return { via: 'Spothole → GMA', ready: false, need: 'GMA password' };
-  if (sig === 'Tiles' && !k.tilesPin) return { via: 'Spothole → Tiles', ready: false, need: 'Tiles offline spot gateway PIN' };
   const up = UPSTREAM[sig];
   return { via: up ? `Spothole → ${up}` : 'Spothole (and its users) only', ready: true };
 }
 
-const UPSTREAM: Record<string, string> = { SOTA: 'SOTA', WWFF: 'WWFF', WWBOTA: 'WWBOTA', GMA: 'GMA', Tiles: 'Tiles' };
+const UPSTREAM: Record<string, string> = { SOTA: 'SOTA', WWFF: 'WWFF', WWBOTA: 'WWBOTA', GMA: 'GMA' };
 
 /** POTA's spot modes. */
 const potaMode = (m: string) => (['CW', 'SSB', 'FT8', 'FT4', 'AM', 'FM', 'RTTY'].includes(m) ? m : 'DATA');
@@ -72,8 +73,15 @@ export async function sendSelfSpots(sp: SelfSpot, k: SpotKeys): Promise<SpotResu
     }
   }
 
+  // Tiles: straight to tilesontheair.com with the Offline Spot Gateway PIN, one spot per tile.
+  for (const a of bySig('Tiles')) {
+    if (!k.tilesPin) { results.push({ target: `Tiles ${a.ref}`, ok: false, message: 'No Tiles spot PIN set' }); continue; }
+    const r = await tilesSelfSpot(sp.myCall, k.tilesPin, a.ref, sp.freqHz, sp.mode, sp.comment);
+    results.push({ target: `Tiles ${a.ref}`, ok: r.ok, message: r.message, network: r.network, acts: r.network ? [a] : undefined });
+  }
+
   // Everything else: one Spothole submission carrying all the other references.
-  const rest = sp.activations.filter((a) => a.sig !== 'POTA' && a.sig !== 'HOTA');
+  const rest = sp.activations.filter((a) => a.sig !== 'POTA' && a.sig !== 'HOTA' && a.sig !== 'Tiles');
   if (rest.length) {
     const label = `${[...new Set(rest.map((a) => a.sig))].join('/')} ${rest.map((a) => a.ref).join(', ')}`;
     if (!k.spotholeKey && k.clusterOn && k.clusterHost) {
@@ -90,10 +98,9 @@ export async function sendSelfSpots(sp: SelfSpot, k: SpotKeys): Promise<SpotResu
     else {
       const sigs = [...new Set(rest.map((a) => a.sig))];
       const upstream = sigs.map((x) => UPSTREAM[x]).filter((x): x is string => !!x)
-        .filter((x) => !(x === 'GMA' && !k.gmaPassword) && !(x === 'Tiles' && !k.tilesPin));
+        .filter((x) => !(x === 'GMA' && !k.gmaPassword));
       const creds: Record<string, Record<string, string>> = {};
       if (upstream.includes('GMA')) creds.GMA = { password: k.gmaPassword };
-      if (upstream.includes('Tiles')) creds.Tiles = { offline_spot_gateway_pin: k.tilesPin };
       try {
         const r = await httpPostJson('https://spothole.app/api/v3/spot', {
           spot: {
