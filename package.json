@@ -164,6 +164,8 @@
     "url": "https://github.com/ivanemoore/ditdahdeck.git"
   },
   "dependencies": {
+    "@maplibre/maplibre-gl-leaflet": "^0.1.4",
+    "maplibre-gl": "^6.23.1",
     "satellite.js": "^7.2.0"
   },
   "desktopName": "ditdahdeck.desktop"

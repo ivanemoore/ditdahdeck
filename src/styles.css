@@ -415,6 +415,9 @@ dialog .row > label { min-width: 0; }
 .pmenu[hidden] { display: none; }
 .pmenu button { text-align: left; border: 0; background: transparent; min-height: 34px; font-size: 13px; }
 .pmenu button:hover { background: var(--bg); }
+.pmenu.logmore { max-height: calc(100vh - 200px); overflow-y: auto; }
+.pmenu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
+.pmenu button.danger { color: var(--bad); }
 
 /* ---------- Activation strip, voice keyer, P2P ---------- */
 .actstrip { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; padding: 4px 10px; background: var(--tint-good); border-bottom: 1px solid var(--line); font-size: 13px; }
@@ -663,7 +666,8 @@ td.acts .mini + .mini { margin-left: 2px; }
 .avhead .pill.ok { background: var(--good); color: #04170e; }
 .avbody { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); }
 .avqueue { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); padding: 8px; gap: 6px; }
-.avadd { font-size: 18px; padding: 8px 10px; }
+.avadd { font-size: 18px; padding: 8px 10px; min-width: 0; width: 100%; box-sizing: border-box; }
+.avadd::placeholder { font-size: 14px; letter-spacing: 0; }
 .avlist { flex: 1; min-height: 80px; overflow-y: auto; display: grid; align-content: start; gap: 4px; }
 .avitem { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; background: var(--panel2); }
 .avitem b { font-size: 17px; flex: 1; color: var(--call); }
@@ -1422,6 +1426,10 @@ html.nighttheme .fq, html.nighttheme .mb, html.nighttheme .sb, html.nighttheme .
 .segbtns > button.on { background: var(--tint-accent); color: var(--accent); border-color: var(--accent); position: relative; }
 
 /* Icon-only buttons in the bars: square, the icon centred; a pill (count) or dot in the corner */
+.tools .tsep { width: 1px; align-self: stretch; margin: 4px 3px; background: var(--line); }
+.fieldbtn .tlabel { margin-left: 5px; font-size: 12px; }
+.editing .tools .tsep { width: 10px; border-radius: 3px; }
+@media (max-width: 1100px) { .fieldbtn .tlabel { display: none; } .tools .tsep { margin: 4px 1px; } }
 .icob { position: relative; display: inline-flex; align-items: center; justify-content: center; padding-left: 8px; padding-right: 8px; min-width: 34px; }
 .icob .ico { width: 18px; height: 18px; }
 .mini.icob { min-width: 28px; min-height: 28px; padding: 3px 5px; }
@@ -1819,3 +1827,7 @@ tr.flashrow td { animation: flashrow 2.4s ease-out; }
 .plpickrow:hover{background:var(--hover,rgba(255,255,255,.05))}
 .plpickrow.dim{opacity:.7}
 @media (max-width:700px){.plpickgrid{grid-template-columns:1fr}.plpickmap{height:260px}}
+/* Pocket lock on the Activate screen: phones only (touch screens or the phone tabs). */
+#avLock { display: none; }
+@media (max-width: 700px) { #avLock { display: inline-flex; } }
+@media (pointer: coarse) { #avLock { display: inline-flex; } }

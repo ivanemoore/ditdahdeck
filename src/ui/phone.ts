@@ -154,7 +154,7 @@ export function initPhone(d: PhoneDeps) {
     const tools = [...document.querySelectorAll<HTMLButtonElement>('.tools button')]
       .filter((b) => !b.hidden && !b.classList.contains('gone') && !['btnAct', 'btnLogbook', 'btnFt8'].includes(b.id));
     more.innerHTML = `<div class="pmore">${tools.map((b, i) => `<button type="button" data-mi="${i}" class="${b.classList.contains('on') ? 'on' : ''}">${b.querySelector('svg')?.outerHTML ?? ''}<span>${esc(b.id === 'propPill' ? 'Bands' : b.id === 'btnField' ? 'Sunlight' : (b.getAttribute('aria-label') || b.textContent?.trim() || b.title.split(':')[0]).split(',')[0])}</span></button>`).join('')}</div>`;
-    more.querySelector('.pmore')!.insertAdjacentHTML('beforeend', `<button type="button" data-lock>${icon('lock')}<span>Pocket lock</span></button>`);
+    more.querySelector('.pmore')!.insertAdjacentHTML('afterbegin', `<button type="button" data-lock>${icon('lock')}<span>Pocket lock</span></button>`);
     more.querySelectorAll<HTMLElement>('[data-mi]').forEach((x) => x.addEventListener('click', () => { more.hidden = true; tools[Number(x.dataset.mi)].click(); }));
     more.querySelector('[data-lock]')?.addEventListener('click', () => { more.hidden = true; lock(); });
   }
@@ -316,6 +316,11 @@ export function initPhone(d: PhoneDeps) {
   ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => lockEl.addEventListener(ev, unhold));
   lockEl.addEventListener('contextmenu', (e) => e.preventDefault());
   (window as Window & { ddLocked?: () => boolean }).ddLocked = () => !lockEl.hidden;
+  // A lock button on the Activate screen too, where the phone goes in a pocket between QSOs.
+  if (!document.getElementById('avLock')) {
+    document.getElementById('avReturn')?.insertAdjacentHTML('afterend', `<button class="sm icob" id="avLock" title="Pocket lock: ignore touches until you press and hold" aria-label="Pocket lock">${icon('lock')}</button>`);
+    document.getElementById('avLock')?.addEventListener('click', () => lock());
+  }
 
   return {
     /** Lock the screen against pocket touches. */

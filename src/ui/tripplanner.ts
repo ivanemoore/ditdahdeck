@@ -3,6 +3,7 @@
 // activate along each way show on the map and in a list. Pick the ones you want, see when you'd be at each, then
 // schedule them, save them as activation plans, and export to Google Maps or GPX.
 import L from 'leaflet';
+import { addBasemap } from '../basemap';
 import { gridToLatLon } from '../geo';
 import type { TripSchedEntry } from '../plan';
 import {
@@ -28,6 +29,7 @@ export interface TripDeps {
   myGrid: () => string;
   myCall: () => string;
   km: () => boolean;
+  /** A custom raster tile address from Settings, or '' for the default map. */
   tileUrl: () => string;
   /** References you've activated before (sig|ref), to mark new ones. */
   activated: () => Set<string>;
@@ -39,7 +41,8 @@ export interface TripDeps {
   openPlanner: (sig: string, ref: string, at?: LatLon) => void;
   flash: (msg: string, bad?: boolean) => void;
   /** Download the map tiles along these points for use without a connection. */
-  saveOffline?: (points: LatLon[]) => void;
+  /** Save the map along a route and around places, for use without signal (OpenFreeMap). */
+  saveOffline?: (name: string, places: LatLon[], until: Date) => void;
 }
 
 interface Place { ll: LatLon; name: string }
@@ -132,7 +135,7 @@ export function initTripPlanner(d: TripDeps) {
   function ensureMap() {
     if (map) { map.invalidateSize(); return; }
     map = L.map($('tpMap'), { zoomControl: true }).setView([39, -98], 4);
-    L.tileLayer(d.tileUrl(), { maxZoom: 16, className: 'tiles-dark', attribution: '© OpenStreetMap contributors' }).addTo(map);
+    addBasemap(map, d.tileUrl(), 16);
     layer = L.layerGroup().addTo(map);
   }
 
@@ -698,7 +701,7 @@ export function initTripPlanner(d: TripDeps) {
       ${backEarly ? '<p class="bad">Coming back is set before you leave: check the dates.</p>' : ''}
       <div class="row tpactions tpfooter">
         <button type="button" class="sm" id="tpGpx" title="A GPX file: the route and stops for a car GPS, a handheld GPS (Garmin) or a map app such as Gaia GPS, OsmAnd or CalTopo, which keep working without phone signal">Save for GPS (GPX)</button>
-        ${d.saveOffline ? '<button type="button" class="sm" id="tpOffline" title="Download the map around each stop, so the map still works where there\'s no phone signal">Save maps for offline</button>' : ''}
+        ${d.saveOffline ? '<button type="button" class="sm" id="tpOffline" title="Download the map about 8 km around each stop, so it works where there\'s no phone signal">Save maps for offline</button>' : ''}
         <button type="button" class="sm" id="tpSave">${icon('save')} Save trip</button>
         <button type="button" class="sm" id="tpToPlans" ${n ? '' : 'disabled'} title="Makes the trip Active: its activations show in Schedules">Show in Schedules</button>
       </div>`;
@@ -840,17 +843,12 @@ export function initTripPlanner(d: TripDeps) {
       d.saveFile(`${c.name.replace(/[^\w .-]+/g, ' ').replace(/\s+/g, ' ').trim() || 'trip'}.gpx`, tripGpx(c.name, gl, extra), 'application/gpx+xml');
     }
     if (t.closest('#tpOffline') && d.saveOffline) {
-      const pts: LatLon[] = [];
-      for (const i of active()) {
-        const l = legs[i];
-        if (l.route) l.route.points.forEach((p, k) => { if (k % 8 === 0) pts.push(p.ll); });
-        l.stops.forEach((s) => pts.push(s.ll));
-        if (l.from) pts.push(l.from.ll);
-        if (l.to) pts.push(l.to.ll);
-      }
-      if (hasStay()) stay.stops.forEach((s) => pts.push(s.ll));
-      if (!pts.length) { d.flash('Plan a route first', true); return; }
-      d.saveOffline(pts);
+      // Only the immediate area around each stop (where you'll operate), not the roads between.
+      const places: LatLon[] = [];
+      for (const i of active()) legs[i].stops.forEach((s) => places.push(s.ll));
+      if (hasStay()) stay.stops.forEach((s) => places.push(s.ll));
+      if (!places.length) { d.flash('Add some stops first: the map is saved around each stop', true); return; }
+      d.saveOffline($<HTMLInputElement>('tpName').value.trim() || 'Trip', places, departOf(active()[active().length - 1]));
     }
     if (t.closest('#tpSave')) saveTrip();
     if (t.closest('#tpToPlans')) {

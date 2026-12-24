@@ -8,8 +8,18 @@ The full history is in the git log; this lists what changed for users from 0.50 
   in the spot window now says so instead of doing nothing.
 - **Schedules → Pick on map:** click where you'll set up and tick the references near it to activate (POTA, SOTA,
   WWFF and the rest, within about 10 km).
-- **Trips → Save maps for offline is turned off for now**: OpenStreetMap's tile servers don't allow downloading map
-  areas ahead. It'll come back with a map provider that does. The map still keeps the tiles you've looked at.
+- **New map: OpenFreeMap.** The maps now come from OpenFreeMap (OpenStreetMap data, drawn sharp at every zoom), which
+  allows saving areas for use without signal. **Save map for offline** in a schedule saves about 8 km around the
+  place; **Save maps for offline** in a trip saves around each stop (in parts if there are many). Saved maps are
+  listed in Settings → Display and deleted a week after the activation or trip. A custom tile server still works, and
+  devices without WebGL fall back to OpenStreetMap's tiles (never downloaded ahead).
+- **Logbook ⋯ menu** is grouped (Get QSOs, Save and send, Review), fits the window, shows the Selected items only when
+  something is selected, and has the Clear items last, in red. "Clear imported history" is now **Clear imported
+  logs**, and the duplicate Statistics item is gone (it's the **Stats** button).
+- **Toolbar** buttons are grouped with dividers (views, operating, planning), and the sun button is labelled
+  **Sunlight**. Layout editing can move or hide the dividers like any button.
+- **Phone:** **Pocket lock** is first in More, and there's a lock button on the Activate screen.
+- The Activate screen's call box hint is shorter, so it isn't cut off.
 - **PARC:** only your own PARC API key is used (PARC issues personal keys; none is built into the app), and when PARC
   refuses a spot you see PARC's own reason.
 - **Windows and Linux** show a one-time notice that these versions are new and untested.

@@ -1,5 +1,6 @@
 // Where you are: GPS (with a retry), else pick it on a map or type coordinates or a grid square. (Moved out of main.ts.)
 import L from 'leaflet';
+import { addBasemap } from '../basemap';
 import { gridToLatLon, latLonToGrid } from '../geo';
 
 export type Loc = { lat: number; lon: number; accuracy: number; source: 'gps' | 'manual' };
@@ -8,6 +9,7 @@ export interface LocationDeps {
   /** Text to start the manual picker from (the grid field). */
   startText: () => string;
   home: () => [number, number] | null;
+  /** A custom raster tile address from Settings, or '' for the default map. */
   tileUrl: () => string;
 }
 
@@ -68,7 +70,7 @@ export function initLocation(d: LocationDeps): () => Promise<Loc | null> {
       setTimeout(() => {
         if (!locMap) {
           locMap = L.map('locMap', { zoomControl: true }).setView(picked ?? [39, -98], picked ? 9 : 3);
-          L.tileLayer(d.tileUrl(), { maxZoom: 15, className: 'tiles-dark', attribution: '© OpenStreetMap contributors' }).addTo(locMap);
+          addBasemap(locMap, d.tileUrl(), 15);
           locMap.on('click', (ev: L.LeafletMouseEvent) => { picked = [ev.latlng.lat, ev.latlng.lng]; show(); });
         } else { locMap.invalidateSize(); if (picked) locMap.setView(picked, 9); }
         show();

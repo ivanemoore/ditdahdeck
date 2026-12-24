@@ -16,7 +16,8 @@ Uninstalling the app removes them.
 - **Errors** the app runs into are kept in a list on your device for bug reports. The **diagnostics report** is a
   file saved where you choose; it leaves out passwords, API keys and email addresses, and it goes nowhere unless you
   send it yourself.
-- **Map tiles** you view are kept on your device for 90 days so the map works without signal.
+- **Maps** you view, and areas you save for offline use, are kept on your device so the map works without signal.
+  Saved areas are deleted a week after their activation or trip.
 
 ## Sync between your devices (only if you turn it on)
 With **Sync with Google Drive** on, your log, settings (not the radio-specific ones) and saved lists are kept in a
@@ -71,7 +72,8 @@ DitDahDeck connects directly from your device to the services you turn on, using
 - **PSK Reporter** receives the stations you decode (FT8/FT4, and stations identifying themselves in PSK, RTTY or
   Olivia), with your callsign and grid, if you turn on reporting.
 - **WSPRnet** receives the WSPR stations you decode, with your callsign, grid and frequency, if you tick Upload.
-- **Map tiles** are loaded from OpenStreetMap (or a tile server you choose).
+- **Maps** are loaded from OpenFreeMap (tiles.openfreemap.org), or from a tile server you choose. On devices that can't
+  draw OpenFreeMap's maps (no WebGL), from OpenStreetMap's tile servers.
 
 Each of these services has its own privacy policy. DitDahDeck sends them nothing beyond what is needed for the
 feature you use.

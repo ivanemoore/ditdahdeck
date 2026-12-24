@@ -56,7 +56,7 @@ export const activateHtml = () => `
   <div class="avbody">
     <div class="avqueue">
       <div class="avsetup" id="avSetup"></div>
-      <input id="avAdd" class="mono avadd" placeholder="Type calls you hear — Enter adds" autocapitalize="characters" autocomplete="off" spellcheck="false" list="avAddDl" />
+      <input id="avAdd" class="mono avadd" placeholder="Add a call, Enter" title="Type the calls you hear, Enter after each: they wait in the list below" aria-label="Add a call you hear" autocapitalize="characters" autocomplete="off" spellcheck="false" list="avAddDl" />
       <datalist id="avAddDl"></datalist>
       <div class="avlist" id="avList"></div>
       <div class="avqfoot">

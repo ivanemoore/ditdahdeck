@@ -23,7 +23,7 @@ import { theirActsOf, backfillDistance, dateRange, dayLabel, findDuplicates, gro
 import { WsjtxBroadcaster } from './net/udplog';
 import { adifToQso, parseAdif } from './log/adif';
 import { addToHistory, clearHistory, loadHistory, onHistorySaved, qsoKey, saveHistory, type History } from './log/history';
-import { downloadClublog, downloadLotw, downloadQrz, LOGBOOK_NAMES, logbookReady, type Logbook } from './net/logbooks';
+import { openPullBooks } from './ui/pullbooks';
 import { COMMENT_PROGRAMS, DATA_MODES, filterSpots, hotaSource, modeClass, modeKey, NOT_A_MODE, potaSource, PROGRAMS, rigModeForSpot, SPOT_ONLY_PROGRAMS, SpotholeFeed, type Spot } from './spots/spots';
 import { flushQueue, queuedSpots, queueFailed, routeFor, sendSelfSpots, type SelfSpot, type SpotResult } from './spots/selfspot';
 import { isRecording, loadClip, playClip, saveClip, startRecording, stopClip, stopRecording } from './voice';
@@ -39,8 +39,9 @@ import { applyLayout, defaultLayout, enableEditing, tagLayout } from './layout';
 import { clublogInsert, eqslInsert, isUploaded, lotwAdif, markUploaded, qrzInsert, tqslOk, TQSL_CODES, wrlCheck, wrlInsert, wrlLogbooks, type UploadTarget } from './net/uploads';
 import { contestQsos, entriesBetween, splitSeriesEvents, type CalEntry } from './calendar';
 import { askBatteryExempt, batteryExempt, BluetoothTransport, isAndroid, keepingRunning, listBluetooth, notify as phoneNotify, openUrl, shareFiles, systemColors, vibrate, type SystemColors } from './android';
-import { parcKey, parcReady, uploadParcLog } from './net/parc';
-import { defaultUsage, hookUsage, newId as newInstallId, report as usageReport, sendIfDue, statsAvailable } from './usage';
+import { initActUploads, groupKey } from './ui/actuploads';
+import { initStartupNotices } from './ui/startnotices';
+import { initEventsEditor } from './ui/eventseditor';
 import { crashNotice, desktopNotify, desktopOsName, initDesktop, macChecks, showChecks } from './desktop';
 import { showKeypad } from './ui/keypad';
 import { saveFiles as saveFilesNow, type SaveFile } from './ui/savefiles';
@@ -89,11 +90,14 @@ import { cwHelp, showHelp, ssbHelp } from './ui/help';
 import { Sidetone } from './cw/sidetone';
 import type { CwRecorder } from './ui/practice';
 import { initRigAuto, opModeKey } from './rigauto';
-import { CachedTiles, clearTileCache, tileCacheStats } from './maptiles';
+import { clearTileCache, tileCacheStats } from './maptiles';
+import { addBasemap, type Basemap } from './basemap';
+import { renderSavedAreas, saveOffline, type OfflineDeps } from './ui/offlineui';
+import { forgetAllAreas, pruneAreas } from './offlinemaps';
 import { spottedHamSource } from './spots/spottedham';
 import { initDigiStrip, radioAudioDevice } from './ui/digistrip';
 import { hubState, useRadioAudio, type AudioUse } from './audiohub';
-import { appHtml, DEFAULT_TILES, RIG_MODES, type Pane } from './ui/markup';
+import { appHtml, RIG_MODES, type Pane } from './ui/markup';
 import { initSetup } from './ui/setup';
 import { captureErrors, clearErrors, diagReport, loadErrors, noteError } from './diag';
 import { openCallCard as openCallCardUi } from './ui/callcard';
@@ -823,15 +827,13 @@ setInterval(() => {
 let map: L.Map | null = null;
 let markers: L.LayerGroup | null = null;
 let homeMarker: L.CircleMarker | null = null;
-let tileLayer: L.TileLayer | null = null;
+let basemap: Basemap | null = null;
+/** A custom raster tile address from Settings, or '' for the default map (OpenFreeMap). */
+const customTiles = () => ((settings as Settings & { tileUrl?: string }).tileUrl ?? '').trim();
 function ensureMap() {
   if (map || !showMap()) return;
   map = L.map('map', { worldCopyJump: true, zoomControl: true, attributionControl: true }).setView([30, -40], 2);
-  const url = (settings as Settings & { tileUrl?: string }).tileUrl || DEFAULT_TILES;
-  tileLayer = new CachedTiles(url, {
-    maxZoom: 12, subdomains: 'abc', className: url === DEFAULT_TILES ? 'tiles-dark' : '',
-    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-  }).addTo(map);
+  basemap = addBasemap(map, customTiles(), 12);
   markers = L.layerGroup().addTo(map);
   map.on('moveend', () => renderUnworked());
 }
@@ -1187,67 +1189,8 @@ function checkAlerts() {
   if (a.notify && (document.visibilityState !== 'visible' || !document.hasFocus()) && !desktopNotify(nTitle, text, hits[0].sp.id)) void notify(nTitle, text);
 }
 
-// ---- Events editor (Settings → Spots & alerts → Events) ----
-function renderEvents(list: EventDef[]) {
-  const all = allQsos();
-  $('#evList').innerHTML = list.length ? list.map((e, i) => {
-    const pr = progress(e, all);
-    const live = isActive(e);
-    return `<div class="evrow" data-ev="${i}" data-id="${esc(e.id)}">
-      <div class="row">
-        <input class="evemoji sm" value="${esc(e.emoji)}" maxlength="4" aria-label="Icon" />
-        <input class="evname grow" value="${esc(e.name)}" aria-label="Event name" />
-        <label class="inl">From <input type="date" class="evstart" value="${esc(e.start)}" /></label>
-        <label class="inl">To <input type="date" class="evend" value="${esc(e.end)}" /></label>
-        <label class="inl" title="Stations needed for the certificate (0 = all listed)">Goal <input class="evgoal secs" inputmode="numeric" value="${e.goal || ''}" placeholder="all" /></label>
-        <label class="inl"><input type="checkbox" class="evon" ${e.enabled ? 'checked' : ''} /> On</label>
-        <label class="inl"><input type="checkbox" class="evalert" ${e.alert ? 'checked' : ''} /> Alert</label>
-        <div class="spacer"></div>
-        <button type="button" class="sm evdel" data-evdel="${i}" title="Remove this event">Remove</button>
-      </div>
-      <textarea class="evcalls" rows="2" placeholder="Stations, comma or line separated. * matches anything (W1AW/*). List a call twice if it needs two contacts." autocapitalize="characters">${esc(e.calls.join(', '))}</textarea>
-      <input class="evbonus" placeholder="Bonus stations (optional)" autocapitalize="characters" value="${esc((e.bonus ?? []).join(', '))}" />
-      <p class="hint">${live ? '<b class="ok">On now</b> · ' : ''}${pr.count} of ${pr.total || '?'} worked${pr.bonus.size ? ` + ${pr.bonus.size} bonus` : ''}${pr.done ? ' — <b class="ok">complete!</b>' : ''}${pr.worked.size || pr.bonus.size ? `: ${[...pr.worked.keys(), ...pr.bonus.keys()].slice(0, 20).map(esc).join(' ')}` : ''}${e.note ? ` · ${esc(e.note)}` : ''}</p>
-    </div>`;
-  }).join('') : '<p class="hint">No events yet. Pick one below and add the station list from its announcement.</p>';
-}
-function readEvents(): EventDef[] {
-  return [...document.querySelectorAll<HTMLElement>('#evList .evrow')].map((row) => {
-    const v = (c: string) => (row.querySelector(c) as HTMLInputElement).value;
-    const old = settings.events.find((e) => e.id === row.dataset.id);
-    return {
-      id: row.dataset.id!, name: v('.evname').trim() || 'Event', emoji: v('.evemoji').trim() || '⭐',
-      start: v('.evstart') || new Date().toISOString().slice(0, 10), end: v('.evend') || v('.evstart') || new Date().toISOString().slice(0, 10),
-      calls: v('.evcalls').toUpperCase().split(/[\s,;]+/).map((c) => c.trim()).filter(Boolean),
-      bonus: v('.evbonus').toUpperCase().split(/[\s,;]+/).map((c) => c.trim()).filter(Boolean),
-      goal: Math.max(0, Number(v('.evgoal')) || 0),
-      enabled: (row.querySelector('.evon') as HTMLInputElement).checked, alert: (row.querySelector('.evalert') as HTMLInputElement).checked,
-      note: old?.note ?? '',
-    };
-  });
-}
-$('#btnEvAdd').addEventListener('click', () => {
-  const t = EVENT_TEMPLATES[Number(($('#evTemplate') as HTMLSelectElement).value)] ?? EVENT_TEMPLATES[EVENT_TEMPLATES.length - 1];
-  const list = readEvents();
-  const e = newEvent(t);
-  list.push(e);
-  // readEvents keeps notes by id from saved settings; a new event's note comes from its template
-  renderEvents(list.map((x) => (x.id === e.id ? { ...x, note: t.note } : x)));
-});
-$('#evList').addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-evdel]');
-  if (!b) return;
-  const list = readEvents();
-  const ev = list[Number(b.dataset.evdel)];
-  if (!ev || !confirm(`Remove "${ev.name}"? Your QSOs with its stations stay in the log.`)) return;
-  list.splice(Number(b.dataset.evdel), 1);
-  renderEvents(list);
-  // Removed straight away (no need to press Save).
-  settings.events = settings.events.filter((x) => x.id !== ev.id);
-  save(settings);
-  renderSpots();
-  flash(`Removed ${ev.name}`);
-});
+// ---- Events editor (Settings → Spots & alerts → Events; src/ui/eventseditor.ts) ----
+const { renderEvents, readEvents } = initEventsEditor({ settings: () => settings, save: () => save(settings), allQsos: () => allQsos(), changed: () => renderSpots(), flash });
 
 // ---- Settings: the form is built flat; buildSettingsNav (at the end of start-up) arranges it into pages ----
 /** Where late parts of the Settings form go before it's arranged (they're sorted into pages by their headings). */
@@ -2328,6 +2271,7 @@ function updateLogSelUi() {
   const n = logSel.size;
   $('#logSelN').textContent = n ? `${n} selected` : '';
   $('#logMoreSelN').textContent = n ? `(${n})` : '(none)';
+  $('#logMoreSel').hidden = !n;
   document.querySelectorAll<HTMLButtonElement>('#logMore [data-needsel]').forEach((b) => { b.disabled = !n; });
 }
 /** Re-mark selected rows without rebuilding the table. */
@@ -3455,7 +3399,7 @@ function applySettingsForm(final: boolean) {
   const tiles = inp('#sTiles').value.trim();
   if (tiles !== ((settings as Settings & { tileUrl?: string }).tileUrl ?? '')) {
     (settings as Settings & { tileUrl?: string }).tileUrl = tiles;
-    tileLayer?.setUrl(tiles || DEFAULT_TILES);
+    if (map) { basemap?.remove(); basemap = addBasemap(map, tiles, 12); }
   }
   settings.udp = {
     enabled: inp('#sUdpOn').checked, host: inp('#sUdpHost').value.trim() || '127.0.0.1',
@@ -3922,7 +3866,7 @@ $('#btnGps').addEventListener('click', async () => {
 // ---- Location: GPS with a retry, then a manual fallback (src/ui/location.ts) ----
 const getLocation = initLocation({
   platform: () => platform, startText: () => inp('#sGrid')?.value ?? '', home: myLatLon,
-  tileUrl: () => (settings as Settings & { tileUrl?: string }).tileUrl || DEFAULT_TILES,
+  tileUrl: customTiles,
 });
 
 // Callsign lookup settings
@@ -4358,8 +4302,8 @@ setInterval(() => { if (platform === 'electron' && !settings.uploads.hold && set
 // Activation log files (every programme) + online-logbook catch-up
 const dlgPota = $('#dlgPota') as HTMLDialogElement;
 let actG: ActGroup[] = [];
+const actUploads = initActUploads({ settings: () => settings, save: () => save(settings), flash, groups: () => actG, version: __APP_VERSION__ });
 let actPreselect: Set<string> | null = null;
-const groupKey = (g: ActGroup) => `${g.sig}|${g.ref}|${g.date}`;
 /** The first and last QSO times of an activation (ms). */
 const groupSpan = (g: ActGroup): [number, number] => { const t = g.qsos.map((q) => Date.parse(q.timeOn)).filter(Number.isFinite); return t.length ? [Math.min(...t), Math.max(...t)] : [0, 0]; };
 /**
@@ -4419,13 +4363,12 @@ function openActFiles(opts: { preselect?: ActGroup[]; title?: string } = {}) {
   ($('#potaWhen') as HTMLSelectElement).value = opts.preselect ? 'recent' : (actG.length > 20 ? '30d' : 'all');
   renderActFiles();
   renderUploadNote();
-  renderTilesNote();
-  renderParcNote();
+  actUploads.renderNotes();
   if (!dlgPota.open) dlgPota.showModal();
 }
 $('#btnPotaFiles').addEventListener('click', () => openActFiles());
 $('#potaSig').addEventListener('change', renderActFiles);
-$('#potaList').addEventListener('change', () => { renderTilesNote(); renderParcNote(); });
+$('#potaList').addEventListener('change', () => actUploads.renderNotes());
 $('#potaWhen').addEventListener('change', renderActFiles);
 $('#btnPotaSave').addEventListener('click', async () => {
   const chosen = [...document.querySelectorAll<HTMLInputElement>('[data-pg]')].filter((c) => c.checked).map((c) => actG[Number(c.dataset.pg)]);
@@ -4442,105 +4385,6 @@ $('#btnPotaUpload').addEventListener('click', async () => {
   if (platform === 'electron' && settings.uploads.lotwLocation) await lotwUpload(true);
   b.textContent = 'Upload pending now';
   renderUploadNote();
-});
-
-// Tiles on the Air: send tile activations (ADIF + details) with the Tiles API key.
-const tickedGroups = () => [...document.querySelectorAll<HTMLInputElement>('[data-pg]')].filter((c) => c.checked).map((c) => actG[Number(c.dataset.pg)]);
-function renderTilesNote() {
-  const has = actG.some((g) => g.sig === 'Tiles');
-  ($('#potaTiles') as HTMLElement).hidden = !has;
-  if (!has) return;
-  const sent = settings.uploads.tilesSent ?? {};
-  const ticked = tickedGroups().filter((g) => g.sig === 'Tiles');
-  const done = ticked.filter((g) => groupKey(g) in sent).length;
-  const key = settings.uploads.tilesKey;
-  $('#potaTilesNote').textContent = !key ? 'Add your Tiles API key in Settings → Accounts → Tiles on the Air to send tile activations from here.'
-    : !ticked.length ? 'Tick the tile activations to send.'
-    : `${ticked.length} tile activation${ticked.length === 1 ? '' : 's'} ticked${done ? `, ${done} already sent` : ''}.`;
-  ($('#btnPotaTiles') as HTMLButtonElement).disabled = !key || !ticked.length;
-}
-const dlgTiles = $('#dlgTiles') as HTMLDialogElement;
-function askTiles(g: ActGroup): Promise<'sent' | 'skip'> {
-  const { tilesCounts, looksQrp, stackedWith } = tilesMod!;
-  const n = tilesCounts(g.qsos);
-  const st = stackedWith(g);
-  const prev = settings.uploads.tilesSent?.[groupKey(g)];
-  $('#tlHead').innerHTML = `Tile <b class="mono">${esc(g.ref)}</b> on ${g.date}: ${n.qso} contact${n.qso === 1 ? '' : 's'}${n.ft8 ? ` + ${n.ft8} FT8/FT4` : ''}.${prev !== undefined ? ' <span class="warn">Already sent once; sending again makes a second activation.</span>' : ''}`;
-  $('#tlStack').textContent = st.types.length > 1 ? `Stacked with: ${st.types.filter((t) => t !== 'Tile').join(', ')}${st.pota.length ? ` (${st.pota.join(', ')})` : ''}${st.sota.length ? ` (${st.sota.join(', ')})` : ''}.` : '';
-  for (const id of ['tlDist', 'tlElev', 'tlCarry', 'tlNotes']) inp(`#${id}`).value = '';
-  for (const id of ['tlPets', 'tlKids', 'tlAdaptive', 'tlWinlink', 'tlAprs', 'tlVarac']) inp(`#${id}`).checked = false;
-  inp('#tlQrp').checked = looksQrp(g.qsos);
-  inp('#tlPublic').checked = true;
-  $('#tlMsg').textContent = '';
-  const btn = $('#btnTlSend') as HTMLButtonElement;
-  btn.disabled = false; btn.textContent = 'Send';
-  return new Promise((resolve) => {
-    let sent = false;
-    const num = (id: string) => { const v = parseFloat(inp(`#${id}`).value); return v > 0 ? v : undefined; };
-    const send = async () => {
-      btn.disabled = true; btn.textContent = 'Sending…';
-      const r = await tilesMod!.sendTilesActivation(settings.uploads.tilesKey ?? '', g, settings.myCall, __APP_VERSION__, {
-        distance: num('tlDist'), elevation: num('tlElev'), carry: num('tlCarry'),
-        qrp: inp('#tlQrp').checked, pets: inp('#tlPets').checked, kids: inp('#tlKids').checked, adaptive: inp('#tlAdaptive').checked,
-        winlink: inp('#tlWinlink').checked, aprs: inp('#tlAprs').checked, varac: inp('#tlVarac').checked,
-        isPublic: inp('#tlPublic').checked, notes: inp('#tlNotes').value,
-      });
-      if (r.ok) {
-        settings.uploads.tilesSent = { ...(settings.uploads.tilesSent ?? {}), [groupKey(g)]: r.points ?? null };
-        save(settings);
-        sent = true; flash(`${g.ref}: ${r.message}`); dlgTiles.close();
-      } else {
-        $('#tlMsg').textContent = r.network ? `Couldn't reach Tiles: ${r.message}` : r.message;
-        btn.disabled = false; btn.textContent = 'Try again';
-      }
-    };
-    btn.onclick = () => void send();
-    dlgTiles.addEventListener('close', () => { btn.onclick = null; resolve(sent ? 'sent' : 'skip'); }, { once: true });
-    dlgTiles.showModal();
-  });
-}
-let tilesMod: typeof import('./net/tiles') | null = null;
-$('#btnPotaTiles').addEventListener('click', async () => {
-  tilesMod ??= await import('./net/tiles');
-  const list = tickedGroups().filter((g) => g.sig === 'Tiles');
-  let n = 0;
-  for (const g of list) if (await askTiles(g) === 'sent') n++;
-  renderTilesNote();
-  if (list.length > 1) flash(`Sent ${n} of ${list.length} tile activations to Tiles`);
-});
-
-// PARC Community: upload ticked PARC activations' ADIF logs.
-function renderParcNote() {
-  const has = actG.some((g) => g.sig === 'PARC');
-  ($('#potaParc') as HTMLElement).hidden = !has;
-  if (!has) return;
-  const ready = parcReady(settings.spotting.parcKey);
-  const ticked = tickedGroups().filter((g) => g.sig === 'PARC');
-  const sent = settings.uploads.parcSent ?? {};
-  const done = ticked.filter((g) => groupKey(g) in sent).length;
-  $('#potaParcNote').textContent = !ready ? 'Add your PARC API key in Settings → Accounts → Spotting services (PARC issues personal keys: parc-community.com/developers), or save the file and upload it on parc-community.com.'
-    : !ticked.length ? 'Tick the PARC activations to upload.'
-    : `${ticked.length} PARC log${ticked.length === 1 ? '' : 's'} ticked${done ? `, ${done} already uploaded` : ''}.`;
-  ($('#btnPotaParc') as HTMLButtonElement).disabled = !ready || !ticked.length;
-}
-$('#btnPotaParc').addEventListener('click', async () => {
-  const b = $('#btnPotaParc') as HTMLButtonElement;
-  const list = tickedGroups().filter((g) => g.sig === 'PARC');
-  const sent = settings.uploads.parcSent ?? {};
-  const again = list.filter((g) => groupKey(g) in sent);
-  if (again.length && !confirm(`${again.map((g) => `${g.ref} ${g.date}`).join(', ')} ${again.length === 1 ? 'was' : 'were'} already uploaded. Upload ${again.length === 1 ? 'it' : 'them'} again?`)) return;
-  b.disabled = true; b.textContent = 'Uploading…';
-  const msgs: string[] = [];
-  for (const g of list) {
-    const r = await uploadParcLog(parcKey(settings.spotting.parcKey), g, settings.myCall, __APP_VERSION__);
-    if (r.ok) settings.uploads.parcSent = { ...(settings.uploads.parcSent ?? {}), [groupKey(g)]: Date.now() };
-    msgs.push(`${g.ref}: ${r.message}`);
-  }
-  save(settings);
-  b.textContent = 'Upload ticked PARC logs';
-  renderParcNote();
-  $('#potaParcNote').textContent = msgs.join(' · ');
-  flash(msgs.join(' · '), msgs.some((m) => !/Uploaded/.test(m)));
 });
 
 // Awards
@@ -4899,14 +4743,18 @@ async function postedAlerts(call: string): Promise<Set<string>> {
   return out;
 }
 // Schedules and the trip planner load the first time they're opened (they're big, and most sessions don't use them).
+const offlineDeps: OfflineDeps = { customTiles, flash, android: isAndroid() };
+// Saved offline maps go a week after their activation or trip.
+setTimeout(() => void pruneAreas(), 15_000);
 const plannerDeps: Parameters<typeof initPlanner>[0] = {
+  saveOffline: (name, places, until) => saveOffline(offlineDeps, name, places, until),
   getJson: httpGetJson, myGrid: () => settings.myGrid, km: () => settings.units === 'km', flash,
   myCall: () => settings.myCall, postedAlerts: (call) => postedAlerts(call), openUrl: (url) => { window.open(url, '_blank', 'noopener'); },
   spotholeKey: () => settings.spotting.spotholeKey,
   locate: () => getLocation(),
   openTrip: (id) => void tripPlanner().then((t) => t.open(id)),
   nearby: (lat, lon, programs) => nearbyRefs(lat, lon, programs),
-  tileUrl: () => (settings as Settings & { tileUrl?: string }).tileUrl || DEFAULT_TILES,
+  tileUrl: customTiles,
   radioBands: () => radioBandList() ?? BANDS.map((b) => b.name),
   hasVhf: () => !$('#btnSats').classList.contains('gone'),
   showOnMap: (lat, lon, label) => {
@@ -4915,8 +4763,8 @@ const plannerDeps: Parameters<typeof initPlanner>[0] = {
       ensureMap();
       if (!map) return;
       map.setView([lat, lon], 12);
-      L.marker([lat, lon]).bindTooltip(esc(label), { permanent: true, direction: 'top' }).addTo(map);
-      flash('Zoom and pan around the park: the map tiles you see are kept for use without signal');
+      L.circleMarker([lat, lon], { radius: 7, color: '#fff', weight: 2, fillColor: '#f5a524', fillOpacity: 1 }).bindTooltip(esc(label), { permanent: true, direction: 'top' }).addTo(map);
+      flash('Map tiles you look at are kept for use without signal. For the whole area, use Save map for offline in Schedules');
     }, 150);
   },
   startActivation: (acts) => {
@@ -4929,7 +4777,7 @@ const plannerDeps: Parameters<typeof initPlanner>[0] = {
 };
 const tripDeps: Parameters<typeof initTripPlanner>[0] = {
   getJson: httpGetJson, myGrid: () => settings.myGrid, myCall: () => settings.myCall, km: () => settings.units === 'km', flash,
-  tileUrl: () => (settings as Settings & { tileUrl?: string }).tileUrl || DEFAULT_TILES,
+  tileUrl: customTiles,
   activated: () => {
     const set = new Set<string>(Object.keys(importedActivated).map((r) => `POTA|${r.toUpperCase()}`));
     for (const q of qsos) for (const a of q.myActs?.length ? q.myActs : q.mySig && q.myRef ? q.myRef.split(',').map((r) => ({ sig: q.mySig!, ref: r.trim() })) : []) set.add(`${a.sig}|${a.ref.toUpperCase()}`);
@@ -4937,7 +4785,7 @@ const tripDeps: Parameters<typeof initTripPlanner>[0] = {
   },
   postedAlerts: (call) => postedAlerts(call),
   saveFile: (name, text) => void downloadText(name, text),
-  // saveOffline: turned off until the map moves to a provider that allows offline areas (docs/FUTURE.md).
+  saveOffline: (name, places, until) => saveOffline(offlineDeps, name, places.map(([lat, lon]) => ({ lat, lon })), until),
   openUrl: (url) => { window.open(url, '_blank', 'noopener'); },
   openPlanner: (sig, ref, at) => void planner().then((p) => p.open(ref, at, sig)),
 };
@@ -5442,17 +5290,19 @@ setTimeout(() => setup.maybeFirstRun(), 400);
 
 if (new URLSearchParams(location.search).has('demo')) (window as unknown as { __audioHub?: unknown }).__audioHub = hubState;
 
-// ---- Offline map tiles: size and clear (Settings → Advanced) ----
+// ---- Offline maps: saved areas, kept tiles and clear (Settings → Display) ----
 {
   const sec = document.createElement('div');
-  sec.innerHTML = `<div class="row"><span class="hint" id="tileNote">Map tiles kept on this device: …</span><button type="button" class="sm" id="btnTileClear">Clear kept map tiles</button></div>`;
+  sec.innerHTML = `<h3>Maps saved for offline</h3><div id="offAreas"></div>
+    <div class="row"><span class="hint grow" id="tileNote">Map files kept on this device: …</span><button type="button" class="sm" id="btnTileClear">Clear all kept maps</button></div>`;
   settingsPane('field').append(...sec.children);
   const note = async () => {
+    renderSavedAreas($('#offAreas'), () => void note());
     const st2 = await tileCacheStats().catch(() => null);
-    $('#tileNote').textContent = st2 ? `Map tiles kept on this device: ${st2.count} (${(st2.bytes / 1e6).toFixed(1)} MB). They're used when there's no signal; look at a park's map before you go.` : 'This device can\'t keep map tiles.';
+    $('#tileNote').textContent = st2 ? `Map files kept on this device, including places you've viewed: ${st2.count} (${(st2.bytes / 1e6).toFixed(1)} MB). They're used when there's no signal.` : 'This device can\'t keep map tiles.';
   };
   $('#btnSettings').addEventListener('click', () => void note());
-  $('#btnTileClear').addEventListener('click', async () => { if (!confirm('Delete the map tiles kept on this device? Maps will need a signal until you view them again.')) return; await clearTileCache(); void note(); });
+  $('#btnTileClear').addEventListener('click', async () => { if (!confirm('Delete all maps kept on this device, including maps saved for offline? Maps will need a signal until you view or save them again.')) return; await clearTileCache(); forgetAllAreas(); void note(); });
 }
 
 // ---- Tuning and power per mode (Settings → Radio) ----
@@ -5535,44 +5385,11 @@ function phoneBack(): boolean {
   }
   return false;
 }
-// ---- Download your log from QRZ Logbook, LoTW and Club Log into the imported logs (src/net/logbooks.ts) ----
-$('#btnPullBooks').addEventListener('click', () => {
-  let dlg = document.getElementById('dlgPullBooks') as HTMLDialogElement | null;
-  if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'dlgPullBooks'; dlg.className = 'deskdlg'; document.body.append(dlg); }
-  const ready = logbookReady(settings.uploads);
-  const books = Object.keys(LOGBOOK_NAMES) as Logbook[];
-  dlg.innerHTML = `<form method="dialog"><h3>Download from online logbooks</h3>
-    <p class="hint">Brings in the QSOs you have in these logbooks (from any app) as imported logs: they count for worked-before,
-      hunting and awards, and${settings.sync.on ? ' sync to your other devices' : ' go to your other devices if you turn on sync'}. QSOs already in your DitDahDeck log or imported before aren't added twice.
-      eQSL and World Radio League don't let apps download your log.</p>
-    <div class="pblist">${books.map((b) => `<label class="pbrow"><span><input type="checkbox" data-book="${b}" ${ready[b] ? 'disabled' : 'checked'} /> <b>${LOGBOOK_NAMES[b]}</b></span><span class="hint" data-st="${b}">${esc(ready[b] || (b === 'qrz' ? 'Needs a QRZ subscription to download.' : ''))}</span></label>`).join('')}</div>
-    <div class="row"><span class="grow hint" id="pbSum"></span><button value="cancel">Close</button><button type="button" class="primary" id="pbGo">Download</button></div></form>`;
-  const go = dlg.querySelector('#pbGo') as HTMLButtonElement;
-  if (platform === 'web') { go.disabled = true; (dlg.querySelector('#pbSum') as HTMLElement).textContent = 'Needs the desktop or Android app.'; }
-  go.addEventListener('click', async () => {
-    go.disabled = true;
-    const st = (b: string, t: string) => { (dlg!.querySelector(`[data-st="${b}"]`) as HTMLElement).textContent = t; };
-    const mine = new Set(qsos.map(qsoKey));
-    let total = 0;
-    for (const cb of dlg!.querySelectorAll<HTMLInputElement>('[data-book]:checked')) {
-      const b = cb.dataset.book as Logbook;
-      st(b, 'Downloading…');
-      try {
-        const list = b === 'qrz' ? await downloadQrz(settings.uploads.qrzKey, (n) => st(b, `Downloading… ${n} QSOs`))
-          : b === 'lotw' ? await downloadLotw(settings.uploads.lotwUser, settings.uploads.lotwPassword)
-            : await downloadClublog(settings.uploads, settings.myCall);
-        const fresh = list.filter((q) => !mine.has(qsoKey(q)));
-        const added = fresh.length ? await addToHistory(history, fresh, `${LOGBOOK_NAMES[b]} download ${new Date().toISOString().slice(0, 10)}`) : 0;
-        total += added;
-        st(b, `${list.length} QSOs in ${LOGBOOK_NAMES[b]}: ${added} new`);
-      } catch (e) { st(b, (e as Error).message); }
-    }
-    wbIndex = null; renderLog(); updateQInfo();
-    (dlg!.querySelector('#pbSum') as HTMLElement).textContent = `${total} new imported QSO${total === 1 ? '' : 's'}.`;
-    go.disabled = false;
-  });
-  dlg.showModal();
-});
+// ---- Download your log from QRZ Logbook, LoTW and Club Log into the imported logs (src/ui/pullbooks.ts) ----
+$('#btnPullBooks').addEventListener('click', () => openPullBooks({
+  settings: () => settings, platform: () => platform, qsos: () => qsos, history: () => history,
+  changed: () => { wbIndex = null; renderLog(); updateQInfo(); },
+}));
 
 async function importAdifText(name: string, text: string) {
   try {
@@ -5719,50 +5536,8 @@ $('#mcCheck').addEventListener('click', () => void showMacChecks(true));
 // After a crash: offer the diagnostics report (crash details stay on this Mac).
 setTimeout(() => void crashNotice((c) => noteError('crash', `The app's page stopped (${c.reason}, code ${c.exitCode}) at ${c.at} in ${c.version}`), () => document.getElementById('btnDiag')?.click()), 5000);
 
-// ---------- Windows and Linux: new and untested, so say so once per version ----------
-if (platform === 'electron' && desktopOsName() !== 'Mac') {
-  const key = `ditdahdeck.untestedSeen.${__APP_VERSION__}`;
-  let seen = false; try { seen = !!localStorage.getItem(key); } catch { /* ignore */ }
-  if (!seen) setTimeout(() => {
-    const d = document.createElement('dialog');
-    d.className = 'deskdlg';
-    d.innerHTML = `<form method="dialog"><h3>⚠ ${desktopOsName()} version: untested</h3>
-      <p>DitDahDeck for ${desktopOsName()} is brand new. It builds, but nobody has used it with a radio yet, so expect problems.</p>
-      <p>Keep a copy of your log (Logbook ⋯ → Export ADIF), and please tell us what works and what doesn't: Help → Report a Problem, or ivan@k7sty.com.</p>
-      <div class="row"><span class="grow"></span><button value="ok" class="primary">OK, I understand</button></div></form>`;
-    document.body.append(d);
-    d.addEventListener('close', () => { try { localStorage.setItem(key, '1'); } catch { /* ignore */ } d.remove(); }, { once: true });
-    d.showModal();
-  }, 2500);
-}
-
-// ---------- Anonymous usage reports (src/usage.ts): asked once, then one report a day ----------
-hookUsage();
-function setUsage(on: boolean) {
-  settings.stats = { ...(settings.stats ?? defaultUsage()), asked: true, on };
-  if (on && !settings.stats.id) settings.stats.id = newInstallId();
-  save(settings);
-  if (on) void sendUsage();
-}
-const sendUsage = () => navigator.webdriver ? Promise.resolve(false) : sendIfDue(settings, qsos, platform, __APP_VERSION__, (url, body) => httpPostJson(url, body), () => save(settings));
-function askUsage() {
-  // Not in automated browsers (tests): they'd get a window in the way, and must never send reports.
-  if (!statsAvailable() || settings.stats?.asked || !settings.setupDone || navigator.webdriver) return;
-  if (document.querySelector('dialog[open]')) { setTimeout(askUsage, 60_000); return; }
-  const d = $('#dlgUsage') as HTMLDialogElement;
-  d.addEventListener('close', () => setUsage(d.returnValue === 'yes'), { once: true });
-  d.showModal();
-}
-setTimeout(askUsage, 20_000);
-setTimeout(() => void sendUsage(), 60_000);
-setInterval(() => void sendUsage(), 6 * 3600_000);
-$('#usOn').addEventListener('change', () => setUsage(inp('#usOn').checked));
-$('#btnUsShow').addEventListener('click', () => {
-  const pre = $('#usReport') as HTMLElement;
-  const r = usageReport(settings, qsos, platform, __APP_VERSION__);
-  pre.textContent = `${statsAvailable() ? '' : '(Reporting isn\'t switched on in this build yet, so nothing is sent.)\n'}${JSON.stringify({ ...r, id: r.id ? `${r.id.slice(0, 8)}… (random, made on this device)` : '(made when you turn this on)' }, null, 2)}`;
-  pre.hidden = false;
-});
+// ---------- Windows/Linux "untested" notice and anonymous usage reports (src/ui/startnotices.ts) ----------
+initStartupNotices({ settings: () => settings, save: () => save(settings), qsos: () => qsos, platform, version: __APP_VERSION__ });
 
 // ---------- "A newer version is out" (src/ui/updatebar.ts) ----------
 const updateCheck = (manual = false) => checkUpdates(manual, { enabled: () => platform !== 'web' && settings.phone.updateCheck, version: __APP_VERSION__, flash });

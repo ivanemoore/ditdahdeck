@@ -6,6 +6,7 @@ import { bearing, distanceMiles, gridToLatLon, latLonToGrid } from '../geo';
 import { bandOutlook, bestBands, loadPlans, savePlans, scheduleEntries, spotComment, sunTimes, type SavedPlan } from '../plan';
 import { alertForwarding, knownForwarding, parseFreqs, postAlert, scheduleLine, sitesFor, upstreamFor, type ScheduleItem } from '../schedule';
 import L from 'leaflet';
+import { addBasemap } from '../basemap';
 import { lookupRef, normGrid, type NearbyRef } from '../spots/refs';
 import { PROGRAMS, SPOT_ONLY_PROGRAMS } from '../spots/spots';
 import { loadTrips } from '../trip';
@@ -38,7 +39,9 @@ export interface PlannerDeps {
   openTrip: (id: string) => void;
   /** References of these programs within about 10 km of a point (Spothole, or saved for offline). */
   nearby: (lat: number, lon: number, programs: string[]) => Promise<NearbyRef[]>;
-  /** The map tiles' address. */
+  /** Save the map around places for use without signal (OpenFreeMap). */
+  saveOffline?: (name: string, places: { lat: number; lon: number }[], until: Date) => void;
+  /** A custom raster tile address from Settings, or '' for the default map. */
   tileUrl: () => string;
 }
 const SCHED_PROGRAMS = PROGRAMS.filter((p) => !SPOT_ONLY_PROGRAMS.includes(p));
@@ -315,7 +318,7 @@ export function initPlanner(d: PlannerDeps) {
     const at: [number, number] | null = park ? [park.lat, park.lon] : gridToLatLon(d.myGrid());
     if (!pickMap) {
       pickMap = L.map($('plPickMapBox'), { zoomControl: true }).setView(at ?? [39, -98], at ? 11 : 4);
-      L.tileLayer(d.tileUrl(), { maxZoom: 17, className: 'tiles-dark', attribution: '© OpenStreetMap contributors' }).addTo(pickMap);
+      addBasemap(pickMap, d.tileUrl(), 17);
       pickLayer = L.layerGroup().addTo(pickMap);
       pickMap.on('click', (e: L.LeafletMouseEvent) => void pickPlace(e.latlng.lat, e.latlng.lng));
     } else if (at && !pickAt) pickMap.setView(at, 11);
@@ -448,7 +451,7 @@ export function initPlanner(d: PlannerDeps) {
       <div class="row"><input id="plComment" class="grow" maxlength="120" value="${esc(comment)}" /><button type="button" class="sm" id="plCopy">Copy</button></div>
       <h3>Before you go</h3>
       <ul class="plcheck">
-        <li><button type="button" class="sm" id="plMap">${icon('map')} Show it on the map</button> <span class="hint">Zoom in the way you'll want it there: map tiles you've looked at are kept, so the map works without signal.</span></li>
+        <li><button type="button" class="sm" id="plMap">${icon('map')} Show it on the map</button>${d.saveOffline ? ` <button type="button" class="sm" id="plOffline" title="Download the map about 8 km around this place, so it works without phone signal">${icon('save')} Save map for offline</button>` : ''}</li>
         <li class="hint">Charge the battery, and check the site's rules and opening hours${park.sig === 'POTA' && park.ref ? ` (<a href="https://pota.app/#/park/${encodeURIComponent(park.ref)}" target="_blank" rel="noopener">${esc(park.ref)} on pota.app</a>)` : ''}.</li>
       </ul>
       ${scheduleHtml(t0, mins)}
@@ -456,6 +459,7 @@ export function initPlanner(d: PlannerDeps) {
     $<HTMLInputElement>('plComment').addEventListener('input', (e) => { comment = (e.target as HTMLInputElement).value; commentEdited = true; });
     $('plCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(comment); d.flash('Spot comment copied'); } catch { d.flash('Couldn\'t copy: select the text and copy it', true); } });
     $('plMap').addEventListener('click', () => { if (park) { d.showOnMap(park.lat, park.lon, park.ref || park.name); dlg.close(); } });
+    document.getElementById('plOffline')?.addEventListener('click', () => { if (park && d.saveOffline) d.saveOffline(`${park.ref ? `${park.ref} ` : ''}${park.name}`.trim() || park.grid, [{ lat: park.lat, lon: park.lon }], start()); });
     $('plSave').addEventListener('click', () => {
       if (!park) return;
       saveCur(t0, mins);

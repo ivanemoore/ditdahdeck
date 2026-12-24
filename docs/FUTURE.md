@@ -33,17 +33,6 @@ QSOs still land in DitDahDeck's log.
 - **An fldigi bridge** (its XML-RPC interface) so any fldigi mode can use DitDahDeck's rig control and log.
 - **Battery voltage on the QMX and G90.** Neither reports its supply voltage over CAT (the QMX CAT manual has no
   voltage command; Hamlib has none for the G90), so only the FT-710 shows it.
-- **TODO: move the map to OpenFreeMap, then bring back offline maps.** Trips → Save maps for offline is turned off,
-  because OpenStreetMap's tile servers don't allow downloading areas ahead. OpenFreeMap (openfreemap.org, free, no
-  key, OpenStreetMap data) allows offline downloads of up to 3,000 tiles and 50 MB each, with at most 4 parallel
-  requests and an app User-Agent. The plan:
-  - Switch the whole map to OpenFreeMap's vector tiles, drawn with MapLibre (in Leaflet through maplibre-gl-leaflet,
-    or replacing Leaflet), keeping a dark style close to today's.
-  - Offline areas only for scheduled activations and trip stops: about 10–15 km around each, not the route between,
-    each one a separate download the user starts (Save map), well under 3,000 tiles.
-  - Delete saved areas some time after the activation or trip date.
-  - The tile cache, Settings → Advanced map storage, and the guide's "Maps without signal" need updating to match.
-  About a day's work.
 - **Splitting the rest of main.ts.** The page markup, the Digital-screen strip, the keypad, saving files, the update
-  notice and the desktop integration are in their own files now; the settings dialog, spots table and logbook
-  wiring are next. Each is big and touches most of the app, so it's best done on its own with a full test pass.
+  notice, the desktop integration, the Tiles/PARC uploads, the logbook downloads, the events editor and the start-up
+  notices are in their own files now; the settings dialog, spots table, map and logbook wiring are next. Each is big and touches most of the app, so it's best done on its own with a full test pass.

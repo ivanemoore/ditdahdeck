@@ -15,7 +15,6 @@ import { THEMES } from '../themes';
 const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const SIGS = PROGRAMS;
 export const RIG_MODES: Mode[] = ['LSB', 'USB', 'CW', 'CW-R', 'AM', 'FM', 'DATA-U', 'DATA-L', 'RTTY'];
-export const DEFAULT_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
 export type Pane = 'map' | 'log' | 'band' | 'none';
 
@@ -93,17 +92,21 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="tools">
       <button type="button" id="btnHelp" class="sm icob" title="Help for this screen: what every button does" aria-label="Help">${icon('help')}</button>
       <button type="button" id="propPill" class="sm proppill icob" aria-label="Solar flux, K-index and band conditions"></button>
+      <span class="tsep" id="tsep1" aria-hidden="true"></span>
       <button id="btnMap" class="sm icob ${pane() === 'map' ? 'on' : ''}" title="Map: show the map on the right (click again to hide)" aria-label="Map">${icon('map')}</button>
       <button id="btnBandMap" class="sm icob ${pane() === 'band' ? 'on' : ''}" title="Band map: spots on a frequency scale (click again to hide)" aria-label="Band map">${icon('bandmap')}</button>
+      <button id="btnLogbook" class="sm icob ${logShown() ? 'on' : ''}" title="Logbook: show it on the right (click again to hide)" aria-label="Logbook">${icon('book')}<span id="logCount" class="pill icopill">0</span></button>
+      <button id="btnWf" class="sm icob" title="Waterfall across the bottom of the screen: click a signal to tune the radio to it. PSK, RTTY, Olivia, Feld Hell and WSPR are on the Digital screen." aria-label="Waterfall">${icon('waterfall')}</button>
+      <span class="tsep" id="tsep2" aria-hidden="true"></span>
       <button id="btnFt8" class="sm gone" title="Digital modes full screen (FT8, FT4, PSK, RTTY, Olivia, Feld Hell, WSPR); click again to go back to spots">Digital</button>
       <button id="btnAct" class="sm icob" title="Activate: note the calls you hear in a pile-up and log them one by one" aria-label="Activate">${icon('megaphone')}</button>
       <button id="btnCwToggle" class="sm gone" title="CW keyboard">CW</button>
       <button id="btnVkToggle" class="sm" hidden title="Voice keyer">Voice</button>
+      <span class="tsep" id="tsep3" aria-hidden="true"></span>
       <button id="btnCal" class="sm icob" title="Calendar: contests and operating events coming up, with their rules, exchange and how to take part" aria-label="Calendar">${icon('calendar')}</button>
-      <button id="btnWf" class="sm icob" title="Waterfall across the bottom of the screen: click a signal to tune the radio to it. PSK, RTTY, Olivia, Feld Hell and WSPR are on the Digital screen." aria-label="Waterfall">${icon('waterfall')}</button>
       <button id="btnSats" class="sm gone" title="FM satellite passes over you, with the Doppler-corrected frequencies to dial on a handheld">Sats</button>
-      <button id="btnLogbook" class="sm icob ${logShown() ? 'on' : ''}" title="Logbook: show it on the right (click again to hide)" aria-label="Logbook">${icon('book')}<span id="logCount" class="pill icopill">0</span></button>
-      <button id="btnField" class="sm fieldbtn" title="Field mode: bigger text and higher contrast for sunlight (click again for normal)" aria-label="Field mode">${icon('sun')}</button>
+      <span class="tsep" id="tsep4" aria-hidden="true"></span>
+      <button id="btnField" class="sm fieldbtn" title="Sunlight (field mode): bigger text and higher contrast for using it outdoors (click again for normal)" aria-label="Sunlight mode">${icon('sun')}<span class="tlabel">Sunlight</span></button>
       <button id="btnSettings" class="sm" aria-label="Settings" title="Settings">${icon('gear')}</button>
     </div>
   </div>
@@ -142,30 +145,35 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
           <button class="sm" id="btnLogPlace" ${pane() === 'map' && logShown() ? '' : 'hidden'} title="Put the logbook below the map or to its right">${settings.logView.place === 'below' ? `${icon('right')} Right` : `${icon('below')} Below`}</button>
           <button class="sm" id="btnLogStats" title="Statistics: programs, countries, states, events">Stats</button>
           <div class="pmenu-wrap"><button class="sm" id="btnLogMore" aria-label="More" title="Import, export, upload, columns…">⋯</button>
-            <div class="pmenu" id="logMore" hidden>
+            <div class="pmenu logmore" id="logMore" hidden>
+              <div id="logMoreSel" hidden>
               <b class="pmh">Selected <span id="logMoreSelN"></span></b>
               <button type="button" id="btnSelLogger" data-needsel>Send selected to the logger (UDP)</button>
               <button type="button" id="btnSelUpload" data-needsel>Send selected to online logbooks</button>
               <button type="button" id="btnSelExport" data-needsel>Export selected as ADIF</button>
               <button type="button" id="btnSelCabrillo" data-needsel title="A Cabrillo log (the format contest sponsors ask for) of the selected QSOs">Export selected as Cabrillo (contest log)…</button>
-              <button type="button" id="btnSelDelete" data-needsel>Delete selected</button>
+              <button type="button" id="btnSelDelete" data-needsel class="danger">Delete selected</button>
               <button type="button" id="btnSelClear" data-needsel>Clear the selection</button>
-              <b class="pmh">Logbook</b>
+              </div>
+              <b class="pmh">Get QSOs</b>
               <button type="button" id="btnImport">Import ADIF…</button>
               <button type="button" id="btnPullBooks">Download from QRZ, LoTW, Club Log…</button>
+              <b class="pmh">Save and send</b>
               <button type="button" id="btnExport">Export ADIF (what's shown)</button>
               <button type="button" id="btnExportCab" title="A Cabrillo log (the format contest sponsors ask for) of what's shown">Export Cabrillo (what's shown)…</button>
-              <button type="button" id="btnLogCols">Columns…</button>
-              <button type="button" id="btnFindDupes">Find duplicates</button>
-              <button type="button" id="btnAwards">Statistics…</button>
-              <button type="button" id="btnSummaries">Activation summaries…</button>
-              <button type="button" id="btnGoals">Goals and streak…</button>
-              <button type="button" id="btnQslNeed">Still to confirm…</button>
               <button type="button" id="btnPotaFiles">Activation log files…</button>
               <button type="button" id="btnUploadPending">Upload pending to online logbooks</button>
               <button type="button" id="btnResend">Re-send today's QSOs to the logger</button>
-              <button type="button" id="btnClearHist">Clear imported history</button>
-              <button type="button" id="btnClearLog">Clear DitDahDeck's log</button>
+              <b class="pmh">Review</b>
+              <button type="button" id="btnSummaries">Activation summaries…</button>
+              <button type="button" id="btnGoals">Goals and streak…</button>
+              <button type="button" id="btnQslNeed">Still to confirm…</button>
+              <button type="button" id="btnFindDupes">Find duplicates</button>
+              <button type="button" id="btnLogCols">Columns…</button>
+              <button type="button" id="btnAwards" hidden>Statistics…</button>
+              <hr />
+              <button type="button" id="btnClearHist" class="danger" title="Remove QSOs imported from ADIF files or downloaded from online logbooks (your DitDahDeck log stays)">Clear imported logs</button>
+              <button type="button" id="btnClearLog" class="danger">Clear DitDahDeck's log</button>
             </div>
           </div>
           <input type="file" id="fImport" accept=".adi,.adif,.ADI,.ADIF,.txt,text/plain" multiple hidden />
@@ -851,7 +859,8 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label style="width:140px">Range ring <select id="moRange"><option value="0">Off</option>${[100, 250, 500, 1000, 2000].map((n) => `<option value="${n}">${n} ${settings.units}</option>`).join('')}</select></label>
     </div>
     <p class="hint">Not-worked grids are drawn for the part of the world on screen (zoom in to see them). In Digital mode the map shows only spots for the digital mode you're on.</p>
-    <label>Map tiles URL <input id="sTiles" placeholder="${DEFAULT_TILES}" /></label>
+    <label>Custom map tiles URL <input id="sTiles" placeholder="Empty: OpenFreeMap (can be saved for offline use)" /></label>
+    <p class="hint">Leave empty for the standard map. A custom raster address like <code>https://tile.example.org/{z}/{x}/{y}.png</code> replaces it; places you view are kept, but areas can't be saved ahead from a custom server.</p>
     <label>CW macros, one per line as <code>Label | text</code> — {MYCALL} {CALL} {STATE} {PARK}
       <textarea id="sMacros" rows="5"></textarea>
     </label>

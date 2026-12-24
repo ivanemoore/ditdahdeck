@@ -123,8 +123,31 @@ and run `npm run android:release`.
 8. **Closed testing track → Create release →** upload `DitDahDeck-x.y.z.aab` → add testers (email list or a
    Google Group) → share the opt-in link. After 14 days with 12+ testers, **apply for production access**.
 
+### Play Console checklist (what tripped us up the first time)
+- [ ] **Upload the `.aab`, not the `.apk`.** Play only takes the App Bundle (`DitDahDeck-x.y.z.aab` in the release
+      assets). The `.apk` is for people installing straight from GitHub.
+- [ ] **Version code goes up every upload.** It's worked out from the version (1.0.0-beta.3 → 1000003); Play refuses a
+      code it has seen, so bump the version in `package.json` before the release build.
+- [ ] **Release notes** for the track: a few lines from `docs/RELEASE-NOTES.md` (500 characters at most per language).
+- [ ] **Foreground service permissions** (App content → Foreground service permissions): DitDahDeck declares
+      *connectedDevice* (the radio over USB/Bluetooth) and *microphone* (decoding the radio's audio in the
+      background). Play asks for a short **video** showing each in use: the unlisted YouTube video of an activation with
+      the screen off (https://youtu.be/fIl0koi8iB0) covers them; record a new one if the background features change.
+- [ ] **Data safety** answers match `docs/privacy.md`. Update both together if a new service is added (this release:
+      OpenFreeMap for maps, the anonymous usage reports).
+- [ ] **Testers:** the closed-testing track needs a tester list (Testers tab → Create email list, add addresses, tick
+      it, Save). The **opt-in link** only appears after Google has reviewed the first closed release, so it's normal not
+      to see it straight after submitting.
+- [ ] **Countries:** the track's countries are set per track (Countries / regions tab). Adding countries later is a
+      change that goes to review on its own, so batch it with the next release if you can.
+- [ ] **Send changes for review** on the Publishing overview page. Nothing reaches testers until you do, and review
+      takes from hours to a few days.
+- [ ] **12 testers for 14 days** (personal accounts): count from when the twelfth tester opted in. Then **Apply for
+      production** on the Dashboard.
+
 ### Each later update
-Bump the version, tag, wait for the release build, upload the new `.aab` to the Production track.
+Bump the version, tag, wait for the release build, upload the new `.aab` to the Production track (or the closed
+testing track while still in testing), add release notes, and **Send changes for review**.
 
 
 ## Where each app keeps its data

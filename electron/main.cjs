@@ -100,8 +100,8 @@ function createWindow() {
   ses.setDevicePermissionHandler((details) => details.deviceType === 'serial');
   ses.setPermissionRequestHandler((_wc, permission, cb) => cb(['media', 'wake-lock', 'notifications', 'geolocation'].includes(permission)));
 
-  // OpenStreetMap's tile policy asks apps to identify themselves; file:// pages send no Referer.
-  ses.webRequest.onBeforeSendHeaders({ urls: ['https://tile.openstreetmap.org/*'] }, (details, cb) => {
+  // OpenStreetMap's and OpenFreeMap's tile policies ask apps to identify themselves; file:// pages send no Referer.
+  ses.webRequest.onBeforeSendHeaders({ urls: ['https://tile.openstreetmap.org/*', 'https://tiles.openfreemap.org/*'] }, (details, cb) => {
     details.requestHeaders['User-Agent'] = `DitDahDeck/${app.getVersion()} (Electron)`;
     details.requestHeaders['Referer'] = 'https://github.com/ivanemoore/ditdahdeck';
     cb({ requestHeaders: details.requestHeaders });

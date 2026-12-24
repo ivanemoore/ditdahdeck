@@ -256,6 +256,8 @@ whether you've worked them before.
    Tiles spots); the other programs go through Spothole (it needs a Spothole API key) or, without one, a DX cluster.
    The keys go in Settings → Accounts → Spotting services. With a Spotted Ham API key (get it at spottedham.com →
    API Keys, and tick it on in Settings → Spots & alerts → Self-spotting), every Spot me also goes to Spotted Ham. Self-spots made without signal are sent when you're back online.
+
+   ![The first Spot me of an activation opens the spot window](howto/23-spot-me.png)
 3. Work your hunters: on the Activate page for phone and CW, or on the Digital screen for FT8/FT4.
 4. **Re-spot** when it goes quiet. **P2P** in the activation bar counts other activators you haven't worked on
    that band today; click it to show only them.
@@ -278,7 +280,10 @@ are in the list too, marked with the trip's name.
   location**). The parks, summits and other references within about 10 km show on the map and in a list, with how far
   each is and a note when it may be too far to count. Tick the ones you want (one place can count for several
   programs) and press **Use these**: the first becomes the schedule's reference, the others go with it, and the
-  grid is set to the spot you clicked.
+  grid is set to the spot you clicked. Parks, forests and wilderness areas are shaded green with a dashed edge, so you
+  can see whether you'll be inside one.
+
+  ![Pick on map: references near where you'll set up](howto/22-pick-on-map.png)
 - **Grid:** where you'll set up. It starts at the reference's point. **From GPS** uses where the device is now, and you
   can type a grid for your spot inside a big area such as a forest. **From reference** puts it back. Sun times,
   distance and what's posted all use it.
@@ -293,7 +298,8 @@ are in the list too, marked with the trip's name.
   Until then, add it on the program's own site: **Open pota.app** (SOTAwatch, WWFF and so on) takes you there, and
   **Copy** copies the details. Those sites only take it from you, signed in there. **Check** looks for it on Spothole.
 - **Save** keeps it. **Start this activation now** sets its references as what you're activating. **Show it on the
-  map** keeps its map tiles for use without signal.
+  map** shows the place on the main map. **Save map for offline** downloads the map about 8 km around it, so it works
+  without phone signal (see [Maps without signal](#maps-without-signal)).
 - **A trip's activation:** its references and times come from the trip, so change those in Trips (**Open the trip**).
   The frequencies, modes, comment, grid and posting you set here are kept when the trip changes.
 
@@ -709,14 +715,20 @@ from event stations are tagged, and Stats → Events shows which stations you've
   night vision, and turns the map, waterfalls and pictures red too), or any other theme. **Darken after dark** dims
   the whole screen as well (0–70 %).
 - **Text sizes** (Settings → Display) go down to 8 px for the text, menus, spot list and log bar.
-- **☀︎** (next to ⚙︎) switches to field mode: text a quarter bigger and higher contrast, for sunlight. Click again
+- **☀︎ Sunlight** (next to ⚙︎) switches to field mode: text a quarter bigger and higher contrast, for sunlight. Click again
   for normal.
 - **Battery:** with the FT-710, the radio's supply voltage shows next to the clock. Set **Low battery below V** in
   Settings → Display to have it turn red and warn you (it's judged on receive, since voltage dips while
   transmitting). The G90 and QMX don't report their voltage over CAT.
-- **Maps without signal:** map tiles you've looked at are kept for 90 days. Before you leave, look at the park's
-  map, zoomed the way you'll want it. DitDahDeck doesn't download map areas ahead from OpenStreetMap's servers,
-  because their usage policy doesn't allow it. Settings → Advanced shows how much is kept and can clear it.
+- <a id="maps-without-signal"></a>**Maps without signal:** the map comes from OpenFreeMap (OpenStreetMap data). Places you've looked
+  at are kept on the device. To have a park's map before you go, press **Save map for offline** in its schedule, or
+  **Save maps for offline** in a trip (it saves about 8 km around each stop, not the roads between). OpenFreeMap allows
+  up to 3,000 tiles or 50 MB in one download, so a trip with many stops comes in parts, each with its own Download
+  button. Saved maps are deleted a week after the activation or trip. Settings → Display lists them (with **Delete**),
+  shows how much is kept, and **Clear all kept maps** removes everything. A custom tile server (Settings → Display) is
+  never downloaded ahead.
+
+  <img src="howto/24-save-offline.png" alt="Save map for offline" width="420" />
 - **Parks and summits near you** and the **offline callsign database** are in Settings → Advanced.
 - **Second backup copy** (computer app, Settings → Sync & backup → Log backups): pick a folder in iCloud Drive (or
   OneDrive, Google Drive, Dropbox) and every backup is written there too.

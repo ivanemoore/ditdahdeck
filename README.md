@@ -182,7 +182,8 @@ send: spots, uploads, sync to your own Google Drive, and an anonymous usage repo
 ## License
 DitDahDeck is free software under the [GNU General Public License v3.0 or later](LICENSE). It includes the
 [ft8ts](https://www.npmjs.com/package/@e04/ft8ts) FT8/FT4 decoder (GPL-3.0), Leaflet (BSD-2-Clause) and
-Ham2K's callsign libraries (MIT). Map tiles © OpenStreetMap contributors.
+Ham2K's callsign libraries (MIT), MapLibre GL JS (BSD-3-Clause) and maplibre-gl-leaflet (ISC). Maps from
+[OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://openmaptiles.org), data © OpenStreetMap contributors.
 
 ## Logo
 The DitDahDeck mark is a Morse straight key sending radio waves, with **D** in Morse (dah-dit-dit) underneath.
