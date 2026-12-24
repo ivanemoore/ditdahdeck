@@ -4115,7 +4115,7 @@ $('#btnSendSpot').addEventListener('click', async () => {
 const saveFiles = (files: SaveFile[]) => saveFilesNow(files, flash);
 const backupUi = initBackup({
   backup: () => settings.backup, save: () => save(settings), qsos: () => qsos, history: () => history.qsos,
-  flash, saveFiles, settingsPane: settingsPane('logging'), menuAfter: $('#btnExport'),
+  flash, saveFiles, settingsPane: settingsPane('sync'), menuAfter: $('#btnExport'),
   restore: async (files) => {
     for (const f of files) {
       const recs = parseAdif(f.text).map(adifToQso).filter((q): q is Qso => !!q);
@@ -4147,7 +4147,7 @@ const sync = initSync({
 onLogSaved(() => sync.soon());
 onSettingsSaved(() => sync.soon());
 initSyncUi({
-  pane: settingsPane('logging'), settings: () => settings as unknown as Record<string, unknown> & { sync: Settings['sync'] }, save: () => save(settings),
+  pane: settingsPane('sync'), settings: () => settings as unknown as Record<string, unknown> & { sync: Settings['sync'] }, save: () => save(settings),
   sync, saveFiles, flash, version: __APP_VERSION__,
   beforeRestart: async () => { await unkeyAll(); saveLog(qsos); },
 });

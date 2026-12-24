@@ -593,11 +593,11 @@ if a file is already there you choose to replace it or keep both.
   pending**, or select QSOs and **Send selected to online logbooks**.
 - QSOs logged without signal wait, and go up when the connection comes back.
 - **UDP logging** (Settings → Logging → Logging over UDP) sends each QSO to Ham2K PoLo or another logger as you log it.
-- **Log backups** (Settings → Logging): the Mac app saves your log as ADIF files once a day (when it changed) and
+- **Log backups** (Settings → Sync & backup): the Mac app saves your log as ADIF files once a day (when it changed) and
   when you press QRT, in Documents/DitDahDeck Backups or a folder you choose (put it in iCloud Drive to keep a copy
   off the computer). On a phone, Logbook ⋯ → **Back up the log now** saves through the share sheet, and you can turn
   on a weekly reminder. Restore with Logbook ⋯ → Import ADIF.
-- **Sync between your devices** (Settings → Logging → Sync between devices): press **Sync with Google Drive…**, sign
+- **Sync between your devices** (Settings → Sync & backup): press **Sync with Google Drive…**, sign
   in with your Google account, and do the same on your other devices. Your log, settings and saved lists (trips,
   plans, park lists, what's been uploaded where, confirmations) then stay the same everywhere. Each device keeps its
   own radio, port, audio and screen layout. QSOs logged on two devices while offline both arrive, edits and deletions
@@ -674,7 +674,7 @@ from event stations are tagged, and Stats → Events shows which stations you've
   map, zoomed the way you'll want it. DitDahDeck doesn't bulk-download maps, because OpenStreetMap's
   volunteer-run servers ask apps not to. Settings → Advanced shows how much is kept and can clear it.
 - **Parks and summits near you** and the **offline callsign database** are in Settings → Advanced.
-- **Second backup copy** (Mac, Settings → Logging → Log backups): pick a folder in iCloud Drive (or Google Drive,
+- **Second backup copy** (Mac, Settings → Sync & backup → Log backups): pick a folder in iCloud Drive (or Google Drive,
   Dropbox) and every backup is written there too.
 - **USB drops:** with **Reconnect by itself if the USB connection drops** on (Settings → Radio, on by default), the
   app opens the radio again when it comes back, and un-keys it. After three drops in 90 seconds it stops and asks
@@ -755,7 +755,7 @@ On a phone the frequency is at the top and spots are cards. Settings → Display
   "Always"). Turn this off with **Connect when the radio's USB cable is plugged in**.
 - **Log backups:** once a day, and when you press QRT, DitDahDeck keeps ADIF copies of the log on the phone, and
   Android's Google backup copies them to your Google account. On a new or reset phone, DitDahDeck offers to put the
-  log back. Settings → Logging → Log backups shows the last backup and has **Save a copy to Drive…**.
+  log back. Settings → Sync & backup → Log backups shows the last backup and has **Save a copy to Drive…**.
 - **New versions:** DitDahDeck says when a newer version is out, with a button to get it (turn this off in
   Settings → Display → Phone).
 - **Wallpaper colors:** on Android 12 and newer, **Use the phone's wallpaper colors** gives DitDahDeck the accent

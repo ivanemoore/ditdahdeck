@@ -1,4 +1,4 @@
-// Settings → Logging → "Sync and settings files": Google Drive sync between your devices, the optional passphrase
+// Settings → Sync & backup: Google Drive sync between your devices, the optional passphrase
 // for passwords and API keys, and exporting / importing a settings file.
 import { platform } from '../platform';
 import { syncConfigured } from '../sync/config';
