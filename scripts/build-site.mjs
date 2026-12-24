@@ -11,6 +11,8 @@ const read = (p) => readFileSync(root + p, 'utf8');
 const REPO = 'https://github.com/ivanemoore/ditdahdeck';
 /** Google Analytics for the website only, never the app: the "G-" measurement ID, or '' for none. */
 const ANALYTICS = 'G-THWHR3F6GB';
+const SITE = 'https://www.ditdahdeck.com/';
+const address = (name) => SITE + (name === 'index' ? '' : `${name}.html`);
 const NAV = [['how-it-works', 'How it works'], ['download', 'Download'], ['guide', 'Guide'], ['stats', 'Numbers'], ['support', 'Get help'], ['contribute', 'Contribute']];
 
 /** The same heading ids GitHub makes, so links between sections work in both places. */
@@ -63,6 +65,8 @@ function page(name, title, description, body, wide = false) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${attr(title)}</title>
 <meta name="description" content="${attr(description)}">
+<link rel="canonical" href="${address(name)}">
+<meta property="og:url" content="${address(name)}">
 <meta property="og:title" content="${attr(title)}">
 <meta property="og:description" content="${attr(description)}">
 <meta property="og:image" content="https://www.ditdahdeck.com/howto/01-main.png">
@@ -128,5 +132,9 @@ for (const [n, html] of Object.entries(files)) {
     if (target.endsWith('.html') ? !files[target] || (id && !files[target].includes(`id="${id}"`)) : !siteFiles.has(target)) bad.push(`${n}: ${url}`);
   }
 }
+// For search engines: the list of pages, and where to find it.
+const urls = Object.keys(files).map((n) => `  <url><loc>${address(n.slice(0, -5))}</loc></url>`).join('\n');
+writeFileSync(`${root}site/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
+writeFileSync(`${root}site/robots.txt`, `User-agent: *\nAllow: /\n\nSitemap: ${SITE}sitemap.xml\n`);
 if (bad.length) { console.error(`Broken links in the website:\n  ${bad.join('\n  ')}`); process.exit(1); }
 console.log(`Website: ${Object.keys(files).length} pages in site/`);

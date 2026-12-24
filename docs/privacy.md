@@ -77,7 +77,7 @@ Each of these services has its own privacy policy. DitDahDeck sends them nothing
 feature you use.
 
 ## The website
-The app has no analytics. The website, ditdahdeck.com, uses Google Analytics to count visits, which pages are read and
+The app has no Google Analytics. The website, ditdahdeck.com, uses Google Analytics to count visits, which pages are read and
 which downloads are clicked. Google receives details such as your browser, device type, rough location and the page
 that sent you. It uses cookies to tell a returning visitor from a new one, except in the EU/EEA, the UK and Switzerland,
 where no analytics cookies are set. Advertising features are off. If your browser sends the Global Privacy Control
