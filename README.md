@@ -8,7 +8,7 @@
 # DitDahDeck
 
 Free, open-source rig control, spots, logging, FT8/FT4, CW and other digital modes for amateur radio, in the shack and in the park.
-Works with the **Yaesu FT-710**, **Xiegu G90**, **QRP Labs QMX/QMX+** and **(tr)uSDX**, plus any radio without CAT (a handheld, say) set up by hand, on a Mac and on Android.
+Works with the **Yaesu FT-710**, **Xiegu G90**, **QRP Labs QMX/QMX+** and **(tr)uSDX**, plus any radio without CAT (a handheld, say) set up by hand, on a Mac, Windows or Linux computer and on Android.
 
 This exists because I wanted something that worked for me with the things I wanted it to have.  There are some things that I haven't seen elsewhere and a lot of things that everyone else is doing.  No real re-invention of anything here.  I put it up on github in case there are others that line up with what I like and use.  I personally have a FT-710 and a Xiegu G90 and a QMX on the way so those are the radios this will support to begin with. I have some ideas of other things I want to do but for now I'm focusing on these with primary on the FT-710 and G90.   
 
@@ -24,13 +24,18 @@ logbook and uploads, with screenshots.
   (one file for Apple silicon and Intel).
   Drag DitDahDeck to Applications. The app isn't signed with an Apple Developer ID yet, so the first time macOS
   refuses to open it: go to System Settings → Privacy & Security and press **Open Anyway**.
-- **Android:** the `.apk` from the same places (Google Play later). Open it on the
-  phone or tablet and allow "install unknown apps" for your browser or file manager.
+- **Windows** (10/11, x64 or ARM): the installer from the same places. It isn't signed with a Microsoft certificate
+  yet, so Windows may say "Windows protected your PC": press **More info → Run anyway**.
+- **Linux** (x64, or ARM64 such as a Raspberry Pi 4/5): an AppImage or a .deb. Run
+  `sudo usermod -aG dialout $USER` once (then log out and in) so the app can open the radio's USB port.
+- **Android:** the `.apk` from the same places. Google Play is coming: it needs 12 testers first, so if you'd like to
+  help, see [the download page](https://www.ditdahdeck.com/download.html#testers). Open the `.apk` on the phone or
+  tablet and allow "install unknown apps" for your browser or file manager.
 - **Web:** runs in Chrome or Edge for rig control and spots (no UDP logging or uploads).
 
 | | What you get |
 |---|---|
-| **Mac app** | USB serial, radio audio for FT8/FT4/CW/PSK/RTTY/Olivia/Hell/WSPR, UDP logging (PoLo, Log4OM…), spots, online logbook uploads, LoTW signing with TQSL |
+| **Computer app** (Mac, Windows, Linux) | USB serial, radio audio for FT8/FT4/CW/PSK/RTTY/Olivia/Hell/WSPR, UDP logging (PoLo, Log4OM…), spots, online logbook uploads, LoTW signing with TQSL |
 | **Android app** | USB serial over OTG, radio audio, UDP logging to PoLo on the same device, spots, online logbook uploads |
 | Web (Chrome) | rig control and spots only (browsers can't send UDP) |
 
@@ -39,7 +44,7 @@ logbook and uploads, with screenshots.
   S/PO/SWR meters, a SPLIT indicator, and a **Rig ▾** panel with the radio's filters, noise reduction, notch, split
   and RIT/XIT. Profiles remember a radio's port, power and audio settings. Optional tuning on band change (at the
   lowest power, then the power goes back) and a power setting per mode for each radio.
-- **Spots:** POTA, SOTA, WWFF, HOTA, WWBOTA, LLOTA, Tiles on the Air, GMA, HEMA, DTMBA, JCC, DFCF, IIA and more through
+- **Spots:** POTA, SOTA, WWFF, HOTA, WWBOTA, LLOTA, Tiles on the Air, PARC, GMA, HEMA, DTMBA, JCC, DFCF, IIA and more through
   [Spothole](https://spothole.app), plus DX cluster/RBN and [Spotted Ham](https://www.spottedham.com/). Duplicate spots from different sources are merged.
   Click a spot to tune the radio and fill in the log bar (and **↩ Back** to return where you were). Filters (including
   "parks I haven't worked" and "other activators" for park-to-park), alerts, a band map and a map view with day and
@@ -48,16 +53,20 @@ logbook and uploads, with screenshots.
   mode).
 - **Logging:** a log bar that's always there, callsign lookup (QRZ, HamQTH, HamDB, Callook, Spothole), a local
   log, UDP logging in the WSJT-X format (Ham2K PoLo and others), and uploads to QRZ, Club Log, World Radio
-  League, eQSL and LoTW, or hold them for review first. **Undo** (or Cmd/Ctrl+Z) after logging, editing or
+  League, eQSL and LoTW, or hold them for review first. Your QSOs in QRZ, LoTW and Club Log can be downloaded into
+  DitDahDeck too. **Undo** (or Cmd/Ctrl+Z) after logging, editing or
   deleting. LoTW and eQSL confirmations are checked by themselves, and **Still to confirm** lists the countries,
   states and grids you've worked but not had confirmed.
+- **Sync between devices** (optional): your log and settings the same on your computer, phone and tablet, through a
+  hidden folder in your own Google Drive. Passwords and keys can sync too, locked with a passphrase only you know.
 - **Goals and streaks:** "10 new parks this month", "all states on 20 m CW", countries, grids, with a strip above
   the spots and a count of days in a row you've hunted.
 - **Logbook:** your log plus imported ADIF files, with columns you choose, date separators, filters (dates,
   current activation, program, reference, band, mode), duplicate finding, per-row editing, multi-select actions,
   distance, and the QSOs drawn on the map beside it. Click a callsign for its page: callbook details, beam
   heading, their local time and every contact you've had with them.
-- **Activating:** set what you're activating (n-fers welcome), self-spot (also to Spotted Ham with its API key), Re-spot and QRT, a full-screen
+- **Activating:** set what you're activating (n-fers welcome), self-spot (POTA, HOTA, PARC (with your PARC key) and Tiles directly, the
+  others through Spothole or a DX cluster, and also to Spotted Ham with its API key), Re-spot and QRT, a full-screen
   **Activate** page for pile-ups, **Schedules** (your planned activations for any program: where you'll set up from
   the reference, GPS or a grid, sun times, the bands likely open through your time slot, satellite passes,
   frequencies and a spot comment, posted to Spothole with your key and the program's own site a click away),
@@ -65,7 +74,7 @@ logbook and uploads, with screenshots.
   Active trips listed in Schedules, and export to Google Maps or GPX), a
   **P2P** count of other activators on the air, an **activation summary** card
   after QRT (QSOs, a map of your contacts, bands, modes, time on the air) to save as a picture, and activation log
-  files in each program's own format.
+  files in each program's own format (PARC and Tiles on the Air logs are sent straight from the app).
 - **FT8 / FT4:** built-in decoder and transmitter, auto-sequencing, CQ with the program word (CQ POTA),
   hunting with auto-call, a Waiting list so everyone who calls gets worked, automatic logging, a power
   check before transmitting, **Clear spot** to find an open lane, and a GridTracker-style call roster (call, grid,
@@ -82,7 +91,7 @@ logbook and uploads, with screenshots.
   stations too.
 - **Satellites:** with a 2 m / 70 cm radio (such as a UV-K5 set up as "Other radio"), FM satellite passes over your
   grid with the Doppler-corrected frequencies to dial, where to point, and a sky track.
-- **In the field:** a theme that switches on by itself after dark (a dim, warm **Dusk** or the red **Night**, with optional darkening), automatic daily log backups (Mac, with an optional second copy in iCloud Drive or another synced
+- **In the field:** a theme that switches on by itself after dark (a dim, warm **Dusk** or the red **Night**, with optional darkening), automatic daily log backups (computer app, with an optional second copy in iCloud Drive or another synced
   folder), reconnecting by itself when the radio's USB connection drops, map tiles kept for use without signal, the radio's supply
   voltage with a low-battery warning (FT-710), and ☀︎ field mode (bigger text, higher contrast for sunlight).
 - **Getting started and help:** a first-run setup (callsign, grid, radio, audio) and a diagnostics report for bug
@@ -114,8 +123,11 @@ The [How-To guide](docs/HOWTO.md#3-set-up-your-radio) has the details.
 - PSK Reporter, WSPRnet and Spotted Ham uploads, and the QRZ / Club Log / World Radio League / eQSL / LoTW
   uploads against the live services (tested against recorded API formats).
 - The FT-710 supply voltage (meter 8, scaled the way Hamlib does) and the shared audio input on Android.
-- The Mac app's backup folders and diagnostics Save dialog (the Electron side couldn't be run here), and
-  reconnecting after a USB drop on the Mac (tested on Android before; the Mac version is new).
+- The computer app's backup folders and diagnostics Save dialog, and reconnecting after a USB drop on a computer
+  (tested on Android before).
+- **Windows** hasn't been run yet (it builds; please report how it goes). **Linux** has been started and checked
+  without a radio.
+- Uploads to PARC and Tiles on the Air, and downloads from QRZ, LoTW and Club Log, against the live services.
 - Satellite pass times and Doppler figures (checked against SGP4 test cases, not yet worked on the air).
 - Android: some phones drop the radio's USB connection while its audio is streaming. See
   [Troubleshooting](docs/HOWTO.md#15-troubleshooting).
@@ -131,12 +143,12 @@ cd ditdahdeck
 npm install
 npm test         # all the test suites
 npm run build && npm run test:browser   # browser checks (needs Chromium: npx playwright install chromium)
-npm run app      # build and run the Mac app straight away
-npm run mac      # or build the DMG in release/
+npm run app      # build and run the computer app straight away
+npm run mac      # or build the Mac DMG in release/ (npm run windows / npm run linux for the others)
 ```
 **Android:** install Android Studio, then `npm run android:sync` and `npm run android:open`, and press Run. Or let
-GitHub build it: Actions → Build DitDahDeck → Run workflow builds the APK and the Mac DMGs (every push only runs the
-tests and the web build). [docs/PUBLISHING.md](docs/PUBLISHING.md) covers releases and signing.
+GitHub build it: Actions → Build DitDahDeck → Run workflow builds the APK and the Mac, Windows and Linux apps (every
+push only runs the tests and the web build). [docs/PUBLISHING.md](docs/PUBLISHING.md) covers releases and signing.
 
 ## Project layout
 ```
@@ -149,18 +161,22 @@ src/audiohub.ts     one shared radio audio input for FT8, the waterfall and the 
 src/spots/          Spothole/POTA/HOTA sources, filters and merging, self-spotting
 src/log/            QSO model and ADIF, imported history, logbook filters, statistics
 src/lookup/         callsign lookup services
-src/net/            WSJT-X UDP protocol, online logbook uploads
+src/net/            WSJT-X UDP protocol, online logbook uploads and downloads, PARC, Tiles
+src/sync/           sync between devices through Google Drive
 src/ui/             callsign page, statistics, calendar, draggable borders
-src/platform.ts     web / Mac (Electron) / Android differences
-electron/           Mac app shell
+src/platform.ts     web / computer (Electron) / Android differences
+electron/           computer app shell (Mac, Windows, Linux)
 android/            Android app (Capacitor) with USB serial and UDP plugins (Java)
 tests/              npm test
 docs/               How-To guide and screenshots, publishing, privacy
+website/            ditdahdeck.com (built with the guide by scripts/build-site.mjs)
+server/stats/       the anonymous usage statistics server (Cloudflare Worker)
 ```
 
 ## Contributing and support
 Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Privacy: see
-[docs/privacy.md](docs/privacy.md) (short version: everything stays on your device).
+[docs/privacy.md](docs/privacy.md) (short version: everything stays on your device, except what you choose to
+send: spots, uploads, sync to your own Google Drive, and an anonymous usage report if you say yes).
 
 ## License
 DitDahDeck is free software under the [GNU General Public License v3.0 or later](LICENSE). It includes the

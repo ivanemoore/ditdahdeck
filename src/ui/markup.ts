@@ -492,7 +492,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="row">
       <label class="grow">GMA password <input id="sGmaPw" type="password" autocomplete="off" /></label>
       <label class="grow">Tiles spot PIN <input id="sTilesPin" type="password" autocomplete="off" /></label>
-      <label class="grow">PARC API key <input id="sParcKey" type="password" autocomplete="off" placeholder="optional: parc_…" /></label>
+      <label class="grow" title="Your personal key from PARC Community (parc-community.com/developers). For log uploads, also give your consent once on the authorization page PARC sends you.">PARC API key <input id="sParcKey" type="password" autocomplete="off" placeholder="optional: parc_…" /></label>
       <label class="grow">Default spot comment <input id="sSpotComment" placeholder="e.g. QRP 5W" /></label>
     </div>
     <div class="row">

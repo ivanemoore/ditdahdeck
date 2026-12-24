@@ -4517,7 +4517,7 @@ function renderParcNote() {
   const ticked = tickedGroups().filter((g) => g.sig === 'PARC');
   const sent = settings.uploads.parcSent ?? {};
   const done = ticked.filter((g) => groupKey(g) in sent).length;
-  $('#potaParcNote').textContent = !ready ? 'This copy of DitDahDeck has no PARC key. Add one in Settings → Accounts → Spotting services, or save the file and upload it on parc-community.com.'
+  $('#potaParcNote').textContent = !ready ? 'Add your PARC API key in Settings → Accounts → Spotting services (PARC issues personal keys: parc-community.com/developers), or save the file and upload it on parc-community.com.'
     : !ticked.length ? 'Tick the PARC activations to upload.'
     : `${ticked.length} PARC log${ticked.length === 1 ? '' : 's'} ticked${done ? `, ${done} already uploaded` : ''}.`;
   ($('#btnPotaParc') as HTMLButtonElement).disabled = !ready || !ticked.length;

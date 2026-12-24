@@ -38,8 +38,6 @@ on:
 env:
   # A release build: a pushed v* tag, or "Run workflow" with "Make a draft release" ticked.
   IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.release == true }}
-  # DitDahDeck's own PARC Community API key, built into the apps (repository secret PARC_API_KEY; may be empty).
-  VITE_PARC_KEY: ${{ secrets.PARC_API_KEY }}
 
 permissions:
   contents: write

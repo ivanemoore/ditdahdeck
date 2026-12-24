@@ -1,17 +1,16 @@
 // PARC Community (parc-community.com, Protected Area Radio Community): self-spots, QRT and activation log uploads.
-// API: https://parc-community.com/developers. PARC issues keys per app ("parc_…"): DitDahDeck's own key is put in at
-// build time (VITE_PARC_KEY, a CI secret / local .env, never committed). A key the user enters in Settings wins.
-// Reading PARC spots needs nothing here: Spothole already carries them.
+// API: https://parc-community.com/developers. Keys ("parc_…") are personal: PARC issues one per operator, and it must
+// never be built into the app or put in the repository. So the only key used is the one the user types in Settings
+// (stored on this device). Log uploads also need the operator's one-time consent on PARC's authorization page.
+// Reading PARC spots needs no key here: Spothole already carries them.
 import { httpPostJson, httpRequest } from '../platform';
 import { adifHeader, toAdifRecord, type Qso } from '../log/qso';
 import { forRef, type ActGroup } from '../actfiles';
 import { multipart } from './tiles';
 
 export const PARC_API = 'https://parc-community.com/api/public-api/v1';
-const APP_KEY: string = (import.meta.env?.VITE_PARC_KEY as string | undefined) ?? '';
-
-/** The key to use: the user's own, else the app's. */
-export const parcKey = (userKey?: string) => (userKey?.trim() || APP_KEY).trim();
+/** The key to use: the user's own, typed in Settings. */
+export const parcKey = (userKey?: string) => (userKey ?? '').trim();
 export const parcReady = (userKey?: string) => !!parcKey(userKey);
 
 /** PARC park references look like FR-ARA-0001 (country-region-number). PARC also takes POTA and WWFF refs. */
@@ -22,7 +21,8 @@ export interface ParcResult { ok: boolean; message: string; network?: boolean }
 const errorOf = (status: number, text: string): string => {
   let msg = '';
   try { const j = JSON.parse(text) as { detail?: unknown; error?: string; message?: string }; msg = typeof j.detail === 'string' ? j.detail : j.error ?? j.message ?? (j.detail ? JSON.stringify(j.detail) : ''); } catch { msg = text.slice(0, 160); }
-  if (status === 401 || status === 403) return `PARC refused the API key${msg ? `: ${msg}` : ''}`;
+  if (status === 401) return `PARC refused the API key${msg ? `: ${msg}` : ''}`;
+  if (status === 403) return `PARC said no${msg ? `: ${msg}` : ''}. Log uploads need your one-time consent on PARC's authorization page for your key, and the log's callsign must be your PARC account's`;
   if (status === 429) return 'PARC says too many requests; try again in a few minutes';
   return `PARC: HTTP ${status}${msg ? ` ${msg}` : ''}`;
 };

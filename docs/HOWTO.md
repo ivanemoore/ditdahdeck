@@ -1,7 +1,8 @@
 # DitDahDeck How-To
 
-A walk-through of DitDahDeck, from installing it to uploading your log after an activation. The screenshots
-come from the Mac app connected to an FT-710 during a POTA activation. The phone layout is shown in
+A walk-through of DitDahDeck, from installing it to uploading your log after an activation. DitDahDeck runs on a Mac,
+Windows or Linux computer and on Android phones and tablets, and works the same way on each. The screenshots come
+from the computer app connected to an FT-710 during a POTA activation; the phone layout is shown in
 [section 13](#13-on-a-phone).
 
 **Contents**
@@ -49,7 +50,7 @@ come from the Mac app connected to an FT-710 during a POTA activation. The phone
 3. If the AppImage won't open on a newer Ubuntu (a sandbox error), start it with `--no-sandbox` or use the .deb.
 
 **Android**
-1. Download the `.apk` from the [latest release](../../../releases/latest) on the phone or tablet.
+1. Download the `.apk` from [ditdahdeck.com](https://www.ditdahdeck.com/download.html) on the phone or tablet.
 2. Open it and allow "install unknown apps" for your browser or file manager when Android asks.
 3. Plug the radio in with a USB-C OTG cable. When Android asks which app should handle the device, pick
    DitDahDeck and allow USB access.
@@ -75,8 +76,8 @@ Accounts, Sync & backup, Display, Advanced), with the open page's sections under
 
 ![Settings, Station tab](howto/03-settings-station.png)
 
-- **My call, State, Grid.** 📍 **GPS** fills in your grid from the device's location. On a MacBook (no GPS chip)
-  Wi-Fi must be on so macOS can locate it; if there's no fix, you can type a grid or click the map.
+- **My call, State, Grid.** 📍 **GPS** fills in your grid from the device's location. A computer has no GPS chip, so
+  location services and Wi-Fi must be on for it to find itself; if there's no fix, you can type a grid or click the map.
   When the park or summit you're activating is in a different grid, a note offers to switch to its grid.
 - **Radio profiles** remember a whole radio setup (radio, port, power, audio devices, TX level…) under a name, such
   as "Home FT-710" or "Park QMX". What you're activating is set on the Activate page, not here.
@@ -164,7 +165,7 @@ own audio-over-USB stream (what the truSDX drivers use) isn't supported yet.
 ![The main screen](howto/01-main.png)
 
 From the top:
-- **Rig bar:** the frequency (scroll, drag or click the digits; ↑/↓ and ←/→ on the Mac), band, mode, S / PO /
+- **Rig bar:** the frequency (scroll, drag or click the digits; ↑/↓ and ←/→ on a computer), band, mode, S / PO /
   SWR meters, power, **Rig ▾** (VFO A/B, **Tune** for the radio's antenna tuner, filters, noise reduction, notch,
   split) and **PTT** (on SSB only).
 - **Activation bar** (while activating): your references, QSOs toward the goal (10 for POTA), per-band counts,
@@ -182,7 +183,7 @@ From the top:
   screen, separately from the rest.
 - **Spots:** one line per station, with the frequency in its band's colour. Spots of the same station from
   different sources are merged (the ×2 next to the age). ✓ marks stations worked today and ★ parks you haven't
-  hunted. On the Mac the row's buttons appear when you point at it.
+  hunted. On a computer the row's buttons appear when you point at it.
 - **Map:** spots by program, your location, day and night if you turn on the greyline (Settings → Display → Map,
   or the SFI pill), and a band × continent activity grid underneath for the radio's bands.
 - **Log bar** (bottom): always there for logging.
@@ -247,10 +248,10 @@ whether you've worked them before.
    lighthouses and other references near you and ticks the ones you're clearly at. Leave it empty when you're
    hunting from home. Every QSO you log carries them.
 2. Pick a frequency and **Spot me** (on the Activate page). POTA spots go straight to pota.app, HOTA to
-   cqhota.app, PARC to parc-community.com, and Tiles to tilesontheair.com (with your Tiles spot PIN from the Tiles Profile page; QRT clears your
-   Tiles spots); the other programs go through Spothole (it needs a Spothole API key). With a Spotted Ham API key
-   (Settings → Spots & alerts → Self-spotting; get it at spottedham.com → API Keys), every Spot me also goes to
-   Spotted Ham. Self-spots made without signal are sent when you're back online.
+   cqhota.app, PARC to parc-community.com (with your own PARC API key), and Tiles to tilesontheair.com (with your Tiles spot PIN from the Tiles Profile page; QRT clears your
+   Tiles spots); the other programs go through Spothole (it needs a Spothole API key) or, without one, a DX cluster.
+   The keys go in Settings → Accounts → Spotting services. With a Spotted Ham API key (get it at spottedham.com →
+   API Keys, and tick it on in Settings → Spots & alerts → Self-spotting), every Spot me also goes to Spotted Ham. Self-spots made without signal are sent when you're back online.
 3. Work your hunters: on the Activate page for phone and CW, or on the Digital screen for FT8/FT4.
 4. **Re-spot** when it goes quiet. **P2P** in the activation bar counts other activators you haven't worked on
    that band today; click it to show only them.
@@ -261,7 +262,7 @@ whether you've worked them before.
    [section 10](#10-after-the-activation-log-files-and-uploads)). **Summary** shows it any time
    during the activation, and Logbook ⋯ → **Activation summaries…** has the earlier ones.
 
-**Schedules:** **Schedules** on the Activate page (or in Settings → Station) lists your planned activations, coming up
+**Schedules:** **Schedules** (the calendar icon at the top of the Activate page) lists your planned activations, coming up
 first, then past ones. ✓ means it's scheduled, ○ means not yet, and ✕ deletes one. Activations from an **Active** trip
 are in the list too, marked with the trip's name.
 
@@ -278,7 +279,7 @@ are in the list too, marked with the trip's name.
   figures, so a rough guide days ahead), the best bands on your radio, satellite passes if your radio has 2 m / 70 cm,
   and a spot comment you can edit and copy.
 - **Schedule it:** **Post it** posts the activation to Spothole's list of upcoming activations, which hunters and the
-  apps that read Spothole see. It needs a Spothole API key (Settings → Spotting). Spothole doesn't pass scheduled
+  apps that read Spothole see. It needs a Spothole API key (Settings → Accounts → Spotting services). Spothole doesn't pass scheduled
   activations on to the programs' own sites yet. When it starts doing so for a program, DitDahDeck sends it there too.
   Until then, add it on the program's own site: **Open pota.app** (SOTAwatch, WWFF and so on) takes you there, and
   **Copy** copies the details. Those sites only take it from you, signed in there. **Check** looks for it on Spothole.
@@ -287,7 +288,7 @@ are in the list too, marked with the trip's name.
 - **A trip's activation:** its references and times come from the trip, so change those in Trips (**Open the trip**).
   The frequencies, modes, comment, grid and posting you set here are kept when the trip changes.
 
-**Planning a trip:** **Trip…** on the Activate page (or **Plan a trip…** in Settings → Station). Type where you're
+**Planning a trip:** **Trips** (the route icon at the top of the Activate page). Type where you're
 going (a town, an address, a grid square or coordinates); From is your home grid unless you type somewhere else.
 **Round trip** (on by default) adds the way back, with its own date and time. Pick how far off the road you're
 willing to go and which programs, then **Find references**: the driving route (from OpenStreetMap) is drawn and
@@ -436,9 +437,9 @@ the settings):
   at the bottom and ?.
 - **Roster** turns Band activity into a call roster like GridTracker's: one line per station instead of every
   decode.
-  - **Columns:** callsign, grid, country, US state (from the offline callsign database, Settings → Field &
-    Advanced), signal, how long ago it was heard, and ✓ under **Hrd me** if it reported hearing you to PSK Reporter
-    in the last hour (Mac and Android apps; checked at most every 5 minutes).
+  - **Columns:** callsign, grid, country, US state (from the offline callsign database, Settings → Advanced),
+    signal, how long ago it was heard, and ✓ under **Hrd me** if it reported hearing you to PSK Reporter in the last
+    hour (computer and Android apps; checked at most every 5 minutes).
   - **Colours and tags** are the same as Band activity: NEW DXCC, NEW GRID, the park for activators.
   - **Using it:** click a heading to sort and a line to call that station. Stations drop off when they haven't
     been heard for the time you pick (2–30 minutes), and the CQ filter works here too.
@@ -472,7 +473,7 @@ Digital screen remembers the mode you last used.
   first.
 - **Click a callsign** in the received text to put it in the log bar with the mode and their frequency. If they
   sent a report, name, QTH or grid ("UR RST 579", "NAME IS BOB"), those fill in too.
-- With **PSK Reporter** on (Settings → Spots & alerts), stations that identify themselves ("DE K7ABC") are
+- With **PSK Reporter** on (Settings → Digital), stations that identify themselves ("DE K7ABC") are
   reported once every 10 minutes, with the signal-to-noise ratio measured on the waterfall.
 
 The **Waterfall** button in the main toolbar still shows a plain waterfall at the bottom of the main screen: click a
@@ -488,8 +489,8 @@ Pick **CW** in the SSB / CW / Digital menu at the top.
 
 ![The CW keyboard and decoder](howto/07-cw.png)
 
-- Type and press Enter to send. **CQ**, **Exch**, **TU**, **AGN**, **?** and **Call** are macros (F1–F8 on the
-  Mac); − / + change the speed; **Stop** stops sending.
+- Type and press Enter to send. **CQ**, **Exch**, **TU**, **AGN**, **?** and **Call** are macros (F1–F8 on a
+  computer); − / + change the speed; **Stop** stops sending.
 - **ESM** (Enter Sends Message): with the call box empty Enter sends CQ, with a call it sends your exchange, and
   Enter again sends TU and logs. **Repeat CQ** keeps calling until you type a call.
 - **CW decode** listens to the radio audio at your CW pitch. **AFC** follows the strongest signal nearby;
@@ -593,41 +594,43 @@ details, and every contact you've had with them (with who was at which park).
 
 **Still to confirm** (Logbook ⋯): pick DXCC, WAS or grids (and a band or mode) to see what you've worked but not
 had confirmed, with the QSOs that could confirm each and whether they went to LoTW or eQSL. **Export these QSOs**
-saves them as ADIF (for paper QSLs or a re-upload). With a LoTW or eQSL account in Settings → Accounts, the Mac and
-Android apps check for new confirmations every six hours by themselves; **Check LoTW / eQSL now** does it at once.
+saves them as ADIF (for paper QSLs or a re-upload). With a LoTW or eQSL account in Settings → Accounts, the computer
+and Android apps check for new confirmations every six hours by themselves; **Check LoTW / eQSL now** does it at once.
 
 ## 10. After the activation: log files and uploads
 
 Press **QRT** and finish the activation, or use Logbook ⋯ → **Activation log files…**. **Show** picks which
 activations are listed: the most recent one (all the references you activated together), the last 24 hours, 7 or
 30 days, or all. After QRT it starts at the most recent activation. Saving more than one file first shows their names to check (a
-clash or a character that can't be saved is marked in red); on the Mac you then pick one folder for all of them, and
+clash or a character that can't be saved is marked in red); on a computer you then pick one folder for all of them, and
 if a file is already there you choose to replace it or keep both.
 
 ![Activation log files](howto/13-activation-files.png)
 
-- **PARC Community** logs upload straight from here too: tick the PARC activations and press **Upload ticked
-  PARC logs**. (Self-spots go straight to PARC as well.)
+- One file per reference per UTC day, in each program's own format: POTA ADIF (`CALL@PARK-YYYYMMDD.adi`), SOTA
+  CSV, WWFF ADIF, and ADIF for HOTA, LLOTA, WWBOTA and the others. Upload them on each program's website
+  (pota.app → My Logs → Upload, and so on): most programs don't take logs from apps.
+- **PARC Community** logs go straight from here: tick the PARC activations and press **Upload ticked PARC logs**.
+  This needs your own PARC API key (PARC issues personal keys by email; see parc-community.com/developers) in
+  Settings → Accounts → Spotting services, and your consent, given once while signed in to PARC on the authorization
+  page for your key. The log's callsign must be your PARC account's. Without a key, save the file and upload it on
+  parc-community.com.
 - **Tiles on the Air** takes activations straight from the app. Add your Tiles API key (tilesontheair.com → Profile)
   in Settings → Accounts → Tiles on the Air, tick the tile activations and press **Send ticked tiles to Tiles…**.
   For each one, fill in distance, elevation gain and carried weight if you walked, biked or paddled in (leave them
   empty for a drive-up), and tick the bonuses that apply. QRP is ticked for you when every contact was 10 W or less
   on HF. The ADIF goes with it, and a park or summit you activated at the same time is sent as stacked. Tiles works
   out the points and the app shows them. To add a GPS track, open the activation on the Tiles website.
-
-- One file per reference per UTC day, in each program's own format: POTA ADIF (`CALL@PARK-YYYYMMDD.adi`), SOTA
-  CSV, WWFF ADIF, and ADIF for HOTA, LLOTA, WWBOTA and the others. Upload them on each program's website
-  (pota.app → My Logs → Upload, and so on). The programs don't take logs from apps directly.
 - **Online logbooks** (Settings → Accounts): QRZ (API key), Club Log, World Radio League (API key and logbook),
-  eQSL, and LoTW (signed with TQSL on the Mac; exported for TQSL on Android). Badges in the logbook show where
+  eQSL, and LoTW (signed with TQSL on a computer; exported for TQSL on Android). Badges in the logbook show where
   each QSO has gone (Q, C, W, E, L; green when confirmed).
 - **Hold new QSOs for review** stops automatic uploads, so you can tidy the log first and then use **Upload
   pending**, or select QSOs and **Send selected to online logbooks**.
 - QSOs logged without signal wait, and go up when the connection comes back.
 - **UDP logging** (Settings → Logging → Logging over UDP) sends each QSO to Ham2K PoLo or another logger as you log it.
-- **Log backups** (Settings → Sync & backup): the Mac app saves your log as ADIF files once a day (when it changed) and
-  when you press QRT, in Documents/DitDahDeck Backups or a folder you choose (put it in iCloud Drive to keep a copy
-  off the computer). On a phone, Logbook ⋯ → **Back up the log now** saves through the share sheet, and you can turn
+- **Log backups** (Settings → Sync & backup): the computer app saves your log as ADIF files once a day (when it changed)
+  and when you press QRT, in Documents/DitDahDeck Backups or a folder you choose (put it in iCloud Drive, OneDrive,
+  Dropbox or Google Drive to keep a copy off the computer). On a phone, Logbook ⋯ → **Back up the log now** saves through the share sheet, and you can turn
   on a weekly reminder. Restore with Logbook ⋯ → Import ADIF.
 - **Sync between your devices** (Settings → Sync & backup): press **Sync with Google Drive…**, sign
   in with your Google account, and do the same on your other devices. Your log, settings and saved lists (trips,
@@ -706,8 +709,8 @@ from event stations are tagged, and Stats → Events shows which stations you've
   map, zoomed the way you'll want it. DitDahDeck doesn't bulk-download maps, because OpenStreetMap's
   volunteer-run servers ask apps not to. Settings → Advanced shows how much is kept and can clear it.
 - **Parks and summits near you** and the **offline callsign database** are in Settings → Advanced.
-- **Second backup copy** (Mac, Settings → Sync & backup → Log backups): pick a folder in iCloud Drive (or Google Drive,
-  Dropbox) and every backup is written there too.
+- **Second backup copy** (computer app, Settings → Sync & backup → Log backups): pick a folder in iCloud Drive (or
+  OneDrive, Google Drive, Dropbox) and every backup is written there too.
 - **USB drops:** with **Reconnect by itself if the USB connection drops** on (Settings → Radio, on by default), the
   app opens the radio again when it comes back, and un-keys it. After three drops in 90 seconds it stops and asks
   you to check the cable.
@@ -827,41 +830,47 @@ and the activation count flashes on the taskbar instead of the Dock.
 
 The same shortcuts work with Ctrl in a browser. F1–F8 still send the CW macros.
 
-**Opening logs.** Double-click an `.adi` file in Finder, drop it on the DitDahDeck icon in the Dock, or drag it
-onto the window, and it's imported.
+**Opening logs.** Drag an `.adi` file onto the window, or double-click it (in Finder, File Explorer or your Linux file
+manager, once you've picked DitDahDeck to open `.adi` files), and it's imported. On a Mac you can also drop it on the
+DitDahDeck icon in the Dock.
 
 **While you operate**
-- The window title shows the frequency, mode and activation (handy in Mission Control), and the Dock icon shows the
-  activation's QSO count.
-- **Menu bar:** Settings → Display → Mac app → **Show the frequency and activation count in the menu bar**. Click it
-  for Spot me, Log a QSO, Connect and Stop transmitting without bringing the window forward.
-- Spot alerts show as Mac notifications with **Tune** and **Show** buttons, and the Dock icon bounces once.
-- While the radio is connected or a decoder is listening, the Mac won't put DitDahDeck to sleep in the background
-  (App Nap), so FT8 timing and the radio stay right with the window hidden. The display can still sleep.
-- **Quitting, closing the window or the Mac going to sleep** stops any transmission first.
+- The window title shows the frequency, mode and activation, and the Dock icon (Mac) or taskbar icon (some Linux
+  desktops) shows the activation's QSO count.
+- **Menu bar / system tray:** Settings → Display → Desktop app → **Show the frequency and activation count in the menu
+  bar**. On a Mac it's in the menu bar; on Windows and Linux it's an icon in the system tray (point at it for the
+  frequency). Click it for Spot me, Log a QSO, Connect and Stop transmitting without bringing the window forward.
+- Spot alerts show as the computer's own notifications (with **Tune** and **Show** buttons on a Mac), and the Dock
+  icon bounces once or the taskbar button flashes.
+- While the radio is connected or a decoder is listening, the computer won't put DitDahDeck to sleep in the
+  background (App Nap on a Mac), so FT8 timing and the radio stay right with the window hidden. The display can still
+  sleep.
+- **Quitting, closing the window or the computer going to sleep** stops any transmission first.
 - DitDahDeck remembers the window's size and place (and full screen). A second copy can't be opened by mistake:
   opening it again brings the first window forward.
-- Theme → **Match the computer** follows the Mac's light or dark appearance; the Mac's **Reduce motion** setting is
-  honoured.
+- Theme → **Match the computer** follows its light or dark appearance, and its **Reduce motion** setting is honoured.
 
-**Checking this Mac.** The first time after setup (and any time from Settings → Display → Mac app → **Check this
-Mac…**), DitDahDeck checks that the radio's USB serial port shows up, that it may use the microphone (the radio's
-audio), and whether TQSL is installed for LoTW, with what to do about anything missing.
+**Checking this computer.** The first time after setup (and any time from Settings → Display → Desktop app →
+**Check this computer…**), DitDahDeck checks that the radio's USB serial port shows up, that it may use the
+microphone (the radio's audio), and whether TQSL is installed for LoTW, with what to do about anything missing. On
+Linux it also says if you need to join the `dialout` group to open the port; on Windows, ports are listed when you
+press Connect.
 
 **LoTW.** TQSL signs your log with your callsign certificate; DitDahDeck never handles a certificate password. If
 your certificate has one, press **Sign in TQSL…** (Settings → Accounts → LoTW): TQSL opens and asks for it in its own
 window. Automatic uploads every 30 minutes need a certificate without a password.
 
 **If DitDahDeck stops unexpectedly** it reopens its window, and next time offers to save a diagnostics report. Crash
-files stay on your Mac (Help → **Show Crash Reports**) and nothing is sent anywhere.
+files stay on your computer (Help → **Show Crash Reports**) and nothing is sent anywhere.
 
-**Your data** is in `~/Library/Application Support/DitDahDeck`. (Versions before 0.51 used a `RigDeck` folder: it's
-copied across the first time and left as it was, so you can delete it once everything looks right.)
+**Your data** is in `~/Library/Application Support/DitDahDeck` on a Mac, `%APPDATA%\DitDahDeck` on Windows and
+`~/.config/DitDahDeck` on Linux. (Mac versions before 0.51 used a `RigDeck` folder: it's copied across the first time
+and left as it was, so you can delete it once everything looks right.)
 
 ### Usage statistics
 
-When the app first opens it asks whether it may send an anonymous report once a day: app version, Mac or Android,
-radio model, which features and modes you used, which services are set up (yes or no) and roughly how many QSOs.
+When the app first opens it asks whether it may send an anonymous report once a day: app version, which computer or
+phone system, radio model, which features and modes you used, which services are set up (yes or no) and roughly how many QSOs.
 Never your callsign, grid, frequencies, passwords or log. Change it, or see the exact report, in Settings →
 Advanced → Usage statistics. The totals from everyone who said yes are at
 [ditdahdeck.com/stats](https://www.ditdahdeck.com/stats.html), with the download counts.
@@ -875,6 +884,9 @@ Advanced → Usage statistics. The totals from everyone who said yes are at
 
 - **The Mac says DitDahDeck "is damaged" or can't be opened:** System Settings → Privacy & Security →
   **Open Anyway**.
+- **Windows says "Windows protected your PC":** press **More info → Run anyway**.
+- **Linux: Connect can't open the radio's port:** `sudo usermod -aG dialout $USER`, then log out and back in.
+  **The AppImage doesn't open:** start it with `--no-sandbox`, or install the .deb.
 - **CW: the PTT clicks but nobody hears you (FT-710):** set the radio's **PC KEYING** to the line you chose in
   Settings → Radio → CW sending. Use **Test key** to check.
 - **FT8: few or no decodes:** check DT and press **Time sync** if it's off by more than about half a second. Check the
@@ -892,4 +904,5 @@ Advanced → Usage statistics. The totals from everyone who said yes are at
   version, your radio and audio devices, recent errors, the CAT log and your settings (passwords, API keys and
   email addresses are taken out). Attach it to the bug report.
 
-Questions and bug reports are welcome on the project's GitHub issues page.
+Questions and bug reports are welcome on the project's
+[GitHub issues page](https://github.com/ivanemoore/ditdahdeck/issues), or by email to ivan@k7sty.com.

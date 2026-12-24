@@ -11,7 +11,7 @@ export interface SelfSpot { myCall: string; freqHz: number; mode: string; commen
 export interface SpotKeys { hotaKey: string; spotholeKey: string; gmaPassword: string; tilesPin: string; clusterOn?: boolean; clusterHost?: string; clusterPort?: number;
   /** Also spot on Spotted Ham (spottedham.com) with this "sh_" API key. */
   spottedHamKey?: string; spottedHamOn?: boolean;
-  /** PARC Community API key (empty: the app's own key, if this build has one). */
+  /** The operator's own PARC Community API key. */
   parcKey?: string }
 export interface SpotResult { target: string; ok: boolean; message: string; network?: boolean; acts?: Activation[] }
 

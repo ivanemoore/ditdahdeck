@@ -4,7 +4,7 @@
 - **Windows and Linux** versions (including Raspberry Pi).
 - **Download your QSOs from QRZ, LoTW and Club Log** (Logbook ⋯).
 - **Tiles on the Air:** send tile activations to Tiles; self-spots go straight to Tiles.
-- **PARC Community:** self-spots, QRT and log uploads.
+- **PARC Community:** self-spots, QRT and log uploads, with your own PARC API key.
 - **Anonymous usage statistics**, only if you say yes when the app first opens. Totals at
   [ditdahdeck.com/stats](https://www.ditdahdeck.com/stats.html).
 
