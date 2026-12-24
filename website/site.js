@@ -33,7 +33,7 @@ if (matchMedia('(max-width: 900px)').matches) document.querySelector('.toc')?.re
 
 // ---- Stats page: downloads from GitHub, use from the stats server (server/stats). ----
 // The stats server's address (the same as STATS_URL in src/statsconfig.ts). Empty: only downloads are shown.
-const STATS_URL = '';
+const STATS_URL = 'https://ditdahdeck-stats.ditdahdeck-stats.workers.dev';
 (async () => {
   const root = document.querySelector('[data-stats]');
   if (!root) return;
