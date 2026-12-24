@@ -10,6 +10,9 @@ The full history is in the git log; this lists what changed for users from 0.50 
   WWFF and the rest, within about 10 km).
 - **Trips → Save maps for offline is turned off for now**: OpenStreetMap's tile servers don't allow downloading map
   areas ahead. It'll come back with a map provider that does. The map still keeps the tiles you've looked at.
+- **PARC:** only your own PARC API key is used (PARC issues personal keys; none is built into the app), and when PARC
+  refuses a spot you see PARC's own reason.
+- **Windows and Linux** show a one-time notice that these versions are new and untested.
 
 ## 1.0.0-beta.2
 - **Fix: sync could wipe imported logs.** A device with no imported logs (from other apps' ADIF files) could replace
