@@ -76,8 +76,9 @@ async function main() {
       ok((await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.log.v1') ?? '[]').length)) === 1, 'logging a QSO saves it');
       await pg.click('#btnLogbook'); await pg.waitForTimeout(400);
       ok((await pg.textContent('#logView'))!.includes('W1AW'), 'the QSO shows in the logbook');
-      await pg.click('#btnSettings'); await pg.click('.snav [data-page=logging]');
-      ok(await pg.isVisible('.ssearch') && (await pg.$$('.snav .spage')).length === 8, 'Settings: search and 8 pages');
+      await pg.click('#btnSettings'); await pg.click('.snav [data-page=sync]');
+      ok(await pg.isVisible('.ssearch') && (await pg.$$('.snav .spage')).length === 9, 'Settings: search and 9 pages');
+      ok(await pg.isVisible('#syncOn') && await pg.isVisible('#cfgExport'), 'sync and settings file on the Sync & backup page');
       ok(await pg.isVisible('#bkNow'), 'backup settings present');
       const dl = pg.waitForEvent('download'); await pg.click('#bkNow');
       ok(/^ditdahdeck-log-\d{4}-\d{2}-\d{2}_\d{4}\.adi$/.test((await dl).suggestedFilename()), 'Back up now saves an ADIF file');
