@@ -24,6 +24,7 @@ logbook and uploads, with screenshots.
   (one file for Apple silicon and Intel).
   Drag DitDahDeck to Applications. The app isn't signed with an Apple Developer ID yet, so the first time macOS
   refuses to open it: go to System Settings → Privacy & Security and press **Open Anyway**.
+- ⚠️ **Windows and Linux are untested**: brand new, not yet used with a radio. Expect problems and please report them.
 - **Windows** (10/11, x64 or ARM): the installer from the same places. It isn't signed with a Microsoft certificate
   yet, so Windows may say "Windows protected your PC": press **More info → Run anyway**.
 - **Linux** (x64, or ARM64 such as a Raspberry Pi 4/5): an AppImage or a .deb. Run

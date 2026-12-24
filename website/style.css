@@ -107,3 +107,5 @@ footer p+p a{margin-right:18px}
 .daily line{stroke:var(--line)}
 .tip{position:fixed;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:14px;z-index:5}
 @media (max-width:700px){.bars2{grid-template-columns:1fr}}
+.untested{border:2px solid #e5484d;background:rgba(229,72,77,.12);border-radius:8px;padding:12px 16px;margin:12px 0}
+.untested strong{color:#ff8a8d}

@@ -5706,6 +5706,23 @@ $('#mcCheck').addEventListener('click', () => void showMacChecks(true));
 // After a crash: offer the diagnostics report (crash details stay on this Mac).
 setTimeout(() => void crashNotice((c) => noteError('crash', `The app's page stopped (${c.reason}, code ${c.exitCode}) at ${c.at} in ${c.version}`), () => document.getElementById('btnDiag')?.click()), 5000);
 
+// ---------- Windows and Linux: new and untested, so say so once per version ----------
+if (platform === 'electron' && desktopOsName() !== 'Mac') {
+  const key = `ditdahdeck.untestedSeen.${__APP_VERSION__}`;
+  let seen = false; try { seen = !!localStorage.getItem(key); } catch { /* ignore */ }
+  if (!seen) setTimeout(() => {
+    const d = document.createElement('dialog');
+    d.className = 'deskdlg';
+    d.innerHTML = `<form method="dialog"><h3>⚠ ${desktopOsName()} version: untested</h3>
+      <p>DitDahDeck for ${desktopOsName()} is brand new. It builds, but nobody has used it with a radio yet, so expect problems.</p>
+      <p>Keep a copy of your log (Logbook ⋯ → Export ADIF), and please tell us what works and what doesn't: Help → Report a Problem, or ivan@k7sty.com.</p>
+      <div class="row"><span class="grow"></span><button value="ok" class="primary">OK, I understand</button></div></form>`;
+    document.body.append(d);
+    d.addEventListener('close', () => { try { localStorage.setItem(key, '1'); } catch { /* ignore */ } d.remove(); }, { once: true });
+    d.showModal();
+  }, 2500);
+}
+
 // ---------- Anonymous usage reports (src/usage.ts): asked once, then one report a day ----------
 hookUsage();
 function setUsage(on: boolean) {

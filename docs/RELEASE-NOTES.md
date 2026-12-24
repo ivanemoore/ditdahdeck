@@ -1,7 +1,9 @@
+> ⚠️ **Windows and Linux are untested.** These versions are brand new: they build, but nobody has used them with a radio yet. Expect problems, keep a copy of your log, and please tell us how it goes.
+
 ### New in 1.0.0-beta.2
 - **Fix: sync between devices could wipe logs imported from other apps.** If you used sync in beta.1, update every
   device, then on the one that had the imported logs use Settings → Sync & backup → **Recover imported logs…**.
-- **Windows and Linux** versions (including Raspberry Pi).
+- **Windows and Linux** versions (including Raspberry Pi), **untested so far**.
 - **Download your QSOs from QRZ, LoTW and Club Log** (Logbook ⋯).
 - **Tiles on the Air:** send tile activations to Tiles; self-spots go straight to Tiles.
 - **PARC Community:** self-spots, QRT and log uploads, with your own PARC API key.

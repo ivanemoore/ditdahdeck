@@ -47,7 +47,7 @@ desktopClientId: '…apps.googleusercontent.com',
 desktopClientSecret: 'GOCSPX-…',
 androidReady: true,
 ```
-Build the Mac app and the Android app as usual. **Sync with Google Drive…** is then enabled in Settings → Sync & backup.
+Build the computer apps (Mac, Windows, Linux; the same desktop client works for all three) and the Android app as usual. **Sync with Google Drive…** is then enabled in Settings → Sync & backup.
 
 ## Good to know
 - Each user's sync files live in their own Drive's hidden app folder (`ditdahdeck-sync.json` and

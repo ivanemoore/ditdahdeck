@@ -28,7 +28,7 @@
       if (!a || !f) continue;
       a.href = f.browser_download_url;
       const small = a.querySelector('small');
-      if (small) small.textContent = `${Math.round(f.size / 1e6)} MB`; else more = true;
+      if (small) small.textContent = `${/^(win|appimage)$/.test(k) ? 'untested · ' : ''}${Math.round(f.size / 1e6)} MB`; else more = true;
     }
     if (more) document.querySelector('[data-more]')?.removeAttribute('hidden');
     // A release from before Windows and Linux builds: those buttons go to the releases page, so say so.

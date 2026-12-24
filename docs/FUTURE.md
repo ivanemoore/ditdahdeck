@@ -11,7 +11,7 @@ hold because:
 - **Logging isn't settled.** ADIF has no FT2 mode yet, so LoTW and the online logbooks would need it logged as
   a DATA (or MFSK submode) contact, and that mapping isn't agreed on.
 - **Timing is tight.** With cycles that short, the decode and the answer have to happen in well under a second.
-  That's fine on the Mac but may be hard on some phones, and the PC clock has to be very close to right.
+  That's fine on a computer but may be hard on some phones, and the PC clock has to be very close to right.
 
 ## JTTY
 JTTY is the new keyboard-to-keyboard mode in WSJT-X 3.2. It's on hold because:
@@ -21,7 +21,7 @@ JTTY is the new keyboard-to-keyboard mode in WSJT-X 3.2. It's on hold because:
 - **It needs a full port.** There's no library to use; the modulator and decoder would be written from the
   WSJT-X source once it's final.
 
-In the meantime, run WSJT-X 3.2 for JTTY and turn on Settings → Logging → WSJT-X / JS8Call companion so its
+In the meantime, run WSJT-X 3.2 for JTTY and turn on Settings → Digital → Companion apps so its
 QSOs still land in DitDahDeck's log.
 
 ## Other ideas
@@ -33,8 +33,9 @@ QSOs still land in DitDahDeck's log.
 - **An fldigi bridge** (its XML-RPC interface) so any fldigi mode can use DitDahDeck's rig control and log.
 - **Battery voltage on the QMX and G90.** Neither reports its supply voltage over CAT (the QMX CAT manual has no
   voltage command; Hamlib has none for the G90), so only the FT-710 shows it.
-- **Saving a map area for offline use.** Today the map keeps the tiles you've viewed. A "download this area" button
-  would need a tile provider that allows it, since OpenStreetMap's servers ask apps not to bulk-download.
+- **A map tile provider that allows downloading areas.** Trips → Save maps for offline fetches up to 12,000 tiles
+  from OpenStreetMap's servers, whose usage policy asks apps not to bulk-download. A provider that allows it (or a
+  smaller limit) would be safer.
 - **Splitting the rest of main.ts.** The page markup, the Digital-screen strip, the keypad, saving files, the update
   notice and the desktop integration are in their own files now; the settings dialog, spots table and logbook
   wiring are next. Each is big and touches most of the app, so it's best done on its own with a full test pass.

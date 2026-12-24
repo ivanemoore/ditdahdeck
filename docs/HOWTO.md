@@ -33,6 +33,9 @@ from the computer app connected to an FT-710 during a POTA activation; the phone
 3. The first time you open it, macOS refuses (the app isn't signed with an Apple Developer ID yet). Go to
    **System Settings → Privacy & Security** and press **Open Anyway**. You only do this once per version.
 
+> ⚠️ **Windows and Linux are untested.** These versions are brand new: they build, but nobody has used them with a
+> radio yet. Expect problems, back up your log, and please report how it goes.
+
 **Windows** (10 or 11)
 1. Download the installer (`…-windows-x64.exe`, or `…-windows-arm64.exe` for ARM PCs) and run it.
 2. Windows may say **Windows protected your PC**, because the app isn't signed with a Microsoft certificate yet:
@@ -706,8 +709,8 @@ from event stations are tagged, and Stats → Events shows which stations you've
   Settings → Display to have it turn red and warn you (it's judged on receive, since voltage dips while
   transmitting). The G90 and QMX don't report their voltage over CAT.
 - **Maps without signal:** map tiles you've looked at are kept for 90 days. Before you leave, look at the park's
-  map, zoomed the way you'll want it. DitDahDeck doesn't bulk-download maps, because OpenStreetMap's
-  volunteer-run servers ask apps not to. Settings → Advanced shows how much is kept and can clear it.
+  map, zoomed the way you'll want it. For a trip, Trips → **Save maps for offline** saves the map along the route
+  and around each stop. Settings → Advanced shows how much is kept and can clear it.
 - **Parks and summits near you** and the **offline callsign database** are in Settings → Advanced.
 - **Second backup copy** (computer app, Settings → Sync & backup → Log backups): pick a folder in iCloud Drive (or
   OneDrive, Google Drive, Dropbox) and every backup is written there too.
@@ -799,8 +802,6 @@ On a phone the frequency is at the top and spots are cards. Settings → Display
 - **Bluetooth:** with a Bluetooth serial (SPP) adapter on the radio's CAT port, pair it in Android's Bluetooth settings,
   then tick **Connect to the radio over Bluetooth** in Settings → Display → Phone and **Choose the adapter**. Bluetooth
   keyboards work for typing CW.
-- **Offline maps:** Trips → **Save maps for offline** downloads the map along the route and around each stop, so it
-  works where there's no signal.
 - **USB audio:** if Android gives the radio's USB sound card a new ID, DitDahDeck finds it again by name.
 
 ## 14. On a Mac, Windows or Linux

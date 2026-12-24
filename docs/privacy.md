@@ -8,10 +8,10 @@ described below, and only if you say yes to it.
 
 ## What stays on your device
 Your log, settings, callsign, grid square, activation references and any keys or passwords you enter
-(QRZ, Club Log, World Radio League, eQSL, LoTW, HOTA, Spothole, Spotted Ham…) are stored only on your device.
+(QRZ, Club Log, World Radio League, eQSL, LoTW, HOTA, Spothole, Spotted Ham, PARC, Tiles…) are stored only on your device.
 Uninstalling the app removes them.
 
-- **Log backups** (Mac app) are ADIF files written to a folder you choose on your own computer (Documents/DitDahDeck
+- **Log backups** (computer app) are ADIF files written to a folder you choose on your own computer (Documents/DitDahDeck
   Backups unless you pick another). If that folder is in iCloud Drive or Dropbox, that service keeps a copy.
 - **Errors** the app runs into are kept in a list on your device for bug reports. The **diagnostics report** is a
   file saved where you choose; it leaves out passwords, API keys and email addresses, and it goes nowhere unless you
