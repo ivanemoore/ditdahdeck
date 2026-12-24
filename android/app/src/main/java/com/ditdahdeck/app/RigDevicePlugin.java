@@ -416,6 +416,13 @@ public class RigDevicePlugin extends Plugin {
     private void resolveAuth(PluginCall c, AuthorizationResult r) {
         JSObject o = new JSObject();
         if (r.getAccessToken() == null) { o.put("error", "Google gave no access"); c.resolve(o); return; }
+        // Google lets people sign in with the Drive box left unticked: the token then works, but not for Drive.
+        String scope = c.getString("scope", "https://www.googleapis.com/auth/drive.appdata");
+        if (!r.getGrantedScopes().contains(scope)) {
+            o.put("error", "Google Drive access wasn't allowed. Try again, and on Google's page tick the box for Google Drive.");
+            c.resolve(o);
+            return;
+        }
         o.put("token", r.getAccessToken());
         try {
             @SuppressWarnings("deprecation") GoogleSignInAccount acc = r.toGoogleSignInAccount();
