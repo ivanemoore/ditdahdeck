@@ -16,9 +16,9 @@ import { SimQmxTransport } from './transport/sim-qmx';
 import type { Mode, Radio, RadioState, RigControl, Transport } from './radio/types';
 import { emptyState } from './radio/types';
 import { SimFt710Transport } from './transport/sim-ft710';
-import { defaultCwKeyer, defaults, defaultTuning, expandMacro, load, save, settingsLoadNote, rigInfo, type CwKeyerSettings, type RigModel, type RigProfile, type Settings } from './settings';
+import { defaultCwKeyer, defaults, defaultTuning, expandMacro, load, onSettingsSaved, save, settingsLoadNote, rigInfo, type CwKeyerSettings, type RigModel, type RigProfile, type Settings } from './settings';
 import { AndroidKeyPort, AndroidUsbTransport, WebSerialKeyPort, WebSerialTransport, canSendUdp, listUsbSerial, pickSerial, platform, serialSupported, setUsbChooser, usbKey, usbLabel } from './platform';
-import { adifMode, defaultRst, loadFullLog, loadLog, logLoadReport, newId, saveLog, toAdifFile, type Qso } from './log/qso';
+import { adifMode, defaultRst, loadFullLog, loadLog, logLoadReport, newId, onLogSaved, saveLog, toAdifFile, type Qso } from './log/qso';
 import { theirActsOf, backfillDistance, dateRange, dayLabel, findDuplicates, groupByDay, matchesFilter, programsIn, qsoLatLon, qsoMiles, type LogFilter } from './log/logview';
 import { WsjtxBroadcaster } from './net/udplog';
 import { adifToQso, parseAdif } from './log/adif';
@@ -63,7 +63,9 @@ import { initQslNeed } from './ui/qslneedui';
 import { bandColor, isFresh, isHot, noteFirstSeen } from './spots/hot';
 import { initLocation } from './ui/location';
 import { initHeard } from './ui/heard';
-import { eqslConf, isEqslConfirmed, isLotwConfirmed, lotwConf, pullEqsl, pullLotw } from './net/confirm';
+import { eqslConf, isEqslConfirmed, isLotwConfirmed, lotwConf, pullEqsl, pullLotw, reloadConf } from './net/confirm';
+import { initSync } from './sync/engine';
+import { initSyncUi } from './ui/syncui';
 import { initProp } from './ui/prop';
 import { nightPolygon, sunElevation } from './solar';
 import { parseJs8, parseWsjtx } from './net/companion';
@@ -4125,6 +4127,31 @@ const backupUi = initBackup({
     flash(`Log put back from the phone's backup: ${qsos.length} QSOs${history.qsos.length ? ` and ${history.qsos.length} imported` : ''}.`);
   },
 });
+// ---------- Sync between devices (Google Drive app folder) and settings files ----------
+const sync = initSync({
+  settings: () => settings as unknown as Record<string, unknown> & { sync: Settings['sync'] },
+  saveSettings: () => save(settings),
+  qsos: () => qsos,
+  setQsos: (list) => { qsos = list; saveLog(qsos); wbIndex = null; renderLog(); updateQInfo(); actView.render(); renderActStrip(); },
+  settingsChanged: () => { applyDisplay(); ft8.applySettings(); render(st); updateQInfo(); renderActStrip(); renderSpots(); if (($('#dlgSettings') as HTMLDialogElement).open) fillSettingsForm(); },
+  storesChanged: (keys) => {
+    if (keys.some((k) => /conf/.test(k))) { reloadConf(); renderLog(); }
+    if (keys.includes('ditdahdeck.huntedParks.v1')) { try { importedParks = JSON.parse(localStorage.getItem('ditdahdeck.huntedParks.v1') ?? '[]'); } catch { /* keep */ } huntedCache = null; renderSpots(); }
+    if (keys.includes('ditdahdeck.activatedParks.v1')) { try { importedActivated = JSON.parse(localStorage.getItem('ditdahdeck.activatedParks.v1') ?? '{}'); } catch { /* keep */ } }
+    if (keys.includes('ditdahdeck.uploads.v1')) renderLog();
+  },
+  history: async () => history,
+  setHistory: async (h) => { history = { ...history, ...(h as History) }; await saveHistory(history); wbIndex = null; renderLog(); updateQInfo(); },
+  defaultDevice: platform === 'electron' ? 'Mac' : platform === 'android' ? (window.matchMedia('(min-width: 700px)').matches ? 'Tablet' : 'Phone') : 'Browser',
+});
+onLogSaved(() => sync.soon());
+onSettingsSaved(() => sync.soon());
+initSyncUi({
+  pane: settingsPane('logging'), settings: () => settings as unknown as Record<string, unknown> & { sync: Settings['sync'] }, save: () => save(settings),
+  sync, saveFiles, flash, version: __APP_VERSION__,
+  beforeRestart: async () => { await unkeyAll(); saveLog(qsos); },
+});
+
 type ApiTarget = 'qrz' | 'clublog' | 'wrl' | 'eqsl';
 const TARGET_NAME: Record<UploadTarget, string> = { qrz: 'QRZ', clublog: 'Club Log', wrl: 'World Radio League', lotw: 'LoTW', eqsl: 'eQSL' };
 const eqCreds = () => ({ user: settings.uploads.eqslUser || settings.myCall, password: settings.uploads.eqslPassword, nickname: settings.uploads.eqslNickname });

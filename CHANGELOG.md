@@ -2,6 +2,12 @@
 
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
+## 0.52.0
+- **Sync between your devices** through a hidden folder in your own Google Drive: log (QSO by QSO, with edits and
+  deletions), settings except radio and screen ones, and saved lists. Optional syncing of passwords and API keys,
+  locked with your own passphrase. Needs the one-time Google setup in `docs/SYNC-SETUP.md` before it's switched on.
+- **Settings file:** export and import your settings and saved lists, optionally with passwords (locked).
+
 ## 0.51.0
 **Mac app**
 - Menu bar with shortcuts for logging, spotting, connecting, bands, spots and every screen; Help → Keyboard

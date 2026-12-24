@@ -597,6 +597,20 @@ if a file is already there you choose to replace it or keep both.
   when you press QRT, in Documents/DitDahDeck Backups or a folder you choose (put it in iCloud Drive to keep a copy
   off the computer). On a phone, Logbook ⋯ → **Back up the log now** saves through the share sheet, and you can turn
   on a weekly reminder. Restore with Logbook ⋯ → Import ADIF.
+- **Sync between your devices** (Settings → Logging → Sync between devices): press **Sync with Google Drive…**, sign
+  in with your Google account, and do the same on your other devices. Your log, settings and saved lists (trips,
+  plans, park lists, what's been uploaded where, confirmations) then stay the same everywhere. Each device keeps its
+  own radio, port, audio and screen layout. QSOs logged on two devices while offline both arrive, edits and deletions
+  carry over, and for anything changed on both, the later change wins. It syncs a little after each change, every 10
+  minutes and when you come back to the app; **Sync now** does it at once. Give each device a name (Mac, Phone,
+  Tablet) to see where changes came from.
+  - **Passwords and API keys** stay on each device unless you tick **Also sync passwords and API keys**. Then they're
+    locked with a passphrase you choose (type the same one on each device). It never leaves your devices, so nobody
+    else can read them, not Google and not the DitDahDeck developer. Forget it and you just type the passwords again.
+- **Settings file** (same page): **Export settings…** saves your settings and saved lists in one file, as a backup or
+  to set up a device by hand; tick **Include passwords and API keys** to add them, locked with the passphrase.
+  **Import settings…** puts them back (it asks whether to use the file's radio and screen settings too). Your log
+  isn't in this file: it has its own backups.
 
 ## 11. Statistics and the calendar
 

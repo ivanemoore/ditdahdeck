@@ -17,6 +17,15 @@ Uninstalling the app removes them.
   send it yourself.
 - **Map tiles** you view are kept on your device for 90 days so the map works without signal.
 
+## Sync between your devices (only if you turn it on)
+With **Sync with Google Drive** on, your log, settings (not the radio-specific ones) and saved lists are kept in a
+hidden DitDahDeck folder in **your own** Google Drive, so your other devices can read them. DitDahDeck can only see
+that folder, not the rest of your Drive, and the developer can't see it at all. If you also turn on syncing
+passwords and API keys, they're locked with a passphrase you choose before they leave the device; the passphrase
+stays on your devices. Turning sync off stops it on that device; you can delete the folder's contents in Google Drive
+→ Settings → Manage apps → DitDahDeck → Delete hidden app data. Exported **settings files** are saved where you
+choose; passwords go in them only if you tick that, and then locked with your passphrase.
+
 ## Permissions
 - **Microphone / audio input:** to hear your radio's receive audio for FT8, FT4, CW, PSK, RTTY, Olivia, Feld Hell and
   WSPR decoding. Audio is processed on the device and never saved or sent anywhere (WSPR keeps each two-minute

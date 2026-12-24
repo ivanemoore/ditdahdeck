@@ -13,6 +13,10 @@ const EQSL_KEY = 'ditdahdeck.eqslconf.v1';
 const LOTW_KEY = 'ditdahdeck.lotwconf.v1';
 export const eqslConf = load(EQSL_KEY);
 export const lotwConf = load(LOTW_KEY);
+/** Read the confirmations again (sync brought in another device's). */
+export function reloadConf() {
+  for (const [key, store] of [[EQSL_KEY, eqslConf], [LOTW_KEY, lotwConf]] as const) { const f = load(key); store.since = f.since; store.keys = f.keys; }
+}
 const keep = (key: string, s: ConfStore) => { try { localStorage.setItem(key, JSON.stringify({ since: s.since, keys: [...s.keys] })); } catch { /* full */ } };
 
 export const qsoConfKey = (q: Qso) => confirmKey(q.call, bandOf(q.freqHz)?.name ? `${bandOf(q.freqHz)!.name}m` : '', q.mode, q.timeOn.slice(0, 10));

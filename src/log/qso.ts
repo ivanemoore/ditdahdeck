@@ -175,7 +175,11 @@ async function writeIdb(qsos: Qso[]) {
     while (pending) { const p = pending; pending = null; await idbPut(IDB_KEY, { rev, qsos: p }); }
   } catch { /* IndexedDB unavailable: localStorage still has the newest */ } finally { writing = false; }
 }
+const logListeners: (() => void)[] = [];
+/** Called after every save of the log (sync uses it to notice changes). */
+export function onLogSaved(f: () => void) { logListeners.push(f); }
 export function saveLog(qsos: Qso[]) {
+  queueMicrotask(() => { for (const f of logListeners) { try { f(); } catch { /* a listener failed */ } } });
   rev++;
   try { localStorage.setItem(REV_KEY, String(rev)); } catch { /* unavailable */ }
   try { localStorage.setItem(KEY, JSON.stringify(qsos.slice(-LS_MAX))); lsBroken = false; }

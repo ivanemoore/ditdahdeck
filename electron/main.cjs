@@ -428,6 +428,86 @@ ipcMain.handle('open-path', (_e, which) => {
   return '';
 });
 
+// ---- Google sign-in for Drive sync (OAuth for installed apps: the system browser, a one-time local address to come
+// back to, and PKCE). The refresh token is kept encrypted with the Mac's Keychain (Electron safeStorage).
+const { safeStorage } = require('electron');
+const googleFile = () => path.join(app.getPath('userData'), 'google-signin.bin');
+function loadGoogle() {
+  try {
+    const raw = fs.readFileSync(googleFile());
+    const text = safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(raw) : raw.toString('utf8');
+    return JSON.parse(text);
+  } catch { return null; }
+}
+function saveGoogle(o) {
+  const text = JSON.stringify(o);
+  fs.writeFileSync(googleFile(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text) : Buffer.from(text, 'utf8'), { mode: 0o600 });
+}
+let accessCache = null;   // { token, email, until }
+const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const emailFromIdToken = (idt) => { try { return JSON.parse(Buffer.from(idt.split('.')[1], 'base64').toString('utf8')).email || ''; } catch { return ''; } };
+async function tokenRequest(params) {
+  const res = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(params).toString() });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j.error_description || j.error || `Google sign-in failed (${res.status})`);
+  return j;
+}
+function browserSignIn(clientId, clientSecret, scope) {
+  const http = require('http'), crypto = require('crypto');
+  const verifier = b64url(crypto.randomBytes(32)), challenge = b64url(crypto.createHash('sha256').update(verifier).digest());
+  const state = b64url(crypto.randomBytes(16));
+  return new Promise((resolve, reject) => {
+    const server = http.createServer(async (req, res) => {
+      const u = new URL(req.url, 'http://127.0.0.1');
+      if (u.pathname !== '/') { res.writeHead(404); res.end(); return; }
+      const page = (msg) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(`<!doctype html><meta charset="utf-8"><title>DitDahDeck</title><body style="font:16px -apple-system,sans-serif;padding:40px;background:#0f1419;color:#e6edf3"><h2>DitDahDeck</h2><p>${msg}</p></body>`); };
+      if (u.searchParams.get('state') !== state) { page('That sign-in link is out of date. Start again from DitDahDeck.'); return; }
+      const code = u.searchParams.get('code');
+      if (!code) { page('Sign-in was cancelled. You can close this tab.'); done(new Error('Sign-in was cancelled')); return; }
+      page('Signed in. You can close this tab and go back to DitDahDeck.');
+      try {
+        const j = await tokenRequest({ code, client_id: clientId, client_secret: clientSecret, redirect_uri: redirect, grant_type: 'authorization_code', code_verifier: verifier });
+        if (!j.refresh_token) throw new Error('Google didn\'t give DitDahDeck lasting access; try again.');
+        const email = emailFromIdToken(j.id_token || '');
+        saveGoogle({ refresh: j.refresh_token, email, clientId });
+        accessCache = { token: j.access_token, email, until: Date.now() + (j.expires_in - 60) * 1000 };
+        done(null, { token: j.access_token, email });
+      } catch (e) { done(e); }
+      if (win && !win.isDestroyed()) { win.show(); win.focus(); }
+    });
+    let redirect = '';
+    const timer = setTimeout(() => done(new Error('Google sign-in timed out')), 5 * 60_000);
+    function done(err, val) { clearTimeout(timer); server.close(); if (err) reject(err); else resolve(val); }
+    server.listen(0, '127.0.0.1', () => {
+      redirect = `http://127.0.0.1:${server.address().port}`;
+      const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+      url.search = new URLSearchParams({ client_id: clientId, redirect_uri: redirect, response_type: 'code', scope: `openid email ${scope}`,
+        code_challenge: challenge, code_challenge_method: 'S256', access_type: 'offline', prompt: 'consent', state }).toString();
+      void shell.openExternal(url.href);
+    });
+  });
+}
+ipcMain.handle('google-token', async (_e, interactive, clientId, clientSecret, scope) => {
+  if (!clientId) throw new Error('Sync isn\'t set up in this build of DitDahDeck yet.');
+  if (accessCache && accessCache.until > Date.now()) return { token: accessCache.token, email: accessCache.email };
+  const saved = loadGoogle();
+  if (saved && saved.refresh && saved.clientId === clientId) {
+    try {
+      const j = await tokenRequest({ refresh_token: saved.refresh, client_id: clientId, client_secret: clientSecret, grant_type: 'refresh_token' });
+      accessCache = { token: j.access_token, email: saved.email, until: Date.now() + (j.expires_in - 60) * 1000 };
+      return { token: j.access_token, email: saved.email };
+    } catch (e) { if (!interactive) throw new Error('Google sign-in expired'); }
+  }
+  if (!interactive) throw new Error('Not signed in to Google');
+  return browserSignIn(clientId, clientSecret, scope);
+});
+ipcMain.handle('google-signout', async () => {
+  const saved = loadGoogle();
+  accessCache = null;
+  try { fs.unlinkSync(googleFile()); } catch { /* not there */ }
+  if (saved && saved.refresh) { try { await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(saved.refresh)}`, { method: 'POST' }); } catch { /* offline */ } }
+});
+
 // ---- The menu bar. Every item sends an action to the page (the same ones the keyboard shortcuts use elsewhere).
 function buildMenu() {
   const a = (action) => () => { if (win) win.webContents.send('menu', action); };

@@ -122,6 +122,7 @@ export interface Settings {
   profiles: RigProfile[];
   uploads: UploadSettings;
   desktop: DesktopSettings;
+  sync: import('./sync/engine').SyncSettings;
   theme: { id: string; accent: string };
   layout: LayoutSettings;
   activeProfile: string;
@@ -314,6 +315,7 @@ export const defaults = (): Settings => ({
   profiles: [],
   uploads: defaultUploads(),
   desktop: defaultDesktop(),
+  sync: { on: false, device: '', secrets: false, email: '', lastAt: 0, lastNote: '' },
   theme: { id: 'dark', accent: '' },
   layout: defaultLayout(),
   activeProfile: '',
@@ -369,6 +371,7 @@ export function load(): Settings {
       out.psk = { ...d.psk, ...p.psk };
       out.uploads = { ...d.uploads, ...p.uploads };
       out.desktop = { ...defaultDesktop(), ...(p.desktop ?? {}) };
+      out.sync = { ...d.sync, ...(p.sync ?? {}) };
       out.uploads.lotwKeyPassword = '';   // no longer used: TQSL asks for a certificate password itself
       out.theme = { ...d.theme, ...p.theme };
       out.layout = { ...d.layout, ...p.layout };
@@ -380,8 +383,12 @@ export function load(): Settings {
   return defaults();
 }
 
+const saveListeners: (() => void)[] = [];
+/** Called after every save (sync uses it to notice changes). */
+export function onSettingsSaved(f: () => void) { saveListeners.push(f); }
 export function save(s: Settings) {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore */ }
+  for (const f of saveListeners) { try { f(); } catch { /* a listener failed */ } }
 }
 
 export function expandMacro(text: string, s: Settings, vars: Record<string, string>): string {

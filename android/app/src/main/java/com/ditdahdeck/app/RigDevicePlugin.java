@@ -35,6 +35,14 @@ import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.IntentSenderRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
+import com.google.android.gms.auth.api.identity.AuthorizationRequest;
+import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.Identity;
+import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
+import com.google.android.gms.common.api.Scope;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -79,6 +87,16 @@ public class RigDevicePlugin extends Plugin {
     @Override
     public void load() {
         instance = this;
+        // Google's sign-in screen for Drive sync comes back here (registered now: it must be before the activity starts).
+        authLauncher = getActivity().registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), res -> {
+            PluginCall c = authCall; authCall = null;
+            if (c == null) return;
+            try {
+                resolveAuth(c, Identity.getAuthorizationClient(getContext()).getAuthorizationResultFromIntent(res.getData()));
+            } catch (Exception e) {
+                JSObject o = new JSObject(); o.put("error", "Google sign-in was cancelled"); c.resolve(o);
+            }
+        });
         channels(getContext());
         // Phone calls: the audio mode changes to ringing / in call (no phone permission needed).
         main.post(new Runnable() {
@@ -373,6 +391,41 @@ public class RigDevicePlugin extends Plugin {
         RigWidget.updateAll(getContext());
         call.resolve();
     }
+
+    // ---------- Google sign-in for Drive sync ----------
+    private ActivityResultLauncher<IntentSenderRequest> authLauncher;
+    private PluginCall authCall;
+
+    /** An access token for the app's hidden Drive folder; `interactive` shows Google's account picker if needed. */
+    @PluginMethod
+    public void googleAuthorize(PluginCall call) {
+        boolean interactive = Boolean.TRUE.equals(call.getBoolean("interactive", false));
+        String scope = call.getString("scope", "https://www.googleapis.com/auth/drive.appdata");
+        java.util.List<Scope> scopes = java.util.Arrays.asList(new Scope(scope), new Scope("email"));
+        AuthorizationRequest req = AuthorizationRequest.builder().setRequestedScopes(scopes).build();
+        Identity.getAuthorizationClient(getActivity()).authorize(req)
+            .addOnSuccessListener(r -> {
+                if (r.hasResolution()) {
+                    if (!interactive || r.getPendingIntent() == null) { JSObject o = new JSObject(); o.put("error", "Not signed in to Google"); call.resolve(o); return; }
+                    authCall = call;
+                    authLauncher.launch(new IntentSenderRequest.Builder(r.getPendingIntent().getIntentSender()).build());
+                } else resolveAuth(call, r);
+            })
+            .addOnFailureListener(e -> { JSObject o = new JSObject(); o.put("error", "Google sign-in failed: " + e.getMessage()); call.resolve(o); });
+    }
+    private void resolveAuth(PluginCall c, AuthorizationResult r) {
+        JSObject o = new JSObject();
+        if (r.getAccessToken() == null) { o.put("error", "Google gave no access"); c.resolve(o); return; }
+        o.put("token", r.getAccessToken());
+        try {
+            @SuppressWarnings("deprecation") GoogleSignInAccount acc = r.toGoogleSignInAccount();
+            if (acc != null && acc.getEmail() != null) o.put("email", acc.getEmail());
+        } catch (Exception ignored) { }
+        c.resolve(o);
+    }
+    /** Stop syncing here. Access stays listed in the Google account (myaccount.google.com → Security) until removed there. */
+    @PluginMethod
+    public void googleSignOut(PluginCall call) { call.resolve(); }
 
     // ---------- battery optimization ----------
     @PluginMethod

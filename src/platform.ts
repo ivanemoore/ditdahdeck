@@ -40,6 +40,8 @@ interface ElectronBridge {
   macChecks?(): Promise<{ tqsl: string; ports: string[]; platform: string; arch: string; os: string; version: string; electron: string }>;
   lastCrash?(): Promise<{ at: string; reason: string; exitCode: number; version: string } | null>;
   openPath?(which: 'crashes' | 'data'): Promise<string>;
+  googleToken?(interactive: boolean, clientId: string, clientSecret: string, scope: string): Promise<{ token: string; email: string }>;
+  googleSignOut?(): Promise<void>;
   version: string;
 }
 

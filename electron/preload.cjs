@@ -34,5 +34,7 @@ contextBridge.exposeInMainWorld('ditdahdeckNative', {
   macChecks: () => ipcRenderer.invoke('mac-checks'),
   lastCrash: () => ipcRenderer.invoke('last-crash'),
   openPath: (which) => ipcRenderer.invoke('open-path', which),
+  googleToken: (interactive, clientId, clientSecret, scope) => ipcRenderer.invoke('google-token', interactive, clientId, clientSecret, scope),
+  googleSignOut: () => ipcRenderer.invoke('google-signout'),
   onUdpPacket: (cb) => ipcRenderer.on('udp-packet', (_e, port, data, from) => cb(port, new Uint8Array(data), from)),
 });
