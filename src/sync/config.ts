@@ -4,10 +4,10 @@
 // only reach its own hidden app folder in that account's Drive.
 export const GOOGLE = {
   /** OAuth client of type "Desktop app" (Mac, Windows, Linux). */
-  desktopClientId: '',
-  desktopClientSecret: '',
+  desktopClientId: '14574271813-jdmoc8t82c2vh5tdc3060b5qettq44uu.apps.googleusercontent.com',
+  desktopClientSecret: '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',
   /** The Android app uses the "Android" OAuth client registered for com.ditdahdeck.app and its signing key; no ID needed here. */
-  androidReady: false,
+  androidReady: true,
 };
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 export const syncConfigured = (platform: string) => (platform === 'electron' ? !!GOOGLE.desktopClientId : platform === 'android' ? GOOGLE.androidReady : false);
