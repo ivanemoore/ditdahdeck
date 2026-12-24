@@ -1841,3 +1841,12 @@ tr.flashrow td { animation: flashrow 2.4s ease-out; }
 .evdlg textarea { width: 100%; font-family: var(--mono, ui-monospace, monospace); font-size: 13px; }
 .evdlg .evbonus { width: 100%; }
 .evdlg .evdel { color: var(--bad); }
+/* Phone: the Activate header keeps Schedules, Spot me and the lock; the rest go under ⋯. */
+#avMore { display: none; }
+@media (max-width: 700px) { .avhead .avx { display: none; } #avMore { display: inline-flex; } }
+#avMoreMenu button { display: flex; align-items: center; gap: 8px; }
+/* Logbook filters fold away in a narrow pane (Filters ▾). */
+#btnLogFilt { display: none; }
+#logView.narrowlog #btnLogFilt { display: inline-flex; }
+#logView.narrowlog:not(.filtopen) .logfilt { display: none; }
+#btnLogFilt.on { border-color: var(--warn); color: var(--warn); }

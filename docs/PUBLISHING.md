@@ -150,6 +150,12 @@ Bump the version, tag, wait for the release build, upload the new `.aab` to the 
 testing track while still in testing), add release notes, and **Send changes for review**.
 
 
+## Forced package versions (overrides)
+`package.json` has `overrides` that force newer `tar` (8.x) and `minimatch` (11.x) inside electron-builder's and
+node-gyp's own dependencies, to fix Dependabot security alerts (build tools only; nothing in the app uses them).
+When electron-builder releases a version that depends on those versions itself, remove the overrides, run
+`npm install`, check Dependabot stays at 0, and make a test desktop build.
+
 ## Where each app keeps its data
 
 - **Mac:** `~/Library/Application Support/DitDahDeck` (moved from `…/RigDeck` in 0.51; the old folder is left as a

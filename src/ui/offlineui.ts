@@ -8,11 +8,11 @@ const mb = (b: number) => `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB`;
 /** Rough size before downloading: detailed vector tiles average about 50 kB around towns and parks. */
 const estimate = (tiles: number) => mb(tiles * 50_000 + 600_000);
 
-export interface OfflineDeps { customTiles: () => string; flash: (msg: string, err?: boolean) => void; android: boolean }
+export interface OfflineDeps { customTiles: () => string; flash: (msg: string, err?: boolean) => void; android: boolean; /** After an area is saved. */ onSaved?: () => void }
 
 /** Why an area can't be saved here, or '' if it can. */
 export function cantSave(d: OfflineDeps): string {
-  if (d.customTiles()) return 'Saving maps ahead works with the standard map (OpenFreeMap). Settings → Display has a custom tile server set, and areas aren\'t downloaded from other servers.';
+  if (d.customTiles()) return 'Saving maps ahead works with the standard map (OpenFreeMap). Settings → Display → Map has a custom tile server set, and areas aren\'t downloaded from other servers.';
   if (!webglOk()) return 'This device can\'t draw the standard map (no WebGL), so areas can\'t be saved ahead. Places you view are still kept.';
   return '';
 }
@@ -34,7 +34,7 @@ export function saveOffline(d: OfflineDeps, name: string, places: LatLon[], unti
       <span class="grow">${n > 1 ? `Part ${i + 1} of ${n}: ` : ''}${p.length} tiles, about ${estimate(p.length)}</span>
       <progress max="1" value="0" hidden></progress>
       <button type="button" class="sm primary" data-dl="${i}">Download</button></div>`).join('')}</div>
-    <p class="hint">${until ? `Kept until a week after ${until.toLocaleDateString()}, then deleted. ` : ''}Saved maps are listed in Settings → Display. Maps © OpenStreetMap contributors, served by OpenFreeMap.</p>
+    <p class="hint">${until ? `Kept until a week after ${until.toLocaleDateString()}, then deleted. ` : ''}Saved maps are listed in Settings → Advanced → Offline (field) use. Maps © OpenStreetMap contributors, served by OpenFreeMap.</p>
     <div class="row"><span class="grow"></span><button value="close">Close</button></div></form>`;
   document.body.append(dlg);
   let ctl: AbortController | null = null;
@@ -56,6 +56,7 @@ export function saveOffline(d: OfflineDeps, name: string, places: LatLon[], unti
       else {
         label.textContent = `${n > 1 ? `Part ${i + 1}: ` : ''}saved, ${mb(r.bytes)}${r.failed ? ` (${r.failed} files couldn't be downloaded: try again later)` : ''}${r.tooBig ? ' — stopped at OpenFreeMap\'s 50 MB limit' : ''}`;
         b.textContent = r.failed ? 'Retry' : '✓'; b.disabled = !r.failed; if (r.failed) b.classList.add('primary');
+        d.onSaved?.();
       }
     } catch (err) {
       d.flash((err as Error).message, true);

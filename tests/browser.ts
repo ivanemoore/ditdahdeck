@@ -138,8 +138,10 @@ async function main() {
       ok(await pg.isVisible('.logbar'), 'log bar shown for RTTY');
       const box = (await pg.$('#wfCanvas'))!; const bb = (await box.boundingBox())!;
       await pg.mouse.click(bb.x + bb.width / 3, bb.y + bb.height / 2);
-      await pg.waitForTimeout(16000);
-      ok((await pg.textContent('#pskRx'))!.includes('DE W7RTY'), 'RTTY decodes');
+      // Up to 30 s: the generated audio loops, and a busy machine can miss the first pass.
+      let heard = false;
+      for (let i = 0; i < 30 && !heard; i++) { await pg.waitForTimeout(1000); heard = (await pg.textContent('#pskRx'))!.includes('DE W7RTY'); }
+      ok(heard, 'RTTY decodes');
       // Drag the waterfall border down 60 px, let go, keep moving: the size must stop changing.
       const sp = (await (await pg.$('#wfStrip > .sp-top'))!.boundingBox())!;
       const h0 = bb.height;

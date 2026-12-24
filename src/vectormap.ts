@@ -6,7 +6,7 @@ import workerSrc from 'maplibre-gl/dist/maplibre-gl-worker.mjs?raw';
 import L from 'leaflet';
 import { maplibreGL } from '@maplibre/maplibre-gl-leaflet';
 import { loadCached } from './mapstore';
-import { cacheKey, OFM, OFM_STYLE } from './offlinemaps';
+import { cacheKey, OFM, styleUrl, type MapStyle } from './offlinemaps';
 
 const SCHEME = 'dddmap';
 const toLocal = (s: string) => s.split(OFM).join(`${SCHEME}://${OFM.replace(/^https:\/\//, '')}`);
@@ -33,31 +33,33 @@ function setup() {
  * activators: water a little blue, and parks and protected areas (national parks and forests, wilderness) green
  * with a dashed edge, so you can see whether you're inside one.
  */
-async function style(): Promise<maplibregl.StyleSpecification> {
-  const b = await loadCached(OFM_STYLE, OFM_STYLE, 86_400_000);
+async function style(kind: MapStyle): Promise<maplibregl.StyleSpecification> {
+  const url = styleUrl(kind);
+  const b = await loadCached(url, url, 86_400_000);
   if (!b) throw new Error('Map style not available');
-  return tweak(JSON.parse(toLocal(await b.text())) as maplibregl.StyleSpecification);
+  return tweak(JSON.parse(toLocal(await b.text())) as maplibregl.StyleSpecification, kind);
 }
-export function tweak(st: maplibregl.StyleSpecification): maplibregl.StyleSpecification {
+export function tweak(st: maplibregl.StyleSpecification, kind: MapStyle = 'dark'): maplibregl.StyleSpecification {
   const src = Object.entries(st.sources).find(([, v]) => v.type === 'vector')?.[0];
   if (!src) return st;
-  for (const l of st.layers) {
+  const light = kind === 'light';
+  if (!light) for (const l of st.layers) {
     if (l.id === 'water' && l.type === 'fill') l.paint = { ...l.paint, 'fill-color': '#132233' };
     if (l.id === 'landuse_park' && l.type === 'fill') l.paint = { ...l.paint, 'fill-color': '#173022' };
   }
   const at = st.layers.findIndex((l) => /^(road|highway|tunnel|bridge|building|transportation)/.test(l.id));
   const parks: maplibregl.LayerSpecification[] = [
-    { id: 'ddd_park', type: 'fill', source: src, 'source-layer': 'park', paint: { 'fill-color': '#1f5a35', 'fill-opacity': 0.28 } },
-    { id: 'ddd_park_edge', type: 'line', source: src, 'source-layer': 'park', minzoom: 7, paint: { 'line-color': '#4fae6f', 'line-opacity': 0.7, 'line-width': 1.2, 'line-dasharray': [3, 2] } },
+    { id: 'ddd_park', type: 'fill', source: src, 'source-layer': 'park', paint: { 'fill-color': light ? '#7cc48f' : '#1f5a35', 'fill-opacity': light ? 0.25 : 0.28 } },
+    { id: 'ddd_park_edge', type: 'line', source: src, 'source-layer': 'park', minzoom: 7, paint: { 'line-color': light ? '#2e8a4c' : '#4fae6f', 'line-opacity': 0.7, 'line-width': 1.2, 'line-dasharray': [3, 2] } },
   ];
   st.layers.splice(at < 0 ? st.layers.length : at, 0, ...parks);
   return st;
 }
 
-export async function vectorLayer(): Promise<L.Layer> {
+export async function vectorLayer(kind: MapStyle = 'dark'): Promise<L.Layer> {
   setup();
   return maplibreGL({
-    style: await style(),
+    style: await style(kind),
     attributionControl: false,
   }) as unknown as L.Layer;
 }

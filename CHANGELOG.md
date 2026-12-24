@@ -11,7 +11,7 @@ The full history is in the git log; this lists what changed for users from 0.50 
 - **New map: OpenFreeMap.** The maps now come from OpenFreeMap (OpenStreetMap data, drawn sharp at every zoom), which
   allows saving areas for use without signal. **Save map for offline** in a schedule saves about 8 km around the
   place; **Save maps for offline** in a trip saves around each stop (in parts if there are many). Saved maps are
-  listed in Settings → Display and deleted a week after the activation or trip. A custom tile server still works, and
+  listed in Settings → Advanced → Offline (field) use and deleted a week after the activation or trip. A custom tile server still works, and
   devices without WebGL fall back to OpenStreetMap's tiles (never downloaded ahead).
 - **Logbook ⋯ menu** is grouped (Get QSOs, Save and send, Review), fits the window, shows the Selected items only when
   something is selected, and has the Clear items last, in red. "Clear imported history" is now **Clear imported
@@ -20,6 +20,13 @@ The full history is in the git log; this lists what changed for users from 0.50 
   **Sunlight**. Layout editing can move or hide the dividers like any button.
 - **Phone:** **Pocket lock** is first in More, and there's a lock button on the Activate screen.
 - The Activate screen's call box hint is shorter, so it isn't cut off.
+- **More for maps:** **Save map here** on the Activate page (under What I'm activating) saves the map around where
+  you are; saved maps are outlined (dashed) on the main map; **Map style** (Settings → Display → Map) can be Dark or
+  Light, which is easier to read in sunlight. Saved maps are now in Settings → Advanced → Offline (field) use.
+- **Logbook filters** fold away behind **Filters ▾** when the logbook is narrow (beside the map), showing how many are
+  set, so the list has room.
+- **Phone Activate screen:** Schedules, Spot me and the lock stay in the header; Help, Trips, Spots and Return are
+  under ⋯.
 - **Settings → Events** is a tidy list (icon, name, dates, how many worked, On); click an event to edit its stations,
   dates, goal and alert in a window.
 - **PARC:** only your own PARC API key is used (PARC issues personal keys; none is built into the app), and when PARC

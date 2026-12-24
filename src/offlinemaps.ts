@@ -9,7 +9,10 @@ import { tilesAlong, tilesFor } from './tilemath';
 import { isCached, loadCached, uncache } from './mapstore';
 
 export const OFM = 'https://tiles.openfreemap.org';
-export const OFM_STYLE = `${OFM}/styles/dark`;
+export type MapStyle = 'dark' | 'light';
+/** OpenFreeMap's style for each choice in Settings → Display → Map. */
+export const styleUrl = (k: MapStyle) => `${OFM}/styles/${k === 'light' ? 'positron' : 'dark'}`;
+export const OFM_STYLE = styleUrl('dark');
 /**
  * One download's most tiles. OpenFreeMap allows 3,000 files and 50 MB; detailed tiles near towns average about
  * 50 kB, so 900 keeps a part under 50 MB (the download also stops at 50 MB, just in case).
@@ -35,6 +38,11 @@ const tileKey = (t: Tile) => `${OFM}/planet/_/${t.z}/${t.x}/${t.y}.pbf`;
 function boxAround(p: LatLon, km: number) {
   const dLat = km / 111, dLon = km / (111 * Math.max(0.1, Math.cos((p.lat * Math.PI) / 180)));
   return { n: p.lat + dLat, s: p.lat - dLat, e: p.lon + dLon, w: p.lon - dLon };
+}
+
+/** The boxes a saved area covers ([[s, w], [n, e]] each), to outline on the map. */
+export function areaBounds(a: SavedArea): [[number, number], [number, number]][] {
+  return a.places.map((p) => { const b = boxAround(p, AREA_KM); return [[b.s, b.w], [b.n, b.e]]; });
 }
 
 /** Points along a line, no more than `stepKm` apart, so a corridor of tiles has no gaps. */
@@ -111,8 +119,8 @@ export async function pruneAreas(now = Date.now()) {
 }
 
 /** The style plus what it needs besides tiles (tile address, icons, fonts), as [url, kept-as] pairs. */
-async function styleFiles(signal?: AbortSignal): Promise<{ files: [string, string][]; tileTemplate: string; rasterTemplate?: string; rasterMax: number }> {
-  const style = JSON.parse(await (await loadCached(OFM_STYLE, OFM_STYLE, 86_400_000, signal))!.text()) as {
+async function styleFiles(url: string, signal?: AbortSignal): Promise<{ files: [string, string][]; tileTemplate: string; rasterTemplate?: string; rasterMax: number }> {
+  const style = JSON.parse(await (await loadCached(url, url, 86_400_000, signal))!.text()) as {
     sources: Record<string, { type: string; url?: string; tiles?: string[]; maxzoom?: number }>;
     sprite: string; glyphs: string; layers: { layout?: { 'text-font'?: string[] } }[];
   };
@@ -141,7 +149,10 @@ export interface Progress { done: number; total: number; bytes: number }
  */
 export async function downloadArea(area: Omit<SavedArea, 'id' | 'at' | 'tiles' | 'bytes'>, onProgress: (p: Progress) => void, signal?: AbortSignal) {
   if (!navigator.onLine) throw new Error('No connection: connect to download maps');
-  const { files, tileTemplate, rasterTemplate, rasterMax } = await styleFiles(signal);
+  // Both map styles' icons and fonts (a few small files), so switching style works without signal too.
+  const { files, tileTemplate, rasterTemplate, rasterMax } = await styleFiles(styleUrl('dark'), signal);
+  const light = await styleFiles(styleUrl('light'), signal).catch(() => null);
+  if (light) for (const f of light.files) if (!files.some(([u]) => u === f[0])) files.push(f);
   if (!tileTemplate) throw new Error('OpenFreeMap didn\'t answer: try again later');
   const all = planTiles(area.places, area.route);
   const tiles = area.part && area.parts ? (splitParts(all)[area.part - 1] ?? []) : all;

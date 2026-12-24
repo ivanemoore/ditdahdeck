@@ -143,6 +143,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
           <div class="spacer"></div>
           <span class="hint" id="logSelN"></span>
           <button class="sm" id="btnLogPlace" ${pane() === 'map' && logShown() ? '' : 'hidden'} title="Put the logbook below the map or to its right">${settings.logView.place === 'below' ? `${icon('right')} Right` : `${icon('below')} Below`}</button>
+          <button class="sm" id="btnLogFilt" title="Show or hide the filters (dates, bands, modes, programs, reference, call)">Filters ▾</button>
           <button class="sm" id="btnLogStats" title="Statistics: programs, countries, states, events">Stats</button>
           <div class="pmenu-wrap"><button class="sm" id="btnLogMore" aria-label="More" title="Import, export, upload, columns…">⋯</button>
             <div class="pmenu logmore" id="logMore" hidden>
@@ -204,6 +205,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="row">
       <button type="button" class="sm" id="btnAddAct">+ Add reference</button>
       <button type="button" class="sm" id="btnNearMe" title="Use GPS to find parks, summits and sites you can activate here">${icon('pin')} What can I activate here?</button>
+      <button type="button" class="sm" id="btnMapHere" title="Download the map about 8 km around where you are, so it works if the signal goes">${icon('map')} Save map here</button>
     </div>
     </div></div>
   ${activateHtml()}
@@ -779,7 +781,10 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button type="button" class="sm" id="btnSaveRefs">Save parks &amp; summits near my grid</button>
       <span class="hint" id="offRefsNote"></span>
     </div>
-    <p class="hint">Saves every reference within ~50 km so "What can I activate here?" works without signal. Maps you've viewed are kept, and Save map for offline in a schedule or trip saves the area around it (Settings → Display lists saved maps). Self-spots made without signal are queued and sent when you're back online.</p>
+    <p class="hint">Saves every reference within ~50 km so "What can I activate here?" works without signal. Self-spots made without signal are queued and sent when you're back online.</p>
+    <p><b>Maps saved for offline</b> <span class="hint">(Save map for offline in a schedule, a trip or the Activate page; each is deleted a week after its date)</span></p>
+    <div id="offAreas"></div>
+    <div class="row"><span class="hint grow" id="tileNote">Map files kept on this device: …</span><button type="button" class="sm" id="btnTileClear">Clear all kept maps</button></div>
     <h3>Events</h3>
     <p class="hint">Special-event operations: a list of callsigns and dates. Spots from event stations get a tag, you can show only event stations (Hide ▾ menu), and DitDahDeck tracks how many you've worked. Click an event to change its stations, dates and goal.</p>
     <div id="evList" class="evlist"></div>
@@ -859,6 +864,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label style="width:140px">Range ring <select id="moRange"><option value="0">Off</option>${[100, 250, 500, 1000, 2000].map((n) => `<option value="${n}">${n} ${settings.units}</option>`).join('')}</select></label>
     </div>
     <p class="hint">Not-worked grids are drawn for the part of the world on screen (zoom in to see them). In Digital mode the map shows only spots for the digital mode you're on.</p>
+    <label>Map style <select id="sMapStyle"><option value="dark">Dark</option><option value="light">Light (easier to read in sunlight)</option></select></label>
     <label>Custom map tiles URL <input id="sTiles" placeholder="Empty: OpenFreeMap (can be saved for offline use)" /></label>
     <p class="hint">Leave empty for the standard map. A custom raster address like <code>https://tile.example.org/{z}/{x}/{y}.png</code> replaces it; places you view are kept, but areas can't be saved ahead from a custom server.</p>
     <label>CW macros, one per line as <code>Label | text</code> — {MYCALL} {CALL} {STATE} {PARK}

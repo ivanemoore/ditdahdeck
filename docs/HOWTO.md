@@ -377,7 +377,8 @@ each), and:
   clears the logged and skipped calls; the trash can empties the list.
 - The icons at the top right: **?** help, Schedules (calendar), Trips (route), **Spot me** (pin with waves), back
   to the Spots, and **Return** (back to the screen you opened Activate from, such as the Digital screen). Point at
-  one for its name. The Activate button in the toolbar also returns you there.
+  one for its name. The Activate button in the toolbar also returns you there. On a phone, Schedules, Spot me and the
+  **Pocket lock** stay at the top and the others are under **⋯**.
 - **Freq kHz**, **Mode** and **TX power (W)** fill in from the radio and follow it as you retune or change power
   (with no radio connected, from the band and mode picked in the rig bar). Type over one and it stays as you typed it
   until the next QSO. TX power (transmit power in watts) is saved with the QSO and goes into your ADIF exports. The QSO window in the
@@ -570,7 +571,8 @@ Nothing in practice transmits: the sound comes from your computer or phone, and 
 ## 9. The logbook
 
 Press **Logbook**. With **Map and Logbook together** on (Settings → Display), the logbook sits beside the map
-(or below it: **⤓ Below**), and the map draws a line from you to every QSO the logbook is showing.
+(or below it: **⤓ Below**), and the map draws a line from you to every QSO the logbook is showing. When the logbook is
+narrow, its filters fold away behind **Filters ▾**, which shows how many are set.
 
 ![The logbook beside the map](howto/08-logbook-map.png)
 
@@ -725,9 +727,12 @@ stations, dates, goal and alert; **Remove** in that window deletes it. **+ Add e
   at are kept on the device. To have a park's map before you go, press **Save map for offline** in its schedule, or
   **Save maps for offline** in a trip (it saves about 8 km around each stop, not the roads between). OpenFreeMap allows
   up to 3,000 tiles or 50 MB in one download, so a trip with many stops comes in parts, each with its own Download
-  button. Saved maps are deleted a week after the activation or trip. Settings → Display lists them (with **Delete**),
-  shows how much is kept, and **Clear all kept maps** removes everything. A custom tile server (Settings → Display) is
-  never downloaded ahead.
+  button. Saved maps are deleted a week after the activation or trip. Settings → Advanced → Offline (field) use lists them (with **Delete**),
+  shows how much is kept, and **Clear all kept maps** removes everything. A custom tile server (Settings → Display → Map) is
+  never downloaded ahead. On the Activate page, **Save map here** (under What I'm activating) saves the map around
+  where you are, for when you've arrived and still have a bar of signal. Saved maps are outlined with a dashed line
+  on the main map, so you can see what's covered.
+- **Map style:** Settings → Display → Map → **Map style**: Dark, or Light, which is easier to read in bright sun.
 
   <img src="howto/24-save-offline.png" alt="Save map for offline" width="420" />
 - **Parks and summits near you** and the **offline callsign database** are in Settings → Advanced.

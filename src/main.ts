@@ -91,9 +91,9 @@ import { Sidetone } from './cw/sidetone';
 import type { CwRecorder } from './ui/practice';
 import { initRigAuto, opModeKey } from './rigauto';
 import { clearTileCache, tileCacheStats } from './maptiles';
-import { addBasemap, type Basemap } from './basemap';
+import { addBasemap, setMapStyle, type Basemap } from './basemap';
 import { renderSavedAreas, saveOffline, type OfflineDeps } from './ui/offlineui';
-import { forgetAllAreas, pruneAreas } from './offlinemaps';
+import { areaBounds, forgetAllAreas, pruneAreas, savedAreas, type MapStyle } from './offlinemaps';
 import { spottedHamSource } from './spots/spottedham';
 import { initDigiStrip, radioAudioDevice } from './ui/digistrip';
 import { hubState, useRadioAudio, type AudioUse } from './audiohub';
@@ -828,14 +828,27 @@ let map: L.Map | null = null;
 let markers: L.LayerGroup | null = null;
 let homeMarker: L.CircleMarker | null = null;
 let basemap: Basemap | null = null;
+setMapStyle((settings as Settings & { mapStyle?: MapStyle }).mapStyle ?? 'dark');
 /** A custom raster tile address from Settings, or '' for the default map (OpenFreeMap). */
 const customTiles = () => ((settings as Settings & { tileUrl?: string }).tileUrl ?? '').trim();
 function ensureMap() {
   if (map || !showMap()) return;
   map = L.map('map', { worldCopyJump: true, zoomControl: true, attributionControl: true }).setView([30, -40], 2);
   basemap = addBasemap(map, customTiles(), 12);
+  drawSavedAreas();
   markers = L.layerGroup().addTo(map);
   map.on('moveend', () => renderUnworked());
+}
+/** Maps saved for offline, outlined (dashed) on the main map so you can see what's covered. */
+let savedAreaLayer: L.LayerGroup | null = null;
+function drawSavedAreas() {
+  if (!map) return;
+  savedAreaLayer ??= L.layerGroup().addTo(map);
+  savedAreaLayer.clearLayers();
+  for (const a of savedAreas()) for (const b of areaBounds(a)) {
+    L.rectangle(b, { color: '#f5a524', weight: 1.5, dashArray: '6 4', fill: false, interactive: true })
+      .bindTooltip(`${esc(a.name)}${a.parts ? ` (part ${a.part} of ${a.parts})` : ''}: saved for offline`, { sticky: true }).addTo(savedAreaLayer);
+  }
 }
 /** On the Digital screen a map click doesn't retune (that would break FT8): it offers to work the station next. */
 async function spotOnMapClicked(sp: Spot) {
@@ -2234,6 +2247,7 @@ function renderLog() {
   const filtered = list.length !== total;
   ($('#lfClear') as HTMLElement).hidden = !filtered || !!logDupes;
   $('#lfDupes').classList.toggle('on', !!logDupes);
+  updateLogFiltBtn();
   $('#logSummary').textContent = filtered
     ? `${list.length.toLocaleString()} of ${total.toLocaleString()} shown`
     : `${todays.length} today · ${qsos.length} on this device${history.qsos.length ? ` · ${history.qsos.length} imported` : ''}`;
@@ -2372,6 +2386,17 @@ $('#lfWhen').addEventListener('change', () => {
   ($('#lfFrom') as HTMLElement).hidden = !custom; ($('#lfTo') as HTMLElement).hidden = !custom;
   logLimit = 400; renderLog();
 });
+// In a narrow logbook pane the filters fold away behind "Filters ▾ (n)", so the list gets the room.
+function updateLogFiltBtn() {
+  const n = [...document.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.logfilt select, .logfilt input')]
+    .filter((e) => !e.hidden && e.value && e.value !== '').length + (logDupes ? 1 : 0);
+  const open = $('#logView').classList.contains('filtopen');
+  $('#btnLogFilt').textContent = `Filters${n ? ` (${n})` : ''} ${open ? '▴' : '▾'}`;
+  $('#btnLogFilt').classList.toggle('on', n > 0);
+}
+$('#btnLogFilt').addEventListener('click', () => { $('#logView').classList.toggle('filtopen'); updateLogFiltBtn(); });
+new ResizeObserver(([e]) => { $('#logView').classList.toggle('narrowlog', e.contentRect.width > 0 && e.contentRect.width < 620); }).observe($('#logView'));
+$('.logfilt').addEventListener('change', () => updateLogFiltBtn());
 $('#lfClear').addEventListener('click', () => {
   ['#lfSig', '#lfRole', '#lfSrc', '#lfBand', '#lfMode', '#lfWhen'].forEach((id) => { ($(id) as HTMLSelectElement).value = ''; });
   inp('#lfRef').value = ''; inp('#lfText').value = ''; inp('#lfFrom').value = ''; inp('#lfTo').value = '';
@@ -3191,6 +3216,7 @@ function fillSettingsForm() {
   inp('#usOn').checked = !!settings.stats?.on; ($('#usReport') as HTMLElement).hidden = true;
   inp('#sSpotComment').value = settings.spotting.comment;
   inp('#sTiles').value = (settings as Settings & { tileUrl?: string }).tileUrl ?? '';
+  ($('#sMapStyle') as HTMLSelectElement).value = (settings as Settings & { mapStyle?: MapStyle }).mapStyle ?? 'dark';
   ($('#dBase') as HTMLSelectElement).value = String(settings.display.base);
   ($('#dTable') as HTMLSelectElement).value = String(settings.display.table);
   ($('#dMenu') as HTMLSelectElement).value = String(settings.display.menu ?? 0);
@@ -3396,6 +3422,8 @@ function applySettingsForm(final: boolean) {
     spottedHamOn: inp('#sShOn').checked && !!inp('#sShKey').value.trim(), spottedHamKey: inp('#sShKey').value.trim(), spottedHamFeed: inp('#sShFeed').checked,
     clusterOn: inp('#sClusterOn').checked, clusterHost: inp('#sClusterHost').value.trim() || 've7cc.net', clusterPort: Number(inp('#sClusterPort').value) || 23,
   };
+  (settings as Settings & { mapStyle?: MapStyle }).mapStyle = ($('#sMapStyle') as HTMLSelectElement).value as MapStyle;
+  setMapStyle((settings as Settings & { mapStyle?: MapStyle }).mapStyle!);
   const tiles = inp('#sTiles').value.trim();
   if (tiles !== ((settings as Settings & { tileUrl?: string }).tileUrl ?? '')) {
     (settings as Settings & { tileUrl?: string }).tileUrl = tiles;
@@ -3893,6 +3921,15 @@ $('#btnLkTest').addEventListener('click', async () => {
   $('#lkTestOut').textContent = res.ok
     ? `✓ ${res.info.call}: ${[res.info.name, res.info.qth, res.info.country, res.info.grid].filter(Boolean).join(' · ')} (via ${res.info.source})`
     : `✕ ${res.error}`;
+});
+
+// "Save map here": the map around where you are now, for when the signal goes (src/ui/offlineui.ts).
+$('#btnMapHere').addEventListener('click', async () => {
+  const btn = $('#btnMapHere') as HTMLButtonElement;
+  btn.disabled = true;
+  const loc = await getLocation().finally(() => { btn.disabled = false; });
+  if (!loc) return;
+  saveOffline(offlineDeps, activationLabel(settings) || `Near ${latLonToGrid(loc.lat, loc.lon)}`, [{ lat: loc.lat, lon: loc.lon }], new Date());
 });
 
 // "What can I activate here?" — GPS + nearby references
@@ -4743,9 +4780,9 @@ async function postedAlerts(call: string): Promise<Set<string>> {
   return out;
 }
 // Schedules and the trip planner load the first time they're opened (they're big, and most sessions don't use them).
-const offlineDeps: OfflineDeps = { customTiles, flash, android: isAndroid() };
+const offlineDeps: OfflineDeps = { customTiles, flash, android: isAndroid(), onSaved: () => drawSavedAreas() };
 // Saved offline maps go a week after their activation or trip.
-setTimeout(() => void pruneAreas(), 15_000);
+setTimeout(() => void pruneAreas().then(() => drawSavedAreas()), 15_000);
 const plannerDeps: Parameters<typeof initPlanner>[0] = {
   saveOffline: (name, places, until) => saveOffline(offlineDeps, name, places, until),
   getJson: httpGetJson, myGrid: () => settings.myGrid, km: () => settings.units === 'km', flash,
@@ -5139,7 +5176,17 @@ function returnFromAct() {
   setActMode(false);
   if (from === 'digital') setFt8Mode(true);
 }
-$('#btnAct').addEventListener('click', () => { if ($('#shell').classList.contains('actmode')) returnFromAct(); else setActMode(true); });
+// Activate header ⋯ (phones): the buttons that don't fit, as a menu.
+$('#avMore').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const menu = $('#avMoreMenu');
+  if (!menu.hidden) { menu.hidden = true; return; }
+  const btns = [...document.querySelectorAll<HTMLButtonElement>('.avhead .avx')];
+  menu.innerHTML = btns.map((b, i) => `<button type="button" data-avx="${i}">${b.innerHTML}<span>${esc(b.getAttribute('aria-label') ?? '')}</span></button>`).join('');
+  menu.querySelectorAll<HTMLElement>('[data-avx]').forEach((x) => x.addEventListener('click', () => { menu.hidden = true; btns[Number(x.dataset.avx)].click(); }));
+  menu.hidden = false;
+});
+document.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('#avMore')) $('#avMoreMenu').hidden = true; });
 setInterval(() => { if ($('#shell').classList.contains('actmode')) { actView.refreshBase(); actView.render(); } }, 5000);
 if ((settings as Settings & { actMode?: boolean }).actMode) setActMode(true);
 
@@ -5290,19 +5337,15 @@ setTimeout(() => setup.maybeFirstRun(), 400);
 
 if (new URLSearchParams(location.search).has('demo')) (window as unknown as { __audioHub?: unknown }).__audioHub = hubState;
 
-// ---- Offline maps: saved areas, kept tiles and clear (Settings → Display) ----
+// ---- Offline maps: saved areas, kept tiles and clear (Settings → Advanced → Offline (field) use) ----
 {
-  const sec = document.createElement('div');
-  sec.innerHTML = `<h3>Maps saved for offline</h3><div id="offAreas"></div>
-    <div class="row"><span class="hint grow" id="tileNote">Map files kept on this device: …</span><button type="button" class="sm" id="btnTileClear">Clear all kept maps</button></div>`;
-  settingsPane('field').append(...sec.children);
   const note = async () => {
-    renderSavedAreas($('#offAreas'), () => void note());
+    renderSavedAreas($('#offAreas'), () => { void note(); drawSavedAreas(); });
     const st2 = await tileCacheStats().catch(() => null);
     $('#tileNote').textContent = st2 ? `Map files kept on this device, including places you've viewed: ${st2.count} (${(st2.bytes / 1e6).toFixed(1)} MB). They're used when there's no signal.` : 'This device can\'t keep map tiles.';
   };
   $('#btnSettings').addEventListener('click', () => void note());
-  $('#btnTileClear').addEventListener('click', async () => { if (!confirm('Delete all maps kept on this device, including maps saved for offline? Maps will need a signal until you view or save them again.')) return; await clearTileCache(); forgetAllAreas(); void note(); });
+  $('#btnTileClear').addEventListener('click', async () => { if (!confirm('Delete all maps kept on this device, including maps saved for offline? Maps will need a signal until you view or save them again.')) return; await clearTileCache(); forgetAllAreas(); void note(); drawSavedAreas(); });
 }
 
 // ---- Tuning and power per mode (Settings → Radio) ----

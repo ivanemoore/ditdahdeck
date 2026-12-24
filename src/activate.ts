@@ -46,12 +46,13 @@ export const activateHtml = () => `
     <span class="pill" id="avCount">0/10</span>
     <span class="hint ell" id="avDetail"></span>
     <div class="spacer"></div>
-    <button class="sm icob" id="avHelp" title="Help: what every button does" aria-label="Help">${icon('help')}</button>
+    <button class="sm icob avx" id="avHelp" title="Help: what every button does" aria-label="Help">${icon('help')}</button>
     <button class="sm icob" id="avPlan" title="Schedules: your planned activations (sun times, likely bands, frequencies, and scheduling them with the program)" aria-label="Schedules">${icon('schedule')}</button>
-    <button class="sm icob" id="avTrip" title="Trips: references you could activate along the way and at the destination" aria-label="Trips">${icon('route')}</button>
+    <button class="sm icob avx" id="avTrip" title="Trips: references you could activate along the way and at the destination" aria-label="Trips">${icon('route')}</button>
     <button class="sm icob" id="avSpot" title="Spot me: spot yourself on the current frequency" aria-label="Spot me">${icon('spotme')}</button>
-    <button class="sm icob" id="avBack" title="Spots: back to the spots" aria-label="Spots">${icon('spots')}</button>
-    <button class="sm icob" id="avReturn" title="Return to the screen you were on before Activate" aria-label="Return">${icon('ret')}</button>
+    <button class="sm icob avx" id="avBack" title="Spots: back to the spots" aria-label="Spots">${icon('spots')}</button>
+    <button class="sm icob avx" id="avReturn" title="Return to the screen you were on before Activate" aria-label="Return">${icon('ret')}</button>
+    <div class="pmenu-wrap avmorew"><button type="button" class="sm icob" id="avMore" aria-label="More" title="More">⋯</button><div class="pmenu" id="avMoreMenu" hidden></div></div>
   </div>
   <div class="avbody">
     <div class="avqueue">
