@@ -1765,3 +1765,12 @@ dialog.keypad { width: min(360px, calc(100vw - 24px)); padding: 14px; }
   .app:not(.nomap) .map-pane { grid-row: 1; grid-column: 2; border-bottom: 0; grid-template-rows: minmax(0, 1fr); }
   .app:not(.nomap) .spots-pane { grid-row: 1; grid-column: 1; }
 }
+
+/* Checking names before saving several files */
+dialog.fnreview { width: min(640px, calc(100vw - 24px)); }
+.fnlist { display: grid; gap: 8px; max-height: 55vh; overflow: auto; margin: 10px 0 14px; }
+.fnrow { display: grid; gap: 2px; }
+.fnrow input { font-family: var(--mono); width: 100%; }
+.fnrow input.bad { border-color: var(--bad); }
+.fnerr { color: var(--bad); font-size: 12px; min-height: 0; }
+.fnerr:empty { display: none; }

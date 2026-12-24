@@ -19,5 +19,6 @@ contextBridge.exposeInMainWorld('rigdeckNative', {
   backupWrite: (dir, files, keep) => ipcRenderer.invoke('backup-write', dir, files, keep),
   openFolder: (dir) => ipcRenderer.invoke('open-folder', dir),
   saveTextAs: (name, text) => ipcRenderer.invoke('save-text-as', name, text),
+  saveFilesTo: (files) => ipcRenderer.invoke('save-files-to', files),
   onUdpPacket: (cb) => ipcRenderer.on('udp-packet', (_e, port, data, from) => cb(port, new Uint8Array(data), from)),
 });

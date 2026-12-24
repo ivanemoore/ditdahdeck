@@ -203,5 +203,42 @@ ipcMain.handle('save-text-as', async (_e, name, text) => {
   return r.filePath;
 });
 
+/** Save several text files into one folder the user picks. Names were checked in the app; files already there are
+ *  replaced or kept (the new one gets " (2)") as the user says. */
+ipcMain.handle('save-files-to', async (_e, files) => {
+  const fs = require('fs');
+  const pick = await dialog.showOpenDialog(win, {
+    title: `Save ${files.length} files`, buttonLabel: 'Save here', defaultPath: app.getPath('downloads'),
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  if (pick.canceled || !pick.filePaths[0]) return { dir: '', written: [] };
+  const dir = pick.filePaths[0];
+  const list = files.map((f) => ({ name: path.basename(String(f.name)), text: String(f.text) }));
+  const clash = list.filter((f) => fs.existsSync(path.join(dir, f.name))).map((f) => f.name);
+  let mode = 'replace';
+  if (clash.length) {
+    const r = await dialog.showMessageBox(win, {
+      type: 'question', buttons: ['Replace', 'Keep both', 'Cancel'], defaultId: 1, cancelId: 2,
+      message: clash.length === 1 ? `${clash[0]} is already in that folder.` : `${clash.length} of these files are already in that folder.`,
+      detail: clash.slice(0, 8).join('\n') + (clash.length > 8 ? `\n… and ${clash.length - 8} more` : ''),
+    });
+    if (r.response === 2) return { dir: '', written: [] };
+    mode = r.response === 0 ? 'replace' : 'keep';
+  }
+  const written = [];
+  for (const f of list) {
+    let name = f.name;
+    if (mode === 'keep' && fs.existsSync(path.join(dir, name))) {
+      const ext = path.extname(name), stem = name.slice(0, name.length - ext.length);
+      let k = 2;
+      while (fs.existsSync(path.join(dir, `${stem} (${k})${ext}`))) k++;
+      name = `${stem} (${k})${ext}`;
+    }
+    fs.writeFileSync(path.join(dir, name), f.text, 'utf8');
+    written.push(name);
+  }
+  return { dir, written };
+});
+
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => app.quit());

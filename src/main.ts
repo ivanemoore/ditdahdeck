@@ -38,6 +38,7 @@ import { clublogInsert, eqslInsert, isUploaded, lotwAdif, markUploaded, qrzInser
 import { contestQsos, entriesBetween, splitSeriesEvents, type CalEntry } from './calendar';
 import { askBatteryExempt, batteryExempt, BluetoothTransport, isAndroid, keepingRunning, listBluetooth, notify as phoneNotify, openUrl, shareFiles, systemColors, vibrate, type SystemColors } from './android';
 import { checkForUpdate, RELEASES_URL } from './update';
+import { nameProblems, uniqueNames } from './filenames';
 import { initPhone } from './ui/phone';
 import { EVENT_TEMPLATES, eventsFor, isActive, newEvent, progress, progressLabel, stillNeeds, upgradeEvents, type EventDef } from './events';
 import { applyHide, defaultHide, hideCount, isActivator, isPotaRef, type HideCtx, type WorkedScope } from './spots/hide';
@@ -4139,8 +4140,56 @@ $('#btnSendSpot').addEventListener('click', async () => {
 // Online logbooks, POTA files, awards
 // ======================================================================
 /** Save one or more text files: share sheet where available (Android), otherwise downloads. */
+/** Before saving several files at once: one row per file with its name to check or change. Names that clash, are
+ *  empty or have characters the phone or computer can't save are shown in red, and Save waits until they're fixed. */
+function reviewFileNames(files: { name: string; text: string }[]): Promise<{ name: string; text: string }[] | null> {
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'fnreview';
+    const start = uniqueNames(files.map((f) => f.name));
+    const changed = start.some((n, i) => n !== files[i].name);
+    dlg.innerHTML = `<form method="dialog">
+      <h3>Save ${files.length} files</h3>
+      <p class="hint">Check the file names${changed ? ' (two had the same name, so one got a number added)' : ''}. ${platform === 'electron' ? 'Next you choose the folder they all go in.' : isAndroid() ? 'Next the share sheet opens.' : 'They go to your downloads.'}</p>
+      <div class="fnlist">${start.map((n, i) => `<label class="fnrow"><input data-i="${i}" value="${esc(n)}" spellcheck="false" autocomplete="off" /><span class="fnerr" data-e="${i}"></span></label>`).join('')}</div>
+      <div class="row"><span class="grow hint" id="fnSum"></span><button value="cancel">Cancel</button><button type="button" class="primary" id="fnSave">Save</button></div>
+    </form>`;
+    document.body.append(dlg);
+    const inputs = [...dlg.querySelectorAll<HTMLInputElement>('input[data-i]')];
+    const check = () => {
+      const probs = nameProblems(inputs.map((x) => x.value));
+      probs.forEach((p, i) => { inputs[i].classList.toggle('bad', !!p); (dlg.querySelector(`[data-e="${i}"]`) as HTMLElement).textContent = p; });
+      const n = probs.filter(Boolean).length;
+      (dlg.querySelector('#fnSave') as HTMLButtonElement).disabled = n > 0;
+      (dlg.querySelector('#fnSum') as HTMLElement).textContent = n ? `${n} name${n > 1 ? 's' : ''} to fix` : '';
+      return n === 0;
+    };
+    inputs.forEach((x) => x.addEventListener('input', check));
+    let done = false;
+    const finish = (v: { name: string; text: string }[] | null) => { if (done) return; done = true; dlg.close(); dlg.remove(); resolve(v); };
+    dlg.querySelector('#fnSave')!.addEventListener('click', () => { if (check()) finish(files.map((f, i) => ({ name: inputs[i].value.trim(), text: f.text }))); });
+    dlg.addEventListener('close', () => finish(null));
+    dlg.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); (dlg.querySelector('#fnSave') as HTMLButtonElement).click(); } });
+    check();
+    dlg.showModal();
+  });
+}
+
 async function saveFiles(files: { name: string; text: string }[]) {
+  if (files.length > 1) {
+    const ok = await reviewFileNames(files);
+    if (!ok) return;
+    files = ok;
+  }
   if (isAndroid()) { try { await shareFiles(files); } catch (e) { flash((e as Error).message, true); } return; }
+  const nat = window.rigdeckNative;
+  if (files.length > 1 && nat?.saveFilesTo) {
+    try {
+      const r = await nat.saveFilesTo(files);
+      if (r.dir) flash(`Saved ${r.written.length} files in ${r.dir}`);
+    } catch (e) { flash(`Couldn't save the files: ${(e as Error).message}`, true); }
+    return;
+  }
   const objs = files.map((f) => new File([f.text], f.name, { type: 'text/plain' }));
   try { if (navigator.canShare?.({ files: objs })) { await navigator.share({ files: objs, title: files.length === 1 ? files[0].name : `${files.length} files` }); return; } } catch { /* fall back */ }
   for (const f of objs) {

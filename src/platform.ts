@@ -26,6 +26,7 @@ interface ElectronBridge {
   backupWrite?(dir: string, files: { name: string; text: string }[], keep: number): Promise<{ dir: string; written: string[] }>;
   openFolder?(dir: string): Promise<string>;
   saveTextAs?(name: string, text: string): Promise<string>;
+  saveFilesTo?(files: { name: string; text: string }[]): Promise<{ dir: string; written: string[] }>;
   version: string;
 }
 

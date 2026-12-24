@@ -576,7 +576,9 @@ Android apps check for new confirmations every six hours by themselves; **Check 
 
 Press **QRT** and finish the activation, or use Logbook ⋯ → **Activation log files…**. **Show** picks which
 activations are listed: the most recent one (all the references you activated together), the last 24 hours, 7 or
-30 days, or all. After QRT it starts at the most recent activation.
+30 days, or all. After QRT it starts at the most recent activation. Saving more than one file first shows their names to check (a
+clash or a character that can't be saved is marked in red); on the Mac you then pick one folder for all of them, and
+if a file is already there you choose to replace it or keep both.
 
 ![Activation log files](howto/13-activation-files.png)
 
