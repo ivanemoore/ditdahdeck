@@ -18,11 +18,12 @@ export const PARC_REF = /^[A-Z]{2}-[A-Z]{2,3}-\d{4}$/i;
 
 export interface ParcResult { ok: boolean; message: string; network?: boolean }
 
-const errorOf = (status: number, text: string): string => {
+const errorOf = (status: number, text: string, upload = false): string => {
   let msg = '';
   try { const j = JSON.parse(text) as { detail?: unknown; error?: string; message?: string }; msg = typeof j.detail === 'string' ? j.detail : j.error ?? j.message ?? (j.detail ? JSON.stringify(j.detail) : ''); } catch { msg = text.slice(0, 160); }
+  msg = msg.trim().replace(/\.+$/, '');
   if (status === 401) return `PARC refused the API key${msg ? `: ${msg}` : ''}`;
-  if (status === 403) return `PARC said no${msg ? `: ${msg}` : ''}. Log uploads need your one-time consent on PARC's authorization page for your key, and the log's callsign must be your PARC account's`;
+  if (status === 403) return `PARC said no${msg ? `: ${msg}` : ''}${upload ? '. Log uploads need your one-time consent on PARC\'s authorization page for your key, and the log\'s callsign must be your PARC account\'s' : ''}`;
   if (status === 429) return 'PARC says too many requests; try again in a few minutes';
   return `PARC: HTTP ${status}${msg ? ` ${msg}` : ''}`;
 };
@@ -62,6 +63,6 @@ export async function uploadParcLog(key: string, g: ActGroup, myCall: string, ve
       try { const j = JSON.parse(r.text) as { message?: string; qso_count?: number; qsos?: number }; extra = j.message ?? (j.qso_count ?? j.qsos ? `${j.qso_count ?? j.qsos} QSOs` : ''); } catch { /* not JSON */ }
       return { ok: true, message: `Uploaded to PARC${extra ? `: ${extra}` : ''}` };
     }
-    return { ok: false, message: errorOf(r.status, r.text) };
+    return { ok: false, message: errorOf(r.status, r.text, true) };
   } catch (e) { return { ok: false, message: (e as Error).message, network: true }; }
 }

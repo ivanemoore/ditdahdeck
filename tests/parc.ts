@@ -34,6 +34,14 @@ await t('self-spot: refused key is explained', async () => {
   const r = await parcSelfSpot('bad', 'N0CALL', 'FR-ARA-0001', 14_285_000, 'SSB', '');
   assert.equal(r.ok, false); assert.match(r.message, /refused the API key: API key required/);
 });
+await t('a key without spot permission: PARC\'s words, no log-upload advice', async () => {
+  reply(403, { detail: 'This API key is not allowed to post spots. Contact PARC.' });
+  const r = await parcSelfSpot('k', 'N0CALL', 'US-AZ-0040', 14_285_000, 'SSB', '');
+  assert.equal(r.message, 'PARC said no: This API key is not allowed to post spots. Contact PARC');
+  reply(403, { detail: 'Consent required.' });
+  const u = await uploadParcLog('k', g, 'N0CALL', '1');
+  assert.match(u.message, /^PARC said no: Consent required\. Log uploads need your one-time consent/);
+});
 await t('routing: direct to PARC only with a key', async () => {
   assert.equal(routeFor('PARC', K).ready, false);
   assert.deepEqual(routeFor('PARC', { ...K, parcKey: 'parc_x' }), { via: 'parc-community.com', ready: true });
