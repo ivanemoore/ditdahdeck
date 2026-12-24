@@ -99,7 +99,7 @@ export function initDesktop(d: DesktopDeps) {
   }
   function about() {
     dialog('dlgAbout', `<div class="aboutbox"><img src="./icon.svg" alt="" width="72" height="72" />
-      <div><h2>DitDahDeck</h2><p>Version ${d.version}${platform === 'electron' ? ' for Mac' : platform === 'android' ? ' for Android' : ''}</p>
+      <div><h2>DitDahDeck</h2><p>Version ${d.version}${platform === 'electron' ? ` for ${desktopOsName()}` : platform === 'android' ? ' for Android' : ''}</p>
       <p class="hint">CAT control, spots, logging, digital modes and CW for portable and home operating.</p></div></div>
       <p>© 2026 Ivan Moore (K7STY). Free software under the <b>GNU General Public License v3</b>: you may use, share and change it under its terms. The source is at <a href="https://github.com/ivanemoore/ditdahdeck" target="_blank" rel="noopener">github.com/ivanemoore/ditdahdeck</a>.</p>
       <h4>With thanks to</h4>
@@ -165,30 +165,44 @@ export function desktopNotify(title: string, body: string, spotId?: string): boo
   return true;
 }
 
-/** Things worth checking on a Mac the first time (and from Settings): TQSL, serial ports, permissions. */
+/** Things worth checking the first time on a computer (and from Settings): TQSL, serial ports, permissions. */
 export async function macChecks(): Promise<{ ok: boolean; text: string; fix?: string; link?: string }[]> {
   const nat = platform === 'electron' ? window.ditdahdeckNative : undefined;
   if (!nat?.macChecks) return [];
   const c = await nat.macChecks();
+  const os = c.platform === 'darwin' ? 'mac' : c.platform === 'win32' ? 'windows' : 'linux';
   const out: { ok: boolean; text: string; fix?: string; link?: string }[] = [];
-  const radioPorts = c.ports.filter((p) => /usbserial|SLAB|wchusbserial|usbmodem|KK|CP210|ch34/i.test(p));
-  out.push(radioPorts.length
-    ? { ok: true, text: `Radio serial port${radioPorts.length > 1 ? 's' : ''} found: ${radioPorts.map((p) => p.replace(/^cu\./, '')).join(', ')}` }
-    : { ok: false, text: 'No radio serial port found (plug the radio in and turn it on, then check again)',
-      fix: 'The FT-710 and G90 use Silicon Labs CP210x or WCH CH34x USB chips. Recent macOS has drivers for both built in; on older macOS, or if the port still doesn\'t show, install the maker\'s driver.',
-      link: 'https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers' });
+  if (os !== 'windows') {
+    const radioPorts = c.ports.filter((p) => os === 'linux' || /usbserial|SLAB|wchusbserial|usbmodem|KK|CP210|ch34/i.test(p));
+    out.push(radioPorts.length
+      ? { ok: true, text: `Radio serial port${radioPorts.length > 1 ? 's' : ''} found: ${radioPorts.map((p) => p.replace(/^cu\./, '')).join(', ')}` }
+      : { ok: false, text: 'No radio serial port found (plug the radio in and turn it on, then check again)',
+        fix: os === 'mac'
+          ? 'The FT-710 and G90 use Silicon Labs CP210x or WCH CH34x USB chips. Recent macOS has drivers for both built in; on older macOS, or if the port still doesn\'t show, install the maker\'s driver.'
+          : 'Linux has drivers for the radios\' USB chips built in. Try another cable (some only charge) and check the radio is on.',
+        link: os === 'mac' ? 'https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers' : undefined });
+    if (os === 'linux' && c.denied?.length) out.push({ ok: false, text: `Not allowed to open ${c.denied.map((p) => `/dev/${p}`).join(', ')}`,
+      fix: 'Add yourself to the serial port group once, then log out and back in: sudo usermod -aG dialout $USER (on Arch and Manjaro the group is uucp).' });
+  } else out.push({ ok: true, text: 'Radio serial ports: Windows lists them when you press Connect (COM3, COM4…). The FT-710 and G90 drivers come from Windows Update; if no COM port appears, install the Silicon Labs CP210x driver.', link: 'https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers' });
   try {
     const mic = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+    const fix = os === 'mac' ? 'System Settings → Privacy & Security → Microphone → turn on DitDahDeck.'
+      : os === 'windows' ? 'Settings → Privacy & security → Microphone → let desktop apps use the microphone.'
+      : 'Check the radio\'s USB audio device is the input in your sound settings and isn\'t muted.';
     out.push(mic.state === 'denied'
-      ? { ok: false, text: 'Microphone (the radio\'s audio) is blocked', fix: 'System Settings → Privacy & Security → Microphone → turn on DitDahDeck. Needed for FT8, CW decoding and the waterfall.' }
-      : { ok: true, text: mic.state === 'granted' ? 'Microphone (the radio\'s audio): allowed' : 'Microphone: macOS asks the first time you listen' });
+      ? { ok: false, text: 'Microphone (the radio\'s audio) is blocked', fix: `${fix} Needed for FT8, CW decoding and the waterfall.` }
+      : { ok: true, text: mic.state === 'granted' ? 'Microphone (the radio\'s audio): allowed' : `Microphone: ${os === 'mac' ? 'macOS' : 'the computer'} asks the first time you listen` });
   } catch { /* not supported */ }
   out.push(c.tqsl
     ? { ok: true, text: 'TQSL found (for LoTW)' }
     : { ok: false, text: 'TQSL not installed (only needed for LoTW uploads)', link: 'https://www.arrl.org/tqsl-download' });
-  out.push({ ok: true, text: `DitDahDeck ${c.version} · macOS ${c.os} · ${c.arch === 'arm64' ? 'Apple silicon' : 'Intel'}` });
+  const sys = os === 'mac' ? `macOS ${c.os} · ${c.arch === 'arm64' ? 'Apple silicon' : 'Intel'}` : os === 'windows' ? `Windows ${c.os} · ${c.arch}` : `${c.distro || 'Linux'} · ${c.arch}`;
+  out.push({ ok: true, text: `DitDahDeck ${c.version} · ${sys}` });
   return out;
 }
+
+/** "Mac", "Windows" or "Linux": the computer the desktop app runs on. */
+export const desktopOsName = () => /Mac/.test(navigator.userAgent) ? 'Mac' : /Windows/.test(navigator.userAgent) ? 'Windows' : 'Linux';
 
 const escH = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -196,7 +210,7 @@ const escH = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '
 export function showChecks(list: { ok: boolean; text: string; fix?: string; link?: string }[], again: () => void) {
   let dlg = document.getElementById('dlgMacChecks') as HTMLDialogElement | null;
   if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'dlgMacChecks'; dlg.className = 'deskdlg'; document.body.append(dlg); }
-  dlg.innerHTML = `<form method="dialog"><h3>Checking this Mac</h3><ul class="checks">${list.map((c) => `<li class="${c.ok ? 'ok' : 'warn'}"><span>${c.ok ? '✓' : '!'}</span><div>${escH(c.text)}${c.fix ? `<p class="hint">${escH(c.fix)}</p>` : ''}${c.link ? `<p><a href="${escH(c.link)}" target="_blank" rel="noopener">${escH(c.link.replace(/^https:\/\//, ''))}</a></p>` : ''}</div></li>`).join('')}</ul>
+  dlg.innerHTML = `<form method="dialog"><h3>Checking this computer</h3><ul class="checks">${list.map((c) => `<li class="${c.ok ? 'ok' : 'warn'}"><span>${c.ok ? '✓' : '!'}</span><div>${escH(c.text)}${c.fix ? `<p class="hint">${escH(c.fix)}</p>` : ''}${c.link ? `<p><a href="${escH(c.link)}" target="_blank" rel="noopener">${escH(c.link.replace(/^https:\/\//, ''))}</a></p>` : ''}</div></li>`).join('')}</ul>
     <div class="row"><button type="button" id="mcAgain">Check again</button><span class="grow"></span><button value="ok" class="primary">Done</button></div></form>`;
   dlg.querySelector('#mcAgain')!.addEventListener('click', () => { dlg!.close(); again(); });
   if (!dlg.open) dlg.showModal();

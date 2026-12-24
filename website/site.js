@@ -17,13 +17,22 @@
     const KNOWN = { 'v1.0.0-beta.1': 'Sync between devices still has a few bugs that will be fixed in next beta.' };
     const known = document.querySelector('[data-known]');
     if (known && KNOWN[rel.tag_name]) { known.innerHTML = `<strong>${KNOWN[rel.tag_name]}</strong>`; known.removeAttribute('hidden'); }
-    const find = { mac: /(universal|arm64)\.dmg$/i, apk: /\.apk$/i };
+    const find = {
+      mac: /(universal|arm64)\.dmg$/i, apk: /\.apk$/i,
+      win: /windows-x64\.exe$/i, winarm: /windows-arm64\.exe$/i,
+      appimage: /linux-x86_64\.AppImage$/i, deb: /linux-amd64\.deb$/i, armimage: /linux-arm64\.AppImage$/i, armdeb: /linux-arm64\.deb$/i,
+    };
+    let more = false;
     for (const [k, re] of Object.entries(find)) {
       const a = box.querySelector(`[data-file="${k}"]`), f = rel.assets.find((x) => re.test(x.name));
       if (!a || !f) continue;
       a.href = f.browser_download_url;
-      a.querySelector('small').textContent = `${Math.round(f.size / 1e6)} MB`;
+      const small = a.querySelector('small');
+      if (small) small.textContent = `${Math.round(f.size / 1e6)} MB`; else more = true;
     }
+    if (more) document.querySelector('[data-more]')?.removeAttribute('hidden');
+    // A release from before Windows and Linux builds: those buttons go to the releases page, so say so.
+    for (const k of ['win', 'appimage']) if (!rel.assets.some((x) => find[k].test(x.name))) box.querySelector(`[data-file="${k}"] small`)?.replaceChildren('coming in the next release');
     const day = new Date(rel.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
     note.textContent = `Newest ${rel.prerelease ? 'beta' : 'release'}: ${rel.tag_name}, ${day}.`;
   } catch { /* offline or blocked: the links to GitHub still work */ }
@@ -67,10 +76,10 @@ const STATS_URL = 'https://ditdahdeck-stats.ditdahdeck-stats.workers.dev';
     const rels = r.ok ? (await r.json()).filter((x) => !x.draft) : [];
     const rows = rels.map((rel) => {
       const n = (re) => rel.assets.filter((a) => re.test(a.name)).reduce((s, a) => s + a.download_count, 0);
-      return [rel.tag_name, [n(/\.dmg$/i), n(/\.apk$/i)]];
+      return [rel.tag_name, [n(/\.dmg$/i), n(/\.apk$/i), n(/\.exe$/i), n(/\.(AppImage|deb)$/i)]];
     });
-    set('downloads', rows.reduce((s, [, v]) => s + v[0] + v[1], 0));
-    hbars('downloads', rows, { tip: (l, v) => `${esc(l)}<br>Mac ${v[0].toLocaleString()} · Android ${v[1].toLocaleString()}` });
+    set('downloads', rows.reduce((s, [, v]) => s + v.reduce((a, b) => a + b, 0), 0));
+    hbars('downloads', rows, { tip: (l, v) => `${esc(l)}<br>Mac ${v[0].toLocaleString()} · Android ${v[1].toLocaleString()} · Windows ${v[2].toLocaleString()} · Linux ${v[3].toLocaleString()}` });
   } catch { hbars('downloads', []); }
 
   if (!STATS_URL) { status.textContent = 'Usage numbers start once the first reports come in.'; return; }
@@ -92,7 +101,7 @@ const STATS_URL = 'https://ditdahdeck-stats.ditdahdeck-stats.workers.dev';
     'cq-activators': 'CQ activators', 'activation-files': 'Activation log files', settings: 'Settings', hunting: 'Hunting', 'log-columns': 'Log columns',
     ssb: 'SSB', cw: 'CW', ft8: 'FT8', ft4: 'FT4', fm: 'FM', am: 'AM', rtty: 'RTTY', psk: 'PSK', olivia: 'Olivia', hell: 'Feld Hell', js8: 'JS8', wspr: 'WSPR',
     sync: 'Sync between devices', qrz: 'QRZ logbook', clublog: 'Club Log', wrl: 'World Radio League', eqsl: 'eQSL', lotw: 'LoTW', tiles: 'Tiles on the Air',
-    spothole: 'Spothole', hota: 'HOTA', spottedham: 'Spotted Ham', 'dx-cluster': 'DX cluster', 'psk-reporter': 'PSK Reporter', 'udp-log': 'UDP logging',
+    spothole: 'Spothole', hota: 'HOTA', parc: 'PARC', spottedham: 'Spotted Ham', 'dx-cluster': 'DX cluster', 'psk-reporter': 'PSK Reporter', 'udp-log': 'UDP logging',
     'wsjtx-companion': 'WSJT-X / JS8Call', desktop: 'Computer', phone: 'Phone', tablet: 'Tablet',
   };
   const nice = (k) => NAMES[k] ?? (k.startsWith('lookup-') ? `Lookups: ${k.slice(7)}` : k);

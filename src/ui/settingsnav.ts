@@ -53,7 +53,7 @@ const SECTION_PLACES: { match: RegExp; page: string; title?: string; reset?: boo
   { match: /^LoTW/, page: 'accounts' },
   { match: /^Spotting services/, page: 'accounts' },
   { match: /^Phone/, page: 'display', reset: true },
-  { match: /^Mac app/, page: 'display' },
+  { match: /^Desktop app/, page: 'display' },
   { match: /^Display/, page: 'display', reset: true },
   { match: /^Map/, page: 'display', reset: true },
   { match: /^Waterfall strip/, page: 'display', reset: true },
@@ -78,6 +78,7 @@ export const ACCOUNTS: { name: string; section: string; any: string[][] }[] = [
   { name: 'Spotted Ham', section: 'spotting-services', any: [['sShKey']] },
   { name: 'GMA (spotting)', section: 'spotting-services', any: [['sGmaPw']] },
   { name: 'Tiles (spotting)', section: 'spotting-services', any: [['sTilesPin']] },
+  { name: 'PARC', section: 'spotting-services', any: [['sParcKey']] },
 ];
 
 export const slug = (s: string) => s.toLowerCase().replace(/\(.*?\)/g, (m) => m).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -143,7 +144,7 @@ export function buildSettingsNav(dlg: HTMLDialogElement, opts: { onPage(id: stri
   // Self-spotting: the keys and passwords move to Accounts.
   const keyRow = document.createElement('div');
   keyRow.className = 'row';
-  for (const id of ['sSpotholeKey', 'sHotaKey', 'sShKey', 'sGmaPw', 'sTilesPin']) {
+  for (const id of ['sSpotholeKey', 'sHotaKey', 'sShKey', 'sGmaPw', 'sTilesPin', 'sParcKey']) {
     const l = form.ownerDocument.getElementById(id)?.closest('label');
     if (l) keyRow.append(l);
   }

@@ -30,7 +30,7 @@ export function initSyncUi(d: SyncUiDeps) {
   const ok = syncConfigured(platform);
   const sec = document.createElement('div');
   sec.innerHTML = `<h3 id="syncHead">Sync between your devices</h3>
-    <p class="hint">Keeps your log and settings the same on your phone, tablet and Mac through a hidden DitDahDeck folder in
+    <p class="hint">Keeps your log and settings the same on your phone, tablet and computer through a hidden DitDahDeck folder in
       <b>your own</b> Google Drive. Only DitDahDeck can see that folder, and it can't see anything else in your Drive.
       Radio settings (the radio, port, audio devices) and screen layout stay with each device.</p>
     <div id="syncOff" class="row"><button type="button" class="sm primary" id="syncOn">Sync with Google Drive…</button><span class="hint" id="syncWhy"></span></div>
@@ -67,7 +67,7 @@ export function initSyncUi(d: SyncUiDeps) {
     $('syncOff').hidden = s.on;
     $('syncOnBox').hidden = !s.on;
     ($('syncOn') as HTMLButtonElement).disabled = !ok;
-    $('syncWhy').textContent = ok ? '' : platform === 'web' ? 'Sync needs the DitDahDeck app (Mac or Android).' : 'Sync isn\'t set up in this version yet.';
+    $('syncWhy').textContent = ok ? '' : platform === 'web' ? 'Sync needs the DitDahDeck app (desktop or Android).' : 'Sync isn\'t set up in this version yet.';
     $('syncWho').textContent = s.email ? `Signed in as ${s.email}` : 'Signed in to Google';
     ($('syncDev') as HTMLInputElement).value = s.device;
     $('syncNote').textContent = `${s.lastAt ? `Last synced ${new Date(s.lastAt).toLocaleString()}. ` : ''}${s.lastNote}`;
@@ -148,7 +148,7 @@ export function initSyncUi(d: SyncUiDeps) {
     if (!confirm(`Use the settings from ${f.name} (saved ${when})?\n\nYour log isn't touched. DitDahDeck reloads its screen to use them (the radio reconnects).`)) return;
     const sameKind = file.platform === platform;
     const useDevice = !!file.device && Object.keys(file.device).length > 0 &&
-      confirm(`Also use the radio and screen settings from the file (radio, port, audio, layout)?${sameKind ? '' : `\n\nThe file is from ${file.platform === 'electron' ? 'the Mac app' : file.platform === 'android' ? 'the Android app' : 'a browser'}, so these may not fit this device.`}`);
+      confirm(`Also use the radio and screen settings from the file (radio, port, audio, layout)?${sameKind ? '' : `\n\nThe file is from ${file.platform === 'electron' ? 'the desktop app' : file.platform === 'android' ? 'the Android app' : 'a browser'}, so these may not fit this device.`}`);
     const all = d.settings();
     for (const [k, v] of Object.entries(file.settings)) if (!DEVICE_KEYS.has(k)) all[k] = withLocalSecrets(v, all[k]);
     if (useDevice) for (const [k, v] of Object.entries(file.device!)) if (DEVICE_KEYS.has(k) && k !== 'sync') all[k] = withLocalSecrets(v, all[k]);

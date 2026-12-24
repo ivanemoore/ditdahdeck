@@ -94,6 +94,16 @@ keyPassword=…
 ```
 and run `npm run android:release`.
 
+## 3b. Windows, Linux and the PARC key
+
+- **Windows and Linux** builds need no secrets. Run workflow → tick **Windows** / **Linux**, or a release builds
+  them all. Windows: `DitDahDeck-x.y.z-windows-x64.exe` and `-arm64.exe` (unsigned; SmartScreen asks once). Linux:
+  AppImage and .deb for x64 and ARM64. Locally: `npm run windows` (on Windows) or `npm run linux`.
+- **PARC Community** issues API keys per app, by email (parc-community.com/developers). Put DitDahDeck's key in the
+  repository secret `PARC_API_KEY` (Settings → Secrets and variables → Actions); CI builds it into the apps. For a
+  local build, put `VITE_PARC_KEY=parc_…` in a `.env` file in the repository folder (it's ignored by git). Without
+  a key, PARC spots still show (through Spothole) and users can enter their own key in Settings.
+
 ## 4. Google Play
 
 1. **Developer account:** play.google.com/console, one-time US$25 fee, identity verification (a few days).

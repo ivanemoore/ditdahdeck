@@ -15,7 +15,9 @@
     "android:open": "cap open android",
     "mac:unsigned": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false",
     "android:release": "npm run android:sync && cd android && ./gradlew bundleRelease",
-    "test:browser": "tsx tests/browser.ts"
+    "test:browser": "tsx tests/browser.ts",
+    "windows": "npm run build && electron-builder --win",
+    "linux": "npm run build && electron-builder --linux"
   },
   "devDependencies": {
     "@capacitor/android": "^9.2.1",
@@ -87,7 +89,73 @@
         "role": "Viewer",
         "description": "Amateur radio log (ADIF)"
       }
-    ]
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "DitDahDeck-${version}-windows-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "DitDahDeck"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "HamRadio",
+      "maintainer": "Ivan Moore <ivan@k7sty.com>",
+      "synopsis": "Rig control, spots, logging, FT8 and CW for amateur radio",
+      "executableArgs": [
+        "--no-sandbox"
+      ],
+      "artifactName": "DitDahDeck-${version}-linux-${arch}.${ext}",
+      "desktop": {
+        "entry": {
+          "Keywords": "ham;amateur radio;CAT;FT8;CW;POTA;SOTA;logging;"
+        }
+      },
+      "syncDesktopName": true
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0"
+      ]
+    }
   },
   "license": "GPL-3.0-or-later",
   "homepage": "https://ditdahdeck.com",
@@ -97,5 +165,6 @@
   },
   "dependencies": {
     "satellite.js": "^7.2.0"
-  }
+  },
+  "desktopName": "ditdahdeck.desktop"
 }

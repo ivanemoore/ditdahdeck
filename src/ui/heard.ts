@@ -55,7 +55,7 @@ export function initHeard(d: HeardDeps) {
     } catch { notes.push('RBN unavailable'); }
     // PSK Reporter asks clients not to query more than every 5 minutes, so it's fetched for the last hour at most every
     // 5 minutes and the window is applied here. It also needs the app (no browser access).
-    if (d.isWeb()) notes.push('PSK Reporter needs the Mac/Android app');
+    if (d.isWeb()) notes.push('PSK Reporter needs the desktop/Android app');
     else if (Date.now() - heardLastPsk >= 5 * 60_000) {
       heardLastPsk = Date.now();
       try {

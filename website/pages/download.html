@@ -1,13 +1,19 @@
-<!-- title: Download DitDahDeck for Mac and Android
-     description: Download and install DitDahDeck on a Mac or an Android phone or tablet, then connect your radio. -->
+<!-- title: Download DitDahDeck for Mac, Windows, Linux and Android
+     description: Download and install DitDahDeck on a Mac, a Windows or Linux PC, or an Android phone or tablet, then connect your radio. -->
 <h1>Download DitDahDeck</h1>
-<p class="lead">Free for Mac and Android. There's nothing to sign up for.</p>
+<p class="lead">Free for Mac, Windows, Linux and Android. There's nothing to sign up for.</p>
 
 <div data-release>
 <div class="actions">
 <a class="btn main" data-file="mac" href="{{REPO}}/releases">Mac<small>Apple silicon and Intel, .dmg file</small></a>
+<a class="btn main" data-file="win" href="{{REPO}}/releases">Windows<small>64-bit PC, installer</small></a>
+<a class="btn main" data-file="appimage" href="{{REPO}}/releases">Linux<small>64-bit PC, AppImage</small></a>
 <a class="btn main" data-file="apk" href="{{REPO}}/releases">Android<small>.apk file</small></a>
 </div>
+<p class="dim" data-more hidden>Also: <a data-file="winarm" href="{{REPO}}/releases">Windows on ARM</a> ·
+<a data-file="deb" href="{{REPO}}/releases">Linux .deb (Ubuntu, Debian, Mint)</a> ·
+<a data-file="armimage" href="{{REPO}}/releases">Raspberry Pi and other ARM64 Linux (AppImage)</a> ·
+<a data-file="armdeb" href="{{REPO}}/releases">ARM64 .deb (Raspberry Pi OS)</a></p>
 <p class="dim" data-note>Downloads are on the project's GitHub releases page.</p>
 </div>
 <p class="warn" data-known hidden></p>
@@ -23,6 +29,27 @@
 <li>Go to <strong>System Settings → Privacy &amp; Security</strong> and press <strong>Open Anyway</strong>.</li>
 </ol>
 <p class="dim">You do this once for each new version.</p>
+</div>
+<div>
+<h2 id="windows">Install on Windows</h2>
+<ol>
+<li>Run the installer. Windows may say <strong>Windows protected your PC</strong>, because the app isn't signed with a
+Microsoft certificate yet: press <strong>More info → Run anyway</strong>.</li>
+<li>Plug the radio in. The FT-710 and G90 drivers come from Windows Update; if no COM port shows up when you press
+Connect, install the <a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers">Silicon Labs CP210x driver</a>.</li>
+</ol>
+<p class="dim">Windows 10 or 11.</p>
+</div>
+<div>
+<h2 id="linux">Install on Linux</h2>
+<ol>
+<li><strong>AppImage:</strong> make it executable (<code>chmod +x DitDahDeck-*.AppImage</code>, or Properties →
+Allow executing) and open it. <strong>.deb:</strong> <code>sudo apt install ./DitDahDeck-*.deb</code>.</li>
+<li>Let yourself use the radio's USB port, once: <code>sudo usermod -aG dialout $USER</code>, then log out and back
+in. (On Arch and Manjaro the group is <code>uucp</code>.) Without this, Connect can't open the port.</li>
+</ol>
+<p class="dim">If the AppImage doesn't open on a newer Ubuntu, start it with <code>--no-sandbox</code>, or use the .deb.
+ARM64 builds run on a Raspberry Pi 4 or 5 with 64-bit Raspberry Pi OS.</p>
 </div>
 <div>
 <h2 id="android">Install on Android</h2>

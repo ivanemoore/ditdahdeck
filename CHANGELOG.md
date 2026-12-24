@@ -13,6 +13,11 @@ The full history is in the git log; this lists what changed for users from 0.50 
 - **Tiles on the Air:** send tile activations to Tiles from Activation log files (with distance, elevation, carried
   weight and bonuses), using the API key from your Tiles Profile. Self-spots for Tiles now go straight to Tiles with
   your spot PIN, so a Spothole key isn't needed for them, and QRT clears them.
+- **Windows and Linux apps:** a Windows installer (x64 and ARM) and Linux AppImage and .deb (x64, and ARM64 for a
+  Raspberry Pi 4/5). Settings → Display → **Check this computer…** finds the radio's port and, on Linux, tells you
+  if you need to join the dialout group to open it.
+- **PARC Community** (parc-community.com): self-spots and QRT go straight to PARC, and PARC activation logs upload
+  from Activation log files. PARC spots were already in the spot list.
 - **Anonymous usage statistics** (asked once, when the app first opens): a short report once a day, with no
   callsign, grid or log in it, so we can see which radios and features are used. See or change it in Settings →
   Advanced → Usage statistics. The totals, and download counts, are on the new **Numbers** page of the website.

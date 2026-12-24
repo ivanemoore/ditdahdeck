@@ -9,6 +9,8 @@
 <h2 id="fixes">Quick fixes</h2>
 <div class="grid">
 <div><h3>The Mac won't open DitDahDeck</h3><p>Go to System Settings → Privacy &amp; Security and press Open Anyway.</p></div>
+<div><h3>Windows says "Windows protected your PC"</h3><p>Press More info → Run anyway. The app isn't signed with a Microsoft certificate yet.</p></div>
+<div><h3>Linux: the radio's port won't open</h3><p>Run <code>sudo usermod -aG dialout $USER</code>, then log out and back in. Settings → Display → Check this computer shows what's wrong.</p></div>
 <div><h3>The radio won't connect</h3><p>Check the port and baud rate in Settings → Radio against your radio's menu. See <a href="guide.html#3-set-up-your-radio">Set up your radio</a>.</p></div>
 <div><h3>FT8 decodes little or nothing</h3><p>Press Time sync if DT is off by more than about half a second, then check the audio input in Settings → Radio.</p></div>
 <div><h3>CW clicks but nobody hears you</h3><p>On the FT-710, set PC KEYING to the same line you picked in DitDahDeck, then use Test key.</p></div>
@@ -43,5 +45,5 @@
 <section class="text">
 <h2 id="email">Email</h2>
 <p>Write to <a href="mailto:ivan@k7sty.com?subject=DitDahDeck">ivan@k7sty.com</a> if you don't use GitHub, or for anything private such as a security problem.</p>
-<p>For a bug, include your radio, your Mac or phone, the DitDahDeck version (at the bottom of Settings) and the diagnostics report. This is a one-person hobby project, so a reply can take a few days.</p>
+<p>For a bug, include your radio, your computer or phone, the DitDahDeck version (at the bottom of Settings) and the diagnostics report. This is a one-person hobby project, so a reply can take a few days.</p>
 </section>

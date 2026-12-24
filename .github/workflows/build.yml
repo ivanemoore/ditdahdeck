@@ -3,8 +3,8 @@
 # - The Android and Mac apps are built only when asked: Actions → Build DitDahDeck → Run workflow (tick which apps;
 #   download them from the run's "Artifacts"), or for a release. Mac builds use Actions minutes 10× faster than
 #   Linux ones while the repository is private, so they don't run on every push.
-# - Actions → Build DitDahDeck → Run workflow → tick "Make a draft release": Android APK + AAB (for Google Play)
-#   and the Mac DMGs, attached to a draft GitHub Release tagged v<version in package.json>. Publishing the draft
+# - Actions → Build DitDahDeck → Run workflow → tick "Make a draft release": Android APK + AAB (for Google Play),
+#   the Mac DMG, the Windows installers and the Linux AppImages and .debs, attached to a draft GitHub Release tagged v<version in package.json>. Publishing the draft
 #   creates the tag. Signing needs the repository secrets listed in docs/PUBLISHING.md; without them
 #   the release still gets unsigned builds.
 name: Build DitDahDeck
@@ -22,14 +22,24 @@ on:
         description: 'Build the Mac app'
         type: boolean
         default: true
+      windows:
+        description: 'Build the Windows app'
+        type: boolean
+        default: false
+      linux:
+        description: 'Build the Linux app (x64 and ARM64: AppImage and .deb)'
+        type: boolean
+        default: false
       release:
-        description: 'Make a draft release (tag v<version from package.json>; builds both apps)'
+        description: 'Make a draft release (tag v<version from package.json>; builds every app)'
         type: boolean
         default: false
 
 env:
   # A release build: a pushed v* tag, or "Run workflow" with "Make a draft release" ticked.
   IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.release == true }}
+  # DitDahDeck's own PARC Community API key, built into the apps (repository secret PARC_API_KEY; may be empty).
+  VITE_PARC_KEY: ${{ secrets.PARC_API_KEY }}
 
 permissions:
   contents: write
@@ -134,9 +144,43 @@ jobs:
         # their own copies on the Release page.
         with: { name: DitDahDeck-mac, path: release/*.dmg, retention-days: 7 }
 
+  windows:
+    # Only when asked for (Run workflow) or for a release. Unsigned: Windows SmartScreen asks once ("Run anyway").
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && (inputs.windows || inputs.release))
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run windows
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - uses: actions/upload-artifact@v4
+        with: { name: DitDahDeck-windows, path: release/*.exe, retention-days: 7 }
+
+  linux:
+    # Only when asked for (Run workflow) or for a release. x64 and ARM64 (Raspberry Pi 4/5 with 64-bit Pi OS).
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && (inputs.linux || inputs.release))
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build && npx electron-builder --linux --x64 --arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DitDahDeck-linux
+          retention-days: 7
+          path: |
+            release/*.AppImage
+            release/*.deb
+
   release:
     if: startsWith(github.ref, 'refs/tags/v') || inputs.release == true
-    needs: [android, mac]
+    needs: [android, mac, windows, linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6

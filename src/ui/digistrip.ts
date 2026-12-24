@@ -536,7 +536,7 @@ $('#wsprRx').addEventListener('click', (e) => {
 inp('#wsprNet').checked = !!S().psk.wsprnet;
 $('#wsprNet').addEventListener('change', () => {
   S().psk.wsprnet = inp('#wsprNet').checked; save(S());
-  if (S().psk.wsprnet && platform === 'web') flash('WSPRnet upload needs the Mac or Android app', true);
+  if (S().psk.wsprnet && platform === 'web') flash('WSPRnet upload needs the desktop or Android app', true);
 });
 $('#wsprDec').addEventListener('change', () => { if (inp('#wsprDec').checked && wfMode === 'wspr') startWsprRx(); else { stopWsprRx(); renderWsprRx(); } });
 setInterval(() => { if (wfMode === 'wspr' && wfShown() && !wsprBusy) renderWsprRx(); }, 10_000);

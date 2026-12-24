@@ -316,7 +316,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
   <form method="dialog">
     <h2 style="margin-top:0">Help improve DitDahDeck?</h2>
     <p>May DitDahDeck send a short, anonymous report once a day? It helps decide which radios and features to work on, and shows how many people use the app.</p>
-    <p class="hint">It says: the app version, Mac or Android, your radio model, which features and modes you used, which services are set up (yes or no) and roughly how many QSOs. Never your callsign, grid, frequencies, passwords or log. Your country is worked out from the connection; your address isn't kept. You can change this any time in Settings → Advanced → Usage statistics, and see the totals at ditdahdeck.com/stats.</p>
+    <p class="hint">It says: the app version, which computer or phone system, your radio model, which features and modes you used, which services are set up (yes or no) and roughly how many QSOs. Never your callsign, grid, frequencies, passwords or log. Your country is worked out from the connection; your address isn't kept. You can change this any time in Settings → Advanced → Usage statistics, and see the totals at ditdahdeck.com/stats.</p>
     <div class="row" style="justify-content:flex-end;margin-top:10px">
       <button value="no">No thanks</button>
       <button value="yes" class="primary" autofocus>Yes, send it</button>
@@ -366,6 +366,11 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <h3>Online logbooks</h3>
       <p class="hint" id="potaUpNote"></p>
       <div class="row"><button type="button" class="sm" id="btnPotaUpload">Upload pending now</button></div>
+    </section>
+    <section id="potaParc" class="potaup" hidden>
+      <h3>PARC Community</h3>
+      <p class="hint" id="potaParcNote"></p>
+      <div class="row"><button type="button" class="sm" id="btnPotaParc">Upload ticked PARC logs</button></div>
     </section>
     <section id="potaTiles" class="potaup" hidden>
       <h3>Tiles on the Air</h3>
@@ -487,6 +492,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="row">
       <label class="grow">GMA password <input id="sGmaPw" type="password" autocomplete="off" /></label>
       <label class="grow">Tiles spot PIN <input id="sTilesPin" type="password" autocomplete="off" /></label>
+      <label class="grow">PARC API key <input id="sParcKey" type="password" autocomplete="off" placeholder="optional: parc_…" /></label>
       <label class="grow">Default spot comment <input id="sSpotComment" placeholder="e.g. QRP 5W" /></label>
     </div>
     <div class="row">
@@ -530,7 +536,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button type="button" class="sm" id="btnScp">Download check-partial list (SCP)</button>
       <span class="hint" id="scpNote"></span>
     </div>
-    <p class="hint">The US database comes from the FCC's weekly license file (about 170 MB to download, built on the Mac app; it becomes a ~10 MB file). To use it on your phone, press "Save database file" on the Mac, copy the file over and "Import" it on the phone. Offline lookups are used when the online lookup can't be reached. The check-partial list (supercheckpartial.com) has ~50,000 active contest and DX calls worldwide.</p>
+    <p class="hint">The US database comes from the FCC's weekly license file (about 170 MB to download, built in the desktop app; it becomes a ~10 MB file). To use it on your phone, press "Save database file" on the computer, copy the file over and "Import" it on the phone. Offline lookups are used when the online lookup can't be reached. The check-partial list (supercheckpartial.com) has ~50,000 active contest and DX calls worldwide.</p>
     <h3>Logging over UDP (WSJT-X protocol, e.g. Ham2K PoLo)</h3>
     <div class="row">
       <label><span><input type="checkbox" id="sUdpOn" /> Send logged QSOs</span></label>
@@ -623,7 +629,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="row"><label><span><input type="checkbox" id="sF8CmtOn" /> Comment on FT8/FT4 QSOs</span></label><label class="grow">Comment <input id="sF8Cmt" placeholder="DitDahDeck FT8" maxlength="80" /></label></div>
     <div class="row"><label><span><input type="checkbox" id="sF8Queue" /> Work everyone who calls: stations calling while I'm in a QSO wait in line and are answered in turn</span></label></div>
     <div class="row"><label title="A station on the Waiting list may be in a QSO with someone else when it's their turn">Call waiting stations <select id="sF8QWhen"><option value="now">right away, even if they're in another QSO</option><option value="free">when they're free (calling CQ, or done with their other QSO)</option></select></label></div>
-    <div class="row"><button type="button" class="sm" id="btnGpsTime">Set FT8 clock from GPS</button><span class="hint" id="gpsTimeNote">For the field without internet. Works where the device reports satellite time (most Android phones); Macs don't.</span></div>
+    <div class="row"><button type="button" class="sm" id="btnGpsTime">Set FT8 clock from GPS</button><span class="hint" id="gpsTimeNote">For the field without internet. Works where the device reports satellite time (most Android phones); computers don't.</span></div>
     <p class="hint" id="sF8Note"></p>
     <h3>Band activity colours <span class="hint">(first matching line wins, like WSJT-X)</span></h3>
     <div class="colortable" id="sF8Colors"></div>
@@ -636,7 +642,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label style="width:150px">WSJT-X port <input id="cpWsjtx" inputmode="numeric" /></label>
       <label style="width:150px">JS8Call port <input id="cpJs8" inputmode="numeric" /></label>
     </div>
-    <p class="hint" id="cpNote">JS8 and the new JTTY keyboard mode (WSJT-X 3.2) run in their own apps. Point them at DitDahDeck and their contacts land in your DitDahDeck log, then go on to PoLo, QRZ, Club Log, World Radio League and LoTW. WSJT-X: Settings → Reporting → UDP Server 127.0.0.1, port above (use a different port from PoLo's 2237), and tick "Accept UDP requests". JS8Call: Settings → Reporting → API, UDP server 127.0.0.1 and the port above. The radio's CAT port can only be used by one app: give WSJT-X/JS8Call the FT-710's second (Standard) COM port, or let them use "Hamlib NET rigctl"/none. Mac app (and Android, for apps on your network).</p>
+    <p class="hint" id="cpNote">JS8 and the new JTTY keyboard mode (WSJT-X 3.2) run in their own apps. Point them at DitDahDeck and their contacts land in your DitDahDeck log, then go on to PoLo, QRZ, Club Log, World Radio League and LoTW. WSJT-X: Settings → Reporting → UDP Server 127.0.0.1, port above (use a different port from PoLo's 2237), and tick "Accept UDP requests". JS8Call: Settings → Reporting → API, UDP server 127.0.0.1 and the port above. The radio's CAT port can only be used by one app: give WSJT-X/JS8Call the FT-710's second (Standard) COM port, or let them use "Hamlib NET rigctl"/none. Desktop app (and Android, for apps on your network).</p>
     <h3 hidden>Voice keyer</h3>
     <div class="row" hidden>
       <label class="grow">Messages from <select id="sVkSrc"><option value="auto">Automatic</option><option value="dvs">Radio's voice memories (FT-710 DVS)</option><option value="clips">Clips recorded in DitDahDeck</option></select></label>
@@ -660,7 +666,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     </div>
     <label><span><input type="checkbox" id="upHold" /> Hold new QSOs for review: don't send them to online logbooks automatically</span></label>
     <p class="hint">With this on, tidy the log first, then use Logbook ⋯ → Upload pending, or select QSOs and ⋯ → Send selected to online logbooks. The UDP logger still gets each QSO straight away.</p>
-    <p class="hint" id="upNote">Keys stay on this device. Club Log's real-time upload needs an application API key, which Club Log issues on request (helpdesk), plus an app password. Uploads need the Mac or Android app.</p>
+    <p class="hint" id="upNote">Keys stay on this device. Club Log's real-time upload needs an application API key, which Club Log issues on request (helpdesk), plus an app password. Uploads need the desktop or Android app.</p>
     <h3>World Radio League</h3>
     <div class="row">
       <label class="grow">WRL API key <input id="upWrlKey" type="password" autocomplete="off" placeholder="worldradioleague.com → Integrations → Developer API" /></label>
@@ -710,7 +716,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button type="button" class="sm" id="btnLotwConf">Download confirmations</button>
       <span class="hint" id="lotwNote"></span>
     </div>
-    <p class="hint">LoTW only takes logs signed with your callsign certificate, which lives in ARRL's TQSL program. On the Mac app, DitDahDeck hands the log to TQSL (installed, with a station location set up), which signs it with your certificate and uploads it: no password goes through DitDahDeck. If your certificate has a password, use <b>Sign in TQSL…</b>: TQSL opens and asks for it in its own window (automatic uploads need a certificate without one). On Android, export the file and sign it with TQSL on a computer. Confirmations show as <i class="upb">L</i> in the logbook and count toward awards.</p>
+    <p class="hint">LoTW only takes logs signed with your callsign certificate, which lives in ARRL's TQSL program. In the desktop app, DitDahDeck hands the log to TQSL (installed, with a station location set up), which signs it with your certificate and uploads it: no password goes through DitDahDeck. If your certificate has a password, use <b>Sign in TQSL…</b>: TQSL opens and asks for it in its own window (automatic uploads need a certificate without one). On Android, export the file and sign it with TQSL on a computer. Confirmations show as <i class="upb">L</i> in the logbook and count toward awards.</p>
     <h3>Spot list</h3>
     <div class="row">
       <label class="grow" title="Leave out spots older than this (also in Spot Filters)">Max age <select id="spMaxAge">${[5, 10, 15, 20, 30, 60].map((m) => `<option value="${m}">${m} min</option>`).join('')}</select></label>
@@ -757,7 +763,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <p class="hint" id="pskNote"></p>
     <h3>Usage statistics</h3>
     <label><span><input type="checkbox" id="usOn" /> Send an anonymous usage report once a day</span></label>
-    <p class="hint">It says which app version, Mac or Android, which radio model, which features and modes you used, which services are set up (yes or no) and roughly how many QSOs (0, 1–9, 10–49, 50+). No callsign, grid, frequencies, passwords or log. Your country is worked out from the connection; your address isn't kept. Totals are on <a href="https://www.ditdahdeck.com/stats.html" target="_blank" rel="noopener">ditdahdeck.com/stats</a>.</p>
+    <p class="hint">It says which app version, which computer or phone system, which radio model, which features and modes you used, which services are set up (yes or no) and roughly how many QSOs (0, 1–9, 10–49, 50+). No callsign, grid, frequencies, passwords or log. Your country is worked out from the connection; your address isn't kept. Totals are on <a href="https://www.ditdahdeck.com/stats.html" target="_blank" rel="noopener">ditdahdeck.com/stats</a>.</p>
     <div class="row"><button type="button" class="sm" id="btnUsShow">Show the report</button></div>
     <pre id="usReport" class="mono" hidden style="white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto"></pre>
     <h3>Offline (field) use</h3>
@@ -802,9 +808,9 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <label><span><input type="checkbox" id="phYou" /> Use the phone's wallpaper colors (Android 12 and newer)</span></label>
     <label><span><input type="checkbox" id="phUpd" /> Tell me when a newer version of DitDahDeck is out</span></label>
     <div id="macSec">
-      <h3>Mac app</h3>
-      <label><span><input type="checkbox" id="mbOn" /> Show the frequency and activation count in the menu bar, with Spot me and Log</span></label>
-      <div class="row"><button type="button" class="sm" id="mcCheck">Check this Mac…</button><span class="hint">Radio serial port, microphone permission and TQSL.</span></div>
+      <h3>Desktop app</h3>
+      <label><span><input type="checkbox" id="mbOn" /> Show the frequency and activation count in the menu bar (the system tray on Windows and Linux), with Spot me and Log</span></label>
+      <div class="row"><button type="button" class="sm" id="mcCheck">Check this computer…</button><span class="hint">Radio serial port, microphone permission and TQSL.</span></div>
     </div>
     <h3>Display</h3>
     <div class="row">

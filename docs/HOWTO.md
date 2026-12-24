@@ -18,7 +18,7 @@ come from the Mac app connected to an FT-710 during a POTA activation. The phone
 11. [Statistics and the calendar](#11-statistics-and-the-calendar)
 12. [In the field](#12-in-the-field)
 13. [On a phone](#13-on-a-phone)
-14. [On a Mac](#14-on-a-mac)
+14. [On a Mac, Windows or Linux](#14-on-a-mac-windows-or-linux)
 15. [Troubleshooting](#15-troubleshooting)
 
 ---
@@ -31,6 +31,22 @@ come from the Mac app connected to an FT-710 during a POTA activation. The phone
 2. Open it and drag DitDahDeck to Applications.
 3. The first time you open it, macOS refuses (the app isn't signed with an Apple Developer ID yet). Go to
    **System Settings → Privacy & Security** and press **Open Anyway**. You only do this once per version.
+
+**Windows** (10 or 11)
+1. Download the installer (`…-windows-x64.exe`, or `…-windows-arm64.exe` for ARM PCs) and run it.
+2. Windows may say **Windows protected your PC**, because the app isn't signed with a Microsoft certificate yet:
+   press **More info → Run anyway**.
+3. The FT-710 and G90 drivers come from Windows Update. If no COM port shows up when you press Connect, install the
+   [Silicon Labs CP210x driver](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers).
+
+**Linux** (64-bit PC, or ARM64 such as a Raspberry Pi 4/5 with 64-bit Raspberry Pi OS)
+1. Download the **AppImage** (runs on almost any distribution) or the **.deb** (Ubuntu, Debian, Mint, Pi OS).
+   AppImage: make it executable (`chmod +x DitDahDeck-*.AppImage`, or Properties → Allow executing) and open it.
+   .deb: `sudo apt install ./DitDahDeck-*.deb`; it's then in your applications menu.
+2. Let yourself use the radio's USB port, once: `sudo usermod -aG dialout $USER`, then log out and back in (on
+   Arch and Manjaro the group is `uucp`). Without it, Connect can't open the port. Settings → Display → **Check
+   this computer…** shows whether this is needed.
+3. If the AppImage won't open on a newer Ubuntu (a sandbox error), start it with `--no-sandbox` or use the .deb.
 
 **Android**
 1. Download the `.apk` from the [latest release](../../../releases/latest) on the phone or tablet.
@@ -228,7 +244,7 @@ whether you've worked them before.
    lighthouses and other references near you and ticks the ones you're clearly at. Leave it empty when you're
    hunting from home. Every QSO you log carries them.
 2. Pick a frequency and **Spot me** (on the Activate page). POTA spots go straight to pota.app, HOTA to
-   cqhota.app, and Tiles to tilesontheair.com (with your Tiles spot PIN from the Tiles Profile page; QRT clears your
+   cqhota.app, PARC to parc-community.com, and Tiles to tilesontheair.com (with your Tiles spot PIN from the Tiles Profile page; QRT clears your
    Tiles spots); the other programs go through Spothole (it needs a Spothole API key). With a Spotted Ham API key
    (Settings → Spots & alerts → Self-spotting; get it at spottedham.com → API Keys), every Spot me also goes to
    Spotted Ham. Self-spots made without signal are sent when you're back online.
@@ -587,6 +603,8 @@ if a file is already there you choose to replace it or keep both.
 
 ![Activation log files](howto/13-activation-files.png)
 
+- **PARC Community** logs upload straight from here too: tick the PARC activations and press **Upload ticked
+  PARC logs**. (Self-spots go straight to PARC as well.)
 - **Tiles on the Air** takes activations straight from the app. Add your Tiles API key (tilesontheair.com → Profile)
   in Settings → Accounts → Tiles on the Air, tick the tile activations and press **Send ticked tiles to Tiles…**.
   For each one, fill in distance, elevation gain and carried weight if you walked, biked or paddled in (leave them
@@ -779,7 +797,11 @@ On a phone the frequency is at the top and spots are cards. Settings → Display
   works where there's no signal.
 - **USB audio:** if Android gives the radio's USB sound card a new ID, DitDahDeck finds it again by name.
 
-## 14. On a Mac
+## 14. On a Mac, Windows or Linux
+
+The computer apps work the same way. On Windows and Linux, the shortcuts below use **Ctrl** where the Mac uses ⌘,
+the menus are in the window, the menu bar mini view (Settings → Display → Desktop app) sits in the system tray,
+and the activation count flashes on the taskbar instead of the Dock.
 
 **Menus and keyboard.** Everything you use often is in the menu bar, with a shortcut. Help → **Keyboard Shortcuts**
 (⌘/) lists them all:

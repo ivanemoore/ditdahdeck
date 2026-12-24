@@ -364,8 +364,15 @@ ipcMain.on('page-ready', () => { pageReady = true; for (const f of pendingFiles.
 app.on('open-file', (e, file) => { e.preventDefault(); openAdif(file); });
 
 // ---- Dock: QSO count badge, and a bounce for alerts.
-ipcMain.on('badge', (_e, text) => { if (app.dock) app.dock.setBadge(String(text || '')); });
-ipcMain.on('attention', () => { if (app.dock && win && !win.isFocused()) app.dock.bounce('informational'); });
+// Windows and Linux: a number on the taskbar icon where the desktop supports it, and a flashing taskbar button.
+ipcMain.on('badge', (_e, text) => {
+  if (app.dock) app.dock.setBadge(String(text || ''));
+  else if (process.platform === 'linux') { try { app.setBadgeCount(Number(text) || 0); } catch { /* not supported */ } }
+});
+ipcMain.on('attention', () => {
+  if (!win || win.isFocused()) return;
+  if (app.dock) app.dock.bounce('informational'); else win.flashFrame(true);
+});
 
 // ---- Notifications with buttons (Tune / Show) for spot alerts.
 const shown = new Set();
@@ -402,21 +409,30 @@ ipcMain.on('tray', (_e, st) => {
   if (!st || !st.on) { if (tray) { tray.destroy(); tray = null; } return; }
   trayState = st;
   if (!tray) {
-    const img = nativeImage.createFromPath(path.join(__dirname, 'trayTemplate.png'));
-    img.setTemplateImage(true);
+    // The Mac's menu bar wants a black template image it can recolour; Windows and Linux trays show the app icon.
+    const mac = process.platform === 'darwin';
+    const img = nativeImage.createFromPath(path.join(__dirname, mac ? 'trayTemplate.png' : 'trayIcon.png'));
+    if (mac) img.setTemplateImage(true);
     tray = new Tray(img.isEmpty() ? nativeImage.createEmpty() : img);
     tray.setToolTip('DitDahDeck');
   }
-  tray.setTitle(st.title || '', { fontType: 'monospacedDigit' });
+  if (process.platform === 'darwin') tray.setTitle(st.title || '', { fontType: 'monospacedDigit' });
+  else tray.setToolTip(st.title ? `DitDahDeck · ${st.title}` : 'DitDahDeck');
   tray.setContextMenu(trayMenu());
 });
 
-// ---- First-run checks: TQSL, and the serial ports macOS can see (a radio with no port usually needs a driver).
+// ---- First-run checks: TQSL, and the serial ports the computer can see (a radio with no port usually needs a
+// driver; on Linux, a port it can't open means the user isn't in the serial group yet). Windows ports are listed by
+// the port chooser instead.
 ipcMain.handle('mac-checks', () => {
   const tqsl = (TQSL_PATHS[process.platform] || []).find((p) => { try { return fs.statSync(p).isFile(); } catch { return false; } }) || '';
-  let ports = [];
-  try { ports = fs.readdirSync('/dev').filter((n) => /^cu\./.test(n) && !/Bluetooth-Incoming-Port|debug-console/i.test(n)); } catch { /* not a Mac */ }
-  return { tqsl, ports, platform: process.platform, arch: process.arch, os: process.getSystemVersion ? process.getSystemVersion() : '', version: app.getVersion(), electron: process.versions.electron };
+  let ports = [], denied = [];
+  const want = process.platform === 'darwin' ? /^cu\./ : process.platform === 'linux' ? /^tty(USB|ACM)\d+$/ : null;
+  if (want) try { ports = fs.readdirSync('/dev').filter((n) => want.test(n) && !/Bluetooth-Incoming-Port|debug-console/i.test(n)); } catch { /* no /dev */ }
+  if (process.platform === 'linux') denied = ports.filter((n) => { try { fs.accessSync(`/dev/${n}`, fs.constants.R_OK | fs.constants.W_OK); return false; } catch { return true; } });
+  let distro = '';
+  if (process.platform === 'linux') try { distro = (/^PRETTY_NAME="?([^"\n]+)/m.exec(fs.readFileSync('/etc/os-release', 'utf8')) || [])[1] || ''; } catch { /* unknown */ }
+  return { tqsl, ports, denied, distro, platform: process.platform, arch: process.arch, os: process.getSystemVersion ? process.getSystemVersion() : '', version: app.getVersion(), electron: process.versions.electron };
 });
 ipcMain.handle('last-crash', () => {
   const f = path.join(app.getPath('userData'), 'last-crash.json');

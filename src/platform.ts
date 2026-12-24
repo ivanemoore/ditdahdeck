@@ -37,7 +37,7 @@ interface ElectronBridge {
   notify?(o: { title: string; body: string; actions?: string[]; tag?: string }): void;
   onNotifyAction?(cb: (tag: string, action: number) => void): void;
   tray?(st: { on: boolean; title?: string; line?: string; activating?: string; connected?: boolean; canSpot?: boolean }): void;
-  macChecks?(): Promise<{ tqsl: string; ports: string[]; platform: string; arch: string; os: string; version: string; electron: string }>;
+  macChecks?(): Promise<{ tqsl: string; ports: string[]; denied?: string[]; distro?: string; platform: string; arch: string; os: string; version: string; electron: string }>;
   lastCrash?(): Promise<{ at: string; reason: string; exitCode: number; version: string } | null>;
   openPath?(which: 'crashes' | 'data'): Promise<string>;
   googleToken?(interactive: boolean, clientId: string, clientSecret: string, scope: string): Promise<{ token: string; email: string }>;
@@ -269,6 +269,6 @@ export class AndroidKeyPort implements KeyPort {
 export async function clusterTelnet(host: string, port: number, login: string, lines: string[]): Promise<string> {
   if (platform === 'electron' && window.ditdahdeckNative?.clusterTelnet) return window.ditdahdeckNative.clusterTelnet(host, port, login, lines);
   if (platform === 'android') return ((await capPlugin('RigUdp').telnet({ host, port, login, lines })) as { text: string }).text;
-  throw new Error('DX cluster spotting needs the Mac or Android app');
+  throw new Error('DX cluster spotting needs the desktop or Android app');
 }
 export const canTelnet = () => platform === 'electron' || platform === 'android';

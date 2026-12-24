@@ -1,4 +1,4 @@
-// Online logbooks: QRZ Logbook (API key) and Club Log (real-time API). Both need the Mac/Android app,
+// Online logbooks: QRZ Logbook (API key) and Club Log (real-time API). Both need the desktop/Android app,
 // because neither service allows uploads from a web page.
 import { httpRequest } from '../platform';
 import { adifHeader, adifModeOf, toAdifRecord, type Qso } from '../log/qso';
@@ -13,6 +13,8 @@ export interface UploadSettings {
   lotwLocation: string; lotwTqslPath: string; lotwAuto: boolean; lotwUser: string; lotwPassword: string;
   /** Tiles on the Air API key (tilesontheair.com → Profile) and the tile activations already sent (key → points). */
   tilesKey?: string; tilesSent?: Record<string, number | null>;
+  /** PARC activation logs already uploaded (activation key → when). */
+  parcSent?: Record<string, number>;
   /** Hold new QSOs for review: nothing goes to the online logbooks until you upload. */
   hold?: boolean;
 }

@@ -4,18 +4,22 @@ import { clusterTelnet } from '../platform';
 import { httpPostJson } from '../platform';
 import { spotOnSpottedHam } from './spottedham';
 import { tilesSelfSpot } from '../net/tiles';
+import { parcKey, parcSelfSpot } from '../net/parc';
 
 export interface Activation { sig: string; ref: string }
 export interface SelfSpot { myCall: string; freqHz: number; mode: string; comment: string; activations: Activation[] }
 export interface SpotKeys { hotaKey: string; spotholeKey: string; gmaPassword: string; tilesPin: string; clusterOn?: boolean; clusterHost?: string; clusterPort?: number;
   /** Also spot on Spotted Ham (spottedham.com) with this "sh_" API key. */
-  spottedHamKey?: string; spottedHamOn?: boolean }
+  spottedHamKey?: string; spottedHamOn?: boolean;
+  /** PARC Community API key (empty: the app's own key, if this build has one). */
+  parcKey?: string }
 export interface SpotResult { target: string; ok: boolean; message: string; network?: boolean; acts?: Activation[] }
 
 /** Where each program's spot is sent, and what it needs. */
 export function routeFor(sig: string, k: SpotKeys): { via: string; ready: boolean; need?: string } {
   if (sig === 'POTA') return { via: 'pota.app', ready: true };
   if (sig === 'HOTA') return k.hotaKey ? { via: 'cqhota.app', ready: true } : { via: 'cqhota.app', ready: false, need: 'HOTA integration key (cqhota.app → My account)' };
+  if (sig === 'PARC' && parcKey(k.parcKey)) return { via: 'parc-community.com', ready: true };
   if (sig === 'Tiles') return k.tilesPin ? { via: 'tilesontheair.com', ready: true } : { via: 'tilesontheair.com', ready: false, need: 'Tiles Offline Spot Gateway PIN (tilesontheair.com → Profile)' };
   if (!k.spotholeKey) return k.clusterOn && k.clusterHost
     ? { via: `DX cluster ${k.clusterHost}`, ready: true }
@@ -80,8 +84,19 @@ export async function sendSelfSpots(sp: SelfSpot, k: SpotKeys): Promise<SpotResu
     results.push({ target: `Tiles ${a.ref}`, ok: r.ok, message: r.message, network: r.network, acts: r.network ? [a] : undefined });
   }
 
+  // PARC: straight to parc-community.com when there's a PARC key, one spot per park (otherwise via Spothole/cluster).
+  const parcDirect = !!parcKey(k.parcKey);
+  if (parcDirect) {
+    const parks = bySig('PARC');
+    // QRT ends the whole activation at PARC, so it's sent once.
+    for (const a of /\bQRT\b/i.test(sp.comment) ? parks.slice(0, 1) : parks) {
+      const r = await parcSelfSpot(parcKey(k.parcKey), sp.myCall, a.ref, sp.freqHz, sp.mode, sp.comment);
+      results.push({ target: `PARC ${a.ref}`, ok: r.ok, message: r.message, network: r.network, acts: r.network ? [a] : undefined });
+    }
+  }
+
   // Everything else: one Spothole submission carrying all the other references.
-  const rest = sp.activations.filter((a) => a.sig !== 'POTA' && a.sig !== 'HOTA' && a.sig !== 'Tiles');
+  const rest = sp.activations.filter((a) => a.sig !== 'POTA' && a.sig !== 'HOTA' && a.sig !== 'Tiles' && !(parcDirect && a.sig === 'PARC'));
   if (rest.length) {
     const label = `${[...new Set(rest.map((a) => a.sig))].join('/')} ${rest.map((a) => a.ref).join(', ')}`;
     if (!k.spotholeKey && k.clusterOn && k.clusterHost) {

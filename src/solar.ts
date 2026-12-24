@@ -63,7 +63,7 @@ export function estimateBands(sfi: number, k: number): BandCond[] {
   ];
 }
 
-/** HamQSL's solar XML (needs the Mac or Android app: the site doesn't allow browser requests). */
+/** HamQSL's solar XML (needs the desktop or Android app: the site doesn't allow browser requests). */
 export function parseHamqsl(xml: string): Propagation | null {
   const num = (tag: string) => { const m = new RegExp(`<${tag}>\\s*([\\d.]+)`).exec(xml); return m ? Number(m[1]) : null; };
   const bands: BandCond[] = [];

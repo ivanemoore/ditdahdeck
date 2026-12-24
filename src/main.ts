@@ -39,8 +39,9 @@ import { applyLayout, defaultLayout, enableEditing, tagLayout } from './layout';
 import { clublogInsert, eqslInsert, isUploaded, lotwAdif, markUploaded, qrzInsert, tqslOk, TQSL_CODES, wrlCheck, wrlInsert, wrlLogbooks, type UploadTarget } from './net/uploads';
 import { contestQsos, entriesBetween, splitSeriesEvents, type CalEntry } from './calendar';
 import { askBatteryExempt, batteryExempt, BluetoothTransport, isAndroid, keepingRunning, listBluetooth, notify as phoneNotify, openUrl, shareFiles, systemColors, vibrate, type SystemColors } from './android';
+import { parcKey, parcReady, uploadParcLog } from './net/parc';
 import { defaultUsage, hookUsage, newId as newInstallId, report as usageReport, sendIfDue, statsAvailable } from './usage';
-import { crashNotice, desktopNotify, initDesktop, macChecks, showChecks } from './desktop';
+import { crashNotice, desktopNotify, desktopOsName, initDesktop, macChecks, showChecks } from './desktop';
 import { showKeypad } from './ui/keypad';
 import { saveFiles as saveFilesNow, type SaveFile } from './ui/savefiles';
 import { checkUpdates } from './ui/updatebar';
@@ -3242,7 +3243,7 @@ function fillSettingsForm() {
   inp('#sHotaKey').value = settings.spotting.hotaKey; inp('#sSpotholeKey').value = settings.spotting.spotholeKey;
   inp('#sClusterOn').checked = settings.spotting.clusterOn; inp('#sClusterHost').value = settings.spotting.clusterHost; inp('#sClusterPort').value = String(settings.spotting.clusterPort);
   inp('#sShOn').checked = !!settings.spotting.spottedHamOn; inp('#sShKey').value = settings.spotting.spottedHamKey ?? ''; inp('#sShFeed').checked = settings.spotting.spottedHamFeed !== false;
-  inp('#sGmaPw').value = settings.spotting.gmaPassword; inp('#sTilesPin').value = settings.spotting.tilesPin;
+  inp('#sGmaPw').value = settings.spotting.gmaPassword; inp('#sTilesPin').value = settings.spotting.tilesPin; inp('#sParcKey').value = settings.spotting.parcKey ?? '';
   inp('#usOn').checked = !!settings.stats?.on; ($('#usReport') as HTMLElement).hidden = true;
   inp('#sSpotComment').value = settings.spotting.comment;
   inp('#sTiles').value = (settings as Settings & { tileUrl?: string }).tileUrl ?? '';
@@ -3320,7 +3321,7 @@ function fillSettingsForm() {
   inp('#alVol').value = String(settings.alerts.volume);
   $('#huntedNote').textContent = `${huntedParks().size} parks known as hunted${importedParks.length ? ` (${importedParks.length} imported)` : ''}`;
   inp('#pskUp').checked = settings.psk.upload; inp('#pskAnt').value = settings.psk.antenna;
-  $('#pskNote').textContent = canSendUdp() ? `Uploads every 5 minutes while FT8/FT4 is decoding.${psk.sent ? ` ${psk.sent} reports sent this session.` : ''}${psk.lastError ? ` Last error: ${psk.lastError}` : ''}` : 'Needs the Mac or Android app (a browser can\'t send UDP).';
+  $('#pskNote').textContent = canSendUdp() ? `Uploads every 5 minutes while FT8/FT4 is decoding.${psk.sent ? ` ${psk.sent} reports sent this session.` : ''}${psk.lastError ? ` Last error: ${psk.lastError}` : ''}` : 'Needs the desktop or Android app (a browser can\'t send UDP).';
   ($('#sVkSrc') as HTMLSelectElement).value = settings.vk.source;
   inp('#sVkLabels').value = settings.vk.labels.join(', ');
   inp('#sVkLevel').value = String(settings.vk.level);
@@ -3365,7 +3366,7 @@ function fillSettingsForm() {
   ($('#sMacros') as HTMLTextAreaElement).value = settings.macros.map((m) => `${m.label} | ${m.text}`).join('\n');
   $('#udpNote').textContent = canSendUdp()
     ? '127.0.0.1 when PoLo runs on this device; a multicast address (224.0.0.1 or 239.255.0.1) for apps elsewhere on your network.'
-    : 'Running in a browser, which cannot send UDP. Use the DitDahDeck app on Mac or Android for logger integration.';
+    : 'Running in a browser, which cannot send UDP. Use the DitDahDeck app on a computer or Android for logger integration.';
 }
 // Save as you go: each change is applied and saved a moment later ("✓ Saved" in the header).
 let settingsApplyT: ReturnType<typeof setTimeout> | undefined;
@@ -3447,7 +3448,7 @@ function applySettingsForm(final: boolean) {
   settings.myGrid = ((g) => g.slice(0, 4).toUpperCase() + g.slice(4).toLowerCase())(inp('#sGrid').value.trim());
   settings.spotting = {
     hotaKey: inp('#sHotaKey').value.trim(), spotholeKey: inp('#sSpotholeKey').value.trim(),
-    gmaPassword: inp('#sGmaPw').value, tilesPin: inp('#sTilesPin').value.trim(), comment: inp('#sSpotComment').value.trim(),
+    gmaPassword: inp('#sGmaPw').value, tilesPin: inp('#sTilesPin').value.trim(), parcKey: inp('#sParcKey').value.trim(), comment: inp('#sSpotComment').value.trim(),
     spottedHamOn: inp('#sShOn').checked && !!inp('#sShKey').value.trim(), spottedHamKey: inp('#sShKey').value.trim(), spottedHamFeed: inp('#sShFeed').checked,
     clusterOn: inp('#sClusterOn').checked, clusterHost: inp('#sClusterHost').value.trim() || 've7cc.net', clusterPort: Number(inp('#sClusterPort').value) || 23,
   };
@@ -3470,7 +3471,7 @@ function applySettingsForm(final: boolean) {
     lotwCall: inp('#upLotwCall').value.trim().toUpperCase(), lotwKeyPassword: '',
     lotwLocation: inp('#upLotwLoc').value.trim(), lotwTqslPath: inp('#upLotwPath').value.trim(), lotwAuto: inp('#upLotwAuto').checked, hold: inp('#upHold').checked,
     lotwUser: inp('#upLotwUser').value.trim().toUpperCase(), lotwPassword: inp('#upLotwPass').value,
-    tilesKey: inp('#upTilesKey').value.trim(), tilesSent: settings.uploads.tilesSent };
+    tilesKey: inp('#upTilesKey').value.trim(), tilesSent: settings.uploads.tilesSent, parcSent: settings.uploads.parcSent };
   settings.events = readEvents();
   settings.mapOpts = { spots: inp('#moSpots').checked, spotModes: ($('#moModes') as HTMLSelectElement).value as Settings['mapOpts']['spotModes'], labels: inp('#moLabels').checked, greyline: inp('#moGrey').checked,
     grids: ($('#moGrids') as HTMLSelectElement).value as Settings['mapOpts']['grids'], qsos: ($('#moQsos') as HTMLSelectElement).value as Settings['mapOpts']['qsos'], range: Number(($('#moRange') as HTMLSelectElement).value) || 0 };
@@ -4150,7 +4151,7 @@ const sync = initSync({
   history: async () => history,
   setHistory: async (h) => { history = { qsos: h.qsos, files: h.files }; await saveHistory(history); wbIndex = null; renderLog(); updateQInfo(); },
   ready: () => ({ log: logReady, hist: histReady }),
-  defaultDevice: platform === 'electron' ? 'Mac' : platform === 'android' ? (window.matchMedia('(min-width: 700px)').matches ? 'Tablet' : 'Phone') : 'Browser',
+  defaultDevice: platform === 'electron' ? desktopOsName() : platform === 'android' ? (window.matchMedia('(min-width: 700px)').matches ? 'Tablet' : 'Phone') : 'Browser',
 });
 onLogSaved(() => sync.soon());
 onHistorySaved(() => sync.soonHist());
@@ -4200,7 +4201,7 @@ async function uploadPending(quiet = false) {
   if (u.wrlKey) targets.push('wrl');
   if (u.eqslPassword) targets.push('eqsl');
   if (!targets.length) { if (!quiet) flash('Add QRZ, Club Log, World Radio League or eQSL details in Settings → Accounts first', true); return; }
-  if (platform === 'web') { if (!quiet) flash('Uploads need the Mac or Android app', true); return; }
+  if (platform === 'web') { if (!quiet) flash('Uploads need the desktop or Android app', true); return; }
   if (!navigator.onLine) { if (!quiet) flash('No internet right now — the QSOs stay pending and go up when you\'re back online', true); return; }
   let ok = 0, failed = 0;
   for (const where of targets) {
@@ -4221,7 +4222,7 @@ async function uploadSelected(list: Qso[]) {
   if (u.eqslPassword) targets.push('eqsl');
   const lotw = platform === 'electron' && !!u.lotwLocation;
   if (!targets.length && !lotw) { flash('Add QRZ, Club Log, World Radio League, eQSL or LoTW details in Settings → Accounts first', true); return; }
-  if (platform === 'web') { flash('Uploads need the Mac or Android app', true); return; }
+  if (platform === 'web') { flash('Uploads need the desktop or Android app', true); return; }
   if (!navigator.onLine) { flash('No internet right now', true); return; }
   const names = [...targets.map((t) => TARGET_NAME[t]), ...(lotw ? ['LoTW'] : [])].join(', ');
   if (!confirm(`Send ${list.length} QSO${list.length === 1 ? '' : 's'} to ${names}? QSOs already there are sent again (the services ignore exact duplicates).`)) return;
@@ -4243,7 +4244,7 @@ setInterval(() => { const u = settings.uploads; if (!u.hold && (u.qrzAuto && u.q
 $('#btnWrlBooks').addEventListener('click', async () => {
   const key = inp('#upWrlKey').value.trim();
   if (!key) { $('#wrlNote').textContent = 'Paste your API key first.'; return; }
-  if (platform === 'web') { $('#wrlNote').textContent = 'Needs the Mac or Android app.'; return; }
+  if (platform === 'web') { $('#wrlNote').textContent = 'Needs the desktop or Android app.'; return; }
   $('#wrlNote').textContent = 'Loading logbooks…';
   try {
     const books = await wrlLogbooks(key);
@@ -4260,7 +4261,7 @@ $('#btnWrlBooks').addEventListener('click', async () => {
 $('#btnEqConf').addEventListener('click', async () => {
   const c = { user: inp('#upEqUser').value.trim() || settings.myCall, password: inp('#upEqPass').value, nickname: inp('#upEqNick').value.trim() };
   if (!c.user || !c.password) { $('#eqNote').textContent = 'Enter your eQSL username and password first.'; return; }
-  if (platform === 'web') { $('#eqNote').textContent = 'Needs the Mac or Android app.'; return; }
+  if (platform === 'web') { $('#eqNote').textContent = 'Needs the desktop or Android app.'; return; }
   $('#eqNote').textContent = 'Downloading from eQSL…';
   try {
     const n = await pullEqsl(c); renderLog();
@@ -4285,7 +4286,7 @@ $('#btnLotwFind').addEventListener('click', async () => {
 $('#btnWrlTest').addEventListener('click', async () => {
   const key = inp('#upWrlKey').value.trim();
   if (!key) { $('#wrlNote').textContent = 'Paste your API key first.'; return; }
-  if (platform === 'web') { $('#wrlNote').textContent = 'Needs the Mac or Android app (WRL doesn\'t allow web pages to call it).'; return; }
+  if (platform === 'web') { $('#wrlNote').textContent = 'Needs the desktop or Android app (WRL doesn\'t allow web pages to call it).'; return; }
   $('#wrlNote').textContent = 'Checking…';
   try { $('#wrlNote').textContent = await wrlCheck(key); } catch (e) { $('#wrlNote').textContent = (e as Error).message; }
 });
@@ -4327,7 +4328,7 @@ $('#btnLotwExport').addEventListener('click', async () => {
 $('#btnLotwConf').addEventListener('click', async () => {
   const user = inp('#upLotwUser').value.trim(), pass = inp('#upLotwPass').value;
   if (!user || !pass) { $('#lotwNote').textContent = 'Enter your LoTW website username and password first.'; return; }
-  if (platform === 'web') { $('#lotwNote').textContent = 'Needs the Mac or Android app.'; return; }
+  if (platform === 'web') { $('#lotwNote').textContent = 'Needs the desktop or Android app.'; return; }
   $('#lotwNote').textContent = 'Downloading confirmations from LoTW…';
   try {
     const n = await pullLotw(user, pass); renderLog();
@@ -4336,7 +4337,7 @@ $('#btnLotwConf').addEventListener('click', async () => {
 });
 /** Check LoTW and eQSL for new confirmations with the saved accounts (apps only). */
 async function checkConfirmations(quiet: boolean): Promise<string> {
-  if (platform === 'web') return 'Checking confirmations needs the Mac or Android app.';
+  if (platform === 'web') return 'Checking confirmations needs the desktop or Android app.';
   const u = settings.uploads;
   const out: string[] = [];
   let total = 0;
@@ -4418,11 +4419,12 @@ function openActFiles(opts: { preselect?: ActGroup[]; title?: string } = {}) {
   renderActFiles();
   renderUploadNote();
   renderTilesNote();
+  renderParcNote();
   if (!dlgPota.open) dlgPota.showModal();
 }
 $('#btnPotaFiles').addEventListener('click', () => openActFiles());
 $('#potaSig').addEventListener('change', renderActFiles);
-$('#potaList').addEventListener('change', renderTilesNote);
+$('#potaList').addEventListener('change', () => { renderTilesNote(); renderParcNote(); });
 $('#potaWhen').addEventListener('change', renderActFiles);
 $('#btnPotaSave').addEventListener('click', async () => {
   const chosen = [...document.querySelectorAll<HTMLInputElement>('[data-pg]')].filter((c) => c.checked).map((c) => actG[Number(c.dataset.pg)]);
@@ -4504,6 +4506,40 @@ $('#btnPotaTiles').addEventListener('click', async () => {
   for (const g of list) if (await askTiles(g) === 'sent') n++;
   renderTilesNote();
   if (list.length > 1) flash(`Sent ${n} of ${list.length} tile activations to Tiles`);
+});
+
+// PARC Community: upload ticked PARC activations' ADIF logs.
+function renderParcNote() {
+  const has = actG.some((g) => g.sig === 'PARC');
+  ($('#potaParc') as HTMLElement).hidden = !has;
+  if (!has) return;
+  const ready = parcReady(settings.spotting.parcKey);
+  const ticked = tickedGroups().filter((g) => g.sig === 'PARC');
+  const sent = settings.uploads.parcSent ?? {};
+  const done = ticked.filter((g) => groupKey(g) in sent).length;
+  $('#potaParcNote').textContent = !ready ? 'This copy of DitDahDeck has no PARC key. Add one in Settings → Accounts → Spotting services, or save the file and upload it on parc-community.com.'
+    : !ticked.length ? 'Tick the PARC activations to upload.'
+    : `${ticked.length} PARC log${ticked.length === 1 ? '' : 's'} ticked${done ? `, ${done} already uploaded` : ''}.`;
+  ($('#btnPotaParc') as HTMLButtonElement).disabled = !ready || !ticked.length;
+}
+$('#btnPotaParc').addEventListener('click', async () => {
+  const b = $('#btnPotaParc') as HTMLButtonElement;
+  const list = tickedGroups().filter((g) => g.sig === 'PARC');
+  const sent = settings.uploads.parcSent ?? {};
+  const again = list.filter((g) => groupKey(g) in sent);
+  if (again.length && !confirm(`${again.map((g) => `${g.ref} ${g.date}`).join(', ')} ${again.length === 1 ? 'was' : 'were'} already uploaded. Upload ${again.length === 1 ? 'it' : 'them'} again?`)) return;
+  b.disabled = true; b.textContent = 'Uploading…';
+  const msgs: string[] = [];
+  for (const g of list) {
+    const r = await uploadParcLog(parcKey(settings.spotting.parcKey), g, settings.myCall, __APP_VERSION__);
+    if (r.ok) settings.uploads.parcSent = { ...(settings.uploads.parcSent ?? {}), [groupKey(g)]: Date.now() };
+    msgs.push(`${g.ref}: ${r.message}`);
+  }
+  save(settings);
+  b.textContent = 'Upload ticked PARC logs';
+  renderParcNote();
+  $('#potaParcNote').textContent = msgs.join(' · ');
+  flash(msgs.join(' · '), msgs.some((m) => !/Uploaded/.test(m)));
 });
 
 // Awards
@@ -5257,7 +5293,7 @@ async function renderOfflineNote() {
 void loadScp();
 $('#btnOcFcc').addEventListener('click', async () => {
   const fn = window.ditdahdeckNative?.buildFcc;
-  if (!fn) { flash('Building the FCC database needs the Mac app', true); return; }
+  if (!fn) { flash('Building the FCC database needs the desktop app', true); return; }
   if (!confirm('Download the FCC amateur license file (about 170 MB) and build the offline callsign database? This takes a few minutes.')) return;
   ($('#btnOcFcc') as HTMLButtonElement).disabled = true;
   window.ditdahdeckNative?.onFccProgress?.((m) => { $('#ocNote').textContent = m; });
@@ -5499,7 +5535,7 @@ $('#btnPullBooks').addEventListener('click', () => {
     <div class="pblist">${books.map((b) => `<label class="pbrow"><span><input type="checkbox" data-book="${b}" ${ready[b] ? 'disabled' : 'checked'} /> <b>${LOGBOOK_NAMES[b]}</b></span><span class="hint" data-st="${b}">${esc(ready[b] || (b === 'qrz' ? 'Needs a QRZ subscription to download.' : ''))}</span></label>`).join('')}</div>
     <div class="row"><span class="grow hint" id="pbSum"></span><button value="cancel">Close</button><button type="button" class="primary" id="pbGo">Download</button></div></form>`;
   const go = dlg.querySelector('#pbGo') as HTMLButtonElement;
-  if (platform === 'web') { go.disabled = true; (dlg.querySelector('#pbSum') as HTMLElement).textContent = 'Needs the Mac or Android app.'; }
+  if (platform === 'web') { go.disabled = true; (dlg.querySelector('#pbSum') as HTMLElement).textContent = 'Needs the desktop or Android app.'; }
   go.addEventListener('click', async () => {
     go.disabled = true;
     const st = (b: string, t: string) => { (dlg!.querySelector(`[data-st="${b}"]`) as HTMLElement).textContent = t; };

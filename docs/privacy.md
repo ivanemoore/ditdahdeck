@@ -65,6 +65,7 @@ DitDahDeck connects directly from your device to the services you turn on, using
   downloaded from POTA, SOTA, WWFF, Spothole, cqhota.app, Spotted Ham and others.
 - **Callsign lookup:** QRZ.com, HamQTH, HamDB, callook.info or Spothole (whichever you choose) receive the callsign you look up.
 - **Logbooks:** QRZ Logbook, Club Log, World Radio League, eQSL and ARRL LoTW receive the QSOs you upload.
+- **PARC Community** receives your self-spots and the PARC activation logs you upload.
 - **Tiles on the Air** receives your self-spots (with your spot PIN) and the tile activations you send: the QSOs,
   the tile's position and the distance, elevation and bonuses you enter.
 - **PSK Reporter** receives the stations you decode (FT8/FT4, and stations identifying themselves in PSK, RTTY or

@@ -5,7 +5,7 @@ import { bandOf } from './bands';
 export interface ActGroup { sig: string; ref: string; date: string; qsos: Qso[] }
 
 /** QSO count each programme needs for a valid activation (shown as a hint). */
-export const ACT_GOALS: Record<string, number> = { POTA: 10, SOTA: 4, WWFF: 44, WWBOTA: 10, LLOTA: 10, HOTA: 10, GMA: 4, HEMA: 4, IOTA: 1, SIOTA: 4 };
+export const ACT_GOALS: Record<string, number> = { POTA: 10, SOTA: 4, WWFF: 44, WWBOTA: 10, LLOTA: 10, HOTA: 10, GMA: 4, HEMA: 4, IOTA: 1, SIOTA: 4, PARC: 10 };
 
 /** The references a QSO was logged under. */
 export function actsOf(q: Qso): { sig: string; ref: string }[] {
@@ -86,6 +86,8 @@ export function activationFile(g: ActGroup, myCall: string, version: string): Ac
       return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'cqhota.app → upload log' };
     case 'GMA':
       return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'cqgma.org → Log upload (ADIF)' };
+    case 'PARC':
+      return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'send to PARC below, or parc-community.com → upload log' };
     case 'Tiles':
       return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'send to Tiles below, or tilesontheair.com → New Activation' };
     case 'LLOTA':

@@ -112,7 +112,7 @@ export function cwHelp(): HelpSection[] {
   s.splice(s.findIndex((x) => x.id === 'logbar') + 1, 0,
     { id: 'cwkey', title: 'CW keyboard', rows: [
       { ico: tb('Type CW'), text: 'Type and press Enter to send.' },
-      { ico: tb('CQ') + tb('Exch') + tb('TU'), text: 'Macros (also AGN, ?, Call; F1–F8 on the Mac).' },
+      { ico: tb('CQ') + tb('Exch') + tb('TU'), text: 'Macros (also AGN, ?, Call; F1–F8 on a computer).' },
       { ico: tb('−') + tb('+'), text: 'Sending speed. <b>Stop</b> stops sending.' },
       { ico: tb('Practice'), text: 'CW practice: copy recorded or made-up QSOs, or send one side with your key. Nothing is transmitted.' },
       { ico: ib('gear'), text: 'CW keying and macro settings.' },

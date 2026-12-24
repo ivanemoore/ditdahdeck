@@ -79,6 +79,7 @@ export function setupOf(s: Settings): string[] {
   if (u.tilesKey || sp.tilesPin) out.push('tiles');
   if (sp.spotholeKey) out.push('spothole');
   if (sp.hotaKey) out.push('hota');
+  if (sp.parcKey) out.push('parc');
   if (sp.spottedHamOn && sp.spottedHamKey) out.push('spottedham');
   if (sp.clusterOn) out.push('dx-cluster');
   if (s.psk?.upload) out.push('psk-reporter');
