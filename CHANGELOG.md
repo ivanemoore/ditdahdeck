@@ -3,7 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
-- **Trips → Save maps for offline no longer downloads from OpenStreetMap's tile servers**, which don't allow it.
+- **Trips → Save maps for offline is turned off for now**: OpenStreetMap's tile servers don't allow downloading map
+  areas ahead. It'll come back with a map provider that does. The map still keeps the tiles you've looked at.
 
 ## 1.0.0-beta.2
 - **Fix: sync could wipe imported logs.** A device with no imported logs (from other apps' ADIF files) could replace

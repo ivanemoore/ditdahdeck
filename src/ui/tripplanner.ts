@@ -698,7 +698,7 @@ export function initTripPlanner(d: TripDeps) {
       ${backEarly ? '<p class="bad">Coming back is set before you leave: check the dates.</p>' : ''}
       <div class="row tpactions tpfooter">
         <button type="button" class="sm" id="tpGpx" title="A GPX file: the route and stops for a car GPS, a handheld GPS (Garmin) or a map app such as Gaia GPS, OsmAnd or CalTopo, which keep working without phone signal">Save for GPS (GPX)</button>
-        <button type="button" class="sm" id="tpOffline" title="Download the map along the route and around each stop, so the map still works where there's no phone signal">Save maps for offline</button>
+        ${d.saveOffline ? '<button type="button" class="sm" id="tpOffline" title="Download the map around each stop, so the map still works where there\'s no phone signal">Save maps for offline</button>' : ''}
         <button type="button" class="sm" id="tpSave">${icon('save')} Save trip</button>
         <button type="button" class="sm" id="tpToPlans" ${n ? '' : 'disabled'} title="Makes the trip Active: its activations show in Schedules">Show in Schedules</button>
       </div>`;

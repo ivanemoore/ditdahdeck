@@ -4924,7 +4924,7 @@ const tripDeps: Parameters<typeof initTripPlanner>[0] = {
   },
   postedAlerts: (call) => postedAlerts(call),
   saveFile: (name, text) => void downloadText(name, text),
-  saveOffline: (pts) => void saveMapsOffline(pts.map(([lat, lon]) => ({ lat, lon }))),
+  // saveOffline: turned off until the map moves to a provider that allows offline areas (docs/FUTURE.md).
   openUrl: (url) => { window.open(url, '_blank', 'noopener'); },
   openPlanner: (sig, ref, at) => void planner().then((p) => p.open(ref, at, sig)),
 };
@@ -5778,21 +5778,3 @@ async function suggestNearby() {
   } catch { box.remove(); }
 }
 
-/** Trips → Save maps for offline: the map tiles along the route and around the stops (zoom 6–12). */
-async function saveMapsOffline(points: { lat: number; lon: number }[]) {
-  const url = (settings as Settings & { tileUrl?: string }).tileUrl || DEFAULT_TILES;
-  // OpenStreetMap's own tile servers don't allow downloading areas for offline use (tile usage policy), so nothing is
-  // fetched ahead from them: the map keeps only the tiles you've looked at.
-  if (/(^|\.)openstreetmap\.(org|fr|de)\//.test(url.replace(/^https?:\/\//, ''))) {
-    flash('Saving maps ahead isn\'t allowed by OpenStreetMap\'s tile servers. Look at the map around each stop before you go: the tiles you view are kept for 90 days.', true);
-    return;
-  }
-  const { tilesAlong, prefetchTiles } = await import('./maptiles');
-  const tiles = tilesAlong(points, 6, 12, 1);
-  const mb = Math.round(tiles.length * 0.02);
-  if (tiles.length > 12000) { flash(`That's ${tiles.length} map tiles (about ${mb} MB): too many. Try one leg of the trip at a time.`, true); return; }
-  if (!confirm(`Download ${tiles.length} map tiles (about ${mb} MB) along this trip, so the map works without signal?${isAndroid() ? ' Wi-Fi is best.' : ''}`)) return;
-  let last = 0;
-  const r = await prefetchTiles(url, tiles, (done, total) => { if (Date.now() - last > 800 || done === total) { last = Date.now(); flash(`Saving maps: ${done} of ${total}…`); } });
-  flash(r.failed ? `Saved ${r.done - r.failed} map tiles (${r.failed} couldn't be downloaded).` : `Saved ${r.done} map tiles: the map works along this trip without signal.`);
-}
