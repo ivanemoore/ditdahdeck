@@ -5678,9 +5678,10 @@ function setUsage(on: boolean) {
   save(settings);
   if (on) void sendUsage();
 }
-const sendUsage = () => sendIfDue(settings, qsos, platform, __APP_VERSION__, (url, body) => httpPostJson(url, body), () => save(settings));
+const sendUsage = () => navigator.webdriver ? Promise.resolve(false) : sendIfDue(settings, qsos, platform, __APP_VERSION__, (url, body) => httpPostJson(url, body), () => save(settings));
 function askUsage() {
-  if (!statsAvailable() || settings.stats?.asked || !settings.setupDone) return;
+  // Not in automated browsers (tests): they'd get a window in the way, and must never send reports.
+  if (!statsAvailable() || settings.stats?.asked || !settings.setupDone || navigator.webdriver) return;
   if (document.querySelector('dialog[open]')) { setTimeout(askUsage, 60_000); return; }
   const d = $('#dlgUsage') as HTMLDialogElement;
   d.addEventListener('close', () => setUsage(d.returnValue === 'yes'), { once: true });
