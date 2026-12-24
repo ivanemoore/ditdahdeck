@@ -20,6 +20,8 @@ The full history is in the git log; this lists what changed for users from 0.50 
   **Sunlight**. Layout editing can move or hide the dividers like any button.
 - **Phone:** **Pocket lock** is first in More, and there's a lock button on the Activate screen.
 - The Activate screen's call box hint is shorter, so it isn't cut off.
+- **Settings → Events** is a tidy list (icon, name, dates, how many worked, On); click an event to edit its stations,
+  dates, goal and alert in a window.
 - **PARC:** only your own PARC API key is used (PARC issues personal keys; none is built into the app), and when PARC
   refuses a spot you see PARC's own reason.
 - **Windows and Linux** show a one-time notice that these versions are new and untested.

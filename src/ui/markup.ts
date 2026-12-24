@@ -779,9 +779,9 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button type="button" class="sm" id="btnSaveRefs">Save parks &amp; summits near my grid</button>
       <span class="hint" id="offRefsNote"></span>
     </div>
-    <p class="hint">Saves every reference within ~50 km so "What can I activate here?" works without signal. Map tiles you've viewed are kept for 90 days, so look at a park's map (zoomed the way you'll want it) before you leave; DitDahDeck doesn't bulk-download maps, because OpenStreetMap's volunteer-run servers ask apps not to. Self-spots made without signal are queued and sent when you're back online.</p>
+    <p class="hint">Saves every reference within ~50 km so "What can I activate here?" works without signal. Maps you've viewed are kept, and Save map for offline in a schedule or trip saves the area around it (Settings → Display lists saved maps). Self-spots made without signal are queued and sent when you're back online.</p>
     <h3>Events</h3>
-    <p class="hint">Special-event operations: a list of callsigns and dates. Spots from event stations get a tag, you can show only event stations (Hide ▾ menu), and DitDahDeck tracks how many you've worked.</p>
+    <p class="hint">Special-event operations: a list of callsigns and dates. Spots from event stations get a tag, you can show only event stations (Hide ▾ menu), and DitDahDeck tracks how many you've worked. Click an event to change its stations, dates and goal.</p>
     <div id="evList" class="evlist"></div>
     <div class="row">
       <select id="evTemplate" class="sm">${EVENT_TEMPLATES.map((t, i) => `<option value="${i}">${t.emoji} ${esc(t.name)}</option>`).join('')}</select>

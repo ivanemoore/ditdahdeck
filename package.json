@@ -26,12 +26,14 @@
     "@e04/ft8ts": "^0.0.18",
     "@ham2k/lib-callsigns": "^1.0.2",
     "@ham2k/lib-country-files": "^1.1.20260530",
+    "@maplibre/maplibre-gl-leaflet": "^0.1.4",
     "@types/leaflet": "^1.9.23",
     "@types/w3c-web-serial": "^1.0.7",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "fake-indexeddb": "^6.2.9",
     "leaflet": "^1.9.4",
+    "maplibre-gl": "^6.23.1",
     "marked": "^18.4.4",
     "playwright": "^1.66.1",
     "tsx": "^4.19.0",
@@ -74,7 +76,7 @@
       "notarize": true,
       "icon": "build/icon.png"
     },
-    "copyright": "Copyright © 2026 Ivan Moore",
+    "copyright": "Copyright \u00a9 2026 Ivan Moore",
     "dmg": {
       "artifactName": "DitDahDeck-${version}-${arch}.dmg"
     },
@@ -164,9 +166,11 @@
     "url": "https://github.com/ivanemoore/ditdahdeck.git"
   },
   "dependencies": {
-    "@maplibre/maplibre-gl-leaflet": "^0.1.4",
-    "maplibre-gl": "^6.23.1",
     "satellite.js": "^7.2.0"
   },
-  "desktopName": "ditdahdeck.desktop"
+  "desktopName": "ditdahdeck.desktop",
+  "overrides": {
+    "tar": "^8.2.0",
+    "minimatch@>=7.0.0 <11.0.8": "^11.0.22"
+  }
 }

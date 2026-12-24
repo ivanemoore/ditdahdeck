@@ -673,7 +673,8 @@ states by band with worked ● and confirmed ★, countries, grids, and events.
 
 **Events** (Settings → Spots & alerts → Events): special-event lists such as 12 Days of Christmas, Bigfoot and 13 Colonies. Spots
 from event stations are tagged, and Stats → Events shows which stations you've worked on which bands and modes.
-**Remove** deletes an event.
+Each event is one line with its dates, how many you've worked and an **On** box. Click it to edit the stations, bonus
+stations, dates, goal and alert; **Remove** in that window deletes it. **+ Add event** starts one from the list.
 
 **The calendar** (the calendar icon in the toolbar) shows contests and operating events coming up:
 
