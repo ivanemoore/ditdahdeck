@@ -56,3 +56,10 @@ export async function writeFile(tok: string, name: string, text: string, id?: st
   const body = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: ['appDataFolder'], mimeType: 'application/json' })}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${text}\r\n--${b}--`;
   return JSON.parse(await call(tok, 'POST', `${UP}/files?uploadType=multipart&fields=id,version,modifiedTime`, body, `multipart/related; boundary=${b}`)) as DriveFile;
 }
+
+/** Earlier versions of a file (Drive keeps them for about 30 days), newest first. */
+export async function listRevisions(tok: string, id: string): Promise<{ id: string; modifiedTime: string; size?: string }[]> {
+  const r = JSON.parse(await call(tok, 'GET', `${API}/files/${id}/revisions?fields=revisions(id,modifiedTime,size)&pageSize=200`)) as { revisions?: { id: string; modifiedTime: string; size?: string }[] };
+  return (r.revisions ?? []).reverse();
+}
+export const readRevision = (tok: string, id: string, rev: string) => call(tok, 'GET', `${API}/files/${id}/revisions/${rev}?alt=media`);

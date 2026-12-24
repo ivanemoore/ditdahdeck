@@ -14,7 +14,7 @@ export interface SyncUiDeps {
   pane: HTMLElement;
   settings: () => Obj & { sync: SyncSettings };
   save: () => void;
-  sync: { now(interactive?: boolean): Promise<{ note: string }>; turnOn(): Promise<{ note: string }>; onStatus(f: (busy: boolean, note: string) => void): void };
+  sync: { now(interactive?: boolean): Promise<{ note: string }>; turnOn(): Promise<{ note: string }>; onStatus(f: (busy: boolean, note: string) => void): void; recoverImported(): Promise<{ added: number; found: number; from: string }> };
   saveFiles: (files: { name: string; text: string }[]) => Promise<void>;
   flash: (msg: string, warn?: boolean) => void;
   version: string;
@@ -38,6 +38,7 @@ export function initSyncUi(d: SyncUiDeps) {
       <div class="row"><span class="grow" id="syncWho"></span><button type="button" class="sm" id="syncNow">Sync now</button><button type="button" class="sm" id="syncStop">Turn off</button></div>
       <div class="row"><label class="grow">This device's name <input id="syncDev" placeholder="e.g. Mac, Phone, Tablet" maxlength="40" /></label></div>
       <p class="hint" id="syncNote"></p>
+      <div class="row"><button type="button" class="sm" id="syncRecover">Recover imported logs…</button><span class="hint">Brings back imported QSOs (from other apps' ADIF files) that an earlier sync removed, from the copies Google Drive keeps for about 30 days.</span></div>
     </div>
     <h4>Passwords and API keys</h4>
     <label><span><input type="checkbox" id="syncSecrets" /> Also sync passwords and API keys, locked with a passphrase</span></label>
@@ -95,6 +96,17 @@ export function initSyncUi(d: SyncUiDeps) {
     S().on = false; S().email = ''; d.save();
     await googleSignOut();
     render();
+  });
+  $('syncRecover').addEventListener('click', async () => {
+    const b = $('syncRecover') as HTMLButtonElement;
+    b.disabled = true; $('syncNote').textContent = 'Looking through the copies in Google Drive…';
+    try {
+      const r = await d.sync.recoverImported();
+      const msg = r.added ? `Recovered ${r.added} imported QSO${r.added === 1 ? '' : 's'} (of ${r.found} found in Google Drive's earlier copies). They'll sync to your other devices too.`
+        : r.found ? `All ${r.found} imported QSOs found in Google Drive's earlier copies are already here.` : 'No imported QSOs were found in Google Drive\'s earlier copies.';
+      d.flash(msg); $('syncNote').textContent = msg;
+    } catch (e) { d.flash(`Couldn't recover: ${(e as Error).message}`, true); }
+    b.disabled = false;
   });
   $('syncDev').addEventListener('change', () => { S().device = ($('syncDev') as HTMLInputElement).value.trim(); d.save(); });
   $('syncSecrets').addEventListener('change', () => {

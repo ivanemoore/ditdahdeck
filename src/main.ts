@@ -129,8 +129,11 @@ const rigAuto = initRigAuto({
   flash: (m, bad) => flash(m, bad), log: (dir, t) => log(dir, t),
 });
 let qsos: Qso[] = loadLog();
+/** Sync waits for these: until then a shorter list is only the quick copy, not deleted QSOs. */
+let logReady = false, histReady = false;
 // The full log (IndexedDB) arrives a moment later; it can be longer than the quick copy.
 void loadFullLog(qsos).then((full) => {
+  logReady = true;
   if (full) { qsos = full; backfillDistance(qsos, settings.myGrid); saveLog(qsos); renderLog(); }
   const notes = [...(settingsLoadNote ? [settingsLoadNote] : []), ...logLoadReport.notes];
   if (logLoadReport.repaired) notes.push(`${logLoadReport.repaired} QSO record${logLoadReport.repaired === 1 ? ' was' : 's were'} repaired.`);
@@ -2586,10 +2589,10 @@ inp('#fImport').addEventListener('change', async (e) => {
 });
 $('#btnClearHist').addEventListener('click', async () => {
   if (!history.qsos.length) { flash('No imported history'); return; }
-  if (!confirm(`Remove the ${history.qsos.length} imported QSOs? Your DitDahDeck log isn't affected.`)) return;
+  if (!confirm(`Remove the ${history.qsos.length} imported QSOs? Your DitDahDeck log isn't affected.${settings.sync.on ? '\n\nSync is on, so they\'re removed from your other devices too.' : ''}`)) return;
   await clearHistory(history); wbIndex = null; renderLog(); updateQInfo();
 });
-void loadHistory().then((h) => { history = h; wbIndex = null; renderLog(); updateQInfo(); });
+void loadHistory().then((h) => { history = h; histReady = true; wbIndex = null; renderLog(); updateQInfo(); });
 async function downloadText(name: string, text: string) {
   if (isAndroid()) { try { await shareFiles([{ name, text }]); } catch (e) { flash((e as Error).message, true); } return; }
   const file = new File([text], name, { type: 'text/plain' });
@@ -2611,7 +2614,7 @@ $('#btnResend').addEventListener('click', async () => {
   flash(`Re-sent ${todays.length} QSOs`);
 });
 $('#btnClearLog').addEventListener('click', () => {
-  if (!confirm('Delete all QSOs stored in DitDahDeck on this device? Export first if you need them.')) return;
+  if (!confirm(settings.sync.on ? 'Delete all QSOs in your DitDahDeck log? Sync is on, so they\'re deleted on your other devices too. Export first if you need them.' : 'Delete all QSOs stored in DitDahDeck on this device? Export first if you need them.')) return;
   remember('Cleared the log', false);
   qsos = []; saveLog(qsos); renderLog(); offerUndo();
 });
@@ -4141,7 +4144,8 @@ const sync = initSync({
     if (keys.includes('ditdahdeck.uploads.v1')) renderLog();
   },
   history: async () => history,
-  setHistory: async (h) => { history = { ...history, ...(h as History) }; await saveHistory(history); wbIndex = null; renderLog(); updateQInfo(); },
+  setHistory: async (h) => { history = { qsos: h.qsos, files: h.files }; await saveHistory(history); wbIndex = null; renderLog(); updateQInfo(); },
+  ready: () => ({ log: logReady, hist: histReady }),
   defaultDevice: platform === 'electron' ? 'Mac' : platform === 'android' ? (window.matchMedia('(min-width: 700px)').matches ? 'Tablet' : 'Phone') : 'Browser',
 });
 onLogSaved(() => sync.soon());

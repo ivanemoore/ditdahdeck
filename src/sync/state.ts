@@ -10,6 +10,7 @@
 // copy, and a deletion wins over an older copy of the QSO. This file is pure (no storage, no network) so it can
 // be tested; src/sync/engine.ts does the reading and writing.
 import type { Qso } from '../log/qso';
+import { qsoKey } from '../log/history';
 
 /** Settings that belong to one radio or one device and never leave it. */
 export const DEVICE_KEYS = new Set([
@@ -47,6 +48,11 @@ export interface SyncDoc {
   at: number;
   by: string;
   qsos: Record<string, QsoEntry>;
+  /** Imported logs (ADIF from other apps), by contact (call, band, mode, time), since the same file imported on two
+   *  devices gives different ids. Joined like the log: nothing is lost because one device has none. */
+  hist?: Record<string, QsoEntry>;
+  /** The list of imported files (name, count, when), joined. */
+  histFiles?: { name: string; count: number; at: string }[];
   settings: Record<string, Stamped<unknown>>;
   stores: Record<string, Stamped<string>>;
   secrets?: Sealed;
@@ -59,8 +65,12 @@ export interface LocalMeta {
   settings: Record<string, { h: string; mod: number }>;
   stores: Record<string, { h: string; mod: number }>;
   secrets: Record<string, { h: string; mod: number }>;
+  hist?: Record<string, { h: string; mod: number }>;
+  hdel?: Record<string, number>;
+  /** When this device first finished a sync. Until then its settings count as older than the copy in Drive. */
+  synced?: number;
 }
-export const emptyMeta = (): LocalMeta => ({ qsos: {}, del: {}, settings: {}, stores: {}, secrets: {} });
+export const emptyMeta = (): LocalMeta => ({ qsos: {}, del: {}, settings: {}, stores: {}, secrets: {}, hist: {}, hdel: {} });
 
 /** JSON with object keys sorted, so the same value always gives the same text (key order differs between devices). */
 export function canon(v: unknown): string {
@@ -134,13 +144,24 @@ export function setPath(o: Obj, path: string, value: string) {
 
 export interface LocalState {
   qsos: Qso[];
+  /** Imported logs; left out (undefined) while they haven't loaded yet, so they're never taken as "none". */
+  hist?: Qso[];
+  histFiles?: { name: string; count: number; at: string }[];
   settings: Obj;
   stores: Record<string, string | null>;
 }
 
 /** Compare what's here now with what was here last time; anything new or different gets the time `now`. */
 export function stamp(meta: LocalMeta, st: LocalState, now: number): LocalMeta {
-  const m: LocalMeta = { qsos: {}, del: { ...meta.del }, settings: {}, stores: {}, secrets: {} };
+  const m: LocalMeta = { qsos: {}, del: { ...meta.del }, settings: {}, stores: {}, secrets: {}, hist: {}, hdel: { ...(meta.hdel ?? {}) }, synced: meta.synced };
+  if (st.hist) {
+    for (const q of st.hist) {
+      const k = qsoKey(q), h = hash(q), old = meta.hist?.[k];
+      m.hist![k] = old && old.h === h ? old : { h, mod: now };
+      delete m.hdel![k];
+    }
+    for (const k of Object.keys(meta.hist ?? {})) if (!m.hist![k]) m.hdel![k] = now;
+  } else { m.hist = { ...(meta.hist ?? {}) }; }
   for (const q of st.qsos) {
     const h = hash(q), old = meta.qsos[q.id];
     m.qsos[q.id] = old && old.h === h ? old : { h, mod: now };
@@ -157,6 +178,7 @@ export function stamp(meta: LocalMeta, st: LocalState, now: number): LocalMeta {
   }
   // Deletions are remembered for 180 days, long enough for every device to hear about them.
   for (const [id, t] of Object.entries(m.del)) if (now - t > 180 * 86_400_000) delete m.del[id];
+  for (const [id, t] of Object.entries(m.hdel!)) if (now - t > 180 * 86_400_000) delete m.hdel![id];
   return m;
 }
 
@@ -169,7 +191,15 @@ export function localDoc(meta: LocalMeta, st: LocalState, now: number, by: strin
   for (const [k, v] of Object.entries(publicSettings(st.settings))) settings[k] = { v, mod: meta.settings[k]?.mod ?? now };
   const stores: Record<string, Stamped<string>> = {};
   for (const [k, v] of Object.entries(st.stores)) if (v != null) stores[k] = { v, mod: meta.stores[k]?.mod ?? now };
-  return { v: 1, at: now, by, qsos, settings, stores };
+  const doc: SyncDoc = { v: 1, at: now, by, qsos, settings, stores };
+  if (st.hist) {
+    const hist: Record<string, QsoEntry> = {};
+    for (const q of st.hist) { const k = qsoKey(q); hist[k] = { q, mod: meta.hist?.[k]?.mod ?? now }; }
+    for (const [k, mod] of Object.entries(meta.hdel ?? {})) if (!hist[k]) hist[k] = { del: true, mod };
+    doc.hist = hist;
+    doc.histFiles = st.histFiles ?? [];
+  }
+  return doc;
 }
 
 // ---------- merging two copies ----------
@@ -194,13 +224,23 @@ export function unionStore(a: string, b: string): string {
 const newer = <T extends { mod: number }>(a: T | undefined, b: T | undefined): T | undefined => (!a ? b : !b ? a : b.mod > a.mod ? b : a);
 
 /** The two copies merged: the newer of every QSO, setting and store (union stores joined). */
-export function merge(a: SyncDoc, b: SyncDoc): SyncDoc {
-  const qsos: Record<string, QsoEntry> = {};
-  for (const id of new Set([...Object.keys(a.qsos), ...Object.keys(b.qsos)])) {
-    const x = a.qsos[id], y = b.qsos[id];
+function mergeEntries(a: Record<string, QsoEntry>, b: Record<string, QsoEntry>): Record<string, QsoEntry> {
+  const out: Record<string, QsoEntry> = {};
+  for (const id of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const x = a[id], y = b[id];
     // Same time: a deletion wins (a QSO deleted on one device shouldn't come back).
-    qsos[id] = x && y && x.mod === y.mod ? (x.del ? x : y) : newer(x, y)!;
+    out[id] = x && y && x.mod === y.mod ? (x.del ? x : y) : newer(x, y)!;
   }
+  return out;
+}
+const joinFiles = (a: SyncDoc['histFiles'] = [], b: SyncDoc['histFiles'] = []) => {
+  const seen = new Map<string, NonNullable<SyncDoc['histFiles']>[number]>();
+  for (const f of [...a, ...b]) seen.set(`${f.name}|${f.at}`, f);
+  return [...seen.values()].sort((x, y) => (x.at < y.at ? -1 : 1));
+};
+
+export function merge(a: SyncDoc, b: SyncDoc): SyncDoc {
+  const qsos = mergeEntries(a.qsos, b.qsos);
   const settings: Record<string, Stamped<unknown>> = {};
   for (const k of new Set([...Object.keys(a.settings), ...Object.keys(b.settings)])) settings[k] = newer(a.settings[k], b.settings[k])!;
   const stores: Record<string, Stamped<string>> = {};
@@ -208,7 +248,9 @@ export function merge(a: SyncDoc, b: SyncDoc): SyncDoc {
     const x = a.stores[k], y = b.stores[k];
     stores[k] = SYNC_STORES[k] === 'union' && x && y ? { v: unionStore(x.v, y.v), mod: Math.max(x.mod, y.mod) } : newer(x, y)!;
   }
-  return { v: 1, at: Math.max(a.at, b.at), by: b.at > a.at ? b.by : a.by, qsos, settings, stores, secrets: a.secrets ?? b.secrets };
+  const out: SyncDoc = { v: 1, at: Math.max(a.at, b.at), by: b.at > a.at ? b.by : a.by, qsos, settings, stores, secrets: a.secrets ?? b.secrets };
+  if (a.hist || b.hist) { out.hist = mergeEntries(a.hist ?? {}, b.hist ?? {}); out.histFiles = joinFiles(a.histFiles, b.histFiles); }
+  return out;
 }
 
 /** Merge two sets of passwords/keys (decrypted), newest of each. */
@@ -225,6 +267,9 @@ export interface Applied {
   /** Stores whose saved text changed. */
   stores: Record<string, string>;
   added: number; changed: number; removed: number; settingsChanged: string[];
+  /** The imported logs after the merge, if they changed here (undefined: leave them as they are). */
+  hist?: { qsos: Qso[]; files: NonNullable<SyncDoc['histFiles']> };
+  histAdded: number;
 }
 
 /** What changes here after a merge, in the order the log already has (new QSOs sorted in by time). */
@@ -248,13 +293,30 @@ export function applyMerged(st: LocalState, merged: SyncDoc): Applied {
   }
   const stores: Record<string, string> = {};
   for (const [k, e] of Object.entries(merged.stores)) if (k in SYNC_STORES && st.stores[k] !== e.v) stores[k] = e.v;
-  return { qsos, settings, stores, added, changed, removed, settingsChanged };
+  let hist: Applied['hist'], histAdded = 0;
+  if (st.hist && merged.hist) {
+    const mine = new Map(st.hist.map((q) => [qsoKey(q), q]));
+    const list: Qso[] = [];
+    let changedH = false;
+    for (const [k, e] of Object.entries(merged.hist)) {
+      if (e.del || !e.q) { if (mine.has(k)) changedH = true; continue; }
+      const here = mine.get(k);
+      if (!here) { histAdded++; changedH = true; list.push(e.q); }
+      else if (hash(here) !== hash(e.q)) { changedH = true; list.push(e.q); }
+      else list.push(here);
+    }
+    const files = merged.histFiles ?? [];
+    if (changedH || hash(files) !== hash(st.histFiles ?? [])) hist = { qsos: list.sort((x, y) => (x.timeOn < y.timeOn ? -1 : x.timeOn > y.timeOn ? 1 : 0)), files };
+  }
+  return { qsos, settings, stores, added, changed, removed, settingsChanged, hist, histAdded };
 }
 
 /** After applying a merge, this device's meta matches it (so nothing that came in looks like a local change). */
 export function metaFromMerged(merged: SyncDoc, secrets: Record<string, Stamped<string>> | null, prev: LocalMeta): LocalMeta {
-  const m: LocalMeta = { qsos: {}, del: {}, settings: {}, stores: {}, secrets: secrets ? {} : { ...prev.secrets } };
+  const m: LocalMeta = { qsos: {}, del: {}, settings: {}, stores: {}, secrets: secrets ? {} : { ...prev.secrets }, hist: {}, hdel: {}, synced: prev.synced };
   for (const [id, e] of Object.entries(merged.qsos)) { if (e.del) m.del[id] = e.mod; else if (e.q) m.qsos[id] = { h: hash(e.q), mod: e.mod }; }
+  if (merged.hist) for (const [k, e] of Object.entries(merged.hist)) { if (e.del) m.hdel![k] = e.mod; else if (e.q) m.hist![k] = { h: hash(e.q), mod: e.mod }; }
+  else { m.hist = { ...(prev.hist ?? {}) }; m.hdel = { ...(prev.hdel ?? {}) }; }
   for (const [k, e] of Object.entries(merged.settings)) m.settings[k] = { h: hash(e.v), mod: e.mod };
   for (const [k, e] of Object.entries(merged.stores)) m.stores[k] = { h: hash(e.v), mod: e.mod };
   if (secrets) for (const [k, e] of Object.entries(secrets)) m.secrets[k] = { h: hash(e.v), mod: e.mod };

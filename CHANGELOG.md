@@ -2,6 +2,16 @@
 
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
+## 1.0.0-beta.2
+- **Fix: sync could wipe imported logs.** A device with no imported logs (from other apps' ADIF files) could replace
+  another device's when it synced. Imported logs now sync contact by contact like the main log, so nothing is lost
+  because one device has none, and the same file imported on two devices isn't doubled.
+  **Sync & backup → Recover imported logs…** brings back ones an earlier sync removed, from the copies Google Drive keeps
+  for about 30 days.
+- A device's first sync now joins what's in Drive: its settings don't overwrite your other devices' with defaults.
+- Sync waits until the whole log has loaded, and clearing the log or imported logs warns that it reaches your other
+  devices.
+
 ## 1.0.0-beta.1
 The first public beta.
 - Mac: one download for Apple silicon and Intel Macs.

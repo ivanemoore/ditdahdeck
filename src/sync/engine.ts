@@ -1,8 +1,9 @@
 // Sync: read the copy in Google Drive, merge it with this device's (src/sync/state.ts), put the result here and
 // back in Drive. Runs a little after changes, every 10 minutes, when the app comes back to the front, and on request.
 import type { Qso } from '../log/qso';
+import { qsoKey } from '../log/history';
 import { seal, unseal } from './crypto';
-import { fileVersion, findFile, googleToken, readFile, writeFile } from './drive';
+import { fileVersion, findFile, googleToken, listRevisions, readFile, readRevision, writeFile } from './drive';
 import {
   applyMerged, emptyMeta, hash, localDoc, merge, mergeSecrets, metaFromMerged, secretPaths, setPath, stamp, SYNC_STORES,
   type LocalMeta, type LocalState, type Stamped, type SyncDoc,
@@ -34,16 +35,19 @@ export interface SyncDeps {
   /** Saved lists that changed (already written to storage): reload them. */
   storesChanged: (keys: string[]) => void;
   /** The imported logs (ADIF files from other apps): their QSOs and the list of files. */
-  history: () => Promise<{ qsos: Qso[]; files: unknown[] }>;
-  setHistory: (h: { qsos: Qso[]; files: unknown[] }) => Promise<void>;
+  history: () => Promise<{ qsos: Qso[]; files: { name: string; count: number; at: string }[] }>;
+  setHistory: (h: { qsos: Qso[]; files: { name: string; count: number; at: string }[] }) => Promise<void>;
+  /** The full log and the imported logs have finished loading (until then, a short list isn't a deletion). */
+  ready: () => { log: boolean; hist: boolean };
   defaultDevice: string;
   /** Google Drive (replaced in tests). */
   drive?: DriveApi;
 }
 export interface DriveApi {
   token: typeof googleToken; find: typeof findFile; version: typeof fileVersion; read: typeof readFile; write: typeof writeFile;
+  revisions?: typeof listRevisions; readRevision?: typeof readRevision;
 }
-const realDrive: DriveApi = { token: googleToken, find: findFile, version: fileVersion, read: readFile, write: writeFile };
+const realDrive: DriveApi = { token: googleToken, find: findFile, version: fileVersion, read: readFile, write: writeFile, revisions: listRevisions, readRevision };
 
 // ---- the passphrase stays on this device, outside the settings (so it's never exported or synced) ----
 export const getPass = () => { try { return localStorage.getItem(PASS_KEY) ?? ''; } catch { return ''; } };
@@ -52,11 +56,13 @@ export const setPass = (p: string) => { try { if (p) localStorage.setItem(PASS_K
 const loadMeta = (): LocalMeta => { try { return { ...emptyMeta(), ...JSON.parse(localStorage.getItem(META_KEY) ?? '{}') }; } catch { return emptyMeta(); } };
 const saveMeta = (m: LocalMeta) => { try { localStorage.setItem(META_KEY, JSON.stringify(m)); } catch { /* full */ } };
 
-function localState(d: SyncDeps): LocalState {
+function localState(d: SyncDeps, hist?: { qsos: Qso[]; files: { name: string; count: number; at: string }[] }): LocalState {
   const stores: Record<string, string | null> = {};
   for (const k of Object.keys(SYNC_STORES)) { try { stores[k] = localStorage.getItem(k); } catch { stores[k] = null; } }
-  return { qsos: d.qsos(), settings: d.settings(), stores };
+  return { qsos: d.qsos(), settings: d.settings(), stores, hist: hist?.qsos, histFiles: hist?.files };
 }
+
+const histEntries = (list: Qso[], mod: number) => Object.fromEntries(list.map((q) => [qsoKey(q), { q, mod }]));
 
 export interface SyncResult { added: number; changed: number; removed: number; settings: string[]; note: string }
 
@@ -71,7 +77,9 @@ export function initSync(d: SyncDeps) {
   let applying = false;
   /** Note local changes now (so their times are when they happened, not when sync next runs). True if anything changed. */
   function track(): boolean {
-    const before = loadMeta(), after = stamp(before, localState(d), Date.now());
+    const before = loadMeta();
+    if (!d.ready().log || !before.synced) return false;   // not loaded yet, or never synced (first sync decides)
+    const after = stamp(before, localState(d), Date.now());
     const changed = JSON.stringify(after) !== JSON.stringify(before);
     if (changed) saveMeta(after);
     return changed;
@@ -82,18 +90,30 @@ export function initSync(d: SyncDeps) {
     const tok = await G.token(interactive);
     if (tok.email && s.email !== tok.email) { s.email = tok.email; d.saveSettings(); }
     const now = Date.now();
-    let meta = stamp(loadMeta(), localState(d), now);
+    const rd = d.ready();
+    if (!rd.log) throw new Error('The log is still loading; try again in a moment.');
+    const hist = rd.hist ? await d.history() : undefined;
+    const prev = loadMeta();
+    // A device's first sync joins what's already in Drive: its settings and lists count as older than Drive's (so a
+    // new or reset device doesn't overwrite your others with its defaults); its QSOs are added either way.
+    const first = !prev.synced && !Object.keys(prev.settings).length;
+    let meta = stamp(first ? emptyMeta() : prev, localState(d, hist), first ? 1 : now);
     saveMeta(meta);
     const by = s.device || d.defaultDevice;
     const pass = s.secrets ? getPass() : '';
 
     for (let attempt = 0; attempt < 3; attempt++) {
-      const st = localState(d);
+      const st = localState(d, hist);
       const mine = localDoc(meta, st, now, by);
       const file = await G.find(tok.token, SYNC_FILE);
       let remote: SyncDoc | null = null;
       if (file) { try { remote = JSON.parse(await G.read(tok.token, file.id)) as SyncDoc; } catch { remote = null; } }
       if (remote && remote.v !== 1) throw new Error('The copy in Google Drive is from a newer DitDahDeck: update this device first.');
+      // 0.52 kept imported logs in a file of their own: join its contents in once.
+      if (remote && !remote.hist && hist) {
+        const old = await G.find(tok.token, HISTORY_FILE);
+        if (old) { try { const o = JSON.parse(await G.read(tok.token, old.id)) as { history?: { qsos: Qso[]; files: { name: string; count: number; at: string }[] } }; if (o.history?.qsos.length) remote.hist = histEntries(o.history.qsos, 1), remote.histFiles = o.history.files; } catch { /* unreadable */ } }
+      }
       const merged = remote ? merge(mine, remote) : mine;
 
       // Passwords and keys: merge if this device has the passphrase; otherwise keep whatever's in Drive as it is.
@@ -136,45 +156,20 @@ export function initSync(d: SyncDeps) {
       applying = true;
       try {
         if (ap.added || ap.changed || ap.removed) d.setQsos(ap.qsos);
+        if (ap.hist) await d.setHistory(ap.hist);
         if (ap.settingsChanged.length) { Object.assign(d.settings(), ap.settings); d.saveSettings(); d.settingsChanged(ap.settingsChanged); }
         for (const k of storeKeys) { try { localStorage.setItem(k, ap.stores[k]); } catch { /* full */ } }
         if (storeKeys.length) d.storesChanged(storeKeys);
       } finally { setTimeout(() => { applying = false; }, 0); }
       meta = metaFromMerged(merged, secrets, meta);
+      meta.synced ??= Date.now();
       saveMeta(meta);
-      await syncHistory(tok.token);
-      const parts = [ap.added && `${ap.added} new QSO${ap.added === 1 ? '' : 's'}`, ap.changed && `${ap.changed} changed`, ap.removed && `${ap.removed} deleted`, ap.settingsChanged.length && 'settings updated'].filter(Boolean);
+      const parts = [ap.added && `${ap.added} new QSO${ap.added === 1 ? '' : 's'}`, ap.histAdded && `${ap.histAdded} imported QSO${ap.histAdded === 1 ? '' : 's'} added`, ap.changed && `${ap.changed} changed`, ap.removed && `${ap.removed} deleted`, ap.settingsChanged.length && 'settings updated'].filter(Boolean);
       const note = `${parts.length ? parts.join(', ') : 'Up to date'}${remote && remote.by !== by ? ` (last change from ${remote.by})` : ''}.${secretNote}`;
       s.lastAt = Date.now(); s.lastNote = note; d.saveSettings();
       return { added: ap.added, changed: ap.changed, removed: ap.removed, settings: ap.settingsChanged, note };
     }
     throw new Error('Another device kept syncing at the same moment; try again in a minute.');
-  }
-
-  /** The imported-log history (ADIF files from other apps) as one file: the newer copy wins. */
-  async function syncHistory(tok: string) {
-    const list = await d.history();
-    const h = hash([list.qsos.map((q) => q.id), list.files]);
-    let last = { h: '', mod: 0, at: 0 };
-    try { last = { ...last, ...JSON.parse(localStorage.getItem(HIST_KEY) ?? '') }; } catch { /* first time */ }
-    const changedHere = last.h !== h;
-    const mod = changedHere ? Date.now() : last.mod;
-    const remember = (hh: string, m: number) => localStorage.setItem(HIST_KEY, JSON.stringify({ h: hh, mod: m, at: Date.now() }));
-    const file = await G.find(tok, HISTORY_FILE);
-    // Read Drive's copy only if it changed since this device last read or wrote it.
-    if (file && Date.parse(file.modifiedTime) > last.at + 1000) {
-      let remote: { mod: number; history: { qsos: Qso[]; files: unknown[] } } | null = null;
-      try { remote = JSON.parse(await G.read(tok, file.id)); } catch { /* unreadable */ }
-      if (remote?.history && remote.mod > mod) {
-        await d.setHistory(remote.history);
-        remember(hash([remote.history.qsos.map((q) => q.id), remote.history.files]), remote.mod);
-        return;
-      }
-    }
-    if (changedHere || (!file && list.qsos.length)) {
-      if (list.qsos.length || file) await G.write(tok, HISTORY_FILE, JSON.stringify({ mod, history: list }), file?.id);
-    }
-    remember(h, mod);
   }
 
   async function now(interactive = false): Promise<SyncResult> {
@@ -203,8 +198,44 @@ export function initSync(d: SyncDeps) {
   window.addEventListener('online', () => { if (S().on) soon(5000); });
   setTimeout(() => { if (S().on) void now().catch(() => {}); }, 15_000);
 
+  /** Imported logs lost in 0.52's sync: look through the earlier versions Drive keeps (about 30 days) of the files
+   *  that held them, take every imported QSO found, and add the ones missing here. Returns how many came back. */
+  async function recoverImported(): Promise<{ added: number; found: number; from: string }> {
+    const tok = (await G.token(true)).token;
+    const here = await d.history();
+    const have = new Set(here.qsos.map(qsoKey));
+    const found = new Map<string, Qso>();
+    let files: { name: string; count: number; at: string }[] = [];
+    let from = '';
+    for (const name of [HISTORY_FILE, SYNC_FILE]) {
+      const f = await G.find(tok, name);
+      if (!f || !G.revisions || !G.readRevision) continue;
+      for (const rev of await G.revisions(tok, f.id)) {
+        try {
+          const o = JSON.parse(await G.readRevision(tok, f.id, rev.id)) as { history?: { qsos: Qso[]; files: typeof files }; hist?: Record<string, { q?: Qso; del?: true }>; histFiles?: typeof files };
+          const list = o.history?.qsos ?? Object.values(o.hist ?? {}).filter((e) => !e.del && e.q).map((e) => e.q!);
+          if (list.length && !from) from = rev.modifiedTime;
+          for (const q of list) if (!found.has(qsoKey(q))) found.set(qsoKey(q), q);
+          const fl = o.history?.files ?? o.histFiles ?? [];
+          if (fl.length > files.length) files = fl;
+        } catch { /* that version is unreadable */ }
+      }
+    }
+    const missing = [...found.entries()].filter(([k]) => !have.has(k)).map(([, q]) => q);
+    if (missing.length) {
+      const seen = new Set(here.files.map((f) => `${f.name}|${f.at}`));
+      await d.setHistory({ qsos: [...here.qsos, ...missing].sort((x, y) => (x.timeOn < y.timeOn ? -1 : 1)), files: [...here.files, ...files.filter((f) => !seen.has(`${f.name}|${f.at}`))] });
+      // The recovered QSOs are new here: forget any deletions recorded for them so they spread to the other devices.
+      const m = loadMeta();
+      for (const q of missing) delete m.hdel?.[qsoKey(q)];
+      saveMeta(m);
+      if (S().on) void now().catch(() => {});
+    }
+    return { added: missing.length, found: found.size, from };
+  }
+
   return {
-    now, soon, track,
+    now, soon, track, recoverImported,
     onStatus: (f: (busy: boolean, note: string) => void) => { listeners.add(f); },
     /** Start syncing on this device (signs in). */
     async turnOn() {
