@@ -71,4 +71,4 @@ DitDahDeck is open source (GPL-3.0): github.com/ivanemoore/ditdahdeck
     - Users can request deletion: data is stored on device; uninstalling deletes it.
 - **Permissions declared:** RECORD_AUDIO (radio receive audio for FT8, CW and other digital-mode decoding), location (grid square,
   optional), USB host (radio control), network.
-- **Privacy policy:** https://ditdahdeck.com/privacy
+- **Privacy policy:** https://www.ditdahdeck.com/privacy.html
