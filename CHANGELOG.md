@@ -3,6 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Schedules → Pick on map:** click where you'll set up and tick the references near it to activate (POTA, SOTA,
+  WWFF and the rest, within about 10 km).
 - **Trips → Save maps for offline is turned off for now**: OpenStreetMap's tile servers don't allow downloading map
   areas ahead. It'll come back with a map provider that does. The map still keeps the tiles you've looked at.
 

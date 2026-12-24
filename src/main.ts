@@ -4894,6 +4894,8 @@ const plannerDeps: Parameters<typeof initPlanner>[0] = {
   spotholeKey: () => settings.spotting.spotholeKey,
   locate: () => getLocation(),
   openTrip: (id) => void tripPlanner().then((t) => t.open(id)),
+  nearby: (lat, lon, programs) => nearbyRefs(lat, lon, programs),
+  tileUrl: () => (settings as Settings & { tileUrl?: string }).tileUrl || DEFAULT_TILES,
   radioBands: () => radioBandList() ?? BANDS.map((b) => b.name),
   hasVhf: () => !$('#btnSats').classList.contains('gone'),
   showOnMap: (lat, lon, label) => {

@@ -1808,3 +1808,14 @@ tr.flashrow td { animation: flashrow 2.4s ease-out; }
 .pblist { display: grid; gap: 8px; margin: 10px 0 14px; }
 .pbrow { display: grid; grid-template-columns: 160px 1fr; gap: 10px; align-items: baseline; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); }
 @media (max-width: 520px) { .pbrow { grid-template-columns: 1fr; } }
+
+/* Schedules → Pick on map */
+.plpick{border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0}
+.plpickgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
+.plpickmap{height:340px;border-radius:6px;overflow:hidden}
+.plpicklist{display:flex;flex-direction:column;gap:6px;min-width:0}
+.plpickrefs{flex:1;overflow:auto;max-height:280px;display:flex;flex-direction:column;gap:4px}
+.plpickrow{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;cursor:pointer;padding:3px 2px;border-radius:4px}
+.plpickrow:hover{background:var(--hover,rgba(255,255,255,.05))}
+.plpickrow.dim{opacity:.7}
+@media (max-width:700px){.plpickgrid{grid-template-columns:1fr}.plpickmap{height:260px}}

@@ -5,7 +5,8 @@
 import { bearing, distanceMiles, gridToLatLon, latLonToGrid } from '../geo';
 import { bandOutlook, bestBands, loadPlans, savePlans, scheduleEntries, spotComment, sunTimes, type SavedPlan } from '../plan';
 import { alertForwarding, knownForwarding, parseFreqs, postAlert, scheduleLine, sitesFor, upstreamFor, type ScheduleItem } from '../schedule';
-import { lookupRef, normGrid } from '../spots/refs';
+import L from 'leaflet';
+import { lookupRef, normGrid, type NearbyRef } from '../spots/refs';
 import { PROGRAMS, SPOT_ONLY_PROGRAMS } from '../spots/spots';
 import { loadTrips } from '../trip';
 import { estimateBands, type Cond, type Propagation } from '../solar';
@@ -35,6 +36,10 @@ export interface PlannerDeps {
   /** Where the device is (GPS / location services), or null. */
   locate: () => Promise<{ lat: number; lon: number; accuracy: number } | null>;
   openTrip: (id: string) => void;
+  /** References of these programs within about 10 km of a point (Spothole, or saved for offline). */
+  nearby: (lat: number, lon: number, programs: string[]) => Promise<NearbyRef[]>;
+  /** The map tiles' address. */
+  tileUrl: () => string;
 }
 const SCHED_PROGRAMS = PROGRAMS.filter((p) => !SPOT_ONLY_PROGRAMS.includes(p));
 const EXAMPLE: Record<string, string> = { POTA: 'US-1234', SOTA: 'W7A/CN-001', WWFF: 'KFF-1234', LLOTA: 'US-0001', HOTA: 'US-AZ-001', WWBOTA: 'B/G-0001', GMA: 'W7/AZ-001', HEMA: 'VK3/HVI-001', Tiles: 'DM43gl' };
@@ -53,6 +58,19 @@ export function initPlanner(d: PlannerDeps) {
       <label>Program <select id="plSig">${SCHED_PROGRAMS.map((p) => `<option>${p}</option>`).join('')}<option value="">None (just a place)</option></select></label>
       <label class="plrefl">Reference <input id="plRef" class="mono" placeholder="US-1234" autocapitalize="characters" size="13" /></label>
       <button type="button" class="sm" id="plLook">Look up</button>
+      <button type="button" class="sm" id="plPickMap" title="Click a place on a map and pick from the references near it">${icon('map')} Pick on map</button>
+    </div>
+    <div class="plpick" id="plPick" hidden>
+      <p class="hint">Click where you'll set up (drag the map and zoom to find it). The references within about 10 km show on
+        the map and in the list: tick the ones you want to activate there, then press <b>Use these</b>.</p>
+      <div class="plpickgrid">
+        <div class="plpickmap" id="plPickMapBox"></div>
+        <div class="plpicklist">
+          <div class="row"><button type="button" class="sm" id="plPickGps">${icon('pin')} My location</button><span class="spacer"></span><button type="button" class="sm" id="plPickClose">Cancel</button></div>
+          <div id="plPickRefs" class="plpickrefs"><p class="hint">Nothing picked yet.</p></div>
+          <div class="row"><span class="hint" id="plPickNote"></span><span class="spacer"></span><button type="button" class="sm primary" id="plPickUse" disabled>Use these</button></div>
+        </div>
+      </div>
     </div>
     <div class="plform">
       <label>Grid <input id="plGrid" class="mono" placeholder="e.g. DM43gl" size="8" title="Where you'll set up: sun times, distance and the scheduled activation use it" /></label>
@@ -87,6 +105,8 @@ export function initPlanner(d: PlannerDeps) {
   let cur: SavedPlan | null = null;
   let gridFrom: 'ref' | 'gps' | 'typed' = 'ref';
   let also: { sig: string; ref: string }[] = [];
+  // Extra references picked on the map, kept through the next look-up of the first one.
+  let pendingAlso: { sig: string; ref: string }[] | null = null;
   let posting = false;
   // Where you'll set up, when that isn't the reference's own point (moved in the trip planner).
   let setupAt: [number, number] | null = null;
@@ -189,7 +209,8 @@ export function initPlanner(d: PlannerDeps) {
     const pr = sig();
     const ref = $<HTMLInputElement>('plRef').value.trim().toUpperCase();
     const grid = $<HTMLInputElement>('plGrid').value.trim();
-    if (!cur || cur.ref !== ref || cur.sig !== pr) { planId = ''; cur = null; also = []; } // a different reference: a new schedule
+    if (!cur || cur.ref !== ref || cur.sig !== pr) { planId = ''; cur = null; also = pendingAlso ?? []; } // a different reference: a new schedule
+    pendingAlso = null;
     commentEdited = false;
     if (pr && ref) {
       $('plOut').innerHTML = `<p class="hint">Looking up ${esc(pr)} ${esc(ref)}…</p>`;
@@ -251,6 +272,77 @@ export function initPlanner(d: PlannerDeps) {
     if (!park) { park = { sig: '', ref: '', name: `Grid ${g}`, lat: at.lat, lon: at.lon, grid: g }; $<HTMLInputElement>('plGrid').value = g; gridFrom = 'gps'; syncForm(); render(); return; }
     setGrid(g, 'gps', [at.lat, at.lon]);
     if (at.accuracy > 2000) d.flash(`Location is only good to about ${Math.round(at.accuracy / 1000)} km`);
+  });
+
+  // ---- Pick on map: click a place, see the references near it, tick the ones to activate. ----
+  let pickMap: L.Map | null = null, pickLayer: L.LayerGroup | null = null;
+  let pickAt: [number, number] | null = null, pickRefs: NearbyRef[] = [];
+  const pickOn = new Set<string>();
+  const pkey = (r: { sig: string; ref: string }) => `${r.sig}|${r.ref}`;
+  const distTxt = (m: number) => (d.km() ? (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`) : m < 1609 ? `${Math.round(m * 3.281)} ft` : `${(m / 1609.344).toFixed(1)} mi`);
+  function drawPick() {
+    if (!pickLayer) return;
+    pickLayer.clearLayers();
+    if (pickAt) L.circleMarker(pickAt, { radius: 7, color: '#fff', weight: 2, fillColor: '#f5b83d', fillOpacity: 1 }).addTo(pickLayer).bindTooltip('You');
+    for (const r of pickRefs) {
+      if (r.lat == null || r.lon == null || r.sig === 'Tiles') continue;
+      const on = pickOn.has(pkey(r));
+      L.circleMarker([r.lat, r.lon], { radius: on ? 8 : 6, color: on ? '#3ddc97' : '#6f9ae0', weight: 2, fillOpacity: on ? 0.8 : 0.4 })
+        .addTo(pickLayer).bindTooltip(`${r.sig} ${r.ref} ${r.name}`).on('click', (e) => { L.DomEvent.stopPropagation(e); togglePick(pkey(r)); });
+    }
+    const box = $('plPickRefs');
+    if (!pickAt) { box.innerHTML = '<p class="hint">Nothing picked yet.</p>'; }
+    else if (!pickRefs.length) box.innerHTML = '<p class="hint">No references within about 10 km of there.</p>';
+    else box.innerHTML = pickRefs.map((r) => `<label class="plpickrow${r.likely ? '' : ' dim'}"><input type="checkbox" data-pk="${esc(pkey(r))}" ${pickOn.has(pkey(r)) ? 'checked' : ''}/>
+        <span class="pill">${esc(r.sig)}</span> <b class="mono">${esc(r.ref)}</b> ${esc(r.name)}
+        <span class="hint">${r.sig === 'Tiles' ? '' : distTxt(r.distM)}${r.likely ? '' : ` · ${esc(r.note || 'may be too far to count')}`}</span></label>`).join('');
+    const n = pickOn.size;
+    ($('plPickUse') as HTMLButtonElement).disabled = !n;
+    $('plPickNote').textContent = n ? `${n} ticked` : '';
+  }
+  function togglePick(k: string) { if (pickOn.has(k)) pickOn.delete(k); else pickOn.add(k); drawPick(); }
+  async function pickPlace(lat: number, lon: number) {
+    pickAt = [lat, lon]; pickRefs = []; pickOn.clear();
+    $('plPickRefs').innerHTML = '<p class="hint">Finding references near there…</p>';
+    drawPick();
+    try { pickRefs = await d.nearby(lat, lon, SCHED_PROGRAMS); }
+    catch (e) { $('plPickRefs').innerHTML = `<p class="bad">Couldn't get references: ${esc((e as Error).message)}</p>`; return; }
+    if (pickAt[0] !== lat || pickAt[1] !== lon) return; // clicked somewhere else meanwhile
+    drawPick();
+  }
+  function openPick() {
+    $('plPick').hidden = false;
+    const at: [number, number] | null = park ? [park.lat, park.lon] : gridToLatLon(d.myGrid());
+    if (!pickMap) {
+      pickMap = L.map($('plPickMapBox'), { zoomControl: true }).setView(at ?? [39, -98], at ? 11 : 4);
+      L.tileLayer(d.tileUrl(), { maxZoom: 17, className: 'tiles-dark', attribution: '© OpenStreetMap contributors' }).addTo(pickMap);
+      pickLayer = L.layerGroup().addTo(pickMap);
+      pickMap.on('click', (e: L.LeafletMouseEvent) => void pickPlace(e.latlng.lat, e.latlng.lng));
+    } else if (at && !pickAt) pickMap.setView(at, 11);
+    setTimeout(() => pickMap?.invalidateSize(), 50);
+  }
+  $('plPickMap').addEventListener('click', () => { if ($('plPick').hidden) openPick(); else $('plPick').hidden = true; });
+  $('plPickClose').addEventListener('click', () => { $('plPick').hidden = true; });
+  $('plPickRefs').addEventListener('change', (e) => { const c = (e.target as HTMLElement).closest<HTMLInputElement>('[data-pk]'); if (c) togglePick(c.dataset.pk!); });
+  $('plPickGps').addEventListener('click', async () => {
+    const at = await d.locate();
+    if (!at) { d.flash('Couldn\'t get your location', true); return; }
+    pickMap?.setView([at.lat, at.lon], 12);
+    void pickPlace(at.lat, at.lon);
+  });
+  $('plPickUse').addEventListener('click', () => {
+    // The ticked references, in list order: the first is the schedule's own, the rest go along with it.
+    const chosen = pickRefs.filter((r) => pickOn.has(pkey(r)));
+    if (!chosen.length || !pickAt) return;
+    const [first, ...rest] = chosen;
+    $<HTMLSelectElement>('plSig').value = first.sig;
+    $<HTMLInputElement>('plRef').value = first.ref;
+    pendingAlso = rest.map((r) => ({ sig: r.sig, ref: r.ref }));
+    setupAt = pickAt;
+    planId = ''; cur = null;
+    $('plPick').hidden = true;
+    syncForm();
+    void lookUp();
   });
 
   function satRows(): string {

@@ -273,6 +273,11 @@ are in the list too, marked with the trip's name.
 
 - **New:** pick the program (POTA, SOTA, WWFF, LLOTA, HOTA, WWBOTA, GMA and the rest), type the reference and press
   **Look up**. Pick **None** to plan for just a grid square.
+- **Pick on map:** don't know the reference? Press **Pick on map**, then click where you'll set up (or press **My
+  location**). The parks, summits and other references within about 10 km show on the map and in a list, with how far
+  each is and a note when it may be too far to count. Tick the ones you want (one place can count for several
+  programs) and press **Use these**: the first becomes the schedule's reference, the others go with it, and the
+  grid is set to the spot you clicked.
 - **Grid:** where you'll set up. It starts at the reference's point. **From GPS** uses where the device is now, and you
   can type a grid for your spot inside a big area such as a forest. **From reference** puts it back. Sun times,
   distance and what's posted all use it.

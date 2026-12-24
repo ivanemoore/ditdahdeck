@@ -51,7 +51,7 @@ export async function searchRefs(sig: string, prefix: string): Promise<{ id: str
 
 // ---------- "What can I activate here?" ----------
 
-export interface NearbyRef { sig: string; ref: string; name: string; distM: number; likely: boolean; note: string }
+export interface NearbyRef { sig: string; ref: string; name: string; distM: number; likely: boolean; note: string; lat?: number; lon?: number }
 
 /**
  * How close you need to be for each program, judged from the single point Spothole knows per reference.
@@ -125,14 +125,14 @@ export async function nearbyRefs(lat: number, lon: number, programs: string[]): 
       const distM = distanceMiles([lat, lon], [r.latitude, r.longitude]) * 1609.344;
       const rule = RULES[sig] ?? { likelyM: 500, note: '' };
       if (distM > 10_000) continue;
-      out.push({ sig, ref, name: cleanName(r.name), distM, likely: distM <= rule.likelyM, note: rule.note });
+      out.push({ sig, ref, name: cleanName(r.name), distM, likely: distM <= rule.likelyM, note: rule.note, lat: r.latitude, lon: r.longitude });
       cache[k(sig, ref)] = { status: 'found', name: cleanName(r.name), lat: r.latitude, lon: r.longitude };
     }
   }
   persist();
   if (programs.includes('Tiles')) {
     const grid = latLonToGrid(lat, lon);
-    out.push({ sig: 'Tiles', ref: grid, name: `Grid square ${grid}`, distM: 0, likely: true, note: 'Your 6-character grid square' });
+    out.push({ sig: 'Tiles', ref: grid, name: `Grid square ${grid}`, distM: 0, likely: true, note: 'Your 6-character grid square', lat, lon });
   }
   // Likely ones first, then by program order, then distance.
   return out.sort((a, b) => Number(b.likely) - Number(a.likely) || programs.indexOf(a.sig) - programs.indexOf(b.sig) || a.distM - b.distM);
