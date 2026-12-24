@@ -538,6 +538,9 @@ Press **Logbook**. With **Map and Logbook together** on (Settings → Display), 
 
 ![The logbook beside the map](howto/08-logbook-map.png)
 
+- **Download from QRZ, LoTW, Club Log…** (Logbook ⋯): brings in the QSOs you have in those online logbooks, from any
+  app, as imported logs, using the accounts in Settings → Accounts. QSOs already in your log or imported before
+  aren't added twice. QRZ only allows this with a QRZ subscription; eQSL and World Radio League don't offer it.
 - **Everything in one place:** your DitDahDeck log and any ADIF files you've imported (from PoLo, WSJT-X, LoTW,
   QRZ…). Imported QSOs have a grey **I** badge.
 - **Days:** each UTC day has a header with **Select** (select that day's QSOs) and **Export** (that day's

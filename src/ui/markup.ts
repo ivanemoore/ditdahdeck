@@ -152,6 +152,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
               <button type="button" id="btnSelClear" data-needsel>Clear the selection</button>
               <b class="pmh">Logbook</b>
               <button type="button" id="btnImport">Import ADIF…</button>
+              <button type="button" id="btnPullBooks">Download from QRZ, LoTW, Club Log…</button>
               <button type="button" id="btnExport">Export ADIF (what's shown)</button>
               <button type="button" id="btnExportCab" title="A Cabrillo log (the format contest sponsors ask for) of what's shown">Export Cabrillo (what's shown)…</button>
               <button type="button" id="btnLogCols">Columns…</button>

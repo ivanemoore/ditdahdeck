@@ -1803,3 +1803,8 @@ tr.flashrow td { animation: flashrow 2.4s ease-out; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Download from online logbooks */
+.pblist { display: grid; gap: 8px; margin: 10px 0 14px; }
+.pbrow { display: grid; grid-template-columns: 160px 1fr; gap: 10px; align-items: baseline; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); }
+@media (max-width: 520px) { .pbrow { grid-template-columns: 1fr; } }

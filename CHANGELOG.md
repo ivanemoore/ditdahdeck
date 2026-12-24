@@ -8,6 +8,8 @@ The full history is in the git log; this lists what changed for users from 0.50 
   because one device has none, and the same file imported on two devices isn't doubled.
   **Sync & backup → Recover imported logs…** brings back ones an earlier sync removed, from the copies Google Drive keeps
   for about 30 days.
+- **Download from QRZ, LoTW, Club Log…** (Logbook ⋯): your QSOs from those online logbooks come in as imported logs
+  (and sync to your other devices).
 - A device's first sync now joins what's in Drive: its settings don't overwrite your other devices' with defaults.
 - Sync waits until the whole log has loaded, and clearing the log or imported logs warns that it reaches your other
   devices.

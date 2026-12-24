@@ -6,6 +6,10 @@ import type { Qso } from './qso';
 import { idbGet as get, idbPut as put } from '../store';
 
 const KEY = 'history.v1';
+const savedListeners: (() => void)[] = [];
+/** Called after the imported logs are saved (sync uses it). */
+export function onHistorySaved(f: () => void) { savedListeners.push(f); }
+async function store(h: History) { await put(KEY, h); for (const f of savedListeners) { try { f(); } catch { /* a listener failed */ } } }
 
 export interface History { qsos: Qso[]; files: { name: string; count: number; at: string }[] }
 
@@ -30,13 +34,13 @@ export async function addToHistory(h: History, incoming: Qso[], fileName: string
     added++;
   }
   h.files.push({ name: fileName, count: added, at: new Date().toISOString() });
-  await put(KEY, h);
+  await store(h);
   return added;
 }
 
-export async function saveHistory(h: History) { await put(KEY, h); }
+export async function saveHistory(h: History) { await store(h); }
 
 export async function clearHistory(h: History) {
   h.qsos = []; h.files = [];
-  await put(KEY, h);
+  await store(h);
 }

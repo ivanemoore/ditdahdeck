@@ -191,6 +191,13 @@ export function initSync(d: SyncDeps) {
     soonTimer = setTimeout(() => { soonTimer = null; void now().catch(() => {}); }, delayMs);
   }
 
+  /** The imported logs changed here (they're compared when sync runs): sync in a little while. */
+  function soonHist(delayMs = 30_000) {
+    if (!S().on || applying || !loadMeta().synced) return;
+    if (soonTimer) clearTimeout(soonTimer);
+    soonTimer = setTimeout(() => { soonTimer = null; void now().catch(() => {}); }, delayMs);
+  }
+
   setInterval(() => { if (S().on && navigator.onLine) void now().catch(() => {}); }, 10 * 60_000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && S().on && Date.now() - S().lastAt > 2 * 60_000) void now().catch(() => {});
@@ -235,7 +242,7 @@ export function initSync(d: SyncDeps) {
   }
 
   return {
-    now, soon, track, recoverImported,
+    now, soon, soonHist, track, recoverImported,
     onStatus: (f: (busy: boolean, note: string) => void) => { listeners.add(f); },
     /** Start syncing on this device (signs in). */
     async turnOn() {
