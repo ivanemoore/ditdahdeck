@@ -15,7 +15,7 @@ await m.loadFullLog(q);
 const big = Array.from({ length: 6000 }, (_, i) => mk(i));
 m.saveLog(big);
 await new Promise((r) => setTimeout(r, 50));
-ok(JSON.parse(mem.get('rigdeck.log.v1')!).length === 5000, 'the quick copy keeps the newest 5000');
+ok(JSON.parse(mem.get('ditdahdeck.log.v1')!).length === 5000, 'the quick copy keeps the newest 5000');
 // Session 2: the quick copy has 5000, the full log comes back from IndexedDB, even after a change at start-up.
 m = await import('../src/log/qso?s2');
 q = m.loadLog();
@@ -31,15 +31,15 @@ q = m.loadLog();
 const f3 = await m.loadFullLog(q);
 ok((f3 ?? q).length === 6000, 'still 6000 next time');
 // Unreadable quick copy: set aside, full copy used.
-mem.set('rigdeck.log.v1', '{oops');
+mem.set('ditdahdeck.log.v1', '{oops');
 m = await import('../src/log/qso?s4');
 q = m.loadLog();
 const f4 = await m.loadFullLog(q);
-ok(q.length === 0 && f4?.length === 6000 && setAsideKeys().some((k) => k.startsWith('rigdeck.log.v1.unreadable')), 'unreadable quick copy set aside, full log used');
+ok(q.length === 0 && f4?.length === 6000 && setAsideKeys().some((k) => k.startsWith('ditdahdeck.log.v1.unreadable')), 'unreadable quick copy set aside, full log used');
 // Unreadable settings: defaults, copy kept.
-mem.set('rigdeck.settings.v1', 'not json');
+mem.set('ditdahdeck.settings.v1', 'not json');
 const st = await import('../src/settings?s5');
 const s = st.load();
-ok(s.activations.length === 0 && !!st.settingsLoadNote && setAsideKeys().some((k) => k.startsWith('rigdeck.settings.v1.unreadable')), 'unreadable settings kept aside');
+ok(s.activations.length === 0 && !!st.settingsLoadNote && setAsideKeys().some((k) => k.startsWith('ditdahdeck.settings.v1.unreadable')), 'unreadable settings kept aside');
 if (failed) process.exit(1);
 console.log('All storage tests passed');

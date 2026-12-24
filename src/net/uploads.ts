@@ -205,7 +205,7 @@ export function confirmKey(call: string, band: string, mode: string, date: strin
 }
 
 // Which QSOs have gone where (by QSO id), kept on this device.
-const KEY = 'rigdeck.uploads.v1';
+const KEY = 'ditdahdeck.uploads.v1';
 type Done = { qrz: string[]; clublog: string[]; wrl: string[]; lotw: string[]; eqsl: string[] };
 const empty = (): Done => ({ qrz: [], clublog: [], wrl: [], lotw: [], eqsl: [] });
 const read = (): Done => { try { return { ...empty(), ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return empty(); } };

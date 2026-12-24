@@ -17,7 +17,6 @@ import { encodeRtty, RttyDecoder } from '../digi/rtty';
 import { encodeOlivia, OliviaDecoder, OLIVIA_MODES, oliviaName } from '../digi/olivia';
 import { encodeHell, HellDecoder, HELL_ROWS } from '../digi/hell';
 import type { WsprSpot } from '../digi/wsprdec';
-import WsprWorker from '../digi/wspr.worker.ts?worker&inline';
 import { nextWsprStart, wattsToDbm, wsprAudio, WSPR_DIALS, WSPR_POWERS, wsprSymbols } from '../digi/wspr';
 import { CwDecoder } from '../digi/cwdecode';
 import { PskReporter } from '../net/pskreporter';
@@ -488,7 +487,8 @@ async function decodeWsprCycle(r: WsprRec) {
     renderWsprRx(spots.length);
   };
   try {
-    if (!wsprWorker) wsprWorker = new WsprWorker();
+    // The WSPR decoder (a worker, ~150 kB) loads the first time a WSPR window is decoded.
+    if (!wsprWorker) { const { default: WsprWorker } = await import('../digi/wspr.worker.ts?worker&inline'); wsprWorker = new WsprWorker(); }
     const id = ++wsprJob;
     const res = await new Promise<{ spots?: WsprSpot[]; error?: string }>((resolve) => {
       const on = (e: MessageEvent) => { if (e.data?.id === id) { wsprWorker!.removeEventListener('message', on); resolve(e.data); } };

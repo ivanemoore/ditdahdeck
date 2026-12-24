@@ -9,8 +9,8 @@ interface ConfStore { since: string; keys: Set<string> }
 const load = (key: string): ConfStore => {
   try { const j = JSON.parse(localStorage.getItem(key) ?? '{}'); return { since: j.since ?? '', keys: new Set<string>(j.keys ?? []) }; } catch { return { since: '', keys: new Set<string>() }; }
 };
-const EQSL_KEY = 'rigdeck.eqslconf.v1';
-const LOTW_KEY = 'rigdeck.lotwconf.v1';
+const EQSL_KEY = 'ditdahdeck.eqslconf.v1';
+const LOTW_KEY = 'ditdahdeck.lotwconf.v1';
 export const eqslConf = load(EQSL_KEY);
 export const lotwConf = load(LOTW_KEY);
 const keep = (key: string, s: ConfStore) => { try { localStorage.setItem(key, JSON.stringify({ since: s.since, keys: [...s.keys] })); } catch { /* full */ } };

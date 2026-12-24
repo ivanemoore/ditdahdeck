@@ -26,7 +26,7 @@ const deg = (r: number) => (r * 180) / Math.PI;
 /** Where a satellite is seen from (lat, lon in degrees, height km) at a time. */
 export function lookAt(satrec: sat.SatRec, lat: number, lon: number, t: Date, altKm = 0.4): Look | null {
   const pv = sat.propagate(satrec, t);
-  if (!pv.position || typeof pv.position === 'boolean') return null;
+  if (!pv || !pv.position || typeof pv.position === 'boolean') return null;
   const gmst = sat.gstime(t);
   const ecf = sat.eciToEcf(pv.position as sat.EciVec3<number>, gmst);
   const obs = { latitude: (lat * Math.PI) / 180, longitude: (lon * Math.PI) / 180, height: altKm };

@@ -113,7 +113,7 @@ export async function sendSelfSpots(sp: SelfSpot, k: SpotKeys): Promise<SpotResu
 }
 
 // ---- Offline queue: spots that couldn't be sent (no signal) go out when the network comes back ----
-const QKEY = 'rigdeck.spotQueue.v1';
+const QKEY = 'ditdahdeck.spotQueue.v1';
 interface Queued { sp: SelfSpot; at: number }
 const readQ = (): Queued[] => { try { return JSON.parse(localStorage.getItem(QKEY) ?? '[]'); } catch { return []; } };
 const writeQ = (q: Queued[]) => { try { localStorage.setItem(QKEY, JSON.stringify(q)); } catch { /* ignore */ } };

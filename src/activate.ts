@@ -32,7 +32,7 @@ export interface ActivateDeps {
 }
 
 const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const KEY = 'rigdeck.activateQueue.v1';
+const KEY = 'ditdahdeck.activateQueue.v1';
 const CALL_RE = /^[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,4}[A-Z](\/[A-Z0-9]{1,4})?$|^[A-Z0-9]{1,4}\/[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,4}[A-Z](\/[A-Z0-9]{1,4})?$/;
 /** Plausible amateur callsign (allows partials ending in ? for "K7?" notes). */
 export const looksLikeCall = (s: string) => CALL_RE.test(s) || /^[A-Z0-9/]{2,}\?$/.test(s);

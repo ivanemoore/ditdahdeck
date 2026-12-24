@@ -28,7 +28,7 @@ export interface CalendarDeps {
 
 type View = 'month' | 'week' | 'day' | 'next' | 'list';
 interface CalPrefs { view: View; utc: boolean; kinds: CalKind[]; modes: string[]; muted: string[] }
-const KEY = 'rigdeck.cal.v1';
+const KEY = 'ditdahdeck.cal.v1';
 const DAY = 86_400_000;
 const NEXT_DAYS = 4;
 const KIND_LABEL: Record<CalKind, string> = { contest: 'Contests', sprint: 'Weekly sprints', event: 'Events', mine: 'My events' };

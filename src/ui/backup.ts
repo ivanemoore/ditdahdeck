@@ -24,7 +24,7 @@ export interface BackupDeps {
 }
 
 const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const native = () => (platform === 'electron' ? window.rigdeckNative : undefined);
+const native = () => (platform === 'electron' ? window.ditdahdeckNative : undefined);
 
 export function initBackup(d: BackupDeps) {
   const B = () => Object.assign(d.backup(), { ...defaultBackup(), ...d.backup() });

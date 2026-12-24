@@ -5,7 +5,7 @@ import { doppler, findPasses, FM_SATS, lookAt, parseTles, rangeRate, satrecOf, t
 import { icon } from './icons';
 
 const TLE_URL = 'https://celestrak.org/NORAD/elements/gp.php?GROUP=amateur&FORMAT=tle';
-const KEY = 'rigdeck.tles.v1';
+const KEY = 'ditdahdeck.tles.v1';
 const DAY = 86_400_000;
 
 export interface SatDeps {

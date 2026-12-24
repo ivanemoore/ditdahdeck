@@ -35,5 +35,6 @@ QSOs still land in DitDahDeck's log.
   voltage command; Hamlib has none for the G90), so only the FT-710 shows it.
 - **Saving a map area for offline use.** Today the map keeps the tiles you've viewed. A "download this area" button
   would need a tile provider that allows it, since OpenStreetMap's servers ask apps not to bulk-download.
-- **Splitting the rest of main.ts.** The page markup and the Digital-screen strip are in their own files now; the
-  settings dialog, spots table and logbook wiring are next.
+- **Splitting the rest of main.ts.** The page markup, the Digital-screen strip, the keypad, saving files, the update
+  notice and the desktop integration are in their own files now; the settings dialog, spots table and logbook
+  wiring are next. Each is big and touches most of the app, so it's best done on its own with a full test pass.

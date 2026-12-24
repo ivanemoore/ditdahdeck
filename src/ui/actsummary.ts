@@ -128,7 +128,7 @@ export interface SummaryDeps {
   flash(m: string, bad?: boolean): void;
   savePng(name: string, blob: Blob): Promise<void>;
 }
-const KEY = 'rigdeck.actsummaries.v1';
+const KEY = 'ditdahdeck.actsummaries.v1';
 export const loadSummaries = (): ActSummary[] => { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { return []; } };
 export function keepSummary(s: ActSummary) {
   const all = loadSummaries().filter((x) => x.id !== s.id);
@@ -151,7 +151,7 @@ export function initSummary(d: SummaryDeps) {
   const pick = dlg.querySelector<HTMLSelectElement>('#sumPick')!;
   let cur: ActSummary | null = null;
   const css = (v: string, f: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || f;
-  const VKEY = 'rigdeck.sumview.v1';
+  const VKEY = 'ditdahdeck.sumview.v1';
   let view: SumView = (() => { try { return localStorage.getItem(VKEY) === 'compass' ? 'compass' : 'map'; } catch { return 'map'; } })();
   const draw = () => {
     dlg.querySelectorAll<HTMLElement>('[data-sumview]').forEach((b) => b.classList.toggle('on', b.dataset.sumview === view));

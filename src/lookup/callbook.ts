@@ -151,7 +151,7 @@ async function spothole(call: string): Promise<LookupResult> {
 }
 
 // ---------- Public API with cache ----------
-const CACHE_KEY = 'rigdeck.callbook.v1';
+const CACHE_KEY = 'ditdahdeck.callbook.v1';
 const TTL = 30 * 86_400_000;
 let cache: Record<string, { t: number; info: CallInfo }> = {};
 try { cache = JSON.parse(localStorage.getItem(CACHE_KEY) ?? '{}'); } catch { /* none */ }

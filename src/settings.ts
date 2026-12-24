@@ -5,6 +5,14 @@ import { defaultAlerts, type AlertSettings } from './alerts';
 import { defaultHide, type HideOpts } from './spots/hide';
 import type { EventDef } from './events';
 // Small persisted settings store (per device, per browser).
+/** The computer apps (Mac; Windows and Linux later). */
+export interface DesktopSettings {
+  /** Frequency and activation count in the Mac menu bar, with Spot me and Log. */
+  menuBar: boolean;
+  /** The Mac checks (radio port, microphone, TQSL) have been shown once. */
+  checked: boolean;
+}
+export const defaultDesktop = (): DesktopSettings => ({ menuBar: false, checked: false });
 export interface PhoneSettings {
   /** Keep the radio, spots, decoding and logging going with the screen off (shows a notification). */
   keepRunning: boolean;
@@ -113,6 +121,7 @@ export interface Settings {
   bandMapZoom: number;
   profiles: RigProfile[];
   uploads: UploadSettings;
+  desktop: DesktopSettings;
   theme: { id: string; accent: string };
   layout: LayoutSettings;
   activeProfile: string;
@@ -257,7 +266,7 @@ export interface Ft8Settings {
   colors?: Partial<Record<import('./ft8/colors').ColorKey, import('./ft8/colors').ColorRule>>; // Band activity colours
 }
 
-const KEY = 'rigdeck.settings.v1';
+const KEY = 'ditdahdeck.settings.v1';
 
 export const defaults = (): Settings => ({
   myCall: '',
@@ -304,6 +313,7 @@ export const defaults = (): Settings => ({
   bandMapZoom: 6,
   profiles: [],
   uploads: defaultUploads(),
+  desktop: defaultDesktop(),
   theme: { id: 'dark', accent: '' },
   layout: defaultLayout(),
   activeProfile: '',
@@ -358,6 +368,8 @@ export function load(): Settings {
       out.alerts = { ...d.alerts, ...p.alerts, sounds: { ...d.alerts.sounds, ...p.alerts?.sounds } };
       out.psk = { ...d.psk, ...p.psk };
       out.uploads = { ...d.uploads, ...p.uploads };
+      out.desktop = { ...defaultDesktop(), ...(p.desktop ?? {}) };
+      out.uploads.lotwKeyPassword = '';   // no longer used: TQSL asks for a certificate password itself
       out.theme = { ...d.theme, ...p.theme };
       out.layout = { ...d.layout, ...p.layout };
       out.phone = { ...d.phone, ...p.phone };

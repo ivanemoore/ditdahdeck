@@ -641,7 +641,6 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button type="button" class="sm" id="btnLotwFind" style="align-self:flex-end">Read from TQSL</button>
     </div>
     <div class="row">
-      <label class="grow" title="Only if you protected your callsign certificate with a password in TQSL">Certificate password <input id="upLotwKeyPw" type="password" autocomplete="off" placeholder="only if you set one in TQSL" /></label>
       <label class="grow">TQSL program (optional) <input id="upLotwPath" placeholder="found automatically" /></label>
       <label><span><input type="checkbox" id="upLotwAuto" /> Sign &amp; upload new QSOs every 30 min</span></label>
     </div>
@@ -651,11 +650,12 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     </div>
     <div class="row">
       <button type="button" class="sm" id="btnLotwUp">Sign &amp; upload unsent</button>
+      <button type="button" class="sm" id="btnLotwUpTq" title="Opens TQSL to sign, so it can ask for your certificate's password itself">Sign in TQSL…</button>
       <button type="button" class="sm" id="btnLotwExport">Export unsent for LoTW (.adi)</button>
       <button type="button" class="sm" id="btnLotwConf">Download confirmations</button>
       <span class="hint" id="lotwNote"></span>
     </div>
-    <p class="hint">LoTW only takes logs signed with your callsign certificate, which lives in ARRL's TQSL program. On the Mac app, DitDahDeck hands the log to TQSL (installed, with a station location set up) to sign and upload. On Android, export the file and sign it with TQSL on a computer. Confirmations show as <i class="upb">L</i> in the logbook and count toward awards.</p>
+    <p class="hint">LoTW only takes logs signed with your callsign certificate, which lives in ARRL's TQSL program. On the Mac app, DitDahDeck hands the log to TQSL (installed, with a station location set up), which signs it with your certificate and uploads it: no password goes through DitDahDeck. If your certificate has a password, use <b>Sign in TQSL…</b>: TQSL opens and asks for it in its own window (automatic uploads need a certificate without one). On Android, export the file and sign it with TQSL on a computer. Confirmations show as <i class="upb">L</i> in the logbook and count toward awards.</p>
     <h3>Spot list</h3>
     <div class="row">
       <label class="grow" title="Leave out spots older than this (also in Spot Filters)">Max age <select id="spMaxAge">${[5, 10, 15, 20, 30, 60].map((m) => `<option value="${m}">${m} min</option>`).join('')}</select></label>
@@ -741,6 +741,11 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="row"><span class="hint grow" id="phBattState"></span><button type="button" class="sm" id="phBattBtn">Let it run in the background…</button></div>
     <label><span><input type="checkbox" id="phYou" /> Use the phone's wallpaper colors (Android 12 and newer)</span></label>
     <label><span><input type="checkbox" id="phUpd" /> Tell me when a newer version of DitDahDeck is out</span></label>
+    <div id="macSec">
+      <h3>Mac app</h3>
+      <label><span><input type="checkbox" id="mbOn" /> Show the frequency and activation count in the menu bar, with Spot me and Log</span></label>
+      <div class="row"><button type="button" class="sm" id="mcCheck">Check this Mac…</button><span class="hint">Radio serial port, microphone permission and TQSL.</span></div>
+    </div>
     <h3>Display</h3>
     <div class="row">
       <label class="grow">Text size <select id="dBase">${[8, 9, 10, 11, 12, 13, 14, 15, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
@@ -749,7 +754,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow"><span><input type="checkbox" id="dLogBar" /> Show the log bar</span></label>
       <label class="grow">Log bar <select id="dLog">${[8, 9, 10, 11, 12, 13, 14, 16, 18].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
       <label class="grow">Frequency <select id="dFreq">${[26, 30, 34, 40, 48].map((n) => `<option value="${n}">${n}px</option>`).join('')}</select></label>
-      <label class="grow">Theme <select id="dTheme">${THEMES.map((t) => `<option value="${t.id}">${t.label}</option>`).join('')}</select></label>
+      <label class="grow">Theme <select id="dTheme"><option value="system">Match the computer (light / dark)</option>${THEMES.map((t) => `<option value="${t.id}">${t.label}</option>`).join('')}</select></label>
       <label title="From dusk to dawn at your grid square, switch to the theme picked here"><span><input type="checkbox" id="dAutoNight" /> Change theme after dark</span></label>
       <label class="grow" id="dNightWrap" title="Dusk is dim and warm; Night is red (keeps night vision, but hard on some eyes)">After dark use <select id="dNightTheme">${THEMES.map((t) => `<option value="${t.id}">${t.label}</option>`).join('')}</select></label>
       <label class="grow" id="dNightDimWrap" title="Darken the whole screen after dark as well">Darken after dark <input type="range" id="dNightDim" min="0" max="70" step="5" /> <span id="dNightDimV" class="hint"></span></label>

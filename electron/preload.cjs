@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-contextBridge.exposeInMainWorld('rigdeckNative', {
+contextBridge.exposeInMainWorld('ditdahdeckNative', {
   version: process.versions.electron,
   udpSend: (host, port, data) => ipcRenderer.invoke('udp-send', host, port, Array.from(data)),
   httpGet: (url) => ipcRenderer.invoke('http-get', url),
@@ -20,5 +20,19 @@ contextBridge.exposeInMainWorld('rigdeckNative', {
   openFolder: (dir) => ipcRenderer.invoke('open-folder', dir),
   saveTextAs: (name, text) => ipcRenderer.invoke('save-text-as', name, text),
   saveFilesTo: (files) => ipcRenderer.invoke('save-files-to', files),
+  // Mac app integration (src/desktop.ts)
+  onUnkey: (cb) => { ipcRenderer.removeAllListeners('unkey'); ipcRenderer.on('unkey', async (_e, why) => { try { await cb(why); } finally { ipcRenderer.send('unkeyed'); } }); },
+  powerBlock: (on) => ipcRenderer.send('power-block', !!on),
+  pageReady: () => ipcRenderer.send('page-ready'),
+  onOpenFile: (cb) => { ipcRenderer.removeAllListeners('open-file'); ipcRenderer.on('open-file', (_e, f) => cb(f)); },
+  onMenu: (cb) => { ipcRenderer.removeAllListeners('menu'); ipcRenderer.on('menu', (_e, a) => cb(a)); },
+  badge: (text) => ipcRenderer.send('badge', text),
+  attention: () => ipcRenderer.send('attention'),
+  notify: (o) => ipcRenderer.send('notify', o),
+  onNotifyAction: (cb) => { ipcRenderer.removeAllListeners('notify-action'); ipcRenderer.on('notify-action', (_e, tag, action) => cb(tag, action)); },
+  tray: (st) => ipcRenderer.send('tray', st),
+  macChecks: () => ipcRenderer.invoke('mac-checks'),
+  lastCrash: () => ipcRenderer.invoke('last-crash'),
+  openPath: (which) => ipcRenderer.invoke('open-path', which),
   onUdpPacket: (cb) => ipcRenderer.on('udp-packet', (_e, port, data, from) => cb(port, new Uint8Array(data), from)),
 });

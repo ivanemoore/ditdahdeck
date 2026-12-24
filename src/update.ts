@@ -27,3 +27,13 @@ export async function checkForUpdate(current: string, dismissed = '', fetcher: t
     return v;
   } catch { return null; }
 }
+
+/** The newest version published, null if there's no version file, or 'error' if it couldn't be reached. */
+export async function latestVersion(fetcher: typeof fetch = fetch): Promise<VersionInfo | null | 'error'> {
+  try {
+    const r = await fetcher(`${VERSION_URL}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) return 'error';
+    const v = (await r.json()) as VersionInfo;
+    return v?.version ? v : null;
+  } catch { return 'error'; }
+}

@@ -65,7 +65,7 @@ ok(!!h && h.freqHz === 14_285_000 && h.sig === 'HOTA' && h.refs[0].id === 'RO-H0
 ok(h!.time === Date.parse('2026-08-29T14:32:11.234Z') && h!.spotter === 'YO3BEE', 'HOTA time + self-spot');
 ok(['QRT', 'qrt 73', 'QRT!', 'QSY QRT 14300'].every(isQrt) && !['SQRT', 'QRTs', 'cqrt', 'myQRTsuffix'].some(isQrt), 'QRT word rule (HOTA examples)');
 
-writeFileSync('/tmp/rigdeck-packets.bin.json', JSON.stringify({
+writeFileSync('/tmp/ditdahdeck-packets.bin.json', JSON.stringify({
   qso: Array.from(pkt), adif: Array.from(W.loggedAdif('DitDahDeck', adif)), hb: Array.from(W.heartbeat('DitDahDeck', '0.2.0')),
 }));
 console.log(failed ? `\n${failed} FAILED` : '\nAll protocol tests passed');

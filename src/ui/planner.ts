@@ -101,7 +101,7 @@ export function initPlanner(d: PlannerDeps) {
   const refLabel = (p: { sig: string; ref: string; also?: { sig: string; ref: string }[]; grid: string }) => allRefs(p).map((r) => r.ref).join(' + ') || p.grid;
   const start = () => { const v = `${$<HTMLInputElement>('plDate').value}T${$<HTMLInputElement>('plTime').value || '09:00'}`; const t = new Date(v); return Number.isNaN(t.getTime()) ? new Date() : t; };
   const minutes = () => Number($<HTMLSelectElement>('plMins').value) || 120;
-  const prop = (): Propagation | null => { try { return JSON.parse(localStorage.getItem('rigdeck.prop.v1') ?? 'null'); } catch { return null; } };
+  const prop = (): Propagation | null => { try { return JSON.parse(localStorage.getItem('ditdahdeck.prop.v1') ?? 'null'); } catch { return null; } };
 
   const dayHm = (t: Date) => `${t.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} ${hm(t)}`;
   const isPosted = (p: { sig: string; ref: string; start: string; also?: { sig: string; ref: string }[]; postedAt?: string }) => !!p.postedAt || allRefs(p).some((r) => posted.has(`${r.sig}|${r.ref}|${p.start.slice(0, 10)}`));
@@ -256,7 +256,7 @@ export function initPlanner(d: PlannerDeps) {
   function satRows(): string {
     if (!park || !d.hasVhf()) return '';
     let text = '';
-    try { text = JSON.parse(localStorage.getItem('rigdeck.tles.v1') ?? 'null')?.text ?? ''; } catch { /* none */ }
+    try { text = JSON.parse(localStorage.getItem('ditdahdeck.tles.v1') ?? 'null')?.text ?? ''; } catch { /* none */ }
     if (!text) return '<p class="hint">Satellites: open Sats once to get the orbits.</p>';
     if (!satMod) { void import('../sats').then((m) => { satMod = m; render(); }); return '<p class="hint">Working out satellite passes…</p>'; }
     const { FM_SATS, findPasses, parseTles, satrecOf } = satMod;

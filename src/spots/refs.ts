@@ -5,7 +5,7 @@ import { distanceMiles, latLonToGrid } from '../geo';
 
 export interface RefInfo { status: 'found' | 'unknown' | 'invalid' | 'offline'; name?: string; grid?: string; lat?: number; lon?: number; message?: string }
 
-const KEY = 'rigdeck.refcache.v1';
+const KEY = 'ditdahdeck.refcache.v1';
 let cache: Record<string, RefInfo> = {};
 try { cache = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { /* no storage */ }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(cache)); } catch { /* ignore */ } };
@@ -69,7 +69,7 @@ const RULES: Record<string, { likelyM: number; note: string }> = {
 };
 
 // ---- Offline copy of the references around a place (for activations without signal) ----
-const OKEY = 'rigdeck.refsOffline.v1';
+const OKEY = 'ditdahdeck.refsOffline.v1';
 interface OfflineRef { sig: string; ref: string; name: string; lat: number; lon: number }
 interface OfflineSet { lat: number; lon: number; at: string; refs: OfflineRef[] }
 const readOffline = (): OfflineSet[] => { try { return JSON.parse(localStorage.getItem(OKEY) ?? '[]'); } catch { return []; } };

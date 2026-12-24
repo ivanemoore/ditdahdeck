@@ -11,22 +11,29 @@ The project lives at **github.com/ivanemoore/ditdahdeck** (private for now). The
 
 - Every push to `main` runs the tests and builds the web version only. To build the apps, go to Actions →
   **Build DitDahDeck** → **Run workflow**, tick Android and/or Mac (about 15 minutes); the run's **Artifacts** hold
-  the Android APK/AAB and the Mac DMGs. Releases ("Make a draft release") always build both. This keeps the
-  private repository inside GitHub Free's monthly Actions minutes, since Mac builds count 10× (once the repository is
-  public, Actions minutes are free).
+  the Android APK/AAB and the Mac DMGs. Releases ("Make a draft release") always build both. App builds only run
+  when asked for or for a release: on a private repository Mac minutes count 10× against the GitHub Pro allowance
+  (once the repository is public, Actions minutes are free). Mac test builds are usually made locally instead
+  (`npm run build`, then `npm run app` or `npm run mac:unsigned`).
 - When you're ready to make it public: **Settings → General → Danger Zone → Change visibility → Public**.
-- Optional: **Settings → Pages → Source: GitHub Actions** publishes the web version.
+- Optional: **Settings → Pages → Source: GitHub Actions** publishes the web version, including `version.json`, which
+  the apps read to say "a newer version is out" (and Help → Check for Updates on the Mac). While Pages is off, the
+  apps simply never show the notice. Turning it on makes the web version public even while the repository is
+  private.
 
 `.gitignore` already keeps out `node_modules`, build output, the generated Android web copy and any signing
 keys. Your log, settings and passwords are never in the project folder (they live in the app's own storage).
 
 ## 2. Making a release (Mac DMG + Android APK on GitHub)
 
-1. Set the version in `package.json` (`"version": "0.24.0"`) and push that change to `main`. Android's version
+1. Set the version in `package.json` (`"version": "1.0.0"`) and push that change to `main`. Android's version
    code follows automatically.
 2. On GitHub: **Actions → Build DitDahDeck → Run workflow**, tick **Make a draft release**, press **Run workflow**.
-3. About 15 minutes later a **draft release** `v0.24.0` appears under **Releases** with the files attached. Edit the
-   notes and press **Publish release** (that creates the `v0.24.0` tag).
+3. About 15 minutes later a **draft release** `v1.0.0` appears under **Releases** with the files attached. Edit the
+   notes and press **Publish release** (that creates the `v1.0.0` tag).
+
+Before a release: update `CHANGELOG.md`, check the How-To pictures, run `npm test` and `npm run test:browser`, and
+try the Mac app and the Android APK on real radios.
 
 ### Mac: unsigned or signed?
 - **Unsigned (free):** the app is "ad-hoc" signed so Apple silicon Macs will run it, but macOS blocks the first
@@ -105,3 +112,11 @@ and run `npm run android:release`.
 
 ### Each later update
 Bump the version, tag, wait for the release build, upload the new `.aab` to the Production track.
+
+
+## Where each app keeps its data
+
+- **Mac:** `~/Library/Application Support/DitDahDeck` (moved from `…/RigDeck` in 0.51; the old folder is left as a
+  backup and can be deleted). Window position: `window.json`; crash reports (never uploaded): `Crashpad/`.
+- **Android:** the app's own storage. Android's Google backup copies only the log backups (`files/backups`).
+- The log and settings are stored under `ditdahdeck.*` names (they were `rigdeck.*`; moved automatically).

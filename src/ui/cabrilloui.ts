@@ -21,7 +21,7 @@ export interface CabrilloPreset {
   modes?: CabCat[];         // the categories that make sense for this contest
 }
 
-const KEY = 'rigdeck.cab.v1';
+const KEY = 'ditdahdeck.cab.v1';
 type Saved = Partial<Pick<CabrilloOpts, 'operator' | 'assisted' | 'station' | 'name' | 'address' | 'email' | 'club' | 'location' | 'operators'>>;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const load = (): Saved => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; } };

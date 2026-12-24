@@ -7,6 +7,7 @@
 import L from 'leaflet';
 export { tilesAlong, tilesFor } from './tilemath';
 
+// Keeps its RigDeck-era name so map tiles already saved for offline use aren't lost (it's never shown anywhere).
 const CACHE = 'rigdeck-tiles-v1';
 const DB = 'ditdahdeck-tiles';
 const STORE = 'tiles';

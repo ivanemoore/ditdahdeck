@@ -49,7 +49,7 @@ async function main() {
     // Never reach real services from a test.
     await pg.route('**/*', (r) => (r.request().url().includes('localhost') ? r.continue() : r.abort()));
     pg.on('pageerror', (e) => errors.push(String(e)));
-    if (settings) await pg.addInitScript((s) => localStorage.setItem('rigdeck.settings.v1', s), JSON.stringify(settings));
+    if (settings) await pg.addInitScript((s) => localStorage.setItem('ditdahdeck.settings.v1', s), JSON.stringify(settings));
     await pg.goto(URL);
     await pg.waitForTimeout(1200);
     return pg;
@@ -62,7 +62,7 @@ async function main() {
       await pg.fill('#suCall', 'k7sty'); await pg.fill('#suGrid', 'dm43cf'); await pg.click('#suNext');
       await pg.check('input[name=suRig][value=g90]'); await pg.click('#suNext'); await pg.waitForTimeout(1200);
       await pg.click('#suNext'); await pg.click('#suNext');
-      const s = await pg.evaluate(() => JSON.parse(localStorage.getItem('rigdeck.settings.v1')!));
+      const s = await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')!));
       ok(s.myCall === 'K7STY' && s.myGrid === 'DM43cf' && s.rig === 'g90' && s.baudRate === 19200 && s.setupDone, 'setup saves station and radio');
       await pg.reload(); await pg.waitForTimeout(800);
       ok(!(await pg.isVisible('#dlgSetup')), 'setup does not come back');
@@ -73,7 +73,7 @@ async function main() {
       const pg = await page(READY);
       await pg.click('#btnDemo'); await pg.waitForTimeout(1200);
       await pg.fill('#qCall', 'W1AW'); await pg.click('#btnLog'); await pg.waitForTimeout(400);
-      ok((await pg.evaluate(() => JSON.parse(localStorage.getItem('rigdeck.log.v1') ?? '[]').length)) === 1, 'logging a QSO saves it');
+      ok((await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.log.v1') ?? '[]').length)) === 1, 'logging a QSO saves it');
       await pg.click('#btnLogbook'); await pg.waitForTimeout(400);
       ok((await pg.textContent('#logView'))!.includes('W1AW'), 'the QSO shows in the logbook');
       await pg.click('#btnSettings'); await pg.click('.snav [data-page=logging]');
@@ -88,7 +88,7 @@ async function main() {
       ok(await pg.isVisible('#ss-lotw-logbook-of-the-world') && !(await pg.isVisible('#ss-log-backups')), 'search finds LoTW');
       await pg.fill('.ssearch', '');
       await pg.click('.snav [data-page=display]'); await pg.selectOption('#dUnits', 'km'); await pg.waitForTimeout(700);
-      ok(await pg.evaluate(() => JSON.parse(localStorage.getItem('rigdeck.settings.v1')!).units === 'km'), 'settings save as you go');
+      ok(await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')!).units === 'km'), 'settings save as you go');
       await pg.keyboard.press('Escape');
       await pg.context().close();
     }

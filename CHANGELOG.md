@@ -1,0 +1,30 @@
+# Changelog
+
+The full history is in the git log; this lists what changed for users from 0.50 on.
+
+## 0.51.0
+**Mac app**
+- Menu bar with shortcuts for logging, spotting, connecting, bands, spots and every screen; Help → Keyboard
+  Shortcuts lists them (the same shortcuts work with Ctrl in a browser). ⌘. stops all transmitting.
+- Quitting, closing the window or the Mac going to sleep stops any transmission first.
+- No App Nap or background slow-down while the radio is connected or a decoder is listening.
+- Only one copy runs at a time; the window's size and place are remembered.
+- Open ADIF files from Finder, the Dock or by dragging them onto the window.
+- QSO count on the Dock icon, frequency and activation in the window title, notifications with Tune / Show,
+  an optional menu bar mini view, and the theme can follow the Mac's light or dark appearance.
+- First-run checks (radio serial port, microphone, TQSL), crash notice with a diagnostics report (nothing uploaded),
+  About window with licence and credits.
+- LoTW: signing uses the callsign certificate only; no password ever goes on TQSL's command line. Certificates with
+  a password use the new **Sign in TQSL…**.
+- Links only open web and email addresses outside the app, and the window can't be navigated away.
+- Data moved from the old "RigDeck" folder and names to "DitDahDeck" (copied once; the old folder is kept).
+
+**Everywhere**
+- Schedules, the trip planner and the WSPR decoder load when first used (faster start).
+- Vite 8, TypeScript 7, satellite.js 7, Capacitor 9.2.1.
+
+## 0.50.x
+- Android: battery optimization prompt, volume keys and headset button (tune or PTT), touch tuning and a frequency
+  number pad, pocket lock, log backups with Google backup and restore, update notices, Quick Settings tiles,
+  connecting when the radio is plugged in, wallpaper colours, foldable and tablet layouts.
+- Saving several files checks their names first and shows what each file is for.

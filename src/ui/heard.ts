@@ -28,7 +28,7 @@ export function initHeard(d: HeardDeps) {
   function rosterHeard(): Set<string> {
     if (!d.isWeb() && d.myCall() && Date.now() - heardLastPsk >= 5 * 60_000) {
       heardLastPsk = Date.now();
-      void d.get(`https://retrieve.pskreporter.info/query?senderCallsign=${encodeURIComponent(d.myCall())}&flowStartSeconds=-3600&rronly=1&appcontact=rigdeck`)
+      void d.get(`https://retrieve.pskreporter.info/query?senderCallsign=${encodeURIComponent(d.myCall())}&flowStartSeconds=-3600&rronly=1&appcontact=ditdahdeck`)
         .then((r) => { if (r.status === 200) heardCache = parsePskReports(r.text); })
         .catch(() => undefined);
     }
@@ -59,7 +59,7 @@ export function initHeard(d: HeardDeps) {
     else if (Date.now() - heardLastPsk >= 5 * 60_000) {
       heardLastPsk = Date.now();
       try {
-        const r = await d.get(`https://retrieve.pskreporter.info/query?senderCallsign=${encodeURIComponent(call)}&flowStartSeconds=-3600&rronly=1&appcontact=rigdeck`);
+        const r = await d.get(`https://retrieve.pskreporter.info/query?senderCallsign=${encodeURIComponent(call)}&flowStartSeconds=-3600&rronly=1&appcontact=ditdahdeck`);
         heardCache = r.status === 200 ? parsePskReports(r.text) : heardCache;
         if (r.status !== 200) notes.push(`PSK Reporter HTTP ${r.status}`);
       } catch { notes.push('PSK Reporter unavailable'); }

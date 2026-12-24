@@ -3,7 +3,7 @@
 import { icon } from './icons';
 import { estimateBands, groupOf, parseHamqsl, sunElevation, type Cond, type Propagation } from '../solar';
 
-const KEY = 'rigdeck.prop.v1';
+const KEY = 'ditdahdeck.prop.v1';
 const FRESH = 30 * 60_000;
 
 export interface PropDeps {

@@ -1776,3 +1776,30 @@ dialog.fnreview { width: min(640px, calc(100vw - 24px)); }
 .fnrow input.bad { border-color: var(--bad); }
 .fnerr { color: var(--bad); font-size: 12px; min-height: 0; }
 .fnerr:empty { display: none; }
+
+/* ---- Desktop: drop a log on the window, About, shortcuts, Mac checks ---- */
+body.dropping::after { content: 'Drop an ADIF log to import it'; position: fixed; inset: 12px; z-index: 6000; display: grid; place-items: center;
+  border: 3px dashed var(--accent); border-radius: 18px; background: color-mix(in srgb, var(--bg) 80%, transparent); color: var(--text); font-size: 22px; pointer-events: none; }
+dialog.deskdlg { width: min(560px, calc(100vw - 24px)); }
+.aboutbox { display: flex; gap: 16px; align-items: center; }
+.aboutbox h2 { margin: 0 0 4px; }
+.aboutbox p { margin: 2px 0; }
+ul.credits { padding-left: 18px; margin: 6px 0 12px; }
+ul.credits li { margin: 4px 0; }
+table.kbd { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+table.kbd td { padding: 4px 6px; border-bottom: 1px solid var(--line); }
+table.kbd td:first-child { white-space: nowrap; width: 1%; }
+kbd { font-family: var(--mono); font-size: 12px; padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--panel2); }
+ul.checks { list-style: none; padding: 0; margin: 8px 0 14px; display: grid; gap: 10px; }
+ul.checks li { display: flex; gap: 10px; }
+ul.checks li > span { flex: 0 0 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; }
+ul.checks li.ok > span { background: var(--tint-accent); color: var(--good, #3ddc97); }
+ul.checks li.warn > span { background: var(--tint-bad); color: var(--bad); }
+ul.checks p { margin: 4px 0 0; }
+tr.flashrow td { animation: flashrow 2.4s ease-out; }
+@keyframes flashrow { 0%, 30% { background: var(--tint-accent); } 100% { background: transparent; } }
+
+/* The computer's "reduce motion" setting */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

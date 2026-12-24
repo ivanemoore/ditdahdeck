@@ -163,7 +163,7 @@ export function initPhone(d: PhoneDeps) {
     const shell = document.getElementById('shell');
     const st = d.status();
     const cur = shell?.classList.contains('actmode') ? 'activate' : st.digital ? 'digital' : st.logShown && narrow() ? 'log' : 'spots';
-    tabs.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === cur && more.hidden));
+    tabs.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === cur && more.hidden === true));
   };
   setInterval(syncTabs, 700);
   syncTabs();

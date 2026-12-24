@@ -1,23 +1,89 @@
 // DitDahDeck for macOS (Electron shell). Adds UDP, CORS-free HTTP and a serial-port chooser.
-const { app, BrowserWindow, ipcMain, session, shell, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, session, shell, dialog, Menu, Tray, Notification, nativeImage, powerSaveBlocker, powerMonitor, screen, crashReporter } = require('electron');
 const path = require('path');
+const fs = require('fs');
 const dgram = require('dgram');
 
-// The app was called RigDeck before; keep using its data folder so settings and logs carry over.
-app.setPath('userData', path.join(app.getPath('appData'), 'RigDeck'));
+// ---- Data folder: "DitDahDeck" (it was "RigDeck"). The first time, copy the old folder across; the old one stays
+// as it was, as a backup. Lock files and caches aren't copied.
+(() => {
+  const appData = app.getPath('appData');
+  const now = path.join(appData, 'DitDahDeck'), old = path.join(appData, 'RigDeck');
+  try {
+    if (!fs.existsSync(now) && fs.existsSync(old)) {
+      fs.cpSync(old, now, { recursive: true, filter: (src) => !/Singleton(Lock|Cookie|Socket)|[\\/](Cache|Code Cache|GPUCache|DawnCache|DawnGraphiteCache|DawnWebGPUCache|ShaderCache|Crashpad)([\\/]|$)/.test(src) });
+      fs.writeFileSync(path.join(now, 'moved-from-RigDeck.txt'), `Copied from ${old} on ${new Date().toISOString()}. The old folder can be deleted once DitDahDeck works.\n`);
+    }
+  } catch (e) { console.error('Moving the data folder failed; using the old one', e); app.setPath('userData', old); return; }
+  app.setPath('userData', now);
+})();
+
+// Crash reports stay on this Mac (no uploads): ~/Library/Application Support/DitDahDeck/Crashpad.
+crashReporter.start({ uploadToServer: false, compress: true });
+
+// ---- One copy at a time: a second launch brings the first window forward (two would fight over the radio's port
+// and the WSJT-X UDP ports).
+if (!app.requestSingleInstanceLock()) { app.quit(); }
+app.on('second-instance', (_e, argv) => {
+  if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+  const f = argv.find((a) => /\.(adi|adif)$/i.test(a));
+  if (f) openAdif(f);
+});
 
 let win;
+let quitting = false, unkeyedForQuit = false;
 let pendingSerialCallback = null;
 const udp = dgram.createSocket({ type: 'udp4', reuseAddr: true });
 udp.bind(() => {
   try { udp.setMulticastTTL(1); udp.setMulticastLoopback(true); udp.setBroadcast(true); } catch {}
 });
 
+// ---- Window size and place, remembered between launches (only if that spot is still on a screen).
+const stateFile = () => path.join(app.getPath('userData'), 'window.json');
+function loadBounds() {
+  try {
+    const b = JSON.parse(fs.readFileSync(stateFile(), 'utf8'));
+    const on = screen.getAllDisplays().some((d) => { const a = d.workArea; return b.x < a.x + a.width - 80 && b.x + b.width > a.x + 80 && b.y >= a.y - 10 && b.y < a.y + a.height - 80; });
+    return on ? b : { width: b.width, height: b.height, maximized: b.maximized, fullScreen: b.fullScreen };
+  } catch { return { width: 1200, height: 900 }; }
+}
+let saveTimer = null;
+function saveBounds() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    if (!win || win.isDestroyed()) return;
+    const b = win.isMaximized() || win.isFullScreen() ? (loadBounds()) : win.getBounds();
+    try { fs.writeFileSync(stateFile(), JSON.stringify({ ...b, maximized: win.isMaximized(), fullScreen: win.isFullScreen() })); } catch { /* read-only */ }
+  }, 400);
+}
+
 function createWindow() {
+  const b = loadBounds();
   win = new BrowserWindow({
-    width: 1200, height: 900, minWidth: 380, backgroundColor: '#0f1419',
-    title: 'DitDahDeck',
-    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: false },
+    x: b.x, y: b.y, width: b.width || 1200, height: b.height || 900, minWidth: 380, backgroundColor: '#0f1419',
+    title: 'DitDahDeck', show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: false,
+      // Keep full speed behind other windows or minimized: FT8 timing, radio polling and spot refreshes.
+      backgroundThrottling: false,
+    },
+  });
+  if (b.maximized) win.maximize();
+  if (b.fullScreen) win.setFullScreen(true);
+  win.once('ready-to-show', () => win.show());
+  for (const ev of ['resize', 'move', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) win.on(ev, saveBounds);
+
+  // Closing or quitting: tell the page to stop transmitting first (PTT off, FT8/CW/voice stopped), then go.
+  win.on('close', (e) => {
+    saveBounds();
+    if (unkeyedForQuit) return;
+    e.preventDefault();
+    unkeyThen(() => { unkeyedForQuit = true; win.close(); });
+  });
+  win.webContents.on('render-process-gone', (_e, d) => {
+    if (d.reason === 'clean-exit') return;
+    try { fs.writeFileSync(path.join(app.getPath('userData'), 'last-crash.json'), JSON.stringify({ at: new Date().toISOString(), reason: d.reason, exitCode: d.exitCode, version: app.getVersion() })); } catch { /* ignore */ }
+    if (!quitting) setTimeout(() => { if (win && !win.isDestroyed()) win.reload(); }, 1000);
   });
 
   const ses = win.webContents.session;
@@ -37,14 +103,22 @@ function createWindow() {
   // OpenStreetMap's tile policy asks apps to identify themselves; file:// pages send no Referer.
   ses.webRequest.onBeforeSendHeaders({ urls: ['https://tile.openstreetmap.org/*'] }, (details, cb) => {
     details.requestHeaders['User-Agent'] = `DitDahDeck/${app.getVersion()} (Electron)`;
-    details.requestHeaders['Referer'] = 'https://rigdeck.app/';
+    details.requestHeaders['Referer'] = 'https://github.com/ivanemoore/ditdahdeck';
     cb({ requestHeaders: details.requestHeaders });
   });
 
-  // External links open in the default browser.
-  win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+  // External links open in the default browser, but only web and email links: nothing else gets handed to macOS.
+  win.webContents.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });
+  // The window itself never leaves DitDahDeck's own page (a stray link opens in the browser instead).
+  win.webContents.on('will-navigate', (e, url) => {
+    if (url.startsWith('file://') || (process.env.DITDAHDECK_DEV_URL && url.startsWith(process.env.DITDAHDECK_DEV_URL))) return;
+    e.preventDefault();
+    openOutside(url);
+  });
+  win.webContents.on('will-attach-webview', (e) => e.preventDefault());
 
-  if (process.env.RIGDECK_DEV_URL) win.loadURL(process.env.RIGDECK_DEV_URL);
+  const dev = process.env.DITDAHDECK_DEV_URL || process.env.RIGDECK_DEV_URL;
+  if (dev) win.loadURL(dev);
   else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
 }
 
@@ -130,15 +204,18 @@ ipcMain.handle('tqsl-sign', async (_e, adif, opts) => {
   if (!exe) return { code: -1, out: 'TQSL not found', found: false };
   const file = path.join(os.tmpdir(), `ditdahdeck-lotw-${Date.now()}.adi`);
   fs.writeFileSync(file, String(adif));
-  // -d no date dialog, -u sign and upload, -a compliant = skip duplicates, -l station location, -c callsign certificate,
-  // -p certificate password; the log file; and -x (batch mode, exit when done) LAST, as TQSL requires.
+  // -d no date dialog, -u sign and upload, -a compliant = skip duplicates, -l station location, -c callsign certificate;
+  // the log file; and -x (batch mode, exit when done) LAST, as TQSL requires. TQSL signs with your callsign
+  // certificate. No password is ever put on the command line (other programs could read it there): a certificate
+  // with a password is signed "in TQSL" instead (interactive), where TQSL asks for it in its own window.
+  const interactive = !!(opts && opts.interactive);
   const args = ['-d', '-u', '-a', 'compliant'];
   if (opts && opts.location) args.push('-l', String(opts.location));
   if (opts && opts.call) args.push('-c', String(opts.call).toUpperCase());
-  if (opts && opts.password) args.push('-p', String(opts.password));
-  args.push(file, '-x');
+  args.push(file);
+  if (!interactive) args.push('-x');
   return await new Promise((resolve) => {
-    execFile(exe, args, { timeout: 180000 }, (err, stdout, stderr) => {
+    execFile(exe, args, { timeout: interactive ? 600000 : 180000 }, (err, stdout, stderr) => {
       try { fs.unlinkSync(file); } catch { /* ignore */ }
       resolve({ code: err ? (typeof err.code === 'number' ? err.code : -2) : 0, out: `${stdout || ''}${stderr || ''}`.slice(-2000), found: true });
     });
@@ -240,5 +317,196 @@ ipcMain.handle('save-files-to', async (_e, files) => {
   return { dir, written };
 });
 
-app.whenReady().then(createWindow);
+function openOutside(url) {
+  try {
+    const u = new URL(String(url));
+    if (['https:', 'http:', 'mailto:'].includes(u.protocol)) void shell.openExternal(u.href);
+  } catch { /* not a URL */ }
+}
+
+/** Ask the page to unkey everything, then carry on (at most 1.5 s, so a stuck page can't stop the quit). */
+let unkeyWaiters = [];
+function unkeyThen(next) {
+  if (!win || win.isDestroyed() || win.webContents.isCrashed()) { next(); return; }
+  unkeyWaiters.push(next);
+  if (unkeyWaiters.length > 1) return;
+  const go = () => { const w = unkeyWaiters; unkeyWaiters = []; clearTimeout(t); w.forEach((f) => f()); };
+  const t = setTimeout(go, 1500);
+  ipcMain.once('unkeyed', go);
+  win.webContents.send('unkey', 'quit');
+}
+app.on('before-quit', (e) => {
+  quitting = true;
+  if (unkeyedForQuit) return;
+  e.preventDefault();
+  unkeyThen(() => { unkeyedForQuit = true; app.quit(); });
+});
+
+// ---- Keep running while the radio is connected or decoding: no App Nap, and the Mac may still sleep the display.
+let blockId = -1;
+ipcMain.on('power-block', (_e, on) => {
+  if (on && blockId < 0) blockId = powerSaveBlocker.start('prevent-app-suspension');
+  if (!on && blockId >= 0) { powerSaveBlocker.stop(blockId); blockId = -1; }
+});
+
+// ---- Opening ADIF files from Finder, the Dock or a drag onto the Dock icon.
+let pendingFiles = [];
+function openAdif(file) {
+  try {
+    const st = fs.statSync(file);
+    if (st.size > 50 * 1024 * 1024) { dialog.showErrorBox('File too big', `${path.basename(file)} is over 50 MB.`); return; }
+    const item = { name: path.basename(file), text: fs.readFileSync(file, 'utf8') };
+    if (win && !win.isDestroyed() && pageReady) win.webContents.send('open-file', item); else pendingFiles.push(item);
+  } catch (e) { dialog.showErrorBox("Couldn't open the file", String(e.message || e)); }
+}
+let pageReady = false;
+ipcMain.on('page-ready', () => { pageReady = true; for (const f of pendingFiles.splice(0)) win.webContents.send('open-file', f); });
+app.on('open-file', (e, file) => { e.preventDefault(); openAdif(file); });
+
+// ---- Dock: QSO count badge, and a bounce for alerts.
+ipcMain.on('badge', (_e, text) => { if (app.dock) app.dock.setBadge(String(text || '')); });
+ipcMain.on('attention', () => { if (app.dock && win && !win.isFocused()) app.dock.bounce('informational'); });
+
+// ---- Notifications with buttons (Tune / Show) for spot alerts.
+const shown = new Set();
+ipcMain.on('notify', (_e, o) => {
+  if (!Notification.isSupported()) return;
+  const n = new Notification({ title: String(o.title), body: String(o.body), silent: true, actions: (o.actions || []).map((t) => ({ type: 'button', text: String(t) })) });
+  shown.add(n);
+  const back = (action) => { if (win && !win.isDestroyed()) { win.show(); win.focus(); win.webContents.send('notify-action', o.tag || '', action); } };
+  n.on('click', () => back(-1));
+  n.on('action', (_ev, i) => back(i));
+  n.on('close', () => shown.delete(n));
+  n.show();
+});
+
+// ---- Menu bar mini view: frequency, mode and the activation's count, with Spot me and Log.
+let tray = null, trayState = null;
+function trayMenu() {
+  const s = trayState || {};
+  const send = (a) => () => { if (win) { if (a !== 'spotme') { win.show(); win.focus(); } win.webContents.send('menu', a); } };
+  return Menu.buildFromTemplate([
+    { label: s.line || 'DitDahDeck', enabled: false },
+    ...(s.activating ? [{ label: s.activating, enabled: false }] : []),
+    { type: 'separator' },
+    { label: 'Spot me…', click: send('spotme'), enabled: !!s.canSpot },
+    { label: 'Log a QSO', click: send('focus-call') },
+    { label: s.connected ? 'Disconnect the radio' : 'Connect the radio', click: send('connect') },
+    { label: 'Stop transmitting', click: send('unkey'), enabled: !!s.connected },
+    { type: 'separator' },
+    { label: 'Show DitDahDeck', click: () => { if (win) { win.show(); win.focus(); } } },
+    { label: 'Quit DitDahDeck', role: 'quit' },
+  ]);
+}
+ipcMain.on('tray', (_e, st) => {
+  if (!st || !st.on) { if (tray) { tray.destroy(); tray = null; } return; }
+  trayState = st;
+  if (!tray) {
+    const img = nativeImage.createFromPath(path.join(__dirname, 'trayTemplate.png'));
+    img.setTemplateImage(true);
+    tray = new Tray(img.isEmpty() ? nativeImage.createEmpty() : img);
+    tray.setToolTip('DitDahDeck');
+  }
+  tray.setTitle(st.title || '', { fontType: 'monospacedDigit' });
+  tray.setContextMenu(trayMenu());
+});
+
+// ---- First-run checks: TQSL, and the serial ports macOS can see (a radio with no port usually needs a driver).
+ipcMain.handle('mac-checks', () => {
+  const tqsl = (TQSL_PATHS[process.platform] || []).find((p) => { try { return fs.statSync(p).isFile(); } catch { return false; } }) || '';
+  let ports = [];
+  try { ports = fs.readdirSync('/dev').filter((n) => /^cu\./.test(n) && !/Bluetooth-Incoming-Port|debug-console/i.test(n)); } catch { /* not a Mac */ }
+  return { tqsl, ports, platform: process.platform, arch: process.arch, os: process.getSystemVersion ? process.getSystemVersion() : '', version: app.getVersion(), electron: process.versions.electron };
+});
+ipcMain.handle('last-crash', () => {
+  const f = path.join(app.getPath('userData'), 'last-crash.json');
+  try { const c = JSON.parse(fs.readFileSync(f, 'utf8')); fs.unlinkSync(f); return c; } catch { return null; }
+});
+ipcMain.handle('open-path', (_e, which) => {
+  const dirs = { crashes: path.join(app.getPath('userData'), 'Crashpad'), data: app.getPath('userData') };
+  if (dirs[which]) return shell.openPath(dirs[which]);
+  return '';
+});
+
+// ---- The menu bar. Every item sends an action to the page (the same ones the keyboard shortcuts use elsewhere).
+function buildMenu() {
+  const a = (action) => () => { if (win) win.webContents.send('menu', action); };
+  const isMac = process.platform === 'darwin';
+  const template = [
+    ...(isMac ? [{ label: 'DitDahDeck', submenu: [
+      { label: 'About DitDahDeck', click: a('about') },
+      { label: 'Check for Updates…', click: a('check-updates') },
+      { type: 'separator' },
+      { label: 'Settings…', accelerator: 'Cmd+,', click: a('settings') },
+      { type: 'separator' },
+      { role: 'services' }, { type: 'separator' },
+      { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' },
+      { role: 'quit' },
+    ] }] : []),
+    { label: 'File', submenu: [
+      { label: 'Import ADIF…', accelerator: 'CmdOrCtrl+I', click: a('import') },
+      { label: 'Export ADIF…', accelerator: 'CmdOrCtrl+E', click: a('export') },
+      { label: 'Export Cabrillo…', accelerator: 'CmdOrCtrl+Shift+E', click: a('cabrillo') },
+      { label: 'Activation Log Files…', accelerator: 'CmdOrCtrl+Shift+A', click: a('actfiles') },
+      { type: 'separator' },
+      { label: 'Back Up the Log Now', click: a('backup') },
+      ...(isMac ? [] : [{ type: 'separator' }, { label: 'Settings…', accelerator: 'Ctrl+,', click: a('settings') }, { role: 'quit' }]),
+    ] },
+    { label: 'Edit', submenu: [
+      { label: 'Undo', accelerator: 'CmdOrCtrl+Z', click: a('undo') }, { role: 'redo' }, { type: 'separator' },
+      { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' },
+      { type: 'separator' },
+      { label: 'Find a Call', accelerator: 'CmdOrCtrl+F', click: a('find') },
+    ] },
+    { label: 'Radio', submenu: [
+      { label: 'Connect / Disconnect', accelerator: 'CmdOrCtrl+K', click: a('connect') },
+      { label: 'Stop Transmitting', accelerator: 'CmdOrCtrl+.', click: a('unkey') },
+      { type: 'separator' },
+      { label: 'Band Up', accelerator: 'CmdOrCtrl+]', click: a('band-up') },
+      { label: 'Band Down', accelerator: 'CmdOrCtrl+[', click: a('band-down') },
+      { label: 'Type a Frequency…', accelerator: 'CmdOrCtrl+G', click: a('keypad') },
+      { type: 'separator' },
+      { label: 'Next Spot', accelerator: 'CmdOrCtrl+Down', click: a('next-spot') },
+      { label: 'Previous Spot', accelerator: 'CmdOrCtrl+Up', click: a('prev-spot') },
+    ] },
+    { label: 'Log', submenu: [
+      { label: 'Call Box', accelerator: 'CmdOrCtrl+L', click: a('focus-call') },
+      { label: 'Log the QSO', accelerator: 'CmdOrCtrl+Enter', click: a('log') },
+      { label: 'Spot Me…', accelerator: 'CmdOrCtrl+Shift+S', click: a('spotme') },
+    ] },
+    { label: 'View', submenu: [
+      { label: 'Spots', accelerator: 'CmdOrCtrl+1', click: a('view-spots') },
+      { label: 'Map', accelerator: 'CmdOrCtrl+2', click: a('view-map') },
+      { label: 'Logbook', accelerator: 'CmdOrCtrl+3', click: a('view-log') },
+      { label: 'Calendar', accelerator: 'CmdOrCtrl+4', click: a('view-cal') },
+      { label: 'Waterfall', accelerator: 'CmdOrCtrl+5', click: a('view-wf') },
+      { label: 'Activate', accelerator: 'CmdOrCtrl+6', click: a('view-act') },
+      { label: 'Digital', accelerator: 'CmdOrCtrl+7', click: a('view-digi') },
+      { type: 'separator' },
+      { label: 'Sunlight Mode', click: a('sunlight') },
+      { type: 'separator' },
+      { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' },
+      { role: 'togglefullscreen' },
+      ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' }, { role: 'reload' }]),
+    ] },
+    { role: 'windowMenu' },
+    { role: 'help', submenu: [
+      { label: 'DitDahDeck How-To', click: a('howto') },
+      { label: 'Keyboard Shortcuts', accelerator: 'CmdOrCtrl+/', click: a('shortcuts') },
+      { type: 'separator' },
+      { label: 'Report a Problem…', click: a('diagnostics') },
+      { label: 'Show Crash Reports', click: () => shell.openPath(path.join(app.getPath('userData'), 'Crashpad')) },
+      ...(isMac ? [] : [{ type: 'separator' }, { label: 'Check for Updates…', click: a('check-updates') }, { label: 'About DitDahDeck', click: a('about') }]),
+    ] },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+app.whenReady().then(() => {
+  buildMenu();
+  createWindow();
+  // The Mac is going to sleep: stop transmitting first (the USB port goes away while asleep).
+  powerMonitor.on('suspend', () => { if (win && !win.isDestroyed()) win.webContents.send('unkey', 'sleep'); });
+  app.on('activate', () => { if (win && !win.isDestroyed()) win.show(); else createWindow(); });
+});
 app.on('window-all-closed', () => app.quit());

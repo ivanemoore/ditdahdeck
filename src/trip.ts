@@ -241,7 +241,7 @@ export function tripLegs(t: SavedTrip): SavedLeg[] {
   if (t.legs?.length) return t.legs;
   return t.from && t.to ? [{ from: t.from, to: t.to, depart: t.depart ?? new Date().toISOString(), vias: [], stops: t.stops ?? [] }] : [];
 }
-const KEY = 'rigdeck.trips.v1';
+const KEY = 'ditdahdeck.trips.v1';
 export function loadTrips(): SavedTrip[] { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { return []; } }
 export function saveTrips(t: SavedTrip[]) { try { localStorage.setItem(KEY, JSON.stringify(t.slice(-20))); } catch { /* full */ } }
 

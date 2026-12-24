@@ -18,7 +18,8 @@ come from the Mac app connected to an FT-710 during a POTA activation. The phone
 11. [Statistics and the calendar](#11-statistics-and-the-calendar)
 12. [In the field](#12-in-the-field)
 13. [On a phone](#13-on-a-phone)
-14. [Troubleshooting](#14-troubleshooting)
+14. [On a Mac](#14-on-a-mac)
+15. [Troubleshooting](#15-troubleshooting)
 
 ---
 
@@ -753,7 +754,61 @@ On a phone the frequency is at the top and spots are cards. Settings → Display
   works where there's no signal.
 - **USB audio:** if Android gives the radio's USB sound card a new ID, DitDahDeck finds it again by name.
 
-## 14. Troubleshooting
+## 14. On a Mac
+
+**Menus and keyboard.** Everything you use often is in the menu bar, with a shortcut. Help → **Keyboard Shortcuts**
+(⌘/) lists them all:
+
+| | |
+|---|---|
+| ⌘L / ⌘↩ | Go to the call box / log the QSO |
+| ⌘⇧S | Spot me |
+| ⌘K | Connect or disconnect the radio |
+| ⌘. | **Stop transmitting** (PTT off, FT8, CW and voice stopped) |
+| ⌘G | Type a frequency |
+| ⌘] / ⌘[ | Band up / down |
+| ⌘↓ / ⌘↑ | Next / previous spot (tunes to it) |
+| ⌘F | Find a call or reference |
+| ⌘1 … ⌘7 | Spots, Map, Logbook, Calendar, Waterfall, Activate, Digital |
+| ⌘I / ⌘E / ⌘⇧E | Import ADIF / export ADIF / export Cabrillo |
+| ⌘⇧A | Activation log files |
+| ⌘Z | Undo the last change to the log (in a text box it undoes your typing) |
+| ⌘, | Settings |
+
+The same shortcuts work with Ctrl in a browser. F1–F8 still send the CW macros.
+
+**Opening logs.** Double-click an `.adi` file in Finder, drop it on the DitDahDeck icon in the Dock, or drag it
+onto the window, and it's imported.
+
+**While you operate**
+- The window title shows the frequency, mode and activation (handy in Mission Control), and the Dock icon shows the
+  activation's QSO count.
+- **Menu bar:** Settings → Display → Mac app → **Show the frequency and activation count in the menu bar**. Click it
+  for Spot me, Log a QSO, Connect and Stop transmitting without bringing the window forward.
+- Spot alerts show as Mac notifications with **Tune** and **Show** buttons, and the Dock icon bounces once.
+- While the radio is connected or a decoder is listening, the Mac won't put DitDahDeck to sleep in the background
+  (App Nap), so FT8 timing and the radio stay right with the window hidden. The display can still sleep.
+- **Quitting, closing the window or the Mac going to sleep** stops any transmission first.
+- DitDahDeck remembers the window's size and place (and full screen). A second copy can't be opened by mistake:
+  opening it again brings the first window forward.
+- Theme → **Match the computer** follows the Mac's light or dark appearance; the Mac's **Reduce motion** setting is
+  honoured.
+
+**Checking this Mac.** The first time after setup (and any time from Settings → Display → Mac app → **Check this
+Mac…**), DitDahDeck checks that the radio's USB serial port shows up, that it may use the microphone (the radio's
+audio), and whether TQSL is installed for LoTW, with what to do about anything missing.
+
+**LoTW.** TQSL signs your log with your callsign certificate; DitDahDeck never handles a certificate password. If
+your certificate has one, press **Sign in TQSL…** (Settings → Accounts → LoTW): TQSL opens and asks for it in its own
+window. Automatic uploads every 30 minutes need a certificate without a password.
+
+**If DitDahDeck stops unexpectedly** it reopens its window, and next time offers to save a diagnostics report. Crash
+files stay on your Mac (Help → **Show Crash Reports**) and nothing is sent anywhere.
+
+**Your data** is in `~/Library/Application Support/DitDahDeck`. (Versions before 0.51 used a `RigDeck` folder: it's
+copied across the first time and left as it was, so you can delete it once everything looks right.)
+
+## 15. Troubleshooting
 
 - **"Save-file check" message at start-up:** DitDahDeck checks what it has stored each time it opens. Small problems
   (a QSO missing its id) are repaired. Anything it can't read, settings or QSO records, is kept aside rather than

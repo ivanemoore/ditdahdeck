@@ -115,8 +115,8 @@ export const toAdifFile = (qsos: Qso[]) => adifHeader() + qsos.map(toAdifRecord)
 // The whole log lives in IndexedDB (no size limit to speak of). localStorage keeps the newest 5000 as well, so the
 // log is there the instant the app opens; a revision number says which copy is newer if the app was closed
 // half-way through a save.
-const KEY = 'rigdeck.log.v1';
-const REV_KEY = 'rigdeck.log.rev';
+const KEY = 'ditdahdeck.log.v1';
+const REV_KEY = 'ditdahdeck.log.rev';
 const IDB_KEY = 'log.v1';
 const LS_MAX = 5000;
 export const logLoadReport: CheckReport = { repaired: 0, dropped: 0, notes: [] };

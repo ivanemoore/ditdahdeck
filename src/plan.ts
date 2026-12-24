@@ -79,7 +79,7 @@ export interface SavedPlan {
   /** From an Active trip: its times come from the trip; this record only keeps what you change here. */
   trip?: { id: string; name: string; key: string };
 }
-const KEY = 'rigdeck.plans.v1';
+const KEY = 'ditdahdeck.plans.v1';
 export function loadPlans(): SavedPlan[] { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { return []; } }
 export function savePlans(p: SavedPlan[]) { try { localStorage.setItem(KEY, JSON.stringify(p.slice(-40))); } catch { /* full */ } }
 

@@ -117,7 +117,7 @@ The [How-To guide](docs/HOWTO.md#3-set-up-your-radio) has the details.
   reconnecting after a USB drop on the Mac (tested on Android before; the Mac version is new).
 - Satellite pass times and Doppler figures (checked against SGP4 test cases, not yet worked on the air).
 - Android: some phones drop the radio's USB connection while its audio is streaming. See
-  [Troubleshooting](docs/HOWTO.md#14-troubleshooting).
+  [Troubleshooting](docs/HOWTO.md#15-troubleshooting).
 
 ## Future features
 FT2 and JTTY are on hold for now; [docs/FUTURE.md](docs/FUTURE.md) explains why and lists other ideas.

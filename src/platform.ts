@@ -14,7 +14,7 @@ interface ElectronBridge {
   httpRequest(method: string, url: string, headers: Record<string, string>, body?: string): Promise<{ status: number; text: string }>;
   onSerialPortList(cb: (ports: { portId: string; portName: string; displayName?: string; vendorId?: string; productId?: string }[]) => void): void;
   chooseSerialPort(portId: string): void;
-  tqslSign?(adif: string, opts: { location: string; path: string; call?: string; password?: string }): Promise<{ code: number; out: string; found: boolean }>;
+  tqslSign?(adif: string, opts: { location: string; path: string; call?: string; interactive?: boolean }): Promise<{ code: number; out: string; found: boolean }>;
   clusterTelnet?(host: string, port: number, login: string, lines: string[]): Promise<string>;
   tqslLocations?(): Promise<{ found: boolean; dir: string; locations: { name: string; call: string; grid: string }[] }>;
   udpListen?(ports: number[]): Promise<{ listening: number[]; errors: string[] }>;
@@ -27,18 +27,31 @@ interface ElectronBridge {
   openFolder?(dir: string): Promise<string>;
   saveTextAs?(name: string, text: string): Promise<string>;
   saveFilesTo?(files: { name: string; text: string }[]): Promise<{ dir: string; written: string[] }>;
+  onUnkey?(cb: (why: string) => void | Promise<void>): void;
+  powerBlock?(on: boolean): void;
+  pageReady?(): void;
+  onOpenFile?(cb: (f: { name: string; text: string }) => void): void;
+  onMenu?(cb: (action: string) => void): void;
+  badge?(text: string): void;
+  attention?(): void;
+  notify?(o: { title: string; body: string; actions?: string[]; tag?: string }): void;
+  onNotifyAction?(cb: (tag: string, action: number) => void): void;
+  tray?(st: { on: boolean; title?: string; line?: string; activating?: string; connected?: boolean; canSpot?: boolean }): void;
+  macChecks?(): Promise<{ tqsl: string; ports: string[]; platform: string; arch: string; os: string; version: string; electron: string }>;
+  lastCrash?(): Promise<{ at: string; reason: string; exitCode: number; version: string } | null>;
+  openPath?(which: 'crashes' | 'data'): Promise<string>;
   version: string;
 }
 
 declare global {
   interface Window {
-    rigdeckNative?: ElectronBridge;
+    ditdahdeckNative?: ElectronBridge;
     Capacitor?: { isNativePlatform(): boolean; getPlatform(): string; Plugins: Record<string, any> };
   }
 }
 
 export const platform: PlatformKind =
-  typeof window !== 'undefined' && window.rigdeckNative ? 'electron'
+  typeof window !== 'undefined' && window.ditdahdeckNative ? 'electron'
     : typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.() && window.Capacitor.getPlatform() === 'android' ? 'android'
       : 'web';
 
@@ -56,7 +69,7 @@ export const USER_AGENT = 'DitDahDeck/0.4 (ham radio rig control; https://github
 
 /** Any HTTP request; resolves to status + body text, throws only on network failure. Native shells skip CORS. */
 export async function httpRequest(method: 'GET' | 'POST' | 'PUT' | 'PATCH', url: string, headers: Record<string, string> = {}, body?: string): Promise<{ status: number; text: string }> {
-  if (platform === 'electron') return window.rigdeckNative!.httpRequest(method, url, headers, body);
+  if (platform === 'electron') return window.ditdahdeckNative!.httpRequest(method, url, headers, body);
   if (platform === 'android') {
     const res = await capPlugin('CapacitorHttp').request({ method, url, headers: { ...headers, 'User-Agent': USER_AGENT }, data: body, responseType: 'text' });
     return { status: res.status, text: typeof res.data === 'string' ? res.data : JSON.stringify(res.data) };
@@ -69,7 +82,7 @@ export async function httpRequest(method: 'GET' | 'POST' | 'PUT' | 'PATCH', url:
 export async function httpPostJson(url: string, body: unknown, headers: Record<string, string> = {}): Promise<{ status: number; text: string }> {
   const h = { 'Content-Type': 'application/json', Accept: 'application/json', ...headers };
   const json = JSON.stringify(body);
-  if (platform === 'electron') return window.rigdeckNative!.httpPost(url, json, h);
+  if (platform === 'electron') return window.ditdahdeckNative!.httpPost(url, json, h);
   if (platform === 'android') {
     const res = await capPlugin('CapacitorHttp').post({ url, headers: { ...h, 'User-Agent': USER_AGENT }, data: body });
     return { status: res.status, text: typeof res.data === 'string' ? res.data : JSON.stringify(res.data) };
@@ -79,14 +92,14 @@ export async function httpPostJson(url: string, body: unknown, headers: Record<s
 }
 
 export async function udpSend(host: string, port: number, data: Uint8Array): Promise<void> {
-  if (platform === 'electron') return window.rigdeckNative!.udpSend(host, port, data);
+  if (platform === 'electron') return window.ditdahdeckNative!.udpSend(host, port, data);
   if (platform === 'android') { await capPlugin('RigUdp').send({ host, port, data: b64(data) }); return; }
   throw new Error('UDP needs the DitDahDeck app (Mac or Android); a browser cannot send UDP.');
 }
 
 /** GET JSON without CORS restrictions when running natively. */
 export async function httpGetJson(url: string): Promise<unknown> {
-  if (platform === 'electron') return JSON.parse(await window.rigdeckNative!.httpGet(url));
+  if (platform === 'electron') return JSON.parse(await window.ditdahdeckNative!.httpGet(url));
   if (platform === 'android') {
     const http = capPlugin('CapacitorHttp');
     const res = await http.get({ url, headers: { Accept: 'application/json', 'User-Agent': USER_AGENT } });
@@ -100,7 +113,7 @@ export async function httpGetJson(url: string): Promise<unknown> {
 
 /** GET text (no CORS limits in the apps). */
 export async function httpGetText(url: string): Promise<string> {
-  if (platform === 'electron') return window.rigdeckNative!.httpGet(url);
+  if (platform === 'electron') return window.ditdahdeckNative!.httpGet(url);
   if (platform === 'android') {
     const http = capPlugin('CapacitorHttp');
     const res = await http.get({ url, headers: { 'User-Agent': USER_AGENT }, responseType: 'text' });
@@ -198,9 +211,9 @@ export class AndroidUsbTransport implements Transport {
 }
 
 /** Sign and upload an ADIF file to LoTW with the TQSL program installed on this computer (Mac/Windows/Linux app only). */
-export async function tqslSign(adif: string, opts: { location: string; path: string; call?: string; password?: string }) {
-  if (platform !== 'electron' || !window.rigdeckNative?.tqslSign) throw new Error('Signing for LoTW needs TQSL, which runs on a computer. Use "Export for LoTW" on this device.');
-  return window.rigdeckNative.tqslSign(adif, opts);
+export async function tqslSign(adif: string, opts: { location: string; path: string; call?: string; interactive?: boolean }) {
+  if (platform !== 'electron' || !window.ditdahdeckNative?.tqslSign) throw new Error('Signing for LoTW needs TQSL, which runs on a computer. Use "Export for LoTW" on this device.');
+  return window.ditdahdeckNative.tqslSign(adif, opts);
 }
 
 /** Receive UDP datagrams on local ports (companion apps). Calls `cb` for each packet. */
@@ -208,9 +221,9 @@ let udpCb: ((port: number, data: Uint8Array, from: string) => void) | null = nul
 let udpHooked = false;
 export async function udpListen(ports: number[], cb: (port: number, data: Uint8Array, from: string) => void): Promise<{ listening: number[]; errors: string[] }> {
   udpCb = cb;
-  if (platform === 'electron' && window.rigdeckNative?.udpListen) {
-    if (!udpHooked) { window.rigdeckNative.onUdpPacket?.((p, d, f) => udpCb?.(p, d, f)); udpHooked = true; }
-    return window.rigdeckNative.udpListen(ports);
+  if (platform === 'electron' && window.ditdahdeckNative?.udpListen) {
+    if (!udpHooked) { window.ditdahdeckNative.onUdpPacket?.((p, d, f) => udpCb?.(p, d, f)); udpHooked = true; }
+    return window.ditdahdeckNative.udpListen(ports);
   }
   if (platform === 'android') {
     const plugin = capPlugin('RigUdp');
@@ -222,8 +235,8 @@ export async function udpListen(ports: number[], cb: (port: number, data: Uint8A
 }
 
 export async function tqslLocations() {
-  if (platform !== 'electron' || !window.rigdeckNative?.tqslLocations) return { found: false, dir: '', locations: [] };
-  return window.rigdeckNative.tqslLocations();
+  if (platform !== 'electron' || !window.ditdahdeckNative?.tqslLocations) return { found: false, dir: '', locations: [] };
+  return window.ditdahdeckNative.tqslLocations();
 }
 
 // ---------- CW keying port (DTR/RTS on a second serial port) ----------
@@ -252,7 +265,7 @@ export class AndroidKeyPort implements KeyPort {
 
 /** Log in to a DX cluster (telnet) with a callsign, send command lines, and return the text that came back. */
 export async function clusterTelnet(host: string, port: number, login: string, lines: string[]): Promise<string> {
-  if (platform === 'electron' && window.rigdeckNative?.clusterTelnet) return window.rigdeckNative.clusterTelnet(host, port, login, lines);
+  if (platform === 'electron' && window.ditdahdeckNative?.clusterTelnet) return window.ditdahdeckNative.clusterTelnet(host, port, login, lines);
   if (platform === 'android') return ((await capPlugin('RigUdp').telnet({ host, port, login, lines })) as { text: string }).text;
   throw new Error('DX cluster spotting needs the Mac or Android app');
 }
