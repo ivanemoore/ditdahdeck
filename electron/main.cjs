@@ -452,6 +452,9 @@ async function tokenRequest(params) {
   if (!res.ok) throw new Error(j.error_description || j.error || `Google sign-in failed (${res.status})`);
   return j;
 }
+// Google lets people sign in with the Drive box left unticked: the token then works, but not for Drive.
+const NO_DRIVE = 'Google Drive access wasn\'t allowed. Try again, and on Google\'s page tick the box for Google Drive.';
+const hasScope = (j, scope) => !j.scope || j.scope.split(' ').includes(scope);
 function browserSignIn(clientId, clientSecret, scope) {
   const http = require('http'), crypto = require('crypto');
   const verifier = b64url(crypto.randomBytes(32)), challenge = b64url(crypto.createHash('sha256').update(verifier).digest());
@@ -464,15 +467,20 @@ function browserSignIn(clientId, clientSecret, scope) {
       if (u.searchParams.get('state') !== state) { page('That sign-in link is out of date. Start again from DitDahDeck.'); return; }
       const code = u.searchParams.get('code');
       if (!code) { page('Sign-in was cancelled. You can close this tab.'); done(new Error('Sign-in was cancelled')); return; }
-      page('Signed in. You can close this tab and go back to DitDahDeck.');
       try {
         const j = await tokenRequest({ code, client_id: clientId, client_secret: clientSecret, redirect_uri: redirect, grant_type: 'authorization_code', code_verifier: verifier });
+        if (!hasScope(j, scope)) throw new Error(NO_DRIVE);
         if (!j.refresh_token) throw new Error('Google didn\'t give DitDahDeck lasting access; try again.');
         const email = emailFromIdToken(j.id_token || '');
         saveGoogle({ refresh: j.refresh_token, email, clientId });
         accessCache = { token: j.access_token, email, until: Date.now() + (j.expires_in - 60) * 1000 };
+        page('Signed in. You can close this tab and go back to DitDahDeck.');
         done(null, { token: j.access_token, email });
-      } catch (e) { done(e); }
+      } catch (e) {
+        page(e.message === NO_DRIVE ? 'DitDahDeck can\'t sync yet: Google Drive access wasn\'t allowed. Go back to DitDahDeck, try again, and tick the box for Google Drive.'
+          : 'Sign-in didn\'t work. Go back to DitDahDeck and try again.');
+        done(e);
+      }
       if (win && !win.isDestroyed()) { win.show(); win.focus(); }
     });
     let redirect = '';
@@ -492,11 +500,14 @@ ipcMain.handle('google-token', async (_e, interactive, clientId, clientSecret, s
   if (accessCache && accessCache.until > Date.now()) return { token: accessCache.token, email: accessCache.email };
   const saved = loadGoogle();
   if (saved && saved.refresh && saved.clientId === clientId) {
+    let noDrive = false;   // signed in earlier without Drive access: ask again (Sync now) rather than reuse it
     try {
       const j = await tokenRequest({ refresh_token: saved.refresh, client_id: clientId, client_secret: clientSecret, grant_type: 'refresh_token' });
+      noDrive = !hasScope(j, scope);
+      if (noDrive) throw new Error(NO_DRIVE);
       accessCache = { token: j.access_token, email: saved.email, until: Date.now() + (j.expires_in - 60) * 1000 };
       return { token: j.access_token, email: saved.email };
-    } catch (e) { if (!interactive) throw new Error('Google sign-in expired'); }
+    } catch (e) { if (!interactive) throw noDrive ? e : new Error('Google sign-in expired'); }
   }
   if (!interactive) throw new Error('Not signed in to Google');
   return browserSignIn(clientId, clientSecret, scope);
