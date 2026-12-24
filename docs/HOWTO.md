@@ -709,8 +709,8 @@ from event stations are tagged, and Stats → Events shows which stations you've
   Settings → Display to have it turn red and warn you (it's judged on receive, since voltage dips while
   transmitting). The G90 and QMX don't report their voltage over CAT.
 - **Maps without signal:** map tiles you've looked at are kept for 90 days. Before you leave, look at the park's
-  map, zoomed the way you'll want it. For a trip, Trips → **Save maps for offline** saves the map along the route
-  and around each stop. Settings → Advanced shows how much is kept and can clear it.
+  map, zoomed the way you'll want it. DitDahDeck doesn't download map areas ahead from OpenStreetMap's servers,
+  because their usage policy doesn't allow it. Settings → Advanced shows how much is kept and can clear it.
 - **Parks and summits near you** and the **offline callsign database** are in Settings → Advanced.
 - **Second backup copy** (computer app, Settings → Sync & backup → Log backups): pick a folder in iCloud Drive (or
   OneDrive, Google Drive, Dropbox) and every backup is written there too.

@@ -33,9 +33,8 @@ QSOs still land in DitDahDeck's log.
 - **An fldigi bridge** (its XML-RPC interface) so any fldigi mode can use DitDahDeck's rig control and log.
 - **Battery voltage on the QMX and G90.** Neither reports its supply voltage over CAT (the QMX CAT manual has no
   voltage command; Hamlib has none for the G90), so only the FT-710 shows it.
-- **A map tile provider that allows downloading areas.** Trips → Save maps for offline fetches up to 12,000 tiles
-  from OpenStreetMap's servers, whose usage policy asks apps not to bulk-download. A provider that allows it (or a
-  smaller limit) would be safer.
+- **Offline maps for planned activations and trips.** OpenStreetMap's tile servers don't allow downloading areas
+  ahead, so this needs a provider that does (for example OpenFreeMap's vector tiles, within its limits).
 - **Splitting the rest of main.ts.** The page markup, the Digital-screen strip, the keypad, saving files, the update
   notice and the desktop integration are in their own files now; the settings dialog, spots table and logbook
   wiring are next. Each is big and touches most of the app, so it's best done on its own with a full test pass.
