@@ -9,6 +9,8 @@ import { Marked } from 'marked';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = (p) => readFileSync(root + p, 'utf8');
 const REPO = 'https://github.com/ivanemoore/ditdahdeck';
+/** Google Analytics for the website only, never the app: the "G-" measurement ID, or '' for none. */
+const ANALYTICS = 'G-THWHR3F6GB';
 const NAV = [['how-it-works', 'How it works'], ['download', 'Download'], ['guide', 'Guide'], ['support', 'Get help'], ['contribute', 'Contribute']];
 
 /** The same heading ids GitHub makes, so links between sections work in both places. */
@@ -35,6 +37,23 @@ function markdown(text) {
   return { html: md.parse(text), heads };
 }
 
+// Runs only on the real site (not previews), and not for browsers that send Global Privacy Control. Advertising is
+// always off. Analytics cookies are off where the law wants permission first (EU/EEA, UK, Switzerland).
+const NO_COOKIES = 'AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO GB CH'.split(' ');
+const analytics = !ANALYTICS ? '' : `<script>
+if (/(^|\\.)ditdahdeck\\.com$/.test(location.hostname) && !navigator.globalPrivacyControl) {
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = function () { dataLayer.push(arguments); };
+  const off = { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' };
+  gtag('consent', 'default', { ...off, analytics_storage: 'granted' });
+  gtag('consent', 'default', { ...off, analytics_storage: 'denied', region: ${JSON.stringify(NO_COOKIES)} });
+  gtag('js', new Date());
+  gtag('config', '${ANALYTICS}', { allow_google_signals: false, allow_ad_personalization_signals: false });
+  document.head.append(Object.assign(document.createElement('script'), { async: true, src: 'https://www.googletagmanager.com/gtag/js?id=${ANALYTICS}' }));
+}
+</script>
+`;
+
 function page(name, title, description, body, wide = false) {
   const nav = NAV.map(([n, t]) => `<a href="${n}.html"${n === name ? ' aria-current="page"' : ''}>${t}</a>`).join('');
   writeFileSync(`${root}site/${name}.html`, `<!doctype html>
@@ -50,7 +69,7 @@ function page(name, title, description, body, wide = false) {
 <meta name="theme-color" content="#0f1419">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
-</head>
+${analytics}</head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header><div class="wrap">

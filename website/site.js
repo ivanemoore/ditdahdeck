@@ -4,6 +4,8 @@
   const box = document.querySelector('[data-release]');
   if (!box) return;
   const note = box.querySelector('[data-note]');
+  // Count downloads in Google Analytics, when the page has it (scripts/build-site.mjs).
+  for (const a of box.querySelectorAll('[data-file]')) a.addEventListener('click', () => window.gtag?.('event', 'app_download', { app_file: a.dataset.file }));
   try {
     // The newest published release, beta or not (GitHub's "latest" skips betas).
     const r = await fetch('https://api.github.com/repos/ivanemoore/ditdahdeck/releases?per_page=10');

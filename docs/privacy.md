@@ -3,7 +3,7 @@
 _Last updated: December 2026_
 
 DitDahDeck is an amateur radio app. It is written by Ivan Moore (K7STY) and has **no server of its own**: the
-developer does not collect, receive or store any of your data.
+developer does not collect, receive or store any of the data you put in the app.
 
 ## What stays on your device
 Your log, settings, callsign, grid square, activation references and any keys or passwords you enter
@@ -51,6 +51,14 @@ DitDahDeck connects directly from your device to the services you turn on, using
 
 Each of these services has its own privacy policy. DitDahDeck sends them nothing beyond what is needed for the
 feature you use.
+
+## The website
+The app has no analytics. The website, ditdahdeck.com, uses Google Analytics to count visits, which pages are read and
+which downloads are clicked. Google receives details such as your browser, device type, rough location and the page
+that sent you. It uses cookies to tell a returning visitor from a new one, except in the EU/EEA, the UK and Switzerland,
+where no analytics cookies are set. Advertising features are off. If your browser sends the Global Privacy Control
+signal, Google Analytics isn't loaded at all; an ad blocker or
+[Google's opt-out add-on](https://tools.google.com/dlpage/gaoptout) stops it too.
 
 ## Children
 DitDahDeck is a tool for licensed amateur radio operators and is not directed at children.
