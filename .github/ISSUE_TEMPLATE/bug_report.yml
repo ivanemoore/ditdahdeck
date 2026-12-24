@@ -1,0 +1,52 @@
+name: Report a bug
+description: Something doesn't work the way it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting this. Everything here is public, so never paste passwords or API keys.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include what you expected to happen instead, and any error message.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I make it happen?
+      placeholder: |
+        1. Connect the radio
+        2. Click a spot
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: DitDahDeck version
+      description: It's at the bottom of Settings.
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Where are you running it?
+      options: [Mac (Apple silicon), Mac (Intel), Android phone, Android tablet, Built from source, Something else]
+    validations:
+      required: true
+  - type: dropdown
+    id: radio
+    attributes:
+      label: Radio
+      options: [Yaesu FT-710, Xiegu G90, QRP Labs QMX or QMX+, (tr)uSDX, Another radio (no CAT), No radio connected]
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Diagnostics report and screenshots
+      description: |
+        In DitDahDeck, go to Settings → Advanced → **Save diagnostics report…**, then drag the file here.
+        It leaves out passwords, API keys and email addresses, but includes settings such as your callsign and grid. Read it before you attach it.

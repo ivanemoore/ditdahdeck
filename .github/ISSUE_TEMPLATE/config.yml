@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Quick fixes and the guide
+    url: https://www.ditdahdeck.com/support
+    about: Common problems and how to fix them. Worth a look before you report a bug.
+  - name: Email (private)
+    url: https://www.ditdahdeck.com/support#email
+    about: For security problems, or anything you don't want to post in public.

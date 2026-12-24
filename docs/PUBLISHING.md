@@ -26,9 +26,12 @@ keys. Your log, settings and passwords are never in the project folder (they liv
 
 ## 2. Making a release (Mac DMG + Android APK on GitHub)
 
-1. Set the version in `package.json` (`"version": "1.0.0"`) and push that change to `main`. Android's version
-   code follows automatically.
-2. On GitHub: **Actions → Build DitDahDeck → Run workflow**, tick **Make a draft release**, press **Run workflow**.
+1. Set the version in `package.json` and push that change to `main`. Betas are `1.0.0-beta.1`, `1.0.0-beta.2`, …
+   then `1.0.0`; Android's version code follows automatically ((major·10000 + minor·100 + patch)·100 + the beta
+   number, or 99 for a full release). Update `CHANGELOG.md`; `docs/RELEASE-NOTES.md` (install steps and where to
+   report problems) goes at the top of every release, with GitHub's list of changes under it.
+2. On GitHub: **Actions → Build DitDahDeck → Run workflow**, tick **Make a draft release**, press **Run workflow**. A version with a `-` in it (a beta) is marked as a
+   pre-release.
 3. About 15 minutes later a **draft release** `v1.0.0` appears under **Releases** with the files attached. Edit the
    notes and press **Publish release** (that creates the `v1.0.0` tag).
 

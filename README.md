@@ -20,10 +20,11 @@ logbook and uploads, with screenshots.
 <p align="center"><img src="docs/howto/05-digital.png" alt="DitDahDeck on the Digital (FT8) screen during a POTA activation" width="900"></p>
 
 ## Download
-- **Mac:** the `.dmg` from the [latest release](../../releases/latest) (Apple silicon: `arm64`, Intel: `x64`).
+- **Mac:** the `.dmg` from [ditdahdeck.com](https://www.ditdahdeck.com/download.html) or the [releases](../../releases)
+  (one file for Apple silicon and Intel).
   Drag DitDahDeck to Applications. The app isn't signed with an Apple Developer ID yet, so the first time macOS
   refuses to open it: go to System Settings → Privacy & Security and press **Open Anyway**.
-- **Android:** the `.apk` from the [latest release](../../releases/latest) (Google Play later). Open it on the
+- **Android:** the `.apk` from the same places (Google Play later). Open it on the
   phone or tablet and allow "install unknown apps" for your browser or file manager.
 - **Web:** runs in Chrome or Edge for rig control and spots (no UDP logging or uploads).
 

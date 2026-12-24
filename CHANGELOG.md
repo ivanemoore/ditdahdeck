@@ -2,6 +2,13 @@
 
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
+## 1.0.0-beta.1
+The first public beta.
+- Mac: one download for Apple silicon and Intel Macs.
+- Update notices come from ditdahdeck.com and understand betas (beta.2 is newer than beta.1, and 1.0.0 newer than both).
+- Settings: Sync & backup has its own page.
+- Bug, feature and radio report forms on GitHub.
+
 ## 0.52.0
 - **Sync between your devices** through a hidden folder in your own Google Drive: log (QSO by QSO, with edits and
   deletions), settings except radio and screen ones, and saved lists. Optional syncing of passwords and API keys,

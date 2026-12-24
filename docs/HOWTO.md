@@ -26,8 +26,8 @@ come from the Mac app connected to an FT-710 during a POTA activation. The phone
 ## 1. Install
 
 **Mac**
-1. Download the `.dmg` from the [latest release](../../../releases/latest) (`arm64` for Apple silicon, `x64` for
-   Intel).
+1. Download the `.dmg` from [ditdahdeck.com](https://www.ditdahdeck.com/download.html) (one file for Apple silicon
+   and Intel Macs).
 2. Open it and drag DitDahDeck to Applications.
 3. The first time you open it, macOS refuses (the app isn't signed with an Apple Developer ID yet). Go to
    **System Settings → Privacy & Security** and press **Open Anyway**. You only do this once per version.

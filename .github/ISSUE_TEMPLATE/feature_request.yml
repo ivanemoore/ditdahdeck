@@ -1,0 +1,29 @@
+name: Suggest a feature
+description: An idea, an improvement or a radio you'd like supported
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Describe the moment on the air or at the desk when you'd use it.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like DitDahDeck to do?
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you handle it today?
+      description: Another app that does it well is a useful example.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I can test it
+        - label: I can help write it

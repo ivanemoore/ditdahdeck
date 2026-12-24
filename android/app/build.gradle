@@ -1,8 +1,13 @@
 apply plugin: 'com.android.application'
 
-// Version comes from package.json: versionName = "0.23.0", versionCode = 2300 (major*10000 + minor*100 + patch).
+// Version comes from package.json. versionName is it as written ("1.0.0-beta.2"); versionCode is
+// (major*10000 + minor*100 + patch)*100 + the beta number, or 99 for a full release, so 1.0.0-beta.1 = 1000001,
+// 1.0.0-beta.2 = 1000002 and 1.0.0 = 1000099 (each above the one before; 0.x versions used major*10000+minor*100+patch).
 def pkg = new groovy.json.JsonSlurper().parse(file('../../package.json'))
-def (vMaj, vMin, vPat) = pkg.version.tokenize('.').collect { it.replaceAll(/\D.*/, '') as int }
+def vm = (pkg.version =~ /^(\d+)\.(\d+)\.(\d+)(?:-[A-Za-z]+\.?(\d+)?)?/)
+def vMaj = vm[0][1] as int, vMin = vm[0][2] as int, vPat = vm[0][3] as int
+def vPre = pkg.version.contains('-') ? ((vm[0][4] ?: '0') as int) : 99
+def vCode = (vMaj * 10000 + vMin * 100 + vPat) * 100 + vPre
 // Release signing: from environment variables (CI secrets) or android/keystore.properties (never committed).
 def ksProps = new Properties()
 def ksFile = rootProject.file('keystore.properties')
@@ -22,7 +27,7 @@ android {
     defaultConfig {
         applicationId "com.ditdahdeck.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode vMaj * 10000 + vMin * 100 + vPat
+        versionCode vCode
         versionName pkg.version
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

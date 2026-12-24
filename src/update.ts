@@ -1,18 +1,32 @@
 // Update notices: compare this version with the one published with the web build (version.json on the Pages site).
 // The repository is private, so the app can't ask GitHub for releases itself; CI writes version.json next to the app.
 
-export const VERSION_URL = 'https://ivanemoore.github.io/ditdahdeck/version.json';
-export const RELEASES_URL = 'https://github.com/ivanemoore/ditdahdeck/releases/latest';
+export const VERSION_URL = 'https://www.ditdahdeck.com/version.json';
+/** Where "Get it" goes: the website's download page (it finds the newest release, beta or not). */
+export const RELEASES_URL = 'https://www.ditdahdeck.com/download.html';
 
 export interface VersionInfo { version: string; date?: string; notes?: string; url?: string }
 
-/** -1, 0 or 1, comparing dotted versions numerically ("0.50.10" > "0.50.9"); anything after a "-" is ignored. */
+/** -1, 0 or 1, comparing versions the semver way: numbers numerically ("0.50.10" > "0.50.9"), and a beta comes
+ *  before its release and after the one before it (1.0.0-beta.1 < 1.0.0-beta.2 < 1.0.0). */
 export function compareVersions(a: string, b: string): number {
-  const p = (v: string) => v.replace(/^v/i, '').split('-')[0].split('.').map((x) => Number.parseInt(x, 10) || 0);
-  const x = p(a), y = p(b);
-  for (let i = 0; i < Math.max(x.length, y.length); i++) {
-    const d = (x[i] ?? 0) - (y[i] ?? 0);
+  const split = (v: string) => { const [main, pre = ''] = v.replace(/^v/i, '').split(/-(.*)/s); return { n: main.split('.').map((x) => Number.parseInt(x, 10) || 0), pre }; };
+  const x = split(a), y = split(b);
+  for (let i = 0; i < Math.max(x.n.length, y.n.length); i++) {
+    const d = (x.n[i] ?? 0) - (y.n[i] ?? 0);
     if (d) return Math.sign(d);
+  }
+  if (x.pre === y.pre) return 0;
+  if (!x.pre) return 1;
+  if (!y.pre) return -1;
+  const xp = x.pre.split('.'), yp = y.pre.split('.');
+  for (let i = 0; i < Math.max(xp.length, yp.length); i++) {
+    if (xp[i] === undefined) return -1;
+    if (yp[i] === undefined) return 1;
+    const xn = /^\d+$/.test(xp[i]), yn = /^\d+$/.test(yp[i]);
+    if (xn && yn) { const d = Number(xp[i]) - Number(yp[i]); if (d) return Math.sign(d); continue; }
+    if (xn !== yn) return xn ? -1 : 1;
+    if (xp[i] !== yp[i]) return xp[i] < yp[i] ? -1 : 1;
   }
   return 0;
 }

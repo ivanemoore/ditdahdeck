@@ -12,7 +12,11 @@ await t('compares numerically', () => {
   assert.equal(compareVersions('0.50.0', '0.50'), 0);
   assert.equal(compareVersions('v1.0.0', '0.99.99'), 1);
   assert.equal(compareVersions('0.49.4', '0.50.0'), -1);
-  assert.equal(compareVersions('0.50.0-beta', '0.50.0'), 0);
+  assert.equal(compareVersions('1.0.0-beta.1', '1.0.0'), -1);
+  assert.equal(compareVersions('1.0.0-beta.2', '1.0.0-beta.1'), 1);
+  assert.equal(compareVersions('1.0.0-beta.10', '1.0.0-beta.9'), 1);
+  assert.equal(compareVersions('1.0.0-beta.1', '0.52.2'), 1);
+  assert.equal(compareVersions('v1.0.0', '1.0.0'), 0);
 });
 await t('reports a newer version', async () => {
   assert.equal((await checkForUpdate('0.49.4', '', fake({ version: '0.50.0' })))?.version, '0.50.0');
