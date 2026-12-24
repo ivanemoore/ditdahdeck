@@ -49,9 +49,12 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+      # The website (ditdahdeck.com) is the site/ folder plus version.json, which the apps read for update notices.
+      # The web app itself (dist/) isn't published.
+      - run: cp dist/version.json site/
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
-        with: { path: dist }
+        with: { path: site }
 
   android:
     # Only when asked for (Run workflow) or for a release; not on every push.
