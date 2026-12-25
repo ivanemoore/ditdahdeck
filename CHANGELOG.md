@@ -7,6 +7,11 @@ The full history is in the git log; this lists what changed for users from 0.50 
   to the radio, so every reply arrived several times and the old connections kept reporting "Radio connection lost",
   which set off more reconnects and finally "The radio keeps disconnecting". Now only the newest connection hears the
   port, an old one closing late can't close the new one, and a failed attempt lets go of the port.
+- **Android: one connection at a time.** Plugging the radio in while DitDahDeck was already reconnecting could open
+  two connections, leaving one polling a closed port ("Port not open" every few seconds).
+- **FT8 keeps your audio choice after a reconnect.** The radio's sound card comes back a moment after its serial port;
+  FT8 used to switch to the phone's microphone for good. Now it listens on the default input only until the radio's
+  audio reappears, then switches back by itself.
 - **Spot me / Re-spot:** the activation bar's button says **Spot me** until this activation has been spotted, and opens
   the spot window (frequency, mode and comment) for that first spot; then it becomes **Re-spot**. An empty frequency
   in the spot window now says so instead of doing nothing.

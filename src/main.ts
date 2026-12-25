@@ -2855,6 +2855,9 @@ let rfiWarnings = 0;
 let dropTimes: number[] = [];
 
 async function attach(r: Radio & { stopCw?: () => void }, quiet = false): Promise<boolean> {
+  // Only one radio at a time: stop an earlier one still polling (two connects at once, e.g. plugging in during a reconnect).
+  const prev = radio;
+  if (prev && prev !== r) { radio = null; await prev.disconnect().catch(() => undefined); }
   usePttMethod(r);
   radio = r;
   // Only the current radio speaks: an old one (dropped, or a reconnect attempt that failed) can't report a "disconnect".
@@ -2920,8 +2923,15 @@ async function pickBluetooth(ask: boolean): Promise<BluetoothTransport> {
   ph.btAddress = dev.address; ph.btName = dev.name; save(settings);
   return new BluetoothTransport(dev);
 }
+let connecting = false;
 async function connectRadio(ask: boolean): Promise<void> {
   if (settings.rig === 'manual') { await attach(makeManual()); return; }
+  // One connect at a time: a second press (or the USB plug-in event) while one is under way would open the port twice.
+  if (connecting && !ask) return;
+  connecting = true;
+  try { await connectRadioNow(ask); } finally { connecting = false; }
+}
+async function connectRadioNow(ask: boolean): Promise<void> {
   const cp = settings.catPort;
   portAskNow = ask || cp.mode === 'ask';
   portChosen = null;
@@ -2935,7 +2945,7 @@ async function connectRadio(ask: boolean): Promise<void> {
     const ok = await attach(makeRadio(t), !!portChosen?.auto);
     if (ok && portChosen && cp.mode === 'auto') { settings.catPort = { ...cp, key: portChosen.key, label: portChosen.label }; save(settings); }
     // The remembered port didn't answer: ask which port to use.
-    if (!ok && portChosen?.auto) { flash(`No answer on ${portChosen.label} — choose the radio's port`, true); await connectRadio(true); }
+    if (!ok && portChosen?.auto) { flash(`No answer on ${portChosen.label} — choose the radio's port`, true); await connectRadioNow(true); }
   } catch (e) { if ((e as Error).name !== 'NotFoundError') log('err', (e as Error).message); }
   finally { portAskNow = false; }
 }
@@ -5651,7 +5661,8 @@ phone = initPhone({
   tune: (dir) => void tuneBy(dir * step),
   ptt: (on) => { if (st.connected) void setPtt(on); },
   connected: () => !!st.connected,
-  connectUsb: () => { if (!st.connected && !settings.phone.useBluetooth) void connectRadio(false); },
+  // Plugged in: connect, unless DitDahDeck is already reconnecting to it.
+  connectUsb: () => { if (!st.connected && !reconnecting && !settings.phone.useBluetooth) void connectRadio(false); },
 });
 
 $('#phBattBtn').addEventListener('click', () => { void askBatteryExempt(); setTimeout(fillSettingsForm, 4000); });

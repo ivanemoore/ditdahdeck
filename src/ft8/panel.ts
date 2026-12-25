@@ -424,6 +424,7 @@ export function initFt8(deps: Ft8Deps) {
   }
   async function start() {
     $('f8Status').textContent = 'Opening audio…';
+    waitingFor = false;
     try {
       let input = S().input;
       if (!input) {
@@ -440,7 +441,15 @@ export function initFt8(deps: Ft8Deps) {
         if (inputs.length && !inputs.some((d) => d.id === input)) {
           const byName = S().inputLabel ? inputs.find((d) => d.label === S().inputLabel) : undefined;
           const found = byName?.id || guessRadioDevice(inputs, deps.settings().rig) || '';
-          if (found !== input) { deps.log('info', `Audio input moved: now using ${inputs.find((d) => d.id === found)?.label ?? 'the default input'}`); input = found; S().input = found; deps.save(); }
+          if (found) {
+            if (found !== input) { deps.log('info', `Audio input moved: now using ${inputs.find((d) => d.id === found)?.label ?? found}`); input = found; S().input = found; deps.save(); }
+          } else {
+            // The radio's sound card isn't there yet (it comes back a moment after the radio reconnects): listen on the
+            // default input for now, keep the chosen one, and switch back when it appears.
+            deps.log('info', `${S().inputLabel || 'The radio\'s audio'} isn't there yet: using the default input until it is`);
+            input = '';
+            waitingFor = true;
+          }
         }
       }
       await engine.start(input || undefined);
@@ -454,7 +463,7 @@ export function initFt8(deps: Ft8Deps) {
       deps.log('info', `FT8 listening on ${label ?? 'default input'} at ${engine.sampleRate} Hz${engine.deviceRate && engine.deviceRate !== engine.sampleRate ? ` (device reports ${engine.deviceRate} Hz)` : ''}`);
       silentSince = 0;
       inputLabel = label ?? 'the default input';
-      if (!input) deps.flash('Listening on the default input — choose the radio\'s USB audio in Settings → Radio', true);
+      if (!input && !waitingFor) deps.flash('Listening on the default input — choose the radio\'s USB audio in Settings → Radio', true);
     } catch (e) {
       $('f8Status').textContent = `Audio error: ${(e as Error).message}`;
       deps.flash(`Can't open audio: ${(e as Error).message}`, true);
@@ -467,6 +476,23 @@ export function initFt8(deps: Ft8Deps) {
     $('f8Status').textContent = 'Connect the radio to start listening';
   }
   let inputLabel = '';
+  /** Listening on the default input because the chosen one was missing: switch back as soon as it shows up. */
+  let waitingFor = false;
+  let backTimer: ReturnType<typeof setTimeout> | null = null;
+  navigator.mediaDevices?.addEventListener?.('devicechange', () => {
+    if (!waitingFor || !engine.running) return;
+    if (backTimer) clearTimeout(backTimer);
+    backTimer = setTimeout(async () => {
+      backTimer = null;
+      if (!waitingFor || !engine.running) return;
+      const { inputs } = await listAudioDevices().catch(() => ({ inputs: [] as { id: string; label: string }[] }));
+      const back = inputs.find((d) => d.id === S().input) ?? (S().inputLabel ? inputs.find((d) => d.label === S().inputLabel) : undefined);
+      if (!back) return;
+      waitingFor = false;
+      deps.log('info', `Radio audio is back: listening on ${back.label}`);
+      stop(); await start();
+    }, 1500);
+  });
   /** When the input has been silent this long, say so (and how to fix it). */
   let silentSince = 0;
   let lastTxAt = 0;
