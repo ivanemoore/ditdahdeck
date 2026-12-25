@@ -237,7 +237,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
   <section class="wfstrip" id="wfStrip" hidden>
     <div class="wfbar">
       <select id="wfMode" class="sm" aria-label="Waterfall mode" hidden>
-        <option value="">Watch &amp; tune</option><option value="psk">PSK</option><option value="rtty">RTTY</option><option value="olivia">Olivia</option><option value="hell">Feld Hell</option><option value="fldigi">fldigi</option><option value="wspr">WSPR</option>
+        <option value="">Watch &amp; tune</option><option value="psk">PSK</option><option value="rtty">RTTY</option><option value="olivia">Olivia</option><option value="hell">Feld Hell</option><option value="fldigi">fldigi</option><option value="js8">JS8</option><option value="wspr">WSPR</option>
       </select>
       <span class="wfctl" data-wfm="psk"><select id="pskBaud" class="sm" aria-label="PSK speed"><option value="PSK31">PSK31</option><option value="PSK63">PSK63</option><option value="PSK125">PSK125</option></select></span>
       <span class="wfctl" data-wfm="rtty">
@@ -253,6 +253,13 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
         <label class="hint inl" title="DitDahDeck keys the radio while fldigi transmits. Turn this off if fldigi keys the radio itself (its own rig control, or flrig)."><input type="checkbox" id="fldKey" checked /> Key radio</label>
       </span>
       <span class="wfctl" data-wfm="psk rtty olivia hell fldigi"><label class="hint inl" data-wfm="psk rtty"><input type="checkbox" id="pskAfc" checked /> AFC</label><span class="pill mono" id="pskHz">—</span><span class="qbar" title="Signal quality"><i id="pskQ"></i></span><button class="sm" id="kbdLane" data-wfm="psk rtty olivia hell" title="Move to the clearest spot on the waterfall (no signals there for the last half minute) to call CQ">Find spot</button><button class="sm" id="pskClear">Clear</button></span>
+      <span class="wfctl" data-wfm="js8">
+        <select id="js8Sub" class="sm" aria-label="JS8 speed" title="JS8 speed: Normal is what most stations use"><option value="Normal">Normal (15 s)</option><option value="Fast">Fast (10 s)</option><option value="Turbo">Turbo (6 s)</option><option value="Slow">Slow (30 s)</option></select>
+        <label class="hint inl" title="Your transmit offset in the audio passband (click the waterfall to move it)">TX <input id="js8Hz" class="sm secs" inputmode="numeric" value="1000" /> Hz</label>
+        <button class="sm" id="js8Cq" title="Call CQ (your call and grid to @ALLCALL)">CQ</button>
+        <button class="sm" id="js8Hb" title="Send a heartbeat (your call and grid), so others see you're on">HB</button>
+        <span class="pill mono" id="js8Clock" title="Seconds left in this JS8 cycle">—</span>
+      </span>
       <span class="wfctl" data-wfm="wspr">
         <select id="wsprPwr" class="sm" aria-label="Reported power"></select>
         <label class="hint inl">TX <select id="wsprEvery" class="sm"><option value="1">every cycle</option><option value="3">1 in 3</option><option value="5" selected>1 in 5</option><option value="10">1 in 10</option></select></label>
@@ -272,6 +279,16 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="pskrx mono" id="pskRx" data-wfm="psk rtty olivia fldigi"></div>
     <div class="hellrx" data-wfm="hell"><canvas id="hellCanvas" height="84"></canvas></div>
     <div class="wsprrx" id="wsprRx" data-wfm="wspr"></div>
+    <div class="js8rx" data-wfm="js8">
+      <div class="js8act"><div class="js8h"><b>Band activity</b><button class="mini" id="js8ClearAct" title="Clear">Clear</button></div><div id="js8Act" class="mono"></div></div>
+      <div class="js8calls"><div class="js8h"><b>Calls heard</b></div><div id="js8Calls"></div></div>
+    </div>
+    <div class="psktx js8tx" data-wfm="js8">
+      <span class="hint">To</span><input id="js8To" class="sm" style="width:7em" placeholder="(everyone)" autocomplete="off" aria-label="Directed to" title="Who the message is for: click a call heard, type one, or leave empty" />
+      <input id="js8Text" class="grow" placeholder="Type a message, Enter to send (e.g. SNR?, GRID?, or text)" autocomplete="off" />
+      <button class="sm" id="js8Send">Send</button><button class="sm" id="js8Stop">Stop</button>
+      <span class="hint ell" id="js8TxNote"></span>
+    </div>
     <div class="psktx" data-wfm="psk rtty olivia hell fldigi">
       <input id="pskText" class="grow" placeholder="Type text, Enter to send" autocomplete="off" />
       <div class="chips" id="pskMacros"></div>

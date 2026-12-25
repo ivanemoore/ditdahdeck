@@ -8,6 +8,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, type Page } from 'playwright';
 import { encodeRtty } from '../src/digi/rtty';
+import { COSTAS, js8Audio, js8Encode, JS8_SUBMODES } from '../src/digi/js8/js8';
+import { buildMessageFrames } from '../src/digi/js8/varicode';
 
 const PORT = 4179;
 const URL = `http://localhost:${PORT}/?demo`;
@@ -138,13 +140,35 @@ async function main() {
       ok(tx >= 1450 && tx + 50 <= 2485, `clear spot between the signals (${tx} Hz)`);
       await pg.context().close();
     }
+    // ---- JS8: a generated cycle through the app's decoder worker ----
+    {
+      const pg = await page(READY);
+      await pg.click('#btnDemo'); await pg.waitForTimeout(1200);
+      await pg.selectOption('#opMode', 'digi'); await pg.waitForTimeout(800);
+      await pg.selectOption('#f8Mode', 'JS8'); await pg.waitForTimeout(600);
+      ok(await pg.isVisible('#js8Act') && await pg.isVisible('#js8Text'), 'JS8: band activity and message line shown');
+      const f = buildMessageFrames({ mycall: 'G4ABC', mygrid: 'IO91', text: 'K7STY SNR?', submode: 0 })[0];
+      const x = new Float32Array(15 * 12000);
+      let seed = 7;
+      for (let i = 0; i < x.length; i++) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; x[i] = 0.02 * (seed / 0x7fffffff - 0.5); }
+      const sig = js8Audio(js8Encode(f.type, f.frame, COSTAS.original), JS8_SUBMODES.Normal, 1500, 12000, 0.03);
+      for (let i = 0; i < sig.length; i++) x[6000 + i] += sig[i];
+      await pg.evaluate((a) => (window as unknown as { __js8feed: (s: Float32Array) => Promise<void> }).__js8feed(Float32Array.from(a)), Array.from(x));
+      let got = false;
+      for (let i = 0; i < 20 && !got; i++) { await pg.waitForTimeout(500); got = (await pg.textContent('#js8Act'))!.includes('G4ABC: K7STY SNR?'); }
+      ok(got, 'JS8 decodes a directed message');
+      ok(await pg.isVisible('#js8Act .js8line.me'), 'JS8: a message to me is highlighted');
+      await pg.click('#js8Calls [data-call="G4ABC"]');
+      ok(await pg.inputValue('#js8To') === 'G4ABC' && await pg.inputValue('#qCall') === 'G4ABC', 'JS8: clicking a call heard picks it to send to and logs it');
+      await pg.context().close();
+    }
     // ---- Digital screen: modes, RTTY decode, resizing ----
     {
       const pg = await page(READY);
       await pg.click('#btnDemo'); await pg.waitForTimeout(1200);
       await pg.selectOption('#opMode', 'digi'); await pg.waitForTimeout(800);
       const modes = await pg.$$eval('#f8Mode option', (o) => o.map((x) => (x as HTMLOptionElement).value).join(','));
-      ok(modes === 'FT8,FT4,PSK31,PSK63,PSK125,RTTY,OLIVIA,HELL,FLDIGI,WSPR', `mode menu: ${modes}`);
+      ok(modes === 'FT8,FT4,PSK31,PSK63,PSK125,RTTY,OLIVIA,HELL,FLDIGI,JS8,WSPR', `mode menu: ${modes}`);
       await pg.selectOption('#f8Mode', 'RTTY'); await pg.waitForTimeout(600);
       ok(await pg.evaluate(() => document.querySelector('#wfStrip')!.parentElement!.id === 'ft8View'), 'RTTY runs inside the Digital screen');
       ok(!(await pg.isVisible('.f8cols')) && await pg.isVisible('#rtShift'), 'FT8 parts hidden, RTTY controls shown');

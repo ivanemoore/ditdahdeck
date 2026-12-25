@@ -301,7 +301,9 @@ export interface Ft8Settings {
   spotsWin?: boolean;
   /** Where the radio was the last time the Digital screen was used: going back there returns to it. */
   lastFreqHz?: number;
-  other?: string;       // Digital screen in a keyboard/beacon mode (PSK31, RTTY, OLIVIA, HELL, FLDIGI, WSPR); '' = FT8/FT4
+  other?: string;       // Digital screen in a keyboard/beacon mode (PSK31, RTTY, OLIVIA, HELL, FLDIGI, JS8, WSPR); '' = FT8/FT4
+  /** Built-in JS8: speed and transmit offset. */
+  js8?: { submode: 'Normal' | 'Fast' | 'Turbo' | 'Slow'; txHz: number };
   input: string;        // audio input deviceId ('' = default)
   /** The input's name, to find it again if its id changes (Android, replugged USB). */
   inputLabel?: string;

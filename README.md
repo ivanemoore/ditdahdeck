@@ -85,6 +85,8 @@ logbook and uploads, with screenshots.
   along, or work one side yourself with a paddle, key, MIDI adapter or your keyer's sidetone, without transmitting;
   LICW lessons, a warm-up on your weakest characters, made-up QSOs (also with stations from your own log), and
   recordings you can export and import.
+- **JS8 built in:** decodes and sends JS8 (JS8Call's mode) in Normal, Fast, Turbo and Slow: band activity, calls
+  heard, CQ, heartbeats, directed commands (SNR?, GRID?, 73…) and free text, compatible with JS8Call.
 - **Keyboard modes and WSPR:** the Digital screen also reads and sends PSK31/63/125, RTTY (45.45–75 baud,
   170–850 Hz shift), Olivia (4/125 to 32/1000), Contestia and Feld Hell, every other fldigi mode through a running fldigi, a WSPR beacon, and a WSPR decoder that lists
   everything heard each two-minute cycle (with optional WSPRnet upload). The Band menu knows each mode's usual
@@ -137,6 +139,8 @@ The [How-To guide](docs/HOWTO.md#3-set-up-your-radio) has the details.
 - The G90 power and S-meter scales, and the QMX in general (written from QRP Labs' CAT manual and tested
   against a simulator).
 - FT-710 meter calibration and some Rig ▾ panel commands (taken from the FTDX10 CAT manual, the same family).
+- JS8 on the air (a port of JS8Call's encoder, decoder and message format, tested against generated signals and
+  its own encoder; not yet against JS8Call itself).
 - PSK, RTTY, Olivia, Contestia, Feld Hell and WSPR (send and decode) on the air, and the fldigi bridge against a real fldigi: they're tested against generated signals
   with noise, not yet against real stations. WSPR decoding is a little less sensitive than WSJT-X (about −25 dB
   against −28 dB).
@@ -201,7 +205,9 @@ send: spots, uploads, sync to your own Google Drive, and an anonymous usage repo
 
 ## License
 DitDahDeck is free software under the [GNU General Public License v3.0 or later](LICENSE). It includes the
-[ft8ts](https://www.npmjs.com/package/@e04/ft8ts) FT8/FT4 decoder (GPL-3.0), Leaflet (BSD-2-Clause) and
+[ft8ts](https://www.npmjs.com/package/@e04/ft8ts) FT8/FT4 decoder (GPL-3.0), a port of
+[JS8Call](https://github.com/js8call/js8call)'s JS8 encoder, decoder, message format and word list (GPL-3.0; Jordan
+Sherer KN4CRD, Allan Bazinet W6BAZ and contributors), Leaflet (BSD-2-Clause) and
 Ham2K's callsign libraries (MIT), MapLibre GL JS (BSD-3-Clause) and maplibre-gl-leaflet (ISC). Maps from
 [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://openmaptiles.org), data © OpenStreetMap contributors.
 

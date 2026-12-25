@@ -59,7 +59,7 @@ const MAX_HZ = 3000;
 export const ft8Html = (programs: string[]) => `
 <section class="ft8" id="ft8View" hidden>
   <div class="f8head">
-    <select id="f8Mode" class="sm f8title" aria-label="Mode"><optgroup label="WSJT"><option>FT8</option><option>FT4</option></optgroup><optgroup label="Keyboard"><option value="PSK31">PSK31</option><option value="PSK63">PSK63</option><option value="PSK125">PSK125</option><option value="RTTY">RTTY</option><option value="OLIVIA">Olivia</option><option value="HELL">Feld Hell</option><option value="FLDIGI" title="Any fldigi mode (MFSK, DominoEX, THOR, MT63, Throb…) through a running fldigi">fldigi…</option></optgroup><optgroup label="Beacon"><option value="WSPR">WSPR</option></optgroup></select>
+    <select id="f8Mode" class="sm f8title" aria-label="Mode"><optgroup label="WSJT"><option>FT8</option><option>FT4</option></optgroup><optgroup label="Keyboard"><option value="PSK31">PSK31</option><option value="PSK63">PSK63</option><option value="PSK125">PSK125</option><option value="RTTY">RTTY</option><option value="OLIVIA">Olivia</option><option value="HELL">Feld Hell</option><option value="FLDIGI" title="Any fldigi mode (MFSK, DominoEX, THOR, MT63, Throb…) through a running fldigi">fldigi…</option></optgroup><optgroup label="Messaging"><option value="JS8" title="JS8 (JS8Call's mode): keyboard chat, heartbeats and directed messages in 15-second slots">JS8</option></optgroup><optgroup label="Beacon"><option value="WSPR">WSPR</option></optgroup></select>
     <select id="f8Band" class="sm" aria-label="Band"></select>
     <div class="spacer"></div>
     <span class="hint" id="f8Dt" title="Median time offset (DT) of recent decodes">DT —</span>
@@ -973,9 +973,10 @@ export function initFt8(deps: Ft8Deps) {
         { ico: ib('follow'), text: 'Stay at the bottom: keep showing the newest lines.' },
         { ico: '<span class="mono"><b class="txing">TX</b> K1ABC N0CALL DM43</span>', text: 'What you sent; messages to you are highlighted; <b>✓ Logged</b> when a QSO is logged; notes say what happened (skipped, gave up, next in line).' },
       ] },
-      { id: 'kbd', title: 'Keyboard modes and WSPR', rows: [
+      { id: 'kbd', title: 'Keyboard modes, JS8 and WSPR', rows: [
         { ico: tb('PSK31') + tb('RTTY'), text: 'PSK, RTTY, Olivia/Contestia, Feld Hell and fldigi: click a signal on the waterfall to receive it; type and press Enter or <b>Send</b>; <b>CQ</b>, <b>Answer</b>, <b>Exch</b> and <b>73</b> are macros, <b>Stop</b> stops sending. Click a callsign in the text to put it in the log bar.' },
         { ico: tb('Find spot') + tb('Band…'), text: '<b>Find spot</b> moves to a quiet stretch; <b>Band…</b> lists each mode\'s usual frequencies.' },
+        { ico: tb('JS8'), text: 'JS8 (built in): <b>Band activity</b> fills in at the end of each cycle (Normal 15 s; Fast, Turbo and Slow too). Click a call to talk to it (it goes in <b>To</b> and the log bar), type a command (SNR?, GRID?, 73) or text and press Enter. <b>CQ</b> and <b>HB</b> send a CQ or a heartbeat; click the waterfall to set your transmit offset. One frame goes out each cycle; <b>Stop</b> stops.' },
         { ico: tb('WSPR'), text: '<b>Start beacon</b> transmits WSPR; <b>Decode</b> lists stations heard every even minute; <b>Upload</b> reports them to WSPRnet.' },
       ] },
     ];

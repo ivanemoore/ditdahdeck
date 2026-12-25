@@ -12,7 +12,7 @@ from the computer app connected to an FT-710 during a POTA activation; the phone
 4. [The main screen](#4-the-main-screen)
 5. [Hunting: spots and the log bar](#5-hunting-spots-and-the-log-bar)
 6. [Activating](#6-activating)
-7. [The Digital screen: FT8, FT4, PSK, RTTY, Olivia, Hell, WSPR](#7-the-digital-screen-ft8-ft4-psk-rtty-olivia-hell-wspr) (and fldigi's modes)
+7. [The Digital screen: FT8, FT4, PSK, RTTY, Olivia, Hell, JS8, WSPR](#7-the-digital-screen-ft8-ft4-psk-rtty-olivia-hell-js8-wspr) (and fldigi's modes)
 8. [CW](#8-cw)
 9. [The logbook](#9-the-logbook)
 10. [After the activation: log files and uploads](#10-after-the-activation-log-files-and-uploads)
@@ -475,11 +475,11 @@ each), and:
 - The count at the top shows progress toward the program's goal (10 for POTA, 4 for SOTA, 44 for WWFF).
 - The SSB / CW / Digital menu switches screens; your activation keeps going.
 
-## 7. The Digital screen: FT8, FT4, PSK, RTTY, Olivia, Hell, WSPR
+## 7. The Digital screen: FT8, FT4, PSK, RTTY, Olivia, Hell, JS8, WSPR
 
 Pick **Digital** in the SSB / CW / Digital menu at the top. Listening starts by itself when the radio is connected.
 **Spots** shows the spots for the selected mode in a window beside it (like **Map** and **Logbook**). The mode menu at the
-top left picks FT8 or FT4 (described first) or one of the [other digital modes](#other-digital-modes-psk-rtty-olivia-contestia-feld-hell-fldigi-and-wspr).
+top left picks FT8 or FT4 (described first) or one of the [other digital modes](#other-digital-modes-psk-rtty-olivia-contestia-feld-hell-fldigi-and-wspr), or [JS8](#js8).
 
 ![The Digital screen](howto/05-digital.png)
 
@@ -580,6 +580,27 @@ Digital screen remembers the mode you last used.
   sent a report, name, QTH or grid ("UR RST 579", "NAME IS BOB"), those fill in too.
 - With **PSK Reporter** on (Settings → Digital), stations that identify themselves ("DE K7ABC") are
   reported once every 10 minutes, with the signal-to-noise ratio measured on the waterfall.
+
+### JS8
+
+JS8 is JS8Call's keyboard mode: FT8's kind of signal (8 tones, 15-second cycles, decodes well below the noise)
+carrying chat, heartbeats and directed commands. DitDahDeck has it built in: pick **JS8** in the mode menu. No
+JS8Call needed (if you'd rather run JS8Call, DitDahDeck still logs its contacts: Settings → Digital → Companion apps).
+
+- **Listening:** at the end of each cycle the decodes appear in **Band activity**, one line per station by its audio
+  offset, with SNR and time. A message spread over several frames (cycles) builds up on one line and ends with ♢.
+  Messages for your call are highlighted. **Calls heard** lists the stations (with grid and SNR) from the last hour.
+- **Speed:** Normal (15 s cycles) is what most stations use; Fast (10 s), Turbo (6 s) and Slow (30 s) are there too.
+  Everyone in a QSO must use the same speed. The usual dial is 14.078 on 20 m, 7.078 on 40 m, 3.578 on 80 m (the
+  Band menu has them all), USB / DATA-U, signals between about 500 and 2500 Hz.
+- **Sending:** click a call heard (it goes in **To** and the log bar), then type a command or text and press Enter:
+  `SNR?`, `GRID?`, `INFO?`, `HEARING?`, `ACK`, `73`, `SNR -12`, or any words. With **To** empty, what you type goes
+  out as it is (start it with a call or `@ALLCALL` to address someone). **CQ** sends your call and grid to everyone;
+  **HB** sends a heartbeat. One frame goes out each cycle, starting at the next cycle; a long message takes several.
+  **Stop** stops. Click the waterfall to set your transmit offset (**TX … Hz**; stay out of others' way).
+- **Logging:** JS8 contacts are logged by hand in the log bar (mode JS8).
+- Not built in (yet): JS8Call's automatic replies (it answers `SNR?` and the like by itself), message storage and
+  relays, and the heartbeat network. Those need JS8Call.
 
 The **Waterfall** button in the main toolbar still shows a plain waterfall at the bottom of the main screen: click a
 signal to tune the radio to it.

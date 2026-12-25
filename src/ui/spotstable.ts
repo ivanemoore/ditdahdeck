@@ -500,6 +500,7 @@ function digiModeForSpot(sp: Spot): string {
   if (psk) return `PSK${psk[1]}`;
   if (u.startsWith('OLIVIA') || u.startsWith('CONTESTI')) return 'OLIVIA';
   if (u === 'FELDHELL' || u === 'HELL') return 'HELL';
+  if (u.startsWith('JS8')) return 'JS8';
   // Other fldigi modes: through the fldigi bridge.
   if (/^(MFSK|DOMINO|DOMX|THOR|MT63|THROB|HELL)/.test(u)) return 'FLDIGI';
   return '';
@@ -529,8 +530,10 @@ async function goToSpot(sp: Spot, r: Radio, m: ReturnType<typeof rigModeForSpot>
       void D.ft8.huntCall(sp.call);
     } else {
       // Keyboard modes: the dial below the signal, so it sits at the mode's usual audio frequency on the waterfall.
+      // JS8: the band's usual JS8 dial, when the signal is in its passband (everyone there shares one dial).
       const audio = otherFreqs(dm)?.audioHz ?? 1500;
-      await r.setFrequency(Math.round(sp.freqHz - audio));
+      const js8Dial = dm === 'JS8' && band ? otherFreqs('JS8')?.dials[band] : undefined;
+      await r.setFrequency(js8Dial && sp.freqHz > js8Dial + 100 && sp.freqHz < js8Dial + 3000 ? js8Dial : Math.round(sp.freqHz - audio));
       await r.setMode(dataMode);
       if (D.strip.KBD_MODES.includes(dm as typeof D.strip.wfMode)) D.strip.startKbdDecoder(audio);
     }

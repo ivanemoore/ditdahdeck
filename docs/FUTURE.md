@@ -25,12 +25,10 @@ In the meantime, run WSJT-X 3.2 for JTTY and turn on Settings → Digital → Co
 QSOs still land in DitDahDeck's log.
 
 ## Other ideas
-- **JS8 built in.** Today JS8Call runs alongside and DitDahDeck logs its QSOs. A native JS8 needs its own decoder
-  (JS8 uses a different error-correcting code and sync pattern from FT8, so the FT8 library can't decode it) and
-  JS8Call's message layer, including its ~262,000-word compression list for free text. Planned in two stages:
-  receive and decode first, then transmit with multi-frame messages.
+- **More JS8.** JS8 is built in (receive and send). Still JS8Call-only: automatic replies to SNR?/GRID?/INFO?,
+  stored messages and relays, the heartbeat network, and decoding several speeds at once.
 - **More radios.** FlexRadio (SmartSDR CAT) is the obvious next one; meanwhile rigctld or FLRig can drive it.
 
-Done since this list was written: Kenwood (TS-480, TS-590, TS-890, TS-990) and Elecraft (KX2, KX3, K3, K4) radios, decoded messages on the waterfall, WSPR Type 2 and 3 messages, Contestia and an
+Done since this list was written: JS8 built in, Kenwood (TS-480, TS-590, TS-890, TS-990) and Elecraft (KX2, KX3, K3, K4) radios, decoded messages on the waterfall, WSPR Type 2 and 3 messages, Contestia and an
 fldigi bridge for the other fldigi modes, supply voltage on the G90 and QMX where the radio answers, and the rest of
 main.ts split into modules.

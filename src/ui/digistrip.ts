@@ -26,6 +26,7 @@ import { toUnit } from '../units';
 import { detailsFrom, sendersIn } from '../digi/qsotext';
 import { WSPRNET_URL, wsprnetBodies } from '../net/wsprnet';
 import { FldigiBridge, FLDIGI_PORT } from '../net/fldigi';
+import { initJs8Ui } from './js8ui';
 import { canTcp, TcpTransport } from '../platform';
 import { nativeAudio, playNative, usbAudioInfo } from '../nativeaudio';
 
@@ -67,7 +68,7 @@ const S = D.settings;
 const { flash, log, cwPitch, myLatLon, openCallCard, powerOk, renderSpots, setRstDefaults, visibleSpots, SIG_COLORS, qFreq, qMode } = D;
 const save = (_s: Settings) => saveSettings(D.settings());
 const CW_PITCH = 600;
-type WfMode = '' | 'psk' | 'rtty' | 'olivia' | 'hell' | 'fldigi' | 'wspr';
+type WfMode = '' | 'psk' | 'rtty' | 'olivia' | 'hell' | 'fldigi' | 'js8' | 'wspr';
 let wfMode: WfMode = '';
 /** The keyboard-mode receiver in use (PSK, RTTY, Olivia or Hell). */
 interface KbdRx { readonly freq: number; quality: number; afc?: boolean; setFreq(hz: number): void; process(x: Float32Array): void }
@@ -90,7 +91,7 @@ const wf: WaterfallStrip = new WaterfallStrip($('#wfCanvas') as HTMLCanvasElemen
       return { hz: a, label: sp.call, color: SIG_COLORS[sp.sig] ?? '#ffb020' };
     }).filter((m) => m.hz > 50 && m.hz < wf.maxHz - 50);
   },
-  cursorHz: () => (KBD_MODES.includes(wfMode) && pskDec ? pskDec.freq : wfMode === 'wspr' ? Number(inp('#wsprHz').value) || 1500 : null),
+  cursorHz: () => (KBD_MODES.includes(wfMode) && pskDec ? pskDec.freq : wfMode === 'js8' ? js8.txHz : wfMode === 'wspr' ? Number(inp('#wsprHz').value) || 1500 : null),
   onPick: (rf, audio) => {
     if (KBD_MODES.includes(wfMode)) {
       // PSK/Hell: snap to the trace. RTTY: the click is between the two tones. Olivia: the middle of the signal.
@@ -101,6 +102,7 @@ const wf: WaterfallStrip = new WaterfallStrip($('#wfCanvas') as HTMLCanvasElemen
       return;
     }
     if (wfMode === 'wspr') return;
+    if (wfMode === 'js8') { js8.setTxHz(audio); $('#wfInfo').textContent = `JS8 transmit offset ${Math.round(audio)} Hz`; return; }
     if (!D.radio() || !D.st().connected) { $('#wfInfo').textContent = `${(rf / 1000).toFixed(2)} kHz (connect the radio to tune)`; return; }
     // CW: rf is already the clicked signal's frequency, so tuning the dial there puts it at the pitch (zero beat).
     if (D.st().mode.startsWith('CW')) { D.cwDec()?.setTone(cwPitch()); void D.radio()!.setFrequency(Math.round(rf / 10) * 10).catch((e) => log('err', e.message)); return; }
@@ -178,7 +180,7 @@ const wfHome = { parent: $('#wfStrip').parentElement!, next: $('#wfStrip').nextE
 async function setDigiOther(m: string | null) {
   const strip = $('#wfStrip') as HTMLElement, sel = $('#wfMode') as HTMLSelectElement;
   if (m && S().ft8Mode) {
-    const wm: WfMode = m.startsWith('PSK') ? 'psk' : m === 'RTTY' ? 'rtty' : m === 'OLIVIA' ? 'olivia' : m === 'HELL' ? 'hell' : m === 'FLDIGI' ? 'fldigi' : 'wspr';
+    const wm: WfMode = m.startsWith('PSK') ? 'psk' : m === 'RTTY' ? 'rtty' : m === 'OLIVIA' ? 'olivia' : m === 'HELL' ? 'hell' : m === 'FLDIGI' ? 'fldigi' : m === 'JS8' ? 'js8' : 'wspr';
     if (m.startsWith('PSK')) ($('#pskBaud') as HTMLSelectElement).value = m;
     if (strip.parentElement !== $('#ft8View')) $('#ft8View').insertBefore(strip, $('#ft8View .f8head').nextSibling);
     strip.classList.add('indigi');
@@ -230,6 +232,11 @@ $('#wfMode').addEventListener('change', () => {
     renderPskMacros();
     if (wfMode === 'fldigi' && !fld) void connectFldigi();
   } else { pskDec = null; wf.onSamples = null; }
+  if (wfMode === 'js8') {
+    if (D.radio() && D.st().connected && D.radio()!.caps.modes.includes('DATA-U') && D.st().mode !== 'DATA-U') void D.radio()!.setMode('DATA-U').catch(() => undefined);
+    js8.start();
+    $('#wfInfo').textContent = 'JS8: click a call to talk to it; click the waterfall to set your transmit offset.';
+  } else js8.stop();
   if (wfMode === 'wspr') {
     const sel = $('#wsprPwr') as HTMLSelectElement;
     if (!sel.options.length) sel.innerHTML = WSPR_POWERS.map((d) => `<option value="${d}">${d} dBm (${d >= 30 ? `${Math.round(10 ** ((d - 30) / 10))} W` : `${Math.round(10 ** ((d - 30) / 10) * 1000)} mW`})</option>`).join('');
@@ -255,7 +262,7 @@ $('#wfMode').addEventListener('change', () => {
 const oliviaMode = () => { const v = ($('#olMode') as HTMLSelectElement).value; const [t, b] = v.replace(/^c/, '').split('/').map(Number); return { tones: t || 8, bw: b || 250, contestia: v.startsWith('c') }; };
 const rttyOpts = () => ({ shift: Number(($('#rtShift') as HTMLSelectElement).value) || 170, baud: Number(($('#rtBaud') as HTMLSelectElement).value) || 45.45, reverse: inp('#rtRev').checked });
 /** The mode name for the log bar and ADIF. */
-const kbdLogMode = () => (wfMode === 'fldigi' ? fldigiLogMode(fld?.modem ?? '') : wfMode === 'psk' ? ($('#pskBaud') as HTMLSelectElement).value : wfMode === 'rtty' ? 'RTTY' : wfMode === 'olivia' ? (oliviaMode().contestia ? 'CONTESTI' : 'OLIVIA') : 'HELL');
+const kbdLogMode = () => (wfMode === 'js8' ? 'JS8' : wfMode === 'fldigi' ? fldigiLogMode(fld?.modem ?? '') : wfMode === 'psk' ? ($('#pskBaud') as HTMLSelectElement).value : wfMode === 'rtty' ? 'RTTY' : wfMode === 'olivia' ? (oliviaMode().contestia ? 'CONTESTI' : 'OLIVIA') : 'HELL');
 
 // ---- Keyboard modes: receive ----
 // ---- Clear spot for the keyboard modes: the quietest stretch of the waterfall wide enough for the signal ----
@@ -440,6 +447,7 @@ async function playTx(samples: Float32Array, rate: number, onEnd: () => void): P
   src.start();
   return { stop: () => { try { src.stop(); } catch { /* ended */ } } };
 }
+const js8 = initJs8Ui({ settings: S, st: D.st, radio: D.radio, wf, playTx, setPtt: D.setPtt, flash, log, powerOk, openCallCard, qCall: D.qCall, qMode });
 async function pskSend(text: string) {
   if (!text.trim()) return;
   if (wfMode === 'fldigi') { await fldigiSend(text); return; }
@@ -732,6 +740,7 @@ if (S().waterfall.show) void showWaterfall(true);
 
 /** Stop a PSK or WSPR transmission under way (the phone was locked, a call came in…). */
 function stopTx() {
+  js8.stopTx();
   for (const t of [pskTx, wsprTx]) { try { t?.stop(); } catch { /* already stopped */ } }
   if (fld?.tx) void fld.abort().catch(() => undefined);
   pskTx = null; wsprTx = null;

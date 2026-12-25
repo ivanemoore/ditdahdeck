@@ -3,6 +3,11 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **JS8 built in** (Digital screen → JS8): decodes every JS8 cycle (Normal, Fast, Turbo or Slow) and shows the band
+  activity and the calls heard, with messages for you highlighted; sends CQs, heartbeats, directed commands (SNR?,
+  GRID?, 73…) and free text, one frame a cycle. A port of JS8Call's encoder, decoder and message format (GPL-3.0),
+  so it talks to JS8Call; its word list for free text loads the first time it's needed. Spots in JS8 open it.
+- **Under the hood:** the CW strip, online logbook uploads and the activation dashboard moved out of main.ts.
 - **Kenwood and Elecraft radios:** TS-480, TS-590S/SG, TS-890S and TS-990S, and the KX2, KX3, K3/K3S and K4, on one
   driver for Kenwood-style CAT: tuning, mode (each radio's data mode for FT8, with the USB audio sent on transmit),
   power, meters, split, the tuner and keyboard CW through the radio's keyer. Find my radio recognises them (the
