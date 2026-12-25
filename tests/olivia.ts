@@ -1,4 +1,4 @@
-import { encodeBlock, encodeOlivia, OliviaDecoder, oliviaLayout } from '../src/digi/olivia';
+import { contestiaCode, encodeBlock, encodeOlivia, OliviaDecoder, oliviaLayout, type OliviaMode } from '../src/digi/olivia';
 let failed = 0;
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) failed++; };
 let seed = 9; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
@@ -7,8 +7,8 @@ const L = oliviaLayout({ tones: 8, bw: 250 }, 1500);
 ok(L.symLen === 512 && L.toneHz === 31.25 && L.firstCarrier === 89, `8/250 layout like fldigi (${JSON.stringify(L)})`);
 ok(oliviaLayout({ tones: 32, bw: 1000 }, 1500).symLen === 512, '32/1000 symbol length');
 ok(encodeBlock([65, 66, 67], 3).every((v) => v >= 0 && v < 8), 'block encodes to tone numbers');
-function run(text: string, tones: number, bw: number, txHz: number, rxHz: number, rate: number, noise: number) {
-  const m = { tones, bw };
+function run(text: string, tones: number, bw: number, txHz: number, rxHz: number, rate: number, noise: number, contestia = false) {
+  const m: OliviaMode = { tones, bw, contestia };
   const sig = encodeOlivia(text, m, txHz, rate, 0.5);
   const x = new Float32Array(sig.length + rate * 3);
   const off = rate;
@@ -28,5 +28,14 @@ o = run(msg, 16, 500, 1500, 1500, 44100, 0.3);
 ok(o.includes('K7STY K7STY'), `16/500 at 44.1 kHz: "${o}"`);
 o = run(msg, 32, 1000, 1500, 1500, 8000, 0.2);
 ok(o.includes('K7STY'), `32/1000: "${o}"`);
+// Contestia
+ok(contestiaCode('a') === 33 && contestiaCode(' ') === 59 && contestiaCode('\n') === 0 && contestiaCode('~') === 31, 'Contestia character set (fldigi)');
+ok(encodeBlock([33, 34, 35], 3, true).length === 32, 'Contestia blocks are 32 symbols');
+o = run(msg, 8, 250, 1500, 1500, 8000, 0.02, true);
+ok(o.includes('K7STY K7STY'), `Contestia 8/250 clean: "${o}"`);
+o = run(msg, 4, 125, 1510, 1500, 48000, 0.3, true);
+ok(o.includes('K7STY'), `Contestia 4/125, 10 Hz off, noisy, 48 kHz: "${o}"`);
+o = run(msg, 16, 1000, 1500, 1500, 44100, 0.2, true);
+ok(o.includes('K7STY'), `Contestia 16/1000: "${o}"`);
 console.log(failed ? `${failed} FAILED` : 'All Olivia tests passed');
 process.exit(failed ? 1 : 0);

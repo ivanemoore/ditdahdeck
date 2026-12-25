@@ -130,6 +130,8 @@ export interface Settings {
   vk: { source: 'auto' | 'dvs' | 'clips'; labels: string[]; level: number; repeatSec: number };
   alerts: AlertSettings;
   psk: { upload: boolean; antenna: string; /** Report decoded WSPR stations to WSPRnet. */ wsprnet?: boolean };
+  /** The fldigi bridge: where fldigi's XML-RPC server is, whether DitDahDeck keys the radio, the last mode. */
+  fldigi?: { host: string; keyRadio: boolean; modem?: string };
   bandMapZoom: number;
   profiles: RigProfile[];
   uploads: UploadSettings;
@@ -278,7 +280,7 @@ export interface Ft8Settings {
   spotsWin?: boolean;
   /** Where the radio was the last time the Digital screen was used: going back there returns to it. */
   lastFreqHz?: number;
-  other?: string;       // Digital screen in a keyboard/beacon mode (PSK31, RTTY, OLIVIA, HELL, WSPR); '' = FT8/FT4
+  other?: string;       // Digital screen in a keyboard/beacon mode (PSK31, RTTY, OLIVIA, HELL, FLDIGI, WSPR); '' = FT8/FT4
   input: string;        // audio input deviceId ('' = default)
   /** The input's name, to find it again if its id changes (Android, replugged USB). */
   inputLabel?: string;

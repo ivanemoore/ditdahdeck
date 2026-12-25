@@ -86,7 +86,7 @@ logbook and uploads, with screenshots.
   LICW lessons, a warm-up on your weakest characters, made-up QSOs (also with stations from your own log), and
   recordings you can export and import.
 - **Keyboard modes and WSPR:** the Digital screen also reads and sends PSK31/63/125, RTTY (45.45–75 baud,
-  170–850 Hz shift), Olivia (4/125 to 32/1000) and Feld Hell, a WSPR beacon, and a WSPR decoder that lists
+  170–850 Hz shift), Olivia (4/125 to 32/1000), Contestia and Feld Hell, every other fldigi mode through a running fldigi, a WSPR beacon, and a WSPR decoder that lists
   everything heard each two-minute cycle (with optional WSPRnet upload). The Band menu knows each mode's usual
   frequencies, clicking a callsign in received text fills in the log bar, and PSK Reporter gets keyboard-mode
   stations too.
@@ -124,7 +124,7 @@ The [How-To guide](docs/HOWTO.md#3-set-up-your-radio) has the details.
 - The G90 power and S-meter scales, and the QMX in general (written from QRP Labs' CAT manual and tested
   against a simulator).
 - FT-710 meter calibration and some Rig ▾ panel commands (taken from the FTDX10 CAT manual, the same family).
-- PSK, RTTY, Olivia, Feld Hell and WSPR (send and decode) on the air: they're tested against generated signals
+- PSK, RTTY, Olivia, Contestia, Feld Hell and WSPR (send and decode) on the air, and the fldigi bridge against a real fldigi: they're tested against generated signals
   with noise, not yet against real stations. WSPR decoding is a little less sensitive than WSJT-X (about −25 dB
   against −28 dB).
 - PSK Reporter, WSPRnet and Spotted Ham uploads, and the QRZ / Club Log / World Radio League / eQSL / LoTW
@@ -162,7 +162,7 @@ push only runs the tests and the web build). [docs/PUBLISHING.md](docs/PUBLISHIN
 src/radio/          radio interface; FT-710 (Yaesu CAT), G90 (CI-V), QMX and (tr)uSDX drivers
 src/transport/      Web Serial, Android USB and simulated radios
 src/ft8/            FT8/FT4 audio engine, message sequencer, hunting, the Digital screen
-src/digi/           CW decoder, PSK31/63/125, RTTY, Olivia, Feld Hell, WSPR beacon and decoder
+src/digi/           CW decoder, PSK31/63/125, RTTY, Olivia/Contestia, Feld Hell, WSPR beacon and decoder
 src/ui/             page markup, Digital-screen strip, setup, backups, logbook pages, dialogs
 src/audiohub.ts     one shared radio audio input for FT8, the waterfall and the decoders
 src/spots/          Spothole/POTA/HOTA sources, filters and merging, self-spotting

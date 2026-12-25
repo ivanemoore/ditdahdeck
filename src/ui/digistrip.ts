@@ -14,7 +14,7 @@ import { rfToAudio, WaterfallStrip, type WfMarker } from '../waterfall';
 import { bindLookMenu, lookFrom } from '../wfview';
 import { encodePsk31, Psk31Decoder, PSK_BAUDS } from '../digi/psk31';
 import { encodeRtty, RttyDecoder } from '../digi/rtty';
-import { encodeOlivia, OliviaDecoder, OLIVIA_MODES, oliviaName } from '../digi/olivia';
+import { CONTESTIA_MODES, encodeOlivia, OliviaDecoder, OLIVIA_MODES, oliviaName } from '../digi/olivia';
 import { encodeHell, HellDecoder, HELL_ROWS } from '../digi/hell';
 import type { WsprSpot } from '../digi/wsprdec';
 import { nextWsprStart, wattsToDbm, wsprAudio, WSPR_DIALS, WSPR_POWERS, wsprPlan } from '../digi/wspr';
@@ -25,6 +25,8 @@ import { distanceMiles, gridToLatLon } from '../geo';
 import { toUnit } from '../units';
 import { detailsFrom, sendersIn } from '../digi/qsotext';
 import { WSPRNET_URL, wsprnetBodies } from '../net/wsprnet';
+import { FldigiBridge, FLDIGI_PORT } from '../net/fldigi';
+import { canTcp, TcpTransport } from '../platform';
 import { nativeAudio, playNative, usbAudioInfo } from '../nativeaudio';
 
 export interface DigiStripDeps {
@@ -65,12 +67,13 @@ const S = D.settings;
 const { flash, log, cwPitch, myLatLon, openCallCard, powerOk, renderSpots, setRstDefaults, visibleSpots, SIG_COLORS, qFreq, qMode } = D;
 const save = (_s: Settings) => saveSettings(D.settings());
 const CW_PITCH = 600;
-type WfMode = '' | 'psk' | 'rtty' | 'olivia' | 'hell' | 'wspr';
+type WfMode = '' | 'psk' | 'rtty' | 'olivia' | 'hell' | 'fldigi' | 'wspr';
 let wfMode: WfMode = '';
 /** The keyboard-mode receiver in use (PSK, RTTY, Olivia or Hell). */
 interface KbdRx { readonly freq: number; quality: number; afc?: boolean; setFreq(hz: number): void; process(x: Float32Array): void }
 let pskDec: KbdRx | null = null;
-const KBD_MODES: WfMode[] = ['psk', 'rtty', 'olivia', 'hell'];
+const KBD_MODES: WfMode[] = ['psk', 'rtty', 'olivia', 'hell', 'fldigi'];
+let fld: FldigiBridge | null = null;
 let pskTx: { stop(): void } | null = null;
 let wsprTimer: ReturnType<typeof setTimeout> | null = null;
 let wsprCycle = 0;
@@ -175,7 +178,7 @@ const wfHome = { parent: $('#wfStrip').parentElement!, next: $('#wfStrip').nextE
 async function setDigiOther(m: string | null) {
   const strip = $('#wfStrip') as HTMLElement, sel = $('#wfMode') as HTMLSelectElement;
   if (m && S().ft8Mode) {
-    const wm: WfMode = m.startsWith('PSK') ? 'psk' : m === 'RTTY' ? 'rtty' : m === 'OLIVIA' ? 'olivia' : m === 'HELL' ? 'hell' : 'wspr';
+    const wm: WfMode = m.startsWith('PSK') ? 'psk' : m === 'RTTY' ? 'rtty' : m === 'OLIVIA' ? 'olivia' : m === 'HELL' ? 'hell' : m === 'FLDIGI' ? 'fldigi' : 'wspr';
     if (m.startsWith('PSK')) ($('#pskBaud') as HTMLSelectElement).value = m;
     if (strip.parentElement !== $('#ft8View')) $('#ft8View').insertBefore(strip, $('#ft8View .f8head').nextSibling);
     strip.classList.add('indigi');
@@ -213,16 +216,19 @@ const KBD_HINT: Record<string, string> = {
   rtty: 'Click between the two RTTY tones. 20 m RTTY is around 14.080–14.090 MHz.',
   olivia: 'Click the middle of an Olivia signal (8/250 is the usual one, e.g. 14.072 or 7.072 MHz).',
   hell: 'Click a Feld Hell trace. The text is painted, not decoded: read it in the strip below.',
+  fldigi: 'fldigi decodes and sends; click the waterfall to move its carrier. Point fldigi at the radio\'s sound card.',
 };
 $('#wfMode').addEventListener('change', () => {
   wfMode = ($('#wfMode') as HTMLSelectElement).value as WfMode;
   applyWaterfallSettings();
   stopWsprRx();
+  if (wfMode !== 'fldigi' && fld) { fld.disconnect(); fld = null; fldUi(); }
   if (KBD_MODES.includes(wfMode)) {
     if (D.radio() && D.st().connected && D.radio()!.caps.modes.includes('DATA-U') && D.st().mode !== 'DATA-U') void D.radio()!.setMode('DATA-U').catch(() => undefined);
     startKbdDecoder(pskDec?.freq ?? (wfMode === 'olivia' ? 1500 : 1000));
     $('#wfInfo').textContent = KBD_HINT[wfMode];
     renderPskMacros();
+    if (wfMode === 'fldigi' && !fld) void connectFldigi();
   } else { pskDec = null; wf.onSamples = null; }
   if (wfMode === 'wspr') {
     const sel = $('#wsprPwr') as HTMLSelectElement;
@@ -238,7 +244,7 @@ $('#wfMode').addEventListener('change', () => {
   save(S());
   if (KBD_MODES.includes(wfMode)) startKbdDecoder(pskDec?.freq ?? 1000);
 }));
-($('#olMode') as HTMLSelectElement).innerHTML = OLIVIA_MODES.map((m) => `<option value="${oliviaName(m)}">${oliviaName(m)}</option>`).join('');
+($('#olMode') as HTMLSelectElement).innerHTML = `<optgroup label="Olivia">${OLIVIA_MODES.map((m) => `<option value="${oliviaName(m)}">Olivia ${oliviaName(m)}</option>`).join('')}</optgroup><optgroup label="Contestia (faster, upper case only)">${CONTESTIA_MODES.map((m) => `<option value="c${oliviaName(m)}">Contestia ${oliviaName(m)}</option>`).join('')}</optgroup>`;
 {
   const k = S().waterfall.kbd;
   if (k) {
@@ -246,10 +252,10 @@ $('#wfMode').addEventListener('change', () => {
     ($('#rtBaud') as HTMLSelectElement).value = String(k.baud); inp('#rtRev').checked = k.rev; ($('#olMode') as HTMLSelectElement).value = k.olivia;
   } else ($('#olMode') as HTMLSelectElement).value = '8/250';
 }
-const oliviaMode = () => { const [t, b] = ($('#olMode') as HTMLSelectElement).value.split('/').map(Number); return { tones: t || 8, bw: b || 250 }; };
+const oliviaMode = () => { const v = ($('#olMode') as HTMLSelectElement).value; const [t, b] = v.replace(/^c/, '').split('/').map(Number); return { tones: t || 8, bw: b || 250, contestia: v.startsWith('c') }; };
 const rttyOpts = () => ({ shift: Number(($('#rtShift') as HTMLSelectElement).value) || 170, baud: Number(($('#rtBaud') as HTMLSelectElement).value) || 45.45, reverse: inp('#rtRev').checked });
 /** The mode name for the log bar and ADIF. */
-const kbdLogMode = () => (wfMode === 'psk' ? ($('#pskBaud') as HTMLSelectElement).value : wfMode === 'rtty' ? 'RTTY' : wfMode === 'olivia' ? 'OLIVIA' : 'HELL');
+const kbdLogMode = () => (wfMode === 'fldigi' ? fldigiLogMode(fld?.modem ?? '') : wfMode === 'psk' ? ($('#pskBaud') as HTMLSelectElement).value : wfMode === 'rtty' ? 'RTTY' : wfMode === 'olivia' ? (oliviaMode().contestia ? 'CONTESTI' : 'OLIVIA') : 'HELL');
 
 // ---- Keyboard modes: receive ----
 // ---- Clear spot for the keyboard modes: the quietest stretch of the waterfall wide enough for the signal ----
@@ -283,6 +289,18 @@ $('#kbdLane').addEventListener('click', () => {
 });
 function startKbdDecoder(hz: number) {
   const rate = wf.ctx?.sampleRate ?? 48000;
+  if (wfMode === 'fldigi') {
+    // fldigi does the decoding; this just follows its carrier and quality.
+    pskDec = {
+      get freq() { return fld?.carrier ?? hz; },
+      get quality() { return fld?.quality ?? 0; }, set quality(_q: number) { /* fldigi's */ },
+      setFreq(f: number) { if (fld?.connected) void fld.setCarrier(f).catch((e) => log('err', `fldigi: ${(e as Error).message}`)); },
+      process() { /* fldigi has its own audio */ },
+    };
+    wf.onSamples = null;
+    $('#pskHz').textContent = `${Math.round(pskDec.freq)} Hz`;
+    return;
+  }
   if (wfMode === 'rtty') {
     const d = new RttyDecoder(hz, rate, rttyOpts());
     d.afc = inp('#pskAfc').checked; d.onChar = (ch) => appendPsk(ch, false); pskDec = d;
@@ -424,6 +442,7 @@ async function playTx(samples: Float32Array, rate: number, onEnd: () => void): P
 }
 async function pskSend(text: string) {
   if (!text.trim()) return;
+  if (wfMode === 'fldigi') { await fldigiSend(text); return; }
   if (!D.radio() || !D.st().connected) { flash('Connect the radio to transmit', true); return; }
   if (pskTx) { flash('Already sending'); return; }
   if (!(await powerOk('digital'))) return;
@@ -442,10 +461,92 @@ async function pskSend(text: string) {
   } catch (e) { pskTx = null; await D.radio()!.setPtt(false).catch(() => undefined); flash((e as Error).message, true); }
   setTimeout(() => { if (pskDec && 'afc' in pskDec) pskDec.afc = inp('#pskAfc').checked; }, audio.length / rate * 1000 + 500);
 }
-function pskStop() { pskTx?.stop(); }
+function pskStop() { if (wfMode === 'fldigi' && fld?.connected) { void fld.abort().catch(() => undefined); return; } pskTx?.stop(); }
 inp('#pskText').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const t = inp('#pskText').value; inp('#pskText').value = ''; void pskSend(t); } });
 $('#pskSend').addEventListener('click', () => { const t = inp('#pskText').value; inp('#pskText').value = ''; void pskSend(t); });
 $('#pskStop').addEventListener('click', () => pskStop());
+
+// ---- fldigi bridge ----
+/** ADIF mode for an fldigi mode name. */
+function fldigiLogMode(name: string): string {
+  const u = name.toUpperCase();
+  const psk = /^BPSK(31|63|125)$/.exec(u);
+  if (psk) return `PSK${psk[1]}`;
+  if (u.startsWith('RTTY')) return 'RTTY';
+  if (u.startsWith('OLIVIA')) return 'OLIVIA';
+  if (u.startsWith('CONTESTIA')) return 'CONTESTI';
+  if (u.startsWith('MFSK')) return 'MFSK';
+  if (u.startsWith('DOMX') || u.startsWith('DOMINO')) return 'DOMINO';
+  if (u.startsWith('THOR')) return 'THOR';
+  if (u.startsWith('THROB')) return 'THRB';
+  if (u.startsWith('MT63')) return 'MT63';
+  if (u.includes('HELL')) return 'HELL';
+  return 'MFSK';
+}
+const fldSettings = () => (S().fldigi ??= { host: `127.0.0.1:${FLDIGI_PORT}`, keyRadio: true });
+inp('#fldHost').value = fldSettings().host;
+inp('#fldKey').checked = fldSettings().keyRadio;
+($('#fldModem') as HTMLSelectElement).innerHTML = '<option>Mode (connect first)</option>';
+function fldUi() {
+  const sel = $('#fldModem') as HTMLSelectElement;
+  $('#fldGo').textContent = fld?.connected ? 'Disconnect' : 'Connect';
+  $('#fldGo').classList.toggle('on', !!fld?.connected);
+  sel.disabled = !fld?.connected;
+  if (!fld?.connected) sel.innerHTML = '<option>Mode (connect first)</option>';
+  else {
+    if (sel.options.length !== fld.modems.length) sel.innerHTML = fld.modems.map((m) => `<option>${esc(m)}</option>`).join('');
+    if (document.activeElement !== sel) sel.value = fld.modem;
+  }
+}
+async function connectFldigi() {
+  if (fld?.connected) return;
+  if (!canTcp()) { $('#wfInfo').textContent = 'fldigi needs the DitDahDeck app (Mac, Windows, Linux or Android), not the web page.'; return; }
+  const [host, port] = fldSettings().host.trim().split(':');
+  const b = new FldigiBridge(new TcpTransport(host || '127.0.0.1', Number(port) || FLDIGI_PORT), host || '127.0.0.1', { keyRadio: fldSettings().keyRadio });
+  b.onLog = (d, t) => log(d, t);
+  b.onText = (t) => appendPsk(t.replace(/\r\n?/g, '\n'), false);
+  b.onTx = (tx) => {
+    if (b.keysRadio && D.radio() && D.st().connected) void D.setPtt(tx).catch((e) => log('err', (e as Error).message));
+    $('#wfInfo').textContent = tx ? `fldigi transmitting (${b.modem})…` : `fldigi ${b.modem}: receiving`;
+  };
+  fld = b;
+  $('#wfInfo').textContent = 'Connecting to fldigi…';
+  try {
+    await b.connect();
+    if (fldSettings().modem && b.modems.includes(fldSettings().modem!) && b.modem !== fldSettings().modem) await b.setModem(fldSettings().modem!).catch(() => undefined);
+    $('#wfInfo').textContent = `fldigi ${b.version}: ${b.modem}. ${KBD_HINT.fldigi}`;
+    startKbdDecoder(b.carrier);
+  } catch (e) {
+    if (fld === b) fld = null;
+    $('#wfInfo').textContent = (e as Error).message;
+  }
+  fldUi();
+}
+setInterval(() => { if (fld && wfMode === 'fldigi') { if (!fld.connected) { fld = null; } fldUi(); } }, 1000);
+$('#fldGo').addEventListener('click', () => {
+  if (fld?.connected) { fld.disconnect(); fld = null; fldUi(); $('#wfInfo').textContent = 'Disconnected from fldigi'; return; }
+  void connectFldigi();
+});
+inp('#fldHost').addEventListener('change', () => { fldSettings().host = inp('#fldHost').value.trim() || `127.0.0.1:${FLDIGI_PORT}`; save(S()); });
+inp('#fldKey').addEventListener('change', () => {
+  fldSettings().keyRadio = inp('#fldKey').checked; save(S());
+  if (fld) { fld.disconnect(); fld = null; void connectFldigi(); }
+});
+$('#fldModem').addEventListener('change', () => {
+  const m = ($('#fldModem') as HTMLSelectElement).value;
+  fldSettings().modem = m; save(S());
+  void fld?.setModem(m).then(() => { $('#wfInfo').textContent = `fldigi: ${m}`; }).catch((e) => flash(`fldigi: ${(e as Error).message}`, true));
+});
+async function fldigiSend(text: string) {
+  if (!fld?.connected) { flash('Connect to fldigi first', true); return; }
+  if (fld.keysRadio) {
+    if (!D.radio() || !D.st().connected) { flash('Connect the radio to transmit (or untick Key radio if fldigi keys it)', true); return; }
+    if (!(await powerOk('digital'))) return;
+    if (D.radio()!.caps.modes.includes('DATA-U') && D.st().mode !== 'DATA-U') await D.radio()!.setMode('DATA-U').catch(() => undefined);
+  }
+  appendPsk(`\n${text}\n`, true);
+  try { await fld.send(text); } catch (e) { flash(`fldigi: ${(e as Error).message}`, true); }
+}
 
 // ---- WSPR receive: record each even-minute cycle at 12 kHz and decode it in a worker ----
 interface WsprRec { buf: Float32Array; n: number; start: number; dial: number; acc: number; accN: number; pos: number; ratio: number; tx: boolean }
@@ -613,6 +714,7 @@ if (S().waterfall.show) void showWaterfall(true);
 /** Stop a PSK or WSPR transmission under way (the phone was locked, a call came in…). */
 function stopTx() {
   for (const t of [pskTx, wsprTx]) { try { t?.stop(); } catch { /* already stopped */ } }
+  if (fld?.tx) void fld.abort().catch(() => undefined);
   pskTx = null; wsprTx = null;
   void D.radio()?.setPtt(false).catch(() => undefined);
 }

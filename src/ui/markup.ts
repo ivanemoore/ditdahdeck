@@ -237,7 +237,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
   <section class="wfstrip" id="wfStrip" hidden>
     <div class="wfbar">
       <select id="wfMode" class="sm" aria-label="Waterfall mode" hidden>
-        <option value="">Watch &amp; tune</option><option value="psk">PSK</option><option value="rtty">RTTY</option><option value="olivia">Olivia</option><option value="hell">Feld Hell</option><option value="wspr">WSPR</option>
+        <option value="">Watch &amp; tune</option><option value="psk">PSK</option><option value="rtty">RTTY</option><option value="olivia">Olivia</option><option value="hell">Feld Hell</option><option value="fldigi">fldigi</option><option value="wspr">WSPR</option>
       </select>
       <span class="wfctl" data-wfm="psk"><select id="pskBaud" class="sm" aria-label="PSK speed"><option value="PSK31">PSK31</option><option value="PSK63">PSK63</option><option value="PSK125">PSK125</option></select></span>
       <span class="wfctl" data-wfm="rtty">
@@ -245,8 +245,14 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
         <select id="rtBaud" class="sm" aria-label="Speed"><option value="45.45">45.45 bd</option><option value="50">50 bd</option><option value="75">75 bd</option></select>
         <label class="hint inl" title="Swap mark and space (for signals sent upside down)"><input type="checkbox" id="rtRev" /> Rev</label>
       </span>
-      <span class="wfctl" data-wfm="olivia"><select id="olMode" class="sm" aria-label="Olivia tones/bandwidth" title="Tones / bandwidth (8/250 is the most common on HF)"></select></span>
-      <span class="wfctl" data-wfm="psk rtty olivia hell"><label class="hint inl" data-wfm="psk rtty"><input type="checkbox" id="pskAfc" checked /> AFC</label><span class="pill mono" id="pskHz">—</span><span class="qbar" title="Signal quality"><i id="pskQ"></i></span><button class="sm" id="kbdLane" title="Move to the clearest spot on the waterfall (no signals there for the last half minute) to call CQ">Clear spot</button><button class="sm" id="pskClear">Clear</button></span>
+      <span class="wfctl" data-wfm="olivia"><select id="olMode" class="sm" aria-label="Olivia or Contestia tones/bandwidth" title="Olivia or Contestia, tones / bandwidth (Olivia 8/250 is the most common on HF)"></select></span>
+      <span class="wfctl" data-wfm="fldigi">
+        <input id="fldHost" class="sm" style="width:9em" placeholder="127.0.0.1:7362" aria-label="fldigi address" title="Where fldigi runs: this computer (127.0.0.1) or another one on the network, and its XML-RPC port (7362)" />
+        <button class="sm" id="fldGo" title="Connect to fldigi">Connect</button>
+        <select id="fldModem" class="sm" aria-label="fldigi mode" title="The mode fldigi uses" disabled></select>
+        <label class="hint inl" title="DitDahDeck keys the radio while fldigi transmits. Turn this off if fldigi keys the radio itself (its own rig control, or flrig)."><input type="checkbox" id="fldKey" checked /> Key radio</label>
+      </span>
+      <span class="wfctl" data-wfm="psk rtty olivia hell fldigi"><label class="hint inl" data-wfm="psk rtty"><input type="checkbox" id="pskAfc" checked /> AFC</label><span class="pill mono" id="pskHz">—</span><span class="qbar" title="Signal quality"><i id="pskQ"></i></span><button class="sm" id="kbdLane" data-wfm="psk rtty olivia hell" title="Move to the clearest spot on the waterfall (no signals there for the last half minute) to call CQ">Clear spot</button><button class="sm" id="pskClear">Clear</button></span>
       <span class="wfctl" data-wfm="wspr">
         <select id="wsprPwr" class="sm" aria-label="Reported power"></select>
         <label class="hint inl">TX <select id="wsprEvery" class="sm"><option value="1">every cycle</option><option value="3">1 in 3</option><option value="5" selected>1 in 5</option><option value="10">1 in 10</option></select></label>
@@ -263,10 +269,10 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     </div>
     <canvas id="wfScale" class="wfscale" height="22"></canvas>
     <canvas id="wfCanvas" class="wfcanvas"></canvas>
-    <div class="pskrx mono" id="pskRx" data-wfm="psk rtty olivia"></div>
+    <div class="pskrx mono" id="pskRx" data-wfm="psk rtty olivia fldigi"></div>
     <div class="hellrx" data-wfm="hell"><canvas id="hellCanvas" height="84"></canvas></div>
     <div class="wsprrx" id="wsprRx" data-wfm="wspr"></div>
-    <div class="psktx" data-wfm="psk rtty olivia hell">
+    <div class="psktx" data-wfm="psk rtty olivia hell fldigi">
       <input id="pskText" class="grow" placeholder="Type text, Enter to send" autocomplete="off" />
       <div class="chips" id="pskMacros"></div>
       <button class="sm" id="pskSend">Send</button><button class="sm" id="pskStop">Stop</button>
@@ -296,7 +302,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <select id="qSig" aria-label="Their program"><option value="">—</option>${SIGS.map((x) => `<option>${x}</option>`).join('')}</select>
     <input id="qRef" class="ref" placeholder="Their ref" autocapitalize="characters" autocomplete="off" />
     <input id="qFreq" class="freqin" placeholder="kHz" inputmode="decimal" />
-    <select id="qMode" aria-label="Log mode">${['SSB', 'CW', 'FT8', 'FT4', 'AM', 'FM', 'RTTY', 'PSK31', 'PSK63', 'PSK125', 'OLIVIA', 'HELL', 'JS8', 'JTTY', 'WSPR'].map((m) => `<option>${m}</option>`).join('')}</select>
+    <select id="qMode" aria-label="Log mode">${['SSB', 'CW', 'FT8', 'FT4', 'AM', 'FM', 'RTTY', 'PSK31', 'PSK63', 'PSK125', 'OLIVIA', 'CONTESTI', 'HELL', 'MFSK', 'DOMINO', 'THOR', 'THRB', 'MT63', 'JS8', 'JTTY', 'WSPR'].map((m) => `<option>${m}</option>`).join('')}</select>
     <label class="rst">S<input id="qSent" inputmode="numeric" /></label>
     <label class="rst">R<input id="qRcvd" inputmode="numeric" /></label>
     <label class="time">UTC<input id="qTime" inputmode="numeric" /></label>

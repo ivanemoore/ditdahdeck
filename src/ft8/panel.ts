@@ -59,7 +59,7 @@ const MAX_HZ = 3000;
 export const ft8Html = (programs: string[]) => `
 <section class="ft8" id="ft8View" hidden>
   <div class="f8head">
-    <select id="f8Mode" class="sm f8title" aria-label="Mode"><optgroup label="WSJT"><option>FT8</option><option>FT4</option></optgroup><optgroup label="Keyboard"><option value="PSK31">PSK31</option><option value="PSK63">PSK63</option><option value="PSK125">PSK125</option><option value="RTTY">RTTY</option><option value="OLIVIA">Olivia</option><option value="HELL">Feld Hell</option></optgroup><optgroup label="Beacon"><option value="WSPR">WSPR</option></optgroup></select>
+    <select id="f8Mode" class="sm f8title" aria-label="Mode"><optgroup label="WSJT"><option>FT8</option><option>FT4</option></optgroup><optgroup label="Keyboard"><option value="PSK31">PSK31</option><option value="PSK63">PSK63</option><option value="PSK125">PSK125</option><option value="RTTY">RTTY</option><option value="OLIVIA">Olivia</option><option value="HELL">Feld Hell</option><option value="FLDIGI" title="Any fldigi mode (MFSK, DominoEX, THOR, MT63, Throb…) through a running fldigi">fldigi…</option></optgroup><optgroup label="Beacon"><option value="WSPR">WSPR</option></optgroup></select>
     <select id="f8Band" class="sm" aria-label="Band"></select>
     <div class="spacer"></div>
     <span class="hint" id="f8Dt" title="Median time offset (DT) of recent decodes">DT —</span>

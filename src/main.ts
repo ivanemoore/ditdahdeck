@@ -1334,7 +1334,7 @@ $('#f8Log').addEventListener('click', () => { if (offSpotsWin() && logShown()) p
  */
 function syncKbdLog() {
   const o = settings.ft8.other ?? '';
-  $('#shell').classList.toggle('kbdlog', settings.ft8Mode && (o.startsWith('PSK') || o === 'RTTY' || o === 'OLIVIA' || o === 'HELL'));
+  $('#shell').classList.toggle('kbdlog', settings.ft8Mode && (o.startsWith('PSK') || o === 'RTTY' || o === 'OLIVIA' || o === 'CONTESTI' || o === 'HELL' || o === 'FLDIGI'));
 }
 /** While going back to the Digital screen's frequency, don't record the old one as its last frequency. */
 let digiRestoringUntil = 0;
@@ -1862,7 +1862,7 @@ function digiModeForSpot(sp: Spot): string {
   if (u.startsWith('RTTY')) return 'RTTY';
   const psk = u.match(/^B?PSK(31|63|125)/);
   if (psk) return `PSK${psk[1]}`;
-  if (u.startsWith('OLIVIA')) return 'OLIVIA';
+  if (u.startsWith('OLIVIA') || u.startsWith('CONTESTI')) return 'OLIVIA';
   if (u.includes('HELL')) return 'HELL';
   return '';
 }

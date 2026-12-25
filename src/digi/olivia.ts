@@ -1,23 +1,47 @@
 // Olivia MFSK (Pawel Jalocha's design, as in fldigi): T tones over B Hz, 7-bit characters, each block of
 // log2(T) characters spread over 64 symbols with Walsh–Hadamard codes, a scrambling code and bit rotation.
 // Processing runs at 8000 samples/s like fldigi; audio is resampled on the way in and out.
-export interface OliviaMode { tones: number; bw: number }
+// Contestia (also Jalocha's, in fldigi) is the same scheme with 6-bit characters (upper case only), 32-symbol blocks,
+// another scrambling code and shift: about twice as fast for the same tones and bandwidth.
+export interface OliviaMode { tones: number; bw: number; contestia?: boolean }
 export const OLIVIA_MODES: OliviaMode[] = [
   { tones: 4, bw: 125 }, { tones: 4, bw: 250 }, { tones: 8, bw: 250 }, { tones: 8, bw: 500 },
   { tones: 16, bw: 500 }, { tones: 16, bw: 1000 }, { tones: 32, bw: 1000 },
 ];
+export const CONTESTIA_MODES: OliviaMode[] = [
+  { tones: 4, bw: 125 }, { tones: 4, bw: 250 }, { tones: 8, bw: 250 }, { tones: 4, bw: 500 }, { tones: 8, bw: 500 },
+  { tones: 16, bw: 500 }, { tones: 8, bw: 1000 }, { tones: 16, bw: 1000 }, { tones: 32, bw: 1000 },
+].map((m) => ({ ...m, contestia: true }));
 export const oliviaName = (m: OliviaMode) => `${m.tones}/${m.bw}`;
 const SR = 8000;
-const SCRAMBLE = 0xe257e6d0291574ecn;
-const PER_BLOCK = 64; // symbols per FEC block (7-bit characters)
-const SHIFT = 13;
+/** The block code's constants: 7-bit characters over 64 symbols (Olivia) or 6-bit over 32 (Contestia). */
+function codeOf(m: OliviaMode) {
+  return m.contestia ? { per: 32, scramble: 0xedb88320n, shift: 5, mask: 63 } : { per: 64, scramble: 0xe257e6d0291574ecn, shift: 13, mask: 127 };
+}
+/** Contestia's 6-bit character set (fldigi pj_mfsk.h). */
+export function contestiaCode(c: string): number {
+  let ch = c.toUpperCase().charCodeAt(0);
+  if (ch === 32) return 59;
+  if (ch === 13) return 60;
+  if (ch === 10 || ch === 0) return 0;
+  if (ch >= 33 && ch <= 90) return ch - 32;
+  if (ch === 8) return 61;
+  ch = 63; return ch - 32;
+}
+function contestiaChar(v: number): number {
+  if (v === 0) return 0;
+  if (v === 59) return 32;
+  if (v === 60) return 10; // \r: shown as a new line
+  if (v === 61) return 8;
+  return v + 32;
+}
 
 const log2 = (n: number) => Math.round(Math.log2(n));
 /** Samples per FFT (= 2 symbols) and the first tone's FFT bin, the same way fldigi works them out. */
 export function oliviaLayout(m: OliviaMode, centerHz: number) {
   const bits = log2(m.tones);
   const symLen = 2 ** (bits + 7 - log2(m.bw / 125));
-  const fcOffset = (m.bw * (1 - 0.5 / m.tones)) / 2;
+  const fcOffset = m.contestia ? m.bw / 2 : (m.bw * (1 - 0.5 / m.tones)) / 2;
   const firstCarrier = Math.floor((symLen / 16) * ((centerHz - fcOffset) / 500)) + 1;
   return { bits, symLen, step: symLen / 2, firstCarrier, binHz: SR / symLen, toneHz: (2 * SR) / symLen };
 }
@@ -32,15 +56,16 @@ function fht(d: Float64Array) {
     for (let p = 0; p < d.length; p += 2 * step)
       for (let q = p; q < p + step; q++) { const a = d[q], b = d[q + step]; d[q] = b + a; d[q + step] = b - a; }
 }
-const scrambleBit = (k: number) => Number((SCRAMBLE >> BigInt(k & 63)) & 1n);
 const gray = (v: number) => v ^ (v >> 1);
 const binary = (g: number) => { let b = g; for (let s = 1; s < 16; s <<= 1) b ^= b >> s; return b; };
 
-/** One block of log2(T) characters → 64 tone numbers (before Gray coding). */
-export function encodeBlock(chars: number[], bits: number): number[] {
+/** One block of log2(T) characters → 64 (Olivia) or 32 (Contestia) tone numbers (before Gray coding). */
+export function encodeBlock(chars: number[], bits: number, contestia = false): number[] {
+  const { per: PER_BLOCK, scramble, shift: SHIFT, mask } = codeOf({ tones: 2, bw: 125, contestia });
+  const scrambleBit = (k: number) => Number((scramble >> BigInt(k & (PER_BLOCK - 1))) & 1n);
   const out = new Array<number>(PER_BLOCK).fill(0);
   for (let fb = 0; fb < bits; fb++) {
-    const ch = (chars[fb] ?? 0) & 127;
+    const ch = (chars[fb] ?? 0) & mask;
     const w = new Array<number>(PER_BLOCK).fill(0);
     if (ch < PER_BLOCK) w[ch] = 1; else w[ch - PER_BLOCK] = -1;
     ifht(w);
@@ -59,11 +84,11 @@ export function encodeBlock(chars: number[], bits: number): number[] {
 /** Olivia audio at `sampleRate`, centred on `centerHz`. */
 export function encodeOlivia(text: string, m: OliviaMode, centerHz: number, sampleRate: number, amp = 0.8): Float32Array {
   const L = oliviaLayout(m, centerHz);
-  const chars = [0, ...[...text].map((c) => c.charCodeAt(0) & 127).filter((c) => c < 128)];
+  const chars = [0, ...[...text].map((c) => (m.contestia ? contestiaCode(c) : c.charCodeAt(0) & 127))];
   while (chars.length % L.bits) chars.push(0);
   chars.push(...new Array(L.bits).fill(0)); // a block of nulls to flush the receiver
   const symbols: number[] = [];
-  for (let i = 0; i < chars.length; i += L.bits) symbols.push(...encodeBlock(chars.slice(i, i + L.bits), L.bits));
+  for (let i = 0; i < chars.length; i += L.bits) symbols.push(...encodeBlock(chars.slice(i, i + L.bits), L.bits, !!m.contestia));
   // Each symbol is a tone shaped by (1 − cos) over two symbol periods, overlapping its neighbours.
   const n8 = (symbols.length + 1) * L.step + L.symLen;
   const x = new Float32Array(n8);
@@ -132,8 +157,15 @@ export class OliviaDecoder {
   private bestIdx = -1;
   private lastPrint = -1000;
   private bestVal = 0;
+  private per: number;
+  private scrambleBit: (k: number) => number;
+  private shift: number;
   constructor(centerHz: number, private rate: number, private mode: OliviaMode) {
     this.center = centerHz;
+    const c = codeOf(mode);
+    this.per = c.per; this.shift = c.shift;
+    this.scrambleBit = (k: number) => Number((c.scramble >> BigInt(k & (c.per - 1))) & 1n);
+    const PER_BLOCK = this.per;
     this.L = oliviaLayout(mode, centerHz);
     this.win = new Float64Array(this.L.symLen).map((_, t) => 0.5 * (1 - Math.cos((2 * Math.PI * t) / this.L.symLen)));
     this.hist = new Float32Array(this.L.symLen);
@@ -178,7 +210,7 @@ export class OliviaDecoder {
       for (let i = 0; i < this.score.length; i++) if (this.score[i] > b) { b = this.score[i]; bi = i; }
       this.bestVal = b; this.bestIdx = bi;
     }
-    const slot = this.sp % PER_BLOCK;
+    const slot = this.sp % this.per;
     for (let o = 0; o < nOff; o++) {
       const first = this.L.firstCarrier + o - this.OFF;
       // tone energies → symbol probabilities → soft bits (fldigi's soft decision)
@@ -202,6 +234,7 @@ export class OliviaDecoder {
   /** Decode the 64 symbols ending now for candidate (phase, offset); track how good each alignment is. */
   private tryBlock(phase: number, o: number, slot: number) {
     const bits = this.L.bits, ring = this.soft[phase][o];
+    const PER_BLOCK = this.per, SHIFT = this.shift, scrambleBit = this.scrambleBit;
     const start = (slot + 1) % PER_BLOCK; // oldest symbol in the window
     const chars: number[] = [];
     let sig = 0, noise = 0;
@@ -233,7 +266,7 @@ export class OliviaDecoder {
       // One block per 64 symbols, from a candidate that has decoded well for a while.
       if (this.quality >= this.squelch && snr > 3.2 && this.sp - this.lastPrint >= PER_BLOCK - 2) {
         this.lastPrint = this.sp;
-        for (const c of chars) if (c >= 32 || c === 10) this.onChar?.(String.fromCharCode(c));
+        for (const raw of chars) { const c = this.mode.contestia ? contestiaChar(raw) : raw; if (c >= 32 || c === 10) this.onChar?.(String.fromCharCode(c)); }
       }
     }
   }

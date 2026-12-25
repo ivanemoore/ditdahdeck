@@ -12,7 +12,7 @@ from the computer app connected to an FT-710 during a POTA activation; the phone
 4. [The main screen](#4-the-main-screen)
 5. [Hunting: spots and the log bar](#5-hunting-spots-and-the-log-bar)
 6. [Activating](#6-activating)
-7. [The Digital screen: FT8, FT4, PSK, RTTY, Olivia, Hell, WSPR](#7-the-digital-screen-ft8-ft4-psk-rtty-olivia-hell-wspr)
+7. [The Digital screen: FT8, FT4, PSK, RTTY, Olivia, Hell, WSPR](#7-the-digital-screen-ft8-ft4-psk-rtty-olivia-hell-wspr) (and fldigi's modes)
 8. [CW](#8-cw)
 9. [The logbook](#9-the-logbook)
 10. [After the activation: log files and uploads](#10-after-the-activation-log-files-and-uploads)
@@ -433,7 +433,7 @@ each), and:
 
 Pick **Digital** in the SSB / CW / Digital menu at the top. Listening starts by itself when the radio is connected.
 **Spots** shows the spots for the selected mode in a window beside it (like **Map** and **Logbook**). The mode menu at the
-top left picks FT8 or FT4 (described first) or one of the [other digital modes](#other-digital-modes-psk-rtty-olivia-feld-hell-and-wspr).
+top left picks FT8 or FT4 (described first) or one of the [other digital modes](#other-digital-modes-psk-rtty-olivia-contestia-feld-hell-fldigi-and-wspr).
 
 ![The Digital screen](howto/05-digital.png)
 
@@ -505,7 +505,7 @@ the settings):
   sequence.
 - You're still the control operator: stay at the radio while it runs.
 
-### Other digital modes: PSK, RTTY, Olivia, Feld Hell and WSPR
+### Other digital modes: PSK, RTTY, Olivia, Contestia, Feld Hell, fldigi and WSPR
 These are on the Digital screen too: pick one from the mode menu at the top left, where FT8 and FT4 are. The FT8
 controls give way to a waterfall, that mode's settings, the received text and a box to type in. Pick FT8 or FT4
 again to go back.
@@ -514,8 +514,9 @@ again to go back.
 |---|---|---|
 | **PSK31 / 63 / 125** | – | Click a trace. It locks on to the centre, and **AFC** keeps it there. |
 | **RTTY** | shift (170 Hz usual), speed (45.45 baud usual), **Rev** | Click between the two tones. Tick **Rev** if you get gibberish. |
-| **Olivia** | tones/bandwidth (8/250 usual) | Click the middle of the signal. Text comes out a block at a time, a few seconds behind. |
+| **Olivia / Contestia** | Olivia or Contestia, tones/bandwidth (Olivia 8/250 usual) | Click the middle of the signal. Text comes out a block at a time, a few seconds behind. Contestia is about twice as fast as Olivia with the same tones and bandwidth, but upper case only. |
 | **Feld Hell** | – | Click the trace. Hell isn't decoded: the text is painted, usually twice, one above the other. Read it there. |
+| **fldigi…** | fldigi's address, its mode, **Key radio** | Every other fldigi mode (MFSK, DominoEX, THOR, Throb, MT63, the other Hell modes and more) through a running fldigi. See below. |
 | **WSPR** | power, **Start beacon**, **Decode**, **Upload** | **Decode** records every even minute and lists the stations heard (call, grid, power, SNR, distance). Click a call for its page. **Upload** reports them to WSPRnet (needs your callsign and grid; leave it off if WSJT-X is already uploading from this radio). The beacon sends the same messages WSJT-X does: a plain call with a 4-character grid every time; with a 6-character grid (DM43cf) it alternates call + 4-character grid with a short message carrying the full grid; a call with a prefix or suffix (K7STY/P, PJ4/K7STY) alternates the full call with the 6-character grid. Decoding shows all of these; a call shown as `<...>` fills in once that station's other message is heard. |
 
 For the keyboard modes, type in the box and press Enter or **Send**; **CQ**, **Answer**, **Exch** and **73** are
@@ -564,6 +565,22 @@ Pick **CW** in the SSB / CW / Digital menu at the top.
 - **Settings → Radio → Radio tuning:** **CW offset** (the pitch you hear CW at, 600 Hz to start; the decoder listens
   there and it's set on the FT-710), and the **SSB** and **Digital filter widths** (2700 and 3000 Hz to start), set on
   the radio each time it changes to SSB or a data mode (the FT-710 picks its nearest width; 0 leaves it alone).
+
+#### Using fldigi's modes
+DitDahDeck can drive [fldigi](http://www.w1hkj.org/) for the modes it doesn't run itself. fldigi does the decoding
+and makes the audio; DitDahDeck shows the text, sends what you type (and the macros), picks fldigi's mode and moves its
+carrier when you click the waterfall.
+
+1. Start fldigi and set its sound card (Configure → Sound Card) to the radio's audio, the same one DitDahDeck uses.
+   Its XML-RPC server is on by default (port 7362).
+2. Decide who keys the radio. Simplest: leave fldigi's rig control off and keep **Key radio** ticked, so DitDahDeck
+   keys the radio whenever fldigi transmits (it keeps controlling the radio as usual). If fldigi controls the radio
+   itself (its own rig control, or flrig), untick **Key radio**, and don't connect DitDahDeck to the radio too.
+3. On the Digital screen pick **fldigi…** from the mode menu, check the address (127.0.0.1:7362 for this computer;
+   fldigi on another computer works too) and press **Connect**. Then pick the mode from the list.
+
+The log bar fills in the ADIF mode (MFSK, DOMINO, THOR, THRB, MT63…) from fldigi's mode. This needs the DitDahDeck
+app (Mac, Windows, Linux or Android), not the web page.
 
 ### CW practice
 

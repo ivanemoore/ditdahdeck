@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Contestia** (built in, next to Olivia), and a **bridge to fldigi** for all its other modes (MFSK, DominoEX, THOR,
+  Throb, MT63, Hell variants…): pick fldigi… on the Digital screen; DitDahDeck shows the text, sends, picks the mode
+  and carrier, and can key the radio while fldigi transmits.
 - **Supply voltage on the G90 and QMX, where possible:** neither radio documents a way to read it over CAT, so
   DitDahDeck asks once when it connects (read-only) and shows the voltage only if the radio answers. Icom radios show it too.
 - **WSPR Type 2 and 3 messages:** the beacon can send calls with a prefix or suffix (K7STY/P) and 6-character grids,
