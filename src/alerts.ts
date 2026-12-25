@@ -17,6 +17,9 @@ export interface AlertSettings {
   voicePhonetic?: boolean;
   sounds: { watch: SoundId; newOne: SoundId; event: SoundId };
   volume: number;
+  /** Where alert sounds play: 'auto' (missing) = the computer's default unless that's the radio's sound card, '' = always
+   *  the system default, or an output's deviceId. */
+  output?: string;
 }
 
 export const defaultAlerts = (): AlertSettings => ({ calls: [], refs: [], programs: [], newDxcc: false, newPark: false, sound: true, notify: true,

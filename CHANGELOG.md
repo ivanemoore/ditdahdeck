@@ -2,6 +2,11 @@
 
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
+## Next version
+- **Alert sounds no longer go to the radio.** With a radio on USB, a Mac can make the radio's sound card its default
+  output; the alert chimes (and Settings' play buttons) then went to the radio, silent at the computer. They now stay on
+  the computer's speakers or headphones, and Settings → Spots & alerts → **Play alerts on** can choose the output.
+
 ## 1.0.0-beta.3
 - The Logbook ⋯ menu fits the window (opens upward when the logbook is low on the screen, scrolls if needed) and
   floats above the toolbar.

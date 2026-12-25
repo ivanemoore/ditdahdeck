@@ -817,6 +817,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       ${([['watch', 'Watch list'], ['newOne', 'New park / new DXCC'], ['event', 'Event stations']] as const).map(([k, l]) => `
       <label class="grow">${l} sound <span class="profrow"><select id="alSnd_${k}">${SOUNDS.map((o) => `<option value="${o.id}">${o.label}</option>`).join('')}</select><button type="button" class="sm" data-sndtest="${k}" title="Play it">${icon('play')}</button></span></label>`).join('')}
       <label style="width:150px">Volume <input type="range" id="alVol" min="0.05" max="1" step="0.05" /></label>
+      <label class="grow" title="With a radio on USB, the computer's default output can be the radio's sound card: Automatic keeps alert sounds on this computer's speakers or headphones">Play alerts on <select id="alOut"><option value="auto">Automatic (not the radio's sound card)</option><option value="">The system's default output</option></select></label>
     </div>
     <div class="row">
       <button type="button" class="sm" id="btnHunted">Import POTA hunted parks…</button>

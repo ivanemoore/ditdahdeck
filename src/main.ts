@@ -37,7 +37,8 @@ import { checkUpdates, noticeUpdated } from './ui/updatebar';
 import { initPhone } from './ui/phone';
 import { eventsFor, isActive, newEvent, progress, progressLabel, stillNeeds, upgradeEvents, type EventDef } from './events';
 import { isPotaRef } from './spots/hide';
-import { playSound, type SoundId } from './sounds';
+import { playSound, setSoundOutput, type SoundId } from './sounds';
+import { chooseAlertOutput } from './alertout';
 import { type KeyLine, type KeyPort } from './cwkey';
 import { CwDecoder } from './digi/cwdecode';
 import { QsoForm, type QsoFields, type QsoFormDeps } from './ui/qsoform';
@@ -1344,6 +1345,7 @@ function askActivation(program: string, word: string): Promise<'set' | 'plain' |
 // settingsdialog: src/ui/settingsdialog.ts
 type settingsdialogUiT = ReturnType<typeof initSettingsDialog>;
 const settingsdialogUi: settingsdialogUiT = initSettingsDialog({
+  pickAlertOutput: () => void pickAlertOutput(),
   restyleHeard: () => restyleHeard(),
   get HUNTED_KEY() { return HUNTED_KEY; },
   get SIGS() { return SIGS; },
@@ -1736,12 +1738,22 @@ void startCompanions();
 // ======================================================================
 // Shared QSO form: the Log window (@ on a spot) and the Activate screen
 // ======================================================================
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-sndtest]');
   if (!b) return;
   const k = b.dataset.sndtest as 'watch' | 'newOne' | 'event';
+  await pickAlertOutput(($('#alOut') as HTMLSelectElement | null)?.value);
   playSound(($(`#alSnd_${k}`) as HTMLSelectElement).value as SoundId, { call: settings.myCall || 'K7STY', volume: Number(inp('#alVol').value) || 0.6 });
 });
+/** Point alert sounds at the right output (see alertout.ts); again whenever devices come and go or Settings change. */
+async function pickAlertOutput(choice = settings.alerts.output) {
+  try {
+    const outs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput').map((d) => ({ id: d.deviceId, label: d.label }));
+    setSoundOutput(chooseAlertOutput(outs, choice ?? 'auto', settings.ft8.output || undefined));
+  } catch { setSoundOutput(undefined); }
+}
+void pickAlertOutput();
+navigator.mediaDevices?.addEventListener?.('devicechange', () => void pickAlertOutput());
 
 const LOG_MODES = ['SSB', 'CW', 'FT8', 'FT4', 'AM', 'FM', 'RTTY', 'PSK31', 'JS8', 'JTTY', 'WSPR'];
 /** Callbook first, then the offline database. */

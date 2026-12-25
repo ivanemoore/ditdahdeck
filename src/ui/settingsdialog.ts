@@ -45,6 +45,8 @@ const inp = (sel: string) => $(sel) as HTMLInputElement;
 
 /** What this part of the app uses from the rest of main.ts (read when used, so start-up order doesn't matter). */
 export interface SettingsDialogDeps {
+  /** Re-choose the output alert sounds play on. */
+  readonly pickAlertOutput?: () => void;
   /** Redraw Heard me with the colours just chosen. */
   readonly restyleHeard?: () => void;
   readonly HUNTED_KEY: string;
@@ -216,6 +218,15 @@ function fillSettingsForm() {
   inp('#alSound').checked = D.settings.alerts.sound; inp('#alNotify').checked = D.settings.alerts.notify; inp('#alVoice').checked = !!D.settings.alerts.voice; inp('#alVoicePh').checked = !!D.settings.alerts.voicePhonetic;
   for (const k of ['watch', 'newOne', 'event'] as const) ($(`#alSnd_${k}`) as HTMLSelectElement).value = D.settings.alerts.sounds[k];
   inp('#alVol').value = String(D.settings.alerts.volume);
+  { const sel = $('#alOut') as HTMLSelectElement, want = D.settings.alerts.output ?? 'auto';
+    void navigator.mediaDevices?.enumerateDevices().then((all) => {
+      sel.querySelectorAll('option[data-dev]').forEach((o) => o.remove());
+      for (const d of all.filter((x) => x.kind === 'audiooutput' && x.deviceId !== 'default' && x.deviceId !== 'communications' && x.label)) {
+        const o = new Option(d.label, d.deviceId); o.dataset.dev = '1'; sel.add(o);
+      }
+      sel.value = [...sel.options].some((o) => o.value === want) ? want : 'auto';
+    }).catch(() => undefined);
+    sel.value = want === '' ? '' : 'auto'; }
   $('#huntedNote').textContent = `${D.huntedParks().size} parks known as hunted${D.importedParks.length ? ` (${D.importedParks.length} imported)` : ''}`;
   { const j = D.settings.ft8.js8; inp('#sJs8Auto').checked = !!j?.autoReply; inp('#sJs8Info').value = j?.info ?? ''; ($('#sJs8Also') as HTMLSelectElement).value = j?.also ?? ''; }
   inp('#pskUp').checked = D.settings.psk.upload; inp('#pskAnt').value = D.settings.psk.antenna;
@@ -463,7 +474,9 @@ function applySettingsForm(final: boolean) {
     programs: list('#alProgs').map((x) => PROGRAMS.find((p) => p.toUpperCase() === x.toUpperCase()) ?? x),
     newPark: inp('#alNewPark').checked, newDxcc: inp('#alNewDxcc').checked, sound: inp('#alSound').checked, notify: inp('#alNotify').checked, voice: inp('#alVoice').checked, voicePhonetic: inp('#alVoicePh').checked,
     sounds: { watch: ($('#alSnd_watch') as HTMLSelectElement).value as SoundId, newOne: ($('#alSnd_newOne') as HTMLSelectElement).value as SoundId, event: ($('#alSnd_event') as HTMLSelectElement).value as SoundId },
-    volume: Number(inp('#alVol').value) || 0.6 };
+    volume: Number(inp('#alVol').value) || 0.6,
+    output: (($('#alOut') as HTMLSelectElement).value === 'auto' ? undefined : ($('#alOut') as HTMLSelectElement).value) };
+  D.pickAlertOutput?.();
   if (D.settings.alerts.notify && 'Notification' in window && Notification.permission === 'default') void Notification.requestPermission();
   D.settings.psk = { upload: inp('#pskUp').checked, antenna: inp('#pskAnt').value.trim() };
   { const j = (D.settings.ft8.js8 ??= { submode: 'Normal', txHz: 1000 }); j.autoReply = inp('#sJs8Auto').checked; j.info = inp('#sJs8Info').value.trim().toUpperCase().slice(0, 60); j.also = ($('#sJs8Also') as HTMLSelectElement).value as NonNullable<typeof j.also>; D.onJs8Settings?.(); }

@@ -334,6 +334,9 @@ whether you've worked them before.
 - **Alerts** (Settings → Spots & alerts): watch calls and references, new parks, new countries; you get a ★, a
   chime and a notification. Tick **Say it out loud** to hear the call, park, band and mode (with phonetics if you
   like).
+  **Play alerts on** chooses the output for the alert sounds. **Automatic** (the default) keeps them on the computer's
+  speakers or headphones when the computer's default output has become the radio's USB sound card, which a Mac often
+  does when the radio is plugged in. (Spoken alerts always use the system's default output.)
 - **New and busy spots:** a spot that has just appeared has an orange edge and a NEW tag for three minutes; the ×3
   count turns bold when several people have spotted a station in the last ten minutes.
 - **Goals** (Logbook ⋯ → Goals and streak…): add goals like 10 new parks this month, 50 states on 20 m CW, countries,

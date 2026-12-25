@@ -44,11 +44,17 @@ function plan(id: SoundId, call: string): Tone[] {
   }
 }
 
+/** The output alert sounds go to (undefined = the system default). */
+let sinkId: string | undefined;
+export const setSoundOutput = (id: string | undefined) => { sinkId = id || undefined; };
+
 export function playSound(id: SoundId, opts: { call?: string; volume?: number; vibrate?: boolean } = {}) {
   const tones = plan(id, opts.call ?? '');
   if (tones.length) {
     try {
-      const ctx = new AudioContext();
+      // sinkId: a chosen output (not the radio's USB sound card, which may be the Mac's default output).
+      let ctx: AudioContext;
+      try { ctx = sinkId ? new AudioContext({ sinkId } as AudioContextOptions) : new AudioContext(); } catch { ctx = new AudioContext(); } // that output went away
       const vol = Math.max(0.02, Math.min(1, opts.volume ?? 0.6)) * 0.4;
       const t0 = ctx.currentTime + 0.02;
       let end = 0;
