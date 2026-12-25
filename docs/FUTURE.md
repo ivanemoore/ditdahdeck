@@ -100,8 +100,10 @@ QSOs still land in DitDahDeck's log.
 - **Your own alert sounds.** Add your own sound files (MP3, WAV, OGG, M4A) as choices beside the built-in ones for each
   alert (watch list, new one, event) and the other notification sounds. Kept on the device (with a size limit, a few
   seconds and about 1 MB each), played on the same output as the built-in sounds (Play alerts on), listed with Play and
-  Remove; on Android they'd also be offered for the alert notifications. Whether they sync to your other devices is to
-  be decided (they'd count against the Drive app folder).
+  Remove; on Android they'd also be offered for the alert notifications. Syncing them to your other devices is an
+  option you choose (Settings → Sync & backup, off unless turned on), since they take space in your Google Drive app
+  folder; with it off they stay on the device they were added to, and an alert set to a sound another device doesn't
+  have falls back to a built-in one.
 - **More Band activity filters (FT8/FT4).** Today's filter shows everything, CQs only, or CQs and stations finishing a
   QSO. Add: only new DXCC, new grids, new on this band, activators (POTA/SOTA…), or hide stations already worked
   (anywhere, or on this band); combinable, with the filter's state shown on the button.
