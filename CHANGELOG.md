@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **FT8 CQ kept stopping after one QSO:** the station's 73, arriving after you'd sent RR73 and gone back to CQ, was
+  taken as a new QSO that was already over, and transmitting stopped. While calling CQ, a late 73/RR73/RRR is now
+  ignored, and a CQ run always goes back to CQ.
 - **FT8 Hound mode** for DXpeditions running WSJT-X's Fox mode: tick Hound beside Hold Tx. Calls above 1000 Hz,
   sends the R+report where the Fox called you, logs at the Fox's RR73 without a 73, then goes back to your calling
   offset; calling stops after 2 minutes unless you press Enable TX again.

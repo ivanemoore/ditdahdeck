@@ -166,6 +166,9 @@ export function onDecode(q: Qso, p: Parsed, snr: number, freq: number, myCall: s
   const me = myCall.toUpperCase();
   if (p.to !== me || !p.from) return q;
   if (q.partner && p.from !== q.partner) return q;
+  // Calling CQ, only a new caller starts a QSO: a 73 / RR73 / RRR (or R-report) is the end of an earlier QSO arriving
+  // late (the last station's 73 after our RR73), and taking it would end the CQ run.
+  if (q.stage === 'cq' && (p.kind === '73' || p.kind === 'RR73' || p.kind === 'RRR' || p.kind === 'RREPORT')) return q;
   const n: Qso = { ...q, repeats: 0, partner: p.from, rxFreq: freq };
   if (n.sentSnr === undefined || q.stage === 'cq') n.sentSnr = snr;
   switch (p.kind) {

@@ -28,6 +28,17 @@ ok(q.stage === '73' && q.logReady && txMessage(q, me) === 'W1AW K7STY 73', 'RR73
 q = afterTx(q, 5);
 ok(q.stage === 'done', 'done after 73');
 
+// Calling CQ: the last station's 73 arriving after our RR73 doesn't end the CQ run (seen on the air).
+{
+  let c: Qso = callCq();
+  c = onDecode(c, parse('K7STY W1FAM 73'), -16, 2799, 'K7STY');
+  ok(c.stage === 'cq' && !c.partner && txMessage(c, me) === 'CQ POTA K7STY DM43', 'a late 73 while calling CQ is ignored');
+  c = onDecode(c, parse('K7STY W1FAM RR73'), -16, 2799, 'K7STY');
+  ok(c.stage === 'cq', 'and a late RR73');
+  c = onDecode(c, parse('K7STY K6FW FN42'), -18, 2480, 'K7STY');
+  ok(c.stage === 'report' && c.partner === 'K6FW', 'a new caller still starts a QSO');
+}
+
 // Calling CQ: someone answers with a grid; we send report, they send R-report, we send RR73 (log).
 q = callCq();
 ok(txMessage(q, me) === 'CQ POTA K7STY DM43', 'CQ POTA message');

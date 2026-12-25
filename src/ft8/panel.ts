@@ -663,6 +663,7 @@ export function initFt8(deps: Ft8Deps) {
         renderQso(); return;
       }
     }
+    if (qso.cqMode && qso.stage === 'done' && !houndOn()) { qso = callCq(); qsoStart = 0; } // a CQ run goes back to CQ
     const msg = txMessage(qso, me());
     if (!msg) { txEnabled = false; renderQso(); return; }
     scheduledSlot = slot;
