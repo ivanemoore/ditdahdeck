@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Band and mode presets** (Settings → Radio → Radio automation): settings applied when you change to a band, a
+  mode, or both: power, preamp, attenuator, AGC, noise blanker, noise reduction, notches, and a tuner run. The
+  closest match wins.
 - **Decoded messages on the FT8/FT4 waterfall (option).** In the waterfall's look menu: each decode written
   vertically at its audio frequency inside the slot it was heard in, CQs in green and messages to you in red.
 - **Activation summaries by outing or by UTC day.** A menu in the summary window: by outing (the default) keeps an

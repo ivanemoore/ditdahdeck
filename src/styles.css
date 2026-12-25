@@ -1031,6 +1031,12 @@ button.on .pill { background: #111; color: var(--accent); }
 .splitbadge { align-self: center; padding: 1px 6px; border-radius: 5px; font: 700 11px var(--mono); letter-spacing: .05em;
   background: var(--tint-accent); color: var(--accent-text); border: 1px solid var(--accent); }
 .wraprow { flex-wrap: wrap; }
+.presets .preset { gap: 8px 12px; align-items: end; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; }
+.presets .preset > label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--dim); }
+.presets .preset > label > span { flex-direction: row; align-items: center; gap: 6px; color: var(--text); font-size: 14px; min-height: 34px; display: flex; }
+.presets .preset select, .presets .preset input:not([type=checkbox]) { width: auto; min-width: 64px; max-width: 150px; }
+.presets .preset input[data-pf=power] { width: 70px; min-width: 0; }
+.presets .preset [data-pdel] { margin-left: auto; }
 /* Keyboard modes on the Digital screen are logged by hand: keep the log bar there. */
 .ft8mode.kbdlog .logbar { display: flex !important; }
 /* Call roster (Digital screen → Band activity → Roster) */

@@ -127,6 +127,11 @@ In **Settings → Radio**:
     radio's AM limit (25 W and 5 W) and 5 W for WSPR. Change any of them; leave a box empty to leave the power alone
     for that mode; **Use recommended powers** puts them back. The QMX's and (tr)uSDX's power follows the supply
     voltage, so there's nothing to set.
+  - **Band and mode presets** apply settings when you change to a band, a mode, or both: power, preamp,
+    attenuator, AGC, noise blanker, noise reduction and the notches, and optionally a tuner run. **Add a preset**,
+    pick the band and/or mode (Any matches all), and set only what you want changed ("—" leaves it alone). The
+    closest match wins: band and mode, then band alone, then mode alone. A preset's power replaces the power per
+    mode. Connect the radio to see its receive settings in the list; each radio model keeps its own presets.
 
 Then press **Connect** on the rig bar.
 

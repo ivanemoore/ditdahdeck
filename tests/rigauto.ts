@@ -1,4 +1,4 @@
-import { defaultRigAuto, opModeKey, powerFor, RECOMMENDED_POWER, seedPower } from '../src/rigauto';
+import { bestPreset, defaultRigAuto, opModeKey, powerFor, RECOMMENDED_POWER, seedPower, type BandModePreset } from '../src/rigauto';
 let fail = 0;
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail++; };
 ok(opModeKey(false, 'FT8', 'USB') === 'SSB' && opModeKey(false, '', 'LSB') === 'SSB', 'phone on the main screen');
@@ -20,6 +20,18 @@ ok(powerFor(a, 'ft710', 'FT8', ft) === null && powerFor(a, 'qmx', 'SSB', { minPo
   ok(seedPower(b, 'ft710', true) && b.modePower.ft710.SSB === 100, '"Use recommended" fills them in');
   ok(!seedPower(b, 'qmx') && !seedPower(b, 'trusdx') && !seedPower(b, 'manual') && b.modePower.qmx === undefined, 'nothing for radios whose power DitDahDeck can\'t set');
   ok(Object.values(RECOMMENDED_POWER).every((r) => r!.WSPR === 5), 'WSPR at 5 W');
+}
+{
+  const P: BandModePreset[] = [
+    { id: 'a', rig: 'ft710', band: '20', mode: '', power: 60 },
+    { id: 'b', rig: 'ft710', band: '', mode: 'CW', power: 30 },
+    { id: 'c', rig: 'ft710', band: '20', mode: 'CW', power: 20 },
+    { id: 'd', rig: 'g90', band: '20', mode: '', power: 15 },
+    { id: 'e', rig: 'ft710', band: '40', mode: '', off: true },
+  ];
+  ok(bestPreset(P, 'ft710', '20', 'CW')?.id === 'c', 'band and mode beats band or mode alone');
+  ok(bestPreset(P, 'ft710', '20', 'SSB')?.id === 'a' && bestPreset(P, 'ft710', '40', 'CW')?.id === 'b', 'band alone; mode alone');
+  ok(bestPreset(P, 'g90', '20', 'CW')?.id === 'd' && bestPreset(P, 'ft710', '40', 'SSB') === null, 'per radio model; a preset turned off is skipped');
 }
 console.log(fail ? `${fail} FAILED` : 'All rig automation tests passed');
 process.exit(fail ? 1 : 0);
