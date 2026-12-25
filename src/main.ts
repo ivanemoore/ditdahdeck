@@ -109,6 +109,7 @@ import { openCallCard as openCallCardUi } from './ui/callcard';
 import type { StatsDeps } from './ui/stats';
 import { initSpotsTable } from './ui/spotstable';
 import { initMapPane } from './ui/mappane';
+import { initLogbookPane } from './ui/logbookpane';
 // Statistics and the calendar load when first opened.
 const openStatsUi = async (d: StatsDeps) => (await import('./ui/stats')).openStats(d);
 
@@ -250,7 +251,7 @@ async function undoLast() {
   if (!e) { flash('Nothing to undo'); return; }
   qsos = e.before.qsos; saveLog(qsos);
   if (e.before.hist) { history.qsos = e.before.hist; await saveHistory(history); wbIndex = null; }
-  logSel.clear(); renderLog();
+  logbookpaneUi.logSel.clear(); renderLog();
   flash(`Undone: ${e.label}${e.note ? `. ${e.note}` : ''}`);
   if (undoStack.size) offerUndo();
 }
@@ -881,12 +882,12 @@ type mappaneUiT = ReturnType<typeof initMapPane>;
 const mappaneUi: mappaneUiT = initMapPane({
   get SIG_COLORS() { return SIG_COLORS; },
   get allQsos() { return allQsos; },
-  get filteredLog() { return filteredLog; },
+  get filteredLog() { return logbookpaneUi.filteredLog; },
   get ft8() { return ft8; },
   get goodColor() { return goodColor; },
   get gridLayer() { return gridLayer; }, set gridLayer(v) { gridLayer = v; },
   get log() { return log; },
-  get logSel() { return logSel; },
+  get logSel() { return logbookpaneUi.logSel; },
   get logShown() { return logShown; },
   get myLatLon() { return myLatLon; },
   get pane() { return pane; },
@@ -1461,478 +1462,49 @@ $('.logbar').addEventListener('keydown', (e) => {
   if ((e as KeyboardEvent).key === 'Escape') { stopRepeat(); esmSentTo = ''; [qCall, qSent, qRcvd, qRef, qNotes].forEach((el) => { el.value = ''; }); selectedSpot = null; updateQInfo(); }
 });
 udp.onError = (m) => log('err', `UDP: ${m}`);
-
-// ======================================================================
-// Logbook (right pane)
-// ======================================================================
-// ---- Callsign page ----
-let ccMarker: L.Layer | null = null;
-function openCallCard(call: string) {
-  return openCallCardUi(call, {
-    myGrid: () => settings.myGrid, units: () => settings.units,
-    lookup: () => ({ primary: settings.lookup.primary, fallback: settings.lookup.fallback, qrzUser: settings.lookup.qrzUser, qrzPass: settings.lookup.qrzPass,
-      hamqthUser: settings.lookup.hamqthUser, hamqthPass: settings.lookup.hamqthPass, hamqthKey: settings.lookup.hamqthKey }),
-    qsos: allQsos, isImported: (q) => !qsos.includes(q),
-    confirmed: (q) => ({ lotw: isLotwConfirmed(q), eqsl: isEqslConfirmed(q) }),
-    dxcc: (c) => dxccOf(c), sigColor: (sig) => SIG_COLORS[sig] ?? '#8b9bab',
-    spotted: (c) => { const sp = spots.find((x) => x.call === c); return sp ? { sig: sp.sig, ref: sp.refs.map((r) => r.id).join(','), freqHz: sp.freqHz, mode: sp.mode } : null; },
-    showOnMap: (c, ll) => {
-      if (pane() !== 'map') setPane('map');
-      setTimeout(() => {
-        ensureMap(); if (!mappaneUi.map) return;
-        ccMarker?.remove();
-        ccMarker = L.marker(ll, { icon: L.divIcon({ className: 'qsotarget', html: `<i></i><b>${esc(c)}</b>`, iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(mappaneUi.map);
-        mappaneUi.map.setView(ll, Math.max(mappaneUi.map.getZoom(), 5));
-        setTimeout(() => { ccMarker?.remove(); ccMarker = null; }, 60_000);
-      }, 120);
-    },
-    online: () => navigator.onLine,
-  });
-}
-
-// Selection, filters and paging for the logbook.
-const logSel = new Set<string>();
-let logAnchor = '';
-let logLimit = 400;
-let logDupes: Set<string> | null = null;
-const logFilter = (): LogFilter => ({
-  sig: ($('#lfSig') as HTMLSelectElement).value, ref: inp('#lfRef').value, text: inp('#lfText').value, ids: logDupes ?? undefined,
-  band: ($('#lfBand') as HTMLSelectElement).value, mode: ($('#lfMode') as HTMLSelectElement).value,
-  role: ($('#lfRole') as HTMLSelectElement).value as LogFilter['role'],
-  ...(($('#lfWhen') as HTMLSelectElement).value === 'act' ? { act: activeRefs(settings) } : {}),
-  ...dateRange(($('#lfWhen') as HTMLSelectElement).value, new Date(), inp('#lfFrom').value, inp('#lfTo').value),
+// logbookpane: src/ui/logbookpane.ts
+type logbookpaneUiT = ReturnType<typeof initLogbookPane>;
+const logbookpaneUi: logbookpaneUiT = initLogbookPane({
+  get SIG_COLORS() { return SIG_COLORS; },
+  get actView() { return actView; },
+  get allQsos() { return allQsos; },
+  get dlg() { return dlg; },
+  get drawLogOnMap() { return drawLogOnMap; },
+  get ensureMap() { return ensureMap; },
+  get flash() { return flash; },
+  get focusQsoOnMap() { return focusQsoOnMap; },
+  get goalsRefreshT() { return goalsRefreshT; }, set goalsRefreshT(v) { goalsRefreshT = v; },
+  get goalsUi() { return goalsUi; },
+  get histReady() { return histReady; }, set histReady(v) { histReady = v; },
+  get history() { return history; }, set history(v) { history = v; },
+  get logShown() { return logShown; },
+  get mappaneUi() { return mappaneUi; },
+  get offerUndo() { return offerUndo; },
+  get openActFiles() { return openActFiles; },
+  get openEditWindow() { return openEditWindow; },
+  get openSettings() { return openSettings; },
+  get pane() { return pane; },
+  get qsos() { return qsos; }, set qsos(v) { qsos = v; },
+  get remember() { return remember; },
+  get renderEvents() { return renderEvents; },
+  get renderLogHint() { return renderLogHint; },
+  get renderSpots() { return renderSpots; },
+  get setPane() { return setPane; },
+  get settings() { return settings; },
+  get spots() { return spots; },
+  get styleLogMap() { return styleLogMap; },
+  get udp() { return udp; },
+  get updateQInfo() { return updateQInfo; },
+  get uploadSelected() { return uploadSelected; },
+  get wbIndex() { return wbIndex; }, set wbIndex(v) { wbIndex = v; },
 });
-/** Imported QSOs (from ADIF files), by id. */
-let histIds = new Set<string>();
-const isImportedQso = (q: Qso) => histIds.has(q.id);
-/** The QSOs the logbook draws from: both logs by default. */
-const logSource = (): Qso[] => {
-  const src = ($('#lfSrc') as HTMLSelectElement).value;
-  return src === 'mine' ? qsos : src === 'imported' ? history.qsos : allQsos();
-};
-const filteredLog = () => { const f = logFilter(); return logSource().filter((q) => matchesFilter(q, f)); };
-const findQso = (id: string) => qsos.find((q) => q.id === id) ?? history.qsos.find((q) => q.id === id);
-const uploadBadges = (q: Qso) => `${isImportedQso(q) ? '<i class="upb imp" title="Imported from an ADIF file">I</i>' : ''}${isUploaded('qrz', q.id) ? '<i class="upb" title="In QRZ Logbook">Q</i>' : ''}${isUploaded('clublog', q.id) ? '<i class="upb" title="In Club Log">C</i>' : ''}${isUploaded('wrl', q.id) ? '<i class="upb" title="In World Radio League">W</i>' : ''}${isEqslConfirmed(q) ? '<i class="upb conf" title="eQSL received">E</i>' : isUploaded('eqsl', q.id) ? '<i class="upb" title="Sent to eQSL">E</i>' : ''}${isLotwConfirmed(q) ? '<i class="upb conf" title="Confirmed in LoTW">L</i>' : isUploaded('lotw', q.id) ? '<i class="upb" title="Sent to LoTW">l</i>' : ''}`;
-const sigBadge = (sig: string, ref: string) => `<span class="sb" style="--c:${SIG_COLORS[sig] ?? '#8b9bab'}">${esc(sig)}</span> <span class="mono">${esc(ref)}</span>`;
-/** One logbook cell. */
-function logCell(col: string, q: Qso): string {
-  switch (col) {
-    case 'date': return `<td class="mono dim">${q.timeOn.slice(0, 10)}</td>`;
-    case 'time': return `<td class="mono dim">${q.timeOn.slice(11, 16)}z</td>`;
-    case 'call': return `<td><a class="mono lcall" href="#" data-call="${esc(q.call)}" title="Details for ${esc(q.call)}">${esc(q.call)}</a></td>`;
-    case 'freq': return `<td class="mono lfq">${(q.freqHz / 1000).toFixed(1)}</td>`;
-    case 'band': return `<td class="mono">${bandOf(q.freqHz)?.name ? `${bandOf(q.freqHz)!.name}m` : ''}</td>`;
-    case 'mode': return `<td><span class="mb m-${modeClass(q.mode)}">${esc(q.mode)}</span></td>`;
-    case 'sent': return `<td class="mono">${esc(q.rstSent)}</td>`;
-    case 'rcvd': return `<td class="mono">${esc(q.rstRcvd)}</td>`;
-    case 'power': return `<td class="mono dim">${q.powerW ? `${Math.round(q.powerW)} W` : ''}</td>`;
-    case 'grid': return `<td class="mono">${esc(q.grid ?? '')}</td>`;
-    case 'state': return `<td>${esc(q.state ?? '')}</td>`;
-    case 'country': return `<td class="ell">${esc(q.country ?? '')}</td>`;
-    case 'name': return `<td class="ell">${esc(q.name ?? '')}</td>`;
-    case 'dist': { const mi = qsoMiles(q, settings.myGrid); return `<td class="mono dim num">${mi === null ? '' : Math.round(toUnit(mi, settings.units)).toLocaleString()}</td>`; }
-    case 'ref': {
-      // Only what they were activating (your side is in the My activation column).
-      const t = theirActsOf(q);
-      return `<td class="ell">${t.length ? sigBadge(q.theirSig!, t.map((a) => a.ref).join(',')) : ''}</td>`;
-    }
-    case 'myref': return `<td class="ell">${(q.myActs ?? []).map((a) => sigBadge(a.sig, a.ref)).join(' ') || (q.myRef ? sigBadge(q.mySig ?? '', q.myRef) : '')}</td>`;
-    case 'status': return `<td class="nowrap">${uploadBadges(q)}</td>`;
-    case 'notes': return `<td class="ell dim">${esc(q.comment ?? '')}</td>`;
-    default: return '<td></td>';
-  }
-}
-function renderLogFilters() {
-  const sel = $('#lfSig') as HTMLSelectElement, cur = sel.value;
-  const src = logSource();
-  const progs = programsIn(src);
-  const ms = $('#lfMode') as HTMLSelectElement, mcur = ms.value;
-  const modes = [...new Set(src.map((q) => q.mode))].sort();
-  const mhtml = '<option value="">All modes</option>' + modes.map((m) => `<option>${esc(m)}</option>`).join('');
-  if (ms.dataset.h !== mhtml) { ms.innerHTML = mhtml; ms.dataset.h = mhtml; ms.value = modes.includes(mcur) ? mcur : ''; }
-  const html = '<option value="">All programs</option>' + progs.map((x) => `<option>${esc(x)}</option>`).join('');
-  if (sel.dataset.h !== html) { sel.innerHTML = html; sel.dataset.h = html; sel.value = progs.includes(cur) ? cur : ''; }
-  { const lbl = activationLabel(settings);
-    $('#lfWhenAct').textContent = lbl ? `Current activation (${lbl}, today)` : 'Current activation (none set)'; }
-  ($('#lfRole') as HTMLElement).hidden = !sel.value && !inp('#lfRef').value.trim();
-}
-function renderLog() {
-  clearTimeout(goalsRefreshT); goalsRefreshT = setTimeout(() => goalsUi?.refresh(), 400);
-  $('#logCount').textContent = String(qsos.length);
-  const today = new Date().toISOString().slice(0, 10);
-  const todays = qsos.filter((q) => q.timeOn.slice(0, 10) === today);
-  renderLogHint();
-  if (typeof actView !== 'undefined' && $('#shell').classList.contains('actmode')) actView.renderLog();
-  histIds = new Set(history.qsos.map((q) => q.id));
-  for (const id of [...logSel]) if (!findQso(id)) logSel.delete(id);
-  updateLogSelUi();
-  if (!logShown()) return;
-  renderLogFilters();
-  const list = filteredLog();
-  const total = qsos.length + history.qsos.length;
-  const filtered = list.length !== total;
-  ($('#lfClear') as HTMLElement).hidden = !filtered || !!logDupes;
-  $('#lfDupes').classList.toggle('on', !!logDupes);
-  updateLogFiltBtn();
-  $('#logSummary').textContent = filtered
-    ? `${list.length.toLocaleString()} of ${total.toLocaleString()} shown`
-    : `${todays.length} today · ${qsos.length} on this device${history.qsos.length ? ` · ${history.qsos.length} imported` : ''}`;
-  const cols = settings.logView.cols.filter((c) => LOG_COLUMNS.some((x) => x.id === c));
-  const head = `<thead><tr><th class="lsel"><input type="checkbox" id="logSelAll" title="Select all shown" /></th>${cols.map((c) => {
-    const l = c === 'dist' ? (settings.units === 'km' ? 'Km' : 'Mi') : c === 'sent' ? 'Sent' : c === 'rcvd' ? 'Rcvd' : c === 'freq' ? 'kHz' : c === 'ref' ? 'Their ref' : c === 'status' ? 'Up' : LOG_COLUMNS.find((x) => x.id === c)!.label;
-    return `<th class="lc-${c}">${esc(l)}</th>`; }).join('')}<th></th></tr></thead>`;
-  const groups = groupByDay(list);
-  let shown = 0;
-  const body: string[] = [];
-  for (const g of groups) {
-    if (shown >= logLimit) break;
-    const refs = [...new Set(g.qsos.flatMap((q) => (q.myActs ?? []).map((a) => `${a.sig} ${a.ref}`)))];
-    body.push(`<tr class="logday${g.date === today ? ' today' : ''}"><td colspan="${cols.length + 2}"><span class="ldate">${esc(dayLabel(g.date))}</span>
-      <span class="hint">${g.qsos.length} QSO${g.qsos.length === 1 ? '' : 's'}${refs.length ? ` · ${esc(refs.join(', '))}` : ''}</span>
-      <span class="ldayacts"><button class="mini" data-dsel="${g.date}" title="Select this day's QSOs">Select</button><button class="mini" data-dexp="${g.date}" title="Export this day's QSOs (ADIF, or the activation files)">Export</button><button class="mini" data-dcab="${g.date}" title="This day's QSOs as a Cabrillo contest log">Cabrillo</button></span></td></tr>`);
-    for (const q of g.qsos) {
-      if (shown++ >= logLimit) break;
-      const cls = [logSel.has(q.id) ? 'sel' : '', logDupes?.has(q.id) ? 'dupe' : ''].join(' ');
-      body.push(`<tr class="logr ${cls}" data-id="${q.id}"><td class="lsel"><input type="checkbox" data-pick="${q.id}" ${logSel.has(q.id) ? 'checked' : ''} aria-label="Select" /><button class="mini ledit" data-edit="${q.id}" title="Edit this QSO">✎</button></td>${cols.map((c) => logCell(c, q)).join('')}
-        <td class="lacts"><button class="mini" data-del="${q.id}" title="Delete this QSO">✕</button></td></tr>`);
-    }
-  }
-  const more = list.length > logLimit ? `<div class="logmore"><button class="sm" id="logMoreRows">Show ${Math.min(400, list.length - logLimit)} more (${list.length - logLimit} older)</button></div>` : '';
-  $('#logList').innerHTML = list.length ? `<table class="logtbl">${head}<tbody>${body.join('')}</tbody></table>${more}`
-    : total ? (logDupes ? '' : '<p class="hint">Nothing matches the filters.</p>')
-    : `<div class="emptystate">${icon('book')}<b>No QSOs yet</b>
-        <ol><li>Click a spot (or type a call in the log bar at the bottom).</li><li>Fill in the reports and press <b>Log</b>.</li>
-        <li>Already have a log? <b>⋯ → Import ADIF</b> brings it in (from POTA, QRZ, LoTW or another logger).</li></ol></div>`;
-  const all = document.querySelector<HTMLInputElement>('#logSelAll');
-  if (all) { all.checked = list.length > 0 && list.every((q) => logSel.has(q.id)); all.indeterminate = !all.checked && list.some((q) => logSel.has(q.id)); }
-  drawLogOnMap();
-}
-function updateLogSelUi() {
-  const n = logSel.size;
-  $('#logSelN').textContent = n ? `${n} selected` : '';
-  $('#logMoreSelN').textContent = n ? `(${n})` : '(none)';
-  $('#logMoreSel').hidden = !n;
-  document.querySelectorAll<HTMLButtonElement>('#logMore [data-needsel]').forEach((b) => { b.disabled = !n; });
-}
-/** Re-mark selected rows without rebuilding the table. */
-function refreshLogSel() {
-  document.querySelectorAll<HTMLElement>('#logList tr.logr').forEach((tr) => {
-    const on = logSel.has(tr.dataset.id!);
-    tr.classList.toggle('sel', on);
-    const cb = tr.querySelector<HTMLInputElement>('[data-pick]'); if (cb) cb.checked = on;
-  });
-  updateLogSelUi();
-  styleLogMap();
-}
-function selectLog(id: string, how: 'only' | 'toggle' | 'range') {
-  if (how === 'range' && logAnchor) {
-    const ids = [...document.querySelectorAll<HTMLElement>('#logList tr.logr')].map((tr) => tr.dataset.id!);
-    const a = ids.indexOf(logAnchor), b = ids.indexOf(id);
-    if (a >= 0 && b >= 0) { for (const x of ids.slice(Math.min(a, b), Math.max(a, b) + 1)) logSel.add(x); refreshLogSel(); return; }
-  }
-  if (how === 'toggle') { if (logSel.has(id)) logSel.delete(id); else logSel.add(id); }
-  else { const was = logSel.size === 1 && logSel.has(id); logSel.clear(); if (!was) logSel.add(id); }
-  logAnchor = id;
-  refreshLogSel();
-  if (logSel.has(id)) focusQsoOnMap(id);
-}
-/** A call link, ✎ or ✕ in a logbook row (the Logbook, or the Activate page's). True when it was one. */
-function logRowAction(e: Event): boolean {
-  const t = e.target as HTMLElement;
-  const callA = t.closest<HTMLElement>('[data-call]');
-  if (callA) { e.preventDefault(); void openCallCard(callA.dataset.call!); return true; }
-  const ed = t.closest<HTMLElement>('[data-edit]');
-  if (ed) { openEditWindow(ed.dataset.edit!); return true; }
-  const del = t.closest<HTMLElement>('[data-del]');
-  if (del) {
-    if (!confirm('Delete this QSO from DitDahDeck\'s log? (It stays in your logger if it was already sent.)')) return true;
-    const id = del.dataset.del!;
-    remember('Deleted a QSO', histIds.has(id));
-    if (histIds.has(id)) { history.qsos = history.qsos.filter((q) => q.id !== id); void saveHistory(history); wbIndex = null; }
-    else { qsos = qsos.filter((q) => q.id !== id); saveLog(qsos); }
-    logSel.delete(id); renderLog(); offerUndo(); return true;
-  }
-  return false;
-}
-/** The logbook's table (your chosen columns) for a short list, without the selection boxes. */
-function miniLogTable(list: Qso[]): string {
-  const cols = settings.logView.cols.filter((c) => LOG_COLUMNS.some((x) => x.id === c) && c !== 'status');
-  const head = `<thead><tr><th></th>${cols.map((c) => {
-    const l = c === 'dist' ? (settings.units === 'km' ? 'Km' : 'Mi') : c === 'sent' ? 'Sent' : c === 'rcvd' ? 'Rcvd' : c === 'freq' ? 'kHz' : c === 'ref' ? 'Their ref' : LOG_COLUMNS.find((x) => x.id === c)!.label;
-    return `<th class="lc-${c}">${esc(l)}</th>`; }).join('')}<th></th></tr></thead>`;
-  const rows = list.map((q) => `<tr class="logr" data-id="${q.id}"><td class="lsel"><button class="mini ledit" data-edit="${q.id}" title="Edit this QSO">✎</button></td>${cols.map((c) => logCell(c, q)).join('')}
-    <td class="lacts"><button class="mini" data-del="${q.id}" title="Delete this QSO">✕</button></td></tr>`).join('');
-  return `<table class="logtbl">${head}<tbody>${rows}</tbody></table>`;
-}
-$('#logList').addEventListener('click', (e) => {
-  const t = e.target as HTMLElement;
-  if (logRowAction(e)) return;
-  const pick = t.closest<HTMLInputElement>('[data-pick]');
-  if (pick) { selectLog(pick.dataset.pick!, (e as MouseEvent).shiftKey ? 'range' : 'toggle'); return; }
-  if (t.id === 'logSelAll') {
-    const list = filteredLog();
-    if ((t as HTMLInputElement).checked) list.forEach((q) => logSel.add(q.id)); else list.forEach((q) => logSel.delete(q.id));
-    refreshLogSel(); return;
-  }
-  const ds = t.closest<HTMLElement>('[data-dsel]');
-  if (ds) { filteredLog().filter((q) => q.timeOn.startsWith(ds.dataset.dsel!)).forEach((q) => logSel.add(q.id)); refreshLogSel(); return; }
-  const dc = t.closest<HTMLElement>('[data-dcab]');
-  if (dc) { openCabrilloNow(filteredLog().filter((q) => q.timeOn.startsWith(dc.dataset.dcab!)), { title: dayLabel(dc.dataset.dcab!), contest: '' }); return; }
-  const dx = t.closest<HTMLElement>('[data-dexp]');
-  if (dx) { void exportDay(dx.dataset.dexp!); return; }
-  if (t.id === 'logMoreRows') { logLimit += 400; renderLog(); return; }
-  const row = t.closest<HTMLElement>('tr.logr');
-  if (row) { const me = e as MouseEvent; selectLog(row.dataset.id!, me.shiftKey ? 'range' : me.metaKey || me.ctrlKey ? 'toggle' : 'only'); }
-});
-$('#logList').addEventListener('dblclick', (e) => {
-  const row = (e.target as HTMLElement).closest<HTMLElement>('tr.logr');
-  if (row && !(e.target as HTMLElement).closest('a,button,input')) openEditWindow(row.dataset.id!);
-});
-/** A day's QSOs: the activation files when it was an activation, otherwise one ADIF file. */
-async function exportDay(date: string) {
-  const day = filteredLog().filter((q) => q.timeOn.startsWith(date));
-  const groups = activationGroups(day.filter((q) => !histIds.has(q.id)));
-  if (groups.length) { openActFiles({ preselect: groups, title: `Export ${dayLabel(date)}` }); return; }
-  await saveAdif(day, `${(settings.myCall || 'log').replace(/\//g, '-')}-${date}.adi`);
-}
-async function saveAdif(list: Qso[], name: string) {
-  if (!list.length) { flash('Nothing to export'); return; }
-  if (isAndroid()) { try { await shareFiles([{ name, text: toAdifFile(list) }]); } catch (e) { flash((e as Error).message, true); } return; }
-  const file = new File([toAdifFile(list)], name, { type: 'text/plain' });
-  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } } catch { /* fall through */ }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file); a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-}
-const selectedQsos = () => allQsos().filter((q) => logSel.has(q.id));
-['#lfSig', '#lfRole', '#lfSrc', '#lfBand', '#lfMode', '#lfFrom', '#lfTo'].forEach((id) => $(id).addEventListener('change', () => { logLimit = 400; renderLog(); }));
-['#lfRef', '#lfText'].forEach((id) => $(id).addEventListener('input', () => { logLimit = 400; renderLog(); }));
-$('#lfWhen').addEventListener('change', () => {
-  const custom = ($('#lfWhen') as HTMLSelectElement).value === 'custom';
-  ($('#lfFrom') as HTMLElement).hidden = !custom; ($('#lfTo') as HTMLElement).hidden = !custom;
-  logLimit = 400; renderLog();
-});
-// In a narrow logbook pane the filters fold away behind "Filters ▾ (n)", so the list gets the room.
-function updateLogFiltBtn() {
-  const n = [...document.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.logfilt select, .logfilt input')]
-    .filter((e) => !e.hidden && e.value && e.value !== '').length + (logDupes ? 1 : 0);
-  const open = $('#logView').classList.contains('filtopen');
-  $('#btnLogFilt').textContent = `Filters${n ? ` (${n})` : ''} ${open ? '▴' : '▾'}`;
-  $('#btnLogFilt').classList.toggle('fset', n > 0);
-}
-$('#btnLogFilt').addEventListener('click', () => { $('#logView').classList.toggle('filtopen'); updateLogFiltBtn(); });
-new ResizeObserver(([e]) => { $('#logView').classList.toggle('narrowlog', e.contentRect.width > 0 && e.contentRect.width < 620); }).observe($('#logView'));
-$('.logfilt').addEventListener('change', () => updateLogFiltBtn());
-$('#lfClear').addEventListener('click', () => {
-  ['#lfSig', '#lfRole', '#lfSrc', '#lfBand', '#lfMode', '#lfWhen'].forEach((id) => { ($(id) as HTMLSelectElement).value = ''; });
-  inp('#lfRef').value = ''; inp('#lfText').value = ''; inp('#lfFrom').value = ''; inp('#lfTo').value = '';
-  ($('#lfFrom') as HTMLElement).hidden = true; ($('#lfTo') as HTMLElement).hidden = true;
-  renderLog();
-});
-function toggleDupes(on = !logDupes) {
-  if (!on) { logDupes = null; ($('#logDupNote') as HTMLElement).hidden = true; renderLog(); return; }
-  const groups = findDuplicates(logSource());
-  logDupes = new Set([...groups.values()].flat());
-  const n = groups.size;
-  $('#logDupNote').innerHTML = `${n ? `<b>${n}</b> set${n === 1 ? '' : 's'} of duplicates (${logDupes.size} QSOs): the same call, UTC day, band and mode for the same place. Select the extra ones and use ⋯ → Delete selected, or edit them.` : 'No duplicates found.'}
-    <button class="mini" id="dupSelExtra" title="Select all but the first QSO of each set" ${n ? '' : 'hidden'}>Select extras</button>
-    <button class="mini" id="dupClose">Done</button>`;
-  ($('#logDupNote') as HTMLElement).hidden = false;
-  $('#dupClose').onclick = () => toggleDupes(false);
-  $('#dupSelExtra').onclick = () => {
-    for (const ids of groups.values()) {
-      const sorted = ids.map((id) => findQso(id)!).sort((a, b) => a.timeOn.localeCompare(b.timeOn));
-      sorted.slice(1).forEach((q) => logSel.add(q.id));
-    }
-    refreshLogSel();
-  };
-  renderLog();
-}
-$('#lfDupes').addEventListener('click', () => toggleDupes());
-$('#btnFindDupes').addEventListener('click', () => { if (!logShown()) setPane('log'); toggleDupes(true); });
-$('#btnSelClear').addEventListener('click', () => { logSel.clear(); refreshLogSel(); });
-$('#btnSelExport').addEventListener('click', () => void saveAdif(selectedQsos(), `${(settings.myCall || 'log').replace(/\//g, '-')}-selected-${new Date().toISOString().slice(0, 10)}.adi`));
-$('#btnSelDelete').addEventListener('click', () => {
-  const list = selectedQsos();
-  if (!list.length || !confirm(`Delete ${list.length} selected QSO${list.length === 1 ? '' : 's'} from DitDahDeck's log? (They stay in your logger and online logbooks if already sent.)`)) return;
-  const hadImported = history.qsos.some((q) => logSel.has(q.id));
-  remember(`Deleted ${list.length} QSO${list.length === 1 ? '' : 's'}`, hadImported);
-  qsos = qsos.filter((q) => !logSel.has(q.id)); saveLog(qsos);
-  if (hadImported) { history.qsos = history.qsos.filter((q) => !logSel.has(q.id)); void saveHistory(history); wbIndex = null; }
-  logSel.clear(); renderLog(); offerUndo();
-  if (logDupes) toggleDupes(true);
-});
-$('#btnSelLogger').addEventListener('click', async () => {
-  const list = selectedQsos();
-  if (!settings.udp.enabled) { flash('Logging over UDP is off (Settings → Logging)', true); return; }
-  if (!confirm(`Send ${list.length} selected QSO${list.length === 1 ? '' : 's'} to the logger (${settings.udp.host}:${settings.udp.port})? It may create duplicates there.`)) return;
-  for (const q of list) { await udp.logQso(q); await new Promise((r) => setTimeout(r, 100)); }
-  flash(`Sent ${list.length} QSOs to the logger`);
-});
-$('#btnSelUpload').addEventListener('click', () => void uploadSelected(selectedQsos()));
-$('#btnLogCols').addEventListener('click', () => {
-  $('#colList').innerHTML = LOG_COLUMNS.map((c) => `<label class="colpick"><input type="checkbox" value="${c.id}" ${settings.logView.cols.includes(c.id) ? 'checked' : ''} /> ${esc(c.label)}</label>`).join('');
-  ($('#dlgCols') as HTMLDialogElement).showModal();
-});
-$('#dlgCols').addEventListener('close', () => {
-  if (($('#dlgCols') as HTMLDialogElement).returnValue !== 'ok') return;
-  const picked = [...document.querySelectorAll<HTMLInputElement>('#colList input:checked')].map((c) => c.value);
-  settings.logView.cols = picked.length ? picked : ['time', 'call'];
-  save(settings); renderLog();
-});
-$('#colReset').addEventListener('click', () => {
-  const d = defaultLogView().cols;
-  document.querySelectorAll<HTMLInputElement>('#colList input').forEach((c) => { c.checked = d.includes(c.value); });
-});
-$('#btnLogStats').addEventListener('click', () => $('#btnAwards').click());
-// Cabrillo contest logs (from a contest in the calendar, or the selected QSOs).
-const openCabrilloNow = (list: Qso[], preset: import('./ui/cabrilloui').CabrilloPreset) => {
-  if (!list.length) { flash('Nothing to export'); return; }
-  // No contest named: if the QSOs fall in a contest on the calendar, start from that one (and only its QSOs).
-  if (!preset.contest) {
-    const g = guessContest(list);
-    if (g) { list = g.list; preset = { ...preset, title: `${g.entry.name} ${g.entry.start.getUTCFullYear()}`, contest: g.entry.def!.cabrillo!, ...g.entry.def!.cab }; }
-  }
-  void openCabrilloUi(list, preset);
-};
-const openCabrilloUi = (list: Qso[], preset: import('./ui/cabrilloui').CabrilloPreset) => import('./ui/cabrilloui').then((m) => m.openCabrillo({
-  me: () => ({ call: settings.myCall, state: settings.myState, grid: settings.myGrid }), version: __APP_VERSION__, save: downloadText, flash,
-}, list, preset));
-/** The calendar contest most of these QSOs were made in (at least half of them), with its QSOs. */
-function guessContest(list: Qso[]) {
-  const times = list.map((q) => q.timeOn).sort();
-  const from = new Date(new Date(times[0]).getTime() - 86_400_000), to = new Date(new Date(times[times.length - 1]).getTime() + 86_400_000);
-  let best: { entry: CalEntry; list: Qso[] } | null = null;
-  for (const e of entriesBetween(from, to).filter((x) => x.def?.cabrillo && x.kind !== 'sprint')) {
-    const got = contestQsos(e, list);
-    if (got.length && (!best || got.length > best.list.length)) best = { entry: e, list: got };
-  }
-  return best && best.list.length * 2 >= list.length ? best : null;
-}
-$('#btnSelCabrillo').addEventListener('click', () => openCabrilloNow(selectedQsos(), { title: 'selected QSOs', contest: '' }));
-// The calendar icon lights up while a contest or event is on (the kinds picked in the calendar's filter).
-function updateCalLive() {
-  let kinds = ['contest', 'event', 'mine'];
-  let muted: string[] = [];
-  try { const p = JSON.parse(localStorage.getItem('ditdahdeck.cal.v1') ?? '{}'); if (Array.isArray(p.kinds)) kinds = p.kinds; if (Array.isArray(p.muted)) muted = p.muted; } catch { /* defaults */ }
-  const key = (e: CalEntry) => (e.event ? `mine:${e.event.id}` : e.def?.id ?? e.key);
-  const now = new Date();
-  const on = entriesBetween(new Date(now.getTime() - 60_000), new Date(now.getTime() + 60_000), settings.events)
-    .filter((e) => kinds.includes(e.kind) && !muted.includes(key(e)) && e.start <= now && e.end > now);
-  const b = $('#btnCal');
-  b.classList.toggle('live', on.length > 0);
-  // A contest or event just started: a notification on the phone (once each).
-  if (isAndroid() && on.length) {
-    let seen: string[] = [];
-    try { seen = JSON.parse(localStorage.getItem('dd.calNotified') ?? '[]'); } catch { /* none */ }
-    const fresh = on.filter((e) => !seen.includes(e.key) && now.getTime() - e.start.getTime() < 30 * 60_000);
-    for (const e of fresh) void phoneNotify(`On now: ${e.name}`, e.def?.exchange?.[0] ? `Exchange: ${e.def.exchange[0]}` : 'Open the calendar for the details.', 'spots');
-    if (fresh.length) { try { localStorage.setItem('dd.calNotified', JSON.stringify([...seen, ...fresh.map((e) => e.key)].slice(-60))); } catch { /* storage off */ } }
-  }
-  b.title = on.length ? `On now: ${on.map((e) => e.name).join(', ')}. Click for the calendar.` : 'Calendar: contests and operating events coming up, with their rules, exchange and how to take part';
-}
-updateCalLive();
-setInterval(updateCalLive, 60_000);
-// Calendar: contests and operating events.
-let calWinP: Promise<{ open(): void }> | null = null;
-$('#btnCal').addEventListener('click', async () => {
-  calWinP ??= import('./ui/calendar').then((m) => m.initCalendar({
-    events: () => settings.events,
-    qsos: allQsos,
-    addEvents: (list) => {
-      settings.events = [...settings.events, ...list.map((e) => newEvent(e))];
-      save(settings);
-      if (dlg.open) renderEvents(settings.events.map((e) => ({ ...e, calls: [...e.calls] })));
-      renderSpots();
-    },
-    watchCalls: (calls) => {
-      const have = new Set(settings.alerts.calls.map((c) => c.toUpperCase()));
-      const add = calls.map((c) => c.toUpperCase()).filter((c) => !have.has(c));
-      settings.alerts.calls = [...settings.alerts.calls, ...add];
-      save(settings);
-      if (dlg.open) inp('#alCalls').value = settings.alerts.calls.join(', ');
-      renderSpots();
-      return add.length;
-    },
-    watched: () => settings.alerts.calls,
-    openEvents: () => openSettings('spots', 'events'),
-    mutedChanged: updateCalLive,
-    cabrillo: (list, e) => openCabrilloNow(list, { title: `${e.name} ${e.start.getUTCFullYear()}`, contest: e.def?.cabrillo ?? '', ...e.def?.cab }),
-    flash,
-  }));
-  (await calWinP).open();
-  $('#dlgCal')?.addEventListener('close', updateCalLive, { once: true });
-});
-$('#btnLogbook').addEventListener('click', () => setPane('log'));
-// "⋯" menu
-$('#btnLogMore').addEventListener('click', (e) => {
-  e.stopPropagation();
-  const m = $('#logMore');
-  m.hidden = !m.hidden;
-  if (m.hidden || window.matchMedia('(max-width: 700px)').matches) return;
-  // On top of everything (the toolbar too): the menu lives on <body>, placed by the button. It opens downward if
-  // there's room, otherwise upward (the logbook below the map), and scrolls if it's still too long.
-  if (m.parentElement !== document.body) document.body.append(m);
-  const r = $('#btnLogMore').getBoundingClientRect();
-  const below = window.innerHeight - r.bottom - 12, above = r.top - 12;
-  m.style.maxHeight = '';
-  m.classList.add('floating');
-  m.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
-  const up = m.scrollHeight > below && above > below;
-  m.style.top = up ? 'auto' : `${r.bottom + 4}px`;
-  m.style.bottom = up ? `${window.innerHeight - r.top + 4}px` : 'auto';
-  m.style.maxHeight = `${Math.max(160, up ? above : below)}px`;
-});
-document.addEventListener('click', () => { $('#logMore').hidden = true; });
-// ADIF import → history
-$('#btnImport').addEventListener('click', () => inp('#fImport').click());
-inp('#fImport').addEventListener('change', async (e) => {
-  const files = [...((e.target as HTMLInputElement).files ?? [])];
-  (e.target as HTMLInputElement).value = '';
-  let added = 0, read = 0;
-  for (const f of files) {
-    try {
-      const recs = parseAdif(await f.text()).map(adifToQso).filter((q): q is Qso => !!q);
-      read += recs.length;
-      added += await addToHistory(history, recs, f.name);
-    } catch (err) { alert(`Couldn't import ${f.name}: ${(err as Error).message}`); }
-  }
-  wbIndex = null;
-  renderLog(); updateQInfo();
-  alert(read ? `Imported ${added} QSO${added === 1 ? '' : 's'} (${read - added} already there).\n\nThey're used for worked-before, hunting and awards. They aren't sent to your logger or included in DitDahDeck's exports.`
-    : 'No QSOs found in that file. Is it an ADIF (.adi) export?');
-});
-$('#btnClearHist').addEventListener('click', async () => {
-  if (!history.qsos.length) { flash('No imported history'); return; }
-  if (!confirm(`Remove the ${history.qsos.length} imported QSOs? Your DitDahDeck log isn't affected.${settings.sync.on ? '\n\nSync is on, so they\'re removed from your other devices too.' : ''}`)) return;
-  await clearHistory(history); wbIndex = null; renderLog(); updateQInfo();
-});
-void loadHistory().then((h) => { history = h; histReady = true; wbIndex = null; renderLog(); updateQInfo(); });
-async function downloadText(name: string, text: string) {
-  if (isAndroid()) { try { await shareFiles([{ name, text }]); } catch (e) { flash((e as Error).message, true); } return; }
-  const file = new File([text], name, { type: 'text/plain' });
-  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } } catch { /* fall through */ }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file); a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-}
-$('#btnExport').addEventListener('click', () => {
-  const name = `ditdahdeck-${activationLabel(settings).replace(/[^A-Z0-9-]+/gi, '_') || 'log'}-${new Date().toISOString().slice(0, 10)}.adi`;
-  void saveAdif(filteredLog(), name);
-});
-$('#btnExportCab').addEventListener('click', () => openCabrilloNow(filteredLog(), { title: 'the logbook as shown', contest: '' }));
-$('#btnResend').addEventListener('click', async () => {
-  const today = new Date().toISOString().slice(0, 10);
-  const todays = qsos.filter((q) => q.timeOn.slice(0, 10) === today);
-  if (!confirm(`Send today's ${todays.length} QSOs to the logger again? It may create duplicates there.`)) return;
-  for (const q of todays) { await udp.logQso(q); await new Promise((r) => setTimeout(r, 100)); }
-  flash(`Re-sent ${todays.length} QSOs`);
-});
-$('#btnClearLog').addEventListener('click', () => {
-  if (!confirm(settings.sync.on ? 'Delete all QSOs in your DitDahDeck log? Sync is on, so they\'re deleted on your other devices too. Export first if you need them.' : 'Delete all QSOs stored in DitDahDeck on this device? Export first if you need them.')) return;
-  remember('Cleared the log', false);
-  qsos = []; saveLog(qsos); renderLog(); offerUndo();
-});
+function downloadText(...a: Parameters<logbookpaneUiT['downloadText']>): ReturnType<logbookpaneUiT['downloadText']> { return logbookpaneUi.downloadText(...a); }
+function logRowAction(...a: Parameters<logbookpaneUiT['logRowAction']>): ReturnType<logbookpaneUiT['logRowAction']> { return logbookpaneUi.logRowAction(...a); }
+function miniLogTable(...a: Parameters<logbookpaneUiT['miniLogTable']>): ReturnType<logbookpaneUiT['miniLogTable']> { return logbookpaneUi.miniLogTable(...a); }
+function openCallCard(...a: Parameters<logbookpaneUiT['openCallCard']>): ReturnType<logbookpaneUiT['openCallCard']> { return logbookpaneUi.openCallCard(...a); }
+function renderLog(...a: Parameters<logbookpaneUiT['renderLog']>): ReturnType<logbookpaneUiT['renderLog']> { return logbookpaneUi.renderLog(...a); }
+function saveAdif(...a: Parameters<logbookpaneUiT['saveAdif']>): ReturnType<logbookpaneUiT['saveAdif']> { return logbookpaneUi.saveAdif(...a); }
+function selectLog(...a: Parameters<logbookpaneUiT['selectLog']>): ReturnType<logbookpaneUiT['selectLog']> { return logbookpaneUi.selectLog(...a); }
 
 // ======================================================================
 // Rig state → UI
