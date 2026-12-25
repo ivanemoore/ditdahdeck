@@ -70,7 +70,14 @@ function page(name, title, description, body, wide = false) {
 <meta property="og:url" content="${address(name)}">
 <meta property="og:title" content="${attr(title)}">
 <meta property="og:description" content="${attr(description)}">
-<meta property="og:image" content="https://www.ditdahdeck.com/howto/01-main.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DitDahDeck">
+<meta property="og:image" content="${SITE}share.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="DitDahDeck: your radio, spots and log on one screen. The app's main screen with the frequency and a list of spots.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0f1419">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -96,7 +103,8 @@ ${body.trim().replaceAll('{{REPO}}', REPO)}
 
 rmSync(`${root}site`, { recursive: true, force: true });
 mkdirSync(`${root}site`, { recursive: true });
-for (const f of ['style.css', 'site.js']) cpSync(`${root}website/${f}`, `${root}site/${f}`);
+// share.png (1200 x 630) is the picture shown when someone shares a link to the site.
+for (const f of ['style.css', 'site.js', 'share.png']) cpSync(`${root}website/${f}`, `${root}site/${f}`);
 cpSync(`${root}public/icon.svg`, `${root}site/icon.svg`);
 cpSync(`${root}docs/howto`, `${root}site/howto`, { recursive: true });
 
