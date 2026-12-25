@@ -41,6 +41,8 @@ export interface PhoneSettings {
   updateCheck: boolean;
   /** Connect over Bluetooth instead of USB. */
   useBluetooth: boolean;
+  /** Which USB sound card carries the radio's audio when several are plugged in (Android). Unset: the first one. */
+  usbCard?: { address: string; name: string };
 }
 export const defaultPhone = (): PhoneSettings => ({ keepRunning: true, unkeyOnBackground: true, batterySaver: 'auto', tabs: true, haptics: true, nearbyOnActivate: true, btAddress: '', btName: '', useBluetooth: false, volumeKeys: 'off', headsetPtt: false, autoConnectUsb: true, materialYou: false, updateCheck: true });
 

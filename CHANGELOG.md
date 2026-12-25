@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Android: pick the USB sound card** (Settings → Advanced → Radio's USB sound card → Use) when two are plugged in,
+  such as the radio's own and a Digirig on its DATA jack. The voice keyer now plays through Android's audio straight
+  to the radio too, and USB device names no longer show trailing padding.
 - **FT-710: Tune, RIT and XIT work.** The FT-710 starts its tuner with AC003 (DitDahDeck sent AC002, which it
   ignores), so the Rig panel's Tune button and tuning on a band change now work. RIT and XIT use the clarifier's
   RX/TX switches (the FT-710 has no RT/XT commands), so the Clarifier offset now takes effect when either is on.

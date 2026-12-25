@@ -97,7 +97,7 @@ import { areaBounds, forgetAllAreas, pruneAreas, savedAreas, type MapStyle } fro
 import { spottedHamSource } from './spots/spottedham';
 import { initDigiStrip, radioAudioDevice } from './ui/digistrip';
 import { hubState, reopen as reopenRadioAudio, setHubLog, useRadioAudio, type AudioUse } from './audiohub';
-import { audioNotes, setNativeAudioLog, usbAudioInfo, usbSoundCardVolume } from './nativeaudio';
+import { audioNotes, chooseUsbSoundCard, setNativeAudioLog, usbAudioInfo, usbSoundCards, usbSoundCardVolume } from './nativeaudio';
 import { appHtml, RIG_MODES, type Pane } from './ui/markup';
 import { initSetup } from './ui/setup';
 import { captureErrors, clearErrors, diagReport, loadErrors, noteError } from './diag';
@@ -121,7 +121,7 @@ const inp = (sel: string) => $(sel) as HTMLInputElement;
 const DEV_DEMO = new URLSearchParams(location.search).has('demo');
 let settings: Settings = load();
 setAudioRate(settings.audioRate);
-setTimeout(() => { setAudioLog((d, t) => log(d, t)); setHubLog((m) => log('err', m), (m) => log('info', m)); setNativeAudioLog((d, m) => log(d, m)); if (platform === 'android') void watchAndroidUsb((d, t) => log(d, t)); }, 0);
+setTimeout(() => { if (platform === 'android') void chooseUsbSoundCard(settings.phone.usbCard ?? null); setAudioLog((d, t) => log(d, t)); setHubLog((m) => log('err', m), (m) => log('info', m)); setNativeAudioLog((d, m) => log(d, m)); if (platform === 'android') void watchAndroidUsb((d, t) => log(d, t)); }, 0);
 let radio: (Radio & { stopCw?: () => void }) | null = null;
 let st: RadioState = emptyState();
 let step = 1000;
@@ -5513,6 +5513,7 @@ setTimeout(() => setup.maybeFirstRun(), 400);
   const sec = document.createElement('div');
   sec.innerHTML = `<h3>Diagnostics</h3>
     ${platform === 'android' ? `<div class="row"><b>Radio's USB sound card</b><span class="hint">If the radio keys up but puts out no power from this device, its sound chip's own playback volume may be off or muted (a computer sets it; Android doesn't). Check reads it; Set to full unmutes it and turns it up. The radio's audio stops for a second and comes back.</span></div>
+    <div class="row"><label>Use <select id="usbCardSel"><option value="">The first USB sound card</option></select></label><span class="hint">With two plugged in (the radio's own and a Digirig on its DATA jack, say), pick the one for the radio's audio.</span></div>
     <div class="row"><button type="button" class="sm" id="btnUsbVolCheck">Check</button><button type="button" class="sm" id="btnUsbVolSet">Set to full</button></div>
     <pre class="hint" id="usbVolOut" hidden style="white-space:pre-wrap"></pre>` : ''}
     <div class="row"><button type="button" class="sm" id="btnDiag">Save diagnostics report…</button><button type="button" class="sm" id="btnDiagClear">Clear the error list</button><span class="hint" id="diagNote"></span></div>
@@ -5534,6 +5535,25 @@ setTimeout(() => setup.maybeFirstRun(), 400);
     // Android reconnects the card's audio driver after this: reopen the radio audio once it's back.
     setTimeout(() => void reopenRadioAudio().catch(() => undefined), 2500);
   };
+  // Which USB sound card (Android, when there are several).
+  const cardSel = document.getElementById('usbCardSel') as HTMLSelectElement | null;
+  const fillCards = async () => {
+    if (!cardSel) return;
+    const cards = await usbSoundCards();
+    const cur = settings.phone.usbCard;
+    const list = [...cards];
+    if (cur && !list.some((c) => c.address === cur.address)) list.push({ ...cur, name: `${cur.name} (not plugged in)` });
+    cardSel.innerHTML = `<option value="">The first USB sound card</option>${list.map((c, i) => `<option value="${i}">${esc(c.name)} — ${esc(c.address.replace(/;/g, ', '))}</option>`).join('')}`;
+    cardSel.value = cur ? String(list.findIndex((c) => c.address === cur.address)) : '';
+    cardSel.onchange = async () => {
+      const c = cardSel.value === '' ? undefined : list[Number(cardSel.value)];
+      settings.phone.usbCard = c ? { address: c.address, name: c.name.replace(/ \(not plugged in\)$/, '') } : undefined;
+      save(settings);
+      await chooseUsbSoundCard(settings.phone.usbCard ?? null);
+      void reopenRadioAudio().catch(() => undefined);
+    };
+  };
+  if (cardSel) { $('#btnSettings').addEventListener('click', () => void fillCards()); void fillCards(); }
   document.getElementById('btnUsbVolCheck')?.addEventListener('click', () => void usbVol(false));
   document.getElementById('btnUsbVolSet')?.addEventListener('click', () => void usbVol(true));
   $('#btnDiag').addEventListener('click', async () => {

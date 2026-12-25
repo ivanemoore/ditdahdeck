@@ -9,6 +9,8 @@ type Plugin = {
   play(o: { data: string; rate: number }): Promise<{ device: string; volume?: string; routed?: string }>;
   stopPlay(): Promise<void>;
   usbMixer(o: { set: boolean; level?: number }): Promise<{ device: string; lines: string[] }>;
+  list?(): Promise<{ cards: { address: string; name: string }[] }>;
+  choose?(o: { address: string; name: string }): Promise<void>;
   addListener(ev: string, fn: (e: any) => void): Promise<{ remove(): void }>;
 };
 const plugin = (): Plugin | null => {
@@ -112,4 +114,16 @@ export async function usbSoundCardVolume(set: boolean, level = 1): Promise<{ dev
   const r = await p.usbMixer({ set, level });
   audioNote(`${set ? 'Set' : 'Checked'} ${r.device}: ${r.lines.join(' | ')}`);
   return r;
+}
+
+/** The USB sound cards Android sees (address like "card=2;device=0", and a name). */
+export async function usbSoundCards(): Promise<{ address: string; name: string }[]> {
+  const p = plugin();
+  if (!p?.list) return [];
+  try { return (await p.list()).cards; } catch { return []; }
+}
+/** Which USB sound card to use when several are plugged in (empty: the first one). */
+export async function chooseUsbSoundCard(c: { address: string; name: string } | null) {
+  const p = plugin();
+  if (p?.choose) await p.choose({ address: c?.address ?? '', name: c?.name ?? '' }).catch(() => undefined);
 }

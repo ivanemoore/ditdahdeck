@@ -75,14 +75,55 @@ public class RigAudioPlugin extends Plugin {
 
     private AudioManager am() { return (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE); }
 
+    /** Product names can come padded with spaces or NULs ("USB Audio Device\0\0…"). */
+    static String clean(CharSequence s) {
+        if (s == null) return "";
+        return s.toString().replaceAll("[\\u0000-\\u001f\\ufffd]", " ").trim().replaceAll("\\s{2,}", " ");
+    }
+
     private static boolean isUsb(AudioDeviceInfo d) {
         int t = d.getType();
         return t == AudioDeviceInfo.TYPE_USB_DEVICE || t == AudioDeviceInfo.TYPE_USB_HEADSET;
     }
 
+    /** The chosen USB sound card (by its address, then its name), or the first one. */
+    private String preferAddress = "", preferName = "";
     private AudioDeviceInfo usbDevice(int which) {
-        for (AudioDeviceInfo d : am().getDevices(which)) if (isUsb(d)) return d;
-        return null;
+        AudioDeviceInfo first = null, byName = null;
+        for (AudioDeviceInfo d : am().getDevices(which)) {
+            if (!isUsb(d)) continue;
+            if (first == null) first = d;
+            if (!preferAddress.isEmpty() && preferAddress.equals(d.getAddress())) return d;
+            if (byName == null && !preferName.isEmpty() && preferName.equals(clean(d.getProductName()))) byName = d;
+        }
+        return byName != null ? byName : first;
+    }
+
+    /** Pick which USB sound card to use when there are several ({ address, name }; empty = the first one). */
+    @PluginMethod
+    public void choose(PluginCall call) {
+        preferAddress = call.getString("address", "");
+        preferName = call.getString("name", "");
+        call.resolve();
+    }
+
+    /** The USB sound cards Android sees. */
+    @PluginMethod
+    public void list(PluginCall call) {
+        JSArray arr = new JSArray();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int which : new int[] { AudioManager.GET_DEVICES_INPUTS, AudioManager.GET_DEVICES_OUTPUTS }) {
+            for (AudioDeviceInfo d : am().getDevices(which)) {
+                if (!isUsb(d) || !seen.add(d.getAddress())) continue;
+                JSObject o = new JSObject();
+                o.put("address", d.getAddress());
+                o.put("name", clean(d.getProductName()));
+                arr.put(o);
+            }
+        }
+        JSObject r = new JSObject();
+        r.put("cards", arr);
+        call.resolve(r);
     }
 
     /** Is there a USB sound card (input and output)? */
@@ -92,7 +133,7 @@ public class RigAudioPlugin extends Plugin {
         JSObject r = new JSObject();
         r.put("usbIn", in != null);
         r.put("usbOut", out != null);
-        r.put("name", in != null ? String.valueOf(in.getProductName()) : out != null ? String.valueOf(out.getProductName()) : "");
+        r.put("name", in != null ? clean(in.getProductName()) : out != null ? clean(out.getProductName()) : "");
         r.put("permission", ContextCompat.checkSelfPermission(getContext(), Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED);
         call.resolve(r);
     }
@@ -158,7 +199,7 @@ public class RigAudioPlugin extends Plugin {
         ret.put("id", ++recId);
         ret.put("rate", r.getSampleRate());
         AudioDeviceInfo routed = r.getRoutedDevice();
-        ret.put("device", routed != null ? String.valueOf(routed.getProductName()) : String.valueOf(usb.getProductName()));
+        ret.put("device", routed != null ? clean(routed.getProductName()) : clean(usb.getProductName()));
         ret.put("source", r.getAudioSource() == MediaRecorder.AudioSource.UNPROCESSED ? "unprocessed" : r.getAudioSource() == MediaRecorder.AudioSource.VOICE_RECOGNITION ? "voice-recognition" : "mic");
         call.resolve(ret);
     }
@@ -226,10 +267,10 @@ public class RigAudioPlugin extends Plugin {
         }, "RigAudioPlay");
         playThread.start();
         JSObject ret = new JSObject();
-        ret.put("device", String.valueOf(usb.getProductName()));
+        ret.put("device", clean(usb.getProductName()));
         ret.put("volume", volume);
         AudioDeviceInfo routed = t.getRoutedDevice();
-        ret.put("routed", routed != null ? String.valueOf(routed.getProductName()) + (isUsb(routed) ? " (USB)" : " (not USB)") : "");
+        ret.put("routed", routed != null ? clean(routed.getProductName()) + (isUsb(routed) ? " (USB)" : " (not USB)") : "");
         call.resolve(ret);
     }
 
@@ -348,7 +389,7 @@ public class RigAudioPlugin extends Plugin {
             c.close();
         }
         JSObject r = new JSObject();
-        r.put("device", String.format("%s [%04x:%04x]", dev.getProductName(), dev.getVendorId(), dev.getProductId()));
+        r.put("device", String.format("%s [%04x:%04x]", clean(dev.getProductName()), dev.getVendorId(), dev.getProductId()));
         r.put("lines", new JSArray(lines));
         call.resolve(r);
     }

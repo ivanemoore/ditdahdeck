@@ -1,6 +1,7 @@
 // Voice keyer clips: record a message from the microphone, play it into the radio with PTT keyed over CAT.
 // (For radios with their own voice memories, like the FT-710's DVS, DitDahDeck plays those instead.)
 import { idbGet, idbPut } from './store';
+import { nativeAudio, playNative, usbAudioInfo, type NativePlayback } from './nativeaudio';
 
 const key = (n: number) => `voice.clip${n}`;
 export const loadClip = (n: number) => idbGet<Blob>(key(n));
@@ -32,9 +33,23 @@ export async function stopRecording(): Promise<Blob | null> {
 }
 
 let playing: { ctx: AudioContext; src: AudioBufferSourceNode } | null = null;
+let nativePlaying: NativePlayback | null = null;
 /** Play a clip on an output device. Resolves with its length once playback has started. */
 export async function playClip(blob: Blob, outputId: string, level: number, onEnd: () => void): Promise<number> {
   stopClip();
+  // Android with a USB sound card: decode the clip and play it straight to the radio through Android's own audio.
+  if (nativeAudio() && (await usbAudioInfo())?.usbOut) {
+    const dec = new OfflineAudioContext(1, 1, 48000);
+    const buf = await dec.decodeAudioData(await blob.arrayBuffer());
+    const rate = 48000;
+    // Mono at 48 kHz (decodeAudioData resamples to the context's rate).
+    const mono = new Float32Array(buf.length);
+    for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < mono.length; i++) mono[i] += d[i] / buf.numberOfChannels; }
+    const pb = await playNative(mono, rate, level);
+    nativePlaying = pb;
+    void pb.done.then(() => { if (nativePlaying === pb) { nativePlaying = null; onEnd(); } });
+    return mono.length / rate;
+  }
   const ctx = new AudioContext();
   if (outputId && 'setSinkId' in ctx) await (ctx as AudioContext & { setSinkId(id: string): Promise<void> }).setSinkId(outputId).catch(() => undefined);
   const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
@@ -49,6 +64,7 @@ export async function playClip(blob: Blob, outputId: string, level: number, onEn
   return buf.duration;
 }
 export function stopClip() {
+  if (nativePlaying) { const n = nativePlaying; nativePlaying = null; n.stop(); }
   if (!playing) return;
   const p = playing;
   playing = null;

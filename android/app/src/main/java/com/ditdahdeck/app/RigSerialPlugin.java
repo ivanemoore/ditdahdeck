@@ -45,7 +45,7 @@ public class RigSerialPlugin extends Plugin {
                 JSObject o = new JSObject();
                 o.put("event", UsbManager.ACTION_USB_DEVICE_DETACHED.equals(intent.getAction()) ? "detached" : "attached");
                 if (d != null) {
-                    String n = d.getProductName();
+                    String n = RigAudioPlugin.clean(d.getProductName()); if (n.isEmpty()) n = null;
                     o.put("name", (n != null ? n : d.getDeviceName()) + String.format(" [%04x:%04x]", d.getVendorId(), d.getProductId()));
                 }
                 notifyListeners("usb", o);
@@ -71,7 +71,7 @@ public class RigSerialPlugin extends Plugin {
                 o.put("port", i);
                 o.put("vendorId", dev.getVendorId());
                 o.put("productId", dev.getProductId());
-                String name = dev.getProductName();
+                String name = RigAudioPlugin.clean(dev.getProductName()); if (name.isEmpty()) name = null;
                 o.put("name", name != null ? name : dev.getDeviceName());
                 o.put("driver", d.getClass().getSimpleName().replace("SerialDriver", ""));
                 out.put(o);
