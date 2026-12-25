@@ -30,7 +30,8 @@ export const BUTTON_FEATURES: Record<string, string> = {
   btnField: 'field-mode', btnHeard: 'who-hears-me', btnLogStats: 'statistics', btnCwPractice: 'cw-practice',
   btnRigPanel: 'rig-panel', btnActSum: 'activation-summary', btnQrt: 'qrt', btnP2p: 'p2p', btnRespot: 'respot',
   btnSpotMe: 'self-spot', btnNearMe: 'near-me', btnExportCab: 'cabrillo', btnSelCabrillo: 'cabrillo', btnPullBooks: 'logbook-download',
-  btnPotaUpload: 'upload', btnPotaTiles: 'tiles-send',
+  btnPotaUpload: 'upload', btnPotaTiles: 'tiles-send', btnPotaParc: 'parc-upload',
+  btnMapHere: 'offline-map', plOffline: 'offline-map', tpOffline: 'offline-map',
 };
 
 let hooked = false;

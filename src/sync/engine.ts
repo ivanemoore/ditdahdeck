@@ -10,7 +10,7 @@ import {
 } from './state';
 
 export const SYNC_FILE = 'ditdahdeck-sync.json', HISTORY_FILE = 'ditdahdeck-history.json';
-const META_KEY = 'ditdahdeck.sync.meta', PASS_KEY = 'ditdahdeck.sync.pass', HIST_KEY = 'ditdahdeck.sync.hist';
+const META_KEY = 'ditdahdeck.sync.meta', PASS_KEY = 'ditdahdeck.sync.pass';
 
 export interface SyncSettings {
   on: boolean;

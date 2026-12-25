@@ -8,7 +8,6 @@ import { getPass, setPass, type SyncSettings } from '../sync/engine';
 import { DEVICE_KEYS, publicSettings, secretPaths, setPath, SYNC_STORES, withLocalSecrets, type Sealed } from '../sync/state';
 
 type Obj = Record<string, unknown>;
-const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 export interface SyncUiDeps {
   pane: HTMLElement;

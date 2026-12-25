@@ -120,7 +120,6 @@ export class OliviaDecoder {
   squelch = 0.35;
   center: number;
   private L: ReturnType<typeof oliviaLayout>;
-  private in8: number[] = [];
   private rp = 0;            // resampler position (input samples)
   private hist = new Float32Array(0);
   private hn = 0;

@@ -48,6 +48,8 @@ export function addBasemap(map: L.Map, custom: string, maxZoom: number): Basemap
         const l = await vectorLayer(style);
         if (gone || g !== gen) return;
         layer = l.addTo(map);
+        // The vector layer sets no zoom limit of its own; without one the + button never stops.
+        map.setMaxZoom(maxZoom);
         map.attributionControl?.addAttribution(VECTOR_ATTRIBUTION);
       }).catch(() => { if (!gone && g === gen) raster(OSM_TILES, style === 'dark'); });
     }

@@ -47,7 +47,8 @@ export function tweak(st: maplibregl.StyleSpecification, kind: MapStyle = 'dark'
     if (l.id === 'water' && l.type === 'fill') l.paint = { ...l.paint, 'fill-color': '#132233' };
     if (l.id === 'landuse_park' && l.type === 'fill') l.paint = { ...l.paint, 'fill-color': '#173022' };
   }
-  const at = st.layers.findIndex((l) => /^(road|highway|tunnel|bridge|building|transportation)/.test(l.id));
+  // Under the labels, roads and buildings: before the first of those.
+  const at = st.layers.findIndex((l) => l.type === 'symbol' || /^(road|highway|tunnel|bridge|building|transportation)/.test(l.id));
   const parks: maplibregl.LayerSpecification[] = [
     { id: 'ddd_park', type: 'fill', source: src, 'source-layer': 'park', paint: { 'fill-color': light ? '#7cc48f' : '#1f5a35', 'fill-opacity': light ? 0.25 : 0.28 } },
     { id: 'ddd_park_edge', type: 'line', source: src, 'source-layer': 'park', minzoom: 7, paint: { 'line-color': light ? '#2e8a4c' : '#4fae6f', 'line-opacity': 0.7, 'line-width': 1.2, 'line-dasharray': [3, 2] } },

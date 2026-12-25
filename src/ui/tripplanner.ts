@@ -17,7 +17,6 @@ import { icon } from './icons';
 const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const pad = (n: number) => String(n).padStart(2, '0');
 const hm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-const dayHm = (d: Date) => `${d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} ${hm(d)}`;
 const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const PROG_COLORS: Record<string, string> = { POTA: '#3ddc97', SOTA: '#f4a261', WWFF: '#5aa9ff', WWBOTA: '#c77dff', LLOTA: '#4cc9f0', HEMA: '#e9c46a', GMA: '#ff8fab' };
 const TRIP_PROGRAMS = ['POTA', 'SOTA', 'WWFF', 'WWBOTA', 'LLOTA', 'HEMA', 'GMA'];

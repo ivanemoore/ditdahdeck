@@ -18,10 +18,10 @@ const inp = (sel: string) => document.querySelector(sel) as HTMLInputElement;
 
 export function initStartupNotices(d: StartupNoticeDeps) {
   const platform = d.platform;
-  const __APP_VERSION__ = d.version;
+  const appVersion = d.version;
   // ---------- Windows and Linux: new and untested, so say so once per version ----------
   if (platform === 'electron' && desktopOsName() !== 'Mac') {
-    const key = `ditdahdeck.untestedSeen.${__APP_VERSION__}`;
+    const key = `ditdahdeck.untestedSeen.${appVersion}`;
     let seen = false; try { seen = !!localStorage.getItem(key); } catch { /* ignore */ }
     if (!seen) setTimeout(() => {
       const dlg = document.createElement('dialog');
@@ -44,7 +44,7 @@ export function initStartupNotices(d: StartupNoticeDeps) {
     d.save();
     if (on) void sendUsage();
   }
-  const sendUsage = () => navigator.webdriver ? Promise.resolve(false) : sendIfDue(d.settings(), d.qsos(), platform, __APP_VERSION__, (url, body) => httpPostJson(url, body), () => d.save());
+  const sendUsage = () => navigator.webdriver ? Promise.resolve(false) : sendIfDue(d.settings(), d.qsos(), platform, appVersion, (url, body) => httpPostJson(url, body), () => d.save());
   function askUsage() {
     // Not in automated browsers (tests): they'd get a window in the way, and must never send reports.
     const settings = d.settings();
@@ -60,7 +60,7 @@ export function initStartupNotices(d: StartupNoticeDeps) {
   $('#usOn').addEventListener('change', () => setUsage(inp('#usOn').checked));
   $('#btnUsShow').addEventListener('click', () => {
     const pre = $('#usReport') as HTMLElement;
-    const r = usageReport(d.settings(), d.qsos(), platform, __APP_VERSION__);
+    const r = usageReport(d.settings(), d.qsos(), platform, appVersion);
     pre.textContent = `${statsAvailable() ? '' : '(Reporting isn\'t switched on in this build yet, so nothing is sent.)\n'}${JSON.stringify({ ...r, id: r.id ? `${r.id.slice(0, 8)}… (random, made on this device)` : '(made when you turn this on)' }, null, 2)}`;
     pre.hidden = false;
   });

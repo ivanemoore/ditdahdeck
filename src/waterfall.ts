@@ -46,7 +46,6 @@ export class WaterfallStrip {
   private binFloor: Float32Array | null = null;
   private warm = 0;
   private spec: Float32Array<ArrayBuffer> | null = null;
-  private floor: number | null = null;
   private frame = 0;
   private drawn = 0;
   private raf = 0;
@@ -120,7 +119,7 @@ export class WaterfallStrip {
     });
     if (!base) return;
     const { g: c, dpr } = base;
-    const w = this.scale.width, h = this.scale.height, px = base.px;
+    const h = this.scale.height, px = base.px;
     c.font = `${Math.round(10 * dpr)}px system-ui`;
     for (const m of this.deps.markers()) {
       if (m.hz < 0 || m.hz > this.maxHz) continue;
@@ -160,7 +159,6 @@ export class WaterfallStrip {
     // Bins far below the loudest noise are outside the radio's filter: show them dark rather than amplified.
     const sorted = Array.from(fl.subarray(Math.max(1, Math.round(100 / binHz)), nBins)).sort((x, y) => x - y);
     const ref = sorted.length ? sorted[Math.floor(sorted.length * 0.9)] : -100;
-    this.floor = ref;
     if (!this.rowDb || this.rowDb.length !== w) this.rowDb = new Float32Array(w);
     for (let x = 0; x < w; x++) {
       const bin = Math.min(this.spec.length - 1, Math.round(((x / w) * this.maxHz) / binHz));

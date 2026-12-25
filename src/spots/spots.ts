@@ -46,18 +46,6 @@ export interface SpotSource {
 
 type Raw = Record<string, unknown>;
 
-function parseRefs(v: unknown): Spot['refs'] {
-  if (!Array.isArray(v)) return [];
-  return v.flatMap((r) => {
-    if (typeof r === 'string') return [{ id: r }];
-    if (r && typeof r === 'object') {
-      const o = r as Raw;
-      const id = String(o.id ?? o.ref ?? o.reference ?? '');
-      return id ? [{ id, name: o.name ? String(o.name) : undefined }] : [];
-    }
-    return [];
-  });
-}
 
 export function normalizeSpothole(raw: Raw): Spot | null {
   const freq = Number(raw.freq);

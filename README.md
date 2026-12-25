@@ -94,7 +94,7 @@ logbook and uploads, with screenshots.
   grid with the Doppler-corrected frequencies to dial, where to point, and a sky track.
 - **In the field:** a theme that switches on by itself after dark (a dim, warm **Dusk** or the red **Night**, with optional darkening), automatic daily log backups (computer app, with an optional second copy in iCloud Drive or another synced
   folder), reconnecting by itself when the radio's USB connection drops, map tiles kept for use without signal, the radio's supply
-  voltage with a low-battery warning (FT-710), and ☀︎ field mode (bigger text, higher contrast for sunlight).
+  voltage with a low-battery warning (FT-710), and ☀︎ Sunlight mode (bigger text, higher contrast for outdoors).
 - **Getting started and help:** a first-run setup (callsign, grid, radio, audio) and a diagnostics report for bug
   reports (Settings → Advanced), with passwords and keys taken out.
 - **Also:** a waterfall strip, JS8Call/WSJT-X companion logging, statistics (programs,

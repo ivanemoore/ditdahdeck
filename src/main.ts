@@ -22,7 +22,7 @@ import { adifMode, defaultRst, loadFullLog, loadLog, logLoadReport, newId, onLog
 import { theirActsOf, backfillDistance, dateRange, dayLabel, findDuplicates, groupByDay, matchesFilter, programsIn, qsoLatLon, qsoMiles, type LogFilter } from './log/logview';
 import { WsjtxBroadcaster } from './net/udplog';
 import { adifToQso, parseAdif } from './log/adif';
-import { addToHistory, clearHistory, loadHistory, onHistorySaved, qsoKey, saveHistory, type History } from './log/history';
+import { addToHistory, clearHistory, loadHistory, onHistorySaved, saveHistory, type History } from './log/history';
 import { openPullBooks } from './ui/pullbooks';
 import { COMMENT_PROGRAMS, DATA_MODES, filterSpots, hotaSource, modeClass, modeKey, NOT_A_MODE, potaSource, PROGRAMS, rigModeForSpot, SPOT_ONLY_PROGRAMS, SpotholeFeed, type Spot } from './spots/spots';
 import { flushQueue, queuedSpots, queueFailed, routeFor, sendSelfSpots, type SelfSpot, type SpotResult } from './spots/selfspot';
@@ -47,7 +47,7 @@ import { showKeypad } from './ui/keypad';
 import { saveFiles as saveFilesNow, type SaveFile } from './ui/savefiles';
 import { checkUpdates } from './ui/updatebar';
 import { initPhone } from './ui/phone';
-import { EVENT_TEMPLATES, eventsFor, isActive, newEvent, progress, progressLabel, stillNeeds, upgradeEvents, type EventDef } from './events';
+import { eventsFor, isActive, newEvent, progress, progressLabel, stillNeeds, upgradeEvents, type EventDef } from './events';
 import { applyHide, defaultHide, hideCount, isActivator, isPotaRef, type HideCtx, type WorkedScope } from './spots/hide';
 import { playSound, type SoundId } from './sounds';
 import { LineKeyer, type KeyPort } from './cwkey';
@@ -57,7 +57,7 @@ import { CwDecoder } from './digi/cwdecode';
 import { QsoForm, type QsoFields, type QsoFormDeps } from './ui/qsoform';
 import { ActivateView } from './activate';
 import { checkPartial, clearOffline, exportOfflineText, gunzipText, gzipText, importOfflineText, loadScp, lookupOffline, offlineMeta, parseScp, saveScp, scpDate, scpSize } from './callsigns';
-import { httpGetText, httpPostJson, tqslLocations, tqslSign, udpListen, watchAndroidUsb } from './platform';
+import { httpGetText, tqslLocations, tqslSign, udpListen, watchAndroidUsb } from './platform';
 import { UndoStack } from './log/undo';
 import type { initPlanner } from './ui/planner';
 import type { initTripPlanner } from './ui/tripplanner';
@@ -384,7 +384,6 @@ $('#rigBand').addEventListener('change', async (e) => {
   // With the CW panel open, a band change stays in CW: where CW was last used on that band, or its usual CW spot.
   if (isCwStripShown() && !settings.ft8Mode) {
     if (cur && st.mode.startsWith('CW')) settings.cwFreqs = { ...settings.cwFreqs, [cur.name]: st.freqHz };
-    freqBeforeCw = 0;
     const hz = settings.cwFreqs?.[band.name] ?? CW_SEGMENTS[band.name]?.start ?? band.start;
     try { await radio.setFrequency(hz); await radio.setMode(cwFor(hz, radio)); } catch (err) { log('err', (err as Error).message); }
     save(settings);
@@ -614,10 +613,6 @@ void isRecording;
 let cwManual: boolean | null = settings.opMode === 'cw' && !settings.ft8Mode; // the CW panel: on in CW (the SSB / CW / Digital menu)
 /** Whether this radio can send CW from the keyboard (CAT CW or a keying line). */
 let cwCanSend = true;
-/** The mode before the CW panel switched the radio to CW (put back when the panel is closed). */
-let modeBeforeCw: Mode | null = null;
-/** The frequency before the CW panel moved to the CW part of the band (put back on closing, on the same band). */
-let freqBeforeCw = 0;
 const rigAutoS = () => settings.rigAuto ?? { cwrLow: true, moveSegment: true };
 /** CW or CW-R for this band and radio: CW-R on the LSB bands when the radio has it (setting), else CW. */
 function cwFor(hz: number, r: Radio): Mode {
@@ -666,7 +661,7 @@ async function setOpMode(m: OpMode) {
   const prev = curOpMode();
   if (m !== 'digi') settings.spots.modes = [m === 'cw' ? 'CW' : 'SSB'];
   if (m === 'digi') {
-    if (cwManual) { cwManual = false; modeBeforeCw = null; freqBeforeCw = 0; updateCwStrip(); }
+    if (cwManual) { cwManual = false; updateCwStrip(); }
     if (!settings.ft8Mode) setFt8Mode(true);
     else modeForScreen(true);
   } else {
@@ -676,7 +671,6 @@ async function setOpMode(m: OpMode) {
     }
     if (settings.ft8Mode) setFt8Mode(false, false);
     cwManual = m === 'cw';
-    modeBeforeCw = null; freqBeforeCw = 0;
     updateCwStrip();
     await tuneForOpMode(m);
   }
@@ -834,7 +828,7 @@ const customTiles = () => ((settings as Settings & { tileUrl?: string }).tileUrl
 function ensureMap() {
   if (map || !showMap()) return;
   map = L.map('map', { worldCopyJump: true, zoomControl: true, attributionControl: true }).setView([30, -40], 2);
-  basemap = addBasemap(map, customTiles(), 12);
+  basemap = addBasemap(map, customTiles(), 16);
   drawSavedAreas();
   markers = L.layerGroup().addTo(map);
   map.on('moveend', () => renderUnworked());
@@ -1817,7 +1811,7 @@ function digiModeForSpot(sp: Spot): string {
  */
 async function goToSpot(sp: Spot, r: Radio, m: ReturnType<typeof rigModeForSpot>) {
   const dm = digiModeForSpot(sp);
-  const closeCw = () => { if (isCwStripShown()) { cwManual = false; modeBeforeCw = null; freqBeforeCw = 0; updateCwStrip(); void updateCwRx(false); } };
+  const closeCw = () => { if (isCwStripShown()) { cwManual = false; updateCwStrip(); void updateCwRx(false); } };
   if (dm) {
     closeCw();
     const sel = $('#f8Mode') as HTMLSelectElement;
@@ -1845,9 +1839,6 @@ async function goToSpot(sp: Spot, r: Radio, m: ReturnType<typeof rigModeForSpot>
     if (settings.ft8Mode) setFt8Mode(false, false);
     if (!isCwStripShown()) {
       cwManual = true;
-      // Closing the panel puts back what the radio had before (on the same band).
-      if (!st.mode.startsWith('CW')) modeBeforeCw = st.mode === 'DATA-U' || st.mode === 'DATA-L' ? ssbFor(st.freqHz) : st.mode;
-      freqBeforeCw = 0;
       updateCwStrip();
       void updateCwRx(true);
     }
@@ -2273,7 +2264,7 @@ function renderLog() {
   }
   const more = list.length > logLimit ? `<div class="logmore"><button class="sm" id="logMoreRows">Show ${Math.min(400, list.length - logLimit)} more (${list.length - logLimit} older)</button></div>` : '';
   $('#logList').innerHTML = list.length ? `<table class="logtbl">${head}<tbody>${body.join('')}</tbody></table>${more}`
-    : total ? `<p class="hint">${logDupes ? 'No duplicates found.' : 'Nothing matches the filters.'}</p>`
+    : total ? (logDupes ? '' : '<p class="hint">Nothing matches the filters.</p>')
     : `<div class="emptystate">${icon('book')}<b>No QSOs yet</b>
         <ol><li>Click a spot (or type a call in the log bar at the bottom).</li><li>Fill in the reports and press <b>Log</b>.</li>
         <li>Already have a log? <b>⋯ → Import ADIF</b> brings it in (from POTA, QRZ, LoTW or another logger).</li></ol></div>`;
@@ -2392,7 +2383,7 @@ function updateLogFiltBtn() {
     .filter((e) => !e.hidden && e.value && e.value !== '').length + (logDupes ? 1 : 0);
   const open = $('#logView').classList.contains('filtopen');
   $('#btnLogFilt').textContent = `Filters${n ? ` (${n})` : ''} ${open ? '▴' : '▾'}`;
-  $('#btnLogFilt').classList.toggle('on', n > 0);
+  $('#btnLogFilt').classList.toggle('fset', n > 0);
 }
 $('#btnLogFilt').addEventListener('click', () => { $('#logView').classList.toggle('filtopen'); updateLogFiltBtn(); });
 new ResizeObserver(([e]) => { $('#logView').classList.toggle('narrowlog', e.contentRect.width > 0 && e.contentRect.width < 620); }).observe($('#logView'));
@@ -3427,7 +3418,7 @@ function applySettingsForm(final: boolean) {
   const tiles = inp('#sTiles').value.trim();
   if (tiles !== ((settings as Settings & { tileUrl?: string }).tileUrl ?? '')) {
     (settings as Settings & { tileUrl?: string }).tileUrl = tiles;
-    if (map) { basemap?.remove(); basemap = addBasemap(map, tiles, 12); }
+    if (map) { basemap?.remove(); basemap = addBasemap(map, tiles, 16); }
   }
   settings.udp = {
     enabled: inp('#sUdpOn').checked, host: inp('#sUdpHost').value.trim() || '127.0.0.1',
@@ -4881,7 +4872,6 @@ const strip = initDigiStrip({
   flash, log, cwPitch, myLatLon, openCallCard, powerOk, renderSpots, setPtt, setRstDefaults, isCwStripShown, stopCwRxAudio, updateCwRx,
   visibleSpots, SIG_COLORS, qCall, qFreq, qMode,
 });
-const wf = strip.wf;
 
 // ======================================================================
 // Companion apps (WSJT-X incl. JTTY, JS8Call): log what they log

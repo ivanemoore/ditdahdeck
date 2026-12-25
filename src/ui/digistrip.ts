@@ -61,7 +61,7 @@ export const radioAudioDevice = (s: Settings) => s.ft8.input || s.waterfall.sour
 
 export function initDigiStrip(D: DigiStripDeps) {
 const S = D.settings;
-const { flash, log, cwPitch, myLatLon, openCallCard, powerOk, renderSpots, setPtt, setRstDefaults, isCwStripShown, stopCwRxAudio, updateCwRx, visibleSpots, SIG_COLORS, qCall, qFreq, qMode } = D;
+const { flash, log, cwPitch, myLatLon, openCallCard, powerOk, renderSpots, setRstDefaults, visibleSpots, SIG_COLORS, qFreq, qMode } = D;
 const save = (_s: Settings) => saveSettings(D.settings());
 const CW_PITCH = 600;
 type WfMode = '' | 'psk' | 'rtty' | 'olivia' | 'hell' | 'wspr';

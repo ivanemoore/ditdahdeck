@@ -146,7 +146,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
           <button class="sm" id="btnLogFilt" title="Show or hide the filters (dates, bands, modes, programs, reference, call)">Filters ▾</button>
           <button class="sm" id="btnLogStats" title="Statistics: programs, countries, states, events">Stats</button>
           <div class="pmenu-wrap"><button class="sm" id="btnLogMore" aria-label="More" title="Import, export, upload, columns…">⋯</button>
-            <div class="pmenu logmore" id="logMore" hidden>
+            <div class="pmenu logmenu" id="logMore" hidden>
               <div id="logMoreSel" hidden>
               <b class="pmh">Selected <span id="logMoreSelN"></span></b>
               <button type="button" id="btnSelLogger" data-needsel>Send selected to the logger (UDP)</button>

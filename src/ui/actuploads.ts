@@ -20,7 +20,7 @@ export const groupKey = (g: ActGroup) => `${g.sig}|${g.ref}|${g.date}`;
 export function initActUploads(d: ActUploadDeps) {
   const flash = d.flash;
   const save = d.save;
-  const __APP_VERSION__ = d.version;
+  const appVersion = d.version;
   // Tiles on the Air: send tile activations (ADIF + details) with the Tiles API key.
   const tickedGroups = () => [...document.querySelectorAll<HTMLInputElement>('[data-pg]')].filter((c) => c.checked).map((c) => d.groups()[Number(c.dataset.pg)]);
   function renderTilesNote() {
@@ -56,7 +56,7 @@ export function initActUploads(d: ActUploadDeps) {
       const num = (id: string) => { const v = parseFloat(inp(`#${id}`).value); return v > 0 ? v : undefined; };
       const send = async () => {
         btn.disabled = true; btn.textContent = 'Sending…';
-        const r = await tilesMod!.sendTilesActivation(d.settings().uploads.tilesKey ?? '', g, d.settings().myCall, __APP_VERSION__, {
+        const r = await tilesMod!.sendTilesActivation(d.settings().uploads.tilesKey ?? '', g, d.settings().myCall, appVersion, {
           distance: num('tlDist'), elevation: num('tlElev'), carry: num('tlCarry'),
           qrp: inp('#tlQrp').checked, pets: inp('#tlPets').checked, kids: inp('#tlKids').checked, adaptive: inp('#tlAdaptive').checked,
           winlink: inp('#tlWinlink').checked, aprs: inp('#tlAprs').checked, varac: inp('#tlVarac').checked,
@@ -109,7 +109,7 @@ export function initActUploads(d: ActUploadDeps) {
     b.disabled = true; b.textContent = 'Uploading…';
     const msgs: string[] = [];
     for (const g of list) {
-      const r = await uploadParcLog(parcKey(d.settings().spotting.parcKey), g, d.settings().myCall, __APP_VERSION__);
+      const r = await uploadParcLog(parcKey(d.settings().spotting.parcKey), g, d.settings().myCall, appVersion);
       if (r.ok) d.settings().uploads.parcSent = { ...(d.settings().uploads.parcSent ?? {}), [groupKey(g)]: Date.now() };
       msgs.push(`${g.ref}: ${r.message}`);
     }

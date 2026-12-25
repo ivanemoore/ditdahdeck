@@ -18,8 +18,6 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export function openPullBooks(d: PullBooksDeps) {
   const settings = d.settings();
   const platform = d.platform();
-  const qsos = d.qsos();
-  const history = d.history();
   let dlg = document.getElementById('dlgPullBooks') as HTMLDialogElement | null;
   if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'dlgPullBooks'; dlg.className = 'deskdlg'; document.body.append(dlg); }
   const ready = logbookReady(settings.uploads);
@@ -35,7 +33,7 @@ export function openPullBooks(d: PullBooksDeps) {
   go.addEventListener('click', async () => {
     go.disabled = true;
     const st = (b: string, t: string) => { (dlg!.querySelector(`[data-st="${b}"]`) as HTMLElement).textContent = t; };
-    const mine = new Set(qsos.map(qsoKey));
+    const mine = new Set(d.qsos().map(qsoKey));
     let total = 0;
     for (const cb of dlg!.querySelectorAll<HTMLInputElement>('[data-book]:checked')) {
       const b = cb.dataset.book as Logbook;
@@ -45,7 +43,7 @@ export function openPullBooks(d: PullBooksDeps) {
           : b === 'lotw' ? await downloadLotw(settings.uploads.lotwUser, settings.uploads.lotwPassword)
             : await downloadClublog(settings.uploads, settings.myCall);
         const fresh = list.filter((q) => !mine.has(qsoKey(q)));
-        const added = fresh.length ? await addToHistory(history, fresh, `${LOGBOOK_NAMES[b]} download ${new Date().toISOString().slice(0, 10)}`) : 0;
+        const added = fresh.length ? await addToHistory(d.history(), fresh, `${LOGBOOK_NAMES[b]} download ${new Date().toISOString().slice(0, 10)}`) : 0;
         total += added;
         st(b, `${list.length} QSOs in ${LOGBOOK_NAMES[b]}: ${added} new`);
       } catch (e) { st(b, (e as Error).message); }

@@ -178,8 +178,10 @@ From the top:
   or one band), call search and ↻ refresh (point at it for how many spots there are) on the left. On the right, as
   icons (point at one for its name): **?** help for the screen you're on, band conditions (solar flux and K-index;
   the dot shows how the radio's band is doing right now; click it for band conditions by day and night and to turn
-  on the greyline), **Sats** (with a 2 m / 70 cm radio), Map, Band map, Activate, Waterfall (a plain waterfall:
-  click a signal to tune to it), Logbook (with the QSO count), Field mode and Settings.
+  on the greyline); then, after a divider, the views: Map, Band map, Logbook (with the QSO count) and Waterfall (a plain
+  waterfall: click a signal to tune to it); the operating screens: Digital, Activate, CW and Voice when they apply;
+  the Calendar and **Sats** (with a 2 m / 70 cm radio); and **☀︎ Sunlight** and Settings. Settings → Display → **Edit layout…**
+  can move or hide any of them, dividers included.
 - **Help:** **?** on the main screen, the Activate page and the Digital screen shows what every button and icon
   does there (SSB, CW or Digital).
 - **Menu text size:** Settings → Display → **Menus** sets the size of the text in the bars at the top of each
