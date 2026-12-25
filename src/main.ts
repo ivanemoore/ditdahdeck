@@ -2587,13 +2587,17 @@ $('#btnLogMore').addEventListener('click', (e) => {
   const m = $('#logMore');
   m.hidden = !m.hidden;
   if (m.hidden || window.matchMedia('(max-width: 700px)').matches) return;
-  // Fit the window: open downward if there's room, otherwise upward (the logbook below the map), scrolling if needed.
+  // On top of everything (the toolbar too): the menu lives on <body>, placed by the button. It opens downward if
+  // there's room, otherwise upward (the logbook below the map), and scrolls if it's still too long.
+  if (m.parentElement !== document.body) document.body.append(m);
   const r = $('#btnLogMore').getBoundingClientRect();
   const below = window.innerHeight - r.bottom - 12, above = r.top - 12;
   m.style.maxHeight = '';
-  const want = m.scrollHeight;
-  const up = want > below && above > below;
-  m.classList.toggle('up', up);
+  m.classList.add('floating');
+  m.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+  const up = m.scrollHeight > below && above > below;
+  m.style.top = up ? 'auto' : `${r.bottom + 4}px`;
+  m.style.bottom = up ? `${window.innerHeight - r.top + 4}px` : 'auto';
   m.style.maxHeight = `${Math.max(160, up ? above : below)}px`;
 });
 document.addEventListener('click', () => { $('#logMore').hidden = true; });
