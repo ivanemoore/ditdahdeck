@@ -3,6 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Heard me on the map is shorter:** "126 heard you (PSK 126) · farthest VK7JJ 8,224 mi" on one line, cut with … on a
+  narrow map; the full sentence is on hover.
 - **Android: pick the USB sound card** (Settings → Advanced → Radio's USB sound card → Use) when two are plugged in,
   such as the radio's own and a Digirig on its DATA jack. The voice keyer now plays through Android's audio straight
   to the radio too, and USB device names no longer show trailing padding.

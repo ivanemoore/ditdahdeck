@@ -87,9 +87,16 @@ export function initHeard(d: HeardDeps) {
     const vals = [...best.values()];
     const far = home ? vals.reduce<HeardBy | null>((m, h) => (!m || distanceMiles(home, [h.lat, h.lon]) > distanceMiles(home, [m.lat, m.lon]) ? h : m), null) : null;
     const n = (s: string) => vals.filter((h) => h.source === s).length;
-    $('#heardInfo').textContent = vals.length
-      ? `Heard by ${vals.length} (RBN ${n('RBN')}, PSK ${n('PSK')}) in ${heardMin()} min${far && home ? ` · farthest ${far.call} ${fmtDist(distanceMiles(home, [far.lat, far.lon]), d.units())}` : ''}${notes.length ? ` · ${notes.join(', ')}` : ''}`
-      : `Nobody has reported you in the last ${heardMin()} min${notes.length ? ` · ${notes.join(', ')}` : ''}`;
+    // Short on the map (the time window is already in the menu beside it); the whole sentence on hover.
+    const farTxt = far && home ? `${far.call} ${fmtDist(distanceMiles(home, [far.lat, far.lon]), d.units())}` : '';
+    const srcs = ['RBN', 'PSK'].filter((s) => n(s)).map((s) => `${s} ${n(s)}`).join(', ');
+    const info = $('#heardInfo');
+    info.textContent = vals.length
+      ? `${vals.length} heard you${srcs ? ` (${srcs})` : ''}${farTxt ? ` · farthest ${farTxt}` : ''}${notes.length ? ` · ${notes.join(', ')}` : ''}`
+      : `Nobody yet${notes.length ? ` · ${notes.join(', ')}` : ''}`;
+    info.title = vals.length
+      ? `Heard by ${vals.length} (RBN ${n('RBN')}, PSK ${n('PSK')}) in the last ${heardMin()} min${farTxt ? ` · farthest ${farTxt}` : ''}`
+      : `Nobody has reported you in the last ${heardMin()} min`;
   }
   $('#btnHeard').addEventListener('click', () => {
     const on = !$('#btnHeard').classList.contains('on');
