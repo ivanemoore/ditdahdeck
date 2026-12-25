@@ -3,6 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Under the hood:** the Settings dialog, spots table, map and logbook moved out of main.ts into their own modules
+  (src/ui/settingsdialog.ts, spotstable.ts, mappane.ts, logbookpane.ts). No change in behaviour.
 - **Contestia** (built in, next to Olivia), and a **bridge to fldigi** for all its other modes (MFSK, DominoEX, THOR,
   Throb, MT63, Hell variants…): pick fldigi… on the Digital screen; DitDahDeck shows the text, sends, picks the mode
   and carrier, and can key the radio while fldigi transmits.
