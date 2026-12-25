@@ -2,7 +2,23 @@
 
 Things that have been asked for or considered but aren't in DitDahDeck yet, and why.
 
-## FT2
+## SuperFox (planned)
+SuperFox is WSJT-X 2.7's DXpedition signal: one 1512 Hz-wide constant-envelope signal (lowest tone near 750 Hz) in
+the 1st slot that can work up to 9 Hounds at once (up to four reports, the rest RR73), plus a CQ or up to 26
+characters of text, and a one-time password showing it's the real DXpedition. Hounds answer with ordinary FT8 and stay
+on their calling frequency, so DitDahDeck's Hound side is mostly there already; what's missing is receiving it.
+The work:
+- **Port the SuperFox decoder** from the WSJT-X source (GPL-3.0, like the JS8 port): its demodulator and the
+  error-correcting code it uses, in a worker like the FT8 decoder, run on the 1st-slot audio around the chosen
+  frequency (±F Tol).
+- **Turn its messages into ordinary decodes** ("K7STY VP8PJ -12", "K7STY RR73; …"), so the sequencer and Hound mode
+  work unchanged, and show it as one line marked SuperFox.
+- **Hound with SuperFox:** a "SuperFox" choice beside Hound. Call only after a SuperFox signal has been decoded, keep
+  your calling frequency for the whole QSO, and allow calls up to 5000 Hz when the Fox asks.
+- **Verification (optional):** show the one-time password, and check it with 9dx.cc only if you turn that on (it
+  sends the DXpedition's call and the code to that server).
+- **Tests** from signals made with WSJT-X's own SuperFox encoder, and a check on the air with a real DXpedition.
+
 FT2 is a faster FT8-style mode (about 3.8-second cycles) that some operators have started using. It's on
 hold because:
 - **It isn't in official WSJT-X.** There are two separate versions of it, one in Decodium and one in
