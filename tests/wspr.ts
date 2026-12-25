@@ -1,5 +1,5 @@
 // WSPR encoder against reference vectors.
-import { wsprSymbols, wsprCall, wattsToDbm, nextWsprStart, wsprAudio } from '../src/digi/wspr';
+import { wsprSymbols, wsprCall, wattsToDbm, nextWsprStart, wsprAudio, nhash, wsprPlan, wsprCompound } from '../src/digi/wspr';
 let failed = 0;
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) failed++; };
 const ref: [string, string, number, string][] = [
@@ -9,6 +9,15 @@ const ref: [string, string, number, string][] = [
   ['KA1BCD', 'AA00', 33, '332202023202111002102321111002022032232322202030310231032201321202033032121030230030332021103032203200203201221312132011230021332022230122110200002312123322231202'],
 ];
 for (const [c, g, p, want] of ref) ok(wsprSymbols(c, g, p).join('') === want, `encodes ${c} ${g} ${p}`);
+// lookup3's own test values (Bob Jenkins' driver5), then WSPR's 15-bit hash
+ok(nhash('', 0) === 0xdeadbeef && nhash('Four score and seven years ago', 0) === 0x17770551 && nhash('Four score and seven years ago', 1) === 0xcd628161, 'lookup3 hash');
+ok(wsprCompound('PJ4/K1ABC')?.base === 'K1ABC' && wsprCompound('K1ABC/P')?.n3 === 60025 && wsprCompound('K1ABC/12')?.n3 === 60038, 'prefix and suffix packing');
+ok(wsprPlan('K7STY', 'DM43', 37).map((x) => x.type).join() === '1', 'plain call, 4-character grid: Type 1');
+ok(wsprPlan('K7STY', 'DM43cf', 37).map((x) => x.type).join() === '1,3', 'plain call, 6-character grid: Type 1 then 3');
+ok(wsprPlan('K7STY/P', 'DM43cf', 37).map((x) => x.type).join() === '2,3' && wsprPlan('PJ4/K1ABC', 'FK52', 33).map((x) => x.type).join() === '2', 'compound call: Type 2 (and 3 with a 6-character grid)');
+ok(wsprPlan('K7STY', 'DM43', 37)[0].symbols.join() === wsprSymbols('K7STY', 'DM43', 37).join(), 'Type 1 unchanged');
+let bad = 0; for (const c of ['K7STY/QRP', 'ABCD/K7STY']) { try { wsprPlan(c, 'DM43', 37); } catch { bad++; } }
+ok(bad === 2, 'calls WSPR cannot carry are refused');
 ok(wsprCall('K7STY') === ' K7STY' && wsprCall('W1AW') === ' W1AW ' && wsprCall('K7STY/P') === null, 'callsign normalisation');
 ok(wattsToDbm(5) === 37 && wattsToDbm(100) === 50 && wattsToDbm(0.2) === 23, 'watts → dBm');
 const t = nextWsprStart(Date.UTC(2026, 0, 1, 12, 3, 30));

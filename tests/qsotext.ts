@@ -17,5 +17,9 @@ ok(q.get('tqrg') === '14.097090' && q.get('rqrg') === '14.095600' && q.get('rcal
 ok(q.get('sig') === '-21' && q.get('dt') === '0.3' && q.get('tcall') === 'W1AW' && q.get('dbm') === '30' && q.get('mode') === '2', 'spot fields');
 const st = new URLSearchParams(wsprnetBodies({ call: 'K7STY', grid: 'DM43', version: 'x' }, 14_095_600, 0, [])[0]);
 ok(st.get('function') === 'wsprstat' && st.get('tpct') === '0', 'status report when nothing heard');
+{
+  const two = wsprnetBodies({ call: 'K7STY', grid: 'DM43', version: 'x' }, 14_095_600, 0, [{ call: '', grid: 'FN31PR', dbm: 30, snr: -20, dt: 0, freqHz: 1, drift: 0, type: 3 }, { call: 'PJ4/K1ABC', grid: '', dbm: 23, snr: -20, dt: 0, freqHz: 1, drift: 0, type: 2 }]);
+  ok(two.length === 1 && new URLSearchParams(two[0]).get('tcall') === 'PJ4/K1ABC', 'WSPRnet: a Type 3 with no known call is left out');
+}
 console.log(fail ? `${fail} FAILED` : 'All QSO-text and WSPRnet tests passed');
 process.exit(fail ? 1 : 0);

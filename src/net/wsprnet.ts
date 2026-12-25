@@ -18,7 +18,9 @@ export function wsprnetBodies(me: WsprnetMe, dialHz: number, cycleStartMs: numbe
   if (!spots.length) {
     return [form({ function: 'wsprstat', rcall: mine.rcall, rgrid: mine.rgrid, rqrg: mine.rqrg, tpct: String(tx?.pct ?? 0), tqrg: mhz(dialHz + 1500), dbm: String(tx?.dbm ?? 0), version: me.version, mode: '2' })];
   }
-  return spots.map((s) => form({
+  const known = spots.filter((s) => s.call); // a Type 3 whose call we haven't heard yet can't be reported
+  if (!known.length) return [form({ function: 'wsprstat', rcall: mine.rcall, rgrid: mine.rgrid, rqrg: mine.rqrg, tpct: String(tx?.pct ?? 0), tqrg: mhz(dialHz + 1500), dbm: String(tx?.dbm ?? 0), version: me.version, mode: '2' })];
+  return known.map((s) => form({
     function: 'wspr', date, time, sig: String(Math.round(s.snr)), dt: s.dt.toFixed(1), drift: String(Math.round(s.drift)),
     tqrg: mhz(s.freqHz), tcall: s.call, tgrid: s.grid, dbm: String(s.dbm), ...mine,
   }));

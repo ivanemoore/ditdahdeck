@@ -1,5 +1,5 @@
-import { wsprAudio, wsprSymbols } from '../src/digi/wspr';
-import { decodeWspr, toBaseband } from '../src/digi/wsprdec';
+import { wsprAudio, wsprSymbols, wsprPlan } from '../src/digi/wspr';
+import { decodeWspr, toBaseband, wsprHashes } from '../src/digi/wsprdec';
 let failed = 0;
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) failed++; };
 let seed = 11; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
@@ -26,5 +26,26 @@ const w = out.find((s) => s.call === 'W1AW');
 ok(!!w && w.snr <= -4 && w.snr >= -10, `SNR close to the true -7 dB (${w?.snr} dB)`);
 bb = toBaseband(cycle(12000, [], 0.1), 12000);
 ok(decodeWspr(bb.i, bb.q).length === 0, 'noise only: nothing');
+// Type 2 and 3 over the air (with noise), and the hash table that fills in Type 3 calls
+const air = (call: string, grid: string, dbm: number, i: number) => {
+  const x = new Float32Array(12000 * 116);
+  const a = wsprAudio(wsprPlan(call, grid, dbm)[i].symbols, 1500, 12000, 0.05);
+  for (let k = 0; k < a.length && 12000 + k < x.length; k++) x[12000 + k] += a[k];
+  for (let k = 0; k < x.length; k++) x[k] += 0.1 * gauss();
+  const b = toBaseband(x, 12000); return decodeWspr(b.i, b.q, 0);
+};
+wsprHashes.clear();
+let r = air('K7STY', 'DM43CF', 37, 1);
+ok(r.length === 1 && r[0].type === 3 && r[0].call === '' && r[0].grid === 'DM43CF' && r[0].dbm === 37, `Type 3 before the call is known: ${JSON.stringify(r)}`);
+r = air('K7STY', 'DM43CF', 37, 0);
+ok(r.length === 1 && r[0].type === 1 && r[0].call === 'K7STY', 'Type 1 teaches the hash');
+r = air('K7STY', 'DM43CF', 37, 1);
+ok(r.length === 1 && r[0].call === 'K7STY' && r[0].grid === 'DM43CF', `Type 3 after: ${JSON.stringify(r)}`);
+for (const c of ['PJ4/K1ABC', 'K1ABC/P', 'K1ABC/12', 'W/K7STY']) {
+  r = air(c, 'FK52UD', 23, 0);
+  ok(r.length === 1 && r[0].type === 2 && r[0].call === c && r[0].grid === '' && r[0].dbm === 23, `Type 2 ${c}: ${JSON.stringify(r)}`);
+}
+r = air('PJ4/K1ABC', 'FK52UD', 23, 1);
+ok(r.length === 1 && r[0].call === 'PJ4/K1ABC' && r[0].grid === 'FK52UD', 'Type 3 for a compound call, after its Type 2');
 console.log(failed ? `${failed} FAILED` : 'All WSPR decoder tests passed');
 process.exit(failed ? 1 : 0);

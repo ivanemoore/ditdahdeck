@@ -516,7 +516,7 @@ again to go back.
 | **RTTY** | shift (170 Hz usual), speed (45.45 baud usual), **Rev** | Click between the two tones. Tick **Rev** if you get gibberish. |
 | **Olivia** | tones/bandwidth (8/250 usual) | Click the middle of the signal. Text comes out a block at a time, a few seconds behind. |
 | **Feld Hell** | – | Click the trace. Hell isn't decoded: the text is painted, usually twice, one above the other. Read it there. |
-| **WSPR** | power, **Start beacon**, **Decode**, **Upload** | **Decode** records every even minute and lists the stations heard (call, grid, power, SNR, distance). Click a call for its page. **Upload** reports them to WSPRnet (needs your callsign and grid; leave it off if WSJT-X is already uploading from this radio). |
+| **WSPR** | power, **Start beacon**, **Decode**, **Upload** | **Decode** records every even minute and lists the stations heard (call, grid, power, SNR, distance). Click a call for its page. **Upload** reports them to WSPRnet (needs your callsign and grid; leave it off if WSJT-X is already uploading from this radio). The beacon sends the same messages WSJT-X does: a plain call with a 4-character grid every time; with a 6-character grid (DM43cf) it alternates call + 4-character grid with a short message carrying the full grid; a call with a prefix or suffix (K7STY/P, PJ4/K7STY) alternates the full call with the 6-character grid. Decoding shows all of these; a call shown as `<...>` fills in once that station's other message is heard. |
 
 For the keyboard modes, type in the box and press Enter or **Send**; **CQ**, **Answer**, **Exch** and **73** are
 macros, and **Stop** stops sending. The log bar stays at the bottom of the screen in these modes, since

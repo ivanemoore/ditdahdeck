@@ -17,7 +17,7 @@ import { encodeRtty, RttyDecoder } from '../digi/rtty';
 import { encodeOlivia, OliviaDecoder, OLIVIA_MODES, oliviaName } from '../digi/olivia';
 import { encodeHell, HellDecoder, HELL_ROWS } from '../digi/hell';
 import type { WsprSpot } from '../digi/wsprdec';
-import { nextWsprStart, wattsToDbm, wsprAudio, WSPR_DIALS, WSPR_POWERS, wsprSymbols } from '../digi/wspr';
+import { nextWsprStart, wattsToDbm, wsprAudio, WSPR_DIALS, WSPR_POWERS, wsprPlan } from '../digi/wspr';
 import { CwDecoder } from '../digi/cwdecode';
 import { PskReporter } from '../net/pskreporter';
 import { httpGetJson, httpRequest } from '../platform';
@@ -74,6 +74,7 @@ const KBD_MODES: WfMode[] = ['psk', 'rtty', 'olivia', 'hell'];
 let pskTx: { stop(): void } | null = null;
 let wsprTimer: ReturnType<typeof setTimeout> | null = null;
 let wsprCycle = 0;
+let wsprSent = 0; // which of the planned messages (Type 1/2/3) goes next
 let wsprTx: { stop(): void } | null = null;
 const wfRig = () => ({ dialHz: D.st().freqHz, mode: D.st().mode, connected: D.st().connected, pitchHz: D.st().cwPitchHz ?? S().tuning?.cwOffset ?? CW_PITCH });
 const wf: WaterfallStrip = new WaterfallStrip($('#wfCanvas') as HTMLCanvasElement, $('#wfScale') as HTMLCanvasElement, {
@@ -533,7 +534,7 @@ function renderWsprRx(found?: number) {
   $('#wsprRx').innerHTML = `<div class="hint wsprstat">${esc(status)}${found !== undefined ? ` Last cycle: ${found} decoded.` : ''}</div>
     ${wsprHeard.length ? `<table class="wsprtbl"><thead><tr><th>UTC</th><th>dB</th><th>DT</th><th>MHz</th><th>Drift</th><th>Call</th><th>Grid</th><th>Power</th><th>${S().units === 'km' ? 'Km' : 'Mi'}</th></tr></thead><tbody>
     ${wsprHeard.map((s) => { const ll = gridToLatLon(s.grid); const d = home && ll ? Math.round(toUnit(distanceMiles(home, ll), S().units)) : '';
-      return `<tr><td class="mono">${s.utc}</td><td class="mono">${s.snr}</td><td class="mono">${s.dt.toFixed(1)}</td><td class="mono">${(s.freqHz / 1e6).toFixed(6)}</td><td class="mono">${s.drift}</td><td><a href="#" class="mono" data-wcall="${esc(s.call)}">${esc(s.call)}</a></td><td class="mono">${esc(s.grid)}</td><td class="mono">${s.dbm} dBm</td><td class="mono">${d.toLocaleString()}</td></tr>`; }).join('')}
+      return `<tr><td class="mono">${s.utc}</td><td class="mono">${s.snr}</td><td class="mono">${s.dt.toFixed(1)}</td><td class="mono">${(s.freqHz / 1e6).toFixed(6)}</td><td class="mono">${s.drift}</td><td>${s.call ? `<a href="#" class="mono" data-wcall="${esc(s.call)}" title="${s.type === 3 ? 'Type 3: call from an earlier message' : s.type === 2 ? 'Type 2: call with prefix or suffix, no grid' : ''}">${s.type === 3 ? '&lt;' : ''}${esc(s.call)}${s.type === 3 ? '&gt;' : ''}</a>` : '<span class="mono" title="Type 3: 6-character grid and a hash of the call; the call shows once its station is heard in a Type 1 or 2 message">&lt;...&gt;</span>'}</td><td class="mono">${esc(s.grid)}</td><td class="mono">${s.dbm} dBm</td><td class="mono">${d.toLocaleString()}</td></tr>`; }).join('')}
     </tbody></table>` : ''}`;
 }
 $('#wsprRx').addEventListener('click', (e) => {
@@ -563,13 +564,17 @@ async function wsprTransmit() {
   const dial = band ? WSPR_DIALS[band] : undefined;
   if (!dial) { wsprStatus('No WSPR frequency on this band'); return; }
   let syms: number[];
-  try { syms = wsprSymbols(S().myCall, S().myGrid, Number(($('#wsprPwr') as HTMLSelectElement).value)); } catch (e) { wsprStatus((e as Error).message); stopWspr(); return; }
+  let type = 1;
+  try {
+    const plan = wsprPlan(S().myCall, S().myGrid, Number(($('#wsprPwr') as HTMLSelectElement).value));
+    const m = plan[wsprSent++ % plan.length]; syms = m.symbols; type = m.type;
+  } catch (e) { wsprStatus((e as Error).message); stopWspr(); return; }
   try {
     if (D.radio()!.caps.modes.includes('DATA-U') && D.st().mode !== 'DATA-U') await D.radio()!.setMode('DATA-U');
     if (Math.abs(D.st().freqHz - dial) > 10) await D.radio()!.setFrequency(dial);
     const hz = Math.max(1400, Math.min(1600, Number(inp('#wsprHz').value) || 1500));
     await D.radio()!.setPtt(true);
-    wsprStatus(`Transmitting WSPR on ${((dial + hz) / 1e6).toFixed(6)} MHz…`);
+    wsprStatus(`Transmitting WSPR (Type ${type}) on ${((dial + hz) / 1e6).toFixed(6)} MHz…`);
     wsprTx = await playTx(wsprAudio(syms, hz, 12000), 12000, () => { wsprTx = null; void D.radio()?.setPtt(false).catch(() => undefined); wsprStatus('Sent. Check "Heard me" in a few minutes.'); });
   } catch (e) { wsprTx = null; await D.radio()!.setPtt(false).catch(() => undefined); wsprStatus((e as Error).message); }
 }
@@ -582,10 +587,10 @@ function stopWspr() {
 }
 $('#wsprGo').addEventListener('click', () => {
   if (wsprTimer) { stopWspr(); wsprStatus('Beacon stopped'); return; }
-  try { wsprSymbols(S().myCall, S().myGrid, Number(($('#wsprPwr') as HTMLSelectElement).value)); } catch (e) { flash((e as Error).message, true); return; }
+  try { wsprPlan(S().myCall, S().myGrid, Number(($('#wsprPwr') as HTMLSelectElement).value)); } catch (e) { flash((e as Error).message, true); return; }
   const band = bandOf(D.st().freqHz)?.name;
   if (!D.st().connected || !band || !WSPR_DIALS[band]) { flash('Connect the radio and pick a band first (DitDahDeck moves to that band\'s WSPR frequency)', true); return; }
-  wsprCycle = 0;
+  wsprCycle = 0; wsprSent = 0;
   $('#wsprGo').textContent = 'Stop beacon'; $('#wsprGo').classList.add('on');
   scheduleWspr();
 });

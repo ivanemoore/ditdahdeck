@@ -1,8 +1,8 @@
 // WSPR receiver, ported from WSJT-X's wsprd (K1JT, K9AN, G4KLA; Fano decoder by KA9Q), GPL-3.0.
 // Input: about 114 s of audio starting at an even minute. Steps: mix 1500 Hz to 0 Hz and decimate to 375 Hz,
 // find candidate signals in the averaged spectrum, search time/frequency/drift against the sync vector,
-// take soft symbols, de-interleave, Fano-decode the K=32 r=1/2 convolutional code and unpack Type 1 messages.
-import { WSPR_SYNC } from './wspr';
+// take soft symbols, de-interleave, Fano-decode the K=32 r=1/2 convolutional code and unpack Type 1, 2 and 3 messages.
+import { WSPR_SYNC, wsprHash } from './wspr';
 
 const PR3 = [...WSPR_SYNC].map(Number);
 const METRIC = [0.9999,0.9998,0.9998,0.9998,0.9998,0.9998,0.9997,0.9997,0.9997,0.9997,0.9997,0.9996,0.9996,0.9996,0.9995,0.9995,0.9994,0.9994,0.9994,0.9993,0.9993,0.9992,0.9991,0.9991,0.999,0.9989,0.9988,0.9988,0.9988,0.9986,0.9985,0.9984,0.9983,0.9982,0.998,0.9979,0.9977,0.9976,0.9974,0.9971,0.9969,0.9968,0.9965,0.9962,0.996,0.9957,0.9953,0.995,0.9947,0.9941,0.9937,0.9933,0.9928,0.9922,0.9917,0.9911,0.9904,0.9897,0.989,0.9882,0.9874,0.9863,0.9855,0.9843,0.9832,0.9819,0.9806,0.9792,0.9777,0.976,0.9743,0.9724,0.9704,0.9683,0.9659,0.9634,0.9609,0.9581,0.955,0.9516,0.9481,0.9446,0.9406,0.9363,0.9317,0.927,0.9218,0.916,0.9103,0.9038,0.8972,0.8898,0.8822,0.8739,0.8647,0.8554,0.8457,0.8357,0.8231,0.8115,0.7984,0.7854,0.7704,0.7556,0.7391,0.721,0.7038,0.684,0.6633,0.6408,0.6174,0.5939,0.5678,0.541,0.5137,0.4836,0.4524,0.4193,0.385,0.3482,0.3132,0.2733,0.2315,0.1891,0.1435,0.098,0.0493,0,-0.051,-0.1052,-0.1593,-0.2177,-0.2759,-0.3374,-0.4005,-0.4599,-0.5266,-0.5935,-0.6626,-0.7328,-0.8051,-0.8757,-0.9498,-1.0271,-1.1019,-1.1816,-1.2642,-1.3459,-1.4295,-1.5077,-1.5958,-1.6818,-1.7647,-1.8548,-1.9387,-2.0295,-2.1152,-2.2154,-2.3011,-2.3904,-2.482,-2.5786,-2.673,-2.7652,-2.8616,-2.9546,-3.0526,-3.1445,-3.2445,-3.3416,-3.4357,-3.5325,-3.6324,-3.7313,-3.8225,-3.9209,-4.0248,-4.1278,-4.2261,-4.3193,-4.422,-4.5262,-4.6214,-4.7242,-4.8234,-4.9245,-5.0298,-5.125,-5.2232,-5.3267,-5.4332,-5.5342,-5.6431,-5.727,-5.8401,-5.935,-6.0407,-6.1418,-6.2363,-6.3384,-6.4536,-6.5429,-6.6582,-6.7433,-6.8438,-6.9478,-7.0789,-7.1894,-7.2714,-7.3815,-7.481,-7.5575,-7.6852,-7.8071,-7.858,-7.9724,-8.1,-8.2207,-8.2867,-8.4017,-8.5287,-8.6347,-8.7082,-8.8319,-8.9448,-9.0355,-9.1885,-9.2095,-9.2863,-9.4186,-9.5064,-9.6386,-9.7207,-9.8286,-9.9453,-10.0701,-10.1735,-10.3001,-10.2858,-10.5427,-10.5982,-10.7361,-10.7042,-10.9212,-11.0097,-11.0469,-11.1155,-11.2812,-11.3472,-11.4988,-11.5327,-11.6692,-11.9376,-11.8606,-12.1372,-13.2539];
@@ -13,7 +13,9 @@ const POLY1 = 0xf2d05351, POLY2 = 0xe4613c47;
 const parity = (v: number) => { v ^= v >>> 16; v ^= v >>> 8; v ^= v >>> 4; v ^= v >>> 2; v ^= v >>> 1; return v & 1; };
 const encSym = (st: number) => (parity((st & POLY1) >>> 0) << 1) | parity((st & POLY2) >>> 0);
 
-export interface WsprSpot { call: string; grid: string; dbm: number; snr: number; dt: number; freqHz: number; drift: number }
+/** One decode. `type` 2 has no grid; `type` 3 has a 6-character grid and the call only if it was heard before
+ *  (in a Type 1 or 2 message); otherwise `call` is empty (WSJT-X shows <...>). */
+export interface WsprSpot { call: string; grid: string; dbm: number; snr: number; dt: number; freqHz: number; drift: number; type?: 1 | 2 | 3 }
 
 /** Real audio (any rate) → complex baseband at 375 Hz, centred on 1500 Hz audio. */
 export function toBaseband(x: Float32Array, rate: number): { i: Float32Array; q: Float32Array } {
@@ -189,31 +191,73 @@ function fano(symbols: Uint8Array, nbits = 81, delta = 60, maxcycles = 10000): U
   return out;
 }
 
-function unpack(d: Uint8Array): { call: string; grid: string; dbm: number } | null {
+/** Calls heard in Type 1 and Type 2 messages, by their 15-bit hash, so Type 3 messages (hash + 6-character grid)
+ *  can be shown with the call. Kept for the session (WSJT-X keeps its own the same way). */
+export const wsprHashes = new Map<number, string>();
+export function rememberWsprCall(call: string) { wsprHashes.set(wsprHash(call), call); }
+
+const C37 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ ';
+function unpackPfx(n3: number, base: string): string | null {
+  if (n3 < 60000) {
+    let n = n3; const p: string[] = [];
+    for (let i = 2; i >= 0; i--) { p[i] = C37[n % 37]; n = Math.floor(n / 37); }
+    const pfx = p.join('').trim();
+    if (!pfx || pfx.includes(' ')) return null;
+    return `${pfx}/${base}`;
+  }
+  const nc = n3 - 60000;
+  if (nc <= 35) return `${base}/${C37[nc]}`;
+  if (nc >= 36 && nc <= 125) return `${base}/${String(nc - 26).padStart(2, '0')}`;
+  return null;
+}
+
+export interface WsprMsg { call: string; grid: string; dbm: number; type: 1 | 2 | 3 }
+export function unpack(d: Uint8Array): WsprMsg | null {
   const n1 = (d[0] << 20) + (d[1] << 12) + (d[2] << 4) + ((d[3] >> 4) & 15);
   const n2 = ((d[3] & 15) << 18) + (d[4] << 10) + (d[5] << 2) + ((d[6] >> 6) & 3);
   if (n1 >= 262177560) return null;
-  const C = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ ';
   let n = n1;
   const t: string[] = [];
-  t[5] = C[(n % 27) + 10]; n = Math.floor(n / 27);
-  t[4] = C[(n % 27) + 10]; n = Math.floor(n / 27);
-  t[3] = C[(n % 27) + 10]; n = Math.floor(n / 27);
-  t[2] = C[n % 10]; n = Math.floor(n / 10);
-  t[1] = C[n % 36]; n = Math.floor(n / 36);
+  t[5] = C37[(n % 27) + 10]; n = Math.floor(n / 27);
+  t[4] = C37[(n % 27) + 10]; n = Math.floor(n / 27);
+  t[3] = C37[(n % 27) + 10]; n = Math.floor(n / 27);
+  t[2] = C37[n % 10]; n = Math.floor(n / 10);
+  t[1] = C37[n % 36]; n = Math.floor(n / 36);
   if (n > 36) return null;
-  t[0] = C[n];
+  t[0] = C37[n];
   const call = t.join('').trim();
-  const ng = n2 >> 7;
-  if (ng >= 32400) return null;
-  const a = Math.floor(ng / 180), b = ng % 180;
-  const x = 179 - a;
-  const grid = String.fromCharCode(65 + Math.floor(x / 10)) + String.fromCharCode(65 + Math.floor(b / 10)) + String(x % 10) + String(b % 10);
-  const dbm = (n2 & 127) - 64;
-  // Type 1 only (plain call, 4-character grid, standard power)
-  if (dbm < 0 || dbm > 60 || ![0, 3, 7].includes(dbm % 10)) return null;
-  if (!/^[A-Z0-9]{1,2}[0-9][A-Z]{1,3}$/.test(call) || !/^[A-R]{2}[0-9]{2}$/.test(grid)) return null;
-  return { call, grid, dbm };
+  const ntype = (n2 & 127) - 64;
+  const plainCall = /^[A-Z0-9]{1,2}[0-9][A-Z]{1,3}$/;
+  if (ntype >= 0 && ntype <= 62) {
+    const nu = ntype % 10;
+    if (!plainCall.test(call)) return null;
+    if (nu === 0 || nu === 3 || nu === 7) {
+      // Type 1: plain call, 4-character grid, standard power
+      const ng = n2 >> 7;
+      if (ng >= 32400 || ntype > 60) return null;
+      const a = Math.floor(ng / 180), b = ng % 180;
+      const x = 179 - a;
+      const grid = String.fromCharCode(65 + Math.floor(x / 10)) + String.fromCharCode(65 + Math.floor(b / 10)) + String(x % 10) + String(b % 10);
+      if (!/^[A-R]{2}[0-9]{2}$/.test(grid)) return null;
+      return { call, grid, dbm: ntype, type: 1 };
+    }
+    // Type 2: a prefix or suffix on the call, and power (no grid)
+    const nadd = nu > 7 ? nu - 7 : nu > 3 ? nu - 3 : nu;
+    const full = unpackPfx((n2 >> 7) + 32768 * (nadd - 1), call);
+    const dbm = ntype - nadd;
+    if (!full || dbm < 0 || dbm > 60 || ![0, 3, 7].includes(dbm % 10)) return null;
+    return { call: full, grid: '', dbm, type: 2 };
+  }
+  if (ntype < 0) {
+    // Type 3: 6-character grid (sent in the call field, first letter last), callsign hash, power
+    const dbm = -(ntype + 1);
+    if (call.length !== 6) return null;
+    const grid = call[5] + call.slice(0, 5);
+    if (!/^[A-R]{2}[0-9]{2}[A-X]{2}$/.test(grid) || dbm > 60 || ![0, 3, 7].includes(dbm % 10)) return null;
+    const ihash = (n2 - ntype - 64) / 128;
+    return { call: wsprHashes.get(ihash) ?? '', grid, dbm, type: 3 };
+  }
+  return null;
 }
 
 /** Decode one 2-minute WSPR cycle from complex baseband (375 Hz). */
@@ -293,7 +337,8 @@ export function decodeWspr(id: Float32Array, qd: Float32Array, dialHz = 0): Wspr
       const dec = fano(s2, 81, 60, idt === 0 ? 10000 : 3000);
       if (dec) got = unpack(dec);
     }
-    if (got && !spots.some((s) => s.call === got!.call)) {
+    if (got && got.type !== 3) rememberWsprCall(got.call);
+    if (got && !spots.some((s) => s.call === got!.call && s.type === got!.type && (s.call || s.grid === got!.grid))) {
       spots.push({ ...got, snr: Math.round(c.snr), dt: Math.round((shift * DT - 1) * 10) / 10, freqHz: Math.round(dialHz + 1500 + f), drift: Math.round(drift) });
     }
   }

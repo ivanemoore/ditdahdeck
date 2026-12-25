@@ -3,6 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **WSPR Type 2 and 3 messages:** the beacon can send calls with a prefix or suffix (K7STY/P) and 6-character grids,
+  alternating messages as WSJT-X does, and the decoder reads them (a call shown as `<...>` fills in once heard).
 - **More radios:** Icom IC-7300, IC-705, IC-7610, IC-9700 and IC-7100 over CI-V (USB), and any radio **Hamlib
   rigctld** or **FLRig** drives, on this computer or over the network (network radios included). The Mac, Windows,
   Linux and Android apps can open plain TCP connections for this.
