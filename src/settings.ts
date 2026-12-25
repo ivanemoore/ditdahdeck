@@ -119,6 +119,10 @@ export interface Settings {
   /** How the transmitter is keyed (PTT). */
   ptt?: PttMethod;
   rig: RigModel;
+  /** rigctld / FLRig: where it runs, and the radio's full power (rigctld gives power as 0–1). */
+  netRig?: NetRig;
+  /** Icom: CI-V address when it isn't the model's default. */
+  civAddr?: number;
   ft8: Ft8Settings;
   ft8Mode: boolean;     // FT8 fills the screen
   esm: boolean;         // CW "Enter sends message"
@@ -172,7 +176,12 @@ export const defaultLogView = (): LogViewSettings => ({
   cols: ['time', 'call', 'freq', 'mode', 'sent', 'rcvd', 'dist', 'ref', 'status', 'notes'], together: true, dualLog: false, dupBandMode: false,
 });
 
-export type RigModel = 'ft710' | 'g90' | 'qmx' | 'trusdx' | 'manual';
+export type RigModel = 'ft710' | 'g90' | 'qmx' | 'trusdx' | 'ic7300' | 'ic705' | 'ic7610' | 'ic9700' | 'ic7100' | 'rigctld' | 'flrig' | 'manual';
+export interface NetRig { host: string; port: number; maxW: number }
+export const NET_PORTS: Record<string, number> = { rigctld: 4532, flrig: 12345 };
+/** Radios reached over the network (rigctld, FLRig) rather than a serial port. */
+export const isNetRig = (r: string) => r === 'rigctld' || r === 'flrig';
+export const isIcom = (r: string) => /^ic\d/.test(r);
 /** A saved setup: which radio, how it's connected, power and audio. */
 /** What the map shows (Settings → Display). */
 export interface MapOpts {
@@ -245,12 +254,21 @@ export interface RigProfile {
   serialLines?: SerialLines;
   ptt?: PttMethod;
   manualRig?: import('./radio/manual').ManualRigSettings;
+  netRig?: NetRig;
+  civAddr?: number;
 }
 export const RIG_MODELS: { id: RigModel; label: string; baud: number; stopBits: 1 | 2; dataMode: 'DATA-U' | 'USB'; bands?: string[] }[] = [
   { id: 'ft710', label: 'Yaesu FT-710', baud: 38400, stopBits: 2, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
   { id: 'g90', label: 'Xiegu G90', baud: 19200, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10'] }, // U-D (firmware 1.8+; falls back to USB)
   { id: 'qmx', label: 'QRP Labs QMX / QMX+', baud: 38400, stopBits: 1, dataMode: 'USB' },
   { id: 'trusdx', label: '(tr)uSDX', baud: 115200, stopBits: 1, dataMode: 'USB', bands: ['80', '60', '40', '30', '20', '17', '15', '12', '10'] },
+  { id: 'ic7300', label: 'Icom IC-7300', baud: 19200, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
+  { id: 'ic705', label: 'Icom IC-705', baud: 19200, stopBits: 1, dataMode: 'DATA-U' },
+  { id: 'ic7610', label: 'Icom IC-7610', baud: 19200, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
+  { id: 'ic9700', label: 'Icom IC-9700', baud: 19200, stopBits: 1, dataMode: 'DATA-U', bands: ['2', '70c'] },
+  { id: 'ic7100', label: 'Icom IC-7100', baud: 19200, stopBits: 1, dataMode: 'DATA-U' },
+  { id: 'rigctld', label: 'Hamlib rigctld (network: any Hamlib radio)', baud: 0, stopBits: 1, dataMode: 'DATA-U' },
+  { id: 'flrig', label: 'FLRig (network: any FLRig radio)', baud: 0, stopBits: 1, dataMode: 'DATA-U' },
   { id: 'manual', label: 'Other radio (no CAT)', baud: 9600, stopBits: 1, dataMode: 'USB' },
 ];
 export const rigInfo = (id: RigModel) => RIG_MODELS.find((r) => r.id === id) ?? RIG_MODELS[0];

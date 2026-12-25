@@ -18,11 +18,15 @@ const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g,
 const CALL_RE = /^[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,3}[A-Z](\/[A-Z0-9]{1,4})?$|^[A-Z0-9]{1,4}\/[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,3}[A-Z]$/;
 const GRID_RE = /^[A-R]{2}[0-9]{2}([A-X]{2})?$/i;
 
+const ICOM_NOTE = 'One USB cable gives CAT (CI-V) and a sound card. In the radio\'s menu set CI-V USB Baud Rate to Auto (or match the baud here), CI-V USB Echo Back off, and DATA MOD to USB for FT8.';
 const RADIO_NOTES: Record<RigModel, string> = {
   ft710: 'Use the Enhanced COM port for CAT, and set the radio\'s CAT-1 RATE to 38400. For FT8 and the other data modes set DATA MOD SOURCE to USB (rear).',
   g90: 'CAT goes to the COMM port (CI-V 0x70, 19200 baud). FT8 and the other data modes need an audio interface such as a Digirig. Turn the radio on before pressing Connect.',
   qmx: 'One USB cable gives CAT and a sound card. Power follows the supply voltage.',
   manual: 'For a radio DitDahDeck can\'t control: give it a name and its bands, modes and power in Settings → Radio. You set the radio to match the frequency DitDahDeck shows.',
+  ic7300: ICOM_NOTE, ic705: ICOM_NOTE, ic7610: ICOM_NOTE, ic9700: ICOM_NOTE, ic7100: ICOM_NOTE,
+  rigctld: 'Run Hamlib\'s rigctld for your radio (on this computer or another one on the network), then enter its address and port (4532) in Settings → Radio. Audio comes from the radio\'s USB sound card or an interface on this device.',
+  flrig: 'Run FLRig for your radio with XML-RPC on (port 12345), then enter its address in Settings → Radio. Audio comes from the radio\'s USB sound card or an interface on this device.',
   trusdx: 'CAT over its USB port at 115200 baud (38400 on firmware before 2.00t). It has no sound card: for FT8 and the other data modes connect its audio jacks to the computer (or an interface such as a Digirig). Power follows the supply voltage.',
 };
 

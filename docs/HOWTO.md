@@ -171,6 +171,20 @@ interface such as a Digirig. There's no CAT command for sending CW text.
 
 **QMX / QMX+:** one USB cable gives CAT and a sound card. Leave "TS-480 KY mode" off in its System menu.
 
+**Icom IC-7300, IC-705, IC-7610, IC-9700, IC-7100:** one USB cable gives CAT (CI-V) and a sound card. In the radio's
+menu set **CI-V USB Baud Rate** to Auto (or the baud in DitDahDeck), **CI-V USB Echo Back** off, and **DATA MOD** (or
+MOD Input → DATA) to USB for FT8. DitDahDeck uses each model's usual CI-V address; type another in **CI-V address**
+if you changed it. FT8 uses USB-D; keyboard CW goes to the radio's keyer.
+
+**Hamlib rigctld (any Hamlib radio, over the network):** run rigctld for your radio, on this computer or on another
+one by the radio (a Raspberry Pi, say), for example `rigctld -m 3073 -r /dev/ttyUSB0`, and enter its **Host** and
+**Port** (4532). **Full power** turns rigctld's 0–1 power into watts. This is also the way to reach network radios
+that Hamlib supports. The audio isn't carried over the network: pick a sound card plugged into this device.
+
+**FLRig (any FLRig radio, over the network):** run FLRig for your radio with its XML-RPC server on (port 12345), and
+enter its **Host** and **Port**. DitDahDeck reads FLRig's list of modes and picks the right names for the radio.
+Network control needs the DitDahDeck app (Mac, Windows, Linux or Android), not the web page.
+
 **Other radio (no CAT):** for a radio DitDahDeck can't control, such as a handheld (Quansheng UV-K5, Baofeng) or an
 older rig. Give it a name, tick its bands (HF to 70 cm) and modes, and its power. The spot filters, band menus and log
 then fit it. **Connect** just starts using it: DitDahDeck keeps its own frequency and mode (set by clicking a spot,

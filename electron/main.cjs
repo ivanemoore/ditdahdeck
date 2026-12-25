@@ -149,6 +149,28 @@ ipcMain.handle('cluster-telnet', (_e, host, port, login, lines) => new Promise((
   so.on('error', (e) => reject(new Error(`Cluster connection failed: ${e.message}`)));
   so.on('close', () => { clearTimeout(timer); resolve(out); });
 }));
+// ---- TCP connections (rigctld, FLRig and fldigi XML-RPC): opened by the page, data both ways ----
+const tcpSocks = new Map();
+let tcpNext = 1;
+ipcMain.handle('tcp-open', (e, host, port) => new Promise((resolve, reject) => {
+  const id = tcpNext++;
+  const so = net.createConnection({ host: String(host), port: Number(port) });
+  const wc = e.sender;
+  let ok = false;
+  so.setNoDelay(true);
+  so.setTimeout(8000, () => { if (!ok) so.destroy(new Error('Connection timed out')); });
+  so.on('connect', () => { ok = true; so.setTimeout(0); tcpSocks.set(id, so); resolve(id); });
+  so.on('data', (d) => { if (!wc.isDestroyed()) wc.send('tcp-data', id, Array.from(d)); });
+  so.on('close', () => { tcpSocks.delete(id); if (ok && !wc.isDestroyed()) wc.send('tcp-closed', id); });
+  so.on('error', (err) => { if (!ok) reject(err); });
+}));
+ipcMain.handle('tcp-write', (_e, id, data) => new Promise((resolve, reject) => {
+  const so = tcpSocks.get(id);
+  if (!so) { reject(new Error('Not connected')); return; }
+  so.write(Buffer.from(data), (err) => (err ? reject(err) : resolve()));
+}));
+ipcMain.handle('tcp-close', (_e, id) => { const so = tcpSocks.get(id); if (so) so.end(); tcpSocks.delete(id); });
+
 ipcMain.handle('udp-send', (_e, host, port, data) => new Promise((resolve, reject) => {
   udp.send(Buffer.from(data), port, host, (err) => (err ? reject(err) : resolve()));
 }));

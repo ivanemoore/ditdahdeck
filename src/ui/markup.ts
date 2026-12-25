@@ -573,6 +573,14 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow">Stop bits <select id="sStop"><option>1</option><option>2</option></select></label>
       <label class="grow" id="sSlotWrap">CW buffer memory (FT-710) <select id="sSlot">${[1, 2, 3, 4, 5].map((n) => `<option>${n}</option>`).join('')}</select></label>
     </div>
+    <div id="netBox" class="row" hidden>
+      <label class="grow" title="The computer running rigctld or FLRig: localhost (this one) or its address on the network">Host <input id="nrHost" placeholder="localhost or 192.168.1.20" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
+      <label style="width:110px">Port <input id="nrPort" type="number" min="1" max="65535" /></label>
+      <label style="width:130px" title="rigctld gives power as a fraction of full power: this turns it into watts">Full power (W) <input id="nrMaxW" type="number" min="1" max="2000" /></label>
+    </div>
+    <div id="civBox" class="row" hidden>
+      <label style="width:220px" title="Leave blank for the model's usual address">CI-V address (hex) <input id="civAddr" placeholder="model default" autocapitalize="characters" spellcheck="false" /></label>
+    </div>
     <div id="manualBox" class="manualbox" hidden>
       <div class="row">
         <label class="grow">Name <input id="mrName" placeholder="e.g. Quansheng UV-K5" /></label>

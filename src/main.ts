@@ -17,7 +17,7 @@ import type { Mode, Radio, RadioState, RigControl, Transport } from './radio/typ
 import { emptyState } from './radio/types';
 import { SimFt710Transport } from './transport/sim-ft710';
 import { defaultCwKeyer, defaults, defaultTuning, expandMacro, load, onSettingsSaved, save, settingsLoadNote, rigInfo, type CwKeyerSettings, type RigModel, type RigProfile, type Settings } from './settings';
-import { AndroidKeyPort, AndroidUsbTransport, WebSerialKeyPort, WebSerialTransport, canSendUdp, listUsbSerial, pickSerial, platform, serialSupported, setUsbChooser, usbKey, usbLabel } from './platform';
+import { AndroidKeyPort, AndroidUsbTransport, TcpTransport, WebSerialKeyPort, WebSerialTransport, canSendUdp, listUsbSerial, pickSerial, platform, serialSupported, setUsbChooser, usbKey, usbLabel } from './platform';
 import { adifMode, defaultRst, loadFullLog, loadLog, logLoadReport, newId, onLogSaved, saveLog, toAdifFile, type Qso } from './log/qso';
 import { theirActsOf, backfillDistance, dateRange, dayLabel, findDuplicates, groupByDay, matchesFilter, programsIn, qsoLatLon, qsoMiles, type LogFilter } from './log/logview';
 import { WsjtxBroadcaster } from './net/udplog';
@@ -28,6 +28,10 @@ import { COMMENT_PROGRAMS, DATA_MODES, filterSpots, hotaSource, modeClass, modeK
 import { flushQueue, queuedSpots, queueFailed, routeFor, sendSelfSpots, type SelfSpot, type SpotResult } from './spots/selfspot';
 import { isRecording, loadClip, playClip, saveClip, startRecording, stopClip, stopRecording } from './voice';
 import { cachedRef, lookupRef, nearbyRefs, normGrid, offlineRefSets, saveRefsForOffline, searchRefs, type NearbyRef, type RefInfo } from './spots/refs';
+import { isIcom, isNetRig, NET_PORTS } from './settings';
+import { Icom, icomModel } from './radio/icom';
+import { RigctldRadio } from './radio/rigctld';
+import { FlrigRadio } from './radio/flrig';
 import { activeRefs, activationLabel, defaultLogView, defaultPtt, defaultSerialLines, lineStates, LOG_COLUMNS, methodLine } from './settings';
 import { setAudioRate, setAudioLog } from './audiorate';
 import { baseCall, lookupCall, PROVIDERS, clearCallbookSession, type CallInfo, type Provider } from './lookup/callbook';
@@ -2938,13 +2942,22 @@ async function connectRadio(ask: boolean): Promise<void> {
   connecting = true;
   try { await connectRadioNow(ask); } finally { connecting = false; }
 }
+/** rigctld or FLRig over the network. */
+function makeNetRadio(): Radio & { stopCw?: () => void } {
+  const n = settings.netRig ?? { host: 'localhost', port: NET_PORTS[settings.rig], maxW: 100 };
+  const t = new TcpTransport(n.host, n.port);
+  catTransport = null;
+  lastUsbDev = null; lastSerialInfo = null;
+  return settings.rig === 'flrig' ? new FlrigRadio(t, n.host) : new RigctldRadio(t, { maxW: n.maxW });
+}
 async function connectRadioNow(ask: boolean): Promise<void> {
+  if (isNetRig(settings.rig)) { await attach(makeNetRadio()); return; }
   const cp = settings.catPort;
   portAskNow = ask || cp.mode === 'ask';
   portChosen = null;
   try {
     const t = isAndroid() && settings.phone.useBluetooth ? await pickBluetooth(portAskNow)
-      : await pickSerial({ baudRate: settings.baudRate, stopBits: settings.stopBits, ...catLines(), usbVendorIds: settings.rig === 'ft710' ? [SILABS] : undefined,
+      : await pickSerial({ baudRate: settings.baudRate, stopBits: settings.stopBits, ...catLines(), usbVendorIds: settings.rig === 'ft710' || isIcom(settings.rig) ? [SILABS] : undefined,
         portKey: portAskNow ? undefined : cp.key || undefined });
     if (t instanceof AndroidUsbTransport) portChosen = { key: usbKey(t.dev), label: usbLabel(t.dev), auto: t.autoPicked };
     lastUsbDev = t instanceof AndroidUsbTransport ? { dev: t.dev, baudRate: settings.baudRate, stopBits: settings.stopBits } : null;
@@ -2956,9 +2969,17 @@ async function connectRadioNow(ask: boolean): Promise<void> {
   } catch (e) { if ((e as Error).name !== 'NotFoundError') log('err', (e as Error).message); }
   finally { portAskNow = false; }
 }
-$('#btnDemo').addEventListener('click', () => void attach(settings.rig === 'manual' ? makeManual() : makeRadio(settings.rig === 'g90' ? new SimG90Transport() : settings.rig === 'qmx' ? new SimQmxTransport() : settings.rig === 'trusdx' ? new SimTrUsdxTransport() : new SimFt710Transport())));
+$('#btnDemo').addEventListener('click', () => {
+  if (isNetRig(settings.rig)) { flash('No demo for rigctld or FLRig: start one and press Connect', true); return; }
+  // Icom: the CI-V simulator (it answers at the G90's address).
+  const ic = icomModel(settings.rig);
+  if (ic) { void attach(new Icom(new SimG90Transport(), ic, { address: 0x70 })); return; }
+  void attach(settings.rig === 'manual' ? makeManual() : makeRadio(settings.rig === 'g90' ? new SimG90Transport() : settings.rig === 'qmx' ? new SimQmxTransport() : settings.rig === 'trusdx' ? new SimTrUsdxTransport() : new SimFt710Transport()));
+});
 function makeRadio(t: Transport): Radio & { stopCw?: () => void } {
   catTransport = t;
+  const ic = icomModel(settings.rig);
+  if (ic) return new Icom(t, ic, { address: settings.civAddr });
   return settings.rig === 'g90' ? new G90(t) : settings.rig === 'qmx' ? new Qmx(t) : settings.rig === 'trusdx' ? new TrUsdx(t) : new Ft710(t, { cwMemorySlot: settings.cwSlot });
 }
 /** Fit the rig bar to what the connected radio can do. */
@@ -3443,6 +3464,9 @@ function fillSettingsForm() {
     ($('#moGrids') as HTMLSelectElement).value = m.grids; ($('#moQsos') as HTMLSelectElement).value = m.qsos; ($('#moRange') as HTMLSelectElement).value = String(m.range); }
   void strip.fillWfDevices();
   ($('#sRig') as HTMLSelectElement).value = settings.rig;
+  { const n = settings.netRig ?? { host: 'localhost', port: NET_PORTS[settings.rig] ?? 4532, maxW: 100 };
+    inp('#nrHost').value = n.host; inp('#nrPort').value = String(n.port); inp('#nrMaxW').value = String(n.maxW);
+    inp('#civAddr').value = settings.civAddr ? settings.civAddr.toString(16).toUpperCase() : ''; }
   { const m = settings.manualRig ?? defaultManualRig();
     inp('#mrName').value = m.name; inp('#mrMaxW').value = String(m.maxW);
     document.querySelectorAll<HTMLInputElement>('[data-mrband]').forEach((c) => { c.checked = m.bands.includes(c.dataset.mrband!); });
@@ -3489,6 +3513,8 @@ function fillSettingsForm() {
     ? 'G90: use an audio interface (e.g. Digirig) on the G90\'s audio jacks; DitDahDeck keys the radio over CI-V.'
     : settings.rig === 'trusdx' ? '(tr)uSDX: it has no USB sound card. Connect its audio jacks to the computer or an interface (e.g. Digirig) and pick that for input and output; DitDahDeck sets USB mode and keys over CAT.'
     : settings.rig === 'qmx' ? 'QMX: pick the QMX USB sound card for input and output. DitDahDeck sets USB mode with USB audio as the source and keys over CAT.'
+    : isIcom(settings.rig) ? `${rigInfo(settings.rig).label}: pick its USB sound card ("USB Audio CODEC") for input and output and set DATA MOD to USB in the radio's menu. DitDahDeck uses USB-D and keys over CI-V.`
+    : isNetRig(settings.rig) ? 'rigctld / FLRig: the audio isn\'t carried over the network. Pick the radio\'s USB sound card (or an interface) plugged into this device; DitDahDeck sets the data mode and keys through rigctld / FLRig.'
     : 'FT-710: set DATA MOD SOURCE to USB. Start with TX level low and raise it until power just stops rising (no ALC).'}${settings.ft8.clockMs ? ` FT8 clock correction: ${(settings.ft8.clockMs / 1000).toFixed(1)} s.` : ''}`;
   ($('#sBaud') as HTMLSelectElement).value = String(settings.baudRate);
   ($('#sARate') as HTMLSelectElement).value = String(settings.audioRate || 0);
@@ -3629,6 +3655,8 @@ function applySettingsForm(final: boolean) {
   settings.waterfall = { ...settings.waterfall, source: ($('#wfIn') as HTMLSelectElement).value, height: Number(($('#wfH') as HTMLSelectElement).value) || 140 };
   strip.applyWaterfallSettings();
   settings.rig = ($('#sRig') as HTMLSelectElement).value as RigModel;
+  if (isNetRig(settings.rig)) settings.netRig = { host: inp('#nrHost').value.trim() || 'localhost', port: Number(inp('#nrPort').value) || NET_PORTS[settings.rig], maxW: Math.max(1, Number(inp('#nrMaxW').value) || 100) };
+  { const a = parseInt(inp('#civAddr').value.replace(/^0x|h$/gi, ''), 16); settings.civAddr = a > 0 && a < 0xe0 ? a : undefined; }
   { const old = settings.manualRig ?? defaultManualRig();
     const bands = [...document.querySelectorAll<HTMLInputElement>('[data-mrband]:checked')].map((c) => c.dataset.mrband!);
     const modes = [...document.querySelectorAll<HTMLInputElement>('[data-mrmode]:checked')].map((c) => c.dataset.mrmode as Mode);
@@ -3786,17 +3814,23 @@ function updateRigNote() {
   const id = ($('#sRig') as HTMLSelectElement).value as RigModel;
   ($('#sSlotWrap') as HTMLElement).hidden = id !== 'ft710';
   // Baud and stop bits don't matter over the QMX's USB; a radio without CAT has no port at all.
-  const manual = id === 'manual';
-  for (const sel of ['#sBaud', '#sStop']) ($(sel).closest('label') as HTMLElement).hidden = id === 'qmx' || manual;
+  const manual = id === 'manual', net = isNetRig(id);
+  for (const sel of ['#sBaud', '#sStop']) ($(sel).closest('label') as HTMLElement).hidden = id === 'qmx' || manual || net;
   $('#manualBox').hidden = !manual;
-  for (const sel of ['#sPortRow', '#sPortNote']) ($(sel) as HTMLElement).hidden = manual;
+  $('#netBox').hidden = !net;
+  $('#civBox').hidden = !isIcom(id);
+  for (const sel of ['#sPortRow', '#sPortNote', '#sLinesRow', '#sLinesNote']) ($(sel) as HTMLElement).hidden = manual || net;
   // The G90's CI-V speed is fixed (19200 bps, 1 stop bit): filled in and not changeable.
   const fixed = id === 'g90';
   if (fixed) { ($('#sBaud') as HTMLSelectElement).value = '19200'; ($('#sStop') as HTMLSelectElement).value = '1'; }
   ($('#sBaud') as HTMLSelectElement).disabled = fixed; ($('#sStop') as HTMLSelectElement).disabled = fixed;
   renderKeyPortSelect();
   renderPttSelect();
-  $('#rigNote').textContent = id === 'g90'
+  $('#rigNote').textContent = isIcom(id)
+    ? `${rigInfo(id).label}: one USB cable gives CAT (CI-V, address ${(icomModel(id)?.addr ?? 0).toString(16).toUpperCase()}h unless you set another) and a USB sound card. In the radio's menu: CI-V USB Baud Rate Auto (or the baud here), CI-V USB Echo Back OFF, and DATA MOD (or MOD Input → DATA) set to USB. Keyboard CW uses the radio's keyer (CI-V command 17).`
+    : id === 'rigctld' ? 'Hamlib rigctld: start rigctld for your radio (for example "rigctld -m 3073 -r /dev/ttyUSB0" on a Raspberry Pi by the radio, or the rigctld that comes with WSJT-X), then enter its host and port (4532). Works with any radio Hamlib supports, including network ones. Audio still comes from a sound card on this device.'
+    : id === 'flrig' ? 'FLRig: run FLRig for your radio with XML-RPC on (Config → Setup → Server, port 12345), then enter its host and port. Works with any radio FLRig supports. Audio still comes from a sound card on this device.'
+    : id === 'g90'
     ? 'G90: CI-V at 19200 bps, 1 stop bit, address 0x70, cable into the display head\'s COMM port. FT8 uses USB mode; CW text sending is not available over CAT.'
     : id === 'manual' ? 'A radio without CAT: DitDahDeck uses the name, bands, modes and power you give it for the spot filters, band menus and log. Connect just starts using it; set the radio to the frequency and mode DitDahDeck shows (click a spot, use the band menu, or double-click the frequency to type it). Transmitting is up to you (PTT or VOX).'
     : id === 'trusdx' ? '(tr)uSDX: CAT over its USB port at 115200 bps (38400 on firmware before 2.00t); DitDahDeck holds DTR high and RTS low, as it needs. It has no sound card, so for FT8 and the other data modes connect its speaker and mic jacks to the computer or an audio interface. Output power follows the supply voltage; CW text can\'t be sent over CAT.'
@@ -3806,6 +3840,8 @@ function updateRigNote() {
 $('#sSlot').addEventListener('change', () => updateRigNote());
 $('#sRig').addEventListener('change', () => {
   const r = rigInfo(($('#sRig') as HTMLSelectElement).value as RigModel);
+  // Switching between rigctld and FLRig: their usual ports.
+  if (isNetRig(r.id)) { const p = Number(inp('#nrPort').value); if (!p || Object.values(NET_PORTS).includes(p)) inp('#nrPort').value = String(NET_PORTS[r.id]); if (!inp('#nrHost').value.trim()) inp('#nrHost').value = 'localhost'; }
   ($('#sBaud') as HTMLSelectElement).value = String(r.baud);
   ($('#sStop') as HTMLSelectElement).value = String(r.stopBits);
   updateRigNote();
@@ -4756,7 +4792,8 @@ function currentProfile(name: string): RigProfile {
   return { name, rig: settings.rig, baudRate: settings.baudRate, stopBits: settings.stopBits, cwSlot: settings.cwSlot,
     powerW: st.connected && st.powerW !== null ? st.powerW : undefined, ft8Input: settings.ft8.input, ft8Output: settings.ft8.output,
     ft8Level: settings.ft8.level, cqMod: settings.ft8.cqMod, vkSource: settings.vk.source, catPort: { ...settings.catPort },
-    manualRig: settings.rig === 'manual' && settings.manualRig ? { ...settings.manualRig } : undefined };
+    manualRig: settings.rig === 'manual' && settings.manualRig ? { ...settings.manualRig } : undefined,
+    netRig: isNetRig(settings.rig) && settings.netRig ? { ...settings.netRig } : undefined, civAddr: isIcom(settings.rig) ? settings.civAddr : undefined };
 }
 function renderProfiles() {
   const sel = $('#profSel') as HTMLSelectElement;
@@ -4774,6 +4811,8 @@ async function applyProfile(name: string) {
   if (p.ptt) { settings.ptt = { ...defaultPtt(), ...p.ptt }; void closePttPort(); }
   if (p.serialLines) settings.serialLines = { ...defaultSerialLines(), ...p.serialLines };
   if (p.manualRig) settings.manualRig = { ...p.manualRig };
+  if (p.netRig) settings.netRig = { ...p.netRig };
+  if (isIcom(p.rig)) settings.civAddr = p.civAddr;
   settings.ft8 = { ...settings.ft8, input: p.ft8Input, output: p.ft8Output, level: p.ft8Level, cqMod: p.cqMod };
   settings.vk = { ...settings.vk, source: p.vkSource };
   if (p.catPort) settings.catPort = { ...p.catPort };

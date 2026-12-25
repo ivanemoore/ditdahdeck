@@ -19,7 +19,7 @@ ok(powerFor(a, 'ft710', 'FT8', ft) === null && powerFor(a, 'qmx', 'SSB', { minPo
   ok(!seedPower(b, 'ft710') && !Object.keys(b.modePower.ft710).length, 'emptied boxes stay empty');
   ok(seedPower(b, 'ft710', true) && b.modePower.ft710.SSB === 100, '"Use recommended" fills them in');
   ok(!seedPower(b, 'qmx') && !seedPower(b, 'trusdx') && !seedPower(b, 'manual') && b.modePower.qmx === undefined, 'nothing for radios whose power DitDahDeck can\'t set');
-  ok(Object.values(RECOMMENDED_POWER).every((r) => r!.WSPR === 5), 'WSPR at 5 W');
+  ok(Object.values(RECOMMENDED_POWER).every((r) => r!.WSPR > 0 && r!.WSPR <= 5), 'WSPR at 5 W or less');
 }
 {
   const P: BandModePreset[] = [

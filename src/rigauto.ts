@@ -66,6 +66,10 @@ export const POWER_MODES: { key: string; label: string }[] = [
 export const RECOMMENDED_POWER: Partial<Record<Settings['rig'], Record<string, number>>> = {
   ft710: { SSB: 100, CW: 100, AM: 25, FM: 50, FT8: 50, FT4: 50, RTTY: 50, PSK: 30, OLIVIA: 40, HELL: 50, WSPR: 5, DATA: 50 },
   g90: { SSB: 20, CW: 20, AM: 5, FM: 10, FT8: 10, FT4: 10, RTTY: 10, PSK: 10, OLIVIA: 10, HELL: 10, WSPR: 5, DATA: 10 },
+  ic7300: { SSB: 100, CW: 100, AM: 25, FM: 50, FT8: 50, FT4: 50, RTTY: 50, PSK: 30, OLIVIA: 40, HELL: 50, WSPR: 5, DATA: 50 },
+  ic7610: { SSB: 100, CW: 100, AM: 30, FM: 50, FT8: 50, FT4: 50, RTTY: 50, PSK: 30, OLIVIA: 40, HELL: 50, WSPR: 5, DATA: 50 },
+  ic705: { SSB: 10, CW: 10, AM: 2.5, FM: 10, FT8: 5, FT4: 5, RTTY: 5, PSK: 5, OLIVIA: 5, HELL: 5, WSPR: 1, DATA: 5 },
+  ic7100: { SSB: 100, CW: 100, AM: 25, FM: 50, FT8: 50, FT4: 50, RTTY: 50, PSK: 30, OLIVIA: 40, HELL: 50, WSPR: 5, DATA: 50 },
 };
 /** Fill in the recommended powers for a radio that has none yet (first setup, or a radio picked for the first time). */
 export function seedPower(a: RigAutoSettings, rig: string, force = false): boolean {

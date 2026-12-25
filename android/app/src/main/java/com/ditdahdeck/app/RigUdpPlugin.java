@@ -80,6 +80,61 @@ public class RigUdpPlugin extends Plugin {
         }).start();
     }
 
+    // ---- TCP connections (rigctld, FLRig and fldigi XML-RPC): "tcpData" / "tcpClosed" events ----
+    private final Map<Integer, java.net.Socket> tcp = new java.util.concurrent.ConcurrentHashMap<>();
+    private int tcpNext = 1;
+
+    @PluginMethod
+    public void tcpOpen(final PluginCall call) {
+        final String host = call.getString("host", "");
+        final int port = call.getInt("port", 0);
+        new Thread(() -> {
+            final java.net.Socket so = new java.net.Socket();
+            try {
+                so.connect(new InetSocketAddress(host, port), 8000);
+                so.setTcpNoDelay(true);
+            } catch (Exception e) { call.reject("Couldn't connect to " + host + ":" + port + ": " + e.getMessage()); return; }
+            final int id;
+            synchronized (this) { id = tcpNext++; }
+            tcp.put(id, so);
+            new Thread(() -> {
+                byte[] buf = new byte[4096];
+                try {
+                    java.io.InputStream in = so.getInputStream();
+                    int n;
+                    while ((n = in.read(buf)) >= 0) {
+                        JSObject o = new JSObject();
+                        o.put("id", id);
+                        o.put("data", android.util.Base64.encodeToString(buf, 0, n, android.util.Base64.NO_WRAP));
+                        notifyListeners("tcpData", o);
+                    }
+                } catch (Exception ignored) { }
+                tcp.remove(id);
+                try { so.close(); } catch (Exception ignored) { }
+                JSObject o = new JSObject(); o.put("id", id); notifyListeners("tcpClosed", o);
+            }, "RigTcpRead").start();
+            JSObject r = new JSObject(); r.put("id", id); call.resolve(r);
+        }).start();
+    }
+
+    @PluginMethod
+    public void tcpWrite(final PluginCall call) {
+        final java.net.Socket so = tcp.get(call.getInt("id", -1));
+        if (so == null) { call.reject("Not connected"); return; }
+        final byte[] data = android.util.Base64.decode(call.getString("data", ""), android.util.Base64.DEFAULT);
+        new Thread(() -> {
+            try { so.getOutputStream().write(data); so.getOutputStream().flush(); call.resolve(); }
+            catch (Exception e) { call.reject("Write failed: " + e.getMessage()); }
+        }).start();
+    }
+
+    @PluginMethod
+    public void tcpClose(PluginCall call) {
+        java.net.Socket so = tcp.remove(call.getInt("id", -1));
+        if (so != null) { try { so.close(); } catch (Exception ignored) { } }
+        call.resolve();
+    }
+
     private static void readFor(java.io.InputStream in, StringBuilder out, long ms, String... until) {
         long end = System.currentTimeMillis() + ms;
         byte[] buf = new byte[2048];

@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **More radios:** Icom IC-7300, IC-705, IC-7610, IC-9700 and IC-7100 over CI-V (USB), and any radio **Hamlib
+  rigctld** or **FLRig** drives, on this computer or over the network (network radios included). The Mac, Windows,
+  Linux and Android apps can open plain TCP connections for this.
 - **Band and mode presets** (Settings → Radio → Radio automation): settings applied when you change to a band, a
   mode, or both: power, preamp, attenuator, AGC, noise blanker, noise reduction, notches, and a tuner run. The
   closest match wins.

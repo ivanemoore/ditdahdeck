@@ -8,7 +8,7 @@
 # DitDahDeck
 
 Free, open-source rig control, spots, logging, FT8/FT4, CW and other digital modes for amateur radio, in the shack and in the park.
-Works with the **Yaesu FT-710**, **Xiegu G90**, **QRP Labs QMX/QMX+** and **(tr)uSDX**, plus any radio without CAT (a handheld, say) set up by hand, on a Mac, Windows or Linux computer and on Android.
+Works with the **Yaesu FT-710**, **Xiegu G90**, **QRP Labs QMX/QMX+**, **(tr)uSDX** and **Icom IC-7300 / IC-705 / IC-7610 / IC-9700 / IC-7100**, any radio **Hamlib rigctld** or **FLRig** can drive (also over the network), plus any radio without CAT (a handheld, say) set up by hand, on a Mac, Windows or Linux computer and on Android.
 
 This exists because I wanted something that worked for me with the things I wanted it to have.  There are some things that I haven't seen elsewhere and a lot of things that everyone else is doing.  No real re-invention of anything here.  I put it up on github in case there are others that line up with what I like and use.  I personally have a FT-710 and a Xiegu G90 and a QMX on the way so those are the radios this will support to begin with. I have some ideas of other things I want to do but for now I'm focusing on these with primary on the FT-710 and G90.   
 
@@ -110,10 +110,16 @@ logbook and uploads, with screenshots.
 - **QRP Labs QMX/QMX+:** one USB cable gives CAT and a sound card. Power follows the supply voltage.
 - **(tr)uSDX:** CAT over its USB port at 115200 baud (38400 before firmware 2.00t). It has no sound card: connect
   its audio jacks to the computer or an interface for FT8. No CAT command for CW text or power.
+- **Icom (IC-7300, IC-705, IC-7610, IC-9700, IC-7100):** CI-V over USB at each model's usual address; CI-V USB Echo
+  Back off, DATA MOD set to USB for FT8.
+- **Hamlib rigctld / FLRig:** enter the host and port (4532 / 12345) of a running rigctld or FLRig, on this computer
+  or the network. Audio comes from a sound card on this device.
 
 The [How-To guide](docs/HOWTO.md#3-set-up-your-radio) has the details.
 
 ## Not yet confirmed on real hardware
+- The Icom CI-V driver, rigctld and FLRig (written from the CI-V reference, Hamlib's rigctld protocol and FLRig's
+  XML-RPC methods, and tested against simulators).
 - The (tr)uSDX (written from DL2MAN's CAT description and tested against a simulator).
 - The G90 power and S-meter scales, and the QMX in general (written from QRP Labs' CAT manual and tested
   against a simulator).

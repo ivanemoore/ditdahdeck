@@ -16,6 +16,10 @@ interface ElectronBridge {
   chooseSerialPort(portId: string): void;
   tqslSign?(adif: string, opts: { location: string; path: string; call?: string; interactive?: boolean }): Promise<{ code: number; out: string; found: boolean }>;
   clusterTelnet?(host: string, port: number, login: string, lines: string[]): Promise<string>;
+  tcpOpen?(host: string, port: number): Promise<number>;
+  tcpWrite?(id: number, data: Uint8Array): Promise<void>;
+  tcpClose?(id: number): Promise<void>;
+  onTcp?(onData: (id: number, data: Uint8Array) => void, onClosed: (id: number) => void): void;
   tqslLocations?(): Promise<{ found: boolean; dir: string; locations: { name: string; call: string; grid: string }[] }>;
   udpListen?(ports: number[]): Promise<{ listening: number[]; errors: string[] }>;
   onUdpPacket?(cb: (port: number, data: Uint8Array, from: string) => void): void;
@@ -323,3 +327,52 @@ export async function clusterTelnet(host: string, port: number, login: string, l
   throw new Error('DX cluster spotting needs the desktop or Android app');
 }
 export const canTelnet = () => platform === 'electron' || platform === 'android';
+
+// ---------------------------------------------------------------------------------------------------------------
+// TCP connections (rigctld, FLRig, fldigi): the desktop and Android apps only. Not limited to HTTPS, since these are
+// services on this computer or the local network.
+// ---------------------------------------------------------------------------------------------------------------
+const tcpHandlers = new Map<number, { data: (d: Uint8Array) => void; closed: () => void }>();
+let tcpHooked = false;
+async function hookTcp() {
+  if (tcpHooked) return;
+  tcpHooked = true;
+  if (platform === 'electron') window.ditdahdeckNative?.onTcp?.((id, d) => tcpHandlers.get(id)?.data(d), (id) => { const h = tcpHandlers.get(id); tcpHandlers.delete(id); h?.closed(); });
+  else if (platform === 'android') {
+    const p = capPlugin('RigUdp');
+    await p.addListener('tcpData', (e: { id: number; data: string }) => tcpHandlers.get(e.id)?.data(unb64(e.data)));
+    await p.addListener('tcpClosed', (e: { id: number }) => { const h = tcpHandlers.get(e.id); tcpHandlers.delete(e.id); h?.closed(); });
+  }
+}
+export const canTcp = () => (platform === 'electron' && !!window.ditdahdeckNative?.tcpOpen) || (platform === 'android' && !!capPlugin('RigUdp')?.tcpOpen);
+
+/** A TCP connection as a radio transport (bytes both ways). */
+export class TcpTransport implements Transport {
+  onData: ((chunk: Uint8Array) => void) | null = null;
+  onClose: (() => void) | null = null;
+  readonly label: string;
+  private id = 0;
+  constructor(readonly host: string, readonly port: number) { this.label = `${host}:${port}`; }
+  async open() {
+    if (!canTcp()) throw new Error('Network connections need the DitDahDeck app (Mac, Windows, Linux or Android)');
+    await hookTcp();
+    const id = platform === 'electron' ? await window.ditdahdeckNative!.tcpOpen!(this.host, this.port)
+      : ((await capPlugin('RigUdp').tcpOpen({ host: this.host, port: this.port })) as { id: number }).id;
+    this.id = id;
+    tcpHandlers.set(id, { data: (d) => this.onData?.(d), closed: () => { if (this.id === id) { this.id = 0; this.onClose?.(); } } });
+  }
+  async write(data: Uint8Array) {
+    if (!this.id) throw new Error('Not connected');
+    if (platform === 'electron') await window.ditdahdeckNative!.tcpWrite!(this.id, data);
+    else await capPlugin('RigUdp').tcpWrite({ id: this.id, data: b64(data) });
+  }
+  async close() {
+    const id = this.id;
+    this.id = 0;
+    if (!id) return;
+    tcpHandlers.delete(id);
+    if (platform === 'electron') await window.ditdahdeckNative!.tcpClose!(id).catch(() => undefined);
+    else await capPlugin('RigUdp').tcpClose({ id }).catch(() => undefined);
+  }
+  get open_() { return !!this.id; }
+}
