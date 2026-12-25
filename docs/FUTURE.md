@@ -19,6 +19,24 @@ The work:
   sends the DXpedition's call and the code to that server).
 - **Tests** from signals made with WSJT-X's own SuperFox encoder, and a check on the air with a real DXpedition.
 
+## RADE V2 digital voice (planned)
+RADE is FreeDV's machine-learning digital voice for HF: speech in, an 820 Hz-wide signal over an ordinary SSB radio,
+speech out. V2 is released and stable (future changes come as new modes), with FreeDV 3.0 as the reference program.
+It fits DitDahDeck's setup: the same radio audio and PTT as FT8, and USB on every band for V2.
+The work:
+- **Build the RADE C library to WebAssembly** (the RADE modem, plus the Opus feature extractor and FARGAN vocoder it
+  uses), so the same code runs in the Mac/Windows/Linux app and on Android. Check the licences of each part first.
+  Start once RADE V2 is in the C library (V1 was ported to C in early 2026).
+- **A Voice (RADE) mode on the Digital screen:** receive from the radio audio to the speaker/headphones, with SNR and
+  sync shown; transmit from the microphone while PTT is held (on screen, a key or a footswitch), with the drive level
+  set like FT8's TX level; the end-of-over callsign decoded and offered to the log bar.
+- **Performance check:** the neural vocoder needs real CPU. Measure it on the Mac and on a mid-range Android phone and
+  tablet; if a phone can't keep up, receive-only or desktop-only there.
+- **Optional:** report to FreeDV Reporter (off unless turned on), spots for RADE, and RADE V1 receive for stations
+  still on it.
+- **Tests** with recordings from FreeDV 3.0 and an on-air QSO with a FreeDV user.
+
+## FT2
 FT2 is a faster FT8-style mode (about 3.8-second cycles) that some operators have started using. It's on
 hold because:
 - **It isn't in official WSJT-X.** There are two separate versions of it, one in Decodium and one in
