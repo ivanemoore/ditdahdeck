@@ -3,10 +3,11 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
-- **Android: the radio no longer drops off USB every ~20 seconds while FT8 listens.** Listening to the radio's audio
-  also kept a silent sound output running, and Android sends that to the USB sound card, which is the radio. Now the
-  app listens without a sound output where Android allows it (otherwise with larger buffers), and the transmit audio
-  stops between transmissions.
+- **Android: the radio's audio goes through Android's own audio system.** With a USB sound card (the FT-710's, a
+  Digirig, a QMX…), DitDahDeck now records and transmits through Android instead of the web engine inside the app.
+  The web engine kept a sound output running to the radio even while only listening, and the FT-710 dropped off
+  the phone's USB every ~20 seconds with it. Transmit audio now goes straight to the radio's USB sound card, and
+  only while transmitting. Other inputs (the phone's microphone, a headset) still use the web engine.
 - **FT8: clicking a callsign calls it when nothing's going on.** It only added the station to the Waiting list,
   which doesn't move until a QSO or CQ is under way, so the station was never called. During a QSO or CQ it still
   joins the Waiting list.

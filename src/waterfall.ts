@@ -1,5 +1,6 @@
 import { drawScaleBase } from './ui/freqscale';
 import { onReopen, useRadioAudio, type AudioUse } from './audiohub';
+import type { AnalyserLike } from './analyser';
 // Full-width audio waterfall strip (under the spots, above the log bar).
 // Draws the radio's receive audio, marks spots inside the passband, and turns a click into a frequency.
 export interface WfMarker { hz: number; label: string; color?: string }
@@ -37,8 +38,9 @@ export class WaterfallStrip {
   /** Spectrum and waterfall drawing (wfview.ts). */
   readonly view: WfView;
   private rowDb: Float32Array | null = null;
-  ctx: AudioContext | null = null;
-  analyser: AnalyserNode | null = null;
+  /** The input's sample rate (an object so callers can read ctx.sampleRate as with Web Audio). */
+  ctx: { readonly sampleRate: number } | null = null;
+  analyser: AnalyserLike | null = null;
   /** Audio span shown: 3 kHz for voice/data, narrower in CW so the signals in the CW filter are easy to see. */
   maxHz = 3000;
   running = false;
@@ -78,11 +80,9 @@ export class WaterfallStrip {
   };
   private buildNodes() {
     const u = this.use!;
-    this.ctx = u.ctx;
-    this.analyser = u.ctx.createAnalyser();
-    this.analyser.fftSize = 8192;
-    this.analyser.smoothingTimeConstant = 0.2;
-    u.source.connect(this.analyser);
+    this.ctx = { get sampleRate() { return u.sampleRate; } };
+    try { this.analyser?.disconnect(); } catch { /* already gone */ }
+    this.analyser = u.createAnalyser(8192, 0.2);
   }
 
   async start(deviceId: string) {

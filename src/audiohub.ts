@@ -1,38 +1,76 @@
 // One radio audio input, shared. The FT8 engine, the waterfall strip and the CW decoder all listen to the same
 // stream instead of each opening the sound card: less work for the phone or computer, and only one USB audio
 // stream for the radio's interface to keep up with.
+// On Android with the radio's USB sound card, audio comes through Android's own audio system (nativeaudio.ts):
+// Web Audio there also keeps a sound output running to the radio, and the FT-710 dropped off USB with that.
 import { openRadioInput } from './audiorate';
+import { JsAnalyser, type AnalyserLike } from './analyser';
+import { nativeAudio, startNativeCapture, usbAudioInfo, type NativeCapture } from './nativeaudio';
 
 export type SampleTap = (d: Float32Array, rate: number) => void;
 
 export interface AudioUse {
-  readonly ctx: AudioContext;
-  readonly source: MediaStreamAudioSourceNode;
   readonly sampleRate: number;
   /** The rate the device itself reports (0 if unknown). */
   readonly deviceRate: number;
   /** The device actually open (may differ from the one asked for if another user opened it first). */
   readonly deviceId: string;
+  /** Listening through Android's own audio system rather than Web Audio. */
+  readonly native: boolean;
+  /** A spectrum analyser on this input (rebuild it after onReopen). */
+  createAnalyser(fftSize: number, smoothing: number): AnalyserLike;
   /** Stop listening; the input closes when the last user lets go. */
   release(): void;
 }
 
-interface Open {
-  deviceId: string;
+interface Base { deviceId: string; taps: Set<SampleTap>; users: number }
+interface WebOpen extends Base {
+  kind: 'web';
   ctx: AudioContext;
   stream: MediaStream;
   source: MediaStreamAudioSourceNode;
   proc: ScriptProcessorNode;
-  taps: Set<SampleTap>;
-  users: number;
 }
+interface NativeOpen extends Base {
+  kind: 'native';
+  rate: number;
+  cap: NativeCapture;
+  analysers: Set<JsAnalyser>;
+}
+type Open = WebOpen | NativeOpen;
 
 let cur: Open | null = null;
 let opening: Promise<Open> | null = null;
 let log: ((m: string) => void) | null = null;
-export function setHubLog(f: (m: string) => void) { log = f; }
+let infoLog: ((m: string) => void) | null = null;
+export function setHubLog(f: (m: string) => void, info?: (m: string) => void) { log = f; infoLog = info ?? null; }
 
-async function open(deviceId: string): Promise<Open> {
+/** Use native audio: the Android app, a USB sound card plugged in, and the chosen input is it (or none chosen). */
+async function wantNative(deviceId: string): Promise<boolean> {
+  if (!nativeAudio()) return false;
+  const info = await usbAudioInfo();
+  if (!info?.usbIn || !info.permission) return false;
+  if (!deviceId) return true;
+  const devs = await navigator.mediaDevices.enumerateDevices().catch(() => [] as MediaDeviceInfo[]);
+  const label = devs.find((d) => d.deviceId === deviceId)?.label ?? '';
+  return !label || /usb/i.test(label);
+}
+
+async function openNative(deviceId: string): Promise<NativeOpen> {
+  const taps = new Set<SampleTap>();
+  const analysers = new Set<JsAnalyser>();
+  const o: NativeOpen = { kind: 'native', deviceId, rate: 48000, taps, analysers, users: 0, cap: null as unknown as NativeCapture };
+  o.cap = await startNativeCapture((d, r) => {
+    o.rate = r;
+    for (const a of analysers) a.push(d);
+    for (const t of taps) { try { t(d, r); } catch (err) { log?.(`Audio listener failed: ${(err as Error).message}`); } }
+  }, (reason) => log?.(`Radio audio stopped: ${reason}`));
+  o.rate = o.cap.rate;
+  infoLog?.(`Audio opened (Android audio): ${o.cap.device} ${o.cap.rate} Hz, ${o.cap.source}`);
+  return o;
+}
+
+async function openWeb(deviceId: string): Promise<WebOpen> {
   const a = await openRadioInput(deviceId || undefined);
   const source = a.ctx.createMediaStreamSource(a.stream);
   const proc = a.ctx.createScriptProcessor(2048, 1, 1);
@@ -45,14 +83,24 @@ async function open(deviceId: string): Promise<Open> {
   mute.gain.value = 0;
   source.connect(proc).connect(mute).connect(a.ctx.destination);
   if (a.ctx.state === 'suspended') await a.ctx.resume();
-  return { deviceId, ctx: a.ctx, stream: a.stream, source, proc, taps, users: 0 };
+  return { kind: 'web', deviceId, ctx: a.ctx, stream: a.stream, source, proc, taps, users: 0 };
+}
+
+async function open(deviceId: string): Promise<Open> {
+  if (await wantNative(deviceId)) {
+    try { return await openNative(deviceId); } catch (e) { log?.(`Android audio didn't open (${(e as Error).message}); using the web audio instead`); }
+  }
+  return openWeb(deviceId);
 }
 
 function close(o: Open) {
+  if (o.kind === 'native') { void o.cap.stop(); o.analysers.clear(); return; }
   o.proc.disconnect();
   o.stream.getTracks().forEach((t) => t.stop());
   void o.ctx.close().catch(() => undefined);
 }
+
+const rateOf = (o: Open) => (o.kind === 'native' ? o.rate : o.ctx.sampleRate);
 
 /**
  * Start listening to the radio audio. `tap` gets every block of samples. If the input is already open on
@@ -71,11 +119,24 @@ export async function useRadioAudio(deviceId: string, tap: SampleTap | null, for
   if (tap) o.taps.add(tap);
   let released = false;
   return {
-    get ctx() { return (cur ?? o).ctx; },
-    get source() { return (cur ?? o).source; },
-    get sampleRate() { return (cur ?? o).ctx.sampleRate; },
-    get deviceRate() { return (cur ?? o).stream.getAudioTracks()[0]?.getSettings().sampleRate ?? 0; },
+    get sampleRate() { return rateOf(cur ?? o); },
+    get deviceRate() { const c = cur ?? o; return c.kind === 'native' ? c.rate : c.stream.getAudioTracks()[0]?.getSettings().sampleRate ?? 0; },
     get deviceId() { return (cur ?? o).deviceId; },
+    get native() { return (cur ?? o).kind === 'native'; },
+    createAnalyser(fftSize: number, smoothing: number): AnalyserLike {
+      const c = cur ?? o;
+      if (c.kind === 'native') {
+        const a = new JsAnalyser(fftSize, smoothing);
+        c.analysers.add(a);
+        a.onDisconnect = () => c.analysers.delete(a);
+        return a;
+      }
+      const a = c.ctx.createAnalyser();
+      a.fftSize = fftSize;
+      a.smoothingTimeConstant = smoothing;
+      c.source.connect(a);
+      return a as unknown as AnalyserLike;
+    },
     release() {
       if (released) return;
       released = true;
@@ -99,10 +160,10 @@ export async function reopen(deviceId?: string): Promise<void> {
   for (const f of reopenListeners) f();
 }
 const reopenListeners = new Set<() => void>();
-/** Called after the shared input reopens (users that built nodes on the old context rebuild them). */
+/** Called after the shared input reopens (users that built analysers on the old input rebuild them). */
 export function onReopen(f: () => void) { reopenListeners.add(f); return () => reopenListeners.delete(f); }
 
 /** For diagnostics: is the input open, on what, and how many users. */
 export function hubState() {
-  return cur ? { open: true, deviceId: cur.deviceId, rate: cur.ctx.sampleRate, users: cur.users, taps: cur.taps.size } : { open: false };
+  return cur ? { open: true, native: cur.kind === 'native', deviceId: cur.deviceId, rate: rateOf(cur), users: cur.users, taps: cur.taps.size } : { open: false };
 }

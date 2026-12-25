@@ -1,5 +1,7 @@
 import { makeContext } from '../audiorate';
 import { onReopen, useRadioAudio, type AudioUse } from '../audiohub';
+import type { AnalyserLike } from '../analyser';
+import { nativeAudio, playNative, usbAudioInfo, type NativePlayback } from '../nativeaudio';
 // FT8 audio engine: capture from the radio's sound card, decode each 15 s slot, transmit on schedule.
 // Decoding uses ft8ts (TypeScript port of WSJT-X, GPL-3.0). Audio is resampled to 12 kHz, the rate the
 // decoder is built for; transmit audio is generated at 12 kHz and played on the chosen output device.
@@ -48,7 +50,7 @@ export class Ft8Engine {
   onTx: ((msg: string | null) => void) | null = null;
   onError: ((msg: string) => void) | null = null;
 
-  analyser: AnalyserNode | null = null;
+  analyser: AnalyserLike | null = null;
   sampleRate = 48_000;
   private ring = new Float32Array(0);
   private written = 0;
@@ -90,10 +92,8 @@ export class Ft8Engine {
   /** Analyser for the waterfall, on the shared input's current context. */
   private buildNodes() {
     const u = this.use!;
-    this.analyser = u.ctx.createAnalyser();
-    this.analyser.fftSize = 8192;
-    this.analyser.smoothingTimeConstant = 0;
-    u.source.connect(this.analyser);
+    try { this.analyser?.disconnect(); } catch { /* already gone */ }
+    this.analyser = u.createAnalyser(8192, 0);
     this.deviceRate = u.deviceRate;
     this.sampleRate = u.sampleRate;
     this.ring = new Float32Array(this.sampleRate * 32);
@@ -220,8 +220,9 @@ export class Ft8Engine {
   async transmit(msg: string, audioHz: number, slot: number): Promise<boolean> {
     this.haltTx();
     const L = await ft8Lib();
-    const ctx = await this.out();
     const wave = (this.mode === 'FT4' ? L.encodeFT4 : L.encodeFT8)(msg, { sampleRate: FT8_RATE, baseFrequency: audioHz });
+    if (await this.useNativeOut()) return this.transmitNative(msg, wave, slot);
+    const ctx = await this.out();
     const buf = ctx.createBuffer(1, wave.length, FT8_RATE);
     buf.getChannelData(0).set(wave);
     const startAt = slot + TX_START_S * 1000;          // epoch ms (corrected clock)
@@ -250,9 +251,56 @@ export class Ft8Engine {
     });
   }
 
+  // ---- Android: transmit audio through Android's own audio system, straight to the radio's USB sound card ----
+  private nativePb: NativePlayback | null = null;
+  private nativeKeyed = false;
+  private async useNativeOut() {
+    if (!nativeAudio()) return false;
+    return !!(await usbAudioInfo())?.usbOut;
+  }
+  private transmitNative(msg: string, wave: Float32Array, slot: number): Promise<boolean> {
+    const startAt = slot + TX_START_S * 1000;
+    const lateS = Math.max(0, (this.now() - startAt) / 1000);
+    if (lateS > (this.mode === 'FT4' ? 1 : 2)) return Promise.reject(new Error('Too late to transmit in this slot'));
+    const samples = wave.subarray(Math.round(lateS * FT8_RATE));
+    const leadMs = Math.max(0, startAt - this.now());
+    return new Promise<boolean>((resolve) => {
+      this.txDone = resolve;
+      // Key the radio ~200 ms before the audio, unkey ~150 ms after it ends. The audio is handed over ~60 ms early
+      // (Android's output takes about that long to start).
+      this.txTimers.push(setTimeout(() => { this.nativeKeyed = true; this.onPtt?.(true); this.onTx?.(msg); }, Math.max(0, leadMs - 200)));
+      this.txTimers.push(setTimeout(() => void this.playNow(samples, FT8_RATE, resolve), Math.max(0, leadMs - 60)));
+    });
+  }
+  private async playNow(samples: Float32Array, rate: number, resolve: (ok: boolean) => void) {
+    try {
+      const pb = await playNative(samples, rate, this.level);
+      this.nativePb = pb;
+      const ok = await pb.done;
+      if (this.nativePb !== pb) return; // halted meanwhile
+      this.nativePb = null;
+      this.txTimers.push(setTimeout(() => { this.nativeKeyed = false; this.onPtt?.(false); this.onTx?.(null); this.txDone = null; resolve(ok); }, 150));
+    } catch (e) {
+      this.onError?.(`Transmit audio: ${(e as Error).message}`);
+      this.nativeKeyed = false; this.onPtt?.(false); this.onTx?.(null); this.txDone = null; resolve(false);
+    }
+  }
+
   /** A steady tone at `audioHz` for `seconds`, with PTT: for checking audio level, power and RF feedback. */
   async testTone(audioHz: number, seconds: number): Promise<void> {
     this.haltTx();
+    if (await this.useNativeOut()) {
+      const rate = 48000, n = Math.round(rate * seconds), tone = new Float32Array(n);
+      for (let i = 0; i < n; i++) tone[i] = Math.sin((2 * Math.PI * audioHz * i) / rate) * Math.min(1, i / 480, (n - i) / 480);
+      this.nativeKeyed = true;
+      this.onPtt?.(true);
+      this.onTx?.(`Test tone ${audioHz} Hz`);
+      await new Promise<void>((resolve) => {
+        this.txDone = () => resolve();
+        this.txTimers.push(setTimeout(() => void this.playNow(tone, rate, () => resolve()), 200));
+      });
+      return;
+    }
     const ctx = await this.out();
     const osc = ctx.createOscillator();
     osc.frequency.value = audioHz;
@@ -275,6 +323,7 @@ export class Ft8Engine {
     this.txTimers.forEach(clearTimeout);
     this.txTimers = [];
     if (this.txSrc) { try { this.txSrc.stop(); } catch { /* not started */ } this.txSrc = null; this.onPtt?.(false); this.onTx?.(null); }
+    if (this.nativePb || this.nativeKeyed) { this.nativePb?.stop(); this.nativePb = null; this.nativeKeyed = false; this.onPtt?.(false); this.onTx?.(null); }
     const done = this.txDone;
     this.txDone = null;
     done?.(false); // a pending transmit/test resolves (not sent) instead of hanging

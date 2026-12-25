@@ -96,7 +96,7 @@ import { renderSavedAreas, saveOffline, type OfflineDeps } from './ui/offlineui'
 import { areaBounds, forgetAllAreas, pruneAreas, savedAreas, type MapStyle } from './offlinemaps';
 import { spottedHamSource } from './spots/spottedham';
 import { initDigiStrip, radioAudioDevice } from './ui/digistrip';
-import { hubState, useRadioAudio, type AudioUse } from './audiohub';
+import { hubState, setHubLog, useRadioAudio, type AudioUse } from './audiohub';
 import { appHtml, RIG_MODES, type Pane } from './ui/markup';
 import { initSetup } from './ui/setup';
 import { captureErrors, clearErrors, diagReport, loadErrors, noteError } from './diag';
@@ -120,7 +120,7 @@ const inp = (sel: string) => $(sel) as HTMLInputElement;
 const DEV_DEMO = new URLSearchParams(location.search).has('demo');
 let settings: Settings = load();
 setAudioRate(settings.audioRate);
-setTimeout(() => { setAudioLog((d, t) => log(d, t)); if (platform === 'android') void watchAndroidUsb((d, t) => log(d, t)); }, 0);
+setTimeout(() => { setAudioLog((d, t) => log(d, t)); setHubLog((m) => log('err', m), (m) => log('info', m)); if (platform === 'android') void watchAndroidUsb((d, t) => log(d, t)); }, 0);
 let radio: (Radio & { stopCw?: () => void }) | null = null;
 let st: RadioState = emptyState();
 let step = 1000;

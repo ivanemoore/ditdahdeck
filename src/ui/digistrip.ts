@@ -25,6 +25,7 @@ import { distanceMiles, gridToLatLon } from '../geo';
 import { toUnit } from '../units';
 import { detailsFrom, sendersIn } from '../digi/qsotext';
 import { WSPRNET_URL, wsprnetBodies } from '../net/wsprnet';
+import { nativeAudio, playNative, usbAudioInfo } from '../nativeaudio';
 
 export interface DigiStripDeps {
   settings: () => Settings;
@@ -70,10 +71,10 @@ let wfMode: WfMode = '';
 interface KbdRx { readonly freq: number; quality: number; afc?: boolean; setFreq(hz: number): void; process(x: Float32Array): void }
 let pskDec: KbdRx | null = null;
 const KBD_MODES: WfMode[] = ['psk', 'rtty', 'olivia', 'hell'];
-let pskTx: { ctx: AudioContext; src: AudioBufferSourceNode } | null = null;
+let pskTx: { stop(): void } | null = null;
 let wsprTimer: ReturnType<typeof setTimeout> | null = null;
 let wsprCycle = 0;
-let wsprTx: { ctx: AudioContext; src: AudioBufferSourceNode } | null = null;
+let wsprTx: { stop(): void } | null = null;
 const wfRig = () => ({ dialHz: D.st().freqHz, mode: D.st().mode, connected: D.st().connected, pitchHz: D.st().cwPitchHz ?? S().tuning?.cwOffset ?? CW_PITCH });
 const wf: WaterfallStrip = new WaterfallStrip($('#wfCanvas') as HTMLCanvasElement, $('#wfScale') as HTMLCanvasElement, {
   rig: wfRig,
@@ -401,7 +402,13 @@ $('#pskMacros').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-pskm]');
   if (b) void pskSend(PSK_MACROS()[Number(b.dataset.pskm)].text);
 });
-async function playTx(samples: Float32Array, rate: number, onEnd: () => void) {
+async function playTx(samples: Float32Array, rate: number, onEnd: () => void): Promise<{ stop(): void }> {
+  // Android with the radio's USB sound card: Android's own audio, straight to the radio (nativeaudio.ts).
+  if (nativeAudio() && (await usbAudioInfo())?.usbOut) {
+    const pb = await playNative(samples, rate, S().ft8.level);
+    void pb.done.then(() => onEnd());
+    return { stop: () => pb.stop() };
+  }
   const ctx = new AudioContext({ sampleRate: rate });
   if (S().ft8.output && 'setSinkId' in ctx) await (ctx as AudioContext & { setSinkId(id: string): Promise<void> }).setSinkId(S().ft8.output).catch(() => undefined);
   const buf = ctx.createBuffer(1, samples.length, rate);
@@ -412,7 +419,7 @@ async function playTx(samples: Float32Array, rate: number, onEnd: () => void) {
   src.connect(g).connect(ctx.destination);
   src.onended = () => { void ctx.close(); onEnd(); };
   src.start();
-  return { ctx, src };
+  return { stop: () => { try { src.stop(); } catch { /* ended */ } } };
 }
 async function pskSend(text: string) {
   if (!text.trim()) return;
@@ -434,7 +441,7 @@ async function pskSend(text: string) {
   } catch (e) { pskTx = null; await D.radio()!.setPtt(false).catch(() => undefined); flash((e as Error).message, true); }
   setTimeout(() => { if (pskDec && 'afc' in pskDec) pskDec.afc = inp('#pskAfc').checked; }, audio.length / rate * 1000 + 500);
 }
-function pskStop() { if (pskTx) { try { pskTx.src.stop(); } catch { /* ended */ } } }
+function pskStop() { pskTx?.stop(); }
 inp('#pskText').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const t = inp('#pskText').value; inp('#pskText').value = ''; void pskSend(t); } });
 $('#pskSend').addEventListener('click', () => { const t = inp('#pskText').value; inp('#pskText').value = ''; void pskSend(t); });
 $('#pskStop').addEventListener('click', () => pskStop());
@@ -569,7 +576,7 @@ async function wsprTransmit() {
 function stopWspr() {
   if (wsprTimer) clearTimeout(wsprTimer);
   wsprTimer = null;
-  if (wsprTx) { try { wsprTx.src.stop(); } catch { /* ended */ } }
+  if (wsprTx) { try { wsprTx.stop(); } catch { /* ended */ } }
   $('#wsprGo').textContent = 'Start beacon';
   $('#wsprGo').classList.remove('on');
 }
@@ -600,7 +607,7 @@ if (S().waterfall.show) void showWaterfall(true);
 
 /** Stop a PSK or WSPR transmission under way (the phone was locked, a call came in…). */
 function stopTx() {
-  for (const t of [pskTx, wsprTx]) { try { t?.src.stop(); } catch { /* already stopped */ } }
+  for (const t of [pskTx, wsprTx]) { try { t?.stop(); } catch { /* already stopped */ } }
   pskTx = null; wsprTx = null;
   void D.radio()?.setPtt(false).catch(() => undefined);
 }
