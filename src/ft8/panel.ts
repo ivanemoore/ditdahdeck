@@ -463,6 +463,7 @@ export function initFt8(deps: Ft8Deps) {
       deps.log('info', `FT8 listening on ${label ?? 'default input'} at ${engine.sampleRate} Hz${engine.deviceRate && engine.deviceRate !== engine.sampleRate ? ` (device reports ${engine.deviceRate} Hz)` : ''}`);
       silentSince = 0;
       inputLabel = label ?? 'the default input';
+      if (waitingFor) checkBack();
       if (!input && !waitingFor) deps.flash('Listening on the default input — choose the radio\'s USB audio in Settings → Radio', true);
     } catch (e) {
       $('f8Status').textContent = `Audio error: ${(e as Error).message}`;
@@ -479,8 +480,9 @@ export function initFt8(deps: Ft8Deps) {
   /** Listening on the default input because the chosen one was missing: switch back as soon as it shows up. */
   let waitingFor = false;
   let backTimer: ReturnType<typeof setTimeout> | null = null;
-  navigator.mediaDevices?.addEventListener?.('devicechange', () => {
-    if (!waitingFor || !engine.running) return;
+  // The sound card often appears while FT8 is still opening the default input, so check again once it's open too.
+  navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (waitingFor) checkBack(); });
+  function checkBack() {
     if (backTimer) clearTimeout(backTimer);
     backTimer = setTimeout(async () => {
       backTimer = null;
@@ -492,7 +494,7 @@ export function initFt8(deps: Ft8Deps) {
       deps.log('info', `Radio audio is back: listening on ${back.label}`);
       stop(); await start();
     }, 1500);
-  });
+  }
   /** When the input has been silent this long, say so (and how to fix it). */
   let silentSince = 0;
   let lastTxAt = 0;
