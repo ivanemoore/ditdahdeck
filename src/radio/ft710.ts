@@ -157,7 +157,7 @@ export class Ft710 implements Radio {
         const meter = body[0];
         const raw = parseInt(body.slice(1, 4), 10);
         if (Number.isNaN(raw)) break;
-        if (meter === '5') { const w = poWattsFromRaw(raw); this.update({ poMeter: Math.min(1, w / 100), poWatts: Math.round(w * 10) / 10 }); }
+        if (meter === '5') { const w = poWattsFromRaw(raw); this.update({ poMeter: Math.min(1, w / 100), poWatts: Math.round(w * 10) / 10, poRaw: raw }); }
         // VDD: Hamlib's FT-710 calibration, 192 = 13.8 V (linear from 0).
         if (meter === '8') this.update({ supplyV: Math.round((raw * 13.8 / 192) * 10) / 10 });
         if (meter === '6') {

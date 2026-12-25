@@ -2712,6 +2712,7 @@ function render(s: RadioState) {
   $('#vS').textContent = s.tx ? '' : s.sLabel;
   $('#mPO').style.width = s.tx ? pct(s.poMeter) : '0%';
   $('#vPO').textContent = s.tx && s.poMeter !== null ? poText(s.poMeter) : '';
+  $('#vPO').title = s.tx && s.poRaw != null ? `Power out from the radio's meter (reading ${s.poRaw} of 255)` : 'Power out, from the radio\'s meter';
   $('#mSWR').style.width = s.tx ? pct(s.swrMeter) : '0%';
   $('#vSWR').textContent = s.tx ? s.swrLabel : '';
   const pw = inp('#power');

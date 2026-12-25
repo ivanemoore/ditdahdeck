@@ -16,6 +16,7 @@ export interface RadioState {
   sLabel: string;             // e.g. "S7", "S9+20"
   poMeter: number | null;     // 0..1 normalised (TX)
   poWatts?: number | null;    // measured output in watts, when the radio reports it
+  poRaw?: number | null;      // the radio's own power-meter number (FT-710 RM5: 0–255), for checking the calibration
   supplyV?: number | null;    // supply (battery) voltage, when the radio reports it
   /** Split (transmit on the other VFO). G90: what DitDahDeck last set, since it can't report it. */
   split?: boolean;
