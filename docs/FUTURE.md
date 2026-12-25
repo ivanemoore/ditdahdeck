@@ -25,6 +25,9 @@ In the meantime, run WSJT-X 3.2 for JTTY and turn on Settings → Digital → Co
 QSOs still land in DitDahDeck's log.
 
 ## Other ideas
+- **Decoded messages on the waterfall (optional).** A setting to draw each decoded FT8/FT4 message on the waterfall
+  itself: written vertically at the station's audio frequency, inside the time slot it was heard in, with CQs in a
+  different color (green, say) from other messages.
 - **JS8 built in.** Today JS8Call runs alongside and DitDahDeck logs its QSOs. A native JS8 decoder is a large
   port (JS8 is a fork of the FT8 code with its own message layer and heartbeat/relay features).
 - **WSPR Type 2 and 3 messages** (compound callsigns such as KH6/K7STY, and 6-character grids). The decoder
