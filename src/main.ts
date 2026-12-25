@@ -108,6 +108,7 @@ import { captureErrors, clearErrors, diagReport, loadErrors, noteError } from '.
 import { openCallCard as openCallCardUi } from './ui/callcard';
 import type { StatsDeps } from './ui/stats';
 import { initSpotsTable } from './ui/spotstable';
+import { initMapPane } from './ui/mappane';
 // Statistics and the calendar load when first opened.
 const openStatsUi = async (d: StatsDeps) => (await import('./ui/stats')).openStats(d);
 
@@ -875,309 +876,48 @@ setInterval(() => {
   // Green once the signal is above the squelch (being decoded), grey below it.
   ($('#cwRxQ') as HTMLElement).style.background = cwDec.snrDb >= cwDec.squelchDb ? 'var(--good)' : 'var(--dim)';
 }, 500);
-
-// ======================================================================
-// Map + band activity
-// ======================================================================
-let map: L.Map | null = null;
-let markers: L.LayerGroup | null = null;
-let homeMarker: L.CircleMarker | null = null;
-let basemap: Basemap | null = null;
-setMapStyle((settings as Settings & { mapStyle?: MapStyle }).mapStyle ?? 'dark');
-/** A custom raster tile address from Settings, or '' for the default map (OpenFreeMap). */
-const customTiles = () => ((settings as Settings & { tileUrl?: string }).tileUrl ?? '').trim();
-function ensureMap() {
-  if (map || !showMap()) return;
-  map = L.map('map', { worldCopyJump: true, zoomControl: true, attributionControl: true }).setView([30, -40], 2);
-  basemap = addBasemap(map, customTiles(), 16);
-  drawSavedAreas();
-  markers = L.layerGroup().addTo(map);
-  map.on('moveend', () => renderUnworked());
-}
-/** Maps saved for offline, outlined (dashed) on the main map so you can see what's covered. */
-let savedAreaLayer: L.LayerGroup | null = null;
-function drawSavedAreas() {
-  if (!map) return;
-  savedAreaLayer ??= L.layerGroup().addTo(map);
-  savedAreaLayer.clearLayers();
-  for (const a of savedAreas()) for (const b of areaBounds(a)) {
-    L.rectangle(b, { color: '#f5a524', weight: 1.5, dashArray: '6 4', fill: false, interactive: true })
-      .bindTooltip(`${esc(a.name)}${a.parts ? ` (part ${a.part} of ${a.parts})` : ''}: saved for offline`, { sticky: true }).addTo(savedAreaLayer);
-  }
-}
-/** On the Digital screen a map click doesn't retune (that would break FT8): it offers to work the station next. */
-async function spotOnMapClicked(sp: Spot) {
-  if (!settings.ft8Mode || settings.ft8.other) { void tuneToSpot(sp); return; }
-  if (!confirm(`Hunt ${sp.call} on ${settings.ft8.mode}? DitDahDeck will call ${sp.call} as soon as it's heard calling CQ.`)) return;
-  const band = bandOf(sp.freqHz)?.name;
-  const dials = settings.ft8.mode === 'FT4' ? FT4_FREQS : FT8_FREQS;
-  if (band && band !== bandOf(st.freqHz)?.name && dials[band] && radio && st.connected) {
-    if (!confirm(`${sp.call} is on ${band} m. Move to the ${band} m ${settings.ft8.mode} frequency?`)) return;
-    await radio.setFrequency(dials[band]).catch((e) => log('err', (e as Error).message));
-  }
-  await ft8.huntCall(sp.call);
-}
-/** The Digital screen's mode: FT8, FT4, or a keyboard/beacon mode (PSK31, RTTY, OLIVIA, HELL, WSPR…). */
-const digiMode = () => settings.ft8.other || settings.ft8.mode;
-/** PSK speeds count as one for spots (a PSK31 spot is useful when on PSK63). */
-const digiModeKey = (m: string) => (m.startsWith('PSK') ? 'PSK' : m);
-/** Which spots the map shows: map options, and in Digital mode only that digital mode. */
-function mapSpots(list: Spot[]): Spot[] {
-  const mo = settings.mapOpts;
-  if (!mo.spots) return [];
-  if (settings.ft8Mode) return list.filter((sp) => digiModeKey(modeKey(sp.mode)) === digiModeKey(digiMode()));
-  const cls = (sp: Spot) => modeClass(sp.mode);
-  switch (mo.spotModes) {
-    case 'cw': return list.filter((sp) => cls(sp) === 'CW');
-    case 'ssb': return list.filter((sp) => cls(sp) === 'SSB');
-    case 'data': return list.filter((sp) => cls(sp) === 'DATA');
-    case 'cw+ssb': return list.filter((sp) => cls(sp) !== 'DATA');
-    default: return list;
-  }
-}
-let mapLayersDirty = true;
-let extraLayer: L.LayerGroup | null = null;
-let unworkedLayer: L.LayerGroup | null = null;
-function workedGridSet(): Set<string> {
-  const g = new Set<string>();
-  for (const q of allQsos()) if (q.grid && /^[A-R]{2}\d{2}/i.test(q.grid)) g.add(q.grid.slice(0, 4).toUpperCase());
-  return g;
-}
-/** Grid overlays, my QSOs and range rings. Rebuilt when options or the log change. */
-// ---- The station the Digital QSO is with, on the map ----
-let qsoTarget: { call: string; grid?: string; stage: string } | null = null;
-let targetLayer: L.LayerGroup | null = null;
-function drawQsoTarget() {
-  targetLayer?.remove(); targetLayer = null;
-  if (!map || !qsoTarget) return;
-  const sp = spotOf(qsoTarget.call);
-  const ll: [number, number] | null = qsoTarget.grid ? gridToLatLon(qsoTarget.grid) : sp?.lat !== undefined && sp?.lon !== undefined ? [sp.lat, sp.lon] : null;
-  if (!ll) return;
-  targetLayer = L.layerGroup();
-  const home = myLatLon();
-  // The short way round (great circle), across the Pacific when that's shorter; the station's marker at the
-  // line's end, on whichever copy of the world that is.
-  const path = home ? greatCircle(home, ll, 48) : null;
-  if (path) L.polyline(path, { color: '#f5a524', weight: 2, dashArray: '6 6', opacity: 0.9, interactive: false }).addTo(targetLayer);
-  const at = path ? path.at(-1)! : ll;
-  const stage: Record<string, string> = { call: 'calling', report: 'sending report', rreport: 'sending R-report', rr73: 'sending RR73', '73': 'sending 73' };
-  L.marker(at, {
-    icon: L.divIcon({ className: 'qsotarget', html: `<i></i><b>${esc(qsoTarget.call)}</b>`, iconSize: [18, 18], iconAnchor: [9, 9] }),
-    zIndexOffset: 2000, interactive: true,
-  }).bindTooltip(`QSO with ${esc(qsoTarget.call)}${qsoTarget.grid ? ` · ${esc(qsoTarget.grid)}` : ''} · ${stage[qsoTarget.stage] ?? qsoTarget.stage}`).addTo(targetLayer);
-  targetLayer.addTo(map);
-}
-// ---- Logbook on the map: a line from where I was to each QSO shown in the logbook ----
-let logMapLayer: L.LayerGroup | null = null;
-const logMapItems = new Map<string, { line: L.Polyline; dot: L.CircleMarker }>();
-const LOG_LINE = { color: '#ffd166', weight: 1.2, opacity: 0.45 };
-const LOG_SEL = { color: '#ff4fa3', weight: 3, opacity: 1 };
-function drawLogOnMap() {
-  logMapLayer?.remove(); logMapLayer = null; logMapItems.clear();
-  if (!map || pane() !== 'map' || !logShown()) return;
-  logMapLayer = L.layerGroup();
-  const list = filteredLog().sort((a, b) => b.timeOn.localeCompare(a.timeOn)).slice(0, 1500);
-  for (const q of list) {
-    const to = qsoLatLon(q), from = gridToLatLon(q.myGrid || settings.myGrid);
-    if (!to || !from) continue;
-    const pts = greatCircle(from, to);
-    const line = L.polyline(pts, { ...LOG_LINE, interactive: false });
-    const dot = L.circleMarker(pts.at(-1)!, { radius: 4, weight: 1, color: '#0f1419', fillColor: '#ffd166', fillOpacity: 0.95 })
-      .bindTooltip(`<b>${esc(q.call)}</b> ${q.timeOn.slice(0, 16).replace('T', ' ')}z · ${esc(q.mode)} · ${(q.freqHz / 1000).toFixed(1)} kHz${q.theirRef ? ` · ${esc(q.theirSig ?? '')} ${esc(q.theirRef)}` : ''}`)
-      .on('click', () => { selectLog(q.id, 'only'); document.querySelector(`#logList tr[data-id="${q.id}"]`)?.scrollIntoView({ block: 'nearest' }); });
-    line.addTo(logMapLayer); dot.addTo(logMapLayer);
-    logMapItems.set(q.id, { line, dot });
-  }
-  logMapLayer.addTo(map);
-  styleLogMap();
-}
-function styleLogMap() {
-  for (const [id, it] of logMapItems) {
-    const on = logSel.has(id);
-    it.line.setStyle(on ? LOG_SEL : LOG_LINE);
-    it.dot.setStyle(on ? { fillColor: '#ff4fa3', radius: 7 } : { fillColor: '#ffd166', radius: 4 });
-    if (on) { it.line.bringToFront(); it.dot.bringToFront(); }
-  }
-}
-function focusQsoOnMap(id: string) {
-  const it = logMapItems.get(id);
-  if (!map || !it) return;
-  const b = it.line.getBounds();
-  if (!map.getBounds().contains(b)) map.fitBounds(b.pad(0.3), { maxZoom: 6, animate: true });
-}
-function renderMapExtras() {
-  if (!map) return;
-  if (logShown() && !logMapLayer) drawLogOnMap();
-  if (qsoTarget && !targetLayer) drawQsoTarget();
-  const mo = settings.mapOpts;
-  const key = `${JSON.stringify(mo)}|${qsos.length}|${settings.myGrid}|${activationLabel(settings)}|${mo.greyline ? Math.floor(Date.now() / 300_000) : ''}`;
-  if (!mapLayersDirty && extraLayer && (extraLayer as L.LayerGroup & { key?: string }).key === key) return;
-  mapLayersDirty = false;
-  extraLayer?.remove();
-  extraLayer = L.layerGroup();
-  (extraLayer as L.LayerGroup & { key?: string }).key = key;
-  if (mo.greyline) {
-    // night side, with a lighter band for twilight (the greyline itself)
-    const t = new Date();
-    for (const w of [[0, 0.2], [-6, 0.14], [-12, 0.12]] as const) {
-      const ring = nightPolygon(t, w[0]);
-      for (const shift of [-360, 0, 360]) L.polygon(ring.map(([la, lo]) => [la, lo + shift] as [number, number]), { stroke: false, fillColor: '#000814', fillOpacity: w[1], interactive: false }).addTo(extraLayer);
-    }
-  }
-  const worked = workedGridSet();
-  if (mo.grids === 'worked' || mo.grids === 'both') {
-    for (const g of worked) L.rectangle(gridBounds(g), { color: goodColor(), weight: 0.6, fillOpacity: 0.22, interactive: false }).addTo(extraLayer);
-  }
-  if (mo.qsos !== 'off') {
-    const today = new Date().toISOString().slice(0, 10);
-    const label = activationLabel(settings);
-    for (const q of qsos) {
-      if (mo.qsos === 'today' && q.timeOn.slice(0, 10) !== today) continue;
-      if (mo.qsos === 'activation' && (q.timeOn.slice(0, 10) !== today || (label && q.myRef !== label))) continue;
-      const pt = q.grid ? gridToLatLon(q.grid) : null;
-      if (!pt) continue;
-      L.circleMarker(pt, { radius: 4, weight: 1, color: '#0f1419', fillColor: '#ffd166', fillOpacity: 0.9 })
-        .bindTooltip(`<b>${esc(q.call)}</b> ${q.timeOn.slice(0, 16).replace('T', ' ')}z ${esc(q.mode)}`).addTo(extraLayer);
-    }
-  }
-  const home = myLatLon();
-  if (home && mo.range > 0) for (let r = mo.range; r <= mo.range * 3; r += mo.range) {
-    L.circle(home, { radius: unitMetres(r, settings.units), color: '#8b9bab', weight: 1, fill: false, dashArray: '4 6', interactive: false }).bindTooltip(`${r} ${settings.units}`).addTo(extraLayer);
-  }
-  extraLayer.addTo(map);
-  renderUnworked();
-}
-/** Not-worked grids: only for what's on screen (there are 32,400 grid squares). */
-function renderUnworked() {
-  unworkedLayer?.remove(); unworkedLayer = null;
-  const mo = settings.mapOpts;
-  if (!map || (mo.grids !== 'unworked' && mo.grids !== 'both')) return;
-  const b = map.getBounds();
-  const s0 = Math.max(-90, Math.floor(b.getSouth())), n0 = Math.min(90, Math.ceil(b.getNorth()));
-  const w0 = Math.floor(b.getWest() / 2) * 2, e0 = Math.ceil(b.getEast() / 2) * 2;
-  const cells = ((n0 - s0) * (e0 - w0)) / 2;
-  if (cells > 2500) { $('#map').dataset.gridhint = 'Zoom in to see not-worked grids'; return; }
-  delete $('#map').dataset.gridhint;
-  const worked = workedGridSet();
-  unworkedLayer = L.layerGroup();
-  for (let lat = s0; lat < n0; lat++) for (let lon = w0; lon < e0; lon += 2) {
-    const g = latLonToGrid(lat + 0.5, ((lon + 1 + 540) % 360) - 180).slice(0, 4);
-    if (worked.has(g)) continue;
-    L.rectangle([[lat, lon], [lat + 1, lon + 2]], { color: '#ff8fab', weight: 0.5, fillOpacity: 0.06, dashArray: '2 3', interactive: false }).addTo(unworkedLayer);
-  }
-  unworkedLayer.addTo(map);
-}
-function renderMap(list: Spot[]) {
-  if (!showMap()) return;
-  ensureMap();
-  if (!map || !markers) return;
-  markers.clearLayers();
-  for (const sp of mapSpots(list)) {
-    if (sp.lat === undefined || sp.lon === undefined) continue;
-    const sel = selectedSpot?.id === sp.id;
-    const m = L.circleMarker([sp.lat, sp.lon], {
-      radius: sel ? 9 : 6, weight: sel ? 3 : 1, color: sel ? '#fff' : '#0f1419',
-      fillColor: SIG_COLORS[sp.sig] ?? SIG_COLORS.DX, fillOpacity: 0.9,
-    });
-    m.bindTooltip(`<b>${esc(sp.call)}</b> ${(sp.freqHz / 1000).toFixed(1)} ${esc(sp.mode)}<br>${esc(sp.sig)} ${esc(sp.refs.map((r) => r.id).join(', '))}<br>${esc(sp.refs[0]?.name ?? '')}`,
-      settings.mapOpts.labels ? { permanent: true, direction: 'right', className: 'maplabel', offset: [6, 0] } : undefined);
-    m.on('click', () => void spotOnMapClicked(sp));
-    m.addTo(markers);
-  }
-  const home = myLatLon();
-  if (home) {
-    if (!homeMarker) homeMarker = L.circleMarker(home, { radius: 6, color: '#fff', weight: 2, fillColor: '#e5484d', fillOpacity: 1 }).bindTooltip('You');
-    homeMarker.setLatLng(home).addTo(map);
-  }
-  renderMapExtras();
-}
-function renderActivity(list: Spot[]) {
-  if (settings.mapOpts.activity === false) return;
-  if (!showMap()) return;
-  const conts = ['NA', 'SA', 'EU', 'AF', 'AS', 'OC'];
-  // The radio's bands (HF for the HF radios; 2 m / 70 cm for a handheld).
-  const okB = radioBandList();
-  const bands = BANDS.map((b) => b.name).filter((b) => !okB || okB.includes(b));
-  const counts: Record<string, Record<string, number>> = {};
-  for (const sp of list) {
-    const b = bandOf(sp.freqHz)?.name;
-    if (!b || !sp.continent) continue;
-    (counts[sp.continent] ??= {})[b] = ((counts[sp.continent] ??= {})[b] ?? 0) + 1;
-  }
-  const max = Math.max(1, ...Object.values(counts).flatMap((r) => Object.values(r)));
-  const rig = bandOf(st.freqHz)?.name;
-  $('#activity').innerHTML = `<tr><th></th>${bands.map((b) => `<th class="${b === rig ? 'rig' : ''}" data-actband="${b}">${b === '70c' ? '70cm' : b}</th>`).join('')}</tr>` +
-    conts.map((c) => `<tr><th>${c}</th>${bands.map((b) => {
-      const n = counts[c]?.[b] ?? 0;
-      return `<td style="--a:${n ? 0.15 + 0.85 * (n / max) : 0}" data-actband="${b}">${n || ''}</td>`;
-    }).join('')}</tr>`).join('');
-  document.querySelectorAll<HTMLElement>('[data-actband]').forEach((el) => el.addEventListener('click', () => {
-    (inp('#fBand') as unknown as HTMLSelectElement).value = el.dataset.actband!;
-    renderSpots();
-  }));
-}
-function setPane(p: Pane) {
-  const cur = pane(), lv = settings.logView;
-  let next: Pane = cur === p ? 'none' : p;
-  if (lv.together) {
-    // Map and Logbook can share the side pane: each button shows or hides its own half.
-    if (p === 'log' && cur === 'map') { lv.dualLog = !lv.dualLog; next = 'map'; if (lv.dualLog && settings.layout.paneWidth < 48) { settings.layout.paneWidth = 55; applyLayout(settings.layout); } }
-    else if (p === 'map' && cur === 'map' && lv.dualLog) { lv.dualLog = false; next = 'log'; }
-    else if (p === 'map' && cur === 'log') { lv.dualLog = true; next = 'map'; if (settings.layout.paneWidth < 48) { settings.layout.paneWidth = 55; applyLayout(settings.layout); } }
-    else if (p === 'log') lv.dualLog = false;
-  }
-  (settings as Settings & { pane?: Pane }).pane = next;
-  save(settings);
-  applyPane();
-}
-function applyPane() {
-  const next = pane();
-  const shell = $('#shell');
-  shell.classList.toggle('nomap', next === 'none');
-  shell.classList.remove('pane-map', 'pane-log', 'pane-band', 'pane-none');
-  shell.classList.add(`pane-${next}`);
-  const dual = next === 'map' && logShown();
-  document.querySelector('.map-pane')!.classList.toggle('dual', dual);
-  document.querySelector('.map-pane')!.classList.toggle('stack', settings.logView.place === 'below');
-  ($('#btnLogPlace') as HTMLElement).hidden = !dual;
-  ($('#mapView') as HTMLElement).hidden = next !== 'map';
-  ($('#logView') as HTMLElement).hidden = !logShown();
-  ($('#bandView') as HTMLElement).hidden = next !== 'band';
-  $('#btnBandMap').classList.toggle('on', next === 'band');
-  placePane();
-  if (next === 'band') renderBand();
-  $('#btnMap').classList.toggle('on', next === 'map');
-  $('#btnLogbook').classList.toggle('on', logShown());
-  if (logShown()) renderLog(); else drawLogOnMap();
-  if (next === 'map') { renderSpots(); setTimeout(() => map?.invalidateSize(), 50); } else { gridLayer?.remove(); gridLayer = null; }
-}
-$('#btnMap').addEventListener('click', () => setPane('map'));
-$('#btnBandMap').addEventListener('click', () => setPane('band'));
-
-// ---- Band map ----
-function bandForMap() {
-  const sel = ($('#bmBand') as HTMLSelectElement).value;
-  return (sel ? BANDS.find((b) => b.name === sel) : null) ?? (st.connected ? bandOf(st.freqHz) : null) ?? BANDS.find((b) => b.name === '20')!;
-}
-function renderBand() {
-  if (pane() !== 'band' || settings.ft8Mode) return;
-  const band = bandForMap();
-  const today = new Date().toISOString().slice(0, 10);
-  const workedToday = new Set(qsos.filter((q) => q.timeOn.slice(0, 10) === today && bandOf(q.freqHz)?.name === band.name).map((q) => q.call));
-  const list = visibleSpots().filter((sp) => sp.freqHz >= band.lo && sp.freqHz <= band.hi);
-  $('#bmInfo').textContent = `${band.name}m · ${list.length} spot${list.length === 1 ? '' : 's'}`;
-  renderBandMap($('#bandMap'), {
-    band, vfoHz: st.connected ? st.freqHz : null, spots: list, pxPerKhz: settings.bandMapZoom, colors: SIG_COLORS,
-    tags: spotTags, worked: (sp) => workedToday.has(sp.call),
-    onTune: (hz) => { if (radio && st.connected) void radio.setFrequency(hz).catch((e) => log('err', e.message)); },
-    onSpot: (sp) => void tuneToSpot(sp),
-  });
-}
-($('#bmBand') as HTMLSelectElement).addEventListener('change', () => renderBand());
-$('#bmIn').addEventListener('click', () => { settings.bandMapZoom = Math.min(40, settings.bandMapZoom * 1.5); save(settings); renderBand(); });
-$('#bmOut').addEventListener('click', () => { settings.bandMapZoom = Math.max(0.5, settings.bandMapZoom / 1.5); save(settings); renderBand(); });
-let lastBandVfo = 0;
-setInterval(() => { if (pane() === 'band' && Math.abs(st.freqHz - lastBandVfo) > 50) { lastBandVfo = st.freqHz; renderBand(); } }, 500);
+// mappane: src/ui/mappane.ts
+type mappaneUiT = ReturnType<typeof initMapPane>;
+const mappaneUi: mappaneUiT = initMapPane({
+  get SIG_COLORS() { return SIG_COLORS; },
+  get allQsos() { return allQsos; },
+  get filteredLog() { return filteredLog; },
+  get ft8() { return ft8; },
+  get goodColor() { return goodColor; },
+  get gridLayer() { return gridLayer; }, set gridLayer(v) { gridLayer = v; },
+  get log() { return log; },
+  get logSel() { return logSel; },
+  get logShown() { return logShown; },
+  get myLatLon() { return myLatLon; },
+  get pane() { return pane; },
+  get placePane() { return placePane; },
+  get qsos() { return qsos; },
+  get radio() { return radio; },
+  get radioBandList() { return radioBandList; },
+  get renderLog() { return renderLog; },
+  get renderSpots() { return renderSpots; },
+  get selectLog() { return selectLog; },
+  get selectedSpot() { return selectedSpot; },
+  get settings() { return settings; },
+  get showMap() { return showMap; },
+  get spotOf() { return spotOf; },
+  get spotTags() { return spotTags; },
+  get st() { return st; },
+  get tuneToSpot() { return tuneToSpot; },
+  get visibleSpots() { return visibleSpots; },
+});
+function applyPane(...a: Parameters<mappaneUiT['applyPane']>): ReturnType<mappaneUiT['applyPane']> { return mappaneUi.applyPane(...a); }
+function drawLogOnMap(...a: Parameters<mappaneUiT['drawLogOnMap']>): ReturnType<mappaneUiT['drawLogOnMap']> { return mappaneUi.drawLogOnMap(...a); }
+function drawQsoTarget(...a: Parameters<mappaneUiT['drawQsoTarget']>): ReturnType<mappaneUiT['drawQsoTarget']> { return mappaneUi.drawQsoTarget(...a); }
+function drawSavedAreas(...a: Parameters<mappaneUiT['drawSavedAreas']>): ReturnType<mappaneUiT['drawSavedAreas']> { return mappaneUi.drawSavedAreas(...a); }
+function ensureMap(...a: Parameters<mappaneUiT['ensureMap']>): ReturnType<mappaneUiT['ensureMap']> { return mappaneUi.ensureMap(...a); }
+function focusQsoOnMap(...a: Parameters<mappaneUiT['focusQsoOnMap']>): ReturnType<mappaneUiT['focusQsoOnMap']> { return mappaneUi.focusQsoOnMap(...a); }
+function renderActivity(...a: Parameters<mappaneUiT['renderActivity']>): ReturnType<mappaneUiT['renderActivity']> { return mappaneUi.renderActivity(...a); }
+function renderBand(...a: Parameters<mappaneUiT['renderBand']>): ReturnType<mappaneUiT['renderBand']> { return mappaneUi.renderBand(...a); }
+function renderMap(...a: Parameters<mappaneUiT['renderMap']>): ReturnType<mappaneUiT['renderMap']> { return mappaneUi.renderMap(...a); }
+function renderMapExtras(...a: Parameters<mappaneUiT['renderMapExtras']>): ReturnType<mappaneUiT['renderMapExtras']> { return mappaneUi.renderMapExtras(...a); }
+function setPane(...a: Parameters<mappaneUiT['setPane']>): ReturnType<mappaneUiT['setPane']> { return mappaneUi.setPane(...a); }
+function styleLogMap(...a: Parameters<mappaneUiT['styleLogMap']>): ReturnType<mappaneUiT['styleLogMap']> { return mappaneUi.styleLogMap(...a); }
 
 // ---- Hunted parks + alerts ----
 const HUNTED_KEY = 'ditdahdeck.huntedParks.v1';
@@ -1284,7 +1024,7 @@ function rosterState(call: string): string | undefined {
 // "Heard me" on the map (src/ui/heard.ts): PSK Reporter receivers and RBN skimmers that reported you.
 const { rosterHeard } = initHeard({
   myCall: () => settings.myCall, isWeb: () => platform === 'web', units: () => settings.units, home: myLatLon,
-  map: () => { ensureMap(); return map; }, getJson: httpGetJson, get: (url) => httpRequest('GET', url),
+  map: () => { ensureMap(); return mappaneUi.map; }, getJson: httpGetJson, get: (url) => httpRequest('GET', url),
 });
 
 // ---- PSK Reporter upload of FT8/FT4 decodes ----
@@ -1321,7 +1061,7 @@ function placePane() {
   ft8View.classList.toggle('withpane', inFt8);
   $('#f8Map').classList.toggle('on', !sw && pane() === 'map');
   $('#f8Log').classList.toggle('on', !sw && logShown());
-  if (pane() === 'map') setTimeout(() => { ensureMap(); map?.invalidateSize(); }, 60);
+  if (pane() === 'map') setTimeout(() => { ensureMap(); mappaneUi.map?.invalidateSize(); }, 60);
 }
 // Map and Logbook take the side pane back from the Spots window (and show, if they were hidden).
 const offSpotsWin = () => { if (!settings.ft8.spotsWin) return false; settings.ft8.spotsWin = false; save(settings); return true; };
@@ -1356,7 +1096,7 @@ function modeForScreen(digital: boolean) {
       digiRestoringUntil = Date.now() + 3000;
       sel.value = bandName;
       sel.dispatchEvent(new Event('change'));
-      flash(`${digiMode()} on ${bandName} m`);
+      flash(`${mappaneUi.digiMode()} on ${bandName} m`);
       return;
     }
     const want = rigInfo(settings.rig).dataMode;
@@ -1426,12 +1166,12 @@ function setFt8Mode(on: boolean, setMode = true) {
   ft8.setVisible(on);
   rigAuto.check();
   syncKbdLog();
-  if (!on) setTimeout(() => map?.invalidateSize(), 50);
+  if (!on) setTimeout(() => mappaneUi.map?.invalidateSize(), 50);
   renderSpots(); // the map shows only the digital mode's spots in Digital mode
 }
 /** Digital screen: the spot filter is its mode alone (FT8, FT4, PSK, RTTY…), changed with the mode menu. */
 function applyDigiSpotFilter() {
-  settings.spots.modes = [digiModeKey(digiMode())];
+  settings.spots.modes = [mappaneUi.digiModeKey(mappaneUi.digiMode())];
   save(settings);
   renderSfMenu();
 }
@@ -1445,7 +1185,7 @@ const spotstableUi: spotstableUiT = initSpotsTable({
   get checkAlerts() { return checkAlerts; },
   get cwFor() { return cwFor; },
   get cwManual() { return cwManual; }, set cwManual(v) { cwManual = v; },
-  get digiMode() { return digiMode; },
+  get digiMode() { return mappaneUi.digiMode; },
   get digiRestoringUntil() { return digiRestoringUntil; }, set digiRestoringUntil(v) { digiRestoringUntil = v; },
   get feed() { return feed; },
   get flash() { return flash; },
@@ -1455,7 +1195,7 @@ const spotstableUi: spotstableUiT = initSpotsTable({
   get isCwStripShown() { return isCwStripShown; },
   get lastSpotFetch() { return lastSpotFetch; }, set lastSpotFetch(v) { lastSpotFetch = v; },
   get log() { return log; },
-  get map() { return map; },
+  get map() { return mappaneUi.map; },
   get myLatLon() { return myLatLon; },
   get openLogWindow() { return openLogWindow; },
   get qCall() { return qCall; },
@@ -1739,10 +1479,10 @@ function openCallCard(call: string) {
     showOnMap: (c, ll) => {
       if (pane() !== 'map') setPane('map');
       setTimeout(() => {
-        ensureMap(); if (!map) return;
+        ensureMap(); if (!mappaneUi.map) return;
         ccMarker?.remove();
-        ccMarker = L.marker(ll, { icon: L.divIcon({ className: 'qsotarget', html: `<i></i><b>${esc(c)}</b>`, iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(map);
-        map.setView(ll, Math.max(map.getZoom(), 5));
+        ccMarker = L.marker(ll, { icon: L.divIcon({ className: 'qsotarget', html: `<i></i><b>${esc(c)}</b>`, iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(mappaneUi.map);
+        mappaneUi.map.setView(ll, Math.max(mappaneUi.map.getZoom(), 5));
         setTimeout(() => { ccMarker?.remove(); ccMarker = null; }, 60_000);
       }, 120);
     },
@@ -2281,7 +2021,7 @@ function render(s: RadioState) {
   updateCwStrip();
   syncLogBar();
   if (s.connected) {
-    const um = settings.ft8Mode ? digiMode() : adifMode(s.mode).mode;
+    const um = settings.ft8Mode ? mappaneUi.digiMode() : adifMode(s.mode).mode;
     udp.status({ dialHz: s.freqHz, mode: um, dxCall: qCall.value.trim().toUpperCase(), report: '', txMode: um, decoding: settings.ft8Mode && ft8.running,
       txEnabled: s.tx, transmitting: s.tx, deCall: settings.myCall, deGrid: settings.myGrid, dxGrid: '' });
   }
@@ -2837,7 +2577,7 @@ const ft8 = initFt8({
   onOtherTune: (hz) => { if (strip.KBD_MODES.includes(strip.wfMode)) strip.startKbdDecoder(hz); },
   programs: PROGRAMS,
   onPalette: () => strip.syncWfLook(),
-  onTarget: (t) => { qsoTarget = t; drawQsoTarget(); },
+  onTarget: (t) => { mappaneUi.qsoTarget = t; drawQsoTarget(); },
   onDecoded: (list, mode, slot) => {
     if (settings.udp.sendDecodes) {
       const tms = slot % 86_400_000;
@@ -3157,7 +2897,7 @@ function applySettingsForm(final: boolean) {
   const tiles = inp('#sTiles').value.trim();
   if (tiles !== ((settings as Settings & { tileUrl?: string }).tileUrl ?? '')) {
     (settings as Settings & { tileUrl?: string }).tileUrl = tiles;
-    if (map) { basemap?.remove(); basemap = addBasemap(map, tiles, 16); }
+    if (mappaneUi.map) { mappaneUi.basemap?.remove(); mappaneUi.basemap = addBasemap(mappaneUi.map, tiles, 16); }
   }
   settings.udp = {
     enabled: inp('#sUdpOn').checked, host: inp('#sUdpHost').value.trim() || '127.0.0.1',
@@ -3177,8 +2917,8 @@ function applySettingsForm(final: boolean) {
   settings.events = readEvents();
   settings.mapOpts = { spots: inp('#moSpots').checked, spotModes: ($('#moModes') as HTMLSelectElement).value as Settings['mapOpts']['spotModes'], labels: inp('#moLabels').checked, greyline: inp('#moGrey').checked,
     grids: ($('#moGrids') as HTMLSelectElement).value as Settings['mapOpts']['grids'], qsos: ($('#moQsos') as HTMLSelectElement).value as Settings['mapOpts']['qsos'], range: Number(($('#moRange') as HTMLSelectElement).value) || 0, activity: inp('#moAct').checked };
-  mapLayersDirty = true;
-  if ($('#activity').hidden !== !settings.mapOpts.activity) { $('#activity').hidden = !settings.mapOpts.activity; setTimeout(() => map?.invalidateSize(), 50); if (settings.mapOpts.activity) renderSpots(); }
+  mappaneUi.mapLayersDirty = true;
+  if ($('#activity').hidden !== !settings.mapOpts.activity) { $('#activity').hidden = !settings.mapOpts.activity; setTimeout(() => mappaneUi.map?.invalidateSize(), 50); if (settings.mapOpts.activity) renderSpots(); }
   { const c = { ...settings.companion, enabled: inp('#cpOn').checked, wsjtxPort: Number(inp('#cpWsjtx').value) || 2238, js8Port: Number(inp('#cpJs8').value) || 2242 };
     const changed = JSON.stringify(c) !== JSON.stringify(settings.companion);
     settings.companion = c;
@@ -3255,7 +2995,7 @@ function applySettingsForm(final: boolean) {
     queueMicrotask(applyPane);
   }
   { const u = ($('#dUnits') as HTMLSelectElement).value === 'km' ? 'km' : 'mi';
-    if (u !== settings.units) { settings.units = u; $('#thDist').textContent = u === 'km' ? 'Km' : 'Mi'; mapLayersDirty = true; queueMicrotask(() => { renderSpots(); renderLog(); }); } }
+    if (u !== settings.units) { settings.units = u; $('#thDist').textContent = u === 'km' ? 'Km' : 'Mi'; mappaneUi.mapLayersDirty = true; queueMicrotask(() => { renderSpots(); renderLog(); }); } }
   { const r = Number(($('#sARate') as HTMLSelectElement).value) || 0;
     if (r !== settings.audioRate) { settings.audioRate = r; setAudioRate(r); void strip.restartRadioAudio(); } }
   settings.stopBits = Number(($('#sStop') as HTMLSelectElement).value) as 1 | 2;
@@ -3416,10 +3156,10 @@ function exitLayoutEdit() {
   $('#shell').classList.remove('editing');
   $('#layoutBar').hidden = true;
   save(settings);
-  setTimeout(() => map?.invalidateSize(), 50);
+  setTimeout(() => mappaneUi.map?.invalidateSize(), 50);
   flash('Layout saved');
 }
-const lyChanged = () => { applyLayout(settings.layout); save(settings); setTimeout(() => map?.invalidateSize(), 50); };
+const lyChanged = () => { applyLayout(settings.layout); save(settings); setTimeout(() => mappaneUi.map?.invalidateSize(), 50); };
 $('#btnEditLayout').addEventListener('click', () => { dlg.close('ok'); setTimeout(enterLayoutEdit, 50); });
 ($('#lyTheme') as HTMLSelectElement).addEventListener('change', (e) => { settings.theme = { id: (e.target as HTMLSelectElement).value, accent: '' }; save(settings); applyDisplay(); });
 ($('#lySide') as HTMLSelectElement).addEventListener('change', (e) => { settings.layout.paneSide = (e.target as HTMLSelectElement).value as 'left' | 'right'; lyChanged(); });
@@ -3451,7 +3191,7 @@ function applySplits() {
   sh.classList.toggle('paneh', !!sp.paneh);
 }
 applySplits();
-const splitSaved = () => { save(settings); setTimeout(() => map?.invalidateSize(), 30); };
+const splitSaved = () => { save(settings); setTimeout(() => mappaneUi.map?.invalidateSize(), 30); };
 {
   const aside = document.querySelector<HTMLElement>('.map-pane')!;
   // Side pane width (left edge when the pane is on the right).
@@ -3461,20 +3201,20 @@ const splitSaved = () => { save(settings); setTimeout(() => map?.invalidateSize(
       const left = settings.layout.paneSide === 'left';
       const pct = left ? ((x - box.left) / box.width) * 100 : ((box.right - x) / box.width) * 100;
       settings.layout.paneWidth = Math.round(clamp(pct, 18, 80));
-      applyLayout(settings.layout); map?.invalidateSize();
+      applyLayout(settings.layout); mappaneUi.map?.invalidateSize();
     },
     done: splitSaved, reset: () => { settings.layout.paneWidth = defaultLayout().paneWidth; applyLayout(settings.layout); } });
   // Phone: height of the map / logbook above the spots.
   addSplitter({ host: aside, edge: 'bottom', title: 'Drag to change the height of the map / logbook',
-    move: (_x, y) => { settings.splits.paneh = Math.round(clamp(y - aside.getBoundingClientRect().top, 120, window.innerHeight * 0.8)); applySplits(); map?.invalidateSize(); },
+    move: (_x, y) => { settings.splits.paneh = Math.round(clamp(y - aside.getBoundingClientRect().top, 120, window.innerHeight * 0.8)); applySplits(); mappaneUi.map?.invalidateSize(); },
     done: splitSaved, reset: () => { delete settings.splits.paneh; applySplits(); } });
   // Map | Logbook when both are shown.
   addSplitter({ host: $('#logView'), edge: 'left', title: 'Drag to share the space between the map and the logbook',
-    move: (x) => { const box = aside.getBoundingClientRect(); settings.splits.maplog = Math.round(clamp(((x - box.left) / box.width) * 100, 15, 85)); applySplits(); map?.invalidateSize(); },
+    move: (x) => { const box = aside.getBoundingClientRect(); settings.splits.maplog = Math.round(clamp(((x - box.left) / box.width) * 100, 15, 85)); applySplits(); mappaneUi.map?.invalidateSize(); },
     done: splitSaved, reset: () => { delete settings.splits.maplog; applySplits(); } });
   // Map above the Logbook (stacked).
   addSplitter({ host: $('#logView'), edge: 'top', title: 'Drag to share the space between the map and the logbook',
-    move: (_x, y) => { const box = aside.getBoundingClientRect(); settings.splits.maplogv = Math.round(clamp(((y - box.top) / box.height) * 100, 15, 85)); applySplits(); map?.invalidateSize(); },
+    move: (_x, y) => { const box = aside.getBoundingClientRect(); settings.splits.maplogv = Math.round(clamp(((y - box.top) / box.height) * 100, 15, 85)); applySplits(); mappaneUi.map?.invalidateSize(); },
     done: splitSaved, reset: () => { delete settings.splits.maplogv; applySplits(); } });
   $('#btnLogPlace').addEventListener('click', () => {
     settings.logView.place = settings.logView.place === 'below' ? 'right' : 'below';
@@ -3577,10 +3317,10 @@ function applyDisplay(d = settings.display) {
   applyCvdColors(d.cvd, themeId);
   // Program colours on the map, band map and badges follow too.
   Object.assign(SIG_COLORS, SIG_COLORS_BASE, d.cvd && d.cvd !== 'off' ? CVD_COLORS[d.cvd].sigs : {});
-  mapLayersDirty = true;
+  mappaneUi.mapLayersDirty = true;
   $('#btnField').classList.toggle('on', !!d.field);
   r.setProperty('--font-ui', FONTS[d.font] ?? FONTS.system);
-  setTimeout(() => map?.invalidateSize(), 50);
+  setTimeout(() => mappaneUi.map?.invalidateSize(), 50);
 }
 const readDisplay = (): Settings['display'] => ({
   logBar: inp('#dLogBar').checked, base: Number(($('#dBase') as HTMLSelectElement).value), table: Number(($('#dTable') as HTMLSelectElement).value), menu: Number(($('#dMenu') as HTMLSelectElement).value) || undefined,
@@ -3643,7 +3383,7 @@ $('#btnGps').addEventListener('click', async () => {
 // ---- Location: GPS with a retry, then a manual fallback (src/ui/location.ts) ----
 const getLocation = initLocation({
   platform: () => platform, startText: () => inp('#sGrid')?.value ?? '', home: myLatLon,
-  tileUrl: customTiles,
+  tileUrl: mappaneUi.customTiles,
 });
 
 // Callsign lookup settings
@@ -4209,9 +3949,9 @@ async function renderAwards() {
     if (pane() !== 'map') setPane('map');
     setTimeout(() => {
       ensureMap();
-      if (!map) return;
+      if (!mappaneUi.map) return;
       gridLayer?.remove();
-      gridLayer = L.layerGroup(  [...a.grids.keys()].map((g) => L.rectangle(gridBounds(g), { color: goodColor(), weight: 0.6, fillOpacity: 0.25 }).bindTooltip(g))).addTo(map);
+      gridLayer = L.layerGroup(  [...a.grids.keys()].map((g) => L.rectangle(gridBounds(g), { color: goodColor(), weight: 0.6, fillOpacity: 0.25 }).bindTooltip(g))).addTo(mappaneUi.map);
       flash(`${a.grids.size} worked grids on the map — click Map twice to clear`);
     }, 100);
     dlgAwards.close();
@@ -4234,9 +3974,9 @@ const statsDeps = (): StatsDeps => ({
   showGrids: (grids) => {
     if (pane() !== 'map') setPane('map');
     setTimeout(() => {
-      ensureMap(); if (!map) return;
+      ensureMap(); if (!mappaneUi.map) return;
       gridLayer?.remove();
-      gridLayer = L.layerGroup(grids.map((g) => L.rectangle(gridBounds(g), { color: goodColor(), weight: 0.6, fillOpacity: 0.25 }).bindTooltip(g))).addTo(map);
+      gridLayer = L.layerGroup(grids.map((g) => L.rectangle(gridBounds(g), { color: goodColor(), weight: 0.6, fillOpacity: 0.25 }).bindTooltip(g))).addTo(mappaneUi.map);
       flash(`${grids.length} worked grids on the map — click Map twice to clear`);
     }, 100);
   },
@@ -4530,7 +4270,7 @@ propPill = initProp($('#propPill'), {
   latLon: () => gridToLatLon(settings.myGrid),
   rigBand: () => (st.connected ? bandOf(st.freqHz)?.name : null) ?? null,
   greyline: () => !!settings.mapOpts.greyline,
-  setGreyline: (on) => { settings.mapOpts = { ...settings.mapOpts, greyline: on }; save(settings); mapLayersDirty = true; renderMapExtras(); },
+  setGreyline: (on) => { settings.mapOpts = { ...settings.mapOpts, greyline: on }; save(settings); mappaneUi.mapLayersDirty = true; renderMapExtras(); },
 });
 setInterval(() => { if (settings.mapOpts.greyline) renderMapExtras(); }, 60_000);
 goalsUi = initGoals($('#goalStrip'), {
@@ -4550,7 +4290,7 @@ async function postedAlerts(call: string): Promise<Set<string>> {
   return out;
 }
 // Schedules and the trip planner load the first time they're opened (they're big, and most sessions don't use them).
-const offlineDeps: OfflineDeps = { customTiles, flash, android: isAndroid(), onSaved: () => drawSavedAreas() };
+const offlineDeps: OfflineDeps = { customTiles: mappaneUi.customTiles, flash, android: isAndroid(), onSaved: () => drawSavedAreas() };
 // Saved offline maps go a week after their activation or trip.
 setTimeout(() => void pruneAreas().then(() => drawSavedAreas()), 15_000);
 const plannerDeps: Parameters<typeof initPlanner>[0] = {
@@ -4562,16 +4302,16 @@ const plannerDeps: Parameters<typeof initPlanner>[0] = {
   locate: () => getLocation(),
   openTrip: (id) => void tripPlanner().then((t) => t.open(id)),
   nearby: (lat, lon, programs) => nearbyRefs(lat, lon, programs),
-  tileUrl: customTiles,
+  tileUrl: mappaneUi.customTiles,
   radioBands: () => radioBandList() ?? BANDS.map((b) => b.name),
   hasVhf: () => !$('#btnSats').classList.contains('gone'),
   showOnMap: (lat, lon, label) => {
     if (pane() !== 'map') setPane('map');
     setTimeout(() => {
       ensureMap();
-      if (!map) return;
-      map.setView([lat, lon], 12);
-      L.circleMarker([lat, lon], { radius: 7, color: '#fff', weight: 2, fillColor: '#f5a524', fillOpacity: 1 }).bindTooltip(esc(label), { permanent: true, direction: 'top' }).addTo(map);
+      if (!mappaneUi.map) return;
+      mappaneUi.map.setView([lat, lon], 12);
+      L.circleMarker([lat, lon], { radius: 7, color: '#fff', weight: 2, fillColor: '#f5a524', fillOpacity: 1 }).bindTooltip(esc(label), { permanent: true, direction: 'top' }).addTo(mappaneUi.map);
       flash('Map tiles you look at are kept for use without signal. For the whole area, use Save map for offline in Schedules');
     }, 150);
   },
@@ -4585,7 +4325,7 @@ const plannerDeps: Parameters<typeof initPlanner>[0] = {
 };
 const tripDeps: Parameters<typeof initTripPlanner>[0] = {
   getJson: httpGetJson, myGrid: () => settings.myGrid, myCall: () => settings.myCall, km: () => settings.units === 'km', flash,
-  tileUrl: customTiles,
+  tileUrl: mappaneUi.customTiles,
   activated: () => {
     const set = new Set<string>(Object.keys(importedActivated).map((r) => `POTA|${r.toUpperCase()}`));
     for (const q of qsos) for (const a of q.myActs?.length ? q.myActs : q.mySig && q.myRef ? q.myRef.split(',').map((r) => ({ sig: q.mySig!, ref: r.trim() })) : []) set.add(`${a.sig}|${a.ref.toUpperCase()}`);
@@ -4938,7 +4678,7 @@ function setActMode(on: boolean) {
   placeActEditor();
   if (on) actView.show();
   if (on) void suggestNearby();
-  else setTimeout(() => map?.invalidateSize(), 50);
+  else setTimeout(() => mappaneUi.map?.invalidateSize(), 50);
 }
 /** Return: back to the screen Activate was opened from (the Digital screen, or the spots). */
 function returnFromAct() {
