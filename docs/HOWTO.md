@@ -430,6 +430,8 @@ the settings):
   but slower to react).
 - **Slot lines with the time** (FT8/FT4): a thin line across the waterfall at each slot change, labelled with the UTC
   time, like WSJT-X.
+- **Decoded messages on the waterfall** (FT8/FT4, off unless you turn it on): each decode is written on the waterfall,
+  reading upwards at the station's audio frequency inside the slot it was heard in. CQs are green, messages to you red.
 
 **Getting going**
 - Choose **FT8** or **FT4**, then **Band…** to tune the radio to the band's digital frequency (DATA-U on the

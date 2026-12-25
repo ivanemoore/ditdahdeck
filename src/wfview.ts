@@ -18,6 +18,8 @@ export interface WfLook {
   smooth: number;
   /** Lines across the waterfall at each FT8/FT4 slot change, with the time. */
   slots: boolean;
+  /** Decoded FT8/FT4 messages written on the waterfall, inside the slot they were heard in. */
+  labels: boolean;
 }
 export const WF_LAYOUTS: { id: WfLayout; label: string }[] = [
   { id: 'wf', label: 'Waterfall only' },
@@ -26,12 +28,13 @@ export const WF_LAYOUTS: { id: WfLayout; label: string }[] = [
   { id: 'spec', label: 'Spectrum only' },
 ];
 /** The look from saved settings, with defaults for anything not set yet. */
-export function lookFrom(s: { wfPalette?: string; wfBright?: number; wfContrast?: number; wfLayout?: string; wfSpecPct?: number; wfSpeed?: string; wfSmooth?: number; wfSlots?: boolean }): WfLook {
+export function lookFrom(s: { wfPalette?: string; wfBright?: number; wfContrast?: number; wfLayout?: string; wfSpecPct?: number; wfSpeed?: string; wfSmooth?: number; wfSlots?: boolean; wfLabels?: boolean }): WfLook {
   const layout = (WF_LAYOUTS.some((l) => l.id === s.wfLayout) ? s.wfLayout : 'wf') as WfLayout;
   const speed = (['slow', 'normal', 'fast'].includes(s.wfSpeed ?? '') ? s.wfSpeed : 'normal') as WfSpeed;
   return {
     palette: s.wfPalette ?? 'classic', bright: s.wfBright ?? 6, contrast: s.wfContrast ?? 36, layout,
     specPct: clampPct(s.wfSpecPct ?? 40), speed, smooth: Math.max(0, Math.min(2, Math.round(s.wfSmooth ?? 0))), slots: s.wfSlots !== false,
+    labels: !!s.wfLabels,
   };
 }
 export const clampPct = (p: number) => Math.max(15, Math.min(80, Math.round(p)));
@@ -62,6 +65,9 @@ export class WfView {
   private peak: Float32Array | null = null;
   private n = 0;
   private lastSlot = -1;
+  /** Rows drawn so far, and the row count when each recent slot began (to place decoded messages in their slot). */
+  private rowsDrawn = 0;
+  private slotRow = new Map<number, number>();
   private dragging = false;
   private dragged = false;
   /** Draw on each new waterfall row (y = 0), e.g. a receive cursor that leaves a trail. */
@@ -138,6 +144,7 @@ export class WfView {
       for (let i = 0; i < rows; i++) {
         g.drawImage(this.hist, 0, 0, w, h - 1, 0, 1, w, h - 1);
         g.putImageData(row, 0, 0);
+        this.rowsDrawn++;
         this.onRow?.(g, w);
       }
       this.slotLine(g, w);
@@ -147,12 +154,14 @@ export class WfView {
 
   /** A line (and the time) across the waterfall when a new FT8/FT4 slot starts. */
   private slotLine(g: CanvasRenderingContext2D, w: number) {
-    if (!this.slots || !this.look.slots) { this.lastSlot = -1; return; }
+    if (!this.slots) { this.lastSlot = -1; return; }
     const now = this.slots.now(), slot = Math.floor(now / this.slots.ms);
     if (slot === this.lastSlot) return;
     const first = this.lastSlot < 0;
     this.lastSlot = slot;
-    if (first) return;
+    this.slotRow.set(slot, this.rowsDrawn);
+    for (const k of this.slotRow.keys()) if (k < slot - 8) this.slotRow.delete(k);
+    if (first || !this.look.slots) return;
     const dpr = window.devicePixelRatio || 1;
     g.fillStyle = 'rgba(255,255,255,.28)';
     g.fillRect(0, 0, w, Math.max(1, Math.round(dpr)));
@@ -162,6 +171,41 @@ export class WfView {
     g.textBaseline = 'top';
     g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(0,0,0,.6)'; g.strokeText(label, 4 * dpr, 2 * dpr);
     g.fillStyle = 'rgba(255,255,255,.8)'; g.fillText(label, 4 * dpr, 2 * dpr);
+  }
+
+  /**
+   * Write decoded messages on the waterfall: each one vertically at its audio frequency, reading upwards from where its
+   * slot began, cut to fit the slot. `slotMs` is the slot's start (epoch ms); `maxHz` is the frequency at the right edge.
+   */
+  label(slotMs: number, items: { hz: number; text: string; color: string }[], maxHz: number) {
+    if (!this.slots || !this.look.labels || this.look.layout === 'spec' || !items.length) return;
+    const start = this.slotRow.get(Math.floor(slotMs / this.slots.ms));
+    if (start === undefined) return;
+    const g = this.hist.getContext('2d');
+    if (!g) return;
+    const w = this.hist.width, dpr = window.devicePixelRatio || 1;
+    const y0 = this.rowsDrawn - start;          // where the slot began, counted down from the top (newest) row
+    const room = y0 - 4 * dpr;
+    if (y0 <= 0 || room < 20 * dpr || y0 > this.hist.height) return;
+    const size = Math.round(10 * dpr);
+    g.save();
+    g.font = `${size}px ui-monospace, Menlo, monospace`;
+    g.textBaseline = 'middle';
+    g.lineWidth = 3 * dpr; g.lineJoin = 'round';
+    for (const it of items) {
+      const x = (it.hz / maxHz) * w;
+      if (x < size || x > w - 2) continue;
+      let t = it.text;
+      while (t.length > 3 && g.measureText(t).width > room) t = `${t.slice(0, -2)}…`;
+      g.save();
+      g.translate(x, y0 - 2 * dpr);
+      g.rotate(-Math.PI / 2);
+      g.strokeStyle = 'rgba(0,0,0,.75)'; g.strokeText(t, 0, 0);
+      g.fillStyle = it.color; g.fillText(t, 0, 0);
+      g.restore();
+    }
+    g.restore();
+    this.paint();
   }
 
   /** Draw the spectrum and the waterfall history onto the canvas. */
@@ -221,7 +265,8 @@ export function lookMenuHtml(p: string, withSlots: boolean): string {
       <label data-specpct>Spectrum height <input type="range" id="${p}SpecPct" min="15" max="80" step="1" title="Or drag the line between the spectrum and the waterfall" /></label>
       <label>Speed <select id="${p}Speed"><option value="slow">Slow</option><option value="normal">Normal</option><option value="fast">Fast</option></select></label>
       <label>Smoothing <select id="${p}Smooth"><option value="0">Off</option><option value="1">Some</option><option value="2">Lots</option></select></label>
-      ${withSlots ? `<label class="wfchk"><span><input type="checkbox" id="${p}Slots" /> Slot lines with the time (FT8/FT4)</span></label>` : ''}
+      ${withSlots ? `<label class="wfchk"><span><input type="checkbox" id="${p}Slots" /> Slot lines with the time (FT8/FT4)</span></label>
+      <label class="wfchk"><span><input type="checkbox" id="${p}Labels" /> Decoded messages on the waterfall (CQs in green)</span></label>` : ''}
       <p class="hint">Shared by the Digital screen and the Waterfall strip.</p>
     </div></div>`;
 }
@@ -246,7 +291,7 @@ export function placeMenu(menu: HTMLElement, r: DOMRect, width: number) {
   }
 }
 
-type LookSettings = { wfPalette?: string; wfBright?: number; wfContrast?: number; wfLayout?: string; wfSpecPct?: number; wfSpeed?: string; wfSmooth?: number; wfSlots?: boolean };
+type LookSettings = { wfPalette?: string; wfBright?: number; wfContrast?: number; wfLayout?: string; wfSpecPct?: number; wfSpeed?: string; wfSmooth?: number; wfSlots?: boolean; wfLabels?: boolean };
 /** Wire up a look menu: fill it from settings, save changes, and call back so the views redraw. */
 export function bindLookMenu(root: ParentNode, p: string, s: () => LookSettings, save: () => void, changed: () => void) {
   const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>(`#${id}`)!;
@@ -261,6 +306,7 @@ export function bindLookMenu(root: ParentNode, p: string, s: () => LookSettings,
     $<HTMLSelectElement>(`${p}Speed`).value = l.speed;
     $<HTMLSelectElement>(`${p}Smooth`).value = String(l.smooth);
     const sl = root.querySelector<HTMLInputElement>(`#${p}Slots`); if (sl) sl.checked = l.slots;
+    const lb = root.querySelector<HTMLInputElement>(`#${p}Labels`); if (lb) lb.checked = l.labels;
     (menu.querySelector('[data-specpct]') as HTMLElement).hidden = l.layout !== 'scope' && l.layout !== 'fill';
   };
   fill();
@@ -283,6 +329,7 @@ export function bindLookMenu(root: ParentNode, p: string, s: () => LookSettings,
     x.wfSpeed = $<HTMLSelectElement>(`${p}Speed`).value;
     x.wfSmooth = Number($<HTMLSelectElement>(`${p}Smooth`).value);
     const sl = root.querySelector<HTMLInputElement>(`#${p}Slots`); if (sl) x.wfSlots = sl.checked;
+    const lb = root.querySelector<HTMLInputElement>(`#${p}Labels`); if (lb) x.wfLabels = lb.checked;
     (menu.querySelector('[data-specpct]') as HTMLElement).hidden = x.wfLayout !== 'scope' && x.wfLayout !== 'fill';
     changed();
   };

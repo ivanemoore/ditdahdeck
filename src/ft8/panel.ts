@@ -689,6 +689,11 @@ export function initFt8(deps: Ft8Deps) {
     for (const { p } of parsed) if (p.from && p.grid && /^[A-R]{2}\d{2}$/i.test(p.grid) && p.grid.toUpperCase() !== 'RR73') heardGrid.set(p.from, p.grid.toUpperCase());
     if (heardGrid.size > 3000) heardGrid.clear();
     bandGroup(slot, parsed, ctx);
+    // Optional: the messages written on the waterfall, in the slot they were heard (CQs green, to me red).
+    view.label(slot, parsed.map(({ d, p }) => ({
+      hz: d.freq, text: d.msg,
+      color: p.to === my ? '#ff8a8a' : p.kind === 'CQ' ? '#3ddc97' : 'rgba(255,255,255,.88)',
+    })), MAX_HZ);
     roster.add(slot, parsed.map(({ d, p }) => ({ d: { ...d, slot }, p })), my);
     renderRoster();
 
