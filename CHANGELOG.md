@@ -2,7 +2,7 @@
 
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
-## Next version
+## 1.0.0-beta.3
 - The Logbook ⋯ menu fits the window (opens upward when the logbook is low on the screen, scrolls if needed) and
   floats above the toolbar.
 - **Map tooltips no longer hide under the buttons:** when a spot's or contact's popup text overlaps Heard me or the
