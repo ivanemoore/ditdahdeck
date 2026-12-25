@@ -64,7 +64,7 @@ export class Ft8Engine {
   private book: HashCallBook | null = null;
   /** Calls the decoder should recognise when they arrive as a hash (<K7STY>): mine and the station I'm working. */
   private known = new Set<string>();
-  rememberCall(call: string | undefined) { const c = call?.trim().toUpperCase().replace(/^<|>$/g, ''); if (c && c.length >= 3) { this.known.add(c); this.book?.save(c); } }
+  rememberCall(call: string | undefined) { const c = call?.trim().toUpperCase().replace(/^<|>$/g, ''); if (c && c.length >= 3 && !c.includes('.')) { this.known.add(c); this.book?.save(c); } }
   private history: FT8History | null = null;
   private outCtx: AudioContext | null = null;
   private outId = '';

@@ -288,7 +288,6 @@ dlg.querySelector('form')!.addEventListener('change', (e) => {
   settingsApplyT = setTimeout(() => { applySettingsForm(false); D.settingsNav?.saved(); }, 350);
 });
 dlg.addEventListener('close', () => { clearTimeout(settingsApplyT); applySettingsForm(true); });
-/** "Reset" on a section: its fields go back to the defaults, then are saved. */
 /** The CW keyer form: show only what applies (mode for a paddle, the MIDI device for MIDI). */
 function syncKeyerForm() {
   const type = ($('#ckType') as HTMLSelectElement).value, midi = ($('#ckInput') as HTMLSelectElement).value === 'midi';
@@ -316,6 +315,7 @@ $('#ckTest').addEventListener('click', () => {
   const tone = Number(inp('#ckTone').value) || 600, vol = Number(inp('#ckVol').value) || 0.5, wpm = Number(inp('#ckWpm').value) || 20;
   void D.sidetone.playText('TEST', wpm, tone, vol);
 });
+/** "Reset" on a section: its fields go back to the defaults, then are saved. */
 function resetSettingsSection(sec: HTMLElement) {
   const fields = [...sec.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input[id], select[id], textarea[id]')];
   const real = D.settings;

@@ -1951,12 +1951,14 @@ tr.flashrow td { animation: flashrow 2.4s ease-out; }
 @media (min-width: 761px) { label:has(> #sRig) { flex: 2 1 15em; } #sRig { width: 100%; } }
 /* Logbook: put selected QSOs in an activation */
 .assignact { max-width: 560px; }
-.assignact .aaopt { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+.assignact .aaopt { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: nowrap; }
+.assignact .aaopt:has(> select) { flex-wrap: wrap; }
 .assignact .aaopt input[type=radio], .assignact .aaopt input[type=checkbox] { width: auto; margin: 0; }
 .assignact .aaopt select { max-width: 100%; flex: 1 1 260px; }
 .assignact .aanew { padding-left: 26px; display: grid; gap: 6px; }
-.assignact .aanew .row { display: flex; gap: 6px; }
-.assignact .aanew select { flex: 0 0 7.5em; }
+.assignact .aanew .row { display: flex; flex-direction: row !important; gap: 6px; }
+.assignact .aanew .row > * { min-width: 0; }
+.assignact .aanew select { flex: 0 0 7.5em; width: 7.5em; }
 .assignact .aanew input { flex: 1; }
 /* Settings → Display → Map: Heard me colours */
 .heardcols { align-items: center; flex-wrap: wrap; }

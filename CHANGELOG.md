@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Review fixes:** FT8 says why it won't call a station when both calls are portable/nonstandard (FT8 can't carry
+  two); the "Put selected in an activation" window lays out properly on phones; "What's new" opens at your
+  version's notes, and the "Updated" note replaces an older "is out" note instead of being lost.
 - **Heard me:** the summary (how many heard you, the farthest) shows while you hover the Heard me button, instead
   of covering the map all the time.
 - **FT8 DXpedition-style replies understood:** a station answering two at once (`K7STY RR73; W6CZ <W1AW/5AR> -10`)

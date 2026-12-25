@@ -6,6 +6,8 @@ export const VERSION_URL = 'https://www.ditdahdeck.com/version.json';
 export const RELEASES_URL = 'https://www.ditdahdeck.com/download.html';
 /** What changed in each version (the changelog on the website). */
 export const CHANGES_URL = 'https://www.ditdahdeck.com/changes.html';
+/** What's new, at that version's heading (the site makes "1.0.0-beta.3" into #100-beta3). */
+export const changesUrl = (version: string) => `${CHANGES_URL}#${version.toLowerCase().replace(/[^a-z0-9_-]/g, '')}`;
 
 export interface VersionInfo { version: string; date?: string; notes?: string; url?: string }
 

@@ -1,6 +1,6 @@
 // "A newer version is out": a bar with Get it / Later / Skip, and the Check for Updates menu item.
 import { openUrl } from '../android';
-import { CHANGES_URL, checkForUpdate, compareVersions, latestVersion, RELEASES_URL } from '../update';
+import { changesUrl, checkForUpdate, compareVersions, latestVersion, RELEASES_URL } from '../update';
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -25,7 +25,7 @@ export async function checkUpdates(manual: boolean, d: UpdateDeps) {
     const k = (e.target as HTMLElement).closest<HTMLElement>('[data-u]')?.dataset.u;
     if (!k) return;
     if (k === 'get') void openUrl(v.url || RELEASES_URL);
-    if (k === 'new') { void openUrl(CHANGES_URL); return; }
+    if (k === 'new') { void openUrl(changesUrl(v.version)); return; }
     if (k === 'skip') { try { localStorage.setItem('dd.updDismissed', v.version); } catch { /* storage off */ } }
     bar.remove();
   });
@@ -43,14 +43,15 @@ export function noticeUpdated(version: string, existing: boolean): boolean {
   let last = '';
   try { last = localStorage.getItem(LAST_KEY) ?? ''; localStorage.setItem(LAST_KEY, version); } catch { return false; }
   if (!last && !existing) return false;
-  if ((last && compareVersions(version, last) <= 0) || document.getElementById('updBar')) return false;
+  if (last && compareVersions(version, last) <= 0) return false;
+  document.getElementById('updBar')?.remove(); // just updated: an older "is out" bar no longer applies
   const bar = document.createElement('div');
   bar.id = 'updBar'; bar.className = 'updbar';
   bar.innerHTML = `<span>Updated to DitDahDeck ${esc(version)}${last ? ` (from ${esc(last)})` : ''}. Your settings, log and profiles carried over.</span><button type="button" class="sm primary" data-u="new">What's new</button><button type="button" class="sm" data-u="ok">OK</button>`;
   bar.addEventListener('click', (e) => {
     const k = (e.target as HTMLElement).closest<HTMLElement>('[data-u]')?.dataset.u;
     if (!k) return;
-    if (k === 'new') void openUrl(CHANGES_URL);
+    if (k === 'new') void openUrl(changesUrl(version));
     bar.remove();
   });
   document.body.append(bar);

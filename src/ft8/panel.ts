@@ -14,7 +14,7 @@ import { cqIsForMe, DEFAULT_CUSTOM_HUNT, HUNT_MODES, matches, pickTarget, tagsFo
 import { bindLookMenu, lookFrom, lookMenuHtml, WfView } from '../wfview';
 import { categoryOf, colorCss, colorsWithDefaults, COLOR_CATS } from './colors';
 import { ib, showHelp, tb, type HelpSection } from '../ui/help';
-import { afterTx, answer, callCq, fmtReport, newQso, onDecode, parse, txMessage, type Parsed, type Qso as SeqQso } from './messages';
+import { afterTx, answer, callCq, fmtReport, isStdCall, newQso, onDecode, parse, txMessage, type Parsed, type Qso as SeqQso } from './messages';
 
 export interface Ft8Contact { mode: DigiMode; call: string; grid?: string; rstSent: string; rstRcvd: string; freqHz: number; timeOn: string; country?: string }
 export interface Ft8Deps {
@@ -1126,6 +1126,11 @@ export function initFt8(deps: Ft8Deps) {
 
   function pick(d: Ft8Decode, p: Parsed, auto = false) {
     if (!checkReady()) return;
+    // FT8 can carry one nonstandard call per message, not two: W1AW/5AR can't work PJ4/K7STY.
+    if (p.from && !isStdCall(p.from) && !isStdCall(deps.settings().myCall)) {
+      if (!auto) mineNote(`Can't call ${p.from}: FT8 can't carry two portable or nonstandard calls (yours and theirs) in one message`);
+      return;
+    }
     qso = answer(p, d.snr, d.freq, deps.settings().myCall);
     qsoStart = d.slot;
     txEven = !engine.isEven(d.slot);

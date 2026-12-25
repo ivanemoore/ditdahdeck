@@ -376,7 +376,7 @@ function openAssignActivation() {
     ${now.length ? `<label class="aaopt"><input type="radio" name="aa" value="now" checked> The one set now: <b>${esc(actsLabel(now))}</b></label>` : ''}
     ${past.length ? `<label class="aaopt"><input type="radio" name="aa" value="past"${now.length ? '' : ' checked'}> One from the log: <select id="aaPast">${past.map((p, i) => `<option value="${i}">${esc(p.day)} · ${esc(p.label)} · ${p.count} QSO${p.count === 1 ? '' : 's'}</option>`).join('')}</select></label>` : ''}
     <label class="aaopt"><input type="radio" name="aa" value="new"${now.length || past.length ? '' : ' checked'}> A new one:</label>
-    <div class="aanew">${[0, 1, 2].map((i) => `<div class="row"><select class="aaSig">${progs(i === 0 ? 'POTA' : '')}</select><input class="aaRef" placeholder="${i === 0 ? 'US-4432' : 'another reference (optional)'}" autocapitalize="characters" spellcheck="false"></div>`).join('')}</div>
+    <div class="aanew">${[0, 1, 2].map((i) => `<div class="row"><select class="aaSig">${progs(i === 0 ? 'POTA' : '')}</select><input class="aaRef" placeholder="${i === 0 ? 'US-4432' : 'optional'}" autocapitalize="characters" spellcheck="false"></div>`).join('')}</div>
     <label class="aaopt"><input type="radio" name="aa" value="none"> No activation (take them out of one)</label>
     <label class="aaopt" id="aaSetWrap"><input type="checkbox" id="aaSet"${hasToday && !now.length ? ' checked' : ''}> Also make it the activation I'm on now (new contacts go in it too)</label>
     <p class="hint" id="aaWarn"></p>
