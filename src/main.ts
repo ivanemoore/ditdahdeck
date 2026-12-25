@@ -2582,7 +2582,20 @@ $('#btnCal').addEventListener('click', async () => {
 });
 $('#btnLogbook').addEventListener('click', () => setPane('log'));
 // "⋯" menu
-$('#btnLogMore').addEventListener('click', (e) => { e.stopPropagation(); $('#logMore').hidden = !$('#logMore').hidden; });
+$('#btnLogMore').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const m = $('#logMore');
+  m.hidden = !m.hidden;
+  if (m.hidden || window.matchMedia('(max-width: 700px)').matches) return;
+  // Fit the window: open downward if there's room, otherwise upward (the logbook below the map), scrolling if needed.
+  const r = $('#btnLogMore').getBoundingClientRect();
+  const below = window.innerHeight - r.bottom - 12, above = r.top - 12;
+  m.style.maxHeight = '';
+  const want = m.scrollHeight;
+  const up = want > below && above > below;
+  m.classList.toggle('up', up);
+  m.style.maxHeight = `${Math.max(160, up ? above : below)}px`;
+});
 document.addEventListener('click', () => { $('#logMore').hidden = true; });
 // ADIF import → history
 $('#btnImport').addEventListener('click', () => inp('#fImport').click());

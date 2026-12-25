@@ -417,6 +417,7 @@ dialog .row > label { min-width: 0; }
 .pmenu button { text-align: left; border: 0; background: transparent; min-height: 34px; font-size: 13px; }
 .pmenu button:hover { background: var(--bg); }
 .pmenu.logmenu { max-height: calc(100vh - 200px); overflow-y: auto; }
+.pmenu.logmenu.up { top: auto; bottom: calc(100% + 4px); }
 .pmenu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
 .pmenu button.danger { color: var(--bad); }
 
