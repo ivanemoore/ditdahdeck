@@ -28,6 +28,32 @@ export function activationGroups(list: Qso[], sig?: string): ActGroup[] {
   }).sort((a, b) => b.date.localeCompare(a.date) || a.sig.localeCompare(b.sig) || a.ref.localeCompare(b.ref));
 }
 
+/**
+ * Activations as outings: one reference's QSOs split wherever there's a gap of more than `gapH` hours, so an evening
+ * activation that runs past 00:00 UTC stays one, and two trips to the same park on one day are two. `date` is the UTC
+ * date of the outing's first QSO.
+ */
+export function activationOutings(list: Qso[], gapH = 3): ActGroup[] {
+  const m = new Map<string, Qso[]>();
+  for (const q of list) for (const a of actsOf(q)) {
+    const k = `${a.sig}|${a.ref.toUpperCase()}`;
+    (m.get(k) ?? m.set(k, []).get(k)!).push(q);
+  }
+  const out: ActGroup[] = [];
+  for (const [k, qs] of m) {
+    const [sig, ref] = k.split('|');
+    qs.sort((x, y) => x.timeOn.localeCompare(y.timeOn));
+    let cur: Qso[] = [];
+    const flush = () => { if (cur.length) out.push({ sig, ref, date: cur[0].timeOn.slice(0, 10), qsos: cur }); cur = []; };
+    for (const q of qs) {
+      if (cur.length && Date.parse(q.timeOn) - Date.parse(cur[cur.length - 1].timeOn) > gapH * 3600_000) flush();
+      cur.push(q);
+    }
+    flush();
+  }
+  return out.sort((a, b) => b.qsos[0].timeOn.localeCompare(a.qsos[0].timeOn) || a.sig.localeCompare(b.sig) || a.ref.localeCompare(b.ref));
+}
+
 /** The QSO as it belongs in one reference's file: only that reference as MY_ fields. */
 export const forRef = (q: Qso, sig: string, ref: string): Qso => ({ ...q, mySig: sig, myRef: ref, myActs: [{ sig, ref }] });
 

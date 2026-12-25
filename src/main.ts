@@ -74,7 +74,7 @@ import { initProp } from './ui/prop';
 import { nightPolygon, sunElevation } from './solar';
 import { parseJs8, parseWsjtx } from './net/companion';
 import { computeAwards, gridBounds, US_STATES, type ModeClass } from './awards';
-import { activationFile, activationGroups, ACT_GOALS as FILE_GOALS, type ActGroup } from './actfiles';
+import { activationFile, activationGroups, activationOutings, ACT_GOALS as FILE_GOALS, type ActGroup } from './actfiles';
 import { Alerter, alertReason, notify, parseActivatedParks, parseParkList, reasonKind } from './alerts';
 import { PskReporter } from './net/pskreporter';
 import { parse as parseFt8 } from './ft8/messages';
@@ -4928,6 +4928,8 @@ $('#btnRespot').addEventListener('click', () => { if (spottedThisActivation()) v
 const actSummary = initSummary({
   list: () => logSummaries(),
   km: () => settings.units === 'km', flash,
+  groupBy: () => settings.sumBy ?? 'outing',
+  setGroupBy: (g) => { settings.sumBy = g; save(settings); },
   savePng: async (name, blob) => {
     const f = new File([blob], name, { type: 'image/png' });
     try { if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; } } catch { /* fall back */ }
@@ -4935,10 +4937,10 @@ const actSummary = initSummary({
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   },
 });
-/** Every activation in the log (one per UTC day and set of references, like the logbook and the log files). */
+/** Every activation in the log: one per outing, or per UTC day and set of references (like the log files). */
 function logSummaries(): ActSummary[] {
   const by = new Map<string, { refs: ActSummary['refs']; qsos: Qso[] }>();
-  for (const g of activationGroups(qsos)) {
+  for (const g of (settings.sumBy === 'day' ? activationGroups : activationOutings)(qsos)) {
     // A two-fer's references have the same QSOs: one summary for them.
     const k = `${g.date}|${g.qsos.map((q) => q.id).join(',')}`;
     const e = by.get(k) ?? by.set(k, { refs: [], qsos: g.qsos }).get(k)!;

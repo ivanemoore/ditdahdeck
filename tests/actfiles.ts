@@ -1,4 +1,4 @@
-import { activationFile, activationGroups, sotaCsv } from '../src/actfiles';
+import { activationFile, activationGroups, activationOutings, sotaCsv } from '../src/actfiles';
 import type { Qso } from '../src/log/qso';
 let failed = 0;
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) failed++; };
@@ -21,4 +21,11 @@ const fp = activationFile(g.find((x) => x.sig === 'POTA')!, 'K7STY', '1');
 ok(fp.name === 'K7STY@US-1061-20261219.adi' && fp.text.includes('<MY_POTA_REF:7>US-1061') && !fp.text.includes('MY_SOTA_REF'), 'POTA file has only the park');
 const fw = activationFile(g.find((x) => x.sig === 'WWFF')!, 'K7STY', '1');
 ok(fw.name === 'K7STY@KFF-1061 20261219.adi' && fw.text.includes('<MY_WWFF_REF:8>KFF-1061') && fw.text.includes('<MY_SIG:4>WWFF'), 'WWFF file name and fields');
+// Outings: an evening activation across 00:00 UTC is one; a second visit the same day is another.
+const P = [{ sig: 'POTA', ref: 'US-0001' }];
+const night = [q('A1', '2026-12-20T23:40:00Z', 14074000, 'FT8', P), q('A2', '2026-12-21T00:20:00Z', 14074000, 'FT8', P), q('A3', '2026-12-21T01:05:00Z', 14074000, 'FT8', P),
+  q('A4', '2026-12-21T18:00:00Z', 14074000, 'FT8', P), q('A5', '2026-12-21T18:30:00Z', 14074000, 'FT8', P)];
+const byDay = activationGroups(night), byOuting = activationOutings(night);
+ok(byDay.length === 2 && byDay.some((x) => x.qsos.length === 4), 'by UTC day: Dec 20 (1) and Dec 21 (4)');
+ok(byOuting.length === 2 && byOuting.find((x) => x.date === '2026-12-20')?.qsos.length === 3 && byOuting[0].qsos.length === 2, 'by outing: the night (3, across midnight) and the next afternoon (2)');
 if (failed) { console.log(`${failed} failed`); process.exit(1); } else console.log('All activation file tests passed');

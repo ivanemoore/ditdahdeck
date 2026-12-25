@@ -133,6 +133,9 @@ export interface SummaryDeps {
   km(): boolean;
   flash(m: string, bad?: boolean): void;
   savePng(name: string, blob: Blob): Promise<void>;
+  /** Group the log's activations by outing (QSOs with no long gap, across midnight UTC) or by UTC day. */
+  groupBy(): 'outing' | 'day';
+  setGroupBy(g: 'outing' | 'day'): void;
 }
 /** The same activation (the log's and the one just shown can list their references in another order). */
 const same = (a: ActSummary, b: ActSummary) => a.date === b.date && a.first === b.first && a.count === b.count;
@@ -141,7 +144,8 @@ export function initSummary(d: SummaryDeps) {
   const dlg = document.createElement('dialog');
   dlg.id = 'dlgActSum';
   dlg.innerHTML = `<form method="dialog">
-    <div class="sumhead sumtop"><h2>Activation summary</h2><select id="sumPick" class="sm" aria-label="Activations in your log"></select></div>
+    <div class="sumhead sumtop"><h2>Activation summary</h2><select id="sumPick" class="sm" aria-label="Activations in your log"></select>
+      <select id="sumBy" class="sm" aria-label="Group activations" title="By outing: QSOs without a gap of more than 3 hours, even across midnight UTC. By UTC day: one per reference per UTC date (how POTA counts)."><option value="outing">By outing</option><option value="day">By UTC day</option></select></div>
     <div class="sumhead sumtools"><span class="segbtns" role="group" aria-label="Show contacts as"><button type="button" class="sm" data-sumview="map">Map</button><button type="button" class="sm" data-sumview="compass">Compass</button></span><span class="spacer"></span>
       <button type="button" class="sm" id="sumSave">${icon('share')} Save picture</button><button value="close" class="sm">Close</button></div>
     <canvas id="sumCanvas" class="sumcanvas"></canvas>
@@ -175,6 +179,16 @@ export function initSummary(d: SummaryDeps) {
     if (cur) pick.value = String(Math.max(0, shown.findIndex((s) => same(s, cur!))));
   };
   pick.addEventListener('change', () => { cur = shown[Number(pick.value)] ?? cur; draw(); note(); });
+  const by = dlg.querySelector<HTMLSelectElement>('#sumBy')!;
+  by.addEventListener('change', () => {
+    d.setGroupBy(by.value === 'day' ? 'day' : 'outing');
+    // Show the regrouped activation that holds the first QSO of the one on screen.
+    const first = cur?.first;
+    cur = null;
+    const list = d.list();
+    cur = (first ? list.find((s) => s.first <= first && first <= s.last) : undefined) ?? list[0] ?? null;
+    fillPick(); draw(); note();
+  });
   const note = () => { dlg.querySelector('#sumNote')!.textContent = cur && cur.points.length < cur.count ? `${cur.count - cur.points.length} contact${cur.count - cur.points.length === 1 ? '' : 's'} without a grid or location aren't on the map.` : ''; };
   dlg.querySelector('#sumSave')!.addEventListener('click', () => {
     if (!cur) return;
@@ -186,6 +200,7 @@ export function initSummary(d: SummaryDeps) {
       cur = s && s.count ? s : d.list()[0] ?? null;
       if (s && !s.count && cur) d.flash('No QSOs logged for this activation yet: showing your last one');
       if (!cur) { d.flash('No activations in your log yet: QSOs logged with a reference (on the Activate page) make one', true); return; }
+      by.value = d.groupBy();
       fillPick(); draw(); note();
       dlg.showModal();
     },

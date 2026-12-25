@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Activation summaries by outing or by UTC day.** A menu in the summary window: by outing (the default) keeps an
+  activation that runs past 00:00 UTC together and splits two visits on one day (a gap of more than 3 hours);
+  by UTC day matches how POTA counts.
 - **Heard me on the map is shorter:** "126 heard you (PSK 126) · farthest VK7JJ 8,224 mi" on one line, cut with … on a
   narrow map; the full sentence is on hover.
 - **Android: pick the USB sound card** (Settings → Advanced → Radio's USB sound card → Use) when two are plugged in,

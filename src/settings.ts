@@ -102,6 +102,8 @@ export interface Settings {
   goals?: import('./goals').Goal[];
   streakKind?: 'hunt' | 'any';
   goalStrip?: boolean;
+  /** Activation summaries: one per outing (no gap over 3 h, across midnight UTC) or one per UTC day. Default outing. */
+  sumBy?: 'outing' | 'day';
   /** CAT port: auto = use the last port that worked (ask if it's missing or fails), ask = always ask, fixed = the one picked in Settings. */
   catPort: CatPort;
   /** Radio tuning: the CW offset (pitch) and the filter widths set on mode changes. */
