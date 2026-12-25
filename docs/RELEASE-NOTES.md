@@ -1,14 +1,24 @@
 > ⚠️ **Windows and Linux are untested.** These versions are brand new: they build, but nobody has used them with a radio yet. Expect problems, keep a copy of your log, and please tell us how it goes.
 
-### New in 1.0.0-beta.2
-- **Fix: sync between devices could wipe logs imported from other apps.** If you used sync in beta.1, update every
-  device, then on the one that had the imported logs use Settings → Sync & backup → **Recover imported logs…**.
-- **Windows and Linux** versions (including Raspberry Pi), **untested so far**.
-- **Download your QSOs from QRZ, LoTW and Club Log** (Logbook ⋯).
-- **Tiles on the Air:** send tile activations to Tiles; self-spots go straight to Tiles.
-- **PARC Community:** self-spots, QRT and log uploads, with your own PARC API key.
-- **Anonymous usage statistics**, only if you say yes when the app first opens. Totals at
-  [ditdahdeck.com/stats](https://www.ditdahdeck.com/stats.html).
+### New in 1.0.0-beta.3
+- **More radios:** Yaesu FT-891, FT-991/991A, FTDX10, FTDX101D/MP, FTX-1 and FT-817/818/857/897; Icom IC-7300, IC-705,
+  IC-7610, IC-9700 and IC-7100; Kenwood TS-480, TS-590, TS-890 and TS-990; Elecraft KX2, KX3, K3 and K4; FlexRadio
+  6000/8000; Xiegu X6100, X6200, G106 and X5105; Hamlib rigctld and FLRig. Most aren't confirmed on real hardware yet:
+  the app asks you to report how it went the first time you connect one.
+- **Find my radio** (Settings → Radio): detects the radio, port, speed and CI-V address.
+- **JS8 built in**, with automatic replies, logging and two speeds at once; JS8 stations on the map.
+- **FT8:** portable and nonstandard calls fixed (W1AW/5AR no longer heard you as "K7ST"), DXpedition **Hound mode**,
+  combined DXpedition replies understood, and CQ no longer stops after one QSO.
+- **Transmit by CAT, VOX or a serial line** (Digirig and similar), and CW keying on a serial line.
+- **Logbook:** put QSOs in an activation afterwards (for when you forgot to set it up first).
+- **Map:** OpenFreeMap maps in several styles, colours you choose for Heard me and your QSOs, the Heard me summary on
+  hover.
+- **More modes:** Contestia, an fldigi bridge, WSPR compound calls, decoded FT8 messages on the waterfall.
+- **Android:** radio audio through Android's own audio system (fixes the FT-710 dropping off USB), choose the USB sound
+  card, phone Log tab shows the whole logbook.
+- After updating, a note confirms your settings carried over and links to what's new.
+
+The full list is at [ditdahdeck.com/changes](https://www.ditdahdeck.com/changes.html).
 
 **This is a beta for public testing.** DitDahDeck works, but expect rough edges. Before you start, export your log
 from any app you use now (ADIF), and in DitDahDeck use Logbook ⋯ → Export ADIF now and then.

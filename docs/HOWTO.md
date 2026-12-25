@@ -760,6 +760,9 @@ narrow, its filters fold away behind **Filters ▾**, which shows how many are s
   activation** to take them out of one. Tick **Also make it the activation I'm on now** to carry on logging into it.
   It changes the QSOs on this device; if they were already sent to an online logbook, send them again or fix them
   there. **Undo** puts them back.
+
+  ![Putting three QSOs made before the activation was set up into a new one, US-0001](howto/33-assign-activation.png)
+
 - **Cabrillo contest logs:** most contest sponsors (ARRL, CQ, NCJ and others) want a Cabrillo log. **Export
   Cabrillo (what's shown)** and **Export selected as Cabrillo** in the ⋯ menu, **Cabrillo** on each day, and
   **Cabrillo log…** on a contest in the calendar all open the same window. If the QSOs fall in a contest on the
