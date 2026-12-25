@@ -4,27 +4,12 @@ import './styles.css';
 import { icon } from './ui/icons';
 import 'leaflet/dist/leaflet.css';
 import { BANDS, bandOf, CW_SEGMENTS, inPhoneSegment } from './bands';
-import { Ft710 } from './radio/ft710';
-import { G90, isXiegu, XIEGU_MODELS, type XieguModelId } from './radio/g90';
-import { Ft817 } from './radio/ft817';
-import { detectRadio, type PortToProbe } from './radio/detect';
-import { SimFt817Transport } from './transport/sim-ft817';
-import { isYaesuNew, yaesuModel } from './radio/yaesu-models';
-import { SimG90Transport } from './transport/sim-g90';
-import { Qmx } from './radio/qmx';
-import { isKenwoodFamily, Kenwood, kenwoodModel } from './radio/kenwood';
-import { SimKenwoodTransport } from './transport/sim-kenwood';
-import { FlexRadio } from './radio/flex';
-import { SimFlexTransport } from './transport/sim-flex';
-import { TrUsdx } from './radio/trusdx';
-import { defaultManualRig, ManualRadio } from './radio/manual';
-import { SimTrUsdxTransport } from './transport/sim-trusdx';
-import { SimQmxTransport } from './transport/sim-qmx';
+import { isXiegu } from './radio/g90';
+import { ManualRadio } from './radio/manual';
 import type { Mode, Radio, RadioState, RigControl, Transport } from './radio/types';
 import { emptyState } from './radio/types';
-import { SimFt710Transport } from './transport/sim-ft710';
 import { defaultCwKeyer, defaultTuning, load, save, settingsLoadNote, rigInfo, type CwKeyerSettings, type RigModel, type RigProfile, type Settings } from './settings';
-import { AndroidKeyPort, AndroidUsbTransport, TcpTransport, WebSerialKeyPort, WebSerialTransport, canSendUdp, listUsbSerial, pickSerial, platform, serialSupported, setUsbChooser, usbKey, usbLabel } from './platform';
+import { AndroidUsbTransport, WebSerialTransport, canSendUdp, platform, serialSupported } from './platform';
 import { adifMode, defaultRst, loadFullLog, loadLog, logLoadReport, newId, saveLog, type Qso } from './log/qso';
 import { backfillDistance } from './log/logview';
 import { WsjtxBroadcaster } from './net/udplog';
@@ -34,19 +19,16 @@ import { openPullBooks } from './ui/pullbooks';
 import { modeKey, PROGRAMS, rigModeForSpot, SpotholeFeed, type Spot } from './spots/spots';
 import { queueFailed, routeFor, sendSelfSpots, type SelfSpot, type SpotResult } from './spots/selfspot';
 import { cachedRef, nearbyRefs } from './spots/refs';
-import { isFt817Family, isIcom, isNetRig, NET_PORTS, type OpMode } from './settings';
-import { Icom, icomModel } from './radio/icom';
-import { RigctldRadio } from './radio/rigctld';
-import { FlrigRadio } from './radio/flrig';
+import { isIcom, isNetRig, type OpMode } from './settings';
 import { activeRefs, activationLabel, defaultPtt, defaultSerialLines, lineStates, methodLine } from './settings';
 import { setAudioRate, setAudioLog } from './audiorate';
-import { baseCall, lookupCall, type CallInfo, type Provider } from './lookup/callbook';
-import { initFt8, type Ft8Contact } from './ft8/panel';
-import { guessRadioDevice, listAudioDevices } from './ft8/engine';
+import { baseCall, lookupCall, type Provider } from './lookup/callbook';
+import { initFt8 } from './ft8/panel';
+import { listAudioDevices } from './ft8/engine';
 import { CVD_COLORS } from './themes';
 import { isUploaded } from './net/uploads';
 import { entriesBetween, splitSeriesEvents } from './calendar';
-import { askBatteryExempt, BluetoothTransport, isAndroid, keepingRunning, listBluetooth, notify as phoneNotify, openUrl, vibrate } from './android';
+import { askBatteryExempt, isAndroid, keepingRunning, openUrl, vibrate } from './android';
 import { initStartupNotices } from './ui/startnotices';
 import { initEventsEditor } from './ui/eventseditor';
 import { crashNotice, desktopNotify, initDesktop, macChecks, showChecks } from './desktop';
@@ -56,8 +38,7 @@ import { initPhone } from './ui/phone';
 import { eventsFor, isActive, newEvent, progress, progressLabel, stillNeeds, upgradeEvents, type EventDef } from './events';
 import { isPotaRef } from './spots/hide';
 import { playSound, type SoundId } from './sounds';
-import { LineKeyer, type KeyLine, type KeyPort } from './cwkey';
-import { webSerialSupported } from './transport/webserial';
+import { type KeyLine, type KeyPort } from './cwkey';
 import { CwDecoder } from './digi/cwdecode';
 import { QsoForm, type QsoFields, type QsoFormDeps } from './ui/qsoform';
 import { ActivateView } from './activate';
@@ -74,8 +55,7 @@ import { PskReporter } from './net/pskreporter';
 import { parse as parseFt8 } from './ft8/messages';
 import { dxccOf, loadDxcc } from './dxcc';
 import { httpGetJson, httpRequest, udpSend } from './platform';
-import { bearing, distanceMiles, gridToLatLon, latLonToGrid } from './geo';
-import { fmtDist } from './units';
+import { gridToLatLon, latLonToGrid } from './geo';
 import { buildSettingsNav, type SettingsNav } from './ui/settingsnav';
 import { cwHelp, showHelp, ssbHelp } from './ui/help';
 import { Sidetone } from './cw/sidetone';
@@ -98,6 +78,8 @@ import { initSettingsDialog } from './ui/settingsdialog';
 import { initCwStrip } from './ui/cwstrip';
 import { initUploadsUi } from './ui/uploadsui';
 import { initActDash } from './ui/actdash';
+import { initLogBar } from './ui/logbar';
+import { initRadioConnect } from './ui/radioconnect';
 // Statistics and the calendar load when first opened.
 const openStatsUi = async (d: StatsDeps) => (await import('./ui/stats')).openStats(d);
 
@@ -474,9 +456,9 @@ const cwstripUi: cwstripUiT = initCwStrip({
   get flash() { return flash; },
   get getKeyer() { return getKeyer; },
   get isCwStripShown() { return isCwStripShown; },
-  get keyer() { return keyer; },
+  get keyer() { return radioconnectUi.keyer; },
   get keyerS() { return keyerS; },
-  get lineKeying() { return lineKeying; },
+  get lineKeying() { return radioconnectUi.lineKeying; },
   get log() { return log; },
   get logQso() { return logQso; },
   get powerOk() { return powerOk; },
@@ -695,7 +677,7 @@ const mappaneUi: mappaneUiT = initMapPane({
   get selectedSpot() { return selectedSpot; },
   get settings() { return settings; },
   get showMap() { return showMap; },
-  get spotOf() { return spotOf; },
+  get spotOf() { return logbarUi.spotOf; },
   get spotTags() { return spotTags; },
   get st() { return st; },
   get tuneToSpot() { return tuneToSpot; },
@@ -1038,224 +1020,52 @@ const qTime = inp('#qTime'), qNotes = inp('#qNotes');
 const qSig = $('#qSig') as HTMLSelectElement, qMode = $('#qMode') as HTMLSelectElement;
 let qFreqTouched = false, qModeTouched = false, qTimeTouched = false;
 qFreq.addEventListener('input', () => { qFreqTouched = true; });
-qMode.addEventListener('change', () => { qModeTouched = true; setRstDefaults(true); });
-qTime.addEventListener('input', () => { qTimeTouched = true; });
-
-function updateQInfo() {
-  const call = qCall.value.trim().toUpperCase();
-  const sp = selectedSpot && selectedSpot.call === call ? selectedSpot : spots.find((s) => s.call === call) ?? null;
-  const ci = callInfo && callInfo.call === call ? callInfo : null;
-  const parts: string[] = [];
-  if (call && activeRefs(settings).length && ((sp && sp.sig !== 'DX' && sp.refs.length) || qRef.value.trim())) parts.push('<b class="p2p" title="Park-to-park: you are both activating">P2P</b>');
-  const name = ci?.name ?? sp?.opName;
-  if (name) parts.push(`<b>${esc(name)}</b>`);
-  if (sp?.refs[0]?.name) parts.push(esc(sp.refs[0].name));
-  const where = ci ? [ci.qth, ci.country && !/^united states/i.test(ci.country) ? ci.country : ''].filter(Boolean).join(', ') : sp?.location;
-  if (where) parts.push(esc(where));
-  if (ci?.grid) parts.push(`<span class="mono">${esc(ci.grid)}</span>`);
-  const home = myLatLon();
-  // Distance: to the activation site when it's a spot, otherwise to the station's address.
-  const pt: [number, number] | null = sp?.lat !== undefined && sp.lon !== undefined ? [sp.lat, sp.lon]
-    : ci?.lat !== undefined && ci.lon !== undefined ? [ci.lat, ci.lon] : ci?.grid ? gridToLatLon(ci.grid) : null;
-  if (home && pt) parts.push(fmtDist(distanceMiles(home, pt), settings.units), `${Math.round(bearing(home, pt))}°`);
-  renderWorkedBefore(call);
-  const lk = $('#qInfo').dataset.lk ?? '';
-  const status = !call ? '' : lk === 'pending' ? ' <span class="hint">looking up…</span>'
-    : lk === 'notfound' && !parts.length ? '<span class="hint">Not found in callbook</span>'
-      : lk.startsWith('err:') ? ` <span class="warn" title="${esc(lk.slice(4))}">⚠ lookup failed</span>` : '';
-  const src = ci ? ` <span class="hint">· ${esc(ci.source)}</span>` : '';
-  $('#qInfo').innerHTML = parts.length ? parts.join(' · ') + src + status
-    : status || `<span class="hint">${call ? 'No info' : 'Tap a spot or type a call'}</span>`;
-}
-/** Worked-before strip above the log bar: past QSOs with this station (own log + imported history). */
-function renderWorkedBefore(call: string) {
-  const strip = $('#wbStrip');
-  const prior = call.length >= 3 ? workedWith(call) : [];
-  if (!prior.length) { strip.hidden = true; strip.innerHTML = ''; return; }
-  const bands = [...new Set(prior.map((q) => bandOf(q.freqHz)?.name).filter(Boolean))];
-  const modes = [...new Set(prior.map((q) => q.mode))];
-  const today = new Date().toISOString().slice(0, 10);
-  const curBand = bandOf(st.connected ? st.freqHz : parseFloat(qFreq.value) * 1000 || 0)?.name;
-  const dupe = prior.some((q) => q.timeOn.slice(0, 10) === today && bandOf(q.freqHz)?.name === curBand);
-  strip.hidden = false;
-  strip.innerHTML = `<b class="${dupe ? 'warn' : ''}">${dupe ? '⚠ Worked today on this band · ' : ''}Worked ${esc(baseCall(call))} ${prior.length}×</b>
-    <span class="hint">${esc(bands.map((b) => `${b}m`).join(' '))} · ${esc(modes.join(' '))} · since ${prior[prior.length - 1].timeOn.slice(0, 10)}</span>
-    ${prior.slice(0, 8).map((q) => `<span class="wbq" title="${esc([q.call, q.rstSent && `${q.rstSent}/${q.rstRcvd}`, q.name, q.comment].filter(Boolean).join(' · '))}">${q.timeOn.slice(0, 10)} <b>${bandOf(q.freqHz)?.name ?? '?'}m</b> ${esc(q.mode)}${q.theirRef ? ` <span class="ref">${esc(q.theirRef)}</span>` : ''}</span>`).join('')}
-    ${prior.length > 8 ? `<span class="hint">+${prior.length - 8} more</span>` : ''}`;
-}
-qCall.addEventListener('input', () => {
-  if (selectedSpot && selectedSpot.call !== qCall.value.trim().toUpperCase()) selectedSpot = null;
-  updateQInfo();
+// logbar: src/ui/logbar.ts
+type logbarUiT = ReturnType<typeof initLogBar>;
+const logbarUi: logbarUiT = initLogBar({
+  get actGoal() { return actGoal; },
+  get activationQsos() { return activationQsos; },
+  get autoUpload() { return autoUpload; },
+  get cwstripUi() { return cwstripUi; },
+  get esmEnter() { return esmEnter; },
+  get flash() { return flash; },
+  get log() { return log; },
+  get myLatLon() { return myLatLon; },
+  get offerUndo() { return offerUndo; },
+  get phone() { return phone; },
+  get qCall() { return qCall; },
+  get qFreq() { return qFreq; },
+  get qFreqTouched() { return qFreqTouched; }, set qFreqTouched(v) { qFreqTouched = v; },
+  get qMode() { return qMode; },
+  get qModeTouched() { return qModeTouched; }, set qModeTouched(v) { qModeTouched = v; },
+  get qNotes() { return qNotes; },
+  get qRcvd() { return qRcvd; },
+  get qRef() { return qRef; },
+  get qSent() { return qSent; },
+  get qSig() { return qSig; },
+  get qTime() { return qTime; },
+  get qTimeTouched() { return qTimeTouched; }, set qTimeTouched(v) { qTimeTouched = v; },
+  get qsos() { return qsos; },
+  get remember() { return remember; },
+  get renderLog() { return renderLog; },
+  get renderSpots() { return renderSpots; },
+  get selectedSpot() { return selectedSpot; }, set selectedSpot(v) { selectedSpot = v; },
+  get settings() { return settings; },
+  get spots() { return spots; },
+  get st() { return st; },
+  get stopRepeat() { return stopRepeat; },
+  get strip() { return strip; },
+  get udp() { return udp; },
+  get workedWith() { return workedWith; },
 });
-
-// ---- Callsign lookup (QRZ / HamQTH / HamDB / Callook / Spothole) ----
-let callInfo: CallInfo | null = null;
-let lookupSeq = 0;
-let lookupTimer: ReturnType<typeof setTimeout> | null = null;
-const lkCreds = () => ({ qrzUser: settings.lookup.qrzUser, qrzPass: settings.lookup.qrzPass,
-  hamqthUser: settings.lookup.hamqthUser, hamqthPass: settings.lookup.hamqthPass, hamqthKey: settings.lookup.hamqthKey });
-function scheduleLookup() {
-  if (lookupTimer) clearTimeout(lookupTimer);
-  const call = qCall.value.trim().toUpperCase();
-  if (callInfo && callInfo.call !== call) callInfo = null;
-  if (call.length < 3) return;
-  lookupTimer = setTimeout(async () => {
-    const seq = ++lookupSeq;
-    $('#qInfo').dataset.lk = 'pending';
-    // Something to show straight away while the callbook answers: the offline database, else your last QSO with them.
-    const quick = await quickLookup(call);
-    if (seq !== lookupSeq || qCall.value.trim().toUpperCase() !== call) return;
-    if (quick && !callInfo) callInfo = quick;
-    updateQInfo();
-    let res: Awaited<ReturnType<typeof lookupCall>> = settings.lookup.primary === 'none' ? { ok: false, notFound: true, error: 'off' }
-      : await lookupCall(call, settings.lookup.primary as Provider, settings.lookup.fallback as Provider, lkCreds());
-    if (!res.ok) { // no internet or not in the callbook: try the offline database
-      if (quick) res = { ok: true, info: quick };
-    }
-    if (seq !== lookupSeq || qCall.value.trim().toUpperCase() !== call) return; // stale
-    callInfo = res.ok ? { ...res.info, call } : null;
-    $('#qInfo').dataset.lk = res.ok ? '' : res.notFound ? 'notfound' : `err:${res.error}`;
-    updateQInfo();
-  }, 350);
-}
-qCall.addEventListener('input', scheduleLookup);
-/** Offline database (FCC) first, then the name and state from your most recent QSO with that call. */
-async function quickLookup(call: string): Promise<CallInfo | null> {
-  const o = await lookupOffline(call).catch(() => null);
-  if (o) return { call, name: o.name, qth: o.qth, state: o.state, country: 'United States', source: 'offline (FCC)' } as CallInfo;
-  const b = baseCall(call).toUpperCase();
-  for (let i = qsos.length - 1; i >= 0; i--) {
-    const q = qsos[i];
-    if (baseCall(q.call).toUpperCase() === b && (q.name || q.state)) return { call, name: q.name, state: q.state, grid: q.grid, source: 'your log' } as CallInfo;
-  }
-  return null;
-}
-
-function setRstDefaults(force = false) {
-  const d = defaultRst(qMode.value === 'FT4' ? 'FT8' : qMode.value);
-  if (force || !qSent.value) qSent.placeholder = d;
-  if (force || !qRcvd.value) qRcvd.placeholder = d;
-}
-
-/** Keep frequency, mode and time in the log bar following the rig and the clock until the user edits them. */
-function syncLogBar() {
-  if (st.connected && !qFreqTouched && document.activeElement !== qFreq) qFreq.value = (st.freqHz / 1000).toFixed(1);
-  if (st.connected && !qModeTouched && !selectedSpot) {
-    const m = strip.wfMode && strip.wfMode !== 'wspr' && $('#wfStrip').classList.contains('indigi') ? strip.kbdLogMode() : adifMode(st.mode).mode;
-    if (qMode.value !== m && [...qMode.options].some((o) => o.value === m)) { qMode.value = m; setRstDefaults(true); }
-  }
-  if (!qTimeTouched && document.activeElement !== qTime) qTime.value = new Date().toISOString().slice(11, 16).replace(':', '');
-}
-
-function renderLogHint() {
-  const dest = !settings.udp.enabled ? 'UDP off' : canSendUdp() ? `→ ${settings.udp.host}:${settings.udp.port}` : 'saved locally (browser: no UDP)';
-  const today = new Date().toISOString().slice(0, 10);
-  const label = activationLabel(settings);
-  const n = qsos.filter((q) => q.timeOn.slice(0, 10) === today && (!label || q.myRef === label)).length;
-  const me = settings.myCall ? `${settings.myCall}${label ? ` @ ${label}` : ''}` : 'Set your call in Settings';
-  const act = label ? ` · ${n}/10${n >= 10 ? ' ✓' : ''}` : ` · ${n} today`;
-  const el = $('#logHint');
-  el.classList.remove('bad');
-  el.textContent = `${me}${act} · ${dest}`;
-}
-
-const findDup = (q: Qso) => qsos.find((x) => x.call === q.call && x.mode === q.mode && bandOf(x.freqHz)?.name === bandOf(q.freqHz)?.name
-  && x.timeOn.slice(0, 10) === q.timeOn.slice(0, 10) && (x.theirRef ?? '') === (q.theirRef ?? ''));
-async function commitQso(q: Qso) {
-  backfillDistance([q], settings.myGrid);
-  remember(`Logged ${q.call}`, false, settings.udp.enabled || (!settings.uploads.hold && (settings.uploads.qrzAuto || settings.uploads.clublogAuto || settings.uploads.wrlAuto || settings.uploads.eqslAuto || settings.uploads.lotwAuto)) ? 'If it already went to your logger or an online logbook, remove it there too.' : undefined);
-  const before = activationQsos().length;
-  qsos.push(q);
-  saveLog(qsos);
-  phone?.buzz('log');
-  { // Activation valid: tell the phone (a buzz and a notification when the screen's off).
-    const goal = actGoal(), n = activationQsos().length;
-    if (goal && before < goal && n >= goal) { phone?.buzz('goal'); void phoneNotify(`${activationLabel(settings)} is valid`, `${n} QSOs: that's the ${goal} needed. Nice work!`, 'activate'); }
-  }
-  await udp.logQso(q);
-  void autoUpload(q);
-  renderLog();
-  flash(`✓ Logged ${q.call}${q.theirRef ? ` · ${q.theirSig ?? ''} ${q.theirRef}` : ''}`);
-  offerUndo();
-}
-/** The activator program/ref for a call if it's in the current spots. */
-const spotOf = (call: string) => spots.find((sp) => sp.call === call && sp.sig !== 'DX');
-/** An FT8 contact finished by the sequencer → full log record. */
-async function logFt8(c: Ft8Contact): Promise<Qso | null> {
-  if (!settings.myCall) return null;
-  const sp = spotOf(c.call);
-  let info: CallInfo | null = null;
-  try {
-    const r = await Promise.race([lookupCall(c.call, settings.lookup.primary as Provider, settings.lookup.fallback as Provider, settings.lookup, true), new Promise<null>((res) => setTimeout(() => res(null), 4000))]);
-    if (r?.ok) info = r.info;
-  } catch { /* offline */ }
-  const q: Qso = {
-    id: newId(), timeOn: c.timeOn, call: c.call, freqHz: c.freqHz || st.freqHz, mode: c.mode,
-    rstSent: c.rstSent, rstRcvd: c.rstRcvd,
-    name: info?.name ?? sp?.opName, qth: info?.qth, state: info?.state, county: info?.county, country: info?.country ?? c.country,
-    grid: c.grid ?? info?.grid, lat: c.grid ? undefined : info?.lat, lon: c.grid ? undefined : info?.lon,
-    theirSig: sp?.sig, theirRef: sp?.refs.map((r) => r.id).join(',') || undefined,
-    mySig: activeRefs(settings)[0]?.sig, myRef: activationLabel(settings) || undefined,
-    myActs: activeRefs(settings).length ? activeRefs(settings).map((a) => ({ ...a })) : undefined,
-    myCall: settings.myCall, myGrid: settings.myGrid || undefined, powerW: st.powerW ?? undefined,
-    comment: settings.ft8.logCommentOn !== false ? (settings.ft8.logComment ?? 'DitDahDeck FT8').trim() || undefined : undefined,
-  };
-  // The sequencer can see the same exchange twice (e.g. the partner repeats after our RR73): log once.
-  const dup = findDup(q);
-  if (dup && Math.abs(Date.parse(dup.timeOn) - Date.parse(q.timeOn)) < 10 * 60_000) return null;
-  await commitQso(q);
-  return q;
-}
-async function logQso() {
-  const call = qCall.value.trim().toUpperCase();
-  if (!/^[A-Z0-9/]{3,}$/.test(call)) { qCall.focus(); return; }
-  if (!settings.myCall) { flash('Set your callsign in Settings first', true); return; }
-  const khz = parseFloat(qFreq.value.replace(',', '.'));
-  const freqHz = Number.isFinite(khz) ? (khz < 100 ? khz * 1e6 : khz * 1000) : st.freqHz;
-  const mode = qMode.value;
-  const submode = mode === 'SSB' ? (st.connected && st.mode === 'LSB' ? 'LSB' : st.connected && st.mode === 'USB' ? 'USB' : freqHz < 10e6 ? 'LSB' : 'USB') : undefined;
-  const t = qTime.value.replace(/\D/g, '');
-  const now = new Date();
-  const timeOn = /^\d{4}$/.test(t)
-    ? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), Number(t.slice(0, 2)), Number(t.slice(2)))).toISOString()
-    : now.toISOString();
-  const rst = defaultRst(mode === 'FT4' ? 'FT8' : mode);
-  const q: Qso = {
-    id: newId(), timeOn, call, freqHz, mode, submode,
-    rstSent: qSent.value.trim() || rst, rstRcvd: qRcvd.value.trim() || rst,
-    name: (callInfo?.call === call ? callInfo.name : undefined) ?? (selectedSpot?.call === call ? selectedSpot.opName : undefined),
-    qth: callInfo?.call === call ? callInfo.qth : undefined,
-    state: callInfo?.call === call ? callInfo.state : undefined,
-    county: callInfo?.call === call ? callInfo.county : undefined,
-    country: callInfo?.call === call ? callInfo.country : undefined,
-    grid: callInfo?.call === call ? callInfo.grid : undefined,
-    lat: callInfo?.call === call ? callInfo.lat : undefined, lon: callInfo?.call === call ? callInfo.lon : undefined,
-    theirSig: qSig.value || undefined, theirRef: qRef.value.trim().toUpperCase() || undefined,
-    mySig: activeRefs(settings)[0]?.sig, myRef: activationLabel(settings) || undefined,
-    myActs: activeRefs(settings).length ? activeRefs(settings).map((a) => ({ ...a })) : undefined,
-    myCall: settings.myCall, myGrid: settings.myGrid || undefined, powerW: st.powerW ?? undefined,
-    comment: qNotes.value.trim() || undefined,
-  };
-  if (findDup(q) && !confirm(`${call} is already logged today on this band and mode. Log again?`)) return;
-  await commitQso(q);
-  [qCall, qSent, qRcvd, qRef, qNotes].forEach((el) => { el.value = ''; });
-  qSig.value = '';
-  selectedSpot = null;
-  callInfo = null;
-  $('#qInfo').dataset.lk = '';
-  qFreqTouched = qModeTouched = qTimeTouched = false;
-  syncLogBar();
-  updateQInfo();
-  renderLog();
-  renderSpots();
-  qCall.focus();
-}
-$('#btnLog').addEventListener('click', () => void logQso());
-$('.logbar').addEventListener('keydown', (e) => {
-  if ((e as KeyboardEvent).key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { if (!esmEnter()) void logQso(); }
-  if ((e as KeyboardEvent).key === 'Escape') { stopRepeat(); cwstripUi.esmSentTo = ''; [qCall, qSent, qRcvd, qRef, qNotes].forEach((el) => { el.value = ''; }); selectedSpot = null; updateQInfo(); }
-});
-udp.onError = (m) => log('err', `UDP: ${m}`);
+function commitQso(...a: Parameters<logbarUiT['commitQso']>): ReturnType<logbarUiT['commitQso']> { return logbarUi.commitQso(...a); }
+function logFt8(...a: Parameters<logbarUiT['logFt8']>): ReturnType<logbarUiT['logFt8']> { return logbarUi.logFt8(...a); }
+function logQso(...a: Parameters<logbarUiT['logQso']>): ReturnType<logbarUiT['logQso']> { return logbarUi.logQso(...a); }
+function renderLogHint(...a: Parameters<logbarUiT['renderLogHint']>): ReturnType<logbarUiT['renderLogHint']> { return logbarUi.renderLogHint(...a); }
+function scheduleLookup(...a: Parameters<logbarUiT['scheduleLookup']>): ReturnType<logbarUiT['scheduleLookup']> { return logbarUi.scheduleLookup(...a); }
+function setRstDefaults(...a: Parameters<logbarUiT['setRstDefaults']>): ReturnType<logbarUiT['setRstDefaults']> { return logbarUi.setRstDefaults(...a); }
+function syncLogBar(...a: Parameters<logbarUiT['syncLogBar']>): ReturnType<logbarUiT['syncLogBar']> { return logbarUi.syncLogBar(...a); }
+function updateQInfo(...a: Parameters<logbarUiT['updateQInfo']>): ReturnType<logbarUiT['updateQInfo']> { return logbarUi.updateQInfo(...a); }
 // logbookpane: src/ui/logbookpane.ts
 type logbookpaneUiT = ReturnType<typeof initLogbookPane>;
 const logbookpaneUi: logbookpaneUiT = initLogbookPane({
@@ -1402,650 +1212,46 @@ setInterval(() => {
     el.classList.toggle('tuned', !!sp && st.connected && Math.abs(st.freqHz - sp.freqHz) < 600);
   });
 }, 400);
-
-// ======================================================================
-// Connect
-// ======================================================================
-// ---- Unexpected disconnects (cable pulled, radio off, or RF getting into the USB) ----
-let userDisconnect = false;
-let lastUsbDev: { dev: import('./platform').UsbDeviceInfo; baudRate: number; stopBits: 1 | 2 } | null = null;
-let reconnecting = false;
-/** Mac / desktop: the radio's USB IDs, to open it again when it comes back. */
-let lastSerialInfo: { usbVendorId?: number; usbProductId?: number } | null = null;
-function onRadioState(s: RadioState) {
-  const dropped = st.connected && !s.connected && !userDisconnect;
-  const changed = st.connected !== s.connected;
-  render(s);
-  if (changed) ft8.radioChanged(s.connected);
-  if (dropped) void handleDrop();
-}
-async function handleDrop() {
-  if (txTimer) { clearTimeout(txTimer); txTimer = null; }
-  ft8.linkLost();
-  stopRepeat();
-  const sinceTx = Date.now() - lastPttOnAt;
-  const duringTx = sinceTx < 5000;
-  log('err', `Radio connection lost${duringTx ? ` ${(sinceTx / 1000).toFixed(1)} s after PTT went on` : ''}`);
-  if (duringTx) {
-    rfiWarnings++;
-    const msg = 'The USB connection dropped right after the radio started transmitting. That is almost always RF getting into the USB cable or the phone (common with end-fed antennas). '
-      + 'Try: lower power, ferrite chokes (mix 31) on the USB cable at both ends, a common-mode choke at the antenna feed, a shorter or better-shielded USB cable, and powering the phone from its battery rather than a charger. '
-      + 'Use "Test TX" on the FT8 screen to check after each change. DitDahDeck un-keys the radio when it reconnects.';
-    if (rfiWarnings === 1) alert(msg); else flash('USB dropped while transmitting again — see the CAT traffic log', true);
-    log('err', msg);
-  }
-  // Release the radio's USB audio while the link is down (it shares the USB connection); it reopens afterwards.
-  await stopCwRxAudio();
-  // Mac / desktop: wait for the same USB device to come back, then reopen it.
-  if (platform !== 'android' && lastSerialInfo?.usbVendorId && !reconnecting && settings.autoReconnect !== false) { await desktopReconnect(duringTx); return; }
-  // Android: the radio usually comes straight back; reopen it and make sure it isn't left transmitting.
-  if (platform !== 'android' || !lastUsbDev || reconnecting || settings.autoReconnect === false) { if (!duringTx) flash('Radio disconnected', true); return; }
-  // Keeps dropping straight after reconnecting? Stop retrying instead of flickering on and off.
-  dropTimes = [...dropTimes.filter((t) => Date.now() - t < 90_000), Date.now()];
-  if (dropTimes.length >= 3) {
-    dropTimes = [];
-    const msg = 'The radio keeps disconnecting, so DitDahDeck stopped reconnecting. Unplug the USB cable, turn the radio off and on, plug it back in and press Connect. '
-      + 'If it happens again, note what was running (CW decoder, waterfall, FT8) and send the CAT traffic log (Settings → Advanced).';
-    log('err', msg);
-    alert(msg);
-    return;
-  }
-  reconnecting = true;
-  for (let i = 0; i < 15 && !st.connected && !userDisconnect; i++) {
-    await new Promise((r) => setTimeout(r, 2000));
-    try {
-      const t = await AndroidUsbTransport.reopen(lastUsbDev.dev, { baudRate: lastUsbDev.baudRate, stopBits: lastUsbDev.stopBits, ...catLines() });
-      if (!t) continue;
-      lastUsbDev = { ...lastUsbDev, dev: t.dev };
-      if (await attach(makeRadio(t), true)) {
-        await radio?.setPtt(false).catch(() => undefined);
-        flash('Radio reconnected (and un-keyed)');
-        // Reopen the radio audio a little later, once the USB connection has settled.
-        setTimeout(() => void updateCwRx(isCwStripShown()), 3000);
-        break;
-      }
-    } catch { /* try again */ }
-  }
-  reconnecting = false;
-  if (!st.connected) flash('Could not reconnect to the radio — check the cable and press Connect', true);
-}
-/** Desktop (Web Serial): look for the radio's USB device for a minute and open it again; un-key it straight away. */
-async function desktopReconnect(duringTx: boolean) {
-  const info = lastSerialInfo!;
-  dropTimes = [...dropTimes.filter((t) => Date.now() - t < 90_000), Date.now()];
-  if (dropTimes.length >= 3) { dropTimes = []; flash('The radio keeps disconnecting: check the USB cable, then press Connect', true); return; }
-  reconnecting = true;
-  if (!duringTx) flash('Radio disconnected: reconnecting when it comes back…', true);
-  try {
-    for (let i = 0; i < 30 && !st.connected && !userDisconnect; i++) {
-      await new Promise((r) => setTimeout(r, 2000));
-      if (userDisconnect || st.connected) break;
-      const ports = (await WebSerialTransport.granted().catch(() => [] as SerialPort[]))
-        .filter((p) => { const x = p.getInfo(); return x.usbVendorId === info.usbVendorId && x.usbProductId === info.usbProductId; });
-      // Radios with two USB serial ports (the FT-710's Enhanced and Standard) give the same IDs: try each.
-      for (const port of ports) {
-        try {
-          // Still open from before the drop (the cable wasn't pulled): close it so it can be opened again.
-          if (port.readable || port.writable) await port.close().catch(() => undefined);
-          const t = new WebSerialTransport({ baudRate: settings.baudRate, stopBits: settings.stopBits, ...catLines() }, port);
-          if (await attach(makeRadio(t), true)) {
-            await radio?.setPtt(false).catch(() => undefined);
-            flash('Radio reconnected (and un-keyed)');
-            setTimeout(() => void updateCwRx(isCwStripShown()), 3000);
-            return;
-          }
-        } catch { /* not this port, or not ready yet */ }
-      }
-    }
-    if (!st.connected && !userDisconnect) flash('Could not reconnect to the radio: check the cable and press Connect', true);
-  } finally { reconnecting = false; }
-}
-let rfiWarnings = 0;
-let dropTimes: number[] = [];
-
-async function attach(r: Radio & { stopCw?: () => void }, quiet = false): Promise<boolean> {
-  // Only one radio at a time: stop an earlier one still polling (two connects at once, e.g. plugging in during a reconnect).
-  const prev = radio;
-  if (prev && prev !== r) { radio = null; await prev.disconnect().catch(() => undefined); }
-  usePttMethod(r);
-  radio = r;
-  // Only the current radio speaks: an old one (dropped, or a reconnect attempt that failed) can't report a "disconnect".
-  r.onState = (s) => { if (radio === r) onRadioState(s); };
-  r.onLog = (dir, text) => { if (radio === r || !radio) log(dir, text); };
-  userDisconnect = false;
-  // Opened on the Digital screen: don't record where the radio is until it has gone back to the last frequency.
-  if (settings.ft8Mode) digiRestoringUntil = Date.now() + 15000;
-  try {
-    await r.connect();
-    applyCaps(r);
-    // Opened on the Digital screen: go to where it was last used.
-    if (settings.ft8Mode) {
-      // Wait for the first reading of the radio, then go back (and don't record where it was before that).
-      let tries = 0;
-      const go = () => { if (st.connected && st.freqHz) { digiRestoringUntil = Date.now() + 3000; modeForScreen(true); } else if (++tries < 20) setTimeout(go, 300); else digiRestoringUntil = 0; };
-      setTimeout(go, 300);
-    }
-    log('info', `Connected: ${r.state.model}`);
-    flash(`Connected: ${r.state.model}`);
-    if (settings.keepAwake && 'wakeLock' in navigator) { try { wakeLock = await navigator.wakeLock.request('screen'); } catch { /* not allowed */ } }
-    return true;
-  } catch (e) {
-    log('err', (e as Error).message);
-    // A serial radio that didn't answer: wrong model, port or speed is the usual reason, which Find my radio sorts out.
-    const hint = !isNetRig(settings.rig) && settings.rig !== 'manual' && serialSupported() && /no (reply|answer)|timed? ?out|didn't answer/i.test((e as Error).message)
-      ? '\n\nNot sure it\'s the right radio, port or speed? Settings → Radio → Find my radio can work it out.' : '';
-    if (!quiet) alert((e as Error).message + hint);
-    radio = null;
-    // Let go of the port this attempt opened, so it doesn't linger.
-    await r.disconnect().catch(() => undefined);
-    render(emptyState());
-    return false;
-  }
-}
-$('#btnConnect').addEventListener('click', async () => {
-  if (radio && st.connected) {
-    userDisconnect = true;
-    await radio.disconnect(); radio = null;
-    await closeKeyer();
-    await wakeLock?.release().catch(() => undefined); wakeLock = null;
-    return;
-  }
-  await connectRadio(false);
+// radioconnect: src/ui/radioconnect.ts
+type radioconnectUiT = ReturnType<typeof initRadioConnect>;
+const radioconnectUi: radioconnectUiT = initRadioConnect({
+  get SILABS() { return SILABS; },
+  get catLines() { return catLines; },
+  get catTransport() { return catTransport; }, set catTransport(v) { catTransport = v; },
+  get cwstripUi() { return cwstripUi; },
+  get digiRestoringUntil() { return digiRestoringUntil; }, set digiRestoringUntil(v) { digiRestoringUntil = v; },
+  get flash() { return flash; },
+  get ft8() { return ft8; },
+  get isCwStripShown() { return isCwStripShown; },
+  get lastPttOnAt() { return lastPttOnAt; },
+  get log() { return log; },
+  get modeForScreen() { return modeForScreen; },
+  get powerOk() { return powerOk; },
+  get radio() { return radio; }, set radio(v) { radio = v; },
+  get render() { return render; },
+  get setCatLine() { return setCatLine; },
+  get settings() { return settings; },
+  get st() { return st; },
+  get stopCwRxAudio() { return stopCwRxAudio; },
+  get stopRepeat() { return stopRepeat; },
+  get txTimer() { return txTimer; }, set txTimer(v) { txTimer = v; },
+  get updateCwRx() { return updateCwRx; },
+  get updateCwStrip() { return updateCwStrip; },
+  get usePttMethod() { return usePttMethod; },
+  get wakeLock() { return wakeLock; }, set wakeLock(v) { wakeLock = v; },
 });
-// ---- CAT port: remembered, fixed, or ask ----
-/** Port chosen during this connect attempt (saved once the radio answers). */
-let portChosen: { key: string; label: string; auto: boolean } | null = null;
-let portAskNow = false;
-/** Resolves with the port list instead of connecting (Settings → Find ports on the Mac app). */
-let portListOnly: ((ports: { key: string; label: string }[]) => void) | null = null;
-/** Electron, Find my radio: the next port list is wanted whole, or the next request should get this port. */
-type ElectronPort = { portId: string; portName: string; displayName?: string; vendorId?: string; productId?: string };
-let portListFull: ((ports: ElectronPort[]) => void) | null = null;
-let portById: string | null = null;
-/** "Other radio (no CAT)": nothing to open, just start using it (it remembers where it was set). */
-function makeManual() {
-  const cfg = (settings.manualRig ??= defaultManualRig());
-  catTransport = null;
-  return new ManualRadio(cfg, (hz, mode) => { cfg.freqHz = hz; cfg.mode = mode; save(settings); });
-}
-/** A Bluetooth serial adapter (paired in Android's settings): the remembered one, or pick from the paired list. */
-async function pickBluetooth(ask: boolean): Promise<BluetoothTransport> {
-  const ph = settings.phone;
-  if (!ask && ph.btAddress) return new BluetoothTransport({ name: ph.btName || ph.btAddress, address: ph.btAddress });
-  const list = await listBluetooth();
-  if (!list.length) throw new Error('No paired Bluetooth devices. Pair the radio\'s Bluetooth serial adapter in Android\'s Bluetooth settings first.');
-  const dev = await choose('Bluetooth adapter', 'Paired devices. Pick the radio\'s Bluetooth serial (CAT) adapter.', list.map((d) => ({ label: d.name, sub: d.address, value: d })));
-  if (!dev) { const e = new Error('cancelled'); e.name = 'NotFoundError'; throw e; }
-  ph.btAddress = dev.address; ph.btName = dev.name; save(settings);
-  return new BluetoothTransport(dev);
-}
-let connecting = false;
-async function connectRadio(ask: boolean): Promise<void> {
-  if (settings.rig === 'manual') { await attach(makeManual()); return; }
-  // One connect at a time: a second press (or the USB plug-in event) while one is under way would open the port twice.
-  if (connecting && !ask) return;
-  connecting = true;
-  try { await connectRadioNow(ask); } finally { connecting = false; }
-}
-/** rigctld or FLRig over the network. */
-function makeNetRadio(): Radio & { stopCw?: () => void } {
-  const n = settings.netRig ?? { host: 'localhost', port: NET_PORTS[settings.rig], maxW: 100 };
-  const t = new TcpTransport(n.host, n.port);
-  catTransport = null;
-  lastUsbDev = null; lastSerialInfo = null;
-  return settings.rig === 'flrig' ? new FlrigRadio(t, n.host) : settings.rig === 'flex' ? new FlexRadio(t, { maxW: n.maxW }) : new RigctldRadio(t, { maxW: n.maxW });
-}
-async function connectRadioNow(ask: boolean): Promise<void> {
-  if (isNetRig(settings.rig)) { await attach(makeNetRadio()); return; }
-  const cp = settings.catPort;
-  portAskNow = ask || cp.mode === 'ask';
-  portChosen = null;
-  try {
-    const t = isAndroid() && settings.phone.useBluetooth ? await pickBluetooth(portAskNow)
-      : await pickSerial({ baudRate: settings.baudRate, stopBits: settings.stopBits, ...catLines(), usbVendorIds: isYaesuNew(settings.rig) || isIcom(settings.rig) ? [SILABS] : undefined,
-        portKey: portAskNow ? undefined : cp.key || undefined });
-    if (t instanceof AndroidUsbTransport) portChosen = { key: usbKey(t.dev), label: usbLabel(t.dev), auto: t.autoPicked };
-    lastUsbDev = t instanceof AndroidUsbTransport ? { dev: t.dev, baudRate: settings.baudRate, stopBits: settings.stopBits } : null;
-    lastSerialInfo = t instanceof WebSerialTransport ? t.portInfo : null;
-    const ok = await attach(makeRadio(t), !!portChosen?.auto);
-    if (ok && portChosen && cp.mode === 'auto') { settings.catPort = { ...cp, key: portChosen.key, label: portChosen.label }; save(settings); }
-    // The remembered port didn't answer: ask which port to use.
-    if (!ok && portChosen?.auto) { flash(`No answer on ${portChosen.label} — choose the radio's port`, true); await connectRadioNow(true); }
-  } catch (e) { if ((e as Error).name !== 'NotFoundError') log('err', (e as Error).message); }
-  finally { portAskNow = false; }
-}
-$('#btnDemo').addEventListener('click', () => {
-  if (settings.rig === 'flex') { void attach(new FlexRadio(new SimFlexTransport(), { maxW: 100 })); return; }
-  if (isNetRig(settings.rig)) { flash('No demo for rigctld or FLRig: start one and press Connect', true); return; }
-  // Icom: the CI-V simulator (it answers at the G90's address).
-  const ic = icomModel(settings.rig);
-  if (ic) { void attach(new Icom(Object.assign(new SimG90Transport(), { vd: 130 }), ic, { address: 0x70 })); return; }
-  // Other Xiegus: the same CI-V simulator, at its address. FT-817 family: the binary-CAT simulator.
-  if (isXiegu(settings.rig) && settings.rig !== 'g90') { catTransport = new SimG90Transport(); void attach(new G90(catTransport, { model: XIEGU_MODELS[settings.rig as XieguModelId], address: 0x70 })); return; }
-  if (isFt817Family(settings.rig)) { void attach(makeRadio(new SimFt817Transport())); return; }
-  if (isKenwoodFamily(settings.rig)) { void attach(makeRadio(new SimKenwoodTransport(settings.rig))); return; }
-  if (isYaesuNew(settings.rig) && settings.rig !== 'ft710') { const m = yaesuModel(settings.rig); void attach(makeRadio(Object.assign(new SimFt710Transport(), { id: m.ids[0], ftx1: m.id === 'ftx1', pc: Math.min(50, m.maxW) }))); return; }
-  void attach(settings.rig === 'manual' ? makeManual() : makeRadio(settings.rig === 'g90' ? new SimG90Transport() : settings.rig === 'qmx' ? new SimQmxTransport() : settings.rig === 'trusdx' ? new SimTrUsdxTransport() : new SimFt710Transport()));
-});
-function makeRadio(t: Transport): Radio & { stopCw?: () => void } {
-  catTransport = t;
-  const ic = icomModel(settings.rig);
-  if (ic) return new Icom(t, ic, { address: settings.civAddr });
-  if (isXiegu(settings.rig)) { const m = XIEGU_MODELS[settings.rig as XieguModelId]; return new G90(t, { model: m, address: settings.civAddr ?? m.address }); }
-  if (isFt817Family(settings.rig)) return new Ft817(t, settings.rig);
-  if (isKenwoodFamily(settings.rig)) return new Kenwood(t, { model: settings.rig });
-  return settings.rig === 'qmx' ? new Qmx(t) : settings.rig === 'trusdx' ? new TrUsdx(t) : new Ft710(t, { cwMemorySlot: settings.cwSlot, model: yaesuModel(isYaesuNew(settings.rig) ? settings.rig : 'ft710') });
-}
-/** Fit the rig bar to what the connected radio can do. */
-function applyCaps(r: Radio) {
-  // No Tune button for radios without a tuner DitDahDeck can start (QMX, (tr)uSDX).
-  const pw = inp('#power');
-  pw.min = String(r.caps.minPowerW); pw.max = String(r.caps.maxPowerW);
-  // Radios whose power is set on the radio, not over CAT
-  const fixedPower = r instanceof Ft817 || r instanceof Qmx || r instanceof TrUsdx;
-  pw.disabled = fixedPower;
-  pw.title = fixedPower ? 'Power is set on the radio itself' : 'Power';
-  const sel = $('#rigMode') as HTMLSelectElement;
-  // Only the bands this radio has.
-  const rb = $('#rigBand') as HTMLSelectElement;
-  const okBands = r.caps.bands;
-  rb.innerHTML = `${BANDS.filter((b) => !okBands || okBands.includes(b.name)).map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}<option value="" hidden>—</option>`;
-  rb.value = bandOf(st.freqHz)?.name ?? '';
-  ft8.refreshBands();
-  sel.innerHTML = RIG_MODES.filter((m) => r.caps.modes.includes(m)).map((m) => `<option value="${m}">${r.caps.modeLabels?.[m] ?? m}</option>`).join('');
-  sel.value = st.mode;
-  // The CW panel is always available: the decoder works on any radio. Sending needs CAT CW (FT-710, QMX) or a
-  // keying line (Settings → Radio → CW keying); without one the panel says so.
-  const cw = (!!r.caps.hasCwTextSend && !!r.sendCw) || lineKeying();
-  const b = $('#btnCwToggle') as HTMLButtonElement;
-  b.disabled = false;
-  b.title = cw ? 'CW: keyboard, macros and decoder' : `CW decoder. ${r.state.model} has no CAT command for sending CW text: set up a keying line in Settings → Radio → CW keying to send`;
-  cwstripUi.cwCanSend = cw;
-  updateCwStrip();
-}
-document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState === 'visible' && st.connected && settings.keepAwake && 'wakeLock' in navigator && !wakeLock) {
-    try { wakeLock = await navigator.wakeLock.request('screen'); } catch { /* ignore */ }
-  }
-});
-
-// Port chooser for Electron and Android.
-const dlgChoose = $('#dlgChoose') as HTMLDialogElement;
-function choose<T>(title: string, hint: string, items: { label: string; sub?: string; value: T }[]): Promise<T | null> {
-  return new Promise((resolve) => {
-    $('#chooseTitle').textContent = title;
-    $('#chooseHint').textContent = hint;
-    const list = $('#chooseList');
-    list.innerHTML = '';
-    let picked: T | null = null;
-    items.forEach((it) => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.style.textAlign = 'left';
-      b.innerHTML = `${esc(it.label)}${it.sub ? `<br><span class="hint">${esc(it.sub)}</span>` : ''}`;
-      b.addEventListener('click', () => { picked = it.value; dlgChoose.close(); });
-      list.append(b);
-    });
-    if (!items.length) list.innerHTML = '<p class="hint">No serial ports found. Is the radio on and the USB cable connected?</p>';
-    dlgChoose.addEventListener('close', () => resolve(picked), { once: true });
-    dlgChoose.showModal();
-  });
-}
-const portHint = () => settings.rig === 'g90'
-  ? 'Pick the USB serial adapter plugged into the G90 head\'s COMM port (often CH340 or CP2102).'
-  : isXiegu(settings.rig) ? `Pick the ${rigInfo(settings.rig).label}'s USB serial port (or the adapter on its CI-V jack).`
-  : isFt817Family(settings.rig) ? `Pick the USB serial port of the CAT cable on the ${rigInfo(settings.rig).label}.`
-  : isKenwoodFamily(settings.rig) ? (kenwoodModel(settings.rig).usbAudio ? `Pick the ${rigInfo(settings.rig).label}'s USB serial port (not its sound card).` : `Pick the USB serial port of the ${rigInfo(settings.rig).label}'s CAT cable.`)
-  : isYaesuNew(settings.rig) && settings.rig !== 'ft710' ? `The ${rigInfo(settings.rig).label} shows two ports. Pick the Enhanced COM port, usually the first.`
-  : settings.rig === 'qmx' ? 'Pick the QMX\'s USB serial port (it appears with a USB sound card; pick the serial one).'
-  : settings.rig === 'trusdx' ? 'Pick the (tr)uSDX\'s USB serial port (usually CH340 / USB-SERIAL).'
-  : isIcom(settings.rig) ? `Pick the ${rigInfo(settings.rig).label}'s USB serial port (Silicon Labs CP210x).`
-  : 'The FT-710 shows two ports. Pick the Enhanced COM port (CAT-1), usually the first.';
-if (platform === 'electron') {
-  window.ditdahdeckNative!.onSerialPortList(async (ports) => {
-    const label = (p: (typeof ports)[number]) => `${p.displayName || p.portName}${p.displayName && p.portName ? ` (${p.portName})` : ''}`;
-    if (portListOnly) { const f = portListOnly; portListOnly = null; f(ports.map((p) => ({ key: p.portName, label: label(p) }))); window.ditdahdeckNative!.chooseSerialPort(''); return; }
-    if (portListFull) { const f = portListFull; portListFull = null; f(ports); window.ditdahdeckNative!.chooseSerialPort(''); return; }
-    if (portById) { const id = portById; portById = null; window.ditdahdeckNative!.chooseSerialPort(ports.some((p) => p.portId === id) ? id : ''); return; }
-    if (keyPortPick) {
-      const kpk = keyPortPick; keyPortPick = null;
-      const f = kpk.done;
-      const kp = ports.find((p) => p.portName === kpk.key);
-      if (kp) { f({ key: kp.portName, label: label(kp) }); window.ditdahdeckNative!.chooseSerialPort(kp.portId); return; }
-      const id = await choose(kpk.title, kpk.hint, ports.map((p) => ({ label: p.displayName || p.portName, sub: p.portName, value: p.portId })));
-      const p = ports.find((x) => x.portId === id);
-      f(p ? { key: p.portName, label: label(p) } : null);
-      window.ditdahdeckNative!.chooseSerialPort(id ?? '');
-      return;
-    }
-    // Remembered or fixed port present: use it without asking.
-    const cp = settings.catPort;
-    const known = !portAskNow && cp.key ? ports.find((p) => p.portName === cp.key) : undefined;
-    if (known) { portChosen = { key: known.portName, label: label(known), auto: true }; window.ditdahdeckNative!.chooseSerialPort(known.portId); return; }
-    const id = await choose('Choose the radio port', portHint(), ports.map((p) => ({
-      label: p.displayName || p.portName,
-      sub: `${p.portName}${p.vendorId ? ` · USB ${Number(p.vendorId).toString(16)}:${Number(p.productId).toString(16)}` : ''}`,
-      value: p.portId,
-    })));
-    const p = ports.find((x) => x.portId === id);
-    if (p) portChosen = { key: p.portName, label: label(p), auto: false };
-    window.ditdahdeckNative!.chooseSerialPort(id ?? '');
-  });
-}
-/** Ports for the Settings list. */
-async function findPorts(): Promise<{ key: string; label: string }[]> {
-  if (platform === 'android') return (await listUsbSerial()).map((d) => ({ key: usbKey(d), label: usbLabel(d) }));
-  if (platform === 'electron') {
-    return new Promise((resolve) => {
-      portListOnly = resolve;
-      navigator.serial.requestPort({}).catch(() => undefined);
-      setTimeout(() => { if (portListOnly === resolve) { portListOnly = null; resolve([]); } }, 4000);
-    });
-  }
-  return [];
-}
-// ---- Find my radio: ask each serial port who's there (src/radio/detect.ts) ----
-/** The serial ports to look at, each able to open itself at any speed with DTR and RTS off. */
-async function portsToProbe(): Promise<{ probe: PortToProbe; key: string }[]> {
-  const ser = (baudRate: number, stopBits: 1 | 2) => ({ baudRate, stopBits, dtr: false, rts: false });
-  if (platform === 'android') {
-    return (await listUsbSerial()).map((d) => ({
-      key: usbKey(d),
-      probe: { label: usbLabel(d), name: d.name, vendorId: d.vendorId, productId: d.productId, async open(b: number, sb: 1 | 2) { const t = new AndroidUsbTransport(d, ser(b, sb)); await t.open(); return t; } },
-    }));
-  }
-  const wrap = (port: SerialPort, label: string, name?: string) => ({
-    label, name, vendorId: port.getInfo().usbVendorId, productId: port.getInfo().usbProductId,
-    async open(b: number, sb: 1 | 2) { const t = new WebSerialTransport(ser(b, sb), port); await t.open(); return t; },
-  });
-  if (platform === 'electron') {
-    const list = await new Promise<ElectronPort[]>((resolve) => {
-      portListFull = resolve;
-      navigator.serial.requestPort({}).catch(() => undefined);
-      setTimeout(() => { if (portListFull === resolve) { portListFull = null; resolve([]); } }, 4000);
-    });
-    const out: { probe: PortToProbe; key: string }[] = [];
-    for (const p of list) {
-      portById = p.portId;
-      const port = await navigator.serial.requestPort({}).catch(() => null);
-      portById = null;
-      const label = `${p.displayName || p.portName}${p.displayName && p.portName ? ` (${p.portName})` : ''}`;
-      if (port) out.push({ key: p.portName, probe: wrap(port, label, p.displayName || p.portName) });
-    }
-    return out;
-  }
-  // Browser: the ports this site was allowed to use, or ask for one.
-  let granted = await WebSerialTransport.granted();
-  if (!granted.length) { const p = await navigator.serial.requestPort({}).catch(() => null); granted = p ? [p] : []; }
-  return granted.map((p, i) => ({ key: '', probe: wrap(p, `Port ${i + 1}`) }));
-}
-interface RadioFound { rig: RigModel; baud: number; stopBits: 1 | 2; civAddr?: number; port: { key: string; label: string } | null; detail: string }
-let finding = false;
-/** Look for the radio on every port. Disconnects first (the port can't be opened twice). */
-async function findMyRadio(note: (s: string) => void, ft817 = false): Promise<RadioFound | null> {
-  if (finding) return null;
-  if (!serialSupported()) { note('This browser can\'t use serial ports: use the DitDahDeck app, or Chrome or Edge.'); return null; }
-  finding = true;
-  try {
-    if (radio && st.connected) { note('Disconnecting the radio to look…'); userDisconnect = true; await radio.disconnect(); radio = null; await closeKeyer(); }
-    note('Looking for serial ports…');
-    const ports = await portsToProbe();
-    if (!ports.length) { note('No serial ports found. Is the radio on and its USB cable connected? (A radio with no CAT, like the Pebble HF, can\'t be found: pick Other radio.)'); return null; }
-    const hit = await detectRadio(ports.map((p) => p.probe), { log: note, ft817 });
-    if (!hit) { note(`No radio answered on ${ports.length} port${ports.length === 1 ? '' : 's'}. Check it's on and its CAT/USB cable is in${ft817 ? '' : ' (for an FT-817/818/857/897, tick that box and look again)'}; a radio with no CAT (Pebble HF, handhelds) can't be found.`); return null; }
-    let rig = hit.found.rig;
-    if (hit.found.alternatives?.length) {
-      const pick = await choose('Which radio is it?', `It ${hit.found.detail}, which more than one radio uses.`, hit.found.alternatives.map((r) => ({ label: rigInfo(r).label, value: r })));
-      if (!pick) { note('Cancelled'); return null; }
-      rig = pick;
-    }
-    const key = ports.find((p) => p.probe === hit.port)!.key;
-    const out: RadioFound = { rig, baud: hit.found.baud, stopBits: hit.found.stopBits, civAddr: hit.found.civAddr, port: key ? { key, label: hit.port.label } : null, detail: hit.found.detail };
-    note(`Found: ${rigInfo(rig).label} on ${hit.port.label} at ${out.baud} baud (${out.detail}).`);
-    return out;
-  } catch (e) { note(`Couldn't finish looking: ${(e as Error).message}`); return null; }
-  finally { finding = false; }
-}
-/** Put what was found into the Settings form (saved with Done). */
-async function applyFoundToForm(f: RadioFound) {
-  const sel = $('#sRig') as HTMLSelectElement;
-  sel.value = f.rig; sel.dispatchEvent(new Event('change'));
-  const baud = $('#sBaud') as HTMLSelectElement;
-  if (![...baud.options].some((o) => o.value === String(f.baud))) baud.add(new Option(String(f.baud)));
-  baud.value = String(f.baud);
-  ($('#sStop') as HTMLSelectElement).value = String(f.stopBits);
-  if (f.civAddr !== undefined) {
-    const dflt = isXiegu(f.rig) ? XIEGU_MODELS[f.rig as XieguModelId].address : isIcom(f.rig) ? icomModel(f.rig)?.addr : undefined;
-    inp('#civAddr').value = dflt === f.civAddr ? '' : f.civAddr.toString(16).toUpperCase();
-  }
-  if (f.port) {
-    const ps = $('#sPort') as HTMLSelectElement;
-    if (![...ps.options].some((o) => o.value === f.port!.key)) ps.add(new Option(f.port.label, f.port.key));
-    ps.value = f.port.key;
-  }
-  // Its USB sound card, if one is there
-  try {
-    const { inputs, outputs } = await listAudioDevices();
-    const i = guessRadioDevice(inputs, f.rig), o = guessRadioDevice(outputs, f.rig);
-    if (i && [...($('#sF8In') as HTMLSelectElement).options].some((x) => x.value === i)) ($('#sF8In') as HTMLSelectElement).value = i;
-    if (o && [...($('#sF8Out') as HTMLSelectElement).options].some((x) => x.value === o)) ($('#sF8Out') as HTMLSelectElement).value = o;
-  } catch { /* no audio permission yet */ }
-}
-$('#sFind').addEventListener('click', async () => {
-  const b = $('#sFind') as HTMLButtonElement;
-  b.disabled = true;
-  const f = await findMyRadio((s) => { $('#sFindNote').textContent = s; }, inp('#sFind817').checked);
-  b.disabled = false;
-  if (f) { await applyFoundToForm(f); $('#sFindNote').textContent += ' Settings filled in: press Done to keep them, then Connect.'; }
-});
-function renderPortSelect(found: { key: string; label: string }[] = []) {
-  const cp = settings.catPort;
-  const sel = $('#sPort') as HTMLSelectElement;
-  const opts = [
-    `<option value="@auto">Automatic: last port that worked${cp.mode === 'auto' && cp.label ? ` (${esc(cp.label)})` : ''}</option>`,
-    '<option value="@ask">Ask every time I connect</option>',
-    ...found.map((f) => `<option value="${esc(f.key)}">${esc(f.label)}</option>`),
-  ];
-  if (cp.mode === 'fixed' && cp.key && !found.some((f) => f.key === cp.key)) opts.push(`<option value="${esc(cp.key)}">${esc(cp.label || cp.key)}</option>`);
-  sel.innerHTML = opts.join('');
-  sel.value = cp.mode === 'fixed' ? cp.key : `@${cp.mode}`;
-  $('#sPortNote').textContent = platform === 'web' ? 'In a browser the browser always asks for the port.'
-    : 'Automatic connects to the port that worked last time and asks only if it is missing or does not answer.';
-}
-$('#sPortFind').addEventListener('click', async () => {
-  $('#sPortNote').textContent = 'Looking for ports…';
-  const found = await findPorts();
-  renderPortSelect(found);
-  // The same list fills the CW keying-port choice.
-  const kv = ($('#sKeyPort') as HTMLSelectElement).value;
-  keyPortsFound = found; renderKeyPortSelect(); renderPttSelect();
-  if (found.some((f) => f.key === kv)) ($('#sKeyPort') as HTMLSelectElement).value = kv;
-  if (!found.length) $('#sPortNote').textContent = 'No serial ports found. Is the radio on and the USB cable connected?';
-  else { ($('#sPort') as HTMLSelectElement).value = found.find((f) => f.key === settings.catPort.key)?.key ?? ($('#sPort') as HTMLSelectElement).value; $('#sPortNote').textContent = `${found.length} port${found.length === 1 ? '' : 's'} found. ${portHint()}`; }
-});
-function readPortSelect(): Settings['catPort'] {
-  const sel = $('#sPort') as HTMLSelectElement;
-  const v = sel.value;
-  if (v === '@ask') return { ...settings.catPort, mode: 'ask' };
-  if (v === '@auto' || !v) return { ...settings.catPort, mode: 'auto' };
-  return { mode: 'fixed', key: v, label: sel.selectedOptions[0]?.textContent ?? v };
-}
-// ---- CW keying on a second port (DTR/RTS) ----
-/** Electron: the next port-list request is for a second port (CW keying or PTT), not the CAT port. */
-let keyPortPick: { done: (p: { key: string; label: string } | null) => void; key: string; title: string; hint: string } | null = null;
-let keyer: LineKeyer | null = null;
-let keyerOpening: Promise<LineKeyer> | null = null;
-let keyPortsFound: { key: string; label: string }[] = [];
-const lineKeying = () => settings.cwKey.method !== 'cat';
-const cwKeyHint = 'Yaesu FT-710, FT-991, FTDX: the Standard COM port (usually the second of its two ports). QMX: its second USB serial port. Otherwise the interface wired to the key jack. Not the CAT port.';
-function readCwKey(): Settings['cwKey'] {
-  const method = ($('#sCwKey') as HTMLSelectElement).value as Settings['cwKey']['method'];
-  const sel = $('#sKeyPort') as HTMLSelectElement;
-  const key = sel.value === '@ask' ? '' : sel.value;
-  return { method, key, label: key ? sel.selectedOptions[0]?.textContent ?? key : '' };
-}
-function renderKeyPortSelect() {
-  const k = settings.cwKey;
-  const sel = $('#sKeyPort') as HTMLSelectElement;
-  const opts = ['<option value="@ask">Ask the first time I send CW</option>', ...keyPortsFound.map((f) => `<option value="${esc(f.key)}">${esc(f.label)}</option>`)];
-  if (k.key && !keyPortsFound.some((f) => f.key === k.key)) opts.push(`<option value="${esc(k.key)}">${esc(k.label || k.key)}</option>`);
-  sel.innerHTML = opts.join('');
-  sel.value = k.key || '@ask';
-  // The over-CAT choice and the notes are for the radio picked in Settings.
-  const rig = ($('#sRig') as HTMLSelectElement).value as RigModel;
-  const catOpt = ($('#sCwKey') as HTMLSelectElement).querySelector('option[value=cat]') as HTMLOptionElement;
-  const noCatCw = isXiegu(rig) || rig === 'trusdx' || isFt817Family(rig);
-  catOpt.textContent = noCatCw ? `Over CAT (the ${rigInfo(rig).label} can't: use DTR or RTS)` : rig === 'qmx' ? 'The QMX\'s text buffer, over CAT' : isKenwoodFamily(rig) ? 'Radio\'s keyer (KY text), over CAT' : 'Radio\'s keyer memory, over CAT';
-  catOpt.disabled = noCatCw;
-  if (noCatCw && ($('#sCwKey') as HTMLSelectElement).value === 'cat') ($('#sCwKey') as HTMLSelectElement).value = 'dtr';
-  const m = ($('#sCwKey') as HTMLSelectElement).value;
-  const radioName = rigInfo(rig).label;
-  ($('#sKeyPortWrap') as HTMLElement).hidden = m === 'cat' || m.startsWith('cat-');
-  ($('#btnKeyTest') as HTMLElement).hidden = m === 'cat';
-  ($('#sSlotWrap') as HTMLElement).style.opacity = m === 'cat' ? '' : '.5';
-  $('#sCwKeyNote').textContent = m.startsWith('cat-')
-    ? `DitDahDeck makes the dots and dashes and keys the ${methodLine(m)!.toUpperCase()} line of the CAT port itself.${rig === 'qmx' ? ' QMX: set CW → Key from USB DTR to USB 1 (firmware 1.03 or later). On Linux, keying the QMX\'s own USB port may not work; a USB serial adapter (FTDI, CH340) on the key jack does.' : rig === 'trusdx' ? ' Not for the (tr)uSDX: its DTR must stay on and its RTS keys the transmitter.' : ''} Use CW mode with break-in on. "Test key" holds the key down for 2 seconds.`
-    : m === 'cat'
-    ? (rig === 'qmx' ? 'The QMX sends the text from its buffer (KY) at its own keyer speed.'
-      : isKenwoodFamily(rig) ? `The ${radioName}'s keyer sends the text (KY), at the keyer speed set here.`
-      : isIcom(rig) ? `The ${radioName}'s keyer sends the text (CI-V), at the keyer speed set here.`
-      : rig === 'flex' ? 'The FlexRadio\'s CWX keyer sends the text, at the keyer speed set here.'
-      : isNetRig(rig) ? `${radioName.split(' (')[0]} passes the text to the radio's keyer, if the radio takes CW text over CAT. If nothing goes out, use DTR keying instead.`
-      : `The ${radioName} sends text loaded into a CW memory; that memory must be set to TEXT on the radio. If nothing goes out, use DTR keying instead.`)
-    : `DitDahDeck makes the dots and dashes and keys the ${m.toUpperCase()} line of a second serial port (not the CAT port)${rig === 'g90' || rig === 'trusdx' ? `, for example a Digirig's, wired to the ${rigInfo(rig).label}'s key jack`  : rig === 'ft710' ? ': the FT-710\'s Standard COM port. FT-710 menus: PC KEYING = ' + m.toUpperCase() + ', and RPTT SELECT must NOT be ' + m.toUpperCase() + ' (set it to OFF — DitDahDeck switches transmit over CAT). If the radio clicks in and out of transmit but sends nothing, that line is working the PTT instead of the CW key: fix RPTT SELECT / PC KEYING' : ''}. Use CW mode with break-in on; speed follows DitDahDeck's WPM. "Test key" holds the key down for 2 seconds: you should see power out on the ${radioName}.${platform === 'web' ? ' (Browser: needs Chrome or Edge.)' : ''}`;
-}
-$('#sCwKey').addEventListener('change', () => { renderKeyPortSelect(); renderPttSelect(); });
-
-/** Settings → Radio: Transmit (PTT) and the CAT port's lines, with notes for the radio picked. */
-function readPtt(): Settings['ptt'] {
-  const method = ($('#sPtt') as HTMLSelectElement).value as NonNullable<Settings['ptt']>['method'];
-  const sel = $('#sPttPort') as HTMLSelectElement;
-  const key = sel.value === '@ask' ? '' : sel.value;
-  return { method, key, label: key ? sel.selectedOptions[0]?.textContent ?? key : '' };
-}
-const readLines = (): Settings['serialLines'] => ({ dtr: ($('#sDtr') as HTMLSelectElement).value as 'auto', rts: ($('#sRts') as HTMLSelectElement).value as 'auto' });
-function renderPttSelect() {
-  const rig = ($('#sRig') as HTMLSelectElement).value as RigModel;
-  const manual = rig === 'manual';
-  const p = settings.ptt ?? defaultPtt();
-  const sel = $('#sPttPort') as HTMLSelectElement;
-  const opts = ['<option value="@ask">Ask the first time it transmits</option>', ...keyPortsFound.map((f) => `<option value="${esc(f.key)}">${esc(f.label)}</option>`)];
-  if (p.key && !keyPortsFound.some((f) => f.key === p.key)) opts.push(`<option value="${esc(p.key)}">${esc(p.label || p.key)}</option>`);
-  const keep = sel.value;
-  sel.innerHTML = opts.join('');
-  sel.value = keep && [...sel.options].some((o) => o.value === keep) ? keep : p.key || '@ask';
-  const ps = $('#sPtt') as HTMLSelectElement;
-  // Without CAT there's no CAT port: no CAT command and no CAT-port lines.
-  for (const o of ps.options) o.disabled = (manual || isNetRig(rig)) && (o.value === 'cat-rts' || o.value === 'cat-dtr');
-  (ps.querySelector('option[value=cat]') as HTMLOptionElement).textContent = manual ? 'Nothing: I key the radio myself' : 'CAT command';
-  if ((manual || isNetRig(rig)) && ps.value.startsWith('cat-')) ps.value = manual ? 'vox' : 'cat';
-  const m = ps.value;
-  const usesPort = m.startsWith('port-');
-  ($('#sPttPortWrap') as HTMLElement).hidden = !usesPort;
-  ($('#btnPttTest') as HTMLElement).hidden = m === 'cat' || m === 'vox';
-  const cw = ($('#sCwKey') as HTMLSelectElement).value;
-  const clash = methodLine(m) && methodLine(m) === methodLine(cw) && m.startsWith('cat-') === cw.startsWith('cat-');
-  const name = rigInfo(rig).label.replace(/ \(network.*\)$/, '');
-  $('#sPttNote').textContent = (clash ? '⚠ CW keying uses the same line: pick the other line for one of them. ' : '') + ({
-    cat: manual ? 'DitDahDeck won\'t try to transmit (the Digital screen can\'t send). Use the radio\'s PTT, or pick VOX or a Digirig\'s RTS.' : `DitDahDeck tells the ${name} to transmit over CAT. Best for most radios.`,
-    vox: 'DitDahDeck sends audio and the interface (SignaLink) or the radio\'s VOX keys the transmitter. Turn VOX on and set its delay short.',
-    'cat-rts': `The CAT port's RTS line keys the transmitter.${rig === 'ft710' ? ' FT-710: set RPTT SELECT to RTS for the modes you use (and PC KEYING not to RTS).' : rig === 'trusdx' ? ' (tr)uSDX: RTS keys it, as its manual says.' : ''}`,
-    'cat-dtr': `The CAT port's DTR line keys the transmitter.${rig === 'ft710' ? ' FT-710: set RPTT SELECT to DTR (and PC KEYING not to DTR).' : rig === 'trusdx' ? ' Not for the (tr)uSDX: its DTR must stay on.' : ''}`,
-    'port-rts': 'The RTS line of another port keys the transmitter: a Digirig\'s PTT works this way (its port shows as CP210x). Keep the radio\'s CAT on its own port.',
-    'port-dtr': 'The DTR line of another port keys the transmitter (some home-made and CH340 interfaces).',
-  } as Record<string, string>)[m];
-  renderLinesNote();
-}
-function renderLinesNote() {
-  const rig = ($('#sRig') as HTMLSelectElement).value as RigModel;
-  const l = readLines()!;
-  const now = lineStates(rig, l, readPtt(), readCwKey());
-  ($('#sLinesRow') as HTMLElement).hidden = rig === 'manual' || isNetRig(rig);
-  ($('#sLinesNote') as HTMLElement).hidden = rig === 'manual' || isNetRig(rig);
-  const usual = rig === 'trusdx' ? 'the (tr)uSDX needs DTR on and RTS off (RTS keys it)' : rig === 'qmx' ? 'both off: with CW → Key from USB DTR set, DTR on would key the QMX' : rig === 'ft710' ? 'both off, so the FT-710 doesn\'t transmit if RPTT SELECT or PC KEYING is set to one of them' : 'both off, so nothing keys the radio by accident';
-  $('#sLinesNote').textContent = `While connected: DTR ${now.dtr ? 'on' : 'off'}, RTS ${now.rts ? 'on' : 'off'}. Radio's usual: ${usual}. Turn one on only if your interface needs it (some take power from it).${l.rts === 'on' && rig === 'trusdx' ? ' ⚠ RTS on keys the (tr)uSDX.' : ''}`;
-}
-$('#sPtt').addEventListener('change', renderPttSelect);
-$('#sDtr').addEventListener('change', renderLinesNote);
-$('#sRts').addEventListener('change', renderLinesNote);
-$('#btnPttTest').addEventListener('click', async () => {
-  const p = readPtt()!;
-  if (!radio || !st.connected) { flash('Connect the radio first', true); return; }
-  if (JSON.stringify(p) !== JSON.stringify(settings.ptt)) { flash('Close Settings and connect again to use the new PTT setting, then test', true); return; }
-  if (!(await powerOk('digital'))) return;
-  try {
-    flash('Transmitting for 2 seconds: watch the radio');
-    await radio.setPtt(true);
-    setTimeout(() => void radio?.setPtt(false).catch((e) => flash((e as Error).message, true)), 2000);
-  } catch (e) { await radio.setPtt(false).catch(() => undefined); flash((e as Error).message, true); }
-});
-$('#btnKeyTest').addEventListener('click', async () => {
-  const k = readCwKey();
-  if (k.method === 'cat') { flash('Test key is for DTR / RTS keying', true); return; }
-  if (!radio || !st.connected) { flash('Connect the radio first', true); return; }
-  if (!st.mode.startsWith('CW')) { flash('Put the radio in CW mode first', true); return; }
-  if (JSON.stringify(k) !== JSON.stringify(settings.cwKey)) { settings.cwKey = k; save(settings); await closeKeyer(); }
-  try {
-    const kr = await getKeyer();
-    await (radio as { prepareLineKeying?: () => Promise<void> }).prepareLineKeying?.();
-    flash(`Key down 2 s on ${kr.label} (${k.method.toUpperCase()}) — watch the PO meter`);
-    await kr.hold(2000);
-    setTimeout(() => { void (radio as { endLineKeying?: () => Promise<void> } | null)?.endLineKeying?.(); }, 800);
-  } catch (e) { flash((e as Error).message, true); }
-});
-async function closeKeyer() { const k = keyer; keyer = null; keyerOpening = null; if (k) await k.close(); }
-/**
- * Open a second serial port to key one of its lines (CW keying or PTT). `pick` remembers the choice.
- * Desktop: Web Serial (the Mac/Windows/Linux app asks which port the first time); Android: one extra USB port.
- */
-async function openSecondPort(line: KeyLine, saved: { key: string; label: string }, pick: (p: { key: string; label: string }) => void, title: string, hint: string): Promise<KeyPort> {
-  if (platform === 'android') {
-    const devs = await listUsbSerial();
-    let dev = saved.key ? devs.find((d) => usbKey(d) === saved.key) : undefined;
-    if (!dev) {
-      const cat = settings.catPort.key;
-      const choices = devs.filter((d) => usbKey(d) !== cat);
-      dev = (await choose(title, hint, choices.map((d) => ({ label: usbLabel(d), sub: `${d.driver} · USB ${d.vendorId.toString(16)}:${d.productId.toString(16)}`, value: d })))) ?? undefined;
-      if (!dev) throw new Error('No port chosen');
-      pick({ key: usbKey(dev), label: usbLabel(dev) });
-    }
-    return new AndroidKeyPort(dev, line);
-  }
-  if (!webSerialSupported()) throw new Error('This browser can\'t use serial ports');
-  let sp: SerialPort;
-  let label = saved.label;
-  if (platform === 'electron') {
-    const picked = new Promise<{ key: string; label: string } | null>((r) => { keyPortPick = { done: r, key: saved.key, title, hint }; });
-    const req = navigator.serial.requestPort({});
-    const p = await picked;
-    if (!p) { await req.catch(() => undefined); throw new Error('No port chosen'); }
-    sp = await req;
-    label = p.label;
-    if (p.key !== saved.key) pick(p);
-  } else sp = await navigator.serial.requestPort({});
-  return new WebSerialKeyPort(sp, line, label || 'serial port');
-}
-/** One line of the CAT port as a keying "port" (QMX: Key from USB DTR = USB 1). */
-const catLinePort = (line: KeyLine): KeyPort => ({
-  label: 'the CAT port', open: async () => undefined,
-  set: (on) => setCatLine(line, on), close: async () => { await setCatLine(line, false).catch(() => undefined); },
-});
-async function openKeyer(): Promise<LineKeyer> {
-  const m = settings.cwKey.method;
-  const line: KeyLine = methodLine(m) ?? 'dtr';
-  const port = m.startsWith('cat-') ? catLinePort(line)
-    : await openSecondPort(line, settings.cwKey, (p) => { settings.cwKey = { ...settings.cwKey, ...p }; save(settings); }, 'Choose the CW keying port', cwKeyHint);
-  await port.open();
-  log('info', `CW keying on ${port.label} (${line.toUpperCase()})`);
-  return new LineKeyer(port);
-}
-async function getKeyer(): Promise<LineKeyer> {
-  if (keyer) return keyer;
-  keyerOpening ??= openKeyer().then((k) => (keyer = k)).finally(() => { keyerOpening = null; });
-  return keyerOpening;
-}
-setUsbChooser((devices) => choose('Choose the radio port', portHint(), devices.map((d) => ({
-  label: `${d.name} — port ${d.port + 1}`, sub: `${d.driver} · USB ${d.vendorId.toString(16)}:${d.productId.toString(16)}`, value: d,
-}))));
+function closeKeyer(...a: Parameters<radioconnectUiT['closeKeyer']>): ReturnType<radioconnectUiT['closeKeyer']> { return radioconnectUi.closeKeyer(...a); }
+function connectRadio(...a: Parameters<radioconnectUiT['connectRadio']>): ReturnType<radioconnectUiT['connectRadio']> { return radioconnectUi.connectRadio(...a); }
+function findMyRadio(...a: Parameters<radioconnectUiT['findMyRadio']>): ReturnType<radioconnectUiT['findMyRadio']> { return radioconnectUi.findMyRadio(...a); }
+function getKeyer(...a: Parameters<radioconnectUiT['getKeyer']>): ReturnType<radioconnectUiT['getKeyer']> { return radioconnectUi.getKeyer(...a); }
+function openSecondPort(...a: Parameters<radioconnectUiT['openSecondPort']>): ReturnType<radioconnectUiT['openSecondPort']> { return radioconnectUi.openSecondPort(...a); }
+function pickBluetooth(...a: Parameters<radioconnectUiT['pickBluetooth']>): ReturnType<radioconnectUiT['pickBluetooth']> { return radioconnectUi.pickBluetooth(...a); }
+function readCwKey(...a: Parameters<radioconnectUiT['readCwKey']>): ReturnType<radioconnectUiT['readCwKey']> { return radioconnectUi.readCwKey(...a); }
+function readPortSelect(...a: Parameters<radioconnectUiT['readPortSelect']>): ReturnType<radioconnectUiT['readPortSelect']> { return radioconnectUi.readPortSelect(...a); }
+function readPtt(...a: Parameters<radioconnectUiT['readPtt']>): ReturnType<radioconnectUiT['readPtt']> { return radioconnectUi.readPtt(...a); }
+function renderKeyPortSelect(...a: Parameters<radioconnectUiT['renderKeyPortSelect']>): ReturnType<radioconnectUiT['renderKeyPortSelect']> { return radioconnectUi.renderKeyPortSelect(...a); }
+function renderPortSelect(...a: Parameters<radioconnectUiT['renderPortSelect']>): ReturnType<radioconnectUiT['renderPortSelect']> { return radioconnectUi.renderPortSelect(...a); }
+function renderPttSelect(...a: Parameters<radioconnectUiT['renderPttSelect']>): ReturnType<radioconnectUiT['renderPttSelect']> { return radioconnectUi.renderPttSelect(...a); }
 
 // ======================================================================
 // FT8
@@ -2060,7 +1266,7 @@ const ft8 = initFt8({
   flash,
   logContact: logFt8,
   qsos: allQsos,
-  activatorOf: (call) => { const sp = spotOf(call); return sp ? { sig: sp.sig, refs: sp.refs.map((r) => r.id) } : undefined; },
+  activatorOf: (call) => { const sp = logbarUi.spotOf(call); return sp ? { sig: sp.sig, refs: sp.refs.map((r) => r.id) } : undefined; },
   cqWord: resolveCqWord,
   powerOk: () => powerOk('digital'),
   stateOf: (call) => rosterState(call),
@@ -2162,7 +1368,7 @@ const settingsdialogUi: settingsdialogUiT = initSettingsDialog({
   get radio() { return radio; },
   get readCwKey() { return readCwKey; },
   get readEvents() { return readEvents; },
-  get readLines() { return readLines; },
+  get readLines() { return radioconnectUi.readLines; },
   get readPortSelect() { return readPortSelect; },
   get readPtt() { return readPtt; },
   get renderActivatedNote() { return renderActivatedNote; },
@@ -2388,7 +1594,7 @@ async function applyProfile(name: string) {
   ft8.applySettings();
   renderProfiles();
   if (rigChanged && radio && st.connected) {
-    userDisconnect = true;
+    radioconnectUi.userDisconnect = true;
     await radio.disconnect(); radio = null;
     flash(`Profile ${p.name}: press Connect for the ${rigInfo(p.rig).label}`);
   } else {
@@ -2410,7 +1616,7 @@ $('#btnProfSave').addEventListener('click', () => {
   p.ft8Level = settings.ft8.level; p.cqMod = settings.ft8.cqMod;
   p.catPort = readPortSelect();
   p.cwKey = readCwKey();
-  p.ptt = readPtt(); p.serialLines = readLines();
+  p.ptt = readPtt(); p.serialLines = radioconnectUi.readLines();
   p.vkSource = ($('#sVkSrc') as HTMLSelectElement).value as RigProfile['vkSource'];
   settings.profiles = [...settings.profiles.filter((x) => x.name !== name), p];
   settings.activeProfile = name;
@@ -2507,7 +1713,7 @@ async function onCompanionPacket(port: number, data: Uint8Array) {
   const key = `${q.call}|${q.timeOn.slice(0, 16)}|${q.mode}`;
   if (companionSeen.has(key)) return;
   companionSeen.add(key);
-  const sp = spotOf(q.call);
+  const sp = logbarUi.spotOf(q.call);
   const full: Qso = {
     ...q, id: newId(), myCall: q.myCall || settings.myCall, myGrid: q.myGrid || settings.myGrid || undefined,
     theirSig: q.theirSig ?? sp?.sig, theirRef: q.theirRef ?? (sp?.refs.map((r) => r.id).join(',') || undefined),
@@ -2515,7 +1721,7 @@ async function onCompanionPacket(port: number, data: Uint8Array) {
     myActs: q.myActs ?? (activeRefs(settings).length ? activeRefs(settings).map((a) => ({ ...a })) : undefined),
     powerW: q.powerW ?? st.powerW ?? undefined,
   };
-  const dup = findDup(full);
+  const dup = logbarUi.findDup(full);
   if (dup && Math.abs(Date.parse(dup.timeOn) - Date.parse(full.timeOn)) < 10 * 60_000) return;
   await commitQso(full);
   flash(`✓ Logged ${full.call} (${full.mode}) from ${ev.app}`);
@@ -2538,7 +1744,7 @@ const LOG_MODES = ['SSB', 'CW', 'FT8', 'FT4', 'AM', 'FM', 'RTTY', 'PSK31', 'JS8'
 async function lookupAny(call: string): Promise<{ name?: string; qth?: string; state?: string; grid?: string; source?: string } | null> {
   if (settings.lookup.primary !== 'none' && navigator.onLine !== false) {
     try {
-      const r = await lookupCall(call, settings.lookup.primary as Provider, settings.lookup.fallback as Provider, lkCreds());
+      const r = await lookupCall(call, settings.lookup.primary as Provider, settings.lookup.fallback as Provider, logbarUi.lkCreds());
       if (r.ok) return { name: r.info.name, qth: r.info.qth, state: r.info.state, grid: r.info.grid, source: r.info.source };
       if (r.notFound) { const o = await lookupOffline(call); return o ? { name: o.name, qth: o.qth, state: o.state, source: 'offline' } : null; }
     } catch { /* fall through to offline */ }
@@ -2606,7 +1812,7 @@ async function logFromFields(f: QsoFields, extra: Partial<Qso> = {}): Promise<Qs
   const q = qsoFromFields(f);
   if (!q) { flash('Enter a callsign', true); return null; }
   Object.assign(q, extra);
-  if (findDup(q) && !confirm(`${q.call} is already logged today on this band and mode. Log again?`)) return null;
+  if (logbarUi.findDup(q) && !confirm(`${q.call} is already logged today on this band and mode. Log again?`)) return null;
   await commitQso(q);
   renderSpots();
   return q;
@@ -3115,7 +2321,7 @@ phone = initPhone({
   ptt: (on) => { if (st.connected) void setPtt(on); },
   connected: () => !!st.connected,
   // Plugged in: connect, unless DitDahDeck is already reconnecting to it.
-  connectUsb: () => { if (!st.connected && !reconnecting && !settings.phone.useBluetooth) void connectRadio(false); },
+  connectUsb: () => { if (!st.connected && !radioconnectUi.reconnecting && !settings.phone.useBluetooth) void connectRadio(false); },
 });
 
 $('#phBattBtn').addEventListener('click', () => { void askBatteryExempt(); setTimeout(fillSettingsForm, 4000); });
