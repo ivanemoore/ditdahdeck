@@ -282,7 +282,8 @@ From the top:
 - **Map:** spots by program, your location, day and night if you turn on the greyline (Settings → Display → Map,
   or the SFI pill), and a band × continent activity grid underneath for the radio's bands (untick **Band activity
   table** in Settings → Display → Map to give the map that room). **Heard me** on the map shows who has reported
-  hearing you lately (PSK Reporter receivers and RBN skimmers), with a line to each; pick their colours and thin,
+  hearing you lately (PSK Reporter receivers and RBN skimmers), with a line to each; hover the button for how many
+  and the farthest; pick their colours and thin,
   bold or no lines in Settings → Display → Map if they're hard to see on your map style. On the Digital screen in
   JS8, stations heard with a grid show on the map too (orange if they called you; click one to answer it).
 - **Log bar** (bottom): always there for logging.

@@ -19,6 +19,8 @@ export interface HeardDeps {
   style?: () => { psk?: string; rbn?: string; lines?: 'thin' | 'bold' | 'off' };
 }
 
+const HEARD_TITLE = "Who's hearing you right now? PSK Reporter (digital) and the Reverse Beacon Network (CW)";
+
 export function initHeard(d: HeardDeps) {
   const $ = (sel: string) => document.querySelector<HTMLElement>(sel)!;
   let heardLayer: L.LayerGroup | null = null;
@@ -95,16 +97,15 @@ export function initHeard(d: HeardDeps) {
     const vals = [...best.values()];
     const far = home ? vals.reduce<HeardBy | null>((m, h) => (!m || distanceMiles(home, [h.lat, h.lon]) > distanceMiles(home, [m.lat, m.lon]) ? h : m), null) : null;
     const n = (s: string) => vals.filter((h) => h.source === s).length;
-    // Short on the map (the time window is already in the menu beside it); the whole sentence on hover.
+    // Shown while hovering Heard me (see styles.css), so it can be the whole sentence.
     const farTxt = far && home ? `${far.call} ${fmtDist(distanceMiles(home, [far.lat, far.lon]), d.units())}` : '';
     const srcs = ['RBN', 'PSK'].filter((s) => n(s)).map((s) => `${s} ${n(s)}`).join(', ');
     const info = $('#heardInfo');
-    info.textContent = vals.length
-      ? `${vals.length} heard you${srcs ? ` (${srcs})` : ''}${farTxt ? ` · farthest ${farTxt}` : ''}${notes.length ? ` · ${notes.join(', ')}` : ''}`
-      : `Nobody yet${notes.length ? ` · ${notes.join(', ')}` : ''}`;
-    info.title = vals.length
-      ? `Heard by ${vals.length} (RBN ${n('RBN')}, PSK ${n('PSK')}) in the last ${heardMin()} min${farTxt ? ` · farthest ${farTxt}` : ''}`
-      : `Nobody has reported you in the last ${heardMin()} min`;
+    info.textContent = (vals.length
+      ? `${vals.length} heard you in the last ${heardMin()} min${srcs ? ` (${srcs})` : ''}${farTxt ? ` · farthest ${farTxt}` : ''}`
+      : `Nobody has reported you in the last ${heardMin()} min`) + (notes.length ? ` · ${notes.join(', ')}` : '');
+    // Its own tooltip would only cover the summary.
+    $('#btnHeard').removeAttribute('title');
   }
   $('#btnHeard').addEventListener('click', () => {
     const on = !$('#btnHeard').classList.contains('on');
@@ -114,7 +115,7 @@ export function initHeard(d: HeardDeps) {
     ($('#heardWin') as HTMLElement).hidden = !on;
     ($('#heardRefresh') as HTMLElement).hidden = !on;
     if (on) { void refreshHeard(); heardTimer = setInterval(() => void refreshHeard(), 60_000); }
-    else { heardLayer?.remove(); heardLayer = null; $('#heardInfo').textContent = ''; }
+    else { heardLayer?.remove(); heardLayer = null; $('#heardInfo').textContent = ''; $('#btnHeard').title = HEARD_TITLE; }
   });
   $('#heardWin').addEventListener('change', () => void refreshHeard());
   $('#heardRefresh').addEventListener('click', () => void refreshHeard());
