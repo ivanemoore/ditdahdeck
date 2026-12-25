@@ -2,6 +2,27 @@
 
 Things that have been asked for or considered but aren't in DitDahDeck yet, and why.
 
+## Roadmap
+**1.0.0-beta.4: make what's there solid**
+- Fixes for what beta.3 testers report (Play closed test and GitHub issues) come first.
+- Radios confirmed on real hardware: the QMX and at least one Icom, Kenwood or Elecraft radio through the radio report
+  form, and the FT-710 power readings.
+- Windows and Linux used with a radio, so the "untested" warning can come off or be narrowed.
+- PARC: Laurent F5PYI's OK, and anything he asks for.
+- More Band activity filters (FT8/FT4) and automatic Find spot (both below).
+- On-air checks of the beta.3 FT8 changes: portable calls, Hound mode with a real DXpedition, CQ runs.
+
+**What makes it 1.0** rather than another beta: no serious open bugs from testers; the Play closed test requirement
+met (12 testers opted in for 14 days in a row); the main radios confirmed; Windows and Linux tried with a radio. The
+unsigned Mac app doesn't hold up 1.0 (no Apple Developer ID yet); the download page keeps explaining how to open it.
+
+**After 1.0: bigger features**
+- Visual how-tos (guided tours), once the screens are settled, FT8 first.
+- SuperFox (a full decoder port).
+- RADE V2 digital voice (waits for V2 in the RADE C library).
+- The rest of Other ideas: JS8 relays and the heartbeat network, FlexRadio meters and DAX.
+- FT2 and JTTY stay on hold for their own reasons.
+
 ## SuperFox (planned)
 SuperFox is WSJT-X 2.7's DXpedition signal: one 1512 Hz-wide constant-envelope signal (lowest tone near 750 Hz) in
 the 1st slot that can work up to 9 Hounds at once (up to four reports, the rest RR73), plus a CQ or up to 26
