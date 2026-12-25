@@ -110,6 +110,7 @@ import type { StatsDeps } from './ui/stats';
 import { initSpotsTable } from './ui/spotstable';
 import { initMapPane } from './ui/mappane';
 import { initLogbookPane } from './ui/logbookpane';
+import { initSettingsDialog } from './ui/settingsdialog';
 // Statistics and the calendar load when first opened.
 const openStatsUi = async (d: StatsDeps) => (await import('./ui/stats')).openStats(d);
 
@@ -1468,7 +1469,7 @@ const logbookpaneUi: logbookpaneUiT = initLogbookPane({
   get SIG_COLORS() { return SIG_COLORS; },
   get actView() { return actView; },
   get allQsos() { return allQsos; },
-  get dlg() { return dlg; },
+  get dlg() { return settingsdialogUi.dlg; },
   get drawLogOnMap() { return drawLogOnMap; },
   get ensureMap() { return ensureMap; },
   get flash() { return flash; },
@@ -2201,919 +2202,78 @@ function askActivation(program: string, word: string): Promise<'set' | 'plain' |
       if (v !== 'set') { resolve(v === 'plain' ? 'plain' : 'cancel'); return; }
       // Open Settings at the activation editor, pre-filled with a row for this program; continue when it closes.
       $('#btnSettings').click();
-      const rows = readActRows().filter((r) => r.ref);
+      const rows = settingsdialogUi.readActRows().filter((r) => r.ref);
       renderActRows([...rows, { sig: program, ref: '' }]);
       setTimeout(() => {
         $('#actRows').scrollIntoView({ block: 'center' });
         const inputs = document.querySelectorAll<HTMLInputElement>('#actRows .actref');
         inputs[inputs.length - 1]?.focus();
       }, 50);
-      dlg.addEventListener('close', () => resolve('set'), { once: true });
+      settingsdialogUi.dlg.addEventListener('close', () => resolve('set'), { once: true });
     }, { once: true });
     dlgCqAct.showModal();
   });
 }
-
-// ======================================================================
-// Settings dialog
-// ======================================================================
-const dlg = $('#dlgSettings') as HTMLDialogElement;
-$('#btnSettings').addEventListener('click', () => openSettings());
-/** Open Settings, on its last page or at a given page and section (the ⚙ buttons around the app). */
-function openSettings(page?: string, section?: string) {
-  if (dlg.open) { if (page) settingsNav?.goTo(page, section); return; }
-  fillSettingsForm();
-  dlg.showModal();
-  settingsNav?.refresh();
-  if (page) settingsNav?.goTo(page, section); else settingsNav?.showPage(settings.settingsTab);
-}
-/** Put the current settings into the form's fields. */
-function fillSettingsForm() {
-  { const ph = settings.phone;
-    inp('#phKeep').checked = ph.keepRunning; inp('#phUnkey').checked = ph.unkeyOnBackground; ($('#phSaver') as HTMLSelectElement).value = ph.batterySaver;
-    inp('#phTabs').checked = ph.tabs; inp('#phHaptic').checked = ph.haptics; inp('#phNear').checked = ph.nearbyOnActivate; inp('#phBt').checked = ph.useBluetooth;
-    $('#phBtName').textContent = ph.btAddress ? `Adapter: ${ph.btName || ph.btAddress}` : isAndroid() ? 'No adapter chosen yet.' : 'Bluetooth needs the Android app.';
-    ($('#phBtPick') as HTMLButtonElement).disabled = !isAndroid();
-    inp('#phUsb').checked = ph.autoConnectUsb; ($('#phVol') as HTMLSelectElement).value = ph.volumeKeys; inp('#phHead').checked = ph.headsetPtt;
-    inp('#phYou').checked = ph.materialYou; inp('#phUpd').checked = ph.updateCheck;
-    inp('#mbOn').checked = settings.desktop.menuBar; $('#macSec').hidden = platform !== 'electron';
-    ($('#phBattBtn') as HTMLButtonElement).disabled = !isAndroid();
-    $('#phBattState').textContent = isAndroid() ? '' : 'Background running needs the Android app.';
-    if (isAndroid()) void batteryExempt().then((ok) => { $('#phBattState').textContent = ok ? 'Android lets DitDahDeck run in the background.' : 'Android may stop DitDahDeck in the background to save battery.'; ($('#phBattBtn') as HTMLButtonElement).hidden = ok; }); }
-  inp('#sCall').value = settings.myCall; inp('#sState').value = settings.myState; inp('#sGrid').value = settings.myGrid;
-  inp('#sHotaKey').value = settings.spotting.hotaKey; inp('#sSpotholeKey').value = settings.spotting.spotholeKey;
-  inp('#sClusterOn').checked = settings.spotting.clusterOn; inp('#sClusterHost').value = settings.spotting.clusterHost; inp('#sClusterPort').value = String(settings.spotting.clusterPort);
-  inp('#sShOn').checked = !!settings.spotting.spottedHamOn; inp('#sShKey').value = settings.spotting.spottedHamKey ?? ''; inp('#sShFeed').checked = settings.spotting.spottedHamFeed !== false;
-  inp('#sGmaPw').value = settings.spotting.gmaPassword; inp('#sTilesPin').value = settings.spotting.tilesPin; inp('#sParcKey').value = settings.spotting.parcKey ?? '';
-  inp('#usOn').checked = !!settings.stats?.on; ($('#usReport') as HTMLElement).hidden = true;
-  inp('#sSpotComment').value = settings.spotting.comment;
-  inp('#sTiles').value = (settings as Settings & { tileUrl?: string }).tileUrl ?? '';
-  ($('#sMapStyle') as HTMLSelectElement).value = (settings as Settings & { mapStyle?: MapStyle }).mapStyle ?? 'dark';
-  ($('#dBase') as HTMLSelectElement).value = String(settings.display.base);
-  ($('#dTable') as HTMLSelectElement).value = String(settings.display.table);
-  ($('#dMenu') as HTMLSelectElement).value = String(settings.display.menu ?? 0);
-  inp('#dLogBar').checked = settings.display.logBar !== false;
-  ($('#dLog') as HTMLSelectElement).value = String(settings.display.log);
-  ($('#dFreq') as HTMLSelectElement).value = String(settings.display.freq);
-  ($('#dFont') as HTMLSelectElement).value = settings.display.font;
-  ($('#dUnits') as HTMLSelectElement).value = settings.units;
-  inp('#dTogether').checked = settings.logView.together;
-  ($('#dLogPlace') as HTMLSelectElement).value = settings.logView.place ?? 'right';
-  ($('#dPoUnit') as HTMLSelectElement).value = settings.display.poUnit ?? 'w';
-  inp('#dPoFull').value = settings.display.poFullW ? String(settings.display.poFullW) : '';
-  inp('#dLowV').value = settings.display.lowVolts ? String(settings.display.lowVolts) : '';
-  ($('#dCvd') as HTMLSelectElement).value = settings.display.cvd ?? 'off';
-  inp('#dAutoNight').checked = !!settings.display.autoNight;
-  ($('#dNightTheme') as HTMLSelectElement).value = settings.display.nightTheme || 'dusk';
-  inp('#dNightDim').value = String(settings.display.nightDim ?? 0);
-  syncNightForm();
-  ($('#dTheme') as HTMLSelectElement).value = settings.theme.id;
-  inp('#dAccent').value = settings.theme.accent || (getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#f5a524');
-  accentTouched = !!settings.theme.accent;
-  $('#gridHint').hidden = true;
-  updateGridHint();
-  ($('#lkPrimary') as HTMLSelectElement).value = settings.lookup.primary;
-  ($('#lkFallback') as HTMLSelectElement).value = settings.lookup.fallback;
-  inp('#lkQrzUser').value = settings.lookup.qrzUser; inp('#lkQrzPass').value = settings.lookup.qrzPass;
-  inp('#lkHqUser').value = settings.lookup.hamqthUser; inp('#lkHqPass').value = settings.lookup.hamqthPass; inp('#lkHqKey').value = settings.lookup.hamqthKey;
-  $('#lkTestOut').textContent = '';
-  updateLkNote();
-  inp('#sUdpOn').checked = settings.udp.enabled; inp('#sUdpHost').value = settings.udp.host;
-  inp('#sUdpPort').value = String(settings.udp.port); inp('#sUdpId').value = settings.udp.clientId;
-  inp('#sUdpStatus').checked = settings.udp.sendStatus;
-  inp('#sUdpDecodes').checked = !!settings.udp.sendDecodes;
-  const u = settings.uploads;
-  inp('#upQrzKey').value = u.qrzKey; inp('#upQrzAuto').checked = u.qrzAuto;
-  inp('#upClEmail').value = u.clublogEmail; inp('#upClPass').value = u.clublogPassword; inp('#upClCall').value = u.clublogCall;
-  inp('#upClApi').value = u.clublogApi; inp('#upClAuto').checked = u.clublogAuto;
-  inp('#upWrlKey').value = u.wrlKey; inp('#upWrlAuto').checked = u.wrlAuto; inp('#upTilesKey').value = u.tilesKey ?? '';
-  ($('#upWrlBook') as HTMLSelectElement).innerHTML = `<option value="">Default logbook</option>${u.wrlLogbook ? `<option value="${esc(u.wrlLogbook)}">${esc(u.wrlLogbookName || u.wrlLogbook)}</option>` : ''}`;
-  ($('#upWrlBook') as HTMLSelectElement).value = u.wrlLogbook;
-  inp('#upEqUser').value = u.eqslUser; inp('#upEqPass').value = u.eqslPassword; inp('#upEqNick').value = u.eqslNickname; inp('#upEqAuto').checked = u.eqslAuto;
-  inp('#upLotwCall').value = u.lotwCall;
-  ($('#btnLotwFind') as HTMLElement).hidden = platform !== 'electron';
-  inp('#upHold').checked = !!u.hold;
-  inp('#upLotwLoc').value = u.lotwLocation; inp('#upLotwPath').value = u.lotwTqslPath; inp('#upLotwAuto').checked = u.lotwAuto;
-  inp('#upLotwUser').value = u.lotwUser; inp('#upLotwPass').value = u.lotwPassword;
-  inp('#cpOn').checked = settings.companion.enabled; inp('#cpWsjtx').value = String(settings.companion.wsjtxPort); inp('#cpJs8').value = String(settings.companion.js8Port);
-  ($('#upLotwPath').closest('label') as HTMLElement).hidden = platform !== 'electron';
-  ($('#upLotwAuto').closest('label') as HTMLElement).hidden = platform !== 'electron';
-  ($('#btnLotwUp') as HTMLElement).hidden = platform !== 'electron';
-  $('#lotwNote').textContent = lotwStatus();
-  renderEvents(settings.events.map((e) => ({ ...e, calls: [...e.calls] })));
-  ($('#wfH') as HTMLSelectElement).value = String(settings.waterfall.height);
-  void renderOfflineNote(); renderActivatedNote();
-  renderPortSelect();
-  { const m = settings.mapOpts; inp('#moSpots').checked = m.spots; ($('#moModes') as HTMLSelectElement).value = m.spotModes; inp('#moLabels').checked = m.labels; inp('#moGrey').checked = !!m.greyline; inp('#moAct').checked = m.activity !== false;
-    ($('#moGrids') as HTMLSelectElement).value = m.grids; ($('#moQsos') as HTMLSelectElement).value = m.qsos; ($('#moRange') as HTMLSelectElement).value = String(m.range); }
-  void strip.fillWfDevices();
-  ($('#sRig') as HTMLSelectElement).value = settings.rig;
-  { const n = settings.netRig ?? { host: 'localhost', port: NET_PORTS[settings.rig] ?? 4532, maxW: 100 };
-    inp('#nrHost').value = n.host; inp('#nrPort').value = String(n.port); inp('#nrMaxW').value = String(n.maxW);
-    inp('#civAddr').value = settings.civAddr ? settings.civAddr.toString(16).toUpperCase() : ''; }
-  { const m = settings.manualRig ?? defaultManualRig();
-    inp('#mrName').value = m.name; inp('#mrMaxW').value = String(m.maxW);
-    document.querySelectorAll<HTMLInputElement>('[data-mrband]').forEach((c) => { c.checked = m.bands.includes(c.dataset.mrband!); });
-    document.querySelectorAll<HTMLInputElement>('[data-mrmode]').forEach((c) => { c.checked = m.modes.includes(c.dataset.mrmode as Mode); }); }
-  inp('#sProfName').value = settings.activeProfile;
-  updateRigNote();
-  void fillAudio();
-  inp('#alCalls').value = settings.alerts.calls.join(', '); inp('#alRefs').value = settings.alerts.refs.join(', ');
-  inp('#alProgs').value = settings.alerts.programs.join(', ');
-  inp('#alNewPark').checked = settings.alerts.newPark; inp('#alNewDxcc').checked = settings.alerts.newDxcc;
-  inp('#alSound').checked = settings.alerts.sound; inp('#alNotify').checked = settings.alerts.notify; inp('#alVoice').checked = !!settings.alerts.voice; inp('#alVoicePh').checked = !!settings.alerts.voicePhonetic;
-  for (const k of ['watch', 'newOne', 'event'] as const) ($(`#alSnd_${k}`) as HTMLSelectElement).value = settings.alerts.sounds[k];
-  inp('#alVol').value = String(settings.alerts.volume);
-  $('#huntedNote').textContent = `${huntedParks().size} parks known as hunted${importedParks.length ? ` (${importedParks.length} imported)` : ''}`;
-  inp('#pskUp').checked = settings.psk.upload; inp('#pskAnt').value = settings.psk.antenna;
-  $('#pskNote').textContent = canSendUdp() ? `Uploads every 5 minutes while FT8/FT4 is decoding.${psk.sent ? ` ${psk.sent} reports sent this session.` : ''}${psk.lastError ? ` Last error: ${psk.lastError}` : ''}` : 'Needs the desktop or Android app (a browser can\'t send UDP).';
-  ($('#sVkSrc') as HTMLSelectElement).value = settings.vk.source;
-  inp('#sVkLabels').value = settings.vk.labels.join(', ');
-  inp('#sVkLevel').value = String(settings.vk.level);
-  const sets = offlineRefSets();
-  $('#offRefsNote').textContent = sets.length ? `Saved: ${sets.map((x) => `${x.count} refs near ${latLonToGrid(x.lat, x.lon).slice(0, 4)} (${x.at.slice(0, 10)})`).join('; ')}` : 'Nothing saved yet.';
-  ($('#sF8Depth') as HTMLSelectElement).value = String(settings.ft8.depth);
-  inp('#sF8Rep').value = String(settings.ft8.maxRepeats);
-  inp('#sF8Skip').value = String(settings.ft8.skipMin ?? 30);
-  inp('#sF8Queue').checked = settings.ft8.queueCallers !== false;
-  inp('#sF8CmtOn').checked = settings.ft8.logCommentOn !== false;
-  inp('#sF8Cmt').value = settings.ft8.logComment ?? 'DitDahDeck FT8';
-  { const t = tuningS(); inp('#tnCwOff').value = String(t.cwOffset); inp('#tnSsbW').value = String(t.ssbWidth); inp('#tnDigiW').value = String(t.digiWidth); }
-  { const k = keyerS();
-    ($('#ckType') as HTMLSelectElement).value = k.type; ($('#ckMode') as HTMLSelectElement).value = k.mode; inp('#ckSwap').checked = k.swap;
-    ($('#ckInput') as HTMLSelectElement).value = k.input;
-    const ms = $('#ckMidi') as HTMLSelectElement;
-    if (k.midiId && ![...ms.options].some((o) => o.value === k.midiId)) ms.add(new Option('The device picked before', k.midiId));
-    ms.value = k.midiId;
-    inp('#ckWpm').value = String(k.wpm); inp('#ckSide').checked = k.sidetone; inp('#ckTone').value = String(k.tone); inp('#ckVol').value = String(k.volume);
-    syncKeyerForm(); }
-  ($('#spMaxAge') as HTMLSelectElement).value = String(settings.spots.maxAgeMin);
-  { const r = $('#spRefresh') as HTMLSelectElement; const v = String(settings.spots.refreshSec ?? 60); if (![...r.options].some((o) => o.value === v)) r.add(new Option(`${v} s`, v)); r.value = v; }
-  inp('#spMaxDist').value = settings.spots.maxDist ? String(settings.spots.maxDist) : '';
-  $('#spDistUnit').textContent = settings.units === 'km' ? 'km' : 'mi';
-  ($('#sF8QWhen') as HTMLSelectElement).value = settings.ft8.queueWhen === 'free' ? 'free' : 'now';
-  renderColorTable(colorsWithDefaults(settings.ft8.colors));
-  $('#sF8Note').textContent = `${settings.rig === 'g90'
-    ? 'G90: use an audio interface (e.g. Digirig) on the G90\'s audio jacks; DitDahDeck keys the radio over CI-V.'
-    : settings.rig === 'trusdx' ? '(tr)uSDX: it has no USB sound card. Connect its audio jacks to the computer or an interface (e.g. Digirig) and pick that for input and output; DitDahDeck sets USB mode and keys over CAT.'
-    : settings.rig === 'qmx' ? 'QMX: pick the QMX USB sound card for input and output. DitDahDeck sets USB mode with USB audio as the source and keys over CAT.'
-    : isIcom(settings.rig) ? `${rigInfo(settings.rig).label}: pick its USB sound card ("USB Audio CODEC") for input and output and set DATA MOD to USB in the radio's menu. DitDahDeck uses USB-D and keys over CI-V.`
-    : isNetRig(settings.rig) ? 'rigctld / FLRig: the audio isn\'t carried over the network. Pick the radio\'s USB sound card (or an interface) plugged into this device; DitDahDeck sets the data mode and keys through rigctld / FLRig.'
-    : 'FT-710: set DATA MOD SOURCE to USB. Start with TX level low and raise it until power just stops rising (no ALC).'}${settings.ft8.clockMs ? ` FT8 clock correction: ${(settings.ft8.clockMs / 1000).toFixed(1)} s.` : ''}`;
-  ($('#sBaud') as HTMLSelectElement).value = String(settings.baudRate);
-  ($('#sARate') as HTMLSelectElement).value = String(settings.audioRate || 0);
-  inp('#sPwrWarn').value = settings.powerWarnW ? String(settings.powerWarnW) : '';
-  ($('#sStop') as HTMLSelectElement).value = String(settings.stopBits);
-  updateRigNote(); // after baud and stop bits: the G90's are fixed
-  ($('#sSlot') as HTMLSelectElement).value = String(settings.cwSlot);
-  ($('#sCwKey') as HTMLSelectElement).value = settings.cwKey.method;
-  renderKeyPortSelect();
-  ($('#sPtt') as HTMLSelectElement).value = (settings.ptt ?? defaultPtt()).method;
-  ($('#sDtr') as HTMLSelectElement).value = (settings.serialLines ?? defaultSerialLines()).dtr;
-  ($('#sRts') as HTMLSelectElement).value = (settings.serialLines ?? defaultSerialLines()).rts;
-  ($('#sPttPort') as HTMLSelectElement).value = '';
-  renderPttSelect();
-  inp('#sAwake').checked = settings.keepAwake;
-  inp('#sReconnect').checked = settings.autoReconnect !== false;
-  ($('#sMacros') as HTMLTextAreaElement).value = settings.macros.map((m) => `${m.label} | ${m.text}`).join('\n');
-  $('#udpNote').textContent = canSendUdp()
-    ? '127.0.0.1 when PoLo runs on this device; a multicast address (224.0.0.1 or 239.255.0.1) for apps elsewhere on your network.'
-    : 'Running in a browser, which cannot send UDP. Use the DitDahDeck app on a computer or Android for logger integration.';
-}
-// Save as you go: each change is applied and saved a moment later ("✓ Saved" in the header).
-let settingsApplyT: ReturnType<typeof setTimeout> | undefined;
-let settingsApplying = false;
-dlg.querySelector('form')!.addEventListener('change', (e) => {
-  const t = e.target as HTMLElement;
-  if (settingsApplying || t.closest('.ssearch') || !t.closest('.ssec')) return;
-  clearTimeout(settingsApplyT);
-  settingsApplyT = setTimeout(() => { applySettingsForm(false); settingsNav?.saved(); }, 350);
+// settingsdialog: src/ui/settingsdialog.ts
+type settingsdialogUiT = ReturnType<typeof initSettingsDialog>;
+const settingsdialogUi: settingsdialogUiT = initSettingsDialog({
+  get HUNTED_KEY() { return HUNTED_KEY; },
+  get SIGS() { return SIGS; },
+  get SIG_COLORS() { return SIG_COLORS; },
+  get SIG_COLORS_BASE() { return SIG_COLORS_BASE; },
+  get actEditorOnActivate() { return actEditorOnActivate; },
+  get applyActEdits() { return applyActEdits; },
+  get applyPane() { return applyPane; },
+  get closeKeyer() { return closeKeyer; },
+  get flash() { return flash; },
+  get ft8() { return ft8; },
+  get huntedCache() { return huntedCache; }, set huntedCache(v) { huntedCache = v; },
+  get huntedParks() { return huntedParks; },
+  get importedParks() { return importedParks; }, set importedParks(v) { importedParks = v; },
+  get keyerS() { return keyerS; },
+  get log() { return log; },
+  get lotwStatus() { return lotwStatus; },
+  get mappaneUi() { return mappaneUi; },
+  get myLatLon() { return myLatLon; },
+  get offlineDeps() { return offlineDeps; },
+  get pane() { return pane; },
+  get phone() { return phone; },
+  get psk() { return psk; },
+  get radio() { return radio; },
+  get readCwKey() { return readCwKey; },
+  get readEvents() { return readEvents; },
+  get readLines() { return readLines; },
+  get readPortSelect() { return readPortSelect; },
+  get readPtt() { return readPtt; },
+  get renderActivatedNote() { return renderActivatedNote; },
+  get renderEvents() { return renderEvents; },
+  get renderKeyPortSelect() { return renderKeyPortSelect; },
+  get renderLog() { return renderLog; },
+  get renderMacros() { return renderMacros; },
+  get renderOfflineNote() { return renderOfflineNote; },
+  get renderPortSelect() { return renderPortSelect; },
+  get renderPttSelect() { return renderPttSelect; },
+  get renderSfMenu() { return renderSfMenu; },
+  get renderSpots() { return renderSpots; },
+  get renderVk() { return renderVk; },
+  get setPane() { return setPane; },
+  get settings() { return settings; }, set settings(v) { settings = v; },
+  get settingsNav() { return settingsNav; },
+  get sidetone() { return sidetone; },
+  get spotstableUi() { return spotstableUi; },
+  get st() { return st; },
+  get startCompanions() { return startCompanions; },
+  get strip() { return strip; },
+  get syncSatsButton() { return syncSatsButton; },
+  get tuningS() { return tuningS; },
+  get udp() { return udp; },
 });
-dlg.addEventListener('close', () => { clearTimeout(settingsApplyT); applySettingsForm(true); });
-/** "Reset" on a section: its fields go back to the defaults, then are saved. */
-/** The CW keyer form: show only what applies (mode for a paddle, the MIDI device for MIDI). */
-function syncKeyerForm() {
-  const type = ($('#ckType') as HTMLSelectElement).value, midi = ($('#ckInput') as HTMLSelectElement).value === 'midi';
-  ($('#ckMode') as HTMLSelectElement).disabled = type !== 'iambic';
-  ($('#ckMidiWrap') as HTMLElement).hidden = !midi; ($('#ckMidiFind') as HTMLElement).hidden = !midi;
-}
-$('#ckType').addEventListener('change', syncKeyerForm);
-$('#ckInput').addEventListener('change', syncKeyerForm);
-$('#ckMidiFind').addEventListener('click', async () => {
-  if (!('requestMIDIAccess' in navigator)) { flash('MIDI isn\'t available here', true); return; }
-  try {
-    const m = await navigator.requestMIDIAccess();
-    const sel = $('#ckMidi') as HTMLSelectElement, keep = sel.value;
-    sel.innerHTML = '<option value="">Any MIDI input</option>';
-    m.inputs.forEach((i) => sel.add(new Option(i.name || i.id, i.id)));
-    sel.value = [...sel.options].some((o) => o.value === keep) ? keep : '';
-    flash(m.inputs.size ? `${m.inputs.size} MIDI input${m.inputs.size === 1 ? '' : 's'} found` : 'No MIDI inputs found: plug in the adapter and try again');
-  } catch (e) { flash(`MIDI: ${(e as Error).message}`, true); }
-});
-$('#ckTest').addEventListener('click', () => {
-  const tone = Number(inp('#ckTone').value) || 600, vol = Number(inp('#ckVol').value) || 0.5, wpm = Number(inp('#ckWpm').value) || 20;
-  void sidetone.playText('TEST', wpm, tone, vol);
-});
-function resetSettingsSection(sec: HTMLElement) {
-  const fields = [...sec.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input[id], select[id], textarea[id]')];
-  const real = settings;
-  // Fill the form from the defaults (keeping who you are) and note this section's values, then put yours back.
-  settings = { ...defaults(), myCall: real.myCall, myGrid: real.myGrid, myState: real.myState, rig: real.rig, activations: real.activations, uploads: real.uploads, spotting: { ...defaults().spotting, ...real.spotting, comment: defaults().spotting.comment, clusterOn: defaults().spotting.clusterOn, spottedHamFeed: defaults().spotting.spottedHamFeed } };
-  settingsApplying = true;
-  try {
-    fillSettingsForm();
-    const vals = fields.map((f) => [f, f instanceof HTMLInputElement && f.type === 'checkbox' ? f.checked : f.value] as const);
-    settings = real;
-    fillSettingsForm();
-    for (const [f, v] of vals) { if (typeof v === 'boolean') (f as HTMLInputElement).checked = v; else f.value = v; }
-  } finally { settings = real; settingsApplying = false; }
-  // Parts drawn by their own module (tuning and power) reset through their settings.
-  if (sec.querySelector('#raTuneBand')) settings.rigAuto = { tuneOnBand: false, tuneLow: true, modePower: {}, cwrLow: true, moveSegment: true };
-  applySettingsForm(false);
-  if (sec.querySelector('#raTuneBand')) $('#sRig').dispatchEvent(new Event('change'));
-  settingsNav?.refresh();
-  settingsNav?.saved();
-}
-/** Read the form into the settings and apply them. final = the window is closing (asks about the grid). */
-function applySettingsForm(final: boolean) {
-  queueMicrotask(syncSatsButton);
-  settings.phone = { ...settings.phone, keepRunning: inp('#phKeep').checked, unkeyOnBackground: inp('#phUnkey').checked,
-    batterySaver: ($('#phSaver') as HTMLSelectElement).value as 'auto' | 'on' | 'off', tabs: inp('#phTabs').checked, haptics: inp('#phHaptic').checked,
-    nearbyOnActivate: inp('#phNear').checked, useBluetooth: inp('#phBt').checked, autoConnectUsb: inp('#phUsb').checked,
-    volumeKeys: ($('#phVol') as HTMLSelectElement).value as 'off' | 'tune' | 'ptt', headsetPtt: inp('#phHead').checked,
-    materialYou: inp('#phYou').checked, updateCheck: inp('#phUpd').checked };
-  phone?.applyKeys();
-  settings.desktop.menuBar = inp('#mbOn').checked;
-  settings.theme = { id: ($('#dTheme') as HTMLSelectElement).value, accent: accentTouched ? inp('#dAccent').value : '' };
-  const site = siteGrid();
-  const gridNow = inp('#sGrid').value.trim();
-  if (final && site && !(gridNow && sameGrid(gridNow, site.grid))
-    && confirm(`You're activating ${site.ref}${site.name ? ` (${site.name})` : ''}, which is in grid ${site.grid}.\n\nUpdate your grid from ${gridNow || '(none)'} to ${site.grid}?`)) {
-    inp('#sGrid').value = site.grid;
-  }
-  settings.display = readDisplay(); applyDisplay();
-  const lk = readLookup();
-  if (JSON.stringify(lk) !== JSON.stringify(settings.lookup)) clearCallbookSession();
-  settings.lookup = lk;
-  settings.myCall = inp('#sCall').value.trim().toUpperCase();
-  settings.myState = inp('#sState').value.trim().toUpperCase();
-  settings.myGrid = ((g) => g.slice(0, 4).toUpperCase() + g.slice(4).toLowerCase())(inp('#sGrid').value.trim());
-  settings.spotting = {
-    hotaKey: inp('#sHotaKey').value.trim(), spotholeKey: inp('#sSpotholeKey').value.trim(),
-    gmaPassword: inp('#sGmaPw').value, tilesPin: inp('#sTilesPin').value.trim(), parcKey: inp('#sParcKey').value.trim(), comment: inp('#sSpotComment').value.trim(),
-    spottedHamOn: inp('#sShOn').checked && !!inp('#sShKey').value.trim(), spottedHamKey: inp('#sShKey').value.trim(), spottedHamFeed: inp('#sShFeed').checked,
-    clusterOn: inp('#sClusterOn').checked, clusterHost: inp('#sClusterHost').value.trim() || 've7cc.net', clusterPort: Number(inp('#sClusterPort').value) || 23,
-  };
-  (settings as Settings & { mapStyle?: MapStyle }).mapStyle = ($('#sMapStyle') as HTMLSelectElement).value as MapStyle;
-  setMapStyle((settings as Settings & { mapStyle?: MapStyle }).mapStyle!);
-  const tiles = inp('#sTiles').value.trim();
-  if (tiles !== ((settings as Settings & { tileUrl?: string }).tileUrl ?? '')) {
-    (settings as Settings & { tileUrl?: string }).tileUrl = tiles;
-    if (mappaneUi.map) { mappaneUi.basemap?.remove(); mappaneUi.basemap = addBasemap(mappaneUi.map, tiles, 16); }
-  }
-  settings.udp = {
-    enabled: inp('#sUdpOn').checked, host: inp('#sUdpHost').value.trim() || '127.0.0.1',
-    port: Number(inp('#sUdpPort').value) || 2237, clientId: inp('#sUdpId').value.trim() || 'DitDahDeck',
-    sendStatus: inp('#sUdpStatus').checked, sendDecodes: inp('#sUdpDecodes').checked,
-  };
-  settings.uploads = { qrzKey: inp('#upQrzKey').value.trim(), qrzAuto: inp('#upQrzAuto').checked,
-    clublogEmail: inp('#upClEmail').value.trim(), clublogPassword: inp('#upClPass').value, clublogCall: inp('#upClCall').value.trim().toUpperCase(),
-    clublogApi: inp('#upClApi').value.trim(), clublogAuto: inp('#upClAuto').checked,
-    wrlKey: inp('#upWrlKey').value.trim(), wrlAuto: inp('#upWrlAuto').checked, wrlLogbook: ($('#upWrlBook') as HTMLSelectElement).value,
-    wrlLogbookName: ($('#upWrlBook') as HTMLSelectElement).selectedOptions[0]?.textContent ?? '',
-    eqslUser: inp('#upEqUser').value.trim().toUpperCase(), eqslPassword: inp('#upEqPass').value, eqslNickname: inp('#upEqNick').value.trim(), eqslAuto: inp('#upEqAuto').checked,
-    lotwCall: inp('#upLotwCall').value.trim().toUpperCase(), lotwKeyPassword: '',
-    lotwLocation: inp('#upLotwLoc').value.trim(), lotwTqslPath: inp('#upLotwPath').value.trim(), lotwAuto: inp('#upLotwAuto').checked, hold: inp('#upHold').checked,
-    lotwUser: inp('#upLotwUser').value.trim().toUpperCase(), lotwPassword: inp('#upLotwPass').value,
-    tilesKey: inp('#upTilesKey').value.trim(), tilesSent: settings.uploads.tilesSent, parcSent: settings.uploads.parcSent };
-  settings.events = readEvents();
-  settings.mapOpts = { spots: inp('#moSpots').checked, spotModes: ($('#moModes') as HTMLSelectElement).value as Settings['mapOpts']['spotModes'], labels: inp('#moLabels').checked, greyline: inp('#moGrey').checked,
-    grids: ($('#moGrids') as HTMLSelectElement).value as Settings['mapOpts']['grids'], qsos: ($('#moQsos') as HTMLSelectElement).value as Settings['mapOpts']['qsos'], range: Number(($('#moRange') as HTMLSelectElement).value) || 0, activity: inp('#moAct').checked };
-  mappaneUi.mapLayersDirty = true;
-  if ($('#activity').hidden !== !settings.mapOpts.activity) { $('#activity').hidden = !settings.mapOpts.activity; setTimeout(() => mappaneUi.map?.invalidateSize(), 50); if (settings.mapOpts.activity) renderSpots(); }
-  { const c = { ...settings.companion, enabled: inp('#cpOn').checked, wsjtxPort: Number(inp('#cpWsjtx').value) || 2238, js8Port: Number(inp('#cpJs8').value) || 2242 };
-    const changed = JSON.stringify(c) !== JSON.stringify(settings.companion);
-    settings.companion = c;
-    if (changed || final) void startCompanions(); }
-  const oldIn = radioAudioDevice(settings);
-  settings.waterfall = { ...settings.waterfall, source: ($('#wfIn') as HTMLSelectElement).value, height: Number(($('#wfH') as HTMLSelectElement).value) || 140 };
-  strip.applyWaterfallSettings();
-  settings.rig = ($('#sRig') as HTMLSelectElement).value as RigModel;
-  if (isNetRig(settings.rig)) settings.netRig = { host: inp('#nrHost').value.trim() || 'localhost', port: Number(inp('#nrPort').value) || NET_PORTS[settings.rig], maxW: Math.max(1, Number(inp('#nrMaxW').value) || 100) };
-  { const a = parseInt(inp('#civAddr').value.replace(/^0x|h$/gi, ''), 16); settings.civAddr = a > 0 && a < 0xe0 ? a : undefined; }
-  { const old = settings.manualRig ?? defaultManualRig();
-    const bands = [...document.querySelectorAll<HTMLInputElement>('[data-mrband]:checked')].map((c) => c.dataset.mrband!);
-    const modes = [...document.querySelectorAll<HTMLInputElement>('[data-mrmode]:checked')].map((c) => c.dataset.mrmode as Mode);
-    settings.manualRig = { ...old, name: inp('#mrName').value.trim() || 'My radio', maxW: Math.max(0.1, Number(inp('#mrMaxW').value) || 5), bands, modes: modes.length ? modes : ['FM'] }; }
-  settings.catPort = readPortSelect();
-  { const k = readCwKey(); if (JSON.stringify(k) !== JSON.stringify(settings.cwKey)) { settings.cwKey = k; void closeKeyer(); } }
-  {
-    // PTT and the CAT port's lines: used from the next Connect (the radio is told so if it's connected now).
-    const p = readPtt()!, l = readLines()!;
-    const changed = JSON.stringify(p) !== JSON.stringify(settings.ptt ?? defaultPtt()) || JSON.stringify(l) !== JSON.stringify(settings.serialLines ?? defaultSerialLines());
-    settings.ptt = p; settings.serialLines = l;
-    if (changed && final && st.connected) flash('PTT and serial line settings take effect the next time you connect');
-  }
-  settings.ft8 = {
-    ...settings.ft8,
-    input: ($('#sF8In') as HTMLSelectElement).value, output: ($('#sF8Out') as HTMLSelectElement).value,
-    depth: Number(($('#sF8Depth') as HTMLSelectElement).value) as 1 | 2 | 3,
-    maxRepeats: Math.max(2, Math.min(30, Number(inp('#sF8Rep').value) || 6)),
-    skipMin: Math.max(1, Math.min(720, Number(inp('#sF8Skip').value) || 30)),
-    colors: readColorTable(),
-    queueCallers: inp('#sF8Queue').checked,
-    queueWhen: ($('#sF8QWhen') as HTMLSelectElement).value === 'free' ? 'free' : 'now',
-    logCommentOn: inp('#sF8CmtOn').checked,
-    logComment: inp('#sF8Cmt').value.trim(),
-  };
-  { const n = (id: string, lo: number, hi: number, d: number) => { const v = Number(inp(id).value); return Number.isFinite(v) && inp(id).value !== '' ? Math.max(lo, Math.min(hi, Math.round(v))) : d; };
-    const old = tuningS(), dt = defaultTuning();
-    const t = { cwOffset: n('#tnCwOff', 300, 1050, dt.cwOffset), ssbWidth: n('#tnSsbW', 0, 4000, dt.ssbWidth), digiWidth: n('#tnDigiW', 0, 4000, dt.digiWidth) };
-    settings.tuning = t;
-    if (t.cwOffset !== old.cwOffset && st.connected) void radio?.setCwPitch?.(t.cwOffset).catch((e: Error) => log('err', e.message));
-    const ok = keyerS(), dk = defaultCwKeyer();
-    const k: CwKeyerSettings = {
-      type: ($('#ckType') as HTMLSelectElement).value as CwKeyerSettings['type'], mode: ($('#ckMode') as HTMLSelectElement).value as CwKeyerSettings['mode'],
-      swap: inp('#ckSwap').checked, input: ($('#ckInput') as HTMLSelectElement).value === 'midi' ? 'midi' : 'keys', midiId: ($('#ckMidi') as HTMLSelectElement).value,
-      wpm: n('#ckWpm', 5, 50, dk.wpm), sidetone: inp('#ckSide').checked, tone: n('#ckTone', 300, 1200, dk.tone), volume: Math.max(0, Math.min(1, Number(inp('#ckVol').value) || 0)),
-    };
-    settings.cwKeyer = k;
-    if (k.wpm !== ok.wpm && st.connected) void radio?.setKeySpeed?.(k.wpm).catch((e: Error) => log('err', e.message));
-    syncKeyerForm(); }
-  { const age = Number(($('#spMaxAge') as HTMLSelectElement).value) || 10, ref = Number(($('#spRefresh') as HTMLSelectElement).value) || 60;
-    const dist = Math.max(0, Math.round(Number(inp('#spMaxDist').value) || 0));
-    if (age !== settings.spots.maxAgeMin || dist !== (settings.spots.maxDist ?? 0)) queueMicrotask(() => { renderSpots(); renderSfMenu(); });
-    settings.spots = { ...settings.spots, maxAgeMin: age, refreshSec: ref, maxDist: dist }; }
-  ft8.applySettings();
-  const list = (sel: string) => inp(sel).value.split(',').map((x) => x.trim()).filter(Boolean);
-  settings.alerts = { calls: list('#alCalls').map((x) => x.toUpperCase()), refs: list('#alRefs').map((x) => x.toUpperCase()),
-    programs: list('#alProgs').map((x) => PROGRAMS.find((p) => p.toUpperCase() === x.toUpperCase()) ?? x),
-    newPark: inp('#alNewPark').checked, newDxcc: inp('#alNewDxcc').checked, sound: inp('#alSound').checked, notify: inp('#alNotify').checked, voice: inp('#alVoice').checked, voicePhonetic: inp('#alVoicePh').checked,
-    sounds: { watch: ($('#alSnd_watch') as HTMLSelectElement).value as SoundId, newOne: ($('#alSnd_newOne') as HTMLSelectElement).value as SoundId, event: ($('#alSnd_event') as HTMLSelectElement).value as SoundId },
-    volume: Number(inp('#alVol').value) || 0.6 };
-  if (settings.alerts.notify && 'Notification' in window && Notification.permission === 'default') void Notification.requestPermission();
-  settings.psk = { upload: inp('#pskUp').checked, antenna: inp('#pskAnt').value.trim() };
-  settings.vk = { ...settings.vk, source: ($('#sVkSrc') as HTMLSelectElement).value as Settings['vk']['source'],
-    labels: inp('#sVkLabels').value.split(',').map((x) => x.trim()).slice(0, 5), level: Number(inp('#sVkLevel').value) || 0.5 };
-  renderVk();
-  if (oldIn !== radioAudioDevice(settings)) void strip.restartRadioAudio(radioAudioDevice(settings));
-  settings.baudRate = Number(($('#sBaud') as HTMLSelectElement).value);
-  { const w = Number(inp('#sPwrWarn').value); const nw = Number.isFinite(w) && w > 0 ? Math.round(w) : 0; if (nw !== (settings.powerWarnW ?? 0)) { settings.powerWarnW = nw; spotstableUi.powerAckW = 0; } }
-  { const pl = ($('#dLogPlace') as HTMLSelectElement).value === 'below' ? 'below' : 'right';
-    if (pl !== (settings.logView.place ?? 'right')) { settings.logView.place = pl; $('#btnLogPlace').innerHTML = pl === 'below' ? `${icon('right')} Right` : `${icon('below')} Below`; queueMicrotask(applyPane); } }
-  if (inp('#dTogether').checked !== settings.logView.together) {
-    settings.logView.together = inp('#dTogether').checked;
-    if (!settings.logView.together && settings.logView.dualLog) settings.logView.dualLog = false;
-    queueMicrotask(applyPane);
-  }
-  { const u = ($('#dUnits') as HTMLSelectElement).value === 'km' ? 'km' : 'mi';
-    if (u !== settings.units) { settings.units = u; $('#thDist').textContent = u === 'km' ? 'Km' : 'Mi'; mappaneUi.mapLayersDirty = true; queueMicrotask(() => { renderSpots(); renderLog(); }); } }
-  { const r = Number(($('#sARate') as HTMLSelectElement).value) || 0;
-    if (r !== settings.audioRate) { settings.audioRate = r; setAudioRate(r); void strip.restartRadioAudio(); } }
-  settings.stopBits = Number(($('#sStop') as HTMLSelectElement).value) as 1 | 2;
-  settings.cwSlot = Number(($('#sSlot') as HTMLSelectElement).value) as Settings['cwSlot'];
-  settings.keepAwake = inp('#sAwake').checked;
-  settings.autoReconnect = inp('#sReconnect').checked;
-  settings.macros = ($('#sMacros') as HTMLTextAreaElement).value.split('\n').map((l) => l.split('|'))
-    .filter((p) => p.length >= 2 && p[0].trim()).map(([label, ...rest]) => ({ label: label.trim(), text: rest.join('|').trim() }));
-  save(settings);
-  renderMacros(); renderLog(); renderSpots();
-  { const u = JSON.stringify(settings.udp); if (final || u !== lastUdpCfg) { lastUdpCfg = u; udp.start(); } }
-}
-let lastUdpCfg = '';
-
-async function fillAudio(ask = false) {
-  try {
-    if (ask) { const t = await navigator.mediaDevices.getUserMedia({ audio: true }); t.getTracks().forEach((x) => x.stop()); }
-    const { inputs, outputs } = await listAudioDevices();
-    const opts = (list: { id: string; label: string }[], dflt: string, cur: string) =>
-      `<option value="">${dflt}</option>${list.filter((d) => d.id && d.id !== 'default').map((d) => `<option value="${esc(d.id)}" ${d.id === cur ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}`;
-    ($('#sF8In') as HTMLSelectElement).innerHTML = opts(inputs, 'Default input', settings.ft8.input);
-    ($('#sF8Out') as HTMLSelectElement).innerHTML = opts(outputs, 'Default output', settings.ft8.output);
-    if (!ask && inputs.some((d) => d.label.startsWith('Input '))) $('#sF8Note').textContent = 'Press Find devices to see device names (asks for microphone access).';
-  } catch (e) { $('#sF8Note').textContent = `Audio devices: ${(e as Error).message}`; }
-}
-$('#sF8Devs').addEventListener('click', () => void fillAudio(true));
-$('#btnHunted').addEventListener('click', () => inp('#fHunted').click());
-inp('#fHunted').addEventListener('change', async (e) => {
-  const f = (e.target as HTMLInputElement).files?.[0];
-  (e.target as HTMLInputElement).value = '';
-  if (!f) return;
-  const refs = parseParkList(await f.text());
-  if (!refs.length) { alert('No park references (like US-1061) found in that file.'); return; }
-  importedParks = [...new Set([...importedParks, ...refs])];
-  try { localStorage.setItem(HUNTED_KEY, JSON.stringify(importedParks)); } catch { /* full */ }
-  huntedCache = null;
-  $('#huntedNote').textContent = `Imported ${refs.length} parks · ${huntedParks().size} known as hunted`;
-  renderSpots();
-});
-$('#btnSaveRefs').addEventListener('click', async () => {
-  const g = inp('#sGrid').value.trim() || settings.myGrid;
-  const ll = g ? gridToLatLon(g) : null;
-  if (!ll) { alert('Set your grid first (or use GPS to get it).'); return; }
-  const b = $('#btnSaveRefs') as HTMLButtonElement;
-  b.disabled = true; b.textContent = 'Downloading…';
-  try {
-    const n = await saveRefsForOffline(ll[0], ll[1], SIGS);
-    $('#offRefsNote').textContent = `Saved ${n} references near ${g.slice(0, 4)}.`;
-  } catch (e) { $('#offRefsNote').textContent = `Couldn't save: ${(e as Error).message}`; }
-  b.disabled = false; b.textContent = 'Save parks & summits near my grid';
-});
-$('#btnGpsTime').addEventListener('click', () => {
-  if (!navigator.geolocation) { $('#gpsTimeNote').textContent = 'No location services on this device.'; return; }
-  if (platform === 'electron') { $('#gpsTimeNote').textContent = 'This computer has no GPS receiver. Use Sync on the FT8 screen (internet time) instead.'; return; }
-  $('#gpsTimeNote').textContent = 'Waiting for a GPS fix…';
-  navigator.geolocation.getCurrentPosition((pos) => {
-    const offset = pos.timestamp - Date.now();
-    // A "fix time" equal to the system clock means the device didn't report satellite time.
-    if (Math.abs(offset) < 30) { $('#gpsTimeNote').textContent = 'This device reports its own clock, not GPS time, so there is nothing to correct. Use Sync on the FT8 screen instead.'; return; }
-    if (Math.abs(offset) > 120_000) { $('#gpsTimeNote').textContent = `GPS time differs by ${(offset / 1000).toFixed(0)} s — too far to trust; check the device's date and time.`; return; }
-    settings.ft8.clockMs = Math.round(offset);
-    save(settings); ft8.applySettings();
-    $('#gpsTimeNote').textContent = `FT8 clock set from GPS: ${(offset / 1000).toFixed(2)} s correction.`;
-  }, (err) => { $('#gpsTimeNote').textContent = `No GPS fix: ${err.message}`; }, { enableHighAccuracy: true, maximumAge: 0, timeout: 60_000 });
-});
-// ---- Band activity colours (Settings → Digital) ----
-function renderColorTable(c: Record<ColorKey, ColorRule>) {
-  $('#sF8Colors').innerHTML = COLOR_CATS.map(({ key, label, hint }) => `
-    <label title="${esc(hint)}"><input type="checkbox" data-cc-on="${key}" ${c[key].on ? 'checked' : ''} /> ${esc(label)}</label>
-    <span class="prev" data-cc-prev="${key}" style="color:${c[key].fg};background:${c[key].bg || 'transparent'}">CQ K7STY DM43</span>
-    <input type="color" data-cc-fg="${key}" value="${c[key].fg}" title="Text colour" />
-    <span><input type="color" data-cc-bg="${key}" value="${c[key].bg || '#000000'}" title="Background (tick to use)" /> <input type="checkbox" data-cc-bgon="${key}" ${c[key].bg ? 'checked' : ''} title="Use a background colour" /></span>`).join('');
-}
-function readColorTable(): Record<ColorKey, ColorRule> {
-  const out = {} as Record<ColorKey, ColorRule>;
-  for (const { key } of COLOR_CATS) {
-    const q = (a: string) => document.querySelector<HTMLInputElement>(`[data-cc-${a}="${key}"]`)!;
-    out[key] = { on: q('on').checked, fg: q('fg').value, bg: q('bgon').checked ? q('bg').value : '' };
-  }
-  return out;
-}
-$('#sF8Colors').addEventListener('input', () => {
-  const c = readColorTable();
-  for (const { key } of COLOR_CATS) { const el = document.querySelector<HTMLElement>(`[data-cc-prev="${key}"]`)!; el.style.color = c[key].fg; el.style.background = c[key].bg || 'transparent'; }
-});
-$('#btnF8ColorReset').addEventListener('click', () => renderColorTable(colorsWithDefaults()));
-function updateRigNote() {
-  const id = ($('#sRig') as HTMLSelectElement).value as RigModel;
-  ($('#sSlotWrap') as HTMLElement).hidden = id !== 'ft710';
-  // Baud and stop bits don't matter over the QMX's USB; a radio without CAT has no port at all.
-  const manual = id === 'manual', net = isNetRig(id);
-  for (const sel of ['#sBaud', '#sStop']) ($(sel).closest('label') as HTMLElement).hidden = id === 'qmx' || manual || net;
-  $('#manualBox').hidden = !manual;
-  $('#netBox').hidden = !net;
-  $('#civBox').hidden = !isIcom(id);
-  for (const sel of ['#sPortRow', '#sPortNote', '#sLinesRow', '#sLinesNote']) ($(sel) as HTMLElement).hidden = manual || net;
-  // The G90's CI-V speed is fixed (19200 bps, 1 stop bit): filled in and not changeable.
-  const fixed = id === 'g90';
-  if (fixed) { ($('#sBaud') as HTMLSelectElement).value = '19200'; ($('#sStop') as HTMLSelectElement).value = '1'; }
-  ($('#sBaud') as HTMLSelectElement).disabled = fixed; ($('#sStop') as HTMLSelectElement).disabled = fixed;
-  renderKeyPortSelect();
-  renderPttSelect();
-  $('#rigNote').textContent = isIcom(id)
-    ? `${rigInfo(id).label}: one USB cable gives CAT (CI-V, address ${(icomModel(id)?.addr ?? 0).toString(16).toUpperCase()}h unless you set another) and a USB sound card. In the radio's menu: CI-V USB Baud Rate Auto (or the baud here), CI-V USB Echo Back OFF, and DATA MOD (or MOD Input → DATA) set to USB. Keyboard CW uses the radio's keyer (CI-V command 17).`
-    : id === 'rigctld' ? 'Hamlib rigctld: start rigctld for your radio (for example "rigctld -m 3073 -r /dev/ttyUSB0" on a Raspberry Pi by the radio, or the rigctld that comes with WSJT-X), then enter its host and port (4532). Works with any radio Hamlib supports, including network ones. Audio still comes from a sound card on this device.'
-    : id === 'flrig' ? 'FLRig: run FLRig for your radio with XML-RPC on (Config → Setup → Server, port 12345), then enter its host and port. Works with any radio FLRig supports. Audio still comes from a sound card on this device.'
-    : id === 'g90'
-    ? 'G90: CI-V at 19200 bps, 1 stop bit, address 0x70, cable into the display head\'s COMM port. FT8 uses USB mode; CW text sending is not available over CAT.'
-    : id === 'manual' ? 'A radio without CAT: DitDahDeck uses the name, bands, modes and power you give it for the spot filters, band menus and log. Connect just starts using it; set the radio to the frequency and mode DitDahDeck shows (click a spot, use the band menu, or double-click the frequency to type it). Transmitting is up to you (PTT or VOX).'
-    : id === 'trusdx' ? '(tr)uSDX: CAT over its USB port at 115200 bps (38400 on firmware before 2.00t); DitDahDeck holds DTR high and RTS low, as it needs. It has no sound card, so for FT8 and the other data modes connect its speaker and mic jacks to the computer or an audio interface. Output power follows the supply voltage; CW text can\'t be sent over CAT.'
-    : id === 'qmx' ? 'QMX / QMX+: one USB cable gives CAT and audio. Keyboard CW uses the QMX\'s text buffer (KY); output power is set by its supply voltage. Leave "TS-480 KY mode" off in the QMX System menu. Baud rate doesn\'t matter over USB.'
-    : `FT-710: set CAT-1 RATE to match (OPERATION SETTING → GENERAL). For keyboard CW, set CW memory ${($('#sSlot') as HTMLSelectElement).value} to TEXT in the radio's keyer menu (CW SETTING → KEYER); DitDahDeck turns BK-IN on when it sends. FT8 uses DATA-U.`;
-}
-$('#sSlot').addEventListener('change', () => updateRigNote());
-$('#sRig').addEventListener('change', () => {
-  const r = rigInfo(($('#sRig') as HTMLSelectElement).value as RigModel);
-  // Switching between rigctld and FLRig: their usual ports.
-  if (isNetRig(r.id)) { const p = Number(inp('#nrPort').value); if (!p || Object.values(NET_PORTS).includes(p)) inp('#nrPort').value = String(NET_PORTS[r.id]); if (!inp('#nrHost').value.trim()) inp('#nrHost').value = 'localhost'; }
-  ($('#sBaud') as HTMLSelectElement).value = String(r.baud);
-  ($('#sStop') as HTMLSelectElement).value = String(r.stopBits);
-  updateRigNote();
-});
-
-// ---- Theme (live preview) ----
-let accentTouched = false;
-($('#dTheme') as HTMLSelectElement).addEventListener('change', () => {
-  accentTouched = false;
-  applyTheme(($('#dTheme') as HTMLSelectElement).value);
-  inp('#dAccent').value = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
-});
-inp('#dAccent').addEventListener('input', () => { accentTouched = true; document.documentElement.style.setProperty('--accent', inp('#dAccent').value); });
-$('#dAccentReset').addEventListener('click', () => { accentTouched = false; applyTheme(($('#dTheme') as HTMLSelectElement).value); inp('#dAccent').value = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); });
-
-// ---- Layout editing ----
-document.body.insertAdjacentHTML('beforeend', `
-<div id="layoutBar" hidden>
-  <b>Editing layout</b>
-  <span class="hint grow">Drag anything outlined to move it · tap it to hide or show it</span>
-  <label>Theme <select id="lyTheme" class="sm"><option value="system">Match the computer (light / dark)</option>${THEMES.map((t) => `<option value="${t.id}">${t.label}</option>`).join('')}</select></label>
-  <label>Side pane <select id="lySide" class="sm"><option value="right">Right</option><option value="left">Left</option></select></label>
-  <label>Width <input type="range" id="lyWidth" min="22" max="60" step="1" /></label>
-  <label>Waterfall <input type="range" id="lyWf" min="40" max="300" step="10" /></label>
-  <label><input type="checkbox" id="lySwap" /> FT8: My activity first</label>
-  <button type="button" class="sm" id="lyMove" title="Move this bar to the other end of the screen">⇅ Move bar</button>
-  <button type="button" class="sm" id="lyReset">Reset</button>
-  <button type="button" class="sm primary" id="lyDone">Done</button>
-</div>`);
-function enterLayoutEdit() {
-  const l = settings.layout;
-  ($('#lyTheme') as HTMLSelectElement).value = settings.theme.id;
-  ($('#lySide') as HTMLSelectElement).value = l.paneSide;
-  inp('#lyWidth').value = String(l.paneWidth); inp('#lyWf').value = String(l.wfHeight); inp('#lySwap').checked = l.ft8Swap;
-  if (pane() === 'none' && !settings.ft8Mode) setPane('map'); // show the side pane so its place and width can be seen
-  $('#shell').classList.add('editing');
-  $('#layoutBar').hidden = false;
-}
-function exitLayoutEdit() {
-  $('#shell').classList.remove('editing');
-  $('#layoutBar').hidden = true;
-  save(settings);
-  setTimeout(() => mappaneUi.map?.invalidateSize(), 50);
-  flash('Layout saved');
-}
-const lyChanged = () => { applyLayout(settings.layout); save(settings); setTimeout(() => mappaneUi.map?.invalidateSize(), 50); };
-$('#btnEditLayout').addEventListener('click', () => { dlg.close('ok'); setTimeout(enterLayoutEdit, 50); });
-($('#lyTheme') as HTMLSelectElement).addEventListener('change', (e) => { settings.theme = { id: (e.target as HTMLSelectElement).value, accent: '' }; save(settings); applyDisplay(); });
-($('#lySide') as HTMLSelectElement).addEventListener('change', (e) => { settings.layout.paneSide = (e.target as HTMLSelectElement).value as 'left' | 'right'; lyChanged(); });
-inp('#lyWidth').addEventListener('input', () => { settings.layout.paneWidth = Number(inp('#lyWidth').value); lyChanged(); });
-inp('#lyWf').addEventListener('input', () => { settings.layout.wfHeight = Number(inp('#lyWf').value); lyChanged(); });
-inp('#lySwap').addEventListener('change', () => { settings.layout.ft8Swap = inp('#lySwap').checked; lyChanged(); });
-$('#lyReset').addEventListener('click', () => {
-  if (!confirm('Put the layout back to the original?')) return;
-  document.querySelectorAll<HTMLElement>('[data-lid]').forEach((el) => { el.style.order = ''; });
-  settings.layout = defaultLayout(); lyChanged(); enterLayoutEdit();
-});
-$('#lyDone').addEventListener('click', exitLayoutEdit);
-$('#lyMove').addEventListener('click', () => $('#layoutBar').classList.toggle('top'));
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#shell').classList.contains('editing')) exitLayoutEdit(); });
-tagLayout();
-applyLayout(settings.layout);
-enableEditing(() => settings.layout, () => save(settings));
-
-// ---- Draggable borders (sizes saved per device) ----
-function applySplits() {
-  const sh = $('#shell'), sp = settings.splits;
-  const set = (k: string, v: string | null) => (v === null ? sh.style.removeProperty(k) : sh.style.setProperty(k, v));
-  set('--maplog', sp.maplog ? `${sp.maplog}%` : null);
-  set('--maplog-v', sp.maplogv ? `${sp.maplogv}%` : null);
-  set('--f8a', sp.f8a ? `${sp.f8a}%` : null);
-  set('--cwrx-h', sp.cwrx ? `${sp.cwrx}px` : null);
-  set('--wf-hm', sp.wfm ? `${sp.wfm}px` : null);
-  set('--pane-h', sp.paneh ? `${sp.paneh}px` : null);
-  sh.classList.toggle('paneh', !!sp.paneh);
-}
-applySplits();
-const splitSaved = () => { save(settings); setTimeout(() => mappaneUi.map?.invalidateSize(), 30); };
-{
-  const aside = document.querySelector<HTMLElement>('.map-pane')!;
-  // Side pane width (left edge when the pane is on the right).
-  addSplitter({ host: aside, edge: 'left', title: 'Drag to change the width of the side pane',
-    move: (x) => {
-      const box = aside.parentElement!.getBoundingClientRect();
-      const left = settings.layout.paneSide === 'left';
-      const pct = left ? ((x - box.left) / box.width) * 100 : ((box.right - x) / box.width) * 100;
-      settings.layout.paneWidth = Math.round(clamp(pct, 18, 80));
-      applyLayout(settings.layout); mappaneUi.map?.invalidateSize();
-    },
-    done: splitSaved, reset: () => { settings.layout.paneWidth = defaultLayout().paneWidth; applyLayout(settings.layout); } });
-  // Phone: height of the map / logbook above the spots.
-  addSplitter({ host: aside, edge: 'bottom', title: 'Drag to change the height of the map / logbook',
-    move: (_x, y) => { settings.splits.paneh = Math.round(clamp(y - aside.getBoundingClientRect().top, 120, window.innerHeight * 0.8)); applySplits(); mappaneUi.map?.invalidateSize(); },
-    done: splitSaved, reset: () => { delete settings.splits.paneh; applySplits(); } });
-  // Map | Logbook when both are shown.
-  addSplitter({ host: $('#logView'), edge: 'left', title: 'Drag to share the space between the map and the logbook',
-    move: (x) => { const box = aside.getBoundingClientRect(); settings.splits.maplog = Math.round(clamp(((x - box.left) / box.width) * 100, 15, 85)); applySplits(); mappaneUi.map?.invalidateSize(); },
-    done: splitSaved, reset: () => { delete settings.splits.maplog; applySplits(); } });
-  // Map above the Logbook (stacked).
-  addSplitter({ host: $('#logView'), edge: 'top', title: 'Drag to share the space between the map and the logbook',
-    move: (_x, y) => { const box = aside.getBoundingClientRect(); settings.splits.maplogv = Math.round(clamp(((y - box.top) / box.height) * 100, 15, 85)); applySplits(); mappaneUi.map?.invalidateSize(); },
-    done: splitSaved, reset: () => { delete settings.splits.maplogv; applySplits(); } });
-  $('#btnLogPlace').addEventListener('click', () => {
-    settings.logView.place = settings.logView.place === 'below' ? 'right' : 'below';
-    $('#btnLogPlace').innerHTML = settings.logView.place === 'below' ? `${icon('right')} Right` : `${icon('below')} Below`;
-    ($('#dLogPlace') as HTMLSelectElement).value = settings.logView.place;
-    save(settings); applyPane();
-  });
-  // Digital: Band activity | My activity.
-  const cols = document.querySelector<HTMLElement>('.f8cols')!;
-  addSplitter({ host: cols, edge: 'var-x', left: 'var(--f8a, 60%)', title: 'Drag to resize the Band activity and My activity columns',
-    move: (x) => { const box = cols.getBoundingClientRect(); settings.splits.f8a = Math.round(clamp(((x - box.left) / box.width) * 100, 20, 80)); applySplits(); },
-    done: () => save(settings), reset: () => { delete settings.splits.f8a; applySplits(); } });
-  // Digital waterfall height.
-  const f8wf = document.querySelector<HTMLElement>('.f8wfwrap')!;
-  addSplitter({ host: f8wf, edge: 'bottom', title: 'Drag to change the waterfall height',
-    move: (_x, y) => {
-      const h = Math.round(clamp(y - ($('#f8Wf') as HTMLElement).getBoundingClientRect().top, 40, 400));
-      if (window.innerWidth <= 760) settings.splits.wfm = h; else settings.layout.wfHeight = h;
-      applyLayout(settings.layout); applySplits();
-    },
-    done: () => save(settings), reset: () => { delete settings.splits.wfm; settings.layout.wfHeight = defaultLayout().wfHeight; applyLayout(settings.layout); applySplits(); } });
-  // Waterfall strip height (top edge).
-  let wfDragH0: number | null = null;
-  addSplitter({ host: $('#wfStrip'), edge: 'top', title: 'Drag to change the waterfall height',
-    // Relative to where the drag started, so the border stays under the pointer. In the Digital screen the strip
-    // sits at the top (its handle is on the bottom edge of the waterfall), so dragging down makes it taller there.
-    move: (_x, y, start) => {
-      if (wfDragH0 === null) wfDragH0 = ($('#wfCanvas') as HTMLElement).getBoundingClientRect().height;
-      const dy = $('#wfStrip').classList.contains('indigi') ? y - start.y : start.y - y;
-      settings.waterfall.height = Math.round(clamp(wfDragH0 + dy, 40, 500)); strip.applyWaterfallSettings();
-    },
-    done: () => { wfDragH0 = null; save(settings); }, reset: () => { settings.waterfall.height = 140; strip.applyWaterfallSettings(); } });
-  // CW decoder text height (top edge).
-  addSplitter({ host: $('#cwRx'), edge: 'top', title: 'Drag to change the height of the decoded text',
-    move: (_x, y) => { const t = $('#cwRxText') as HTMLElement; settings.splits.cwrx = Math.round(clamp(t.getBoundingClientRect().bottom - y - 30, 30, 500)); applySplits(); },
-    done: () => save(settings), reset: () => { delete settings.splits.cwrx; applySplits(); } });
-}
-applyTheme(settings.theme.id, settings.theme.accent);
-
-// Display settings → CSS variables
-const FONTS: Record<string, string> = {
-  system: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-  rounded: 'ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif',
-  mono: 'ui-monospace, "SF Mono", "Roboto Mono", Menlo, monospace',
-};
-let nightNow = false;
-/** The phone's wallpaper colors (Android 12+), read once at start-up. */
-let sysColors: SystemColors = {};
-void systemColors().then((c) => { sysColors = c; if (c.accent && settings.phone.materialYou) applyDisplay(); });
-/** "Material You": the accent and the panels' tint follow the wallpaper; the dark backgrounds stay dark for contrast. */
-function applySystemColors() {
-  const c = sysColors, r = document.documentElement.style;
-  if (!c.accent) return;
-  if (!settings.theme.accent) r.setProperty('--accent', c.accent);
-  const a = settings.theme.accent || c.accent;
-  r.setProperty('--tint-accent', `color-mix(in srgb, ${a} 16%, var(--panel))`);
-  r.setProperty('--accent-line', `color-mix(in srgb, ${a} 45%, var(--panel))`);
-  r.setProperty('--accent-text', `color-mix(in srgb, ${a} 55%, white)`);
-  if (document.documentElement.style.getPropertyValue('color-scheme') === 'dark' && c.panel && c.bg) {
-    r.setProperty('--panel', `color-mix(in srgb, ${c.panel} 35%, var(--panel))`);
-    r.setProperty('--panel2', `color-mix(in srgb, ${c.panel} 30%, var(--panel2))`);
-    r.setProperty('--bg', `color-mix(in srgb, ${c.bg} 35%, var(--bg))`);
-  }
-}
-/** The sun more than 6 degrees below the horizon at your grid square (local clock as a fallback). */
-function darkOutside(): boolean {
-  const ll = gridToLatLon(settings.myGrid);
-  if (!ll) { const h = new Date().getHours(); return h >= 19 || h < 6; }
-  return sunElevation(ll[0], ll[1], new Date()) < -6;
-}
-setInterval(() => { if (settings.display.autoNight && darkOutside() !== nightNow) applyDisplay(); }, 60_000);
-function syncNightForm() {
-  const on = inp('#dAutoNight').checked;
-  ($('#dNightWrap') as HTMLElement).hidden = !on; ($('#dNightDimWrap') as HTMLElement).hidden = !on;
-  $('#dNightDimV').textContent = `${inp('#dNightDim').value || 0}%`;
-}
-function applyDisplay(d = settings.display) {
-  const r = document.documentElement.style;
-  // Field mode: everything a quarter bigger and higher contrast (styles.css .fieldmode), for sunlight.
-  const k = d.field ? 1.25 : 1;
-  r.setProperty('--fs-base', `${Math.round(d.base * k)}px`);
-  r.setProperty('--fs-table', `${Math.round(d.table * k)}px`);
-  r.setProperty('--fs-log', `${Math.round(d.log * k)}px`);
-  r.setProperty('--fs-freq', `${Math.round(d.freq * k)}px`);
-  document.documentElement.classList.toggle('menufs', !!d.menu);
-  document.getElementById('shell')?.classList.toggle('nologbar', d.logBar === false);
-  if (d.menu) r.setProperty('--fs-menu', `${Math.round(d.menu * k)}px`);
-  document.documentElement.classList.toggle('fieldmode', !!d.field);
-  // After dark: the theme picked for it (Dusk unless changed), with its own colours (not your accent), and the
-  // screen darkened as much as asked.
-  nightNow = !!d.autoNight && darkOutside();
-  const themeId = nightNow ? d.nightTheme || 'dusk' : settings.theme.id === 'system' ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : settings.theme.id;
-  let dim = document.getElementById('nightDim');
-  if (!dim) { dim = document.createElement('div'); dim.id = 'nightDim'; dim.setAttribute('aria-hidden', 'true'); document.body.append(dim); }
-  dim.style.opacity = String(nightNow ? Math.max(0, Math.min(70, d.nightDim ?? 0)) / 100 : 0);
-  applyTheme(themeId, nightNow ? undefined : settings.theme.accent);
-  if (settings.phone.materialYou && !nightNow && !d.field) applySystemColors();
-  document.documentElement.classList.toggle('nighttheme', themeId === 'night');
-  if (d.field && !nightNow) applyFieldColors(themeId);
-  applyCvdColors(d.cvd, themeId);
-  // Program colours on the map, band map and badges follow too.
-  Object.assign(SIG_COLORS, SIG_COLORS_BASE, d.cvd && d.cvd !== 'off' ? CVD_COLORS[d.cvd].sigs : {});
-  mappaneUi.mapLayersDirty = true;
-  $('#btnField').classList.toggle('on', !!d.field);
-  r.setProperty('--font-ui', FONTS[d.font] ?? FONTS.system);
-  setTimeout(() => mappaneUi.map?.invalidateSize(), 50);
-}
-const readDisplay = (): Settings['display'] => ({
-  logBar: inp('#dLogBar').checked, base: Number(($('#dBase') as HTMLSelectElement).value), table: Number(($('#dTable') as HTMLSelectElement).value), menu: Number(($('#dMenu') as HTMLSelectElement).value) || undefined,
-  log: Number(($('#dLog') as HTMLSelectElement).value), freq: Number(($('#dFreq') as HTMLSelectElement).value),
-  font: ($('#dFont') as HTMLSelectElement).value as Settings['display']['font'],
-  poUnit: ($('#dPoUnit') as HTMLSelectElement).value as 'pct' | 'w', poFullW: Number(inp('#dPoFull').value) || 0,
-  field: settings.display.field,
-  lowVolts: Number(inp('#dLowV').value) || 0,
-  cvd: ($('#dCvd') as HTMLSelectElement).value as 'off' | 'rg' | 'by',
-  autoNight: inp('#dAutoNight').checked, nightTheme: ($('#dNightTheme') as HTMLSelectElement).value, nightDim: Number(inp('#dNightDim').value) || 0,
-});
-$('#btnField').addEventListener('click', () => { settings.display.field = !settings.display.field; save(settings); applyDisplay(); });
-/** PO meter text: watts (measured if the radio reports it, else meter × full scale) or percent. */
-function poText(frac: number): string {
-  if (settings.display.poUnit === 'pct') return `${Math.round(frac * 100)}%`;
-  if (st.poWatts != null) return `${st.poWatts < 10 ? st.poWatts.toFixed(1) : Math.round(st.poWatts)} W`;
-  const full = settings.display.poFullW || radio?.caps.maxPowerW || 100;
-  const w = frac * full;
-  return `${w < 10 ? w.toFixed(1) : Math.round(w)} W`;
-}
-['#dBase', '#dTable', '#dMenu', '#dLogBar', '#dLog', '#dFreq', '#dFont'].forEach((id) => $(id).addEventListener('change', () => applyDisplay(readDisplay())));
-['#dAutoNight', '#dNightTheme', '#dNightDim'].forEach((id) => $(id).addEventListener('input', () => { syncNightForm(); applyDisplay(readDisplay()); }));
-
-// Grid: offer the activation site's grid, or this device's GPS position.
-function siteGrid(): { grid: string; ref: string; name: string } | null {
-  for (const row of document.querySelectorAll<HTMLElement>('.actrow')) {
-    const sig = (row.querySelector('.actsig') as HTMLSelectElement).value;
-    const ref = (row.querySelector('.actref') as HTMLInputElement).value.trim().toUpperCase();
-    const info = ref ? cachedRef(sig, ref) : undefined;
-    if (info?.status !== 'found') continue;
-    const grid = info.grid && info.grid.length >= 6 ? info.grid.slice(0, 4).toUpperCase() + info.grid.slice(4, 6).toLowerCase()
-      : info.lat !== undefined && info.lon !== undefined ? latLonToGrid(info.lat, info.lon) : '';
-    if (grid) return { grid, ref, name: info.name ?? '' };
-  }
-  return null;
-}
-function updateGridHint() {
-  const site = siteGrid();
-  const cur = inp('#sGrid').value.trim();
-  const el = $('#gridHint');
-  if (!site || (cur && sameGrid(cur, site.grid))) { el.hidden = true; return; }
-  el.hidden = false;
-  el.innerHTML = `${icon('pin')} ${esc(site.ref)}${site.name ? ` (${esc(site.name)})` : ''} is in <b class="mono">${esc(site.grid)}</b>${cur ? `, your grid is <span class="mono">${esc(cur)}</span>` : ''}.
-    <button type="button" class="sm" id="btnUseSiteGrid">Use ${esc(site.grid)}</button>`;
-  $('#btnUseSiteGrid').addEventListener('click', () => { inp('#sGrid').value = site.grid; updateGridHint(); });
-}
-inp('#sGrid').addEventListener('input', updateGridHint);
-$('#btnGps').addEventListener('click', async () => {
-  const btn = $('#btnGps') as HTMLButtonElement;
-  btn.disabled = true; btn.innerHTML = `${icon('pin')} …`;
-  const loc = await getLocation();
-  btn.disabled = false; btn.innerHTML = `${icon('pin')} GPS`;
-  if (!loc) return;
-  const g = latLonToGrid(loc.lat, loc.lon);
-  inp('#sGrid').value = g;
-  $('#gridHint').hidden = false;
-  $('#gridHint').innerHTML = `${icon('pin')} ${loc.source === 'gps' ? `Location ${loc.lat.toFixed(4)}, ${loc.lon.toFixed(4)} (±${Math.round(loc.accuracy)} m)` : 'Location set by hand'} → <b class="mono">${esc(g)}</b>`;
-});
-
-// ---- Location: GPS with a retry, then a manual fallback (src/ui/location.ts) ----
-const getLocation = initLocation({
-  platform: () => platform, startText: () => inp('#sGrid')?.value ?? '', home: myLatLon,
-  tileUrl: mappaneUi.customTiles,
-});
-
-// Callsign lookup settings
-const readLookup = (): Settings['lookup'] => ({
-  primary: ($('#lkPrimary') as HTMLSelectElement).value, fallback: ($('#lkFallback') as HTMLSelectElement).value,
-  qrzUser: inp('#lkQrzUser').value.trim(), qrzPass: inp('#lkQrzPass').value,
-  hamqthUser: inp('#lkHqUser').value.trim(), hamqthPass: inp('#lkHqPass').value, hamqthKey: inp('#lkHqKey').value.trim(),
-});
-function updateLkNote() {
-  const l = readLookup();
-  const used = new Set([l.primary, l.fallback]);
-  ($('.lk-qrz') as HTMLElement).hidden = !used.has('qrz');
-  ($('.lk-hamqth') as HTMLElement).hidden = !used.has('hamqth');
-  $('#lkNote').textContent = [l.primary, l.fallback].filter((x, i, a) => x !== 'none' && a.indexOf(x) === i)
-    .map((id) => { const p = PROVIDERS.find((x) => x.id === id)!; return `${p.label}: ${p.note}`; }).join(' · ');
-}
-['#lkPrimary', '#lkFallback'].forEach((id) => $(id).addEventListener('change', updateLkNote));
-$('#btnLkTest').addEventListener('click', async () => {
-  const l = readLookup();
-  const call = inp('#sCall').value.trim().toUpperCase() || 'W1AW';
-  $('#lkTestOut').textContent = `Looking up ${call}…`;
-  clearCallbookSession();
-  const res = await lookupCall(call, l.primary as Provider, 'none', { qrzUser: l.qrzUser, qrzPass: l.qrzPass, hamqthUser: l.hamqthUser, hamqthPass: l.hamqthPass, hamqthKey: l.hamqthKey }, false);
-  $('#lkTestOut').textContent = res.ok
-    ? `✓ ${res.info.call}: ${[res.info.name, res.info.qth, res.info.country, res.info.grid].filter(Boolean).join(' · ')} (via ${res.info.source})`
-    : `✕ ${res.error}`;
-});
-
-// "Save map here": the map around where you are now, for when the signal goes (src/ui/offlineui.ts).
-$('#btnMapHere').addEventListener('click', async () => {
-  const btn = $('#btnMapHere') as HTMLButtonElement;
-  btn.disabled = true;
-  const loc = await getLocation().finally(() => { btn.disabled = false; });
-  if (!loc) return;
-  saveOffline(offlineDeps, activationLabel(settings) || `Near ${latLonToGrid(loc.lat, loc.lon)}`, [{ lat: loc.lat, lon: loc.lon }], new Date());
-});
-
-// "What can I activate here?" — GPS + nearby references
-const dlgNear = $('#dlgNear') as HTMLDialogElement;
-let nearFound: NearbyRef[] = [];
-let nearGridValue = '';
-const fmtNear = (m: number) => (settings.units === 'km'
-  ? (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`)
-  : (m < 1609 ? `${Math.round(m * 1.0936)} yd` : `${(m / 1609.344).toFixed(1)} mi`));
-$('#btnNearMe').addEventListener('click', async () => {
-  const btn = $('#btnNearMe') as HTMLButtonElement;
-  btn.disabled = true; btn.innerHTML = `${icon('pin')} Getting location…`;
-  const loc = await getLocation();
-  if (!loc) { btn.disabled = false; btn.innerHTML = `${icon('pin')} What can I activate here?`; return; }
-  const { lat, lon, accuracy } = loc;
-  btn.innerHTML = `${icon('pin')} Looking up references…`;
-  try { nearFound = await nearbyRefs(lat, lon, SIGS); }
-  catch (e) { alert(`Couldn't look up nearby references (${(e as Error).message}). This needs an internet connection.`); nearFound = []; }
-  btn.disabled = false; btn.innerHTML = `${icon('pin')} What can I activate here?`;
-  if (!nearFound.length) { alert('No references found within 10 km.'); return; }
-  nearGridValue = latLonToGrid(lat, lon);
-  $('#nearWhere').textContent = loc.source === 'gps'
-    ? `You're at ${lat.toFixed(5)}, ${lon.toFixed(5)} (±${Math.round(accuracy)} m), grid ${nearGridValue}.`
-    : `Using the location you set (${lat.toFixed(4)}, ${lon.toFixed(4)}), grid ${nearGridValue}.`;
-  $('#nearGridVal').textContent = nearGridValue;
-  ($('#nearGridRow') as HTMLElement).hidden = sameGrid(inp('#sGrid').value.trim() || 'XX00', nearGridValue);
-  const already = new Set(readActRows().map((a) => `${a.sig}|${a.ref}`));
-  $('#nearList').innerHTML = nearFound.map((r, i) => `
-    <label class="nearitem ${r.likely ? 'likely' : ''}">
-      <input type="checkbox" data-near="${i}" ${r.likely || already.has(`${r.sig}|${r.ref.toUpperCase()}`) ? 'checked' : ''} />
-      <span class="sb" style="--c:${SIG_COLORS[r.sig] ?? '#8b9bab'}">${esc(r.sig)}</span>
-      <b class="mono">${esc(r.ref)}</b>
-      <span class="nm">${esc(r.name)}</span>
-      <span class="hint dist">${r.sig === 'Tiles' ? 'here' : fmtNear(r.distM)}</span>
-      <span class="hint note">${r.likely ? '✓ ' : ''}${esc(r.note)}</span>
-    </label>`).join('');
-  dlgNear.showModal();
-});
-$('#btnUseNear').addEventListener('click', () => {
-  const chosen = [...document.querySelectorAll<HTMLInputElement>('[data-near]')].filter((c) => c.checked).map((c) => nearFound[Number(c.dataset.near)]);
-  if (!chosen.length) { dlgNear.close(); return; }
-  renderActRows(chosen.map((r) => ({ sig: r.sig, ref: r.ref })));
-  if (!($('#nearGridRow') as HTMLElement).hidden && inp('#nearGrid').checked) inp('#sGrid').value = nearGridValue;
-  updateGridHint();
-  dlgNear.close();
-  if (actEditorOnActivate()) {
-    if (!($('#nearGridRow') as HTMLElement).hidden && inp('#nearGrid').checked && nearGridValue) settings.myGrid = nearGridValue;
-    applyActEdits();
-    flash(`Activating ${chosen.map((r) => r.ref).join(', ')}`);
-  } else flash(`Activating ${chosen.map((r) => r.ref).join(', ')} — press Save to keep it`);
-});
-
-// Activation rows in Settings — each reference is looked up so a typo shows immediately.
-const refInfoHtml = (i?: RefInfo, pending = false) => {
-  if (pending) return '<span class="hint">checking…</span>';
-  if (!i) return '';
-  if (i.status === 'found') return `<span class="refok">✓ ${esc(i.name ?? '')}</span>${i.grid && !(i.name ?? '').includes(i.grid) ? ` <span class="hint mono">${esc(i.grid)}</span>` : ''}`;
-  return `<span class="${i.status === 'offline' ? 'hint' : 'refbad'}">${i.status === 'offline' ? '' : '⚠ '}${esc(i.message ?? '')}</span>`;
-};
-function renderActRows(rows: { sig: string; ref: string }[]) {
-  if (!rows.length) { $('#actRows').innerHTML = '<p class="hint actnone">Not activating anything (hunting). Use + Add reference when you head out.</p>'; updateGridHint(); return; }
-  $('#actRows').innerHTML = rows.map((a, i) => `
-    <div class="actrow" data-i="${i}">
-      <select class="actsig">${SIGS.filter((x) => !SPOT_ONLY_PROGRAMS.includes(x)).map((x) => `<option ${x === a.sig ? 'selected' : ''}>${x}</option>`).join('')}</select>
-      <input class="actref mono ${a.sig === 'Tiles' ? 'grid' : ''}" value="${esc(a.ref)}" placeholder="reference" autocapitalize="characters" autocomplete="off" spellcheck="false" list="refsug${i}" maxlength="20" />
-      <datalist id="refsug${i}"></datalist>
-      <span class="actinfo">${a.ref ? refInfoHtml(cachedRef(a.sig, a.ref)) : ''}</span>
-      <button type="button" class="mini actdel" aria-label="Remove">✕</button>
-    </div>`).join('');
-  document.querySelectorAll<HTMLElement>('.actrow').forEach((row) => {
-    const ref = (row.querySelector('.actref') as HTMLInputElement).value;
-    if (ref && cachedRef((row.querySelector('.actsig') as HTMLSelectElement).value, ref)?.status !== 'found') void checkRow(row);
-  });
-}
-const rowTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
-async function checkRow(row: HTMLElement) {
-  const sig = (row.querySelector('.actsig') as HTMLSelectElement).value;
-  const input = row.querySelector('.actref') as HTMLInputElement;
-  const ref = input.value.trim().toUpperCase();
-  const out = row.querySelector('.actinfo') as HTMLElement;
-  if (ref.length < 3) { out.innerHTML = ''; return; }
-  out.innerHTML = refInfoHtml(undefined, true);
-  const info = await lookupRef(sig, ref);
-  if (input.value.trim().toUpperCase() === ref) out.innerHTML = refInfoHtml(info); // ignore stale answers
-  updateGridHint();
-}
-async function suggestRow(row: HTMLElement) {
-  const sig = (row.querySelector('.actsig') as HTMLSelectElement).value;
-  const input = row.querySelector('.actref') as HTMLInputElement;
-  const prefix = input.value.trim();
-  const dl = row.querySelector('datalist') as HTMLDataListElement;
-  if (prefix.length < 3 || sig === 'Tiles') { dl.innerHTML = ''; return; }
-  const list = await searchRefs(sig, prefix);
-  dl.innerHTML = list.map((r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
-}
-$('#actRows').addEventListener('input', (e) => {
-  const row = (e.target as HTMLElement).closest<HTMLElement>('.actrow');
-  if (!row) return;
-  clearTimeout(rowTimers.get(row));
-  rowTimers.set(row, setTimeout(() => { void checkRow(row); void suggestRow(row); }, 450));
-});
-$('#actRows').addEventListener('change', (e) => {
-  const row = (e.target as HTMLElement).closest<HTMLElement>('.actrow');
-  if (row) void checkRow(row);
-});
-const readActRows = () => [...document.querySelectorAll<HTMLElement>('.actrow')].map((r) => {
-  const sig = (r.querySelector('.actsig') as HTMLSelectElement).value;
-  const raw = (r.querySelector('.actref') as HTMLInputElement).value.trim();
-  return { sig, ref: sig === 'Tiles' ? normGrid(raw) : raw.toUpperCase() };
-}).filter((a) => a.ref);
-$('#btnAddAct').addEventListener('click', () => {
-  const rows = [...document.querySelectorAll<HTMLElement>('.actrow')].map((r) => ({
-    sig: (r.querySelector('.actsig') as HTMLSelectElement).value, ref: (r.querySelector('.actref') as HTMLInputElement).value,
-  }));
-  rows.push({ sig: rows[rows.length - 1]?.sig ?? 'POTA', ref: '' });
-  // The "Not activating" note isn't a row; renderActRows replaces it.
-  renderActRows(rows);
-  (document.querySelectorAll<HTMLInputElement>('.actref')[rows.length - 1])?.focus();
-});
-$('#actRows').addEventListener('click', (e) => {
-  const del = (e.target as HTMLElement).closest('.actdel');
-  if (del) { del.closest('.actrow')!.remove(); if (!document.querySelector('.actrow')) renderActRows([]); }
-});
+function applyDisplay(...a: Parameters<settingsdialogUiT['applyDisplay']>): ReturnType<settingsdialogUiT['applyDisplay']> { return settingsdialogUi.applyDisplay(...a); }
+function fillSettingsForm(...a: Parameters<settingsdialogUiT['fillSettingsForm']>): ReturnType<settingsdialogUiT['fillSettingsForm']> { return settingsdialogUi.fillSettingsForm(...a); }
+function openSettings(...a: Parameters<settingsdialogUiT['openSettings']>): ReturnType<settingsdialogUiT['openSettings']> { return settingsdialogUi.openSettings(...a); }
+function poText(...a: Parameters<settingsdialogUiT['poText']>): ReturnType<settingsdialogUiT['poText']> { return settingsdialogUi.poText(...a); }
+function renderActRows(...a: Parameters<settingsdialogUiT['renderActRows']>): ReturnType<settingsdialogUiT['renderActRows']> { return settingsdialogUi.renderActRows(...a); }
+function resetSettingsSection(...a: Parameters<settingsdialogUiT['resetSettingsSection']>): ReturnType<settingsdialogUiT['resetSettingsSection']> { return settingsdialogUi.resetSettingsSection(...a); }
 
 // ======================================================================
 // Self-spot
@@ -3871,7 +3031,7 @@ const plannerDeps: Parameters<typeof initPlanner>[0] = {
   getJson: httpGetJson, myGrid: () => settings.myGrid, km: () => settings.units === 'km', flash,
   myCall: () => settings.myCall, postedAlerts: (call) => postedAlerts(call), openUrl: (url) => { window.open(url, '_blank', 'noopener'); },
   spotholeKey: () => settings.spotting.spotholeKey,
-  locate: () => getLocation(),
+  locate: () => settingsdialogUi.getLocation(),
   openTrip: (id) => void tripPlanner().then((t) => t.open(id)),
   nearby: (lat, lon, programs) => nearbyRefs(lat, lon, programs),
   tileUrl: mappaneUi.customTiles,
@@ -4225,7 +3385,7 @@ function placeActEditor() {
 }
 function applyActEdits() {
   if (!actEditorOnActivate()) return;
-  const next = readActRows();
+  const next = settingsdialogUi.readActRows();
   if (JSON.stringify(next) === JSON.stringify(settings.activations)) return;
   settings.activations = next;
   save(settings);
@@ -4390,7 +3550,7 @@ void refreshSpots();
 const setup = initSetup({
   settings: () => settings, save: () => save(settings),
   applied: () => { ft8.applySettings(); render(st); updateQInfo(); renderActStrip(); },
-  gridFromLocation: async () => { const loc = await getLocation(); return loc ? latLonToGrid(loc.lat, loc.lon) : null; },
+  gridFromLocation: async () => { const loc = await settingsdialogUi.getLocation(); return loc ? latLonToGrid(loc.lat, loc.lon) : null; },
 });
 $('#btnSetupAgain').addEventListener('click', () => { ($('#dlgSettings') as HTMLDialogElement).close(); setup.open(); });
 setTimeout(() => setup.maybeFirstRun(), 400);
@@ -4483,7 +3643,7 @@ if (new URLSearchParams(location.search).has('demo')) (window as unknown as { __
 }
 
 // ---- Settings window layout (after every part of the form is in place) ----
-settingsNav = buildSettingsNav(dlg, {
+settingsNav = buildSettingsNav(settingsdialogUi.dlg, {
   onPage: (id) => { if (settings.settingsTab !== id) { settings.settingsTab = id; save(settings); } },
   onReset: (sec) => resetSettingsSection(sec),
 });
@@ -4728,7 +3888,7 @@ async function suggestNearby() {
     if (!loc) { box.remove(); return; }
     const found = (await nearbyRefs(loc.coords.latitude, loc.coords.longitude, SIGS)).slice(0, 4);
     if (!found.length || activeRefs(settings).length) { box.remove(); return; }
-    box.innerHTML = `<b>Near you</b>${found.map((r) => `<span class="nb"><span class="sb" style="--c:${SIG_COLORS[r.sig] ?? '#8b9bab'}">${esc(r.sig)}</span> ${esc(r.ref)} ${esc(r.name)} <span class="hint">${fmtNear(r.distM)}${r.likely ? ' · likely here' : ''}</span></span>`).join('')}
+    box.innerHTML = `<b>Near you</b>${found.map((r) => `<span class="nb"><span class="sb" style="--c:${SIG_COLORS[r.sig] ?? '#8b9bab'}">${esc(r.sig)}</span> ${esc(r.ref)} ${esc(r.name)} <span class="hint">${settingsdialogUi.fmtNear(r.distM)}${r.likely ? ' · likely here' : ''}</span></span>`).join('')}
       <button type="button" class="sm" id="avNearPick">${icon('pin')} Choose…</button> <button type="button" class="sm icob" id="avNearX" aria-label="Dismiss" title="Dismiss">${icon('x')}</button>`;
     box.querySelector('#avNearPick')?.addEventListener('click', () => { box?.remove(); ($('#btnNearMe') as HTMLButtonElement).click(); });
     box.querySelector('#avNearX')?.addEventListener('click', () => box?.remove());
