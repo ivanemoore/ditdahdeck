@@ -174,6 +174,39 @@ async function main() {
       ok(await pg.isVisible('#cwStrip') && (await pg.inputValue('#rigMode')).startsWith('CW'), 'CW: CW panel open and the radio in CW');
       await pg.context().close();
     }
+    // ---- Find my radio: a fake serial port that answers like an FT-991A, only at 4800 baud ----
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+      const pg = await ctx.newPage();
+      await pg.route('**/*', (r) => (r.request().url().includes('localhost') ? r.continue() : r.abort()));
+      pg.on('pageerror', (e) => errors.push(String(e)));
+      await pg.addInitScript((s) => localStorage.setItem('ditdahdeck.settings.v1', s), JSON.stringify(READY));
+      // Plain JavaScript (not compiled), so the page gets exactly this.
+      await pg.addInitScript({ content: `(() => {
+        const port = { baud: 0, ctrl: null,
+          getInfo() { return { usbVendorId: 0x10c4, usbProductId: 0xea70 }; },
+          async open(o) {
+            port.baud = o.baudRate;
+            port.readable = new ReadableStream({ start(c) { port.ctrl = c; } });
+            port.writable = new WritableStream({ write(chunk) {
+              if (port.baud === 4800 && new TextDecoder().decode(chunk).includes('ID;')) setTimeout(() => port.ctrl.enqueue(new TextEncoder().encode('ID0670;')), 5);
+            } });
+          },
+          async setSignals() {},
+          async close() { try { port.ctrl.close(); } catch (e) {} },
+        };
+        Object.defineProperty(navigator, 'serial', { value: { getPorts: async () => [port], requestPort: async () => port, addEventListener() {} } });
+      })();` });
+      await pg.goto(URL); await pg.waitForTimeout(1200);
+      await pg.click('#btnSettings'); await pg.waitForTimeout(300);
+      await pg.evaluate(() => document.querySelectorAll<HTMLButtonElement>('.snav button').forEach((b) => { if (/Radio/.test(b.textContent ?? '')) b.click(); }));
+      await pg.waitForTimeout(300);
+      await pg.click('#sFind');
+      await pg.waitForFunction(() => /Found|No radio|Couldn|No serial/.test(document.querySelector('#sFindNote')!.textContent ?? ''), null, { timeout: 20000 }).catch(() => undefined);
+      ok(/Found: Yaesu FT-991/.test(await pg.innerText('#sFindNote')) && await pg.inputValue('#sRig') === 'ft991' && await pg.inputValue('#sBaud') === '4800',
+        `Find my radio: FT-991A at 4800 baud fills in Settings (${await pg.innerText('#sFindNote')})`);
+      await ctx.close();
+    }
   } finally {
     await browser.close();
     try { process.kill(-server.pid!); } catch { server.kill(); }

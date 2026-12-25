@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Find my radio** (Settings → Radio, and the first-run setup): asks each serial port which radio is there, at each
+  usual speed, with read-only questions, and fills in the radio, port, speed, CI-V address and sound card.
+- The radio list is in alphabetical order, with Other radio last.
 - **More Yaesu and Xiegu radios:** FT-891, FT-991/991A, FTDX10, FTDX101D, FTDX101MP and FTX-1 (on the FT-710's driver,
   with each model's differences from Hamlib), FT-817/818, FT-857 and FT-897 (the older binary CAT), and the Xiegu X6100,
   X6200, G106 and X5105 (on the G90's driver). **Pebble HF**: a ready-made setup under Other radio (no CAT; VOX for

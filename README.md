@@ -123,6 +123,7 @@ logbook and uploads, with screenshots.
 The [How-To guide](docs/HOWTO.md#3-set-up-your-radio) has the details.
 
 ## Not yet confirmed on real hardware
+- Find my radio (tested against simulated radios and a simulated serial port).
 - The Yaesus other than the FT-710 and the Xiegus other than the G90 (written from Hamlib's backends and tested against
   simulators).
 - The Icom CI-V driver, rigctld and FLRig (written from the CI-V reference, Hamlib's rigctld protocol and FLRig's

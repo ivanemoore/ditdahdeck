@@ -5,6 +5,8 @@ import { bcdToFreq, bcdToNum, freqToBcd, numToBcd2 } from '../radio/civ';
 export class SimG90Transport implements Transport {
   /** Raw Vd meter (15 15) reading to answer with; undefined = not supported (as on a G90). */
   vd: number | undefined = undefined;
+  /** CI-V address it answers at (tests). */
+  address = 0x70;
   onData: ((chunk: Uint8Array) => void) | null = null;
   onClose: (() => void) | null = null;
   label = 'Simulated G90';
@@ -29,13 +31,13 @@ export class SimG90Transport implements Transport {
     let e: number;
     while ((e = this.buf.indexOf(0xfd)) >= 0) {
       const frame = this.buf.splice(0, e + 1);
-      if (frame[0] !== 0xfe || frame[1] !== 0xfe || frame[2] !== 0x70) continue;
+      if (frame[0] !== 0xfe || frame[1] !== 0xfe || frame[2] !== this.address) continue;
       this.exec(frame[4], frame.slice(5, -1));
     }
   }
 
   private send(bytes: number[]) { setTimeout(() => this.onData?.(new Uint8Array(bytes)), 5); }
-  private reply(cmd: number, data: number[]) { this.send([0xfe, 0xfe, 0xe0, 0x70, cmd, ...data, 0xfd]); }
+  private reply(cmd: number, data: number[]) { this.send([0xfe, 0xfe, 0xe0, this.address, cmd, ...data, 0xfd]); }
   private ack() { this.reply(0xfb, []); }
   private nak() { this.reply(0xfa, []); }
 

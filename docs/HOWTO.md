@@ -93,7 +93,14 @@ Accounts, Sync & backup, Display, Advanced), with the open page's sections under
 ![Settings, Radio tab](howto/02-settings-radio.png)
 
 In **Settings → Radio**:
-- **Radio:** FT-710, Xiegu G90, QRP Labs QMX/QMX+ or (tr)uSDX. The baud rate and stop bits follow the choice.
+- **Find my radio:** plug in and turn on the radio, then press it. DitDahDeck asks each serial port which radio
+  is there, at each usual speed, and fills in the radio, port, baud rate, stop bits, CI-V address and its USB sound
+  card; press **Done** to keep them. It only sends read-only questions (nothing transmits). If two radios answer
+  the same way (the IC-705 and X6100 share CI-V address 0xA4; the G90, G106 and X5105 share 0x70; the FT-817, 857 and
+  897 look alike) it asks which. A radio with no CAT (the Pebble HF, handhelds) can't be found. On Android it asks
+  permission for each USB device the first time; in a browser it looks at the ports the site may use, or asks for one.
+  The first-run setup has the same button.
+- **Radio:** the radios in alphabetical order, **Other radio** last. The baud rate and stop bits follow the choice.
 - **CAT port:** *Automatic* uses the port that worked last time and only asks if it's missing. **Find ports**
   lists them.
 - **Audio from / to the radio:** the radio's USB sound card, used by FT8/FT4, the CW decoder, the other digital modes (PSK, RTTY, Olivia, Feld Hell, WSPR) and the

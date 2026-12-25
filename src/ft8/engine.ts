@@ -33,7 +33,7 @@ export async function listAudioDevices(): Promise<{ inputs: AudioDevice[]; outpu
 /** Guess the radio's USB sound card. FT-710: "USB Audio CODEC"; G90 via an interface (Digirig etc.): "USB PnP Sound Device";
  *  QMX: "QMX…" or a generic USB audio name. The radio you're using decides which name wins when several are plugged in. */
 export const guessRadioDevice = (list: AudioDevice[], rig = '') => {
-  const order: RegExp[] = rig === 'g90' || rig === 'trusdx' ? [/digirig|usb pnp|pnp sound|c-media|usb audio device/i, /usb audio(?! codec)/i, /codec/i]
+  const order: RegExp[] = ['g90', 'trusdx', 'ft891', 'ft817', 'ft857', 'ft897', 'g106', 'x5105'].includes(rig) ? [/digirig|usb pnp|pnp sound|c-media|usb audio device/i, /usb audio(?! codec)/i, /codec/i]
     : rig === 'qmx' ? [/qmx/i, /usb audio(?! codec)/i, /usb pnp|digirig/i, /codec/i]
     : [/usb audio codec|ft-?710|codec/i, /usb audio/i, /digirig|usb pnp/i];
   for (const re of order) { const hit = list.find((d) => re.test(d.label)); if (hit) return hit.id; }

@@ -1132,6 +1132,8 @@ button.on .pill { background: #111; color: var(--accent); }
 .prchip.good i { color: var(--good); } .prchip.mid i { color: var(--warn); } .prchip.low i { color: var(--bad); }
 .prbig { font-size: 22px; font-weight: 700; letter-spacing: .08em; }
 .manualbox { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin: 6px 0; }
+.findrow { align-items: center; gap: 10px; }
+.findrow .hint { margin: 0; }
 .mrchecks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 4px 0; }
 #dlgSettings .mrchecks label { display: inline-flex; align-items: center; gap: 4px; margin: 0; color: var(--text); }
 

@@ -14,6 +14,8 @@ export interface SetupDeps {
   applied: () => void;
   /** Location → grid, or null (the app's own GPS-with-fallback). */
   gridFromLocation: () => Promise<string | null>;
+  /** Find my radio: ask each serial port which radio is there. */
+  findRadio?: (note: (s: string) => void) => Promise<{ rig: RigModel; baud: number; stopBits: 1 | 2; civAddr?: number; port: { key: string; label: string } | null } | null>;
 }
 
 const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -38,6 +40,7 @@ const RADIO_NOTES: Record<RigModel, string> = {
 };
 
 export function initSetup(d: SetupDeps) {
+  let found: Awaited<ReturnType<NonNullable<SetupDeps['findRadio']>>> = null;
   const dlg = document.createElement('dialog');
   dlg.id = 'dlgSetup';
   dlg.className = 'wide setup';
@@ -62,6 +65,7 @@ export function initSetup(d: SetupDeps) {
         <p class="hint" id="suErr"></p>`;
     } else if (step === 1) {
       body = `<p>Which radio? You can add more later (Settings → Radio → profiles).</p>
+        ${d.findRadio ? '<div class="row findrow"><button type="button" class="sm" id="suFind">Find my radio</button><p class="hint grow" id="suFindNote">Plug in and turn on the radio, then let DitDahDeck work it out.</p></div>' : ''}
         <div class="setupradios">${RIG_MODELS_SORTED.map((r) => `<label><input type="radio" name="suRig" value="${r.id}" ${s.rig === r.id ? 'checked' : ''}/> ${esc(r.label)}</label>`).join('')}</div>
         <p class="hint" id="suRigNote">${esc(RADIO_NOTES[s.rig])}</p>`;
     } else if (step === 2) {
@@ -98,7 +102,16 @@ export function initSetup(d: SetupDeps) {
       setTimeout(() => q<HTMLInputElement>('suCall').focus(), 50);
     }
     if (step === 1) {
-      dlg.querySelectorAll<HTMLInputElement>('input[name=suRig]').forEach((r) => r.addEventListener('change', () => { q('suRigNote').textContent = RADIO_NOTES[r.value as RigModel]; }));
+      dlg.querySelectorAll<HTMLInputElement>('input[name=suRig]').forEach((r) => r.addEventListener('change', () => { q('suRigNote').textContent = RADIO_NOTES[r.value as RigModel]; found = null; }));
+      q('suFind')?.addEventListener('click', async () => {
+        const b = q<HTMLButtonElement>('suFind')!; b.disabled = true;
+        const f = await d.findRadio!((t) => { q('suFindNote').textContent = t; });
+        b.disabled = false;
+        if (!f) return;
+        const r = dlg.querySelector<HTMLInputElement>(`input[name=suRig][value="${f.rig}"]`);
+        if (r) { r.checked = true; r.scrollIntoView({ block: 'nearest' }); q('suRigNote').textContent = RADIO_NOTES[f.rig]; }
+        found = f;
+      });
     }
     if (step === 2) await renderAudio();
   }
@@ -140,6 +153,11 @@ export function initSetup(d: SetupDeps) {
       const r = dlg.querySelector<HTMLInputElement>('input[name=suRig]:checked');
       if (r) {
         const info = rigInfo(r.value as RigModel); s.rig = info.id; s.baudRate = info.baud; s.stopBits = info.stopBits;
+        if (found && found.rig === info.id) {
+          s.baudRate = found.baud; s.stopBits = found.stopBits;
+          if (found.civAddr !== undefined) s.civAddr = found.civAddr;
+          if (found.port) s.catPort = { mode: 'fixed', key: found.port.key, label: found.port.label };
+        }
         // Start with the recommended power for each mode (Settings → Radio → Tuning and power per mode).
         const ra = (s as typeof s & { rigAuto?: RigAutoSettings }).rigAuto ?? defaultRigAuto();
         if (seedPower(ra, info.id)) (s as typeof s & { rigAuto?: RigAutoSettings }).rigAuto = ra;

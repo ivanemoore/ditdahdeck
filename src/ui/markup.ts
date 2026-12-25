@@ -571,11 +571,15 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow">Profile <span class="profrow"><input id="sProfName" placeholder="e.g. Home FT-710" maxlength="15" title="Up to 15 characters (it shows next to Connect)" /><button type="button" class="sm" id="btnProfSave">Save</button><button type="button" class="sm" id="btnProfDel">Delete</button></span></label>
     </div>
     <p class="hint">A profile remembers the radio, CAT port and its settings, power, audio devices, TX level, CQ program and voice keyer source. Switch profiles from the menu next to Connect.</p>
+    <div class="row findrow">
+      <button type="button" class="sm" id="sFind" title="Ask each serial port which radio is there (read-only questions; nothing transmits)">Find my radio</button>
+      <p class="hint grow" id="sFindNote">Plug in and turn on the radio, then let DitDahDeck work out which radio it is, its port and speed.</p>
+    </div>
     <div class="row">
       <label class="grow">Radio <select id="sRig">${RIG_MODELS_SORTED.map((r) => `<option value="${r.id}">${r.label}</option>`).join('')}</select></label>
       <label class="grow" title="Sample rate for the radio's USB audio. Auto lets the phone or computer choose; the FT-710 may need 44100 Hz.">Audio rate <select id="sARate"><option value="0">Auto</option><option value="44100">44100 Hz</option><option value="48000">48000 Hz</option></select></label>
       <label class="grow" title="Before a digital or CW transmission above this power, DitDahDeck asks first. Blank = half the radio's maximum.">Ask above (W) <input id="sPwrWarn" type="number" min="1" max="200" placeholder="½ max" /></label>
-      <label class="grow">CAT baud <select id="sBaud">${[4800, 9600, 19200, 38400, 115200].map((b) => `<option>${b}</option>`).join('')}</select></label>
+      <label class="grow">CAT baud <select id="sBaud">${[4800, 9600, 19200, 38400, 57600, 115200].map((b) => `<option>${b}</option>`).join('')}</select></label>
       <label class="grow">Stop bits <select id="sStop"><option>1</option><option>2</option></select></label>
       <label class="grow" id="sSlotWrap">CW buffer memory (FT-710) <select id="sSlot">${[1, 2, 3, 4, 5].map((n) => `<option>${n}</option>`).join('')}</select></label>
     </div>

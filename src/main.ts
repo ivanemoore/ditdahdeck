@@ -8,6 +8,7 @@ import { BANDS, bandOf, CW_SEGMENTS, FT4_FREQS, FT8_FREQS, inPhoneSegment, other
 import { cwDurationMs, Ft710 } from './radio/ft710';
 import { G90, isXiegu, XIEGU_MODELS, type XieguModelId } from './radio/g90';
 import { Ft817 } from './radio/ft817';
+import { detectRadio, type PortToProbe } from './radio/detect';
 import { SimFt817Transport } from './transport/sim-ft817';
 import { isYaesuNew, yaesuModel } from './radio/yaesu-models';
 import { SimG90Transport } from './transport/sim-g90';
@@ -39,7 +40,7 @@ import { activeRefs, activationLabel, defaultLogView, defaultPtt, defaultSerialL
 import { setAudioRate, setAudioLog } from './audiorate';
 import { baseCall, lookupCall, PROVIDERS, clearCallbookSession, type CallInfo, type Provider } from './lookup/callbook';
 import { initFt8, type Ft8Contact } from './ft8/panel';
-import { listAudioDevices } from './ft8/engine';
+import { guessRadioDevice, listAudioDevices } from './ft8/engine';
 import { renderBandMap } from './bandmap';
 import { applyCvdColors, applyFieldColors, applyTheme, CVD_COLORS, THEMES } from './themes';
 import { applyLayout, defaultLayout, enableEditing, tagLayout } from './layout';
@@ -1765,6 +1766,10 @@ let portChosen: { key: string; label: string; auto: boolean } | null = null;
 let portAskNow = false;
 /** Resolves with the port list instead of connecting (Settings → Find ports on the Mac app). */
 let portListOnly: ((ports: { key: string; label: string }[]) => void) | null = null;
+/** Electron, Find my radio: the next port list is wanted whole, or the next request should get this port. */
+type ElectronPort = { portId: string; portName: string; displayName?: string; vendorId?: string; productId?: string };
+let portListFull: ((ports: ElectronPort[]) => void) | null = null;
+let portById: string | null = null;
 /** "Other radio (no CAT)": nothing to open, just start using it (it remembers where it was set). */
 function makeManual() {
   const cfg = (settings.manualRig ??= defaultManualRig());
@@ -1898,6 +1903,8 @@ if (platform === 'electron') {
   window.ditdahdeckNative!.onSerialPortList(async (ports) => {
     const label = (p: (typeof ports)[number]) => `${p.displayName || p.portName}${p.displayName && p.portName ? ` (${p.portName})` : ''}`;
     if (portListOnly) { const f = portListOnly; portListOnly = null; f(ports.map((p) => ({ key: p.portName, label: label(p) }))); window.ditdahdeckNative!.chooseSerialPort(''); return; }
+    if (portListFull) { const f = portListFull; portListFull = null; f(ports); window.ditdahdeckNative!.chooseSerialPort(''); return; }
+    if (portById) { const id = portById; portById = null; window.ditdahdeckNative!.chooseSerialPort(ports.some((p) => p.portId === id) ? id : ''); return; }
     if (keyPortPick) {
       const kpk = keyPortPick; keyPortPick = null;
       const f = kpk.done;
@@ -1935,6 +1942,100 @@ async function findPorts(): Promise<{ key: string; label: string }[]> {
   }
   return [];
 }
+// ---- Find my radio: ask each serial port who's there (src/radio/detect.ts) ----
+/** The serial ports to look at, each able to open itself at any speed with DTR and RTS off. */
+async function portsToProbe(): Promise<{ probe: PortToProbe; key: string }[]> {
+  const ser = (baudRate: number, stopBits: 1 | 2) => ({ baudRate, stopBits, dtr: false, rts: false });
+  if (platform === 'android') {
+    return (await listUsbSerial()).map((d) => ({
+      key: usbKey(d),
+      probe: { label: usbLabel(d), name: d.name, vendorId: d.vendorId, productId: d.productId, async open(b: number, sb: 1 | 2) { const t = new AndroidUsbTransport(d, ser(b, sb)); await t.open(); return t; } },
+    }));
+  }
+  const wrap = (port: SerialPort, label: string, name?: string) => ({
+    label, name, vendorId: port.getInfo().usbVendorId, productId: port.getInfo().usbProductId,
+    async open(b: number, sb: 1 | 2) { const t = new WebSerialTransport(ser(b, sb), port); await t.open(); return t; },
+  });
+  if (platform === 'electron') {
+    const list = await new Promise<ElectronPort[]>((resolve) => {
+      portListFull = resolve;
+      navigator.serial.requestPort({}).catch(() => undefined);
+      setTimeout(() => { if (portListFull === resolve) { portListFull = null; resolve([]); } }, 4000);
+    });
+    const out: { probe: PortToProbe; key: string }[] = [];
+    for (const p of list) {
+      portById = p.portId;
+      const port = await navigator.serial.requestPort({}).catch(() => null);
+      portById = null;
+      const label = `${p.displayName || p.portName}${p.displayName && p.portName ? ` (${p.portName})` : ''}`;
+      if (port) out.push({ key: p.portName, probe: wrap(port, label, p.displayName || p.portName) });
+    }
+    return out;
+  }
+  // Browser: the ports this site was allowed to use, or ask for one.
+  let granted = await WebSerialTransport.granted();
+  if (!granted.length) { const p = await navigator.serial.requestPort({}).catch(() => null); granted = p ? [p] : []; }
+  return granted.map((p, i) => ({ key: '', probe: wrap(p, `Port ${i + 1}`) }));
+}
+interface RadioFound { rig: RigModel; baud: number; stopBits: 1 | 2; civAddr?: number; port: { key: string; label: string } | null; detail: string }
+let finding = false;
+/** Look for the radio on every port. Disconnects first (the port can't be opened twice). */
+async function findMyRadio(note: (s: string) => void): Promise<RadioFound | null> {
+  if (finding) return null;
+  if (!serialSupported()) { note('This browser can\'t use serial ports: use the DitDahDeck app, or Chrome or Edge.'); return null; }
+  finding = true;
+  try {
+    if (radio && st.connected) { note('Disconnecting the radio to look…'); userDisconnect = true; await radio.disconnect(); radio = null; await closeKeyer(); }
+    note('Looking for serial ports…');
+    const ports = await portsToProbe();
+    if (!ports.length) { note('No serial ports found. Is the radio on and its USB cable connected? (A radio with no CAT, like the Pebble HF, can\'t be found: pick Other radio.)'); return null; }
+    const hit = await detectRadio(ports.map((p) => p.probe), { log: note });
+    if (!hit) { note(`No radio answered on ${ports.length} port${ports.length === 1 ? '' : 's'}. Check it's on and its CAT/USB cable is in; a radio with no CAT (Pebble HF, handhelds) can't be found.`); return null; }
+    let rig = hit.found.rig;
+    if (hit.found.alternatives?.length) {
+      const pick = await choose('Which radio is it?', `It ${hit.found.detail}, which more than one radio uses.`, hit.found.alternatives.map((r) => ({ label: rigInfo(r).label, value: r })));
+      if (!pick) { note('Cancelled'); return null; }
+      rig = pick;
+    }
+    const key = ports.find((p) => p.probe === hit.port)!.key;
+    const out: RadioFound = { rig, baud: hit.found.baud, stopBits: hit.found.stopBits, civAddr: hit.found.civAddr, port: key ? { key, label: hit.port.label } : null, detail: hit.found.detail };
+    note(`Found: ${rigInfo(rig).label} on ${hit.port.label} at ${out.baud} baud (${out.detail}).`);
+    return out;
+  } catch (e) { note(`Couldn't finish looking: ${(e as Error).message}`); return null; }
+  finally { finding = false; }
+}
+/** Put what was found into the Settings form (saved with Done). */
+async function applyFoundToForm(f: RadioFound) {
+  const sel = $('#sRig') as HTMLSelectElement;
+  sel.value = f.rig; sel.dispatchEvent(new Event('change'));
+  const baud = $('#sBaud') as HTMLSelectElement;
+  if (![...baud.options].some((o) => o.value === String(f.baud))) baud.add(new Option(String(f.baud)));
+  baud.value = String(f.baud);
+  ($('#sStop') as HTMLSelectElement).value = String(f.stopBits);
+  if (f.civAddr !== undefined) {
+    const dflt = isXiegu(f.rig) ? XIEGU_MODELS[f.rig as XieguModelId].address : isIcom(f.rig) ? icomModel(f.rig)?.addr : undefined;
+    inp('#civAddr').value = dflt === f.civAddr ? '' : f.civAddr.toString(16).toUpperCase();
+  }
+  if (f.port) {
+    const ps = $('#sPort') as HTMLSelectElement;
+    if (![...ps.options].some((o) => o.value === f.port!.key)) ps.add(new Option(f.port.label, f.port.key));
+    ps.value = f.port.key;
+  }
+  // Its USB sound card, if one is there
+  try {
+    const { inputs, outputs } = await listAudioDevices();
+    const i = guessRadioDevice(inputs, f.rig), o = guessRadioDevice(outputs, f.rig);
+    if (i && [...($('#sF8In') as HTMLSelectElement).options].some((x) => x.value === i)) ($('#sF8In') as HTMLSelectElement).value = i;
+    if (o && [...($('#sF8Out') as HTMLSelectElement).options].some((x) => x.value === o)) ($('#sF8Out') as HTMLSelectElement).value = o;
+  } catch { /* no audio permission yet */ }
+}
+$('#sFind').addEventListener('click', async () => {
+  const b = $('#sFind') as HTMLButtonElement;
+  b.disabled = true;
+  const f = await findMyRadio((s) => { $('#sFindNote').textContent = s; });
+  b.disabled = false;
+  if (f) { await applyFoundToForm(f); $('#sFindNote').textContent += ' Settings filled in: press Done to keep them, then Connect.'; }
+});
 function renderPortSelect(found: { key: string; label: string }[] = []) {
   const cp = settings.catPort;
   const sel = $('#sPort') as HTMLSelectElement;
@@ -3563,6 +3664,7 @@ const setup = initSetup({
   settings: () => settings, save: () => save(settings),
   applied: () => { ft8.applySettings(); render(st); updateQInfo(); renderActStrip(); },
   gridFromLocation: async () => { const loc = await settingsdialogUi.getLocation(); return loc ? latLonToGrid(loc.lat, loc.lon) : null; },
+  findRadio: (note) => findMyRadio(note),
 });
 $('#btnSetupAgain').addEventListener('click', () => { ($('#dlgSettings') as HTMLDialogElement).close(); setup.open(); });
 setTimeout(() => setup.maybeFirstRun(), 400);
