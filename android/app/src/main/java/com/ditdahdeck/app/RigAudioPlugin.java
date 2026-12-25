@@ -1,7 +1,17 @@
 package com.ditdahdeck.app;
 
 import android.Manifest;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.hardware.usb.UsbConstants;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbDeviceConnection;
+import android.hardware.usb.UsbInterface;
+import android.hardware.usb.UsbManager;
+import android.os.Build;
 import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
@@ -22,6 +32,11 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import com.getcapacitor.JSArray;
 
 /**
  * The radio's USB sound card, through Android's own audio system (AudioRecord / AudioTrack) instead of the WebView.
@@ -221,6 +236,159 @@ public class RigAudioPlugin extends Plugin {
         if (t != null) { try { t.pause(); t.flush(); } catch (Exception ignored) {} }
         Thread th = playThread; playThread = null;
         if (th != null) { try { th.join(500); } catch (InterruptedException ignored) {} }
+    }
+
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The USB sound chip's own playback volume and mute (USB Audio Class 1 feature units). A Mac or PC sets these when
+    // the sound card connects; Android doesn't, and some C-Media chips (the FT-710's, 0d8c:0013) start muted or at a
+    // level so low the radio puts out nothing. Reading or setting them takes the chip's control interface from
+    // Android for a moment; Android reconnects its audio driver straight after, and the radio's audio comes back.
+    // ---------------------------------------------------------------------------------------------------------------
+    private static final String ACTION_PERM = "com.ditdahdeck.app.USB_AUDIO_PERMISSION";
+
+    private UsbManager usb() { return (UsbManager) getContext().getSystemService(Context.USB_SERVICE); }
+
+    private static boolean hasAudioControl(UsbDevice d) {
+        for (int i = 0; i < d.getInterfaceCount(); i++) {
+            UsbInterface f = d.getInterface(i);
+            if (f.getInterfaceClass() == UsbConstants.USB_CLASS_AUDIO && f.getInterfaceSubclass() == 1) return true;
+        }
+        return false;
+    }
+
+    private UsbDevice audioUsbDevice() {
+        UsbDevice best = null;
+        for (UsbDevice d : usb().getDeviceList().values()) {
+            if (!hasAudioControl(d)) continue;
+            if (d.getVendorId() == 0x0d8c) return d; // C-Media: the FT-710's sound chip
+            if (best == null) best = d;
+        }
+        return best;
+    }
+
+    /** { set: false } reads; { set: true, level: 0..1 } unmutes and sets the playback volume (1 = the chip's maximum). */
+    @PluginMethod
+    public void usbMixer(final PluginCall call) {
+        final UsbDevice dev = audioUsbDevice();
+        if (dev == null) { call.reject("No USB sound card found"); return; }
+        if (usb().hasPermission(dev)) { new Thread(() -> doMixer(call, dev)).start(); return; }
+        final BroadcastReceiver rcv = new BroadcastReceiver() {
+            @Override public void onReceive(Context ctx, Intent intent) {
+                try { getContext().unregisterReceiver(this); } catch (Exception ignored) {}
+                if (usb().hasPermission(dev)) new Thread(() -> doMixer(call, dev)).start();
+                else call.reject("USB permission for the sound card was declined");
+            }
+        };
+        ContextCompat.registerReceiver(getContext(), rcv, new IntentFilter(ACTION_PERM), ContextCompat.RECEIVER_NOT_EXPORTED);
+        Intent intent = new Intent(ACTION_PERM).setPackage(getContext().getPackageName());
+        int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_MUTABLE : 0;
+        usb().requestPermission(dev, PendingIntent.getBroadcast(getContext(), 1, intent, flags));
+    }
+
+    private static class Unit { int id; int kind; int type; int source; int ctlSize; byte[] raw; }
+
+    private void doMixer(PluginCall call, UsbDevice dev) {
+        boolean set = call.getBoolean("set", false);
+        double level = Math.max(0, Math.min(1, call.getDouble("level", 1.0)));
+        UsbDeviceConnection c = usb().openDevice(dev);
+        if (c == null) { call.reject("Could not open the USB sound card"); return; }
+        List<String> lines = new ArrayList<>();
+        UsbInterface ac = null;
+        try {
+            for (int i = 0; i < dev.getInterfaceCount(); i++) {
+                UsbInterface f = dev.getInterface(i);
+                if (f.getInterfaceClass() == UsbConstants.USB_CLASS_AUDIO && f.getInterfaceSubclass() == 1) { ac = f; break; }
+            }
+            if (ac == null) { call.reject("No audio control interface"); return; }
+            final int ifn = ac.getId();
+            // Parse the class-specific audio control descriptors (UAC1).
+            byte[] d = c.getRawDescriptors();
+            Map<Integer, Unit> units = new HashMap<>();
+            int curIf = -1, curClass = -1, curSub = -1;
+            for (int p = 0; d != null && p + 2 <= d.length; ) {
+                int len = d[p] & 0xff, type = d[p + 1] & 0xff;
+                if (len < 2 || p + len > d.length) break;
+                if (type == 4 && len >= 9) { curIf = d[p + 2] & 0xff; curClass = d[p + 5] & 0xff; curSub = d[p + 6] & 0xff; }
+                else if (type == 0x24 && curIf == ifn && curClass == 1 && curSub == 1 && len >= 4) {
+                    int sub = d[p + 2] & 0xff;
+                    Unit u = new Unit(); u.kind = sub; u.raw = new byte[len]; System.arraycopy(d, p, u.raw, 0, len);
+                    if (sub == 0x02 && len >= 6) { u.id = d[p + 3] & 0xff; u.type = (d[p + 4] & 0xff) | ((d[p + 5] & 0xff) << 8); units.put(u.id, u); }
+                    else if (sub == 0x03 && len >= 8) { u.id = d[p + 3] & 0xff; u.type = (d[p + 4] & 0xff) | ((d[p + 5] & 0xff) << 8); u.source = d[p + 7] & 0xff; units.put(u.id, u); }
+                    else if (sub == 0x06 && len >= 7) { u.id = d[p + 3] & 0xff; u.source = d[p + 4] & 0xff; u.ctlSize = d[p + 5] & 0xff; units.put(u.id, u); }
+                    else if ((sub == 0x04 || sub == 0x05) && len >= 6) { u.id = d[p + 3] & 0xff; u.source = d[p + 5] & 0xff; units.put(u.id, u); }
+                }
+                p += len;
+            }
+            if (!c.claimInterface(ac, true)) { call.reject("Android wouldn't let the app reach the sound card's controls"); return; }
+            // Playback path: output terminals that aren't USB streaming (speaker/line out), back to the USB stream.
+            for (Unit ot : units.values()) {
+                if (ot.kind != 0x03) continue;
+                boolean playback = ot.type != 0x0101;
+                String path = playback ? "Playback (to the radio)" : "Capture (from the radio)";
+                Unit u = units.get(ot.source);
+                for (int hops = 0; u != null && hops < 8; hops++) {
+                    if (u.kind == 0x06) lines.addAll(featureUnit(c, ifn, u, path, playback && set, level));
+                    if (u.kind == 0x02) break;
+                    u = units.get(u.source);
+                }
+            }
+            if (lines.isEmpty()) lines.add("No volume or mute controls found on this sound card");
+        } catch (Exception e) {
+            lines.add("Error: " + e.getMessage());
+        } finally {
+            if (ac != null) { try { c.releaseInterface(ac); } catch (Exception ignored) {} }
+            c.close();
+        }
+        JSObject r = new JSObject();
+        r.put("device", String.format("%s [%04x:%04x]", dev.getProductName(), dev.getVendorId(), dev.getProductId()));
+        r.put("lines", new JSArray(lines));
+        call.resolve(r);
+    }
+
+    private static final int GET_CUR = 0x81, GET_MIN = 0x82, GET_MAX = 0x83, SET_CUR = 0x01;
+
+    private static Integer get16(UsbDeviceConnection c, int req, int cs, int ch, int unit, int ifn) {
+        byte[] b = new byte[2];
+        int n = c.controlTransfer(0xA1, req, (cs << 8) | ch, (unit << 8) | ifn, b, 2, 500);
+        return n == 2 ? (int) (short) ((b[0] & 0xff) | ((b[1] & 0xff) << 8)) : null;
+    }
+    private static String db(Integer v) { return v == null ? "?" : String.format("%.1f dB", v / 256.0); }
+
+    private List<String> featureUnit(UsbDeviceConnection c, int ifn, Unit u, String path, boolean set, double level) {
+        List<String> out = new ArrayList<>();
+        int cs = Math.max(1, u.ctlSize);
+        int nch = (u.raw.length - 7) / cs; // master + channels
+        for (int ch = 0; ch < nch; ch++) {
+            int ctl = 0;
+            for (int k = 0; k < cs; k++) ctl |= (u.raw[6 + ch * cs + k] & 0xff) << (8 * k);
+            if ((ctl & 3) == 0) continue;
+            String name = path + ", unit " + u.id + (ch == 0 ? ", master" : ", channel " + ch);
+            StringBuilder sb = new StringBuilder(name).append(':');
+            if ((ctl & 1) != 0) {
+                byte[] m = new byte[1];
+                int n = c.controlTransfer(0xA1, GET_CUR, (1 << 8) | ch, (u.id << 8) | ifn, m, 1, 500);
+                sb.append(" mute ").append(n == 1 ? (m[0] != 0 ? "ON" : "off") : "?");
+                if (set && n == 1 && m[0] != 0) {
+                    byte[] z = { 0 };
+                    int w = c.controlTransfer(0x21, SET_CUR, (1 << 8) | ch, (u.id << 8) | ifn, z, 1, 500);
+                    sb.append(w == 1 ? " → off" : " → (couldn't change)");
+                }
+            }
+            if ((ctl & 2) != 0) {
+                Integer cur = get16(c, GET_CUR, 2, ch, u.id, ifn), min = get16(c, GET_MIN, 2, ch, u.id, ifn), max = get16(c, GET_MAX, 2, ch, u.id, ifn);
+                sb.append(", volume ").append(db(cur)).append(" (range ").append(db(min)).append(" to ").append(db(max)).append(')');
+                if (set && min != null && max != null) {
+                    int v = (int) Math.round(min + (max - min) * level);
+                    byte[] b = { (byte) (v & 0xff), (byte) ((v >> 8) & 0xff) };
+                    int w = c.controlTransfer(0x21, SET_CUR, (2 << 8) | ch, (u.id << 8) | ifn, b, 2, 500);
+                    Integer now = get16(c, GET_CUR, 2, ch, u.id, ifn);
+                    sb.append(w == 2 ? " → " + db(now) : " → (couldn't change)");
+                }
+            }
+            out.add(sb.toString());
+        }
+        return out;
     }
 
     @Override protected void handleOnDestroy() { stopRec(); stopTrack(); }

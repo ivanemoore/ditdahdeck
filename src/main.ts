@@ -96,8 +96,8 @@ import { renderSavedAreas, saveOffline, type OfflineDeps } from './ui/offlineui'
 import { areaBounds, forgetAllAreas, pruneAreas, savedAreas, type MapStyle } from './offlinemaps';
 import { spottedHamSource } from './spots/spottedham';
 import { initDigiStrip, radioAudioDevice } from './ui/digistrip';
-import { hubState, setHubLog, useRadioAudio, type AudioUse } from './audiohub';
-import { audioNotes, setNativeAudioLog, usbAudioInfo } from './nativeaudio';
+import { hubState, reopen as reopenRadioAudio, setHubLog, useRadioAudio, type AudioUse } from './audiohub';
+import { audioNotes, setNativeAudioLog, usbAudioInfo, usbSoundCardVolume } from './nativeaudio';
 import { appHtml, RIG_MODES, type Pane } from './ui/markup';
 import { initSetup } from './ui/setup';
 import { captureErrors, clearErrors, diagReport, loadErrors, noteError } from './diag';
@@ -5512,6 +5512,9 @@ setTimeout(() => setup.maybeFirstRun(), 400);
 {
   const sec = document.createElement('div');
   sec.innerHTML = `<h3>Diagnostics</h3>
+    ${platform === 'android' ? `<div class="row"><b>Radio's USB sound card</b><span class="hint">If the radio keys up but puts out no power from this device, its sound chip's own playback volume may be off or muted (a computer sets it; Android doesn't). Check reads it; Set to full unmutes it and turns it up. The radio's audio stops for a second and comes back.</span></div>
+    <div class="row"><button type="button" class="sm" id="btnUsbVolCheck">Check</button><button type="button" class="sm" id="btnUsbVolSet">Set to full</button></div>
+    <pre class="hint" id="usbVolOut" hidden style="white-space:pre-wrap"></pre>` : ''}
     <div class="row"><button type="button" class="sm" id="btnDiag">Save diagnostics report…</button><button type="button" class="sm" id="btnDiagClear">Clear the error list</button><span class="hint" id="diagNote"></span></div>
     <p class="hint">For bug reports: one text file with the app version, your radio and audio devices, recent errors, the CAT log and your settings, with passwords, API keys and email addresses taken out. Errors are only kept on this device; nothing is sent anywhere unless you send the file yourself.</p>`;
   settingsPane('field').append(...sec.children);
@@ -5519,6 +5522,20 @@ setTimeout(() => setup.maybeFirstRun(), 400);
   note();
   $('#btnSettings').addEventListener('click', note);
   $('#btnDiagClear').addEventListener('click', () => { clearErrors(); note(); });
+  const usbVol = async (set: boolean) => {
+    const out = document.getElementById('usbVolOut');
+    if (!out) return;
+    out.hidden = false; out.textContent = set ? 'Setting…' : 'Reading…';
+    try {
+      const r = await usbSoundCardVolume(set, 1);
+      out.textContent = `${r.device}\n${r.lines.join('\n')}`;
+      log('info', `USB sound card ${set ? 'set' : 'checked'}: ${r.lines.join(' | ')}`);
+    } catch (e) { out.textContent = (e as Error).message; log('err', `USB sound card: ${(e as Error).message}`); }
+    // Android reconnects the card's audio driver after this: reopen the radio audio once it's back.
+    setTimeout(() => void reopenRadioAudio().catch(() => undefined), 2500);
+  };
+  document.getElementById('btnUsbVolCheck')?.addEventListener('click', () => void usbVol(false));
+  document.getElementById('btnUsbVolSet')?.addEventListener('click', () => void usbVol(true));
   $('#btnDiag').addEventListener('click', async () => {
     let audio = { inputs: [] as string[], outputs: [] as string[], notes: [...audioNotes] };
     try { const a = await listAudioDevices(); audio = { ...audio, inputs: a.inputs.map((x) => x.label), outputs: a.outputs.map((x) => x.label) }; } catch { /* no permission */ }

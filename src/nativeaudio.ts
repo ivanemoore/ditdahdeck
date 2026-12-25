@@ -8,6 +8,7 @@ type Plugin = {
   stop(): Promise<void>;
   play(o: { data: string; rate: number }): Promise<{ device: string; volume?: string; routed?: string }>;
   stopPlay(): Promise<void>;
+  usbMixer(o: { set: boolean; level?: number }): Promise<{ device: string; lines: string[] }>;
   addListener(ev: string, fn: (e: any) => void): Promise<{ remove(): void }>;
 };
 const plugin = (): Plugin | null => {
@@ -100,4 +101,14 @@ export async function playNative(samples: Float32Array, rate: number, level: num
     if (note !== lastOut) { lastOut = note; nlog?.('info', note); }
   } catch (e) { sub.remove(); audioNote(`Transmit audio failed: ${(e as Error).message}`); nlog?.('err', `Transmit audio to the USB sound card failed: ${(e as Error).message}`); throw e; }
   return { done, stop() { void p.stopPlay().catch(() => undefined); } };
+}
+
+/** Read (or set: unmute and raise) the USB sound chip's own playback volume. Android's audio for the card stops for a
+ *  moment while this runs and comes back by itself (reopen the radio audio afterwards). */
+export async function usbSoundCardVolume(set: boolean, level = 1): Promise<{ device: string; lines: string[] }> {
+  const p = plugin();
+  if (!p?.usbMixer) throw new Error('This needs the Android app');
+  const r = await p.usbMixer({ set, level });
+  audioNote(`${set ? 'Set' : 'Checked'} ${r.device}: ${r.lines.join(' | ')}`);
+  return r;
 }

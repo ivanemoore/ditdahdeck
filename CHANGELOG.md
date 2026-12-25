@@ -14,6 +14,10 @@ The full history is in the git log; this lists what changed for users from 0.50 
   Android scales USB audio by the media volume, so it's turned up to full while transmitting and put back after,
   and transmit audio is sent at 48 kHz. If the radio still reports transmitting after DitDahDeck un-keys it, it
   sends TX off again.
+- **Android: Settings → Advanced → Radio's USB sound card (Check / Set to full).** Some radios' built-in USB sound
+  chips (the FT-710's C-Media chip) start muted or very low, and a computer sets them but Android doesn't, so the
+  radio keys up with no power. Check reads the chip's own playback volume and mute; Set to full unmutes it and
+  turns it up.
 - **FT8: clicking a callsign calls it when nothing's going on.** It only added the station to the Waiting list,
   which doesn't move until a QSO or CQ is under way, so the station was never called. During a QSO or CQ it still
   joins the Waiting list.
