@@ -1,6 +1,6 @@
 // "A newer version is out": a bar with Get it / Later / Skip, and the Check for Updates menu item.
 import { openUrl } from '../android';
-import { checkForUpdate, compareVersions, latestVersion, RELEASES_URL } from '../update';
+import { CHANGES_URL, checkForUpdate, compareVersions, latestVersion, RELEASES_URL } from '../update';
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -20,13 +20,39 @@ export async function checkUpdates(manual: boolean, d: UpdateDeps) {
   if (!v || document.getElementById('updBar')) return;
   const bar = document.createElement('div');
   bar.id = 'updBar'; bar.className = 'updbar';
-  bar.innerHTML = `<span>DitDahDeck ${esc(v.version)} is out (you have ${esc(d.version)}).</span><button type="button" class="sm primary" data-u="get">Get it</button><button type="button" class="sm" data-u="later">Later</button><button type="button" class="sm" data-u="skip">Skip this version</button>`;
+  bar.innerHTML = `<span>DitDahDeck ${esc(v.version)} is out (you have ${esc(d.version)}).</span><button type="button" class="sm primary" data-u="get">Get it</button><button type="button" class="sm" data-u="new">What's new</button><button type="button" class="sm" data-u="later">Later</button><button type="button" class="sm" data-u="skip">Skip this version</button>`;
   bar.addEventListener('click', (e) => {
     const k = (e.target as HTMLElement).closest<HTMLElement>('[data-u]')?.dataset.u;
     if (!k) return;
     if (k === 'get') void openUrl(v.url || RELEASES_URL);
+    if (k === 'new') { void openUrl(CHANGES_URL); return; }
     if (k === 'skip') { try { localStorage.setItem('dd.updDismissed', v.version); } catch { /* storage off */ } }
     bar.remove();
   });
   document.body.append(bar);
+}
+
+/** The version this device last ran ("" the first time). */
+const LAST_KEY = 'ditdahdeck.lastVersion';
+/**
+ * After an update: a bar saying what this version is, with a link to what's new. Shown once per version, and not on a
+ * fresh install or when going back to an older version. Versions before beta.3 didn't note their version, so an
+ * existing setup (`existing`: set up before this start) with nothing noted counts as an update too.
+ */
+export function noticeUpdated(version: string, existing: boolean): boolean {
+  let last = '';
+  try { last = localStorage.getItem(LAST_KEY) ?? ''; localStorage.setItem(LAST_KEY, version); } catch { return false; }
+  if (!last && !existing) return false;
+  if ((last && compareVersions(version, last) <= 0) || document.getElementById('updBar')) return false;
+  const bar = document.createElement('div');
+  bar.id = 'updBar'; bar.className = 'updbar';
+  bar.innerHTML = `<span>Updated to DitDahDeck ${esc(version)}${last ? ` (from ${esc(last)})` : ''}. Your settings, log and profiles carried over.</span><button type="button" class="sm primary" data-u="new">What's new</button><button type="button" class="sm" data-u="ok">OK</button>`;
+  bar.addEventListener('click', (e) => {
+    const k = (e.target as HTMLElement).closest<HTMLElement>('[data-u]')?.dataset.u;
+    if (!k) return;
+    if (k === 'new') void openUrl(CHANGES_URL);
+    bar.remove();
+  });
+  document.body.append(bar);
+  return true;
 }

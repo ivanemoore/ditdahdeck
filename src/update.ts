@@ -4,6 +4,8 @@
 export const VERSION_URL = 'https://www.ditdahdeck.com/version.json';
 /** Where "Get it" goes: the website's download page (it finds the newest release, beta or not). */
 export const RELEASES_URL = 'https://www.ditdahdeck.com/download.html';
+/** What changed in each version (the changelog on the website). */
+export const CHANGES_URL = 'https://www.ditdahdeck.com/changes.html';
 
 export interface VersionInfo { version: string; date?: string; notes?: string; url?: string }
 

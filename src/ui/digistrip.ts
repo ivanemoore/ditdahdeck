@@ -52,6 +52,8 @@ export interface DigiStripDeps {
   stopCwRxAudio: () => Promise<void>;
   updateCwRx: (on: boolean) => Promise<void>;
   visibleSpots: () => Spot[];
+  /** JS8 stations heard, on the map. */
+  showHeard?: (list: { call: string; grid: string; snr: number; toMe?: boolean }[] | null, onClick?: (call: string) => void) => void;
   SIG_COLORS: Record<string, string>;
   qCall: HTMLInputElement; qFreq: HTMLInputElement; qMode: HTMLSelectElement;
 }
@@ -447,7 +449,7 @@ async function playTx(samples: Float32Array, rate: number, onEnd: () => void): P
   src.start();
   return { stop: () => { try { src.stop(); } catch { /* ended */ } } };
 }
-const js8 = initJs8Ui({ settings: S, st: D.st, radio: D.radio, wf, playTx, setPtt: D.setPtt, flash, log, powerOk, openCallCard, psk: D.psk, qCall: D.qCall, qMode });
+const js8 = initJs8Ui({ settings: S, st: D.st, radio: D.radio, wf, playTx, setPtt: D.setPtt, flash, log, powerOk, openCallCard, psk: D.psk, qCall: D.qCall, qMode, showHeard: (l, c) => D.showHeard?.(l, c) });
 async function pskSend(text: string) {
   if (!text.trim()) return;
   if (wfMode === 'fldigi') { await fldigiSend(text); return; }

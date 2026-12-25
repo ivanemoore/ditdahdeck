@@ -1598,6 +1598,11 @@ dialog.cabdlg { max-width: 820px; padding: 0; }
 @media (max-width: 700px) {
   html.phonetabs .app { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
   html.phonetabs .tools { display: none !important; }
+  /* The Log tab: the logbook alone, without the spot filters and a sliver of spot list. */
+  html.phonetabs.plog .filters, html.phonetabs.plog .spots-pane { display: none !important; }
+  html.phonetabs.plog .body { display: flex; flex-direction: column; }
+  html.phonetabs.plog .body > .map-pane { flex: 1 1 auto; height: auto !important; max-height: none !important; min-height: 0; display: flex; flex-direction: column; }
+  html.phonetabs.plog #logView { flex: 1 1 auto; height: auto !important; max-height: none !important; min-height: 0; }
   html.phonetabs #phoneTabs { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; background: var(--panel); border-top: 1px solid var(--line);
     padding: 4px env(safe-area-inset-right) calc(4px + env(safe-area-inset-bottom)) env(safe-area-inset-left); }
   #phoneTabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: transparent; color: var(--dim); font-size: 11px; padding: 6px 0; min-height: 48px; border-radius: 10px; }
@@ -1939,3 +1944,16 @@ tr.flashrow td { animation: flashrow 2.4s ease-out; }
 
 #power:disabled { opacity: .35; cursor: not-allowed; }
 @media (min-width: 761px) { label:has(> #sRig) { flex: 2 1 15em; } #sRig { width: 100%; } }
+/* Logbook: put selected QSOs in an activation */
+.assignact { max-width: 560px; }
+.assignact .aaopt { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+.assignact .aaopt input[type=radio], .assignact .aaopt input[type=checkbox] { width: auto; margin: 0; }
+.assignact .aaopt select { max-width: 100%; flex: 1 1 260px; }
+.assignact .aanew { padding-left: 26px; display: grid; gap: 6px; }
+.assignact .aanew .row { display: flex; gap: 6px; }
+.assignact .aanew select { flex: 0 0 7.5em; }
+.assignact .aanew input { flex: 1; }
+/* Settings → Display → Map: Heard me colours */
+.heardcols { align-items: center; flex-wrap: wrap; }
+.heardcols .lbl { font-weight: 600; min-width: 70px; }
+.heardcols input[type="color"] { width: 44px; height: 28px; padding: 2px; vertical-align: middle; border-radius: 6px; cursor: pointer; }

@@ -7,7 +7,8 @@ import { activeRefs, activationLabel, defaultLogView, LOG_COLUMNS, save, type Se
 import { saveLog, toAdifFile, type Qso } from '../log/qso';
 import { isUploaded } from '../net/uploads';
 import { bandOf } from '../bands';
-import { modeClass, type Spot } from '../spots/spots';
+import { modeClass, PROGRAMS, type Spot } from '../spots/spots';
+import { actsLabel, assignActivation, cleanActs, inOtherActivation, pastActivations, type Act } from '../log/assignact';
 import { toUnit } from '../units';
 import { icon } from './icons';
 import { addToHistory, clearHistory, loadHistory, saveHistory, type History } from '../log/history';
@@ -44,6 +45,8 @@ export interface LogbookPaneDeps {
   readonly logShown: () => boolean;
   readonly mappaneUi: ReturnType<typeof initMapPane>;
   readonly offerUndo: () => void;
+  /** Make this the activation I'm on now (Activate page, log bar, spots). */
+  readonly setActivations: (acts: Act[]) => void;
   readonly openActFiles: (opts?: { preselect?: ActGroup[]; title?: string }) => void;
   readonly openEditWindow: (id: string) => void;
   readonly openSettings: (page?: string, section?: string) => void;
@@ -356,6 +359,70 @@ $('#lfDupes').addEventListener('click', () => toggleDupes());
 $('#btnFindDupes').addEventListener('click', () => { if (!D.logShown()) D.setPane('log'); toggleDupes(true); });
 $('#btnSelClear').addEventListener('click', () => { logSel.clear(); refreshLogSel(); });
 $('#btnSelExport').addEventListener('click', () => void saveAdif(selectedQsos(), `${(D.settings.myCall || 'log').replace(/\//g, '-')}-selected-${new Date().toISOString().slice(0, 10)}.adi`));
+// ---- Put the selected QSOs in an activation (contacts made before the activation was set up) ----
+function openAssignActivation() {
+  const list = selectedQsos();
+  if (!list.length) return;
+  const now = activeRefs(D.settings).map((a) => ({ sig: a.sig, ref: a.ref }));
+  const past = pastActivations(D.allQsos());
+  const today = new Date().toISOString().slice(0, 10);
+  const hasToday = list.some((q) => q.timeOn.slice(0, 10) === today);
+  const progs = (sel: string) => PROGRAMS.map((p) => `<option${p === sel ? ' selected' : ''}>${esc(p)}</option>`).join('');
+  const d = document.createElement('dialog');
+  d.className = 'assignact';
+  d.innerHTML = `<form method="dialog">
+    <h3 style="margin-top:0">Put ${list.length} QSO${list.length === 1 ? '' : 's'} in an activation</h3>
+    <p class="hint">For contacts made before you set up the activation, or logged under the wrong one. It changes your references (MY_SIG / MY_POTA_REF…) on these QSOs.</p>
+    ${now.length ? `<label class="aaopt"><input type="radio" name="aa" value="now" checked> The one set now: <b>${esc(actsLabel(now))}</b></label>` : ''}
+    ${past.length ? `<label class="aaopt"><input type="radio" name="aa" value="past"${now.length ? '' : ' checked'}> One from the log: <select id="aaPast">${past.map((p, i) => `<option value="${i}">${esc(p.day)} · ${esc(p.label)} · ${p.count} QSO${p.count === 1 ? '' : 's'}</option>`).join('')}</select></label>` : ''}
+    <label class="aaopt"><input type="radio" name="aa" value="new"${now.length || past.length ? '' : ' checked'}> A new one:</label>
+    <div class="aanew">${[0, 1, 2].map((i) => `<div class="row"><select class="aaSig">${progs(i === 0 ? 'POTA' : '')}</select><input class="aaRef" placeholder="${i === 0 ? 'US-4432' : 'another reference (optional)'}" autocapitalize="characters" spellcheck="false"></div>`).join('')}</div>
+    <label class="aaopt"><input type="radio" name="aa" value="none"> No activation (take them out of one)</label>
+    <label class="aaopt" id="aaSetWrap"><input type="checkbox" id="aaSet"${hasToday && !now.length ? ' checked' : ''}> Also make it the activation I'm on now (new contacts go in it too)</label>
+    <p class="hint" id="aaWarn"></p>
+    <p class="hint">QSOs already sent to online logbooks, or in log files you've saved, aren't changed there: send or save them again.</p>
+    <div class="row" style="justify-content:flex-end;gap:8px"><button value="cancel" class="sm">Cancel</button><button value="ok" class="sm primary" id="aaOk">Put them in</button></div>
+  </form>`;
+  document.body.append(d);
+  const q = <T extends HTMLElement>(s: string) => d.querySelector(s) as T;
+  const choice = () => (d.querySelector('input[name=aa]:checked') as HTMLInputElement | null)?.value ?? 'new';
+  const chosen = (): Act[] | null => {
+    const c = choice();
+    if (c === 'now') return now;
+    if (c === 'past') return past[Number(q<HTMLSelectElement>('#aaPast').value)]?.acts ?? null;
+    if (c === 'none') return [];
+    const rows = [...d.querySelectorAll('.aanew .row')].map((r) => ({ sig: (r.querySelector('.aaSig') as HTMLSelectElement).value, ref: (r.querySelector('.aaRef') as HTMLInputElement).value }));
+    const acts = cleanActs(rows);
+    return acts.length ? acts : null;
+  };
+  const refresh = () => {
+    const acts = chosen();
+    q<HTMLElement>('#aaSetWrap').hidden = choice() === 'none' || choice() === 'now';
+    q<HTMLButtonElement>('#aaOk').disabled = acts === null;
+    const other = acts ? inOtherActivation(list, acts) : [];
+    q<HTMLElement>('#aaWarn').textContent = other.length ? `${other.length} of them ${other.length === 1 ? 'is' : 'are'} in another activation now and will move.` : '';
+  };
+  d.addEventListener('input', refresh);
+  d.addEventListener('change', refresh);
+  d.querySelectorAll('.aanew input, .aanew select').forEach((el) => el.addEventListener('focus', () => { (d.querySelector('input[value=new]') as HTMLInputElement).checked = true; refresh(); }));
+  refresh();
+  d.addEventListener('close', () => {
+    const acts = d.returnValue === 'ok' ? chosen() : null;
+    const setNow = q<HTMLInputElement>('#aaSet').checked && choice() !== 'none' && choice() !== 'now';
+    d.remove();
+    if (acts === null) return;
+    const hadImported = list.some((x) => !D.qsos.includes(x));
+    D.remember(acts.length ? `Put ${list.length} QSO${list.length === 1 ? '' : 's'} in ${actsLabel(acts)}` : `Took ${list.length} QSO${list.length === 1 ? '' : 's'} out of their activation`, hadImported);
+    const n = assignActivation(list, acts);
+    saveLog(D.qsos);
+    if (hadImported) void saveHistory(D.history);
+    if (setNow && acts.length) D.setActivations(acts);
+    renderLog(); D.offerUndo();
+    D.flash(n ? `${n} QSO${n === 1 ? '' : 's'} ${acts.length ? `now in ${actsLabel(acts)}` : 'taken out of their activation'}${setNow ? '; that\'s also the activation you\'re on now' : ''}` : 'Nothing to change: they were already there');
+  }, { once: true });
+  d.showModal();
+}
+$('#btnSelAct').addEventListener('click', () => openAssignActivation());
 $('#btnSelDelete').addEventListener('click', () => {
   const list = selectedQsos();
   if (!list.length || !confirm(`Delete ${list.length} selected QSO${list.length === 1 ? '' : 's'} from DitDahDeck's log? (They stay in your logger and online logbooks if already sent.)`)) return;

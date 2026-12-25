@@ -151,6 +151,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
               <div id="logMoreSel" hidden>
               <b class="pmh">Selected <span id="logMoreSelN"></span></b>
               <button type="button" id="btnSelLogger" data-needsel>Send selected to the logger (UDP)</button>
+              <button type="button" id="btnSelAct" data-needsel title="Put the selected QSOs in an activation: the one set now, one from your log, or a new one (for contacts made before you set it up)">Put selected in an activation…</button>
               <button type="button" id="btnSelUpload" data-needsel>Send selected to online logbooks</button>
               <button type="button" id="btnSelExport" data-needsel>Export selected as ADIF</button>
               <button type="button" id="btnSelCabrillo" data-needsel title="A Cabrillo log (the format contest sponsors ask for) of the selected QSOs">Export selected as Cabrillo (contest log)…</button>
@@ -928,6 +929,13 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow">Grid squares <select id="moGrids"><option value="off">Off</option><option value="worked">Worked grids</option><option value="unworked">Not-worked grids</option><option value="both">Worked and not-worked</option></select></label>
       <label class="grow">My QSOs <select id="moQsos"><option value="off">Off</option><option value="today">Today</option><option value="activation">This activation</option><option value="all">All</option></select></label>
       <label style="width:140px">Range ring <select id="moRange"><option value="0">Off</option>${[100, 250, 500, 1000, 2000].map((n) => `<option value="${n}">${n} ${settings.units}</option>`).join('')}</select></label>
+    </div>
+    <div class="row heardcols">
+      <span class="lbl">Heard me</span>
+      <label title="Receivers that reported you to PSK Reporter">PSK Reporter <input type="color" id="moHeardPsk" /></label>
+      <label title="Skimmers on the Reverse Beacon Network">RBN <input type="color" id="moHeardRbn" /></label>
+      <label style="width:150px">Lines <select id="moHeardLines"><option value="thin">Thin</option><option value="bold">Bold</option><option value="off">Dots only</option></select></label>
+      <button type="button" class="sm" id="moHeardReset">Default colours</button>
     </div>
     <p class="hint">Not-worked grids are drawn for the part of the world on screen (zoom in to see them). In Digital mode the map shows only spots for the digital mode you're on.</p>
     <label>Map style <select id="sMapStyle">${MAP_STYLES.map((m) => `<option value="${m.id}">${m.label}</option>`).join('')}</select></label>

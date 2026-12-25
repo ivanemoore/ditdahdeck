@@ -64,9 +64,49 @@ export const newQso = (): Qso => ({ stage: 'idle', cqMode: false, repeats: 0, lo
 export interface Me { call: string; grid: string; cqMod?: string }
 const grid4 = (g: string) => g.slice(0, 4).toUpperCase();
 
+/**
+ * A call FT8's standard messages can carry in full: a base call of up to 6 letters and digits with its call-area
+ * digit second or third (K7STY, W1AW, 3DA0XYZ isn't), optionally /P or /R. Others (W1AW/5AR, PJ4/K1ABC, VK9/W1ABC)
+ * are "nonstandard": a message can carry one of them in plain text, and the other call only as a hash.
+ */
+export function isStdCall(raw: string): boolean {
+  let c = raw.trim().toUpperCase().replace(/^<|>$/g, '');
+  if (c.endsWith('/R') || c.endsWith('/P')) c = c.slice(0, -2);
+  if (!/^[A-Z0-9]{3,6}$/.test(c)) return false;
+  let area = -1;
+  for (let i = c.length - 1; i >= 1; i--) if (/\d/.test(c[i])) { area = i; break; }
+  if (area < 1 || area > 2) return false;
+  const pre = c.slice(0, area), suf = c.slice(area + 1);
+  return /[A-Z]/.test(pre) && /^[A-Z]{0,3}$/.test(suf);
+}
+
 /** The message to transmit for the current stage (null = nothing to send). */
 export function txMessage(q: Qso, me: Me): string | null {
   const P = q.partner, M = me.call.toUpperCase();
+  // A nonstandard call on either side: WSJT-X's forms, which fit in one FT8 message (the other call goes as a hash,
+  // <K7STY>, which the other station's program fills in). Written plainly, "W1AW/5AR K7STY DM43" would go out as
+  // 13 characters of free text: "W1AW/5AR K7ST".
+  if (q.stage === 'cq' && !isStdCall(M)) return `CQ ${M}`;
+  if (P && q.stage !== 'cq' && !isStdCall(M)) {
+    switch (q.stage) {
+      case 'call': return `<${P}> ${M}`;
+      case 'report': return `${P} <${M}> ${fmtReport(q.sentSnr ?? -10)}`;
+      case 'rreport': return `${P} <${M}> R${fmtReport(q.sentSnr ?? -10)}`;
+      case 'rr73': return `<${P}> ${M} RR73`;
+      case '73': return `<${P}> ${M} 73`;
+      default: return null;
+    }
+  }
+  if (P && q.stage !== 'cq' && !isStdCall(P)) {
+    switch (q.stage) {
+      case 'call': return `<${P}> ${M}`;
+      case 'report': return `<${P}> ${M} ${fmtReport(q.sentSnr ?? -10)}`;
+      case 'rreport': return `<${P}> ${M} R${fmtReport(q.sentSnr ?? -10)}`;
+      case 'rr73': return `<${P}> ${M} RR73`;
+      case '73': return `${P} <${M}> 73`;
+      default: return null;
+    }
+  }
   switch (q.stage) {
     case 'cq': return `CQ ${me.cqMod ? `${me.cqMod} ` : ''}${M} ${grid4(me.grid)}`.trim();
     case 'call': return `${P} ${M} ${grid4(me.grid)}`;

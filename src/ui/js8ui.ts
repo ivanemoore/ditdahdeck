@@ -24,6 +24,8 @@ export interface Js8Deps {
   openCallCard: (call: string) => void;
   psk: () => PskReporter;
   qCall: HTMLInputElement; qMode: HTMLSelectElement;
+  /** Show the stations heard (with grids) on the map; null clears it. */
+  showHeard?: (list: { call: string; grid: string; snr: number; toMe?: boolean }[] | null, onClick?: (call: string) => void) => void;
 }
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
@@ -199,6 +201,8 @@ export function initJs8Ui(D: Js8Deps) {
     const to = inp('#js8To').value.trim().toUpperCase();
     $('#js8Calls').innerHTML = calls.map((h) => `<div class="js8call${h.call === to ? ' sel' : ''}" data-call="${esc(h.call)}" title="Click: send to ${esc(h.call)}; double-click: call details${h.sub !== main ? ` (heard on JS8 ${h.sub})` : ''}"><b>${esc(h.call)}${h.sub !== main ? ` <i class="js8sub">${h.sub[0]}</i>` : ''}</b><span>${esc(h.grid ?? '')}</span><span>${h.snr > 0 ? '+' : ''}${h.snr}</span><span>${hhmm(h.t)}</span></div>`).join('') || '<p class="hint" style="padding:4px 8px">—</p>';
     $('#js8Auto').hidden = !cfg().autoReply;
+    const toMeCalls = new Set(acts.flatMap((a) => a.lines.filter((l) => l.toMe && l.from).map((l) => l.from!)));
+    D.showHeard?.(calls.filter((h) => h.grid).map((h) => ({ call: h.call, grid: h.grid!, snr: h.snr, toMe: toMeCalls.has(h.call) })), (c) => pick(c));
   }
 
   const pick = (call: string) => {
@@ -347,6 +351,7 @@ export function initJs8Ui(D: Js8Deps) {
     active = false;
     D.wf.taps.delete(tap);
     recs.clear();
+    D.showHeard?.(null);
     if (clock) clearInterval(clock);
     clock = null;
     stopTx();

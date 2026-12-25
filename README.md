@@ -63,7 +63,7 @@ logbook and uploads, with screenshots.
 - **Goals and streaks:** "10 new parks this month", "all states on 20 m CW", countries, grids, with a strip above
   the spots and a count of days in a row you've hunted.
 - **Logbook:** your log plus imported ADIF files, with columns you choose, date separators, filters (dates,
-  current activation, program, reference, band, mode), duplicate finding, per-row editing, multi-select actions,
+  current activation, program, reference, band, mode), duplicate finding, per-row editing, multi-select actions (including putting contacts in an activation afterwards),
   distance, and the QSOs drawn on the map beside it. Click a callsign for its page: callbook details, beam
   heading, their local time and every contact you've had with them.
 - **Activating:** set what you're activating (n-fers welcome), self-spot (POTA, HOTA, PARC (with your PARC key) and Tiles directly, the

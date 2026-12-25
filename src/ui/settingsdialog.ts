@@ -1,6 +1,6 @@
 import { batteryExempt, isAndroid, systemColors, type SystemColors } from '../android';
 import { canSendUdp, platform } from '../platform';
-import { defaultCwKeyer, defaults, defaultTuning, save, rigInfo, isIcom, isNetRig, isFt817Family, NET_PORTS, activationLabel, defaultPtt, defaultSerialLines, type CwKeyerSettings, type RigModel, type Settings, type RadioTuning } from '../settings';
+import { HEARD_COLORS, defaultCwKeyer, defaults, defaultTuning, save, rigInfo, isIcom, isNetRig, isFt817Family, NET_PORTS, activationLabel, defaultPtt, defaultSerialLines, type CwKeyerSettings, type RigModel, type Settings, type RadioTuning } from '../settings';
 import { type MapStyle } from '../offlinemaps';
 import { defaultManualRig } from '../radio/manual';
 import { type Mode, type Radio, type RadioState } from '../radio/types';
@@ -45,6 +45,8 @@ const inp = (sel: string) => $(sel) as HTMLInputElement;
 
 /** What this part of the app uses from the rest of main.ts (read when used, so start-up order doesn't matter). */
 export interface SettingsDialogDeps {
+  /** Redraw Heard me with the colours just chosen. */
+  readonly restyleHeard?: () => void;
   readonly HUNTED_KEY: string;
   readonly SIGS: string[];
   readonly SIG_COLORS: Record<string, string>;
@@ -193,7 +195,8 @@ function fillSettingsForm() {
   void D.renderOfflineNote(); D.renderActivatedNote();
   D.renderPortSelect();
   { const m = D.settings.mapOpts; inp('#moSpots').checked = m.spots; ($('#moModes') as HTMLSelectElement).value = m.spotModes; inp('#moLabels').checked = m.labels; inp('#moGrey').checked = !!m.greyline; inp('#moAct').checked = m.activity !== false;
-    ($('#moGrids') as HTMLSelectElement).value = m.grids; ($('#moQsos') as HTMLSelectElement).value = m.qsos; ($('#moRange') as HTMLSelectElement).value = String(m.range); }
+    ($('#moGrids') as HTMLSelectElement).value = m.grids; ($('#moQsos') as HTMLSelectElement).value = m.qsos; ($('#moRange') as HTMLSelectElement).value = String(m.range);
+    inp('#moHeardPsk').value = m.heardPsk || HEARD_COLORS.psk; inp('#moHeardRbn').value = m.heardRbn || HEARD_COLORS.rbn; ($('#moHeardLines') as HTMLSelectElement).value = m.heardLines || 'thin'; }
   void D.strip.fillWfDevices();
   ($('#sRig') as HTMLSelectElement).value = D.settings.rig;
   { const n = D.settings.netRig ?? { host: 'localhost', port: NET_PORTS[D.settings.rig] ?? 4532, maxW: 100 };
@@ -293,6 +296,10 @@ function syncKeyerForm() {
   ($('#ckMidiWrap') as HTMLElement).hidden = !midi; ($('#ckMidiFind') as HTMLElement).hidden = !midi;
 }
 $('#ckType').addEventListener('change', syncKeyerForm);
+$('#moHeardReset').addEventListener('click', () => {
+  inp('#moHeardPsk').value = HEARD_COLORS.psk; inp('#moHeardRbn').value = HEARD_COLORS.rbn;
+  inp('#moHeardPsk').dispatchEvent(new Event('change', { bubbles: true }));
+});
 $('#ckInput').addEventListener('change', syncKeyerForm);
 $('#ckMidiFind').addEventListener('click', async () => {
   if (!('requestMIDIAccess' in navigator)) { D.flash('MIDI isn\'t available here', true); return; }
@@ -383,7 +390,12 @@ function applySettingsForm(final: boolean) {
     tilesKey: inp('#upTilesKey').value.trim(), tilesSent: D.settings.uploads.tilesSent, parcSent: D.settings.uploads.parcSent };
   D.settings.events = D.readEvents();
   D.settings.mapOpts = { spots: inp('#moSpots').checked, spotModes: ($('#moModes') as HTMLSelectElement).value as Settings['mapOpts']['spotModes'], labels: inp('#moLabels').checked, greyline: inp('#moGrey').checked,
-    grids: ($('#moGrids') as HTMLSelectElement).value as Settings['mapOpts']['grids'], qsos: ($('#moQsos') as HTMLSelectElement).value as Settings['mapOpts']['qsos'], range: Number(($('#moRange') as HTMLSelectElement).value) || 0, activity: inp('#moAct').checked };
+    grids: ($('#moGrids') as HTMLSelectElement).value as Settings['mapOpts']['grids'], qsos: ($('#moQsos') as HTMLSelectElement).value as Settings['mapOpts']['qsos'], range: Number(($('#moRange') as HTMLSelectElement).value) || 0, activity: inp('#moAct').checked,
+    // Only kept when changed from the default, so a later change of default reaches people who never picked one.
+    heardPsk: inp('#moHeardPsk').value.toLowerCase() !== HEARD_COLORS.psk ? inp('#moHeardPsk').value : undefined,
+    heardRbn: inp('#moHeardRbn').value.toLowerCase() !== HEARD_COLORS.rbn ? inp('#moHeardRbn').value : undefined,
+    heardLines: (($('#moHeardLines') as HTMLSelectElement).value as 'thin' | 'bold' | 'off') === 'thin' ? undefined : ($('#moHeardLines') as HTMLSelectElement).value as 'bold' | 'off' };
+  D.restyleHeard?.();
   D.mappaneUi.mapLayersDirty = true;
   if ($('#activity').hidden !== !D.settings.mapOpts.activity) { $('#activity').hidden = !D.settings.mapOpts.activity; setTimeout(() => D.mappaneUi.map?.invalidateSize(), 50); if (D.settings.mapOpts.activity) D.renderSpots(); }
   { const c = { ...D.settings.companion, enabled: inp('#cpOn').checked, wsjtxPort: Number(inp('#cpWsjtx').value) || 2238, js8Port: Number(inp('#cpJs8').value) || 2242 };

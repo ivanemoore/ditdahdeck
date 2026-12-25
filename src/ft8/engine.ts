@@ -62,6 +62,9 @@ export class Ft8Engine {
   private pool: FT8DecoderPool | null = null;
   private poolBroken = false;
   private book: HashCallBook | null = null;
+  /** Calls the decoder should recognise when they arrive as a hash (<K7STY>): mine and the station I'm working. */
+  private known = new Set<string>();
+  rememberCall(call: string | undefined) { const c = call?.trim().toUpperCase().replace(/^<|>$/g, ''); if (c && c.length >= 3) { this.known.add(c); this.book?.save(c); } }
   private history: FT8History | null = null;
   private outCtx: AudioContext | null = null;
   private outId = '';
@@ -171,7 +174,7 @@ export class Ft8Engine {
       const at = Math.min(samples.length, Math.round(startS * FT8_RATE));
       samples.set(x.subarray(0, samples.length - at), at);
       const L = await ft8Lib();
-      this.book ??= new L.HashCallBook();
+      if (!this.book) { this.book = new L.HashCallBook(); for (const c of this.known) this.book.save(c); }
       this.history ??= new L.FT8History();
       const opts = { sampleRate: FT8_RATE, depth: this.depth, hashCallBook: this.book, history: this.history, slotStart: slot };
       let list: DecodedMessage[];

@@ -33,7 +33,7 @@ import { initStartupNotices } from './ui/startnotices';
 import { initEventsEditor } from './ui/eventseditor';
 import { crashNotice, desktopNotify, initDesktop, macChecks, showChecks } from './desktop';
 import { showKeypad } from './ui/keypad';
-import { checkUpdates } from './ui/updatebar';
+import { checkUpdates, noticeUpdated } from './ui/updatebar';
 import { initPhone } from './ui/phone';
 import { eventsFor, isActive, newEvent, progress, progressLabel, stillNeeds, upgradeEvents, type EventDef } from './events';
 import { isPotaRef } from './spots/hide';
@@ -799,9 +799,10 @@ function rosterState(call: string): string | undefined {
   return undefined;
 }
 // "Heard me" on the map (src/ui/heard.ts): PSK Reporter receivers and RBN skimmers that reported you.
-const { rosterHeard } = initHeard({
+const { rosterHeard, restyle: restyleHeard } = initHeard({
   myCall: () => settings.myCall, isWeb: () => platform === 'web', units: () => settings.units, home: myLatLon,
   map: () => { ensureMap(); return mappaneUi.map; }, getJson: httpGetJson, get: (url) => httpRequest('GET', url),
+  style: () => ({ psk: settings.mapOpts.heardPsk, rbn: settings.mapOpts.heardRbn, lines: settings.mapOpts.heardLines }),
 });
 
 // ---- PSK Reporter upload of FT8/FT4 decodes ----
@@ -1084,6 +1085,7 @@ const logbookpaneUi: logbookpaneUiT = initLogbookPane({
   get logShown() { return logShown; },
   get mappaneUi() { return mappaneUi; },
   get offerUndo() { return offerUndo; },
+  setActivations: (acts) => { settings.activations = acts.map((a) => ({ sig: a.sig, ref: a.ref })); save(settings); renderActRows(settings.activations); actView.render(); renderSpots(); renderActStrip(); updateQInfo(); },
   get openActFiles() { return openActFiles; },
   get openEditWindow() { return openEditWindow; },
   get openSettings() { return openSettings; },
@@ -1342,6 +1344,7 @@ function askActivation(program: string, word: string): Promise<'set' | 'plain' |
 // settingsdialog: src/ui/settingsdialog.ts
 type settingsdialogUiT = ReturnType<typeof initSettingsDialog>;
 const settingsdialogUi: settingsdialogUiT = initSettingsDialog({
+  restyleHeard: () => restyleHeard(),
   get HUNTED_KEY() { return HUNTED_KEY; },
   get SIGS() { return SIGS; },
   get SIG_COLORS() { return SIG_COLORS; },
@@ -1687,6 +1690,7 @@ const strip = initDigiStrip({
   touchFreq: () => { qFreqTouched = true; }, touchMode: () => { qModeTouched = true; },
   flash, log, cwPitch, myLatLon, openCallCard, powerOk, renderSpots, setPtt, setRstDefaults, isCwStripShown, stopCwRxAudio, updateCwRx,
   visibleSpots, SIG_COLORS, qCall, qFreq, qMode,
+  showHeard: (l, c) => mappaneUi.showHeard(l, c),
 });
 
 // ======================================================================
@@ -2435,6 +2439,8 @@ initStartupNotices({ settings: () => settings, save: () => save(settings), qsos:
 
 // ---------- "A newer version is out" (src/ui/updatebar.ts) ----------
 const updateCheck = (manual = false) => checkUpdates(manual, { enabled: () => platform !== 'web' && settings.phone.updateCheck, version: __APP_VERSION__, flash });
+// Just updated: say so once, with a link to what's new (not in automated browsers, where it would be in the way).
+if (!navigator.webdriver) { const existing = !!settings.setupDone || !!settings.myCall; setTimeout(() => noticeUpdated(__APP_VERSION__, existing), 4000); }
 setTimeout(() => void updateCheck(), 30_000);
 setInterval(() => void updateCheck(), 12 * 3600_000);
 

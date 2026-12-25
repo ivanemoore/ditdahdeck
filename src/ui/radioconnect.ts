@@ -1,4 +1,5 @@
 import { emptyState, type Radio, type RadioState, type Transport } from '../radio/types';
+import { needsRadioNotice, showRadioNotice } from './radionotice';
 import { AndroidKeyPort, AndroidUsbTransport, TcpTransport, WebSerialKeyPort, WebSerialTransport, listUsbSerial, pickSerial, platform, serialSupported, setUsbChooser, usbKey, usbLabel } from '../platform';
 import { isFt817Family, isIcom, isNetRig, NET_PORTS, save, rigInfo, defaultPtt, lineStates, methodLine, type Settings, type RigModel } from '../settings';
 import { defaultManualRig, ManualRadio } from '../radio/manual';
@@ -190,6 +191,9 @@ async function attach(r: Radio & { stopCw?: () => void }, quiet = false): Promis
     }
     D.log('info', `Connected: ${r.state.model}`);
     D.flash(`Connected: ${r.state.model}`);
+    // A radio not yet confirmed on real hardware: say so once, and ask for a report.
+    const tl = (r as unknown as { transport?: { label?: string } }).transport?.label ?? '';
+    if (needsRadioNotice(D.settings.rig, tl) && !navigator.webdriver) setTimeout(() => showRadioNotice(D.settings.rig, rigInfo(D.settings.rig).label), 2500);
     if (D.settings.keepAwake && 'wakeLock' in navigator) { try { D.wakeLock = await navigator.wakeLock.request('screen'); } catch { /* not allowed */ } }
     return true;
   } catch (e) {

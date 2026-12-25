@@ -148,6 +148,7 @@ export function initPhone(d: PhoneDeps) {
     else if (t === 'digital') d.openDigital();
     else if (t === 'log') d.openLog();
     else if (t === 'more' && !more.hidden) fillMore();
+    setTimeout(syncTabs, 50);
   });
   function fillMore() {
     // Everything in the top toolbar that's shown, as a sheet of big buttons.
@@ -164,6 +165,7 @@ export function initPhone(d: PhoneDeps) {
     const st = d.status();
     const cur = shell?.classList.contains('actmode') ? 'activate' : st.digital ? 'digital' : st.logShown && narrow() ? 'log' : 'spots';
     tabs.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === cur && more.hidden === true));
+    document.documentElement.classList.toggle('plog', cur === 'log' && S().tabs);
   };
   setInterval(syncTabs, 700);
   syncTabs();

@@ -51,6 +51,7 @@ export interface MapPaneDeps {
   readonly visibleSpots: (...a: Parameters<ReturnType<typeof initSpotsTable>['visibleSpots']>) => ReturnType<ReturnType<typeof initSpotsTable>['visibleSpots']>;
 }
 
+export interface HeardOnMap { call: string; grid: string; snr: number; toMe?: boolean }
 export function initMapPane(D: MapPaneDeps) {
 
 
@@ -115,6 +116,23 @@ function mapSpots(list: Spot[]): Spot[] {
 }
 let mapLayersDirty = true;
 let extraLayer: L.LayerGroup | null = null;
+/** Stations heard on a keyboard mode (JS8) with a grid: dots on the map, click to pick one. */
+let heardLayer: L.LayerGroup | null = null;
+function showHeard(list: HeardOnMap[] | null, onClick?: (call: string) => void) {
+  heardLayer?.remove();
+  heardLayer = null;
+  if (!map || !list?.length) return;
+  heardLayer = L.layerGroup();
+  for (const h of list) {
+    const pt = gridToLatLon(h.grid);
+    if (!pt) continue;
+    L.circleMarker(pt, { radius: 5, weight: 1, color: '#0f1419', fillColor: h.toMe ? '#ff7a59' : '#4cc9f0', fillOpacity: 0.95 })
+      .bindTooltip(`<b>${esc(h.call)}</b> ${esc(h.grid)} ${h.snr > 0 ? '+' : ''}${h.snr} dB`)
+      .on('click', () => onClick?.(h.call))
+      .addTo(heardLayer);
+  }
+  heardLayer.addTo(map);
+}
 let unworkedLayer: L.LayerGroup | null = null;
 function workedGridSet(): Set<string> {
   const g = new Set<string>();
@@ -376,6 +394,7 @@ setInterval(() => { if (D.pane() === 'band' && Math.abs(D.st.freqHz - lastBandVf
     renderMap,
     renderMapExtras,
     setPane,
+    showHeard,
     styleLogMap,
   };
 }

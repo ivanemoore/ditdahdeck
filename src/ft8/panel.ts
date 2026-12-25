@@ -1153,6 +1153,7 @@ export function initFt8(deps: Ft8Deps) {
     deps.onTarget?.(active ? { call: q.partner!, grid, stage: q.stage } : null);
   }
   function renderQso() {
+    engine.rememberCall(deps.settings().myCall); engine.rememberCall(qso.partner);
     reportTarget();
     queueMicrotask(() => drawScale()); // markers and lines follow the QSO
     const q = qso;

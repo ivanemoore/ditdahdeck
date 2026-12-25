@@ -195,7 +195,12 @@ export interface MapOpts {
   qsos: 'off' | 'today' | 'activation' | 'all'; // my logged contacts with a known location
   range: number;                  // range rings (miles), 0 = off
   activity?: boolean;             // the band activity table under the map (missing = shown)
+  /** Heard me on the map: colours for PSK Reporter receivers and RBN skimmers, and the line weight (missing = defaults). */
+  heardPsk?: string;
+  heardRbn?: string;
+  heardLines?: 'thin' | 'bold' | 'off';
 }
+export const HEARD_COLORS = { psk: '#4cc9f0', rbn: '#f5a524' };
 export const defaultMapOpts = (): MapOpts => ({ spots: true, spotModes: 'filters', labels: false, grids: 'off', qsos: 'off', range: 0 });
 
 export interface RadioTuning {

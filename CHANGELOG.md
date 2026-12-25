@@ -3,6 +3,21 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **FT8 with portable and other nonstandard calls fixed.** Answering a station like W1AW/5AR sent "W1AW/5AR K7STY DM43",
+  which doesn't fit in one FT8 message, so it went out as 13 characters of free text, "W1AW/5AR K7ST", and the other
+  station answered K7ST. Messages with such a call now use WSJT-X's forms (`<W1AW/5AR> K7STY`, `W1AW/5AR <K7STY> 73`…),
+  for their call or yours, and the decoder knows your call and your partner's when they arrive as a hash.
+- **Put QSOs in an activation afterwards:** select contacts in the Logbook, then ⋯ → Put selected in an activation…:
+  the activation on now, one from the log, a new one, or none; optionally make it the activation you're on.
+- **Heard me colours:** pick the colours for PSK Reporter and RBN reports, and thin, bold or no lines (Settings →
+  Display → Map).
+- **JS8 on the map:** stations heard with a grid show as dots (orange when they called you); click one to answer.
+- **Untested radios:** the first connection to a radio not yet confirmed on real hardware shows a short note with a
+  link to report how it went.
+- **After an update** a note says which version you came from, that your settings, log and profiles carried over,
+  and links to what's new (now also on the website: ditdahdeck.com/changes.html).
+- The phone Log tab shows the whole logbook, without the spot filters and a sliver of spot list.
+- New Play Store screenshots (phones 1080 × 2160, tablets 1920 × 1200).
 - **JS8:** optional automatic replies to SNR?, GRID? and INFO? (Settings → Digital → JS8), a **Log** button that fills
   the log bar (call, frequency, reports both ways, grid), PSK Reporter spots for JS8 decodes, and a second speed
   decoded at the same time.

@@ -78,3 +78,19 @@ DitDahDeck is open source (GPL-3.0): github.com/ivanemoore/ditdahdeck
 - **Permissions declared:** RECORD_AUDIO (radio receive audio for FT8, CW and other digital-mode decoding), location (grid square,
   optional), USB host (radio control), network.
 - **Privacy policy:** https://www.ditdahdeck.com/privacy.html
+
+## Screenshots
+
+Ready to upload, in `docs/store/screenshots/` (made from the demo with fake calls, so no real station's data appears):
+
+| File | Size | Caption |
+|---|---|---|
+| phone-1-spots.png | 1080 × 2160 | Live POTA, SOTA, WWFF and more spots: tap one to tune the radio |
+| phone-2-activate.png | 1080 × 2160 | Activate: note the calls in a pile-up and log them one by one |
+| phone-3-ft8.png | 1080 × 2160 | Built-in FT8 and FT4 with automatic sequencing |
+| phone-4-js8.png | 1080 × 2160 | Built-in JS8: chat, heartbeats and automatic replies |
+| phone-5-log.png | 1080 × 2160 | Your logbook, grouped by activation, with uploads to POTA, LoTW and more |
+| tablet-1-main.png | 1920 × 1200 | Spots, map and radio control side by side on a tablet |
+| tablet-2-ft8.png | 1920 × 1200 | FT8 on a tablet: waterfall, decodes and the map |
+
+Play takes 2 to 8 phone screenshots (16:9 or 9:16, each side 320 to 3,840 px) and up to 8 each for 7-inch and 10-inch tablets.

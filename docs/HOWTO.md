@@ -281,7 +281,10 @@ From the top:
   hunted. On a computer the row's buttons appear when you point at it.
 - **Map:** spots by program, your location, day and night if you turn on the greyline (Settings → Display → Map,
   or the SFI pill), and a band × continent activity grid underneath for the radio's bands (untick **Band activity
-  table** in Settings → Display → Map to give the map that room).
+  table** in Settings → Display → Map to give the map that room). **Heard me** on the map shows who has reported
+  hearing you lately (PSK Reporter receivers and RBN skimmers), with a line to each; pick their colours and thin,
+  bold or no lines in Settings → Display → Map if they're hard to see on your map style. On the Digital screen in
+  JS8, stations heard with a grid show on the map too (orange if they called you; click one to answer it).
 - **Log bar** (bottom): always there for logging.
 
 Every border between panes can be dragged to resize it (double-click a border to reset it). The sizes are
@@ -540,6 +543,11 @@ the settings):
   meantime. A station that's busy shows faded, with a dashed outline.
 - **Hunt** picks stations for you: Anyone, DX, Activators, New grids, New countries, or **Custom…** (your own
   lists of calls, countries and grids). With auto-call on it answers the best match each slot.
+- **Portable and other nonstandard calls** (W1AW/5AR, PJ4/K1ABC, or yours if it has a prefix): a message can carry
+  one such call in full and the other only as a short hash, written `<K7STY>`. DitDahDeck sends the same forms WSJT-X
+  does (`<W1AW/5AR> K7STY`, `<W1AW/5AR> K7STY R+06`, `W1AW/5AR <K7STY> 73`), with no grid in the first call, and fills
+  in your call and your partner's when they arrive hashed. A call shown as `<...>` fills in once that station is
+  heard sending its full call.
 
 **Reading the lists**
 - Band activity is coloured: calling you, new DXCC, new grid, activators, worked before (B4), CQ, 73. The tags
@@ -735,6 +743,11 @@ narrow, its filters fold away behind **Filters ▾**, which shows how many are s
   map. **✎** edits a QSO, **✕** deletes it.
 - **⋯ menu:** with QSOs selected, send them to the logger (UDP) or the online logbooks, export them or delete
   them. Also Import / Export ADIF, **Columns…**, **Find duplicates**, Activation log files, Upload pending.
+- **Put selected in an activation…** (⋯ menu): for contacts made before you set up the activation. Pick the
+  activation on now, one from your log, a new one (up to three references, for a two-fer or more), or **No
+  activation** to take them out of one. Tick **Also make it the activation I'm on now** to carry on logging into it.
+  It changes the QSOs on this device; if they were already sent to an online logbook, send them again or fix them
+  there. **Undo** puts them back.
 - **Cabrillo contest logs:** most contest sponsors (ARRL, CQ, NCJ and others) want a Cabrillo log. **Export
   Cabrillo (what's shown)** and **Export selected as Cabrillo** in the ⋯ menu, **Cabrillo** on each day, and
   **Cabrillo log…** on a contest in the calendar all open the same window. If the QSOs fall in a contest on the

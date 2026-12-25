@@ -5,6 +5,7 @@ import { baseCall } from '../lookup/callbook';
 import { distanceMiles, greatCircle } from '../geo';
 import { parsePskReports, parseRbnSpots, type HeardBy } from '../net/pskreporter';
 import { fmtDist } from '../units';
+import { HEARD_COLORS } from '../settings';
 
 export interface HeardDeps {
   myCall: () => string;
@@ -14,6 +15,8 @@ export interface HeardDeps {
   map: () => L.Map | null;
   getJson: (url: string) => Promise<unknown>;
   get: (url: string) => Promise<{ status: number; text: string }>;
+  /** Colours and line weight chosen in Settings → Display → Map. */
+  style?: () => { psk?: string; rbn?: string; lines?: 'thin' | 'bold' | 'off' };
 }
 
 export function initHeard(d: HeardDeps) {
@@ -68,7 +71,9 @@ export function initHeard(d: HeardDeps) {
     got.push(...heardCache);
     plotHeard(got.filter((h) => !h.time || h.time >= since), notes);
   }
+  let lastPlot: { list: HeardBy[]; notes: string[] } | null = null;
   function plotHeard(list: HeardBy[], notes: string[]) {
+    lastPlot = { list, notes };
     const map = d.map();
     if (!map) return;
     heardLayer?.remove();
@@ -77,11 +82,14 @@ export function initHeard(d: HeardDeps) {
     // One marker per receiver (best SNR).
     const best = new Map<string, HeardBy>();
     for (const h of list) { const o = best.get(h.call); if (!o || (h.snr ?? -99) > (o.snr ?? -99)) best.set(h.call, h); }
+    const st = d.style?.() ?? {};
+    const bold = st.lines === 'bold';
     for (const h of best.values()) {
-      const color = h.source === 'RBN' ? '#f5a524' : '#4cc9f0';
+      const color = h.source === 'RBN' ? st.rbn || HEARD_COLORS.rbn : st.psk || HEARD_COLORS.psk;
       const path = home ? greatCircle(home, [h.lat, h.lon]) : null;
-      if (path) L.polyline(path, { color, weight: 1, opacity: 0.45 }).addTo(heardLayer);
-      L.circleMarker(path ? path.at(-1)! : [h.lat, h.lon], { radius: 5, color, fillColor: color, fillOpacity: 0.85, weight: 1 })
+      if (path && st.lines !== 'off') L.polyline(path, { color, weight: bold ? 2.5 : 1, opacity: bold ? 0.8 : 0.45 }).addTo(heardLayer);
+      // A dark rim keeps light colours visible on light maps, and a light one dark colours on dark maps.
+      L.circleMarker(path ? path.at(-1)! : [h.lat, h.lon], { radius: bold ? 6 : 5, color: bold ? '#000' : color, fillColor: color, fillOpacity: 0.9, weight: bold ? 1.5 : 1 })
         .bindTooltip(`${h.call} · ${h.source} · ${h.snr !== null ? `${h.snr} dB` : ''} ${h.mode} ${(h.freqHz / 1000).toFixed(1)} kHz${home ? ` · ${fmtDist(distanceMiles(home, [h.lat, h.lon]), d.units())}` : ''}`).addTo(heardLayer);
     }
     const vals = [...best.values()];
@@ -110,5 +118,7 @@ export function initHeard(d: HeardDeps) {
   });
   $('#heardWin').addEventListener('change', () => void refreshHeard());
   $('#heardRefresh').addEventListener('click', () => void refreshHeard());
-  return { rosterHeard };
+  /** Draw again with the current colours (after Settings change them). */
+  const restyle = () => { if (heardLayer && lastPlot) plotHeard(lastPlot.list, lastPlot.notes); };
+  return { rosterHeard, restyle };
 }

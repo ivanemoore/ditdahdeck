@@ -1,7 +1,8 @@
 // Builds the website (ditdahdeck.com) into site/. Runs at the end of `npm run build`; `npm run site` runs it alone.
 //   website/pages/*.html   the pages: a <!-- title / description --> comment, then the page's content
 //   website/style.css, website/site.js
-//   docs/HOWTO.md          becomes guide.html, docs/privacy.md becomes privacy.html, so they never fall behind
+//   docs/HOWTO.md          becomes guide.html, docs/privacy.md becomes privacy.html, CHANGELOG.md becomes
+//                          changes.html (the app's "What's new" links), so they never fall behind
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
@@ -85,7 +86,7 @@ ${body.trim().replaceAll('{{REPO}}', REPO)}
 </main>
 <footer><div class="wrap">
 <p>Copyright © 2026 Ivan Moore, K7STY. Free software under the <a href="${REPO}/blob/main/LICENSE">GNU GPL v3.0 or later</a>.</p>
-<p><a href="${REPO}">Source code</a> <a href="${REPO}/blob/main/CHANGELOG.md">What's new</a> <a href="privacy.html">Privacy</a> <a href="mailto:ivan@k7sty.com">ivan@k7sty.com</a></p>
+<p><a href="${REPO}">Source code</a> <a href="changes.html">What's new</a> <a href="privacy.html">Privacy</a> <a href="mailto:ivan@k7sty.com">ivan@k7sty.com</a></p>
 </div></footer>
 <script src="site.js" defer></script>
 </body>
@@ -116,6 +117,9 @@ const g = markdown(howto);
 const toc = g.heads.filter((h) => h.depth === 2).map((h) => `<li><a href="#${h.id}">${h.text.replace(/^\d+\.\s*/, '')}</a></li>`).join('');
 page('guide', 'DitDahDeck guide', 'How to set up and use DitDahDeck: radios, spots, activating, FT8, CW, the logbook and uploads.',
   `<div class="guide"><aside><details class="toc" open><summary>Contents</summary><ol>${toc}</ol></details></aside><article>${g.html}</article></div>`, true);
+
+// What's new: the changelog, newest first, with each version's heading as an anchor (#next-version, #100-beta3 …).
+page('changes', 'What\'s new in DitDahDeck', 'What changed in each version of DitDahDeck.', `<article>${markdown(read('CHANGELOG.md').replace(/^The full history is in the git log.*$/m, 'What changed for users in each version. The full history is in the git log.')).html}</article>`);
 
 page('privacy', 'DitDahDeck privacy policy', 'What DitDahDeck keeps on your device and what it sends when you ask it to.', `<article>${markdown(read('docs/privacy.md').replace(/^([^\n-].*:)\n- /gm, '$1\n\n- ')).html}</article>`);
 

@@ -78,6 +78,18 @@ async function main() {
       ok((await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.log.v1') ?? '[]').length)) === 1, 'logging a QSO saves it');
       await pg.click('#btnLogbook'); await pg.waitForTimeout(400);
       ok((await pg.textContent('#logView'))!.includes('W1AW'), 'the QSO shows in the logbook');
+      // Contacts made before the activation was set up: select them and put them in one.
+      await pg.fill('#qCall', 'K1ABC'); await pg.click('#btnLog'); await pg.waitForTimeout(300);
+      await pg.check('#logSelAll'); await pg.waitForTimeout(200);
+      await pg.evaluate(() => (document.querySelector('#btnSelAct') as HTMLButtonElement).click());
+      ok(await pg.isVisible('dialog.assignact'), 'Put selected in an activation opens');
+      await pg.fill('dialog.assignact .aaRef >> nth=0', 'us-4432');
+      await pg.check('#aaSet');
+      await pg.click('#aaOk'); await pg.waitForTimeout(400);
+      const log2 = await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.log.v1') ?? '[]') as { myRef?: string; mySig?: string }[]);
+      const st2 = await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')!) as { activations: { sig: string; ref: string }[] });
+      ok(log2.length === 2 && log2.every((x) => x.mySig === 'POTA' && x.myRef === 'US-4432'), 'both QSOs are now in POTA US-4432');
+      ok(st2.activations.length === 1 && st2.activations[0].ref === 'US-4432', '…and it became the activation set now');
       await pg.click('#btnSettings'); await pg.click('.snav [data-page=sync]');
       ok(await pg.isVisible('.ssearch') && (await pg.$$('.snav .spage')).length === 9, 'Settings: search and 9 pages');
       ok(await pg.isVisible('#syncOn') && await pg.isVisible('#cfgExport'), 'sync and settings file on the Sync & backup page');
