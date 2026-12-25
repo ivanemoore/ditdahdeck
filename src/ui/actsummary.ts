@@ -67,10 +67,14 @@ export function drawCard(c: HTMLCanvasElement, s: ActSummary, km: boolean, color
   g.fillStyle = '#e6edf3'; g.font = font(800, 58, true); g.fillText(s.call || '—', 56, 140);
   g.font = font(600, 30);
   let y = 192;
-  for (const r of s.refs.slice(0, 3)) {
-    g.fillStyle = '#9fd3ff'; g.fillText(`${r.sig} ${r.ref}`, 56, y);
-    if (r.name) { g.fillStyle = '#8b9bab'; g.font = font(400, 22); g.fillText(r.name.slice(0, 38), 56, y + 28); g.font = font(600, 30); y += 30; }
-    y += 44;
+  // Up to four references (a four-fer: POTA + WWFF + LLOTA + Tiles), smaller when there are more than two.
+  const many = s.refs.length > 2;
+  const refs = s.refs.slice(0, 4);
+  g.font = font(600, many ? 26 : 30);
+  for (const r of refs) {
+    g.fillStyle = '#9fd3ff'; g.fillText(`${r.sig} ${r.ref}${r === refs.at(-1) && s.refs.length > 4 ? ` +${s.refs.length - 4}` : ''}`, 56, y);
+    if (r.name && !many) { g.fillStyle = '#8b9bab'; g.font = font(400, 22); g.fillText(r.name.slice(0, 38), 56, y + 28); g.font = font(600, 30); y += 30; }
+    y += many ? 36 : 44;
   }
   g.fillStyle = '#8b9bab'; g.font = font(400, 22);
   g.fillText(`${new Date(`${s.date}T00:00:00Z`).toUTCString().slice(0, 16)} · ${s.grid}`, 56, y + 4);
@@ -137,8 +141,8 @@ export function initSummary(d: SummaryDeps) {
   const dlg = document.createElement('dialog');
   dlg.id = 'dlgActSum';
   dlg.innerHTML = `<form method="dialog">
-    <div class="sumhead"><h2>Activation summary</h2><select id="sumPick" class="sm" aria-label="Earlier activations"></select>
-      <span class="segbtns" role="group" aria-label="Show contacts as"><button type="button" class="sm" data-sumview="map">Map</button><button type="button" class="sm" data-sumview="compass">Compass</button></span><span class="spacer"></span>
+    <div class="sumhead sumtop"><h2>Activation summary</h2><select id="sumPick" class="sm" aria-label="Activations in your log"></select></div>
+    <div class="sumhead sumtools"><span class="segbtns" role="group" aria-label="Show contacts as"><button type="button" class="sm" data-sumview="map">Map</button><button type="button" class="sm" data-sumview="compass">Compass</button></span><span class="spacer"></span>
       <button type="button" class="sm" id="sumSave">${icon('share')} Save picture</button><button value="close" class="sm">Close</button></div>
     <canvas id="sumCanvas" class="sumcanvas"></canvas>
     <p class="hint" id="sumNote"></p>

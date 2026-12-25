@@ -1166,6 +1166,9 @@ button.mini .ico { width: 1em; height: 1em; }
 #dlgActSum { max-width: 980px; width: calc(100% - 24px); }
 .sumhead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .sumhead h2 { margin: 0; font-size: 18px; }
+#dlgActSum .sumtop { margin-bottom: 6px; }
+#dlgActSum .sumtop h2 { white-space: nowrap; }
+#dlgActSum #sumPick { flex: 1; min-width: 0; text-overflow: ellipsis; }
 .sumcanvas { width: 100%; aspect-ratio: 1200 / 630; border-radius: 10px; display: block; }
 
 /* Satellites window */
