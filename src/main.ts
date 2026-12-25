@@ -5176,6 +5176,7 @@ function returnFromAct() {
   setActMode(false);
   if (from === 'digital') setFt8Mode(true);
 }
+$('#btnAct').addEventListener('click', () => { if ($('#shell').classList.contains('actmode')) returnFromAct(); else setActMode(true); });
 // Activate header ⋯ (phones): the buttons that don't fit, as a menu.
 $('#avMore').addEventListener('click', (e) => {
   e.stopPropagation();

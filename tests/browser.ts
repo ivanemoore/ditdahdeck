@@ -110,6 +110,19 @@ async function main() {
       ok(progs.includes('DTMBA') && progs.includes('JCC') && progs.endsWith(',DX'), 'Programs list has DTMBA, JCC and DX');
       await pg.context().close();
     }
+    // ---- Toolbar buttons open their screens ----
+    {
+      const pg = await page(READY);
+      await pg.click('#btnAct'); await pg.waitForTimeout(500);
+      ok(await pg.isVisible('#actView'), 'Activate button opens the Activate page');
+      await pg.click('#avReturn'); await pg.waitForTimeout(500);
+      ok(!(await pg.isVisible('#actView')), 'Return goes back from Activate');
+      await pg.click('#btnLogbook'); await pg.waitForTimeout(500);
+      ok(await pg.isVisible('#logView'), 'Logbook button shows the logbook');
+      await pg.click('#btnSettings'); await pg.waitForTimeout(500);
+      ok(await pg.isVisible('#dlgSettings'), 'Settings opens');
+      await pg.context().close();
+    }
     // ---- FT8: roster and clear spot ----
     {
       const pg = await page({ ...READY, ft8Mode: true, ft8: { txHz: 800 } });
