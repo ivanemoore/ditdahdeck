@@ -38,7 +38,7 @@ export class SimFt710Transport implements Transport {
   /** Rig-panel settings: read form → current answer. */
   panel: Record<string, string> = {
     PA0: 'PA01', RA0: 'RA00', GT0: 'GT04', SH0: 'SH0013', IS0: 'IS00+0000', NA0: 'NA00', NB0: 'NB00', NL0: 'NL0005',
-    NR0: 'NR00', RL0: 'RL008', BC0: 'BC00', BP00: 'BP00000', BP01: 'BP01100', ST: 'ST0', RT: 'RT0', XT: 'XT0',
+    NR0: 'NR00', RL0: 'RL008', BC0: 'BC00', BP00: 'BP00000', BP01: 'BP01100', ST: 'ST0', CF000: 'CF00000000',
     CF001: 'CF001+0000', CO00: 'CO000000', CO02: 'CO020000', PB0: 'PB00',
   };
   private exec(c: string) {
@@ -60,8 +60,8 @@ export class SimFt710Transport implements Transport {
       case 'SV': [this.fa, this.fb] = [this.fb, this.fa]; return;
       case 'ST': if (p) { this.st = +p; return; } return this.reply(`ST${this.st};`);
       case 'AC':
-        // Tuner: AC002 starts a tune. Like the radio, it transmits for a couple of seconds.
-        if (p === '002') {
+        // Tuner: AC003 starts a tune on the FT-710. Like the radio, it transmits for a couple of seconds.
+        if (p === '003') {
           (globalThis as { __simTunes?: number[] }).__simTunes = [...((globalThis as { __simTunes?: number[] }).__simTunes ?? []), this.pc];
           this.tx = 1; setTimeout(() => { this.tx = 0; }, 2000);
           return;

@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **FT-710: Tune, RIT and XIT work.** The FT-710 starts its tuner with AC003 (DitDahDeck sent AC002, which it
+  ignores), so the Rig panel's Tune button and tuning on a band change now work. RIT and XIT use the clarifier's
+  RX/TX switches (the FT-710 has no RT/XT commands), so the Clarifier offset now takes effect when either is on.
 - **Android: the radio's audio goes through Android's own audio system.** With a USB sound card (the FT-710's, a
   Digirig, a QMX…), DitDahDeck now records and transmits through Android instead of the web engine inside the app.
   The web engine kept a sound output running to the radio even while only listening, and the FT-710 dropped off

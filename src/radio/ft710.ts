@@ -271,7 +271,8 @@ export class Ft710 implements Radio {
   async readPower(): Promise<void> { await this.link.query('PC;', 'PC'); }
 
   async tune(): Promise<void> {
-    await this.link.send('AC002;'); // internal tuner: start tuning
+    // Internal tuner: start tuning. The FT-710 uses AC003 (AC002 is the FTDX10/FT-991 code; the FT-710 ignores it).
+    await this.link.send('AC003;');
   }
 
   /** CW pitch (Hz): KP 00–75 = 300–1050 Hz in 10 Hz steps. */
@@ -415,8 +416,13 @@ export class Ft710 implements Radio {
     await q('BP00;', 'BP00', n, 'notch');
     await q('BP01;', 'BP01', (b) => n(b) * 10, 'notchf');
     await q('ST;', 'ST', (b) => (n(b) ? 1 : 0), 'split');
-    await q('RT;', 'RT', n, 'rit');
-    await q('XT;', 'XT', n, 'xit');
+    // RIT and XIT: the FT-710 has no RT/XT commands; both are the clarifier's RX/TX switches (CF000 → CF000 r x 000).
+    try {
+      const a = await this.link.query('CF000;', 'CF000');
+      const b = a.slice(5, -1);
+      this.ctl.rit = b[0] === '1' ? 1 : 0;
+      this.ctl.xit = b[1] === '1' ? 1 : 0;
+    } catch { /* not supported */ }
     await q('CF001;', 'CF001', (b) => n(b), 'clar');
     return { ...this.ctl };
   }
@@ -430,7 +436,8 @@ export class Ft710 implements Radio {
       contour: () => `CO00${d(v ? 1 : 0, 4)};`, apf: () => `CO02${d(v ? 1 : 0, 4)};`,
       nb: () => `NB0${v ? 1 : 0};`, nbl: () => `NL0${d(v, 3)};`, nr: () => `NR0${v ? 1 : 0};`, nrl: () => `RL0${d(Math.max(1, v), 2)};`,
       dnf: () => `BC0${v ? 1 : 0};`, notch: () => `BP00${d(v ? 1 : 0, 3)};`, notchf: () => `BP01${d(Math.max(1, Math.round(v / 10)), 3)};`,
-      split: () => `ST${v ? 1 : 0};`, rit: () => `RT${v ? 1 : 0};`, xit: () => `XT${v ? 1 : 0};`,
+      split: () => `ST${v ? 1 : 0};`,
+      rit: () => `CF000${v ? 1 : 0}${this.ctl.xit ? 1 : 0}000;`, xit: () => `CF000${this.ctl.rit ? 1 : 0}${v ? 1 : 0}000;`,
       clar: () => `CF001${sgn(v)}${d(v, 4)};`, clarclr: () => 'RC;',
     };
     const c = cmd[id];
