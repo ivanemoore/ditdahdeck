@@ -8,7 +8,7 @@
 # DitDahDeck
 
 Free, open-source rig control, spots, logging, FT8/FT4, CW and other digital modes for amateur radio, in the shack and in the park.
-Works with the **Yaesu FT-710, FT-891, FT-991/991A, FTDX10, FTDX101D/MP, FTX-1, FT-817/818, FT-857 and FT-897**, **Xiegu G90, X6100, X6200, G106 and X5105**, **QRP Labs QMX/QMX+**, **(tr)uSDX** and **Icom IC-7300 / IC-705 / IC-7610 / IC-9700 / IC-7100**, any radio **Hamlib rigctld** or **FLRig** can drive (also over the network), plus any radio without CAT (a handheld, say) set up by hand, on a Mac, Windows or Linux computer and on Android.
+Works with the **Yaesu FT-710, FT-891, FT-991/991A, FTDX10, FTDX101D/MP, FTX-1, FT-817/818, FT-857 and FT-897**, **Xiegu G90, X6100, X6200, G106 and X5105**, **Kenwood TS-480, TS-590S/SG, TS-890S and TS-990S**, **Elecraft KX2, KX3, K3/K3S and K4**, **QRP Labs QMX/QMX+**, **(tr)uSDX** and **Icom IC-7300 / IC-705 / IC-7610 / IC-9700 / IC-7100**, any radio **Hamlib rigctld** or **FLRig** can drive (also over the network), plus any radio without CAT (a handheld, say) set up by hand, on a Mac, Windows or Linux computer and on Android.
 
 This exists because I wanted something that worked for me with the things I wanted it to have.  There are some things that I haven't seen elsewhere and a lot of things that everyone else is doing.  No real re-invention of anything here.  I put it up on github in case there are others that line up with what I like and use.  I personally have a FT-710 and a Xiegu G90 and a QMX on the way so those are the radios this will support to begin with. I have some ideas of other things I want to do but for now I'm focusing on these with primary on the FT-710 and G90.   
 
@@ -113,6 +113,11 @@ logbook and uploads, with screenshots.
 - **Xiegu G90:** CAT on the COMM port (CI-V 0x70, 19200 baud). It has no CW-text CAT command and needs an
   audio interface (e.g. Digirig) for FT8. Turn it on before pressing Connect.
 - **Xiegu X6100 / X6200** (CI-V 0xA4, CAT and audio over USB), **G106 and X5105** (0x70).
+- **Kenwood TS-480, TS-590S/SG, TS-890S, TS-990S:** Kenwood CAT (the TS-590/890/990 over USB with a sound card;
+  the TS-480 over its RS-232 port with an audio interface). FT8 uses the data mode (DA1 / USB-DATA) and transmits
+  the USB audio (TX1). Keyboard CW through the radio's keyer, tuner start, power. The TS-990S is worked on its MAIN band.
+- **Elecraft KX2, KX3, K3/K3S, K4:** Kenwood-style CAT; FT8 uses DATA A. The K3S and K4 have USB sound cards; the
+  KX2, KX3 and K3 need an interface on their audio jacks. Keyboard CW through the radio's keyer, ATU tap, power.
 - **QRP Labs QMX/QMX+:** one USB cable gives CAT and a sound card. Power follows the supply voltage.
 - **(tr)uSDX:** CAT over its USB port at 115200 baud (38400 before firmware 2.00t). It has no sound card: connect
   its audio jacks to the computer or an interface for FT8. No CAT command for CW text or power.

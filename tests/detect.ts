@@ -7,6 +7,7 @@ import { SimQmxTransport } from '../src/transport/sim-qmx';
 import { SimTrUsdxTransport } from '../src/transport/sim-trusdx';
 import { SimG90Transport } from '../src/transport/sim-g90';
 import { SimFt817Transport } from '../src/transport/sim-ft817';
+import { SimKenwoodTransport } from '../src/transport/sim-kenwood';
 
 let fails = 0;
 const t = async (n: string, f: () => Promise<void> | void) => { try { await f(); console.log('PASS ', n); } catch (e) { fails++; console.log('FAIL ', n, (e as Error).message); } };
@@ -36,7 +37,7 @@ function port(make: () => Transport, baud: number, name?: string) {
 }
 
 await t('no probe byte is an FT-817 command that could key it, switch it off, lock it or write memory', () => {
-  const bytes = [0xfd, ...ASCII_PROBES.id, ...ASCII_PROBES.om, ...CIV_ADDRESSES.flatMap((a) => [...civRead(a.addr)]), 0x03];
+  const bytes = [0xfd, ...ASCII_PROBES.id, ...ASCII_PROBES.om, ...ASCII_PROBES.k4, ...ASCII_PROBES.pc, ...CIV_ADDRESSES.flatMap((a) => [...civRead(a.addr)]), 0x03];
   const bad = bytes.filter((b) => FT817_UNSAFE.has(b));
   assert.deepEqual(bad, []);
 });
@@ -58,6 +59,19 @@ await t('FTX-1 (1 stop bit)', async () => {
 await t('QMX and (tr)uSDX told apart', async () => {
   assert.equal((await detectOnPort(port(() => new SimQmxTransport(), 115200).p))?.rig, 'qmx');
   assert.equal((await detectOnPort(port(() => new SimTrUsdxTransport(), 115200).p))?.rig, 'trusdx');
+});
+await t('Kenwoods by their ID, the TS-480 by its power answer', async () => {
+  for (const [id, rig] of [['021', 'ts590'], ['023', 'ts590'], ['024', 'ts890'], ['022', 'ts990']] as const) {
+    assert.equal((await detectOnPort(port(() => new SimKenwoodTransport(rig, id), 115200).p))?.rig, rig, id);
+  }
+  const ts480 = await detectOnPort(port(() => new SimKenwoodTransport('ts480'), 57600).p);
+  assert.equal(ts480?.rig, 'ts480'); assert.equal(ts480?.baud, 57600);
+});
+await t('Elecrafts told apart by OM and K4', async () => {
+  for (const rig of ['kx2', 'kx3', 'k3', 'k4'] as const) {
+    const r = await detectOnPort(port(() => new SimKenwoodTransport(rig), 38400).p);
+    assert.equal(r?.rig, rig);
+  }
 });
 await t('Icom IC-7300 by its CI-V address', async () => {
   const r = await detectOnPort(port(() => Object.assign(new SimG90Transport(), { address: 0x94 }), 19200).p);

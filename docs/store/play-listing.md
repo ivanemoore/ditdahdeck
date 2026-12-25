@@ -12,7 +12,8 @@ and run everything from one screen.
 
 RIG CONTROL
 • Yaesu (FT-710, FT-891, FT-991, FTDX10/101, FTX-1, FT-817/857/897), Icom (IC-7300, IC-705, IC-7610, IC-9700,
-  IC-7100), Xiegu (G90, X6100, X6200, G106, X5105), QRP Labs QMX/QMX+ and (tr)uSDX over USB or Bluetooth;
+  IC-7100), Xiegu (G90, X6100, X6200, G106, X5105), Kenwood (TS-480, TS-590, TS-890, TS-990), Elecraft (KX2, KX3,
+  K3, K4), QRP Labs QMX/QMX+ and (tr)uSDX over USB or Bluetooth;
   rigctld and FLRig over the network
 • Find my radio works out which radio is plugged in
 • Frequency, band, mode, power, tuner, PTT, VFO A/B, filters, noise reduction and live meters

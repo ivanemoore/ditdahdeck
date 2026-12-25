@@ -1,7 +1,9 @@
 // Find which radio is on a serial port, and at what speed, by asking it to identify itself.
 // Only read commands are sent, never anything that transmits or changes the radio:
 //  - Yaesu "new CAT" and Kenwood-style radios: "ID;" (Yaesu answers four digits naming the model; the QMX and
-//    (tr)uSDX answer the TS-480's "020"), then "OM;" (the QMX answers OMQ…).
+//    (tr)uSDX answer the TS-480's "020"; the TS-590/890/990 name themselves; Elecrafts answer "017"), then "OM;"
+//    (the QMX answers OMQ…, an Elecraft its option list), "K4;" (only a K4 answers) and "PC;" (a TS-480 answers its
+//    power setting, a (tr)uSDX doesn't). All read-only.
 //  - Icom and Xiegu (CI-V): "read frequency" (03) to each known address; the address that answers names the radio
 //    (some addresses are shared, then the USB device name or the user picks).
 //  - FT-817/818/857/897 (binary CAT, no framing: they act on every 5 bytes): single 0x03 bytes, the "read frequency
@@ -10,6 +12,7 @@
 // locks it or writes its memory. DTR and RTS stay off (some setups key the radio with them).
 import type { Transport } from './types';
 import { YAESU_MODELS } from './yaesu-models';
+import { elecraftFromOm, KENWOOD_MODELS } from './kenwood';
 import type { RigModel } from '../settings';
 
 export interface PortToProbe {
@@ -54,7 +57,7 @@ export const CIV_ADDRESSES: { addr: number; rigs: RigModel[] }[] = [
 export const FT817_UNSAFE = new Set([0x00, 0x01, 0x02, 0x05, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0f, 0x80, 0x81, 0x82, 0x85, 0x8f, 0xba, 0xbc, 0xbe, 0xf5]);
 
 const enc = (s: string) => new TextEncoder().encode(s);
-export const ASCII_PROBES = { id: enc(';ID;'), om: enc('OM;') };
+export const ASCII_PROBES = { id: enc(';ID;'), om: enc('OM;'), k4: enc('K4;'), pc: enc('PC;') };
 export const civRead = (addr: number) => new Uint8Array([0xfe, 0xfe, addr, 0xe0, 0x03, 0xfd]);
 
 /** Collects what a port sends back. */
@@ -108,6 +111,12 @@ export function yaesuFromId(id: string): RigModel | null {
   return m ? (m.id as RigModel) : null;
 }
 
+/** Kenwoods that name themselves in their ID answer (017, 020 need a second look). */
+export function kenwoodFromId(id: string): RigModel | null {
+  const m = Object.values(KENWOOD_MODELS).find((x) => x.maker === 'Kenwood' && x.id !== 'ts480' && x.ids.includes(id));
+  return m ? m.id : null;
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Try one port at one speed with the ASCII and CI-V probes. */
@@ -125,11 +134,27 @@ async function probeAt(port: PortToProbe, baud: number, log: (s: string) => void
       return { rig: rig ?? 'ft710', baud, stopBits: rig === 'ftx1' ? 1 : 2, detail: rig ? `answered ID ${id}` : `answered ID ${id} (a Yaesu DitDahDeck doesn't know: using the FT-710's commands)` };
     }
     if (id) {
+      // Kenwood-style: Kenwoods name themselves; 017 is an Elecraft; 020 is a TS-480, a QMX or a (tr)uSDX.
+      const kw = kenwoodFromId(id);
+      if (kw) return { rig: kw, baud, stopBits: 1, detail: `answered ID ${id}` };
       L.clear();
       await t.write(ASCII_PROBES.om);
       await L.until(300, () => /OM[^;]*;/.test(L.text()));
-      const qmx = /OMQ/.test(L.text());
-      return { rig: qmx ? 'qmx' : 'trusdx', baud, stopBits: 1, detail: qmx ? 'answered as a QMX' : `answered ID ${id} (Kenwood TS-480 style)` };
+      const om = /OM[^;]*;/.exec(L.text())?.[0] ?? '';
+      if (id === '017') {
+        L.clear();
+        await t.write(ASCII_PROBES.k4);
+        await L.until(250, () => /K4\d;|\?;/.test(L.text()));
+        const rig = elecraftFromOm(om, /K4\d;/.test(L.text()));
+        return { rig, baud, stopBits: 1, detail: `answered as an ${KENWOOD_MODELS[rig].label}` };
+      }
+      if (/OMQ/.test(om)) return { rig: 'qmx', baud, stopBits: 1, detail: 'answered as a QMX' };
+      // A TS-480 answers its power setting; the (tr)uSDX has no power command.
+      L.clear();
+      await t.write(ASCII_PROBES.pc);
+      await L.until(250, () => /PC\d{3};|\?;/.test(L.text()));
+      if (/PC\d{3};/.test(L.text())) return { rig: 'ts480', baud, stopBits: 1, detail: `answered ID ${id} and a power reading (Kenwood TS-480)` };
+      return { rig: 'trusdx', baud, stopBits: 1, detail: `answered ID ${id} (Kenwood TS-480 style)` };
     }
     // Icom / Xiegu
     L.clear();

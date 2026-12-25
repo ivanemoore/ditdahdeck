@@ -178,7 +178,7 @@ export const defaultLogView = (): LogViewSettings => ({
   cols: ['time', 'call', 'freq', 'mode', 'sent', 'rcvd', 'dist', 'ref', 'status', 'notes'], together: true, dualLog: false, dupBandMode: false,
 });
 
-export type RigModel = 'ft710' | 'ft891' | 'ft991' | 'ftdx10' | 'ftdx101d' | 'ftdx101mp' | 'ftx1' | 'ft817' | 'ft857' | 'ft897' | 'g90' | 'x6100' | 'x6200' | 'g106' | 'x5105' | 'qmx' | 'trusdx' | 'ic7300' | 'ic705' | 'ic7610' | 'ic9700' | 'ic7100' | 'rigctld' | 'flrig' | 'manual';
+export type RigModel = 'ft710' | 'ft891' | 'ft991' | 'ftdx10' | 'ftdx101d' | 'ftdx101mp' | 'ftx1' | 'ft817' | 'ft857' | 'ft897' | 'g90' | 'x6100' | 'x6200' | 'g106' | 'x5105' | 'ts480' | 'ts590' | 'ts890' | 'ts990' | 'kx2' | 'kx3' | 'k3' | 'k4' | 'qmx' | 'trusdx' | 'ic7300' | 'ic705' | 'ic7610' | 'ic9700' | 'ic7100' | 'rigctld' | 'flrig' | 'manual';
 export interface NetRig { host: string; port: number; maxW: number }
 export const NET_PORTS: Record<string, number> = { rigctld: 4532, flrig: 12345 };
 /** Radios reached over the network (rigctld, FLRig) rather than a serial port. */
@@ -275,6 +275,14 @@ export const RIG_MODELS: { id: RigModel; label: string; baud: number; stopBits: 
   { id: 'x6200', label: 'Xiegu X6200', baud: 19200, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
   { id: 'g106', label: 'Xiegu G106', baud: 19200, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10'] },
   { id: 'x5105', label: 'Xiegu X5105', baud: 19200, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
+  { id: 'ts480', label: 'Kenwood TS-480', baud: 57600, stopBits: 1, dataMode: 'USB', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
+  { id: 'ts590', label: 'Kenwood TS-590S / TS-590SG', baud: 115200, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
+  { id: 'ts890', label: 'Kenwood TS-890S', baud: 115200, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
+  { id: 'ts990', label: 'Kenwood TS-990S', baud: 115200, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
+  { id: 'kx2', label: 'Elecraft KX2', baud: 38400, stopBits: 1, dataMode: 'DATA-U', bands: ['80', '60', '40', '30', '20', '17', '15', '12', '10'] },
+  { id: 'kx3', label: 'Elecraft KX3', baud: 38400, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
+  { id: 'k3', label: 'Elecraft K3 / K3S', baud: 38400, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
+  { id: 'k4', label: 'Elecraft K4', baud: 115200, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
   { id: 'qmx', label: 'QRP Labs QMX / QMX+', baud: 38400, stopBits: 1, dataMode: 'USB' },
   { id: 'trusdx', label: '(tr)uSDX', baud: 115200, stopBits: 1, dataMode: 'USB', bands: ['80', '60', '40', '30', '20', '17', '15', '12', '10'] },
   { id: 'ic7300', label: 'Icom IC-7300', baud: 19200, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },

@@ -3,6 +3,15 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Kenwood and Elecraft radios:** TS-480, TS-590S/SG, TS-890S and TS-990S, and the KX2, KX3, K3/K3S and K4, on one
+  driver for Kenwood-style CAT: tuning, mode (each radio's data mode for FT8, with the USB audio sent on transmit),
+  power, meters, split, the tuner and keyboard CW through the radio's keyer. Find my radio recognises them (the
+  Elecrafts by their option list) and tells a TS-480 from a (tr)uSDX.
+- **Find my radio** only looks for the FT-817 family when you tick FT-817/857/897 (they act on any 5 bytes).
+- A failed connection to a serial radio suggests Find my radio.
+- WSPR remembers the calls it has heard between sessions, so more compound-call reports decode after a restart.
+- Spot Filters know the other fldigi modes (MFSK, DominoEX, Thor, MT63 and others): their spots open in the fldigi
+  bridge on the Digital screen.
 - **Fixes from a review:** the first-run setup's radio list was laid out wrongly (oversized buttons, names pushed
   aside) and is now a compact grid that shows the radio already picked; network radios (rigctld, FLRig) no longer
   show serial-port line settings; the power slider is greyed out for radios whose power is set on the radio

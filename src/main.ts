@@ -12,6 +12,8 @@ import { SimFt817Transport } from './transport/sim-ft817';
 import { isYaesuNew, yaesuModel } from './radio/yaesu-models';
 import { SimG90Transport } from './transport/sim-g90';
 import { Qmx } from './radio/qmx';
+import { isKenwoodFamily, Kenwood, kenwoodModel } from './radio/kenwood';
+import { SimKenwoodTransport } from './transport/sim-kenwood';
 import { TrUsdx } from './radio/trusdx';
 import { defaultManualRig, ManualRadio } from './radio/manual';
 import { SimTrUsdxTransport } from './transport/sim-trusdx';
@@ -1618,6 +1620,7 @@ $('#btnDemo').addEventListener('click', () => {
   // Other Xiegus: the same CI-V simulator, at its address. FT-817 family: the binary-CAT simulator.
   if (isXiegu(settings.rig) && settings.rig !== 'g90') { catTransport = new SimG90Transport(); void attach(new G90(catTransport, { model: XIEGU_MODELS[settings.rig as XieguModelId], address: 0x70 })); return; }
   if (isFt817Family(settings.rig)) { void attach(makeRadio(new SimFt817Transport())); return; }
+  if (isKenwoodFamily(settings.rig)) { void attach(makeRadio(new SimKenwoodTransport(settings.rig))); return; }
   if (isYaesuNew(settings.rig) && settings.rig !== 'ft710') { const m = yaesuModel(settings.rig); void attach(makeRadio(Object.assign(new SimFt710Transport(), { id: m.ids[0], ftx1: m.id === 'ftx1', pc: Math.min(50, m.maxW) }))); return; }
   void attach(settings.rig === 'manual' ? makeManual() : makeRadio(settings.rig === 'g90' ? new SimG90Transport() : settings.rig === 'qmx' ? new SimQmxTransport() : settings.rig === 'trusdx' ? new SimTrUsdxTransport() : new SimFt710Transport()));
 });
@@ -1627,6 +1630,7 @@ function makeRadio(t: Transport): Radio & { stopCw?: () => void } {
   if (ic) return new Icom(t, ic, { address: settings.civAddr });
   if (isXiegu(settings.rig)) { const m = XIEGU_MODELS[settings.rig as XieguModelId]; return new G90(t, { model: m, address: settings.civAddr ?? m.address }); }
   if (isFt817Family(settings.rig)) return new Ft817(t, settings.rig);
+  if (isKenwoodFamily(settings.rig)) return new Kenwood(t, { model: settings.rig });
   return settings.rig === 'qmx' ? new Qmx(t) : settings.rig === 'trusdx' ? new TrUsdx(t) : new Ft710(t, { cwMemorySlot: settings.cwSlot, model: yaesuModel(isYaesuNew(settings.rig) ? settings.rig : 'ft710') });
 }
 /** Fit the rig bar to what the connected radio can do. */
@@ -1687,6 +1691,7 @@ const portHint = () => settings.rig === 'g90'
   ? 'Pick the USB serial adapter plugged into the G90 head\'s COMM port (often CH340 or CP2102).'
   : isXiegu(settings.rig) ? `Pick the ${rigInfo(settings.rig).label}'s USB serial port (or the adapter on its CI-V jack).`
   : isFt817Family(settings.rig) ? `Pick the USB serial port of the CAT cable on the ${rigInfo(settings.rig).label}.`
+  : isKenwoodFamily(settings.rig) ? (kenwoodModel(settings.rig).usbAudio ? `Pick the ${rigInfo(settings.rig).label}'s USB serial port (not its sound card).` : `Pick the USB serial port of the ${rigInfo(settings.rig).label}'s CAT cable.`)
   : isYaesuNew(settings.rig) && settings.rig !== 'ft710' ? `The ${rigInfo(settings.rig).label} shows two ports. Pick the Enhanced COM port, usually the first.`
   : settings.rig === 'qmx' ? 'Pick the QMX\'s USB serial port (it appears with a USB sound card; pick the serial one).'
   : settings.rig === 'trusdx' ? 'Pick the (tr)uSDX\'s USB serial port (usually CH340 / USB-SERIAL).'
@@ -1886,7 +1891,7 @@ function renderKeyPortSelect() {
   const rig = ($('#sRig') as HTMLSelectElement).value as RigModel;
   const catOpt = ($('#sCwKey') as HTMLSelectElement).querySelector('option[value=cat]') as HTMLOptionElement;
   const noCatCw = isXiegu(rig) || rig === 'trusdx' || isFt817Family(rig);
-  catOpt.textContent = noCatCw ? `Over CAT (the ${rigInfo(rig).label} can't: use DTR or RTS)` : rig === 'qmx' ? 'The QMX\'s text buffer, over CAT' : 'Radio\'s keyer memory, over CAT';
+  catOpt.textContent = noCatCw ? `Over CAT (the ${rigInfo(rig).label} can't: use DTR or RTS)` : rig === 'qmx' ? 'The QMX\'s text buffer, over CAT' : isKenwoodFamily(rig) ? 'Radio\'s keyer (KY text), over CAT' : 'Radio\'s keyer memory, over CAT';
   catOpt.disabled = noCatCw;
   if (noCatCw && ($('#sCwKey') as HTMLSelectElement).value === 'cat') ($('#sCwKey') as HTMLSelectElement).value = 'dtr';
   const m = ($('#sCwKey') as HTMLSelectElement).value;
@@ -1898,6 +1903,7 @@ function renderKeyPortSelect() {
     ? `DitDahDeck makes the dots and dashes and keys the ${methodLine(m)!.toUpperCase()} line of the CAT port itself.${rig === 'qmx' ? ' QMX: set CW → Key from USB DTR to USB 1 (firmware 1.03 or later). On Linux, keying the QMX\'s own USB port may not work; a USB serial adapter (FTDI, CH340) on the key jack does.' : rig === 'trusdx' ? ' Not for the (tr)uSDX: its DTR must stay on and its RTS keys the transmitter.' : ''} Use CW mode with break-in on. "Test key" holds the key down for 2 seconds.`
     : m === 'cat'
     ? (rig === 'qmx' ? 'The QMX sends the text from its buffer (KY) at its own keyer speed.'
+      : isKenwoodFamily(rig) ? `The ${radioName}'s keyer sends the text (KY), at the keyer speed set here.`
       : isIcom(rig) ? `The ${radioName}'s keyer sends the text (CI-V), at the keyer speed set here.`
       : isNetRig(rig) ? `${radioName.split(' (')[0]} passes the text to the radio's keyer, if the radio takes CW text over CAT. If nothing goes out, use DTR keying instead.`
       : `The ${radioName} sends text loaded into a CW memory; that memory must be set to TEXT on the radio. If nothing goes out, use DTR keying instead.`)

@@ -19,6 +19,7 @@ import { parseParkList } from '../alerts';
 import { icomModel } from '../radio/icom';
 import { isXiegu, XIEGU_MODELS, type XieguModelId } from '../radio/g90';
 import { isYaesuNew, yaesuModel } from '../radio/yaesu-models';
+import { isKenwoodFamily, kenwoodModel } from '../radio/kenwood';
 import { FT817_NOTE } from './setup';
 import { applyCvdColors, applyFieldColors, applyTheme, CVD_COLORS, THEMES } from '../themes';
 import { applyLayout, defaultLayout, enableEditing, tagLayout } from '../layout';
@@ -239,6 +240,7 @@ function fillSettingsForm() {
   ($('#sF8QWhen') as HTMLSelectElement).value = D.settings.ft8.queueWhen === 'free' ? 'free' : 'now';
   renderColorTable(colorsWithDefaults(D.settings.ft8.colors));
   $('#sF8Note').textContent = `${isXiegu(D.settings.rig) && D.settings.rig !== 'g90' ? `${rigInfo(D.settings.rig).label}: pick its USB sound card if it has one (X6100, X6200), or an audio interface on its audio jacks; DitDahDeck keys the radio over CI-V.`
+    : isKenwoodFamily(D.settings.rig) ? (kenwoodModel(D.settings.rig).usbAudio ? `${rigInfo(D.settings.rig).label}: pick its USB sound card for input and output. DitDahDeck uses the radio's data mode and keys over CAT.` : `${rigInfo(D.settings.rig).label}: pick the audio interface on its audio jacks for input and output. DitDahDeck uses the radio's data mode (USB on the TS-480) and keys over CAT.`)
     : isFt817Family(D.settings.rig) ? `${rigInfo(D.settings.rig).label}: pick the audio interface on its DATA jack for input and output, and set DIG mode to USER-U in the radio's menu; DitDahDeck selects DIG and keys over CAT.`
     : isYaesuNew(D.settings.rig) && D.settings.rig !== 'ft710' && D.settings.rig !== 'ft891' ? `${rigInfo(D.settings.rig).label}: pick its USB sound card ("USB Audio CODEC") for input and output, and set the radio's data audio source to rear/USB. DitDahDeck uses DATA-U and keys over CAT.`
     : D.settings.rig === 'ft891' ? 'FT-891: it has no USB sound card. Use an interface (e.g. a Digirig) on the DATA jack and pick it for input and output; DitDahDeck uses DATA-U and keys over CAT.'
@@ -579,6 +581,7 @@ function updateRigNote() {
   D.renderPttSelect();
   $('#rigNote').textContent = isXiegu(id) && id !== 'g90' ? XIEGU_MODELS[id as XieguModelId].note
     : isFt817Family(id) ? FT817_NOTE
+    : isKenwoodFamily(id) ? `${kenwoodModel(id).note} Keyboard CW uses the radio's keyer (KY).`
     : isYaesuNew(id) && id !== 'ft710' ? `${yaesuModel(id).note} For keyboard CW, set CW memory ${($('#sSlot') as HTMLSelectElement).value} to TEXT in the radio's keyer menu; DitDahDeck turns BK-IN on when it sends. FT8 uses DATA-U.`
     : isIcom(id)
     ? `${rigInfo(id).label}: one USB cable gives CAT (CI-V, address ${(icomModel(id)?.addr ?? 0).toString(16).toUpperCase()}h unless you set another) and a USB sound card. In the radio's menu: CI-V USB Baud Rate Auto (or the baud here), CI-V USB Echo Back OFF, and DATA MOD (or MOD Input → DATA) set to USB. Keyboard CW uses the radio's keyer (CI-V command 17).`

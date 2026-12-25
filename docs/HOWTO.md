@@ -195,6 +195,21 @@ interface such as a Digirig. There's no CAT command for sending CW text.
 and a sound card over one USB cable; the G106 and X5105 use 0x70. If you changed the address on the radio, type it in
 **CI-V address**. No keyer text over CAT on any of them (use DTR/RTS keying).
 
+**Kenwood TS-480, TS-590S/SG, TS-890S, TS-990S:** the TS-590, TS-890 and TS-990 give CAT and a sound card over one
+USB cable (on Windows install Kenwood's USB driver; 115200 baud). The TS-480 has an RS-232 port (a USB serial adapter)
+and no sound card, so FT8 needs an interface on its ACC2 or mic jack. Set the PC baud in the radio's menu to match and
+turn off any RTS/CTS handshake setting. For FT8 DitDahDeck uses the data mode (USB + DATA on the TS-590/890,
+USB-DATA on the TS-990, plain USB on the TS-480) and transmits with TX1 so the radio sends the USB audio; set the
+DATA mode audio input to USB in the menu. Keyboard CW uses the radio's keyer (KY), **Tune** starts the tuner, and the
+power slider sets the power. The TS-990S is worked on its MAIN band.
+
+**Elecraft KX2, KX3, K3/K3S, K4:** Kenwood-style CAT at 38400 baud (K4: 115200). The KX2 and KX3 use the KXUSB cable
+on the ACC jack; the K3 its RS-232 port or the K3S's USB port; the K4 one USB cable. FT8 uses DATA A, which DitDahDeck
+picks. The K3S and K4 have USB sound cards (on the K3S set LIN IN to SOUNDCD); the KX2, KX3 and K3 need an interface
+on their audio jacks. Keyboard CW uses the radio's keyer, **Tune** taps the ATU button, and the power slider sets the
+power. The Elecrafts receive on VFO A: use split to transmit on B. Find my radio tells them apart by their option
+list.
+
 **QMX / QMX+:** one USB cable gives CAT and a sound card. Leave "TS-480 KY mode" off in its System menu.
 
 **Pebble HF:** its firmware has CAT turned off, so pick **Other radio, no CAT** and **Fill in for → Pebble HF**
