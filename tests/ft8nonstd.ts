@@ -2,7 +2,7 @@
 // out as a real FT8 message (not 13 characters of free text), decoding to both full calls when the calls are known.
 import assert from 'node:assert/strict';
 import { decodeFT8, encodeFT8, HashCallBook } from '@e04/ft8ts';
-import { answer, callCq, isStdCall, parse, txMessage, type Qso } from '../src/ft8/messages';
+import { answer, callCq, isStdCall, onDecode, parse, txMessage, type Qso } from '../src/ft8/messages';
 
 let fails = 0;
 const t = async (n: string, f: () => Promise<void> | void) => { try { await f(); console.log('PASS ', n); } catch (e) { fails++; console.log('FAIL ', n, (e as Error).message); } };
@@ -47,6 +47,27 @@ await t('their reply with my call hashed is understood as being to me', () => {
   assert.equal(p.to, 'K7STY'); assert.equal(p.from, 'W1AW/5AR'); assert.equal(p.kind, 'RR73');
   const r = parse('K7STY <W1AW/5AR> +06');
   assert.equal(r.to, 'K7STY'); assert.equal(r.from, 'W1AW/5AR'); assert.equal(r.report, 6);
+});
+
+await t('a DXpedition message answering two stations: the part for me drives the QSO', () => {
+  const me = { call: 'K7STY', grid: 'DM43cf' };
+  const m = 'K7STY RR73; W6CZ <W1AW/5AR> -10';
+  const p = parse(m, 'K7STY');
+  assert.equal(p.to, 'K7STY'); assert.equal(p.from, 'W1AW/5AR'); assert.equal(p.kind, 'RR73');
+  assert.equal(p.parts?.length, 2);
+  assert.deepEqual([p.parts![1].to, p.parts![1].from, p.parts![1].kind, p.parts![1].report], ['W6CZ', 'W1AW/5AR', 'REPORT', -10]);
+  // W6CZ reads its report from the same message.
+  const w = parse(m, 'W6CZ');
+  assert.equal(w.kind, 'REPORT'); assert.equal(w.report, -10); assert.equal(w.from, 'W1AW/5AR');
+  // My report the other way round: "W6CZ RR73; K7STY <W1AW/5AR> -10".
+  assert.equal(parse('W6CZ RR73; K7STY <W1AW/5AR> -10', 'K7STY').kind, 'REPORT');
+  // In a QSO at the R-report stage, it finishes the QSO.
+  const q: Qso = { ...answer(parse('CQ W1AW/5AR'), -7, 1416, 'K7STY'), stage: 'rreport', rcvdReport: 2, sentSnr: -12 };
+  const n = onDecode(q, p, -10, 1416, 'K7STY');
+  assert.equal(n.stage, '73'); assert.ok(n.logReady);
+  assert.equal(txMessage(n, me), 'W1AW/5AR <K7STY> 73');
+  // And it goes over the air as one message.
+  assert.equal(overAir(m, ['K7STY', 'W6CZ', 'W1AW/5AR']), m);
 });
 
 await t('standard calls are unchanged', () => {

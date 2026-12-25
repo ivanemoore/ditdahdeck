@@ -548,6 +548,9 @@ the settings):
   does (`<W1AW/5AR> K7STY`, `<W1AW/5AR> K7STY R+06`, `W1AW/5AR <K7STY> 73`), with no grid in the first call, and fills
   in your call and your partner's when they arrive hashed. A call shown as `<...>` fills in once that station is
   heard sending its full call.
+- **Two answers in one message:** DXpeditions and busy portable stations often finish one QSO and start the next
+  in a single message, `K7STY RR73; W6CZ <W1AW/5AR> -10`. DitDahDeck reads the part for your call, whichever half it
+  is.
 
 **Reading the lists**
 - Band activity is coloured: calling you, new DXCC, new grid, activators, worked before (B4), CQ, 73. The tags

@@ -9,14 +9,39 @@ export interface Parsed {
   grid?: string;
   report?: number;    // dB in REPORT / RREPORT
   cqMod?: string;     // e.g. POTA, DX, NA
+  /** A DXpedition (Fox) message carries two: "K7STY RR73; W6CZ <W1AW/5AR> -10". Both parts, in order. */
+  parts?: Parsed[];
 }
 
 const strip = (c: string) => c.replace(/^<|>$/g, '');
 export const isGrid = (s: string) => /^[A-R]{2}[0-9]{2}$/.test(s) && s !== 'RR73';
 const isCall = (s: string) => /^<?[A-Z0-9/]{3,}>?$/.test(s) && /\d/.test(s);
 
-export function parse(msg: string): Parsed {
-  const raw = msg.trim().replace(/\s+/g, ' ');
+/**
+ * Read a decoded message. A DXpedition-style message answers two stations at once,
+ * "K7STY RR73; W6CZ <W1AW/5AR> -10": RR73 to K7STY and a report to W6CZ, both from W1AW/5AR. Given `me`, the part
+ * addressed to me is returned (otherwise the first); `parts` has both.
+ */
+export function parse(msg: string, me?: string): Parsed {
+  const raw0 = msg.trim().replace(/\s+/g, ' ');
+  const semi = raw0.indexOf(';');
+  if (semi > 0) {
+    const a = raw0.slice(0, semi).trim().toUpperCase().split(' '), b = raw0.slice(semi + 1).trim().toUpperCase().split(' ');
+    // "A RR73; B <FOX> rpt": the sender is the call in the second part.
+    if (a.length === 2 && b.length >= 2) {
+      const from = strip(b[1]);
+      const p1: Parsed = { ...parseOne(`${a[0]} ${b[1]} ${a[1]}`), raw: raw0, from };
+      const p2: Parsed = { ...parseOne(b.join(' ')), raw: raw0, from };
+      const parts = [p1, p2];
+      const M = me?.toUpperCase();
+      return { ...(parts.find((p) => M && p.to === M) ?? p1), parts };
+    }
+  }
+  return parseOne(raw0);
+}
+
+function parseOne(msg: string): Parsed {
+  const raw = msg;
   const t = raw.toUpperCase().split(' ');
   if (t[0] === 'CQ') {
     let i = 1, cqMod: string | undefined;

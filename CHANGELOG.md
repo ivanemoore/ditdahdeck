@@ -3,6 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **FT8 DXpedition-style replies understood:** a station answering two at once (`K7STY RR73; W6CZ <W1AW/5AR> -10`)
+  was ignored, so the QSO never finished. The part for your call now moves the QSO on (here: RR73, logged).
 - **FT8 with portable and other nonstandard calls fixed.** Answering a station like W1AW/5AR sent "W1AW/5AR K7STY DM43",
   which doesn't fit in one FT8 message, so it went out as 13 characters of free text, "W1AW/5AR K7ST", and the other
   station answered K7ST. Messages with such a call now use WSJT-X's forms (`<W1AW/5AR> K7STY`, `W1AW/5AR <K7STY> 73`…),

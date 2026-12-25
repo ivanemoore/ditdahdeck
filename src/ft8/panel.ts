@@ -674,7 +674,7 @@ export function initFt8(deps: Ft8Deps) {
   engine.onDecodes = (slot, list, partial) => {
     if (partial) { $('f8Status').textContent = 'Started mid-slot — first full decode next slot'; return; }
     const my = deps.settings().myCall.toUpperCase();
-    const heard = list.filter((d) => parse(d.msg).from !== my);
+    const heard = list.filter((d) => parse(d.msg, my).from !== my);
     lastCount = heard.length;
     deps.onDecoded?.(heard, engine.mode, slot);
     recentDts = [...heard, ...recentDts].slice(0, 40);
@@ -685,7 +685,7 @@ export function initFt8(deps: Ft8Deps) {
     laneSigs = laneSigs.concat(list.map((d) => ({ hz: d.freq, slot })));
     updateLanes();
     const ctx = huntCtx();
-    const parsed = heard.sort((a, b) => a.freq - b.freq).map((d) => ({ d, p: parse(d.msg) }));
+    const parsed = heard.sort((a, b) => a.freq - b.freq).map((d) => ({ d, p: parse(d.msg, my) }));
     for (const { p } of parsed) if (p.from && p.grid && /^[A-R]{2}\d{2}$/i.test(p.grid) && p.grid.toUpperCase() !== 'RR73') heardGrid.set(p.from, p.grid.toUpperCase());
     if (heardGrid.size > 3000) heardGrid.clear();
     bandGroup(slot, parsed, ctx);
@@ -1010,7 +1010,7 @@ export function initFt8(deps: Ft8Deps) {
   /** Re-apply worked/new/hunt marks after logging or changing the hunt (recent groups only). */
   function rehighlight() {
     const ctx = huntCtx();
-    document.querySelectorAll<HTMLElement>('#f8List .f8grp:nth-last-child(-n+8) .f8row').forEach((el) => decorate(el, parse(el.dataset.msg ?? ''), ctx));
+    document.querySelectorAll<HTMLElement>('#f8List .f8grp:nth-last-child(-n+8) .f8row').forEach((el) => decorate(el, parse(el.dataset.msg ?? '', me().call), ctx));
   }
 
   function mineRow(t: number, inner: string, cls: string, onClick?: () => void) {
@@ -1332,7 +1332,7 @@ export function initFt8(deps: Ft8Deps) {
       priority = { call: c, until: Date.now() + 15 * 60_000 };
       // Heard it in the last two slots? Answer now.
       const recent = [...document.querySelectorAll<HTMLElement>('#f8List .f8grp:nth-last-child(-n+2) .f8row')].reverse()
-        .map((el) => ({ el, p: parse(el.dataset.msg ?? '') })).find(({ p }) => p.from === c && (p.kind === 'CQ' || p.kind === 'RR73' || p.kind === '73'));
+        .map((el) => ({ el, p: parse(el.dataset.msg ?? '', me().call) })).find(({ p }) => p.from === c && (p.kind === 'CQ' || p.kind === 'RR73' || p.kind === '73'));
       const free = qso.stage === 'idle' || qso.stage === 'done' || !txEnabled;
       if (recent && free) {
         const el = recent.el;
