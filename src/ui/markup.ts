@@ -937,6 +937,11 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label style="width:150px">Lines <select id="moHeardLines"><option value="thin">Thin</option><option value="bold">Bold</option><option value="off">Dots only</option></select></label>
       <button type="button" class="sm" id="moHeardReset">Default colours</button>
     </div>
+    <div class="row heardcols">
+      <span class="lbl">My QSOs</span>
+      <label title="Logged contacts on the map: dots and the lines to them">Logged <input type="color" id="moQsoCol" /></label>
+      <label title="QSOs selected in the logbook">Selected <input type="color" id="moQsoSel" /></label>
+    </div>
     <p class="hint">Not-worked grids are drawn for the part of the world on screen (zoom in to see them). In Digital mode the map shows only spots for the digital mode you're on.</p>
     <label>Map style <select id="sMapStyle">${MAP_STYLES.map((m) => `<option value="${m.id}">${m.label}</option>`).join('')}</select></label>
     <label>Custom map tiles URL <input id="sTiles" placeholder="Empty: OpenFreeMap (can be saved for offline use)" /></label>

@@ -152,6 +152,38 @@ async function main() {
       ok(tx >= 1450 && tx + 50 <= 2485, `clear spot between the signals (${tx} Hz)`);
       await pg.context().close();
     }
+    // ---- FT8 Hound mode: call above 1000 Hz, R+report where the Fox called, end at RR73 ----
+    {
+      const pg = await page({ ...READY, ft8Mode: true, ft8: { txHz: 500, hound: true, holdTx: false, power: undefined } });
+      await pg.click('#btnDemo'); await pg.waitForTimeout(2500);
+      const feed = async (decs: { msg: string; freq: number }[]) => {
+        const slot = await pg.evaluate(() => Math.floor(Date.now() / 15000) * 15000);
+        await pg.evaluate(([s, d]) => (window as unknown as { __ft8feed: (s: number, d: unknown) => void }).__ft8feed(s as number, d), [slot, decs.map((x) => ({ ...x, snr: -9, dt: 0.1 }))] as const);
+        await pg.waitForTimeout(800);
+      };
+      ok(await pg.isChecked('#f8Hound'), 'Hound box ticked from settings');
+      await feed([{ msg: 'CQ VP8PJ GD18', freq: 420 }]);
+      await pg.evaluate(() => (document.querySelector('#f8List .f8row[data-msg="CQ VP8PJ GD18"]') as HTMLElement).click());
+      await pg.waitForTimeout(800);
+      // A power check may ask first: accept it if it does.
+      await pg.evaluate(() => (document.querySelector('dialog[open] .primary, dialog[open] button[value="ok"]') as HTMLElement | null)?.click());
+      const callHz = Number(await pg.inputValue('#f8TxHz'));
+      ok(callHz >= 1000, `Hound calls above 1000 Hz (${callHz} Hz), not on the Fox (420 Hz)`);
+      await feed([{ msg: 'K7STY VP8PJ -12', freq: 480 }]);
+      ok(Number(await pg.inputValue('#f8TxHz')) === 480, `the Fox's report moves Tx to where it called (480 Hz)`);
+      ok((await pg.textContent('#f8Qso'))!.includes('R-'), `next: R+report (${(await pg.textContent('#f8Qso'))!.trim().slice(0, 80)})`);
+      const before = Number(await pg.textContent('#logCount')) || 0;
+      await feed([{ msg: 'K7STY RR73; W6CZ <VP8PJ> -10', freq: 480 }]);
+      await pg.waitForTimeout(800);
+      ok(Number(await pg.inputValue('#f8TxHz')) === callHz, `back to the calling frequency after RR73 (${await pg.inputValue('#f8TxHz')} Hz)`);
+      ok(!(await pg.textContent('#f8Qso'))!.includes(' 73'), "no 73 after a Fox's RR73");
+      await pg.waitForTimeout(700);
+      const after = Number(await pg.textContent('#logCount')) || 0;
+      ok(after === before + 1, `the Hound QSO is logged at RR73 (log ${before} → ${after})`);
+      await pg.click('#f8Cq');
+      ok((await pg.textContent('#flash').catch(() => ''))!.includes('Hound') || !(await pg.evaluate(() => document.querySelector('#f8Cq')!.classList.contains('cqon'))), 'CQ is refused in Hound mode');
+      await pg.context().close();
+    }
     // ---- JS8: a generated cycle through the app's decoder worker ----
     {
       const pg = await page({ ...READY, ft8: { js8: { submode: 'Normal', txHz: 1000, autoReply: true } } });

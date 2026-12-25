@@ -199,8 +199,12 @@ export interface MapOpts {
   heardPsk?: string;
   heardRbn?: string;
   heardLines?: 'thin' | 'bold' | 'off';
+  /** Logged QSOs on the map (dots and lines), and the one(s) selected in the logbook (missing = defaults). */
+  qsoColor?: string;
+  qsoSelColor?: string;
 }
 export const HEARD_COLORS = { psk: '#4cc9f0', rbn: '#f5a524' };
+export const QSO_COLORS = { qso: '#ffd166', sel: '#ff4fa3' };
 export const defaultMapOpts = (): MapOpts => ({ spots: true, spotModes: 'filters', labels: false, grids: 'off', qsos: 'off', range: 0 });
 
 export interface RadioTuning {
@@ -318,6 +322,8 @@ export interface Ft8Settings {
   depth: 1 | 2 | 3;     // decoder depth
   txHz: number;         // TX audio offset
   holdTx: boolean;      // keep TX offset when answering (don't move to their frequency)
+  /** DXpedition (Fox/Hound) mode, as a Hound: call above 1000 Hz, send R+rpt where the Fox called you, end at RR73. */
+  hound?: boolean;
   maxRepeats: number;   // give up after this many unanswered transmissions
   autoLog: boolean;     // log automatically when the exchange completes
   cqMod: string;        // 'AUTO' (the program you're activating), '' (plain CQ), POTA, DX, NA…

@@ -1,6 +1,6 @@
 import { batteryExempt, isAndroid, systemColors, type SystemColors } from '../android';
 import { canSendUdp, platform } from '../platform';
-import { HEARD_COLORS, defaultCwKeyer, defaults, defaultTuning, save, rigInfo, isIcom, isNetRig, isFt817Family, NET_PORTS, activationLabel, defaultPtt, defaultSerialLines, type CwKeyerSettings, type RigModel, type Settings, type RadioTuning } from '../settings';
+import { HEARD_COLORS, QSO_COLORS, defaultCwKeyer, defaults, defaultTuning, save, rigInfo, isIcom, isNetRig, isFt817Family, NET_PORTS, activationLabel, defaultPtt, defaultSerialLines, type CwKeyerSettings, type RigModel, type Settings, type RadioTuning } from '../settings';
 import { type MapStyle } from '../offlinemaps';
 import { defaultManualRig } from '../radio/manual';
 import { type Mode, type Radio, type RadioState } from '../radio/types';
@@ -196,7 +196,8 @@ function fillSettingsForm() {
   D.renderPortSelect();
   { const m = D.settings.mapOpts; inp('#moSpots').checked = m.spots; ($('#moModes') as HTMLSelectElement).value = m.spotModes; inp('#moLabels').checked = m.labels; inp('#moGrey').checked = !!m.greyline; inp('#moAct').checked = m.activity !== false;
     ($('#moGrids') as HTMLSelectElement).value = m.grids; ($('#moQsos') as HTMLSelectElement).value = m.qsos; ($('#moRange') as HTMLSelectElement).value = String(m.range);
-    inp('#moHeardPsk').value = m.heardPsk || HEARD_COLORS.psk; inp('#moHeardRbn').value = m.heardRbn || HEARD_COLORS.rbn; ($('#moHeardLines') as HTMLSelectElement).value = m.heardLines || 'thin'; }
+    inp('#moHeardPsk').value = m.heardPsk || HEARD_COLORS.psk; inp('#moHeardRbn').value = m.heardRbn || HEARD_COLORS.rbn; ($('#moHeardLines') as HTMLSelectElement).value = m.heardLines || 'thin';
+    inp('#moQsoCol').value = m.qsoColor || QSO_COLORS.qso; inp('#moQsoSel').value = m.qsoSelColor || QSO_COLORS.sel; }
   void D.strip.fillWfDevices();
   ($('#sRig') as HTMLSelectElement).value = D.settings.rig;
   { const n = D.settings.netRig ?? { host: 'localhost', port: NET_PORTS[D.settings.rig] ?? 4532, maxW: 100 };
@@ -297,6 +298,7 @@ function syncKeyerForm() {
 $('#ckType').addEventListener('change', syncKeyerForm);
 $('#moHeardReset').addEventListener('click', () => {
   inp('#moHeardPsk').value = HEARD_COLORS.psk; inp('#moHeardRbn').value = HEARD_COLORS.rbn;
+  inp('#moQsoCol').value = QSO_COLORS.qso; inp('#moQsoSel').value = QSO_COLORS.sel;
   inp('#moHeardPsk').dispatchEvent(new Event('change', { bubbles: true }));
 });
 $('#ckInput').addEventListener('change', syncKeyerForm);
@@ -389,13 +391,17 @@ function applySettingsForm(final: boolean) {
     lotwUser: inp('#upLotwUser').value.trim().toUpperCase(), lotwPassword: inp('#upLotwPass').value,
     tilesKey: inp('#upTilesKey').value.trim(), tilesSent: D.settings.uploads.tilesSent, parcSent: D.settings.uploads.parcSent };
   D.settings.events = D.readEvents();
+  const qsoColsWas = `${D.settings.mapOpts.qsoColor}|${D.settings.mapOpts.qsoSelColor}`;
   D.settings.mapOpts = { spots: inp('#moSpots').checked, spotModes: ($('#moModes') as HTMLSelectElement).value as Settings['mapOpts']['spotModes'], labels: inp('#moLabels').checked, greyline: inp('#moGrey').checked,
     grids: ($('#moGrids') as HTMLSelectElement).value as Settings['mapOpts']['grids'], qsos: ($('#moQsos') as HTMLSelectElement).value as Settings['mapOpts']['qsos'], range: Number(($('#moRange') as HTMLSelectElement).value) || 0, activity: inp('#moAct').checked,
     // Only kept when changed from the default, so a later change of default reaches people who never picked one.
     heardPsk: inp('#moHeardPsk').value.toLowerCase() !== HEARD_COLORS.psk ? inp('#moHeardPsk').value : undefined,
     heardRbn: inp('#moHeardRbn').value.toLowerCase() !== HEARD_COLORS.rbn ? inp('#moHeardRbn').value : undefined,
+    qsoColor: inp('#moQsoCol').value.toLowerCase() !== QSO_COLORS.qso ? inp('#moQsoCol').value : undefined,
+    qsoSelColor: inp('#moQsoSel').value.toLowerCase() !== QSO_COLORS.sel ? inp('#moQsoSel').value : undefined,
     heardLines: (($('#moHeardLines') as HTMLSelectElement).value as 'thin' | 'bold' | 'off') === 'thin' ? undefined : ($('#moHeardLines') as HTMLSelectElement).value as 'bold' | 'off' };
   D.restyleHeard?.();
+  if (qsoColsWas !== `${D.settings.mapOpts.qsoColor}|${D.settings.mapOpts.qsoSelColor}`) D.mappaneUi.drawLogOnMap();
   D.mappaneUi.mapLayersDirty = true;
   if ($('#activity').hidden !== !D.settings.mapOpts.activity) { $('#activity').hidden = !D.settings.mapOpts.activity; setTimeout(() => D.mappaneUi.map?.invalidateSize(), 50); if (D.settings.mapOpts.activity) D.renderSpots(); }
   { const c = { ...D.settings.companion, enabled: inp('#cpOn').checked, wsjtxPort: Number(inp('#cpWsjtx').value) || 2238, js8Port: Number(inp('#cpJs8').value) || 2242 };

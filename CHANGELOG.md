@@ -3,6 +3,11 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **FT8 Hound mode** for DXpeditions running WSJT-X's Fox mode: tick Hound beside Hold Tx. Calls above 1000 Hz,
+  sends the R+report where the Fox called you, logs at the Fox's RR73 without a 73, then goes back to your calling
+  offset; calling stops after 2 minutes unless you press Enable TX again.
+- **QSO colours on the map:** pick the colour of logged QSOs (dots and lines) and of the ones selected in the logbook
+  (Settings → Display → Map).
 - **Review fixes:** FT8 says why it won't call a station when both calls are portable/nonstandard (FT8 can't carry
   two); the "Put selected in an activation" window lays out properly on phones; "What's new" opens at your
   version's notes, and the "Updated" note replaces an older "is out" note instead of being lost.

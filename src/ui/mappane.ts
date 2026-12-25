@@ -1,6 +1,6 @@
 import L from 'leaflet';
 import { addBasemap, setMapStyle, type Basemap } from '../basemap';
-import { save, activationLabel, type Settings } from '../settings';
+import { save, activationLabel, QSO_COLORS, type Settings } from '../settings';
 import { areaBounds, savedAreas, type MapStyle } from '../offlinemaps';
 import { modeClass, modeKey, type Spot } from '../spots/spots';
 import { BANDS, bandOf, FT4_FREQS, FT8_FREQS } from '../bands';
@@ -166,8 +166,10 @@ function drawQsoTarget() {
 // ---- Logbook on the map: a line from where I was to each QSO shown in the logbook ----
 let logMapLayer: L.LayerGroup | null = null;
 const logMapItems = new Map<string, { line: L.Polyline; dot: L.CircleMarker }>();
-const LOG_LINE = { color: '#ffd166', weight: 1.2, opacity: 0.45 };
-const LOG_SEL = { color: '#ff4fa3', weight: 3, opacity: 1 };
+const qsoCol = () => D.settings.mapOpts.qsoColor || QSO_COLORS.qso;
+const selCol = () => D.settings.mapOpts.qsoSelColor || QSO_COLORS.sel;
+const logLine = () => ({ color: qsoCol(), weight: 1.2, opacity: 0.45 });
+const logSel = () => ({ color: selCol(), weight: 3, opacity: 1 });
 function drawLogOnMap() {
   logMapLayer?.remove(); logMapLayer = null; logMapItems.clear();
   if (!map || D.pane() !== 'map' || !D.logShown()) return;
@@ -177,8 +179,8 @@ function drawLogOnMap() {
     const to = qsoLatLon(q), from = gridToLatLon(q.myGrid || D.settings.myGrid);
     if (!to || !from) continue;
     const pts = greatCircle(from, to);
-    const line = L.polyline(pts, { ...LOG_LINE, interactive: false });
-    const dot = L.circleMarker(pts.at(-1)!, { radius: 4, weight: 1, color: '#0f1419', fillColor: '#ffd166', fillOpacity: 0.95 })
+    const line = L.polyline(pts, { ...logLine(), interactive: false });
+    const dot = L.circleMarker(pts.at(-1)!, { radius: 4, weight: 1, color: '#0f1419', fillColor: qsoCol(), fillOpacity: 0.95 })
       .bindTooltip(`<b>${esc(q.call)}</b> ${q.timeOn.slice(0, 16).replace('T', ' ')}z · ${esc(q.mode)} · ${(q.freqHz / 1000).toFixed(1)} kHz${q.theirRef ? ` · ${esc(q.theirSig ?? '')} ${esc(q.theirRef)}` : ''}`)
       .on('click', () => { D.selectLog(q.id, 'only'); document.querySelector(`#logList tr[data-id="${q.id}"]`)?.scrollIntoView({ block: 'nearest' }); });
     line.addTo(logMapLayer); dot.addTo(logMapLayer);
@@ -190,8 +192,8 @@ function drawLogOnMap() {
 function styleLogMap() {
   for (const [id, it] of logMapItems) {
     const on = D.logSel.has(id);
-    it.line.setStyle(on ? LOG_SEL : LOG_LINE);
-    it.dot.setStyle(on ? { fillColor: '#ff4fa3', radius: 7 } : { fillColor: '#ffd166', radius: 4 });
+    it.line.setStyle(on ? logSel() : logLine());
+    it.dot.setStyle(on ? { fillColor: selCol(), radius: 7 } : { fillColor: qsoCol(), radius: 4 });
     if (on) { it.line.bringToFront(); it.dot.bringToFront(); }
   }
 }
@@ -232,7 +234,7 @@ function renderMapExtras() {
       if (mo.qsos === 'activation' && (q.timeOn.slice(0, 10) !== today || (label && q.myRef !== label))) continue;
       const pt = q.grid ? gridToLatLon(q.grid) : null;
       if (!pt) continue;
-      L.circleMarker(pt, { radius: 4, weight: 1, color: '#0f1419', fillColor: '#ffd166', fillOpacity: 0.9 })
+      L.circleMarker(pt, { radius: 4, weight: 1, color: '#0f1419', fillColor: qsoCol(), fillOpacity: 0.9 })
         .bindTooltip(`<b>${esc(q.call)}</b> ${q.timeOn.slice(0, 16).replace('T', ' ')}z ${esc(q.mode)}`).addTo(extraLayer);
     }
   }

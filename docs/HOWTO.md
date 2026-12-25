@@ -284,7 +284,8 @@ From the top:
   table** in Settings → Display → Map to give the map that room). **Heard me** on the map shows who has reported
   hearing you lately (PSK Reporter receivers and RBN skimmers), with a line to each; hover the button for how many
   and the farthest; pick their colours and thin,
-  bold or no lines in Settings → Display → Map if they're hard to see on your map style. On the Digital screen in
+  bold or no lines in Settings → Display → Map if they're hard to see on your map style. The colours of your logged
+  QSOs on the map (and of the ones selected in the logbook) are set there too. On the Digital screen in
   JS8, stations heard with a grid show on the map too (orange if they called you; click one to answer it).
 - **Log bar** (bottom): always there for logging.
 
@@ -549,6 +550,13 @@ the settings):
   does (`<W1AW/5AR> K7STY`, `<W1AW/5AR> K7STY R+06`, `W1AW/5AR <K7STY> 73`), with no grid in the first call, and fills
   in your call and your partner's when they arrive hashed. A call shown as `<...>` fills in once that station is
   heard sending its full call.
+- **Hound mode (DXpeditions):** a DXpedition running WSJT-X's Fox mode transmits in the 1st slot below 1000 Hz,
+  often to several stations at once, and only listens for callers above 1000 Hz. Tick **Hound** (next to Hold Tx),
+  then click the DXpedition's CQ. DitDahDeck calls it above 1000 Hz (moving your Tx offset there if it was lower);
+  when the Fox sends your report, your R+report goes out where the Fox called you (300 Hz away if it has to be sent
+  again); the Fox's RR73 ends the QSO and logs it, with no 73, and your offset goes back to where you were calling.
+  Calling stops after 2 minutes unless you press Enable TX again, as in WSJT-X, and CQ is off while Hound is ticked.
+  Untick it for normal FT8. SuperFox (WSJT-X 2.7's single wide Fox signal) isn't decoded.
 - **Two answers in one message:** DXpeditions and busy portable stations often finish one QSO and start the next
   in a single message, `K7STY RR73; W6CZ <W1AW/5AR> -10`. DitDahDeck reads the part for your call, whichever half it
   is.

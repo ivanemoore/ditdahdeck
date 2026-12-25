@@ -98,6 +98,7 @@ export const ft8Html = (programs: string[]) => `
       <select id="f8Even" class="sm" aria-label="Transmit slot"><option value="1">Tx 1st</option><option value="0">Tx 2nd</option></select>
       <button class="sm" id="f8Lane" title="Move your Tx offset to the clearest spot: no signals decoded there in the last minute and nothing showing on the waterfall. The green marks on the scale are the open lanes.">Find spot</button>
       <label class="hint" title="Keep your Tx offset when answering"><input type="checkbox" id="f8Hold" /> Hold Tx</label>
+      <label class="hint f8houndset" title="DXpedition (Fox/Hound) mode: for a DXpedition running WSJT-X as Fox. You call above 1000 Hz; when the Fox sends your report, your R+report goes where the Fox called you; the QSO ends and logs at RR73 (no 73). Calling stops after 2 minutes unless you press Enable TX again."><input type="checkbox" id="f8Hound" /> Hound</label>
       <label class="hint f8lvlset" title="Transmit audio level: raise until power stops rising (no ALC)">TX level <input type="range" id="f8Level" min="0.02" max="1" step="0.01" /> <span id="f8LevelV" class="mono"></span></label>
     </div>
   </div>
@@ -248,6 +249,7 @@ export function initFt8(deps: Ft8Deps) {
   // ---------------- Controls ----------------
   $<HTMLInputElement>('f8TxHz').value = String(S().txHz);
   $<HTMLInputElement>('f8Hold').checked = S().holdTx;
+  $<HTMLInputElement>('f8Hound').checked = !!S().hound;
   $<HTMLSelectElement>('f8Hunt').value = S().hunt;
   $<HTMLSelectElement>('f8HuntProg').value = S().huntProgram;
   S().autoCall = S().hunt !== 'off'; // picking a Hunt mode means hunting
@@ -263,6 +265,15 @@ export function initFt8(deps: Ft8Deps) {
     setTxHz(Number.isFinite(v) ? v : 1500);
   });
   $<HTMLInputElement>('f8Hold').addEventListener('change', (e) => { S().holdTx = (e.target as HTMLInputElement).checked; deps.save(); });
+  $<HTMLInputElement>('f8Hound').addEventListener('change', (e) => {
+    S().hound = (e.target as HTMLInputElement).checked; deps.save();
+    if (S().hound) {
+      if (qso.cqMode && qso.stage !== 'idle') cqOff();
+      houndCallHz();
+      mineNote('Hound mode on: click the DXpedition\'s CQ to call it. You call above 1000 Hz; its report moves you to where it called you; RR73 ends and logs the QSO.');
+    } else mineNote('Hound mode off: normal FT8');
+    renderQso();
+  });
   const showLevel = () => { $<HTMLInputElement>('f8Level').value = String(S().level); $('f8LevelV').textContent = `${Math.round(S().level * 100)}%`; };
   showLevel();
   $<HTMLInputElement>('f8Level').addEventListener('input', (e) => {
@@ -365,6 +376,24 @@ export function initFt8(deps: Ft8Deps) {
     deps.save();
     drawScale();
   }
+
+  // ---------------- Hound (FT8 DXpedition mode) ----------------
+  // The Fox transmits in the 1st slot below 1000 Hz and only listens for callers above 1000 Hz. A Hound calls there,
+  // sends its R+report where the Fox called it (300 Hz up or down on a repeat), and logs at RR73 without sending 73.
+  const houndOn = () => !!S().hound && engine.mode === 'FT8';
+  const hound = { callHz: 0, foxHz: 0, since: 0 };
+  /** Put the Tx offset in the callers' range (1000–2900 Hz), in a clear lane if there is one; remember it. */
+  function houndCallHz() {
+    if (S().txHz < 1000) {
+      updateLanes();
+      const o = { width: sigWidth() + 10, min: 1000, max: 2900 };
+      const b = bestSpot(lanes.filter((l) => l.hi > 1000).map((l) => ({ ...l, lo: Math.max(l.lo, 1000) })), o, 1500);
+      setTxHz(b?.hz ?? (hound.callHz >= 1000 ? hound.callHz : 1500));
+    }
+    hound.callHz = S().txHz;
+  }
+  /** Back to calling frequency after a Hound QSO ends. */
+  function houndBack() { if (hound.callHz >= 1000 && S().txHz !== hound.callHz) setTxHz(hound.callHz); }
 
   // ---------------- Worked-before context ----------------
   let ctxCache: { key: string; ctx: HuntCtx } | null = null;
@@ -585,6 +614,7 @@ export function initFt8(deps: Ft8Deps) {
   $('f8Cq').addEventListener('click', async () => {
     if (qso.cqMode) { cqOff(); return; } // CQ is a toggle
     if (!checkReady()) return;
+    if (houndOn()) { deps.flash('Hound mode is for calling a DXpedition: untick Hound to call CQ', true); return; }
     if (S().hunt !== 'off') { S().hunt = 'off'; S().autoCall = false; deps.save(); syncHuntUi(); }
     const w = await deps.cqWord();
     if (w === null) return;
@@ -608,6 +638,7 @@ export function initFt8(deps: Ft8Deps) {
   async function enableTx() {
     if (!txEnabled && deps.powerOk && !(await deps.powerOk())) { deps.flash('Not transmitting'); return; }
     txEnabled = true;
+    hound.since = Date.now();
     const t = engine.now();
     const slot = engine.slotOf(t);
     if ((t - slot) < 1500 && engine.isEven(slot) === txEven) void sendIn(slot);
@@ -621,6 +652,15 @@ export function initFt8(deps: Ft8Deps) {
   async function sendIn(slot: number) {
     if (!txEnabled || transmitting || scheduledSlot === slot) return;
     if (!deps.radio() || !deps.state().connected) { deps.flash('Connect the radio to transmit', true); halt(false); return; }
+    if (houndOn()) {
+      // Calling a Fox: keep above 1000 Hz, and stop after 2 minutes unless Enable TX is pressed again (as WSJT-X does).
+      if (qso.stage === 'call' && S().txHz < 1000) houndCallHz();
+      if (qso.stage === 'call' && hound.since && Date.now() - hound.since > 120_000) {
+        txEnabled = false; hound.since = 0;
+        mineNote('Hound: stopped calling after 2 minutes. Press Enable TX to keep calling.');
+        renderQso(); return;
+      }
+    }
     const msg = txMessage(qso, me());
     if (!msg) { txEnabled = false; renderQso(); return; }
     scheduledSlot = slot;
@@ -636,6 +676,9 @@ export function initFt8(deps: Ft8Deps) {
       mineRow(slot, `<span class="k tx">TX</span><span class="hz">${S().txHz}</span><span class="msg">${esc(msg)}</span>`, 'mine');
       const before = qso;
       qso = afterTx(qso, S().maxRepeats);
+      // Hound: a repeated R+report goes 300 Hz away from where the Fox called (staying below 1000 Hz).
+      if (houndOn() && before.stage === 'rreport' && qso.stage === 'rreport' && hound.foxHz) setTxHz(hound.foxHz + 300 <= 950 ? hound.foxHz + 300 : Math.max(200, hound.foxHz - 300));
+      if (houndOn() && qso.stage === 'done') houndBack();
       if (qso.stage === 'done') {
         if (qso.note && qso.partner) {
           gaveUp.set(qso.partner, Date.now());
@@ -734,17 +777,24 @@ export function initFt8(deps: Ft8Deps) {
 
     // Drive the sequence with messages addressed to us.
     const prev = qso;
-    for (const { d, p } of parsed) {
-      if (p.to !== my) continue;
+    for (const { d, p: p0 } of parsed) {
+      if (p0.to !== my) continue;
       if (qso.stage === 'idle' || (qso.stage === 'done' && !qso.cqMode)) continue;
+      // A Fox's combined message names it by a short hash; if that didn't resolve, it's still my partner answering.
+      const p = houndOn() && qso.partner && p0.from === '...' ? { ...p0, from: qso.partner } : p0;
       qso = onDecode(qso, p, d.snr, d.freq, my);
       if (qso !== prev) {
         if (!qsoStart) qsoStart = slot;
-        if (!S().holdTx && !qso.cqMode) setTxHz(Math.round(d.freq));
+        if (houndOn()) {
+          if (qso.stage === 'rreport' && prev.stage !== 'rreport') { hound.foxHz = Math.round(d.freq); setTxHz(hound.foxHz); }
+          // RR73 ends a Hound QSO: no 73.
+          if (qso.stage === '73') qso = { ...qso, stage: 'done' };
+        } else if (!S().holdTx && !qso.cqMode) setTxHz(Math.round(d.freq));
         break;
       }
     }
     if (qso.logReady && !qso.logged) finishQso();
+    if (houndOn() && qso.stage === 'done' && prev.stage !== 'done') { houndBack(); if (!takeNext()) txEnabled = false; }
     // Anyone else calling us joins the line; the line is worked when the current QSO ends.
     seenAgain(parsed);
     pruneQueue(parsed);
@@ -1091,7 +1141,8 @@ export function initFt8(deps: Ft8Deps) {
       // Transmit in the other slot to theirs.
       txEven = !engine.isEven(w.slot);
       $<HTMLSelectElement>('f8Even').value = txEven ? '1' : '0';
-      if (!S().holdTx) setTxHz(Math.round(w.freq));
+      if (houndOn()) houndCallHz();
+      else if (!S().holdTx) setTxHz(Math.round(w.freq));
     }
     mineNote(`Next in line: ${w.call}${waiting.length ? ` (${waiting.length} still waiting)` : ''}`);
     if (qso.logReady) finishQso();
@@ -1135,7 +1186,8 @@ export function initFt8(deps: Ft8Deps) {
     qsoStart = d.slot;
     txEven = !engine.isEven(d.slot);
     $<HTMLSelectElement>('f8Even').value = txEven ? '1' : '0';
-    if (!S().holdTx) setTxHz(Math.round(d.freq));
+    if (houndOn()) houndCallHz();
+    else if (!S().holdTx) setTxHz(Math.round(d.freq));
     scheduledSlot = -1;
     restartSlot = -1;
     engine.haltTx();
