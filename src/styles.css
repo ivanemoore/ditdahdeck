@@ -1968,3 +1968,5 @@ tr.flashrow td { animation: flashrow 2.4s ease-out; }
 /* FT8 Hound mode switch: stands out while it's on */
 .f8houndset:has(input:checked) { color: var(--accent-text, var(--accent)); font-weight: 600; }
 .houndtag { color: var(--accent-text, var(--accent)); margin-right: 4px; }
+/* A map tooltip overlapping the buttons over the map: they step back under it (see mappane.ts). */
+.heardbox.undertip, #map .leaflet-top.undertip { z-index: 350 !important; opacity: .35; }

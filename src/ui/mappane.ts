@@ -68,6 +68,18 @@ const customTiles = () => ((D.settings as Settings & { tileUrl?: string }).tileU
 function ensureMap() {
   if (map || !D.showMap()) return;
   map = L.map('map', { worldCopyJump: true, zoomControl: true, attributionControl: true }).setView([30, -40], 2);
+  // A marker's tooltip is drawn inside the map's panes, under the buttons over the map (Heard me, zoom). While one is
+  // open, any of those buttons it overlaps steps back under it.
+  const overMap = () => [...document.querySelectorAll<HTMLElement>('.view-map .heardbox, #map .leaflet-top')];
+  map.on('tooltipopen', (e) => {
+    const t = (e as L.TooltipEvent).tooltip.getElement()?.getBoundingClientRect();
+    if (!t) return;
+    for (const el of overMap()) {
+      const r = el.getBoundingClientRect();
+      el.classList.toggle('undertip', !(r.right < t.left || r.left > t.right || r.bottom < t.top || r.top > t.bottom));
+    }
+  });
+  map.on('tooltipclose', () => { for (const el of overMap()) el.classList.remove('undertip'); });
   basemap = addBasemap(map, customTiles(), 16);
   drawSavedAreas();
   markers = L.layerGroup().addTo(map);

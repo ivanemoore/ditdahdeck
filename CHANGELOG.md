@@ -3,6 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Map tooltips no longer hide under the buttons:** when a spot's or contact's popup text overlaps Heard me or the
+  zoom buttons, those fade back under it until the popup closes.
 - **FT8 CQ kept stopping after one QSO:** the station's 73, arriving after you'd sent RR73 and gone back to CQ, was
   taken as a new QSO that was already over, and transmitting stopped. While calling CQ, a late 73/RR73/RRR is now
   ignored, and a CQ run always goes back to CQ.
