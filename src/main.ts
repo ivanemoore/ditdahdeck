@@ -97,6 +97,7 @@ import { areaBounds, forgetAllAreas, pruneAreas, savedAreas, type MapStyle } fro
 import { spottedHamSource } from './spots/spottedham';
 import { initDigiStrip, radioAudioDevice } from './ui/digistrip';
 import { hubState, setHubLog, useRadioAudio, type AudioUse } from './audiohub';
+import { setNativeAudioLog, usbAudioInfo } from './nativeaudio';
 import { appHtml, RIG_MODES, type Pane } from './ui/markup';
 import { initSetup } from './ui/setup';
 import { captureErrors, clearErrors, diagReport, loadErrors, noteError } from './diag';
@@ -120,7 +121,7 @@ const inp = (sel: string) => $(sel) as HTMLInputElement;
 const DEV_DEMO = new URLSearchParams(location.search).has('demo');
 let settings: Settings = load();
 setAudioRate(settings.audioRate);
-setTimeout(() => { setAudioLog((d, t) => log(d, t)); setHubLog((m) => log('err', m), (m) => log('info', m)); if (platform === 'android') void watchAndroidUsb((d, t) => log(d, t)); }, 0);
+setTimeout(() => { setAudioLog((d, t) => log(d, t)); setHubLog((m) => log('err', m), (m) => log('info', m)); setNativeAudioLog((d, m) => log(d, m)); if (platform === 'android') void watchAndroidUsb((d, t) => log(d, t)); }, 0);
 let radio: (Radio & { stopCw?: () => void }) | null = null;
 let st: RadioState = emptyState();
 let step = 1000;
@@ -5515,6 +5516,11 @@ setTimeout(() => setup.maybeFirstRun(), 400);
   $('#btnDiag').addEventListener('click', async () => {
     let audio = { inputs: [] as string[], outputs: [] as string[] };
     try { const a = await listAudioDevices(); audio = { inputs: a.inputs.map((x) => x.label), outputs: a.outputs.map((x) => x.label) }; } catch { /* no permission */ }
+    const u = await usbAudioInfo();
+    if (u) {
+      const h = hubState() as { open: boolean; native?: boolean };
+      audio.outputs.push(`[Android: USB sound card in ${u.usbIn ? 'yes' : 'no'}, out ${u.usbOut ? 'yes' : 'no'}${u.name ? ` (${u.name})` : ''}; radio audio ${h.open ? (h.native ? 'through Android' : 'through the web engine') : 'not open'}]`);
+    }
     const text = diagReport({
       version: __APP_VERSION__, platform, userAgent: navigator.userAgent, settings, radio: { ...st, rig: settings.rig },
       audio, catLog: [...consoleEl.children].map((x) => x.textContent ?? ''), qsoCount: qsos.length, importedCount: history.qsos.length,

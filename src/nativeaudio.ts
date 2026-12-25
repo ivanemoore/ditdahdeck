@@ -17,6 +17,10 @@ const plugin = (): Plugin | null => {
   return p?.start ? p : null;
 };
 
+let nlog: ((dir: 'info' | 'err', m: string) => void) | null = null;
+export function setNativeAudioLog(f: typeof nlog) { nlog = f; }
+let lastOut = '';
+
 /** Native radio audio is available (the Android app, with a build that has it). */
 export const nativeAudio = () => !!plugin();
 
@@ -87,7 +91,9 @@ export async function playNative(samples: Float32Array, rate: number, level: num
   const done = new Promise<boolean>((res) => { finish = res; });
   const sub = await p.addListener('playDone', (e: { completed?: boolean }) => { sub.remove(); finish(!!e?.completed); });
   try {
-    await p.play({ data: int16ToB64(toPcm(samples, level)), rate });
-  } catch (e) { sub.remove(); throw e; }
+    const r = await p.play({ data: int16ToB64(toPcm(samples, level)), rate });
+    const note = `Transmit audio: Android audio to ${r.device || 'the USB sound card'} (level ${Math.round(level * 100)}%)`;
+    if (note !== lastOut) { lastOut = note; nlog?.('info', note); }
+  } catch (e) { sub.remove(); nlog?.('err', `Transmit audio to the USB sound card failed: ${(e as Error).message}`); throw e; }
   return { done, stop() { void p.stopPlay().catch(() => undefined); } };
 }

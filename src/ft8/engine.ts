@@ -254,9 +254,13 @@ export class Ft8Engine {
   // ---- Android: transmit audio through Android's own audio system, straight to the radio's USB sound card ----
   private nativePb: NativePlayback | null = null;
   private nativeKeyed = false;
+  private noUsbNoted = false;
   private async useNativeOut() {
     if (!nativeAudio()) return false;
-    return !!(await usbAudioInfo())?.usbOut;
+    const info = await usbAudioInfo();
+    if (info?.usbOut) { this.noUsbNoted = false; return true; }
+    if (!this.noUsbNoted) { this.noUsbNoted = true; this.onError?.('No USB sound card output found: transmit audio goes to the phone\'s default output (a Bluetooth headset, if one is connected), not the radio'); }
+    return false;
   }
   private transmitNative(msg: string, wave: Float32Array, slot: number): Promise<boolean> {
     const startAt = slot + TX_START_S * 1000;
