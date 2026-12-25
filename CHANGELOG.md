@@ -3,6 +3,10 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Android: reconnecting after a USB drop works.** Each reconnect attempt used to leave the old connection listening
+  to the radio, so every reply arrived several times and the old connections kept reporting "Radio connection lost",
+  which set off more reconnects and finally "The radio keeps disconnecting". Now only the newest connection hears the
+  port, an old one closing late can't close the new one, and a failed attempt lets go of the port.
 - **Spot me / Re-spot:** the activation bar's button says **Spot me** until this activation has been spotted, and opens
   the spot window (frequency, mode and comment) for that first spot; then it becomes **Re-spot**. An empty frequency
   in the spot window now says so instead of doing nothing.

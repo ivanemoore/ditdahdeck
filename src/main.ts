@@ -2857,8 +2857,9 @@ let dropTimes: number[] = [];
 async function attach(r: Radio & { stopCw?: () => void }, quiet = false): Promise<boolean> {
   usePttMethod(r);
   radio = r;
-  r.onState = onRadioState;
-  r.onLog = log;
+  // Only the current radio speaks: an old one (dropped, or a reconnect attempt that failed) can't report a "disconnect".
+  r.onState = (s) => { if (radio === r) onRadioState(s); };
+  r.onLog = (dir, text) => { if (radio === r || !radio) log(dir, text); };
   userDisconnect = false;
   // Opened on the Digital screen: don't record where the radio is until it has gone back to the last frequency.
   if (settings.ft8Mode) digiRestoringUntil = Date.now() + 15000;
@@ -2880,6 +2881,8 @@ async function attach(r: Radio & { stopCw?: () => void }, quiet = false): Promis
     log('err', (e as Error).message);
     if (!quiet) alert((e as Error).message);
     radio = null;
+    // Let go of the port this attempt opened, so it doesn't linger.
+    await r.disconnect().catch(() => undefined);
     render(emptyState());
     return false;
   }

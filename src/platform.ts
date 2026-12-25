@@ -161,6 +161,8 @@ export async function watchAndroidUsb(log: (dir: 'info' | 'err', text: string) =
   try { await capPlugin('RigSerial').addListener('usb', (ev: { event: string; name?: string }) => usbLog?.(ev.event === 'detached' ? 'err' : 'info', `USB device ${ev.event}: ${ev.name ?? '?'}`)); } catch { /* not Android */ }
 }
 
+/** The USB serial port the Android app has open belongs to one transport at a time (the plugin has one CAT port). */
+let activeUsb: AndroidUsbTransport | null = null;
 export class AndroidUsbTransport implements Transport {
   /** Opened the remembered port without asking. */
   autoPicked = false;
@@ -196,12 +198,28 @@ export class AndroidUsbTransport implements Transport {
 
   async open() {
     const plugin = capPlugin('RigSerial');
-    this.listeners.push(await plugin.addListener('data', (ev: { data: string }) => this.onData?.(unb64(ev.data))));
-    this.listeners.push(await plugin.addListener('closed', (ev: { reason?: string }) => { usbLog?.('err', `USB serial read stopped: ${ev?.reason ?? 'no reason given'}`); this.onClose?.(); }));
-    await plugin.open({
-      deviceId: this.dev.deviceId, port: this.dev.port,
-      baudRate: this.settings.baudRate, stopBits: this.settings.stopBits,
-    });
+    // An earlier connection (dropped, or a reconnect attempt that got no answer) stops hearing the port: otherwise every
+    // reply reaches every old radio, and the old ones report "disconnected" over and over.
+    if (activeUsb && activeUsb !== this) activeUsb.dropListeners();
+    activeUsb = this;
+    this.listeners.push(await plugin.addListener('data', (ev: { data: string }) => { if (activeUsb === this) this.onData?.(unb64(ev.data)); }));
+    this.listeners.push(await plugin.addListener('closed', (ev: { reason?: string }) => {
+      if (activeUsb !== this) return;
+      usbLog?.('err', `USB serial read stopped: ${ev?.reason ?? 'no reason given'}`);
+      activeUsb = null;
+      this.dropListeners();
+      this.onClose?.();
+    }));
+    try {
+      await plugin.open({
+        deviceId: this.dev.deviceId, port: this.dev.port,
+        baudRate: this.settings.baudRate, stopBits: this.settings.stopBits,
+      });
+    } catch (e) {
+      this.dropListeners();
+      if (activeUsb === this) activeUsb = null;
+      throw e;
+    }
     // DTR and RTS off unless the radio needs one on ((tr)uSDX: DTR) or Settings says so (some radios key on them).
     try { await plugin.setSignals({ dtr: !!this.settings.dtr, rts: !!this.settings.rts }); } catch { /* older app */ }
   }
@@ -209,8 +227,14 @@ export class AndroidUsbTransport implements Transport {
   /** Switch one of the port's lines (PTT or CW keying on the CAT port). */
   async setLine(line: KeyLine, on: boolean) { await capPlugin('RigSerial').setSignals(line === 'dtr' ? { dtr: on } : { rts: on }); }
   async close() {
+    this.dropListeners();
+    // Only close the port if it's still ours: an old connection closing late mustn't close the new one.
+    if (activeUsb !== this) return;
+    activeUsb = null;
     try { await capPlugin('RigSerial').close(); } catch { /* ignore */ }
-    this.listeners.forEach((l) => l.remove());
+  }
+  private dropListeners() {
+    this.listeners.forEach((l) => { try { l.remove(); } catch { /* gone */ } });
     this.listeners = [];
   }
 }

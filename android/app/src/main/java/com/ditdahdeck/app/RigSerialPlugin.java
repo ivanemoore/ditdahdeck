@@ -28,12 +28,12 @@ import java.util.List;
 
 /** Native USB serial for radios (CP210x, FTDI, CH34x, Prolific, CDC-ACM) via usb-serial-for-android. */
 @CapacitorPlugin(name = "RigSerial")
-public class RigSerialPlugin extends Plugin implements SerialInputOutputManager.Listener {
+public class RigSerialPlugin extends Plugin {
     private static final String ACTION_USB_PERMISSION = "com.ditdahdeck.app.USB_PERMISSION";
-    private UsbSerialPort port;
+    private volatile UsbSerialPort port;
     /** Second port used only for CW keying with DTR/RTS (e.g. the FT-710's Standard COM port). */
     private UsbSerialPort keyPort;
-    private SerialInputOutputManager io;
+    private volatile SerialInputOutputManager io;
 
     private BroadcastReceiver usbWatch;
 
@@ -109,6 +109,8 @@ public class RigSerialPlugin extends Plugin implements SerialInputOutputManager.
     }
 
     private void doOpen(PluginCall call, UsbSerialDriver drv) {
+        // Work on a local port until it's fully set up: a late error from the previous port's reader can't null it.
+        UsbSerialPort p = null;
         try {
             closePort();
             int idx = call.getInt("port", 0);
@@ -116,15 +118,19 @@ public class RigSerialPlugin extends Plugin implements SerialInputOutputManager.
             int stop = call.getInt("stopBits", 1) == 2 ? UsbSerialPort.STOPBITS_2 : UsbSerialPort.STOPBITS_1;
             UsbDeviceConnection conn = usb().openDevice(drv.getDevice());
             if (conn == null) { call.reject("Could not open USB device"); return; }
-            port = drv.getPorts().get(idx);
-            port.open(conn);
-            port.setParameters(baud, 8, stop, UsbSerialPort.PARITY_NONE);
-            try { port.setDTR(false); port.setRTS(false); } catch (Exception ignored) {}
-            io = new SerialInputOutputManager(port, this);
-            io.start();
+            p = drv.getPorts().get(idx);
+            p.open(conn);
+            p.setParameters(baud, 8, stop, UsbSerialPort.PARITY_NONE);
+            try { p.setDTR(false); p.setRTS(false); } catch (Exception ignored) {}
+            PortListener l = new PortListener();
+            SerialInputOutputManager m = new SerialInputOutputManager(p, l);
+            l.owner = m;
+            synchronized (this) { port = p; io = m; }
+            m.start();
             call.resolve();
         } catch (Exception e) {
-            closePort();
+            if (p != null) { try { p.close(); } catch (Exception ignored) {} }
+            synchronized (this) { if (port == p) { port = null; io = null; } }
             call.reject("Open failed: " + e.getMessage());
         }
     }
@@ -191,21 +197,28 @@ public class RigSerialPlugin extends Plugin implements SerialInputOutputManager.
     }
 
     private void closePort() {
-        if (io != null) { io.stop(); io = null; }
-        if (port != null) { try { port.close(); } catch (Exception ignored) {} port = null; }
+        SerialInputOutputManager m; UsbSerialPort p;
+        synchronized (this) { m = io; p = port; io = null; port = null; }
+        if (m != null) { try { m.stop(); } catch (Exception ignored) {} }
+        if (p != null) { try { p.close(); } catch (Exception ignored) {} }
     }
 
-    @Override public void onNewData(byte[] data) {
-        JSObject o = new JSObject();
-        o.put("data", Base64.encodeToString(data, Base64.NO_WRAP));
-        notifyListeners("data", o);
-    }
-
-    @Override public void onRunError(Exception e) {
-        closePort();
-        JSObject o = new JSObject();
-        o.put("reason", e == null ? "unknown" : e.getClass().getSimpleName() + ": " + e.getMessage());
-        notifyListeners("closed", o);
+    /** One per opened port: events from a reader that has since been replaced or closed are ignored. */
+    private class PortListener implements SerialInputOutputManager.Listener {
+        volatile SerialInputOutputManager owner;
+        @Override public void onNewData(byte[] data) {
+            if (owner != io) return;
+            JSObject o = new JSObject();
+            o.put("data", Base64.encodeToString(data, Base64.NO_WRAP));
+            notifyListeners("data", o);
+        }
+        @Override public void onRunError(Exception e) {
+            synchronized (RigSerialPlugin.this) { if (owner != io) return; }
+            closePort();
+            JSObject o = new JSObject();
+            o.put("reason", e == null ? "unknown" : e.getClass().getSimpleName() + ": " + e.getMessage());
+            notifyListeners("closed", o);
+        }
     }
 
     @Override protected void handleOnDestroy() {
