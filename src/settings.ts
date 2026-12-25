@@ -179,6 +179,7 @@ export interface MapOpts {
   greyline?: boolean;             // shade the night side
   qsos: 'off' | 'today' | 'activation' | 'all'; // my logged contacts with a known location
   range: number;                  // range rings (miles), 0 = off
+  activity?: boolean;             // the band activity table under the map (missing = shown)
 }
 export const defaultMapOpts = (): MapOpts => ({ spots: true, spotModes: 'filters', labels: false, grids: 'off', qsos: 'off', range: 0 });
 

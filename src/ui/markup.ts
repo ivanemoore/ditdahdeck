@@ -2,6 +2,7 @@
 import { lookMenuHtml } from '../wfview';
 import { activateHtml } from '../activate';
 import { icon } from './icons';
+import { MAP_STYLES } from '../offlinemaps';
 import { BANDS } from '../bands';
 import { EVENT_TEMPLATES } from '../events';
 import { ft8Html } from '../ft8/panel';
@@ -127,7 +128,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <div class="view-map" id="mapView" ${pane() === 'map' ? '' : 'hidden'}>
         <div id="map"></div>
         <div class="heardbox"><button class="sm" id="btnHeard" title="Who's hearing you right now? PSK Reporter (digital) and the Reverse Beacon Network (CW)">Heard me</button><select class="sm" id="heardWin" title="How far back" hidden>${[1, 3, 5, 15, 30, 60].map((m) => `<option value="${m}" ${m === 15 ? 'selected' : ''}>${m}m</option>`).join('')}</select><button class="sm" id="heardRefresh" title="Refresh now (it also refreshes every minute)" hidden>⟳</button><span class="hint" id="heardInfo"></span></div>
-        <table class="activity" id="activity"></table>
+        <table class="activity" id="activity" ${settings.mapOpts.activity === false ? 'hidden' : ''}></table>
       </div>
       <div class="view-band" id="bandView" ${pane() === 'band' ? '' : 'hidden'}>
         <div class="pane-head"><b>Band map</b>
@@ -877,6 +878,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow">Spots shown <select id="moModes"><option value="filters">Same as the spot list</option><option value="cw">CW only</option><option value="ssb">Phone only</option><option value="data">Data only</option><option value="cw+ssb">CW and phone</option></select></label>
       <label><span><input type="checkbox" id="moLabels" /> Callsign labels</span></label>
       <label><span><input type="checkbox" id="moGrey" /> Day and night (greyline)</span></label>
+      <label title="The table of spots by band and continent under the map"><span><input type="checkbox" id="moAct" /> Band activity table</span></label>
     </div>
     <div class="row">
       <label class="grow">Grid squares <select id="moGrids"><option value="off">Off</option><option value="worked">Worked grids</option><option value="unworked">Not-worked grids</option><option value="both">Worked and not-worked</option></select></label>
@@ -884,7 +886,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label style="width:140px">Range ring <select id="moRange"><option value="0">Off</option>${[100, 250, 500, 1000, 2000].map((n) => `<option value="${n}">${n} ${settings.units}</option>`).join('')}</select></label>
     </div>
     <p class="hint">Not-worked grids are drawn for the part of the world on screen (zoom in to see them). In Digital mode the map shows only spots for the digital mode you're on.</p>
-    <label>Map style <select id="sMapStyle"><option value="dark">Dark</option><option value="light">Light (easier to read in sunlight)</option></select></label>
+    <label>Map style <select id="sMapStyle">${MAP_STYLES.map((m) => `<option value="${m.id}">${m.label}</option>`).join('')}</select></label>
     <label>Custom map tiles URL <input id="sTiles" placeholder="Empty: OpenFreeMap (can be saved for offline use)" /></label>
     <p class="hint">Leave empty for the standard map. A custom raster address like <code>https://tile.example.org/{z}/{x}/{y}.png</code> replaces it; places you view are kept, but areas can't be saved ahead from a custom server.</p>
     <label>CW macros, one per line as <code>Label | text</code> — {MYCALL} {CALL} {STATE} {PARK}

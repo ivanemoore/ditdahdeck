@@ -42,17 +42,31 @@ async function style(kind: MapStyle): Promise<maplibregl.StyleSpecification> {
 export function tweak(st: maplibregl.StyleSpecification, kind: MapStyle = 'dark'): maplibregl.StyleSpecification {
   const src = Object.entries(st.sources).find(([, v]) => v.type === 'vector')?.[0];
   if (!src) return st;
-  const light = kind === 'light';
-  if (!light) for (const l of st.layers) {
-    if (l.id === 'water' && l.type === 'fill') l.paint = { ...l.paint, 'fill-color': '#132233' };
-    if (l.id === 'landuse_park' && l.type === 'fill') l.paint = { ...l.paint, 'fill-color': '#173022' };
+  if (kind === 'dark') {
+    // OpenFreeMap's Dark is nearly black: blue-grey land, dark blue water, lighter borders, roads and labels.
+    for (const l of st.layers) {
+      const paint = (l as { paint?: Record<string, unknown> }).paint ?? {};
+      if (l.id === 'background') paint['background-color'] = '#26313d';
+      else if (l.id === 'water' && l.type === 'fill') paint['fill-color'] = '#122a44';
+      else if (l.id === 'landuse_park' && l.type === 'fill') paint['fill-color'] = '#2a4433';
+      else if (l.type === 'fill' && /ice|glacier/.test(l.id)) paint['fill-color'] = '#3b4957';
+      else if (l.type === 'line' && /boundary/.test(l.id)) paint['line-color'] = '#6b7a8a';
+      else if (l.type === 'line' && /^(road|highway|tunnel|bridge)/.test(l.id)) paint['line-color'] = '#4a5763';
+      else if (l.type === 'line' && /^waterway/.test(l.id)) paint['line-color'] = '#1d4266';
+      else if (l.type === 'symbol') paint['text-color'] = '#c9d3dd';
+      (l as { paint?: Record<string, unknown> }).paint = paint;
+    }
   }
+  // Parks and protected areas (national parks and forests, wilderness) shaded green with a dashed edge, so you can
+  // see whether you're inside one. Liberty and Bright draw parks themselves; they get the edge only.
+  const own = kind === 'liberty' || kind === 'liberty-dim' || kind === 'bright';
+  const lightMap = own || kind === 'light';
+  const parks: maplibregl.LayerSpecification[] = [
+    ...(own ? [] : [{ id: 'ddd_park', type: 'fill', source: src, 'source-layer': 'park', paint: { 'fill-color': lightMap ? '#7cc48f' : '#2f7a4a', 'fill-opacity': lightMap ? 0.25 : 0.22 } } as maplibregl.LayerSpecification]),
+    { id: 'ddd_park_edge', type: 'line', source: src, 'source-layer': 'park', minzoom: 7, paint: { 'line-color': lightMap ? '#2e8a4c' : '#5cc07e', 'line-opacity': 0.7, 'line-width': 1.2, 'line-dasharray': [3, 2] } },
+  ];
   // Under the labels, roads and buildings: before the first of those.
   const at = st.layers.findIndex((l) => l.type === 'symbol' || /^(road|highway|tunnel|bridge|building|transportation)/.test(l.id));
-  const parks: maplibregl.LayerSpecification[] = [
-    { id: 'ddd_park', type: 'fill', source: src, 'source-layer': 'park', paint: { 'fill-color': light ? '#7cc48f' : '#1f5a35', 'fill-opacity': light ? 0.25 : 0.28 } },
-    { id: 'ddd_park_edge', type: 'line', source: src, 'source-layer': 'park', minzoom: 7, paint: { 'line-color': light ? '#2e8a4c' : '#4fae6f', 'line-opacity': 0.7, 'line-width': 1.2, 'line-dasharray': [3, 2] } },
-  ];
   st.layers.splice(at < 0 ? st.layers.length : at, 0, ...parks);
   return st;
 }

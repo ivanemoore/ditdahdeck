@@ -205,7 +205,8 @@ From the top:
   different sources are merged (the ×2 next to the age). ✓ marks stations worked today and ★ parks you haven't
   hunted. On a computer the row's buttons appear when you point at it.
 - **Map:** spots by program, your location, day and night if you turn on the greyline (Settings → Display → Map,
-  or the SFI pill), and a band × continent activity grid underneath for the radio's bands.
+  or the SFI pill), and a band × continent activity grid underneath for the radio's bands (untick **Band activity
+  table** in Settings → Display → Map to give the map that room).
 - **Log bar** (bottom): always there for logging.
 
 Every border between panes can be dragged to resize it (double-click a border to reset it). The sizes are
@@ -749,7 +750,11 @@ stations, dates, goal and alert; **Remove** in that window deletes it. **+ Add e
   never downloaded ahead. On the Activate page, **Save map here** (under What I'm activating) saves the map around
   where you are, for when you've arrived and still have a bar of signal. Saved maps are outlined with a dashed line
   on the main map, so you can see what's covered.
-- **Map style:** Settings → Display → Map → **Map style**: Dark, or Light, which is easier to read in bright sun.
+- **Map style:** Settings → Display → Map → **Map style**: **Dark** (blue-grey land, dark blue water: the default),
+  **Fiord** (slate blue), **Liberty** (full colour with terrain shading, forests and park boundaries), **Liberty,
+  dimmed** (the same, darkened to sit with the app's dark screens), **Bright** (colour, flatter), or **Light** (pale
+  grey, easiest in bright sun). Parks and protected areas have a dashed green edge in every style. A map saved for
+  offline works in all of them.
 
   <img src="howto/24-save-offline.png" alt="Save map for offline" width="420" />
 - **Parks and summits near you** and the **offline callsign database** are in Settings → Advanced.

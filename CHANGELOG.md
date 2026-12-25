@@ -21,8 +21,8 @@ The full history is in the git log; this lists what changed for users from 0.50 
 - **Phone:** **Pocket lock** is first in More, and there's a lock button on the Activate screen.
 - The Activate screen's call box hint is shorter, so it isn't cut off.
 - **More for maps:** **Save map here** on the Activate page (under What I'm activating) saves the map around where
-  you are; saved maps are outlined (dashed) on the main map; **Map style** (Settings → Display → Map) can be Dark or
-  Light, which is easier to read in sunlight. Saved maps are now in Settings → Advanced → Offline (field) use.
+  you are; saved maps are outlined (dashed) on the main map; **Map style** (Settings → Display → Map): Dark (a
+  brighter blue-grey than OpenFreeMap's own), Fiord, Liberty (colour, terrain), Liberty dimmed, Bright or Light. Saved maps are now in Settings → Advanced → Offline (field) use.
 - **Logbook filters** fold away behind **Filters ▾** when the logbook is narrow (beside the map), showing how many are
   set, so the list has room.
 - **Phone Activate screen:** Schedules, Spot me and the lock stay in the header; Help, Trips, Spots and Return are
@@ -39,6 +39,7 @@ The full history is in the git log; this lists what changed for users from 0.50 
 - **Schedules** looks better: each plan in the list has its date, program colour and whether it's posted; the plan
   itself has a coloured header with its references, place, distance and time, and the band forecast in colour.
 - The toolbar's ☀︎ (Sunlight mode) button is an icon again, like the others.
+- The band activity table under the map can be turned off (Settings → Display → Map → Band activity table).
 - **Settings → Events** is a tidy list (icon, name, dates, how many worked, On); click an event to edit its stations,
   dates, goal and alert in a window.
 - **PARC:** only your own PARC API key is used (PARC issues personal keys; none is built into the app), and when PARC

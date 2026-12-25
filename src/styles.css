@@ -264,6 +264,7 @@ dialog h3 { font-size: 13px; color: var(--accent); margin: 16px 0 2px; }
 @media (max-width: 1600px) { .filters #spStatus { display: none; } }
 
 .tiles-dark { filter: var(--tile-filter); }
+.ofm-dim { filter: brightness(.62) saturate(.85) contrast(1.06); }
 .actrows { display: grid; gap: 4px; margin-bottom: 6px; }
 
 .sptargets { display: grid; gap: 4px; margin-top: 8px; }

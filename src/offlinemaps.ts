@@ -9,9 +9,15 @@ import { tilesAlong, tilesFor } from './tilemath';
 import { isCached, loadCached, uncache } from './mapstore';
 
 export const OFM = 'https://tiles.openfreemap.org';
-export type MapStyle = 'dark' | 'light';
-/** OpenFreeMap's style for each choice in Settings → Display → Map. */
-export const styleUrl = (k: MapStyle) => `${OFM}/styles/${k === 'light' ? 'positron' : 'dark'}`;
+/** Settings → Display → Map style. 'dark' is OpenFreeMap's Dark, brightened (vectormap.ts); 'light' is Positron. */
+export type MapStyle = 'dark' | 'fiord' | 'liberty' | 'liberty-dim' | 'bright' | 'light';
+export const MAP_STYLES: { id: MapStyle; label: string }[] = [
+  { id: 'dark', label: 'Dark' }, { id: 'fiord', label: 'Fiord (slate blue)' }, { id: 'liberty', label: 'Liberty (colour, terrain)' },
+  { id: 'liberty-dim', label: 'Liberty, dimmed' }, { id: 'bright', label: 'Bright (colour)' }, { id: 'light', label: 'Light (pale grey)' },
+];
+const STYLE_FILE: Record<MapStyle, string> = { dark: 'dark', fiord: 'fiord', liberty: 'liberty', 'liberty-dim': 'liberty', bright: 'bright', light: 'positron' };
+/** OpenFreeMap's style file for each choice. */
+export const styleUrl = (k: MapStyle) => `${OFM}/styles/${STYLE_FILE[k] ?? 'dark'}`;
 export const OFM_STYLE = styleUrl('dark');
 /**
  * One download's most tiles. OpenFreeMap allows 3,000 files and 50 MB; detailed tiles near towns average about
@@ -149,10 +155,14 @@ export interface Progress { done: number; total: number; bytes: number }
  */
 export async function downloadArea(area: Omit<SavedArea, 'id' | 'at' | 'tiles' | 'bytes'>, onProgress: (p: Progress) => void, signal?: AbortSignal) {
   if (!navigator.onLine) throw new Error('No connection: connect to download maps');
-  // Both map styles' icons and fonts (a few small files), so switching style works without signal too.
+  // Every map style's file, icons and fonts (a few small files: they share the tiles), so switching style works
+  // without signal too.
   const { files, tileTemplate, rasterTemplate, rasterMax } = await styleFiles(styleUrl('dark'), signal);
-  const light = await styleFiles(styleUrl('light'), signal).catch(() => null);
-  if (light) for (const f of light.files) if (!files.some(([u]) => u === f[0])) files.push(f);
+  for (const url of new Set(MAP_STYLES.map((m) => styleUrl(m.id)))) {
+    if (url === styleUrl('dark')) continue;
+    const more = await styleFiles(url, signal).catch(() => null);
+    if (more) for (const f of more.files) if (!files.some(([u]) => u === f[0])) files.push(f);
+  }
   if (!tileTemplate) throw new Error('OpenFreeMap didn\'t answer: try again later');
   const all = planTiles(area.places, area.route);
   const tiles = area.part && area.parts ? (splitParts(all)[area.part - 1] ?? []) : all;

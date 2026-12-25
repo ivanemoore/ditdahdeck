@@ -1082,6 +1082,7 @@ function renderMap(list: Spot[]) {
   renderMapExtras();
 }
 function renderActivity(list: Spot[]) {
+  if (settings.mapOpts.activity === false) return;
   if (!showMap()) return;
   const conts = ['NA', 'SA', 'EU', 'AF', 'AS', 'OC'];
   // The radio's bands (HF for the HF radios; 2 m / 70 cm for a handheld).
@@ -3400,7 +3401,7 @@ function fillSettingsForm() {
   ($('#wfH') as HTMLSelectElement).value = String(settings.waterfall.height);
   void renderOfflineNote(); renderActivatedNote();
   renderPortSelect();
-  { const m = settings.mapOpts; inp('#moSpots').checked = m.spots; ($('#moModes') as HTMLSelectElement).value = m.spotModes; inp('#moLabels').checked = m.labels; inp('#moGrey').checked = !!m.greyline;
+  { const m = settings.mapOpts; inp('#moSpots').checked = m.spots; ($('#moModes') as HTMLSelectElement).value = m.spotModes; inp('#moLabels').checked = m.labels; inp('#moGrey').checked = !!m.greyline; inp('#moAct').checked = m.activity !== false;
     ($('#moGrids') as HTMLSelectElement).value = m.grids; ($('#moQsos') as HTMLSelectElement).value = m.qsos; ($('#moRange') as HTMLSelectElement).value = String(m.range); }
   void strip.fillWfDevices();
   ($('#sRig') as HTMLSelectElement).value = settings.rig;
@@ -3579,8 +3580,9 @@ function applySettingsForm(final: boolean) {
     tilesKey: inp('#upTilesKey').value.trim(), tilesSent: settings.uploads.tilesSent, parcSent: settings.uploads.parcSent };
   settings.events = readEvents();
   settings.mapOpts = { spots: inp('#moSpots').checked, spotModes: ($('#moModes') as HTMLSelectElement).value as Settings['mapOpts']['spotModes'], labels: inp('#moLabels').checked, greyline: inp('#moGrey').checked,
-    grids: ($('#moGrids') as HTMLSelectElement).value as Settings['mapOpts']['grids'], qsos: ($('#moQsos') as HTMLSelectElement).value as Settings['mapOpts']['qsos'], range: Number(($('#moRange') as HTMLSelectElement).value) || 0 };
+    grids: ($('#moGrids') as HTMLSelectElement).value as Settings['mapOpts']['grids'], qsos: ($('#moQsos') as HTMLSelectElement).value as Settings['mapOpts']['qsos'], range: Number(($('#moRange') as HTMLSelectElement).value) || 0, activity: inp('#moAct').checked };
   mapLayersDirty = true;
+  if ($('#activity').hidden !== !settings.mapOpts.activity) { $('#activity').hidden = !settings.mapOpts.activity; setTimeout(() => map?.invalidateSize(), 50); if (settings.mapOpts.activity) renderSpots(); }
   { const c = { ...settings.companion, enabled: inp('#cpOn').checked, wsjtxPort: Number(inp('#cpWsjtx').value) || 2238, js8Port: Number(inp('#cpJs8').value) || 2242 };
     const changed = JSON.stringify(c) !== JSON.stringify(settings.companion);
     settings.companion = c;

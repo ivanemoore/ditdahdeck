@@ -48,6 +48,8 @@ export function addBasemap(map: L.Map, custom: string, maxZoom: number): Basemap
         const l = await vectorLayer(style);
         if (gone || g !== gen) return;
         layer = l.addTo(map);
+        // "Liberty, dimmed": the colour map darkened to sit with the app's dark screens.
+        (l as unknown as { getContainer?: () => HTMLElement }).getContainer?.()?.classList.toggle('ofm-dim', style === 'liberty-dim');
         // The vector layer sets no zoom limit of its own; without one the + button never stops.
         map.setMaxZoom(maxZoom);
         map.attributionControl?.addAttribution(VECTOR_ATTRIBUTION);
