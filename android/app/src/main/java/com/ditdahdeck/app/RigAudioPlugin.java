@@ -48,6 +48,8 @@ public class RigAudioPlugin extends Plugin {
     private AudioRecord rec;
     private Thread recThread;
     private volatile boolean recording;
+    /** Each start gets a new id; a stop for an older one (a reopen closing the previous recording late) is ignored. */
+    private int recId = 0;
     private AudioTrack track;
     private Thread playThread;
     private volatile boolean playing;
@@ -153,6 +155,7 @@ public class RigAudioPlugin extends Plugin {
         }, "RigAudioRec");
         recThread.start();
         JSObject ret = new JSObject();
+        ret.put("id", ++recId);
         ret.put("rate", r.getSampleRate());
         AudioDeviceInfo routed = r.getRoutedDevice();
         ret.put("device", routed != null ? String.valueOf(routed.getProductName()) : String.valueOf(usb.getProductName()));
@@ -161,7 +164,11 @@ public class RigAudioPlugin extends Plugin {
     }
 
     @PluginMethod
-    public void stop(PluginCall call) { stopRec(); call.resolve(); }
+    public void stop(PluginCall call) {
+        Integer id = call.getInt("id");
+        if (id == null || id == recId) stopRec();
+        call.resolve();
+    }
 
     private void stopRec() {
         recording = false;

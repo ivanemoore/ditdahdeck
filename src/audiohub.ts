@@ -154,11 +154,13 @@ export async function useRadioAudio(deviceId: string, tap: SampleTap | null, for
 export async function reopen(deviceId?: string): Promise<void> {
   if (!cur) return;
   const old = cur;
+  // Android has one native recorder: let go of the old recording before starting the new one.
+  if (old.kind === 'native') close(old);
   const next = await open(deviceId ?? old.deviceId);
   next.users = old.users;
   for (const t of old.taps) next.taps.add(t);
   cur = next;
-  close(old);
+  if (old.kind !== 'native') close(old);
   for (const f of reopenListeners) f();
 }
 const reopenListeners = new Set<() => void>();

@@ -18,6 +18,7 @@ The full history is in the git log; this lists what changed for users from 0.50 
   chips (the FT-710's C-Media chip) start muted or very low, and a computer sets them but Android doesn't, so the
   radio keys up with no power. Check reads the chip's own playback volume and mute; Set to full unmutes it and
   turns it up.
+  (Fixed in testing: reopening the radio audio after Set to full stopped the waterfall.)
 - **FT8: clicking a callsign calls it when nothing's going on.** It only added the station to the Waiting list,
   which doesn't move until a QSO or CQ is under way, so the station was never called. During a QSO or CQ it still
   joins the Waiting list.

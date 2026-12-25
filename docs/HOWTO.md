@@ -946,6 +946,12 @@ Advanced → Usage statistics. The totals from everyone who said yes are at
   power to the radio's USB chips once audio starts. Try a powered USB hub or an OTG cable that takes charger
   power. If the radio's USB gets stuck, turn the radio off, unplug the cable, and plug back in. The CAT traffic
   log (Settings → Advanced) records USB disconnects and the reason.
+- **Android, FT-710 (and some other radios with a built-in USB sound card): the radio keys up but puts out no
+  power.** Receive works, but on some Android phones and tablets the audio sent to the radio's own USB sound card
+  never reaches it (other Android FT8 apps behave the same; a computer works). Settings → Advanced → **Radio's USB
+  sound card** → **Check** shows the sound chip's own volume and mute, and **Set to full** unmutes it and turns it
+  up, which helps if it was muted. If it still makes no power, connect a USB sound interface such as a Digirig to
+  the radio's rear DATA jack, keep CAT on the radio's USB cable, and pick the interface's audio for FT8.
 - **Spots don't show:** check the filters (Programs, Spot Filters, band, age). The status next to the refresh
   button shows if a source is down.
 - **Uploads fail:** the logbook's badges show what went; the CAT traffic log shows the error from the service.

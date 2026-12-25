@@ -4,8 +4,8 @@
 
 type Plugin = {
   info(): Promise<{ usbIn: boolean; usbOut: boolean; name: string; permission: boolean }>;
-  start(o: { rate: number }): Promise<{ rate: number; device: string; source: string }>;
-  stop(): Promise<void>;
+  start(o: { rate: number }): Promise<{ id?: number; rate: number; device: string; source: string }>;
+  stop(o?: { id?: number }): Promise<void>;
   play(o: { data: string; rate: number }): Promise<{ device: string; volume?: string; routed?: string }>;
   stopPlay(): Promise<void>;
   usbMixer(o: { set: boolean; level?: number }): Promise<{ device: string; lines: string[] }>;
@@ -69,7 +69,8 @@ export async function startNativeCapture(onSamples: (d: Float32Array, rate: numb
     r = res.rate;
     return {
       rate: res.rate, device: res.device, source: res.source,
-      async stop() { subs.forEach((s) => s.remove()); await p.stop().catch(() => undefined); },
+      // Stop only this recording: a newer one (after a reopen) keeps going.
+      async stop() { subs.forEach((s) => s.remove()); await p.stop(res.id !== undefined ? { id: res.id } : undefined).catch(() => undefined); },
     };
   } catch (e) {
     subs.forEach((s) => s.remove());
