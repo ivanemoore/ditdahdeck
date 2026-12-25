@@ -59,6 +59,18 @@ In the meantime, run WSJT-X 3.2 for JTTY and turn on Settings → Digital → Co
 QSOs still land in DitDahDeck's log.
 
 ## Other ideas
+- **Automatic Find spot (FT8/FT4).** An option to run Find spot by itself every few minutes (1, 2, 5, 10) so your Tx
+  offset stays in the clearest lane as the band changes. It would only move between your own transmissions (never in
+  the middle of a QSO, or while a station is answering you), say in My activity when it moves, and respect Hold Tx and
+  Hound mode (in Hound it would only choose among 1000–2900 Hz).
+- **Visual how-tos (guided tours).** On-screen walk-throughs for the Digital screen (FT8/FT4, JS8, PSK…), CW and
+  activating: a short synopsis of how the mode works (for FT8: 15-second slots, even/odd, the exchange from CQ to 73);
+  each related setting pointed to in turn with what it does (Tx offset, Tx 1st/2nd, Hold Tx, Hound, CQ program, Hunt,
+  TX level, Call waiting stations…); and step-by-step highlights of what to press for a task (calling CQ, hunting,
+  answering a station, logging). Started from the ? help on each screen, skippable, and able to resume.
+- **More Band activity filters (FT8/FT4).** Today's filter shows everything, CQs only, or CQs and stations finishing a
+  QSO. Add: only new DXCC, new grids, new on this band, activators (POTA/SOTA…), or hide stations already worked
+  (anywhere, or on this band); combinable, with the filter's state shown on the button.
 - **More JS8.** JS8 is built in (receive, send, automatic replies, two speeds). Still JS8Call-only: stored messages
   and relays, and the heartbeat network.
 - **FlexRadio meters and DAX.** The S-meter and power meter come over the radio's VITA-49 UDP stream, and DAX audio
