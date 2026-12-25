@@ -94,3 +94,8 @@ export class CivLink {
 }
 
 export const hex = (b: number[]) => b.map((x) => x.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+
+/** Icom's Vd (supply voltage) meter, command 15 15: 0 = 0 V, 13 = 10 V, 241 = 16 V. */
+export function civVolts(raw: number): number {
+  return Math.round((raw <= 13 ? (raw / 13) * 10 : 10 + ((raw - 13) / 228) * 6) * 10) / 10;
+}

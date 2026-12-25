@@ -4,7 +4,7 @@
 // (where the radio has the Vd meter), 17 send CW text, 1C 00 PTT, 1C 01 02 start the tuner.
 // Network Icoms (and anything Hamlib or FLRig can drive) connect through rigctld or FLRig instead.
 import { emptyState, type Mode, type Radio, type RadioCapabilities, type RadioState, type RigControl, type Transport } from './types';
-import { bcdToFreq, bcdToNum, CivLink, freqToBcd, numToBcd2 } from './civ';
+import { bcdToFreq, bcdToNum, CivLink, freqToBcd, numToBcd2, civVolts } from './civ';
 import { civSLabel } from './g90';
 import { swrFromRaw } from './ft710';
 
@@ -120,7 +120,7 @@ export class Icom implements Radio {
           if (this.model.vd && n % 10 === 2) {
             try {
               const v = bcdToNum(await this.link.read(0x15, 0x15));
-              this.update({ supplyV: Math.round((v <= 13 ? (v / 13) * 10 : 10 + ((v - 13) / 228) * 6) * 10) / 10 });
+              this.update({ supplyV: civVolts(v) });
             } catch { /* not on this model */ }
           }
           this.misses = 0;

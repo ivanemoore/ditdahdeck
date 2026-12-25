@@ -93,6 +93,32 @@ export class Qmx implements Radio {
     }
   }
 
+  /** Menu path (by index) of a display-only item that shows the supply voltage, if the firmware has one. */
+  private vPath: string | null = null;
+  /** The QMX CAT manual has no voltage command, but its menu can be browsed over CAT (MM…?;). Look, read-only,
+   *  for a display-only item named like a supply/battery voltage, at the top level and one sub-menu down. */
+  private async findVoltage() {
+    const look = async (path: string, depth: number): Promise<void> => {
+      for (let i = 0; i < 24 && this.polling && !this.vPath; i++) {
+        let r: string;
+        try { r = await this.link.query(`MM${path}${i}?;`, 'MM'); } catch { return; }
+        const [type, , name = ''] = r.slice(2, -1).split('|');
+        if (type === '6' && /volt|supply|batt|vcc|\bvin\b/i.test(name)) { this.vPath = `${path}${i}`; return; }
+        if (type === '0' && depth < 1 && /diag|system|info|status|power|batt/i.test(name)) await look(`${path}${i}|`, depth + 1);
+      }
+    };
+    await look('', 0);
+    if (this.vPath) { this.onLog?.('info', 'QMX: reading the supply voltage from its menu'); await this.readVoltage(); }
+  }
+  private async readVoltage() {
+    if (!this.vPath) return;
+    try {
+      const r = await this.link.query(`MM${this.vPath};`, 'MM');
+      const v = parseFloat(/(\d+(?:\.\d+)?)/.exec(r.slice(2))?.[1] ?? '');
+      if (v >= 3 && v <= 20) this.update({ supplyV: Math.round(v * 10) / 10 });
+    } catch { /* not this time */ }
+  }
+
   async connect(): Promise<void> {
     await this.transport.open();
     this.onLog?.('info', `Opened ${this.transport.label}`);
@@ -107,6 +133,7 @@ export class Qmx implements Radio {
     this.update({ connected: true });
     this.polling = true;
     void this.pollLoop();
+    void this.findVoltage();
   }
 
   private async pollLoop() {
@@ -119,6 +146,7 @@ export class Qmx implements Radio {
           if (this.state.tx) { await this.link.query('SW;'); await this.link.query('PC;'); }
           else await this.link.query('SM0;', 'SM');
           if (this.pollCount % 25 === 0) { await this.link.query('KS;'); await this.link.query('PC;'); }
+          if (this.vPath && !this.state.tx && this.pollCount % 40 === 20) await this.readVoltage();
         } catch (e) { if (this.polling) this.onLog?.('err', (e as Error).message); }
       }
       await new Promise((r) => setTimeout(r, Math.max(20, (this.opts.pollMs ?? 250) - (performance.now() - t0))));

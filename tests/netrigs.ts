@@ -5,6 +5,9 @@ import { RigctldRadio, strengthLabel } from '../src/radio/rigctld';
 import { FlrigRadio, flrigToMode, modeToFlrig } from '../src/radio/flrig';
 import { encodeCall, parseResponse } from '../src/net/xmlrpc';
 import { SimG90Transport } from '../src/transport/sim-g90';
+import { SimQmxTransport } from '../src/transport/sim-qmx';
+import { G90 } from '../src/radio/g90';
+import { Qmx } from '../src/radio/qmx';
 import type { Transport } from '../src/radio/types';
 
 let fails = 0;
@@ -123,6 +126,36 @@ await t('Icom: CI-V driver reads and sets (on the CI-V simulator)', async () => 
   await sleep(120);
   assert.equal(r.state.freqHz, 7074000);
   await r.setPtt(true); assert.equal(r.state.tx, true); await r.setPtt(false);
+  await r.disconnect();
+});
+await t('Icom reports the supply voltage', async () => {
+  const sim = Object.assign(new SimG90Transport(), { vd: 130 });
+  const r = new Icom(sim, ICOM_MODELS[0], { address: 0x70, pollMs: 20 });
+  await r.connect(); await sleep(400);
+  assert.equal(r.state.supplyV, 13.1);
+  await r.disconnect();
+});
+
+await t('G90: voltage only when the radio answers the read', async () => {
+  const quiet = new G90(new SimG90Transport(), { pollMs: 20 });
+  await quiet.connect(); await sleep(150);
+  assert.ok(quiet.state.supplyV == null);
+  await quiet.disconnect();
+  const talks = new G90(Object.assign(new SimG90Transport(), { vd: 140 }), { pollMs: 20 });
+  await talks.connect();
+  assert.equal(talks.state.supplyV, 13.3);
+  await talks.disconnect();
+});
+
+await t('QMX: voltage from its menu when there is such an item, nothing otherwise', async () => {
+  const plain = new Qmx(new SimQmxTransport(), { pollMs: 20 });
+  await plain.connect(); await sleep(200);
+  assert.ok(plain.state.supplyV == null);
+  await plain.disconnect();
+  const sim = new SimQmxTransport(); sim.voltMenu = true;
+  const r = new Qmx(sim, { pollMs: 20 });
+  await r.connect(); await sleep(400);
+  assert.equal(r.state.supplyV, 12.4);
   await r.disconnect();
 });
 if (fails) process.exit(1);

@@ -2973,7 +2973,7 @@ $('#btnDemo').addEventListener('click', () => {
   if (isNetRig(settings.rig)) { flash('No demo for rigctld or FLRig: start one and press Connect', true); return; }
   // Icom: the CI-V simulator (it answers at the G90's address).
   const ic = icomModel(settings.rig);
-  if (ic) { void attach(new Icom(new SimG90Transport(), ic, { address: 0x70 })); return; }
+  if (ic) { void attach(new Icom(Object.assign(new SimG90Transport(), { vd: 130 }), ic, { address: 0x70 })); return; }
   void attach(settings.rig === 'manual' ? makeManual() : makeRadio(settings.rig === 'g90' ? new SimG90Transport() : settings.rig === 'qmx' ? new SimQmxTransport() : settings.rig === 'trusdx' ? new SimTrUsdxTransport() : new SimFt710Transport()));
 });
 function makeRadio(t: Transport): Radio & { stopCw?: () => void } {

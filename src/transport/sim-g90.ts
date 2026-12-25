@@ -3,6 +3,8 @@ import type { Transport } from '../radio/types';
 import { bcdToFreq, bcdToNum, freqToBcd, numToBcd2 } from '../radio/civ';
 
 export class SimG90Transport implements Transport {
+  /** Raw Vd meter (15 15) reading to answer with; undefined = not supported (as on a G90). */
+  vd: number | undefined = undefined;
   onData: ((chunk: Uint8Array) => void) | null = null;
   onClose: (() => void) | null = null;
   label = 'Simulated G90';
@@ -55,6 +57,7 @@ export class SimG90Transport implements Transport {
       case 0x14: if (d[0] === 0x01) { if (d.length > 1) { this.af = bcdToNum(d.slice(1)); return this.ack(); } return this.reply(0x14, [0x01, ...numToBcd2(this.af)]); }
         if (d[0] === 0x0a) { if (d.length > 1) { this.power = bcdToNum(d.slice(1)); return this.ack(); } return this.reply(0x14, [0x0a, ...numToBcd2(this.power)]); } return this.nak();
       case 0x15: {
+        if (d[0] === 0x15) return this.vd === undefined ? this.nak() : this.reply(0x15, [0x15, ...numToBcd2(this.vd)]);
         const v = d[0] === 0x02 ? Math.round(60 + 40 * Math.sin(Date.now() / 600)) : d[0] === 0x11 ? (this.ptt ? this.power : 0) : d[0] === 0x12 ? (this.ptt ? 30 : 0) : 255;
         return this.reply(0x15, [d[0], ...numToBcd2(v)]);
       }

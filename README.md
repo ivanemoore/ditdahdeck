@@ -94,7 +94,7 @@ logbook and uploads, with screenshots.
   grid with the Doppler-corrected frequencies to dial, where to point, and a sky track.
 - **In the field:** a theme that switches on by itself after dark (a dim, warm **Dusk** or the red **Night**, with optional darkening), automatic daily log backups (computer app, with an optional second copy in iCloud Drive or another synced
   folder), reconnecting by itself when the radio's USB connection drops, map tiles kept for use without signal, the radio's supply
-  voltage with a low-battery warning (FT-710), and ☀︎ Sunlight mode (bigger text, higher contrast for outdoors).
+  voltage with a low-battery warning (FT-710 and Icom; the G90 and QMX when their firmware offers it), and ☀︎ Sunlight mode (bigger text, higher contrast for outdoors).
 - **Getting started and help:** a first-run setup (callsign, grid, radio, audio) and a diagnostics report for bug
   reports (Settings → Advanced), with passwords and keys taken out.
 - **Also:** a waterfall strip, JS8Call/WSJT-X companion logging, statistics (programs,
@@ -129,7 +129,7 @@ The [How-To guide](docs/HOWTO.md#3-set-up-your-radio) has the details.
   against −28 dB).
 - PSK Reporter, WSPRnet and Spotted Ham uploads, and the QRZ / Club Log / World Radio League / eQSL / LoTW
   uploads against the live services (tested against recorded API formats).
-- The FT-710 supply voltage (meter 8, scaled the way Hamlib does) and the shared audio input on Android.
+- The supply voltage on the G90 and QMX (undocumented: tried on connect, shown only if the radio answers) and the FT-710's (meter 8, scaled the way Hamlib does) and the shared audio input on Android.
 - The computer app's backup folders and diagnostics Save dialog, and reconnecting after a USB drop on a computer
   (tested on Android before).
 - **Windows** hasn't been run yet (it builds; please report how it goes). **Linux** has been started and checked

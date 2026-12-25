@@ -2,6 +2,14 @@
 import type { Transport } from '../radio/types';
 
 export class SimQmxTransport implements Transport {
+  /** Test fixture: a menu with a display-only voltage item (MM discovery). Off = the menu answers ?; as unknown. */
+  voltMenu = false;
+  private mm(p: string): string {
+    if (!this.voltMenu) return '?;';
+    const items: Record<string, string> = { '0?': '0|0|Audio', '1?': '0|0|System config', '2?': '0|0|Diagnostics', '2|0?': '6|5|Supply voltage', '2|0': '12.4' };
+    const r = items[p];
+    return r ? `MM${r};` : '?;';
+  }
   onData: ((chunk: Uint8Array) => void) | null = null;
   onClose: (() => void) | null = null;
   label = 'Simulated QMX';
@@ -52,6 +60,7 @@ export class SimQmxTransport implements Transport {
       case 'PC': return this.reply(`PC${this.tx ? 45 : 50};`);
       case 'SW': return this.reply(this.tx || this.mode === '8' ? 'SW135;' : 'SW;');
       case 'SM': return this.reply(`SM0${String(Math.round(30 + 20 * Math.random())).padStart(4, '0')};`);
+      case 'MM': return this.reply(this.mm(p));
       default: return this.reply('?;');
     }
   }

@@ -762,7 +762,9 @@ stations, dates, goal and alert; **Remove** in that window deletes it. **+ Add e
 - **Text sizes** (Settings → Display) go down to 8 px for the text, menus, spot list and log bar.
 - **☀︎** (next to ⚙︎) switches to Sunlight (field) mode: text a quarter bigger and higher contrast, for sunlight. Click again
   for normal.
-- **Battery:** with the FT-710, the radio's supply voltage shows next to the clock. Set **Low battery below V** in
+- **Battery:** with the FT-710 and the Icom radios, the radio's supply voltage shows next to the clock. Xiegu and QRP Labs
+  don't document a way to read it on the G90 and QMX: DitDahDeck asks once when it connects (the G90 the Icom way, the
+  QMX by looking through its menu for a voltage reading) and shows it if the radio answers. Set **Low battery below V** in
   Settings → Display to have it turn red and warn you (it's judged on receive, since voltage dips while
   transmitting). The G90 and QMX don't report their voltage over CAT.
 - <a id="maps-without-signal"></a>**Maps without signal:** the map comes from OpenFreeMap (OpenStreetMap data). Places you've looked

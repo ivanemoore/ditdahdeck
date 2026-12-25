@@ -2,7 +2,7 @@
 // Supported per the Xiegu/Radioddity CI-V table: 03/05 freq, 04/06 mode, 07 VFO, 15 02/11/12 meters,
 // 14 0A power, 1C 00 PTT, 1C 01 tuner, 26 mode + data (U-D / L-D, firmware 1.8+). No CW-text keyer over CAT.
 import { emptyState, type Mode, type Radio, type RadioCapabilities, type RadioState, type RigControl, type Transport } from './types';
-import { bcdToFreq, bcdToNum, CivLink, freqToBcd, numToBcd2 } from './civ';
+import { bcdToFreq, bcdToNum, civVolts, CivLink, freqToBcd, numToBcd2 } from './civ';
 import { swrFromRaw } from './ft710';
 
 const MODE_TO_CODE: Partial<Record<Mode, number>> = { LSB: 0x00, USB: 0x01, AM: 0x02, CW: 0x03, 'CW-R': 0x07 };
@@ -40,6 +40,9 @@ export class G90 implements Radio {
   private read26: boolean | null = null;
   /** The data mode as last set here, for when the radio can't report it. */
   private dataOn = false;
+  /** Whether the radio answers Icom's supply-voltage read (15 15). Xiegu doesn't list it for the G90, so it's
+   *  tried once on connect and used only if the answer looks like a real voltage. */
+  private vd = false;
 
   constructor(private transport: Transport, opts: G90Options = {}) {
     this.opts = { address: 0x70, pollMs: 300, ...opts };
@@ -63,8 +66,18 @@ export class G90 implements Radio {
     this.update({ connected: true, model: 'Xiegu G90', freqHz: freq });
     try { await this.readMode(); } catch { /* ignore */ }
     try { const p = bcdToNum(await this.link.read(0x14, 0x0a)); this.update({ powerW: Math.round(p / 255 * MAX_W) }); } catch { /* ignore */ }
+    await this.readVolts(true);
     this.polling = true;
     void this.pollLoop();
+  }
+
+  private async readVolts(probe = false) {
+    try {
+      const raw = bcdToNum(await this.link.read(0x15, 0x15));
+      const v = civVolts(raw);
+      if (v >= 8 && v <= 18) { this.vd = true; this.update({ supplyV: v }); }
+      else if (probe) this.vd = false;
+    } catch { if (probe) this.vd = false; }
   }
 
   /** The mode, including U-D / L-D (command 0x26 on firmware 1.8+; plain 0x04 before that). */
@@ -101,6 +114,7 @@ export class G90 implements Radio {
           if (f) this.update({ freqHz: f });
           if (n % 3 === 0) await this.readMode();
           if (n % 10 === 5 && !this.state.tx) await this.readPower(); // the power knob on the radio
+          if (this.vd && n % 30 === 15 && !this.state.tx) await this.readVolts();
           if (this.state.tx) {
             const po = bcdToNum(await this.link.read(0x15, 0x11));
             const swr = bcdToNum(await this.link.read(0x15, 0x12));
