@@ -225,10 +225,15 @@ export function modeKey(m: string): string {
   if (u.startsWith('PSK') || u.startsWith('BPSK') || u.startsWith('QPSK')) return 'PSK';
   if (u.startsWith('RTTY')) return 'RTTY';
   if (u.startsWith('JS8')) return 'JS8';
-  if (u === 'MFSK') return 'MFSK';
+  if (u.startsWith('MFSK')) return 'MFSK';
+  if (u.startsWith('OLIVIA')) return 'OLIVIA';
+  if (u.startsWith('CONTESTI')) return 'CONTESTIA';
+  if (u.startsWith('DOMINO') || u.startsWith('DOMX')) return 'DOMINO';
+  if (u.startsWith('THOR')) return 'THOR';
+  if (u.startsWith('MT63')) return 'MT63';
   return u || 'OTHER';
 }
-export const DATA_MODES = ['FT8', 'FT4', 'JTTY', 'JS8', 'PSK', 'RTTY', 'FSK', 'OLIVIA', 'SSTV'];
+export const DATA_MODES = ['FT8', 'FT4', 'JTTY', 'JS8', 'PSK', 'RTTY', 'FSK', 'OLIVIA', 'CONTESTIA', 'MFSK', 'DOMINO', 'THOR', 'MT63', 'SSTV'];
 /** Generic labels that aren't a mode you can pick (the individual data modes are listed instead). */
 export const NOT_A_MODE = new Set(['DATA', 'DIGI', 'DIGITAL', 'OTHER', '']);
 

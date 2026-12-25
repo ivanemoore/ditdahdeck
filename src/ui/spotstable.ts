@@ -499,7 +499,9 @@ function digiModeForSpot(sp: Spot): string {
   const psk = u.match(/^B?PSK(31|63|125)/);
   if (psk) return `PSK${psk[1]}`;
   if (u.startsWith('OLIVIA') || u.startsWith('CONTESTI')) return 'OLIVIA';
-  if (u.includes('HELL')) return 'HELL';
+  if (u === 'FELDHELL' || u === 'HELL') return 'HELL';
+  // Other fldigi modes: through the fldigi bridge.
+  if (/^(MFSK|DOMINO|DOMX|THOR|MT63|THROB|HELL)/.test(u)) return 'FLDIGI';
   return '';
 }
 /**

@@ -26,6 +26,7 @@ ok(applyHide(list, { ...defaultHide(), watchOnly: true, eventsOnly: true }, ctx)
 }
 ok(PROGRAMS.includes('DXpedition') && PROGRAMS.includes('PARC') && PROGRAMS.includes('Satellite') && PROGRAMS.includes('Contest') && PROGRAMS.includes('QRP'), 'new programs');
 ok(DATA_MODES.includes('JTTY') && !DATA_MODES.includes('DATA') && NOT_A_MODE.has('DATA') && modeKey('JTTY') === 'JTTY', 'JTTY listed, DATA is not a mode');
+ok(['CONTESTIA', 'MFSK', 'DOMINO', 'THOR', 'MT63'].every((m) => DATA_MODES.includes(m)) && modeKey('Contestia') === 'CONTESTIA' && modeKey('DOMINOEX') === 'DOMINO' && modeKey('THOR16') === 'THOR' && modeKey('MFSK16') === 'MFSK' && modeKey('MT63-1KL') === 'MT63', 'fldigi modes in the spot filters');
 
 const b = bucketize('K7STY|Ivan Moore|Chandler|AZ|85248\nW1AW|ARRL|Newington|CT|06111\nK7ABC|A B|X|AZ|85000\n');
 ok(b.get('K7')?.length === 2 && b.get('W1')?.length === 1, 'database lines grouped by first two characters');

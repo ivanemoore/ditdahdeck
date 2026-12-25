@@ -1732,7 +1732,10 @@ async function attach(r: Radio & { stopCw?: () => void }, quiet = false): Promis
     return true;
   } catch (e) {
     log('err', (e as Error).message);
-    if (!quiet) alert((e as Error).message);
+    // A serial radio that didn't answer: wrong model, port or speed is the usual reason, which Find my radio sorts out.
+    const hint = !isNetRig(settings.rig) && settings.rig !== 'manual' && serialSupported() && /no (reply|answer)|timed? ?out|didn't answer/i.test((e as Error).message)
+      ? '\n\nNot sure it\'s the right radio, port or speed? Settings → Radio → Find my radio can work it out.' : '';
+    if (!quiet) alert((e as Error).message + hint);
     radio = null;
     // Let go of the port this attempt opened, so it doesn't linger.
     await r.disconnect().catch(() => undefined);

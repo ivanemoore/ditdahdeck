@@ -553,6 +553,17 @@ interface WsprRec { buf: Float32Array; n: number; start: number; dial: number; a
 let wsprRec: WsprRec | null = null;
 let wsprRxTap: ((d: Float32Array, rate: number) => void) | null = null;
 let wsprWorker: Worker | null = null;
+let wsprSeeded = false;
+/** Calls heard in WSPR Type 1 and 2 messages, kept between sessions (the decoder hashes them to fill in Type 3). */
+const WSPR_CALLS_KEY = 'ditdahdeck.wsprCalls.v1';
+function knownWsprCalls(): string[] { try { return JSON.parse(localStorage.getItem(WSPR_CALLS_KEY) ?? '[]') as string[]; } catch { return []; } }
+function keepWsprCalls(spots: WsprSpot[]) {
+  const add = spots.filter((s) => s.call && s.type !== 3).map((s) => s.call);
+  if (!add.length) return;
+  const list = knownWsprCalls().filter((c) => !add.includes(c));
+  list.push(...add);
+  try { localStorage.setItem(WSPR_CALLS_KEY, JSON.stringify(list.slice(-3000))); } catch { /* storage full */ }
+}
 let wsprJob = 0;
 let wsprBusy = false;
 const wsprHeard: (WsprSpot & { utc: string })[] = [];
@@ -602,13 +613,21 @@ async function decodeWsprCycle(r: WsprRec) {
     const res = await new Promise<{ spots?: WsprSpot[]; error?: string }>((resolve) => {
       const on = (e: MessageEvent) => { if (e.data?.id === id) { wsprWorker!.removeEventListener('message', on); resolve(e.data); } };
       wsprWorker!.addEventListener('message', on);
-      wsprWorker!.postMessage({ samples: r.buf, rate: 12000, dialHz: r.dial, id }, [r.buf.buffer]);
+      const known = wsprSeeded ? undefined : knownWsprCalls();
+      wsprSeeded = true;
+      wsprWorker!.postMessage({ samples: r.buf, rate: 12000, dialHz: r.dial, id, known }, [r.buf.buffer]);
     });
     if (res.error) throw new Error(res.error);
+    keepWsprCalls(res.spots ?? []);
     done(res.spots ?? []);
   } catch (e) {
     // No worker (or it failed): decode here instead. The screen pauses for a moment.
-    try { const m = await import('../digi/wsprdec'); const bb = m.toBaseband(r.buf, 12000); done(m.decodeWspr(bb.i, bb.q, r.dial)); }
+    try {
+      const m = await import('../digi/wsprdec');
+      for (const c of knownWsprCalls()) m.rememberWsprCall(c);
+      const bb = m.toBaseband(r.buf, 12000); const sp = m.decodeWspr(bb.i, bb.q, r.dial);
+      keepWsprCalls(sp); done(sp);
+    }
     catch { wsprBusy = false; log('err', `WSPR decode: ${(e as Error).message}`); renderWsprRx(); }
   }
 }
