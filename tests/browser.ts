@@ -142,7 +142,7 @@ async function main() {
     }
     // ---- JS8: a generated cycle through the app's decoder worker ----
     {
-      const pg = await page(READY);
+      const pg = await page({ ...READY, ft8: { js8: { submode: 'Normal', txHz: 1000, autoReply: true } } });
       await pg.click('#btnDemo'); await pg.waitForTimeout(1200);
       await pg.selectOption('#opMode', 'digi'); await pg.waitForTimeout(800);
       await pg.selectOption('#f8Mode', 'JS8'); await pg.waitForTimeout(600);
@@ -158,8 +158,14 @@ async function main() {
       for (let i = 0; i < 20 && !got; i++) { await pg.waitForTimeout(500); got = (await pg.textContent('#js8Act'))!.includes('G4ABC: K7STY SNR?'); }
       ok(got, 'JS8 decodes a directed message');
       ok(await pg.isVisible('#js8Act .js8line.me'), 'JS8: a message to me is highlighted');
+      let auto = false;
+      for (let i = 0; i < 10 && !auto; i++) { await pg.waitForTimeout(300); auto = /\(auto\) K7STY: G4ABC SNR [+-]\d\d/.test((await pg.textContent('#js8Act'))!); }
+      ok(auto && await pg.isVisible('#js8Auto'), 'JS8: SNR? to me is answered automatically (when turned on)');
+      await pg.click('#js8Stop');
       await pg.click('#js8Calls [data-call="G4ABC"]');
       ok(await pg.inputValue('#js8To') === 'G4ABC' && await pg.inputValue('#qCall') === 'G4ABC', 'JS8: clicking a call heard picks it to send to and logs it');
+      await pg.click('#js8Log');
+      ok(await pg.inputValue('#qMode') === 'JS8' && /^[+-]\d\d$/.test(await pg.inputValue('#qSent')), 'JS8: Log fills the log bar with mode and the report sent');
       await pg.context().close();
     }
     // ---- Digital screen: modes, RTTY decode, resizing ----

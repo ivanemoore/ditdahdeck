@@ -447,7 +447,7 @@ async function playTx(samples: Float32Array, rate: number, onEnd: () => void): P
   src.start();
   return { stop: () => { try { src.stop(); } catch { /* ended */ } } };
 }
-const js8 = initJs8Ui({ settings: S, st: D.st, radio: D.radio, wf, playTx, setPtt: D.setPtt, flash, log, powerOk, openCallCard, qCall: D.qCall, qMode });
+const js8 = initJs8Ui({ settings: S, st: D.st, radio: D.radio, wf, playTx, setPtt: D.setPtt, flash, log, powerOk, openCallCard, psk: D.psk, qCall: D.qCall, qMode });
 async function pskSend(text: string) {
   if (!text.trim()) return;
   if (wfMode === 'fldigi') { await fldigiSend(text); return; }
@@ -749,6 +749,7 @@ function stopTx() {
 return {
   stopTx,
   wf,
+  get js8() { return js8; },
   get wfMode() { return wfMode; },
   KBD_MODES, applyWaterfallSettings, fillWfDevices, kbdLogMode, restartRadioAudio, setDigiOther, startKbdDecoder, syncWfLook,
 };

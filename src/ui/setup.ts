@@ -38,6 +38,7 @@ const RADIO_NOTES: Record<RigModel, string> = {
   manual: 'For a radio DitDahDeck can\'t control: give it a name and its bands, modes and power in Settings → Radio. You set the radio to match the frequency DitDahDeck shows.',
   ic7300: ICOM_NOTE, ic705: ICOM_NOTE, ic7610: ICOM_NOTE, ic9700: ICOM_NOTE, ic7100: ICOM_NOTE,
   rigctld: 'Run Hamlib\'s rigctld for your radio (on this computer or another one on the network), then enter its address and port (4532) in Settings → Radio. Audio comes from the radio\'s USB sound card or an interface on this device.',
+  flex: 'DitDahDeck talks to the radio over your network (its own API, port 4992): enter the radio\'s address in Settings → Radio (SmartSDR shows it). Open a slice in SmartSDR or on the radio first. Audio isn\'t carried by the API: use SmartSDR\'s DAX audio (Windows) or an interface on the radio\'s rear audio jacks.',
   flrig: 'Run FLRig for your radio with XML-RPC on (port 12345), then enter its address in Settings → Radio. Audio comes from the radio\'s USB sound card or an interface on this device.',
   trusdx: 'CAT over its USB port at 115200 baud (38400 on firmware before 2.00t). It has no sound card: for FT8 and the other data modes connect its audio jacks to the computer (or an interface such as a Digirig). Power follows the supply voltage.',
 };

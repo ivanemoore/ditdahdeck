@@ -178,11 +178,11 @@ export const defaultLogView = (): LogViewSettings => ({
   cols: ['time', 'call', 'freq', 'mode', 'sent', 'rcvd', 'dist', 'ref', 'status', 'notes'], together: true, dualLog: false, dupBandMode: false,
 });
 
-export type RigModel = 'ft710' | 'ft891' | 'ft991' | 'ftdx10' | 'ftdx101d' | 'ftdx101mp' | 'ftx1' | 'ft817' | 'ft857' | 'ft897' | 'g90' | 'x6100' | 'x6200' | 'g106' | 'x5105' | 'ts480' | 'ts590' | 'ts890' | 'ts990' | 'kx2' | 'kx3' | 'k3' | 'k4' | 'qmx' | 'trusdx' | 'ic7300' | 'ic705' | 'ic7610' | 'ic9700' | 'ic7100' | 'rigctld' | 'flrig' | 'manual';
+export type RigModel = 'ft710' | 'ft891' | 'ft991' | 'ftdx10' | 'ftdx101d' | 'ftdx101mp' | 'ftx1' | 'ft817' | 'ft857' | 'ft897' | 'g90' | 'x6100' | 'x6200' | 'g106' | 'x5105' | 'ts480' | 'ts590' | 'ts890' | 'ts990' | 'kx2' | 'kx3' | 'k3' | 'k4' | 'qmx' | 'trusdx' | 'ic7300' | 'ic705' | 'ic7610' | 'ic9700' | 'ic7100' | 'rigctld' | 'flrig' | 'flex' | 'manual';
 export interface NetRig { host: string; port: number; maxW: number }
-export const NET_PORTS: Record<string, number> = { rigctld: 4532, flrig: 12345 };
+export const NET_PORTS: Record<string, number> = { rigctld: 4532, flrig: 12345, flex: 4992 };
 /** Radios reached over the network (rigctld, FLRig) rather than a serial port. */
-export const isNetRig = (r: string) => r === 'rigctld' || r === 'flrig';
+export const isNetRig = (r: string) => r === 'rigctld' || r === 'flrig' || r === 'flex';
 export const isIcom = (r: string) => /^ic\d/.test(r);
 /** A saved setup: which radio, how it's connected, power and audio. */
 /** What the map shows (Settings → Display). */
@@ -292,6 +292,7 @@ export const RIG_MODELS: { id: RigModel; label: string; baud: number; stopBits: 
   { id: 'ic7100', label: 'Icom IC-7100', baud: 19200, stopBits: 1, dataMode: 'DATA-U' },
   { id: 'rigctld', label: 'Hamlib rigctld (network: any Hamlib radio)', baud: 0, stopBits: 1, dataMode: 'DATA-U' },
   { id: 'flrig', label: 'FLRig (network: any FLRig radio)', baud: 0, stopBits: 1, dataMode: 'DATA-U' },
+  { id: 'flex', label: 'FlexRadio 6000 / 8000 (network)', baud: 0, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
   { id: 'manual', label: 'Other radio, no CAT (Pebble HF, handhelds…)', baud: 9600, stopBits: 1, dataMode: 'USB' },
 ];
 export const rigInfo = (id: RigModel) => RIG_MODELS.find((r) => r.id === id) ?? RIG_MODELS[0];
@@ -303,7 +304,7 @@ export interface Ft8Settings {
   lastFreqHz?: number;
   other?: string;       // Digital screen in a keyboard/beacon mode (PSK31, RTTY, OLIVIA, HELL, FLDIGI, JS8, WSPR); '' = FT8/FT4
   /** Built-in JS8: speed and transmit offset. */
-  js8?: { submode: 'Normal' | 'Fast' | 'Turbo' | 'Slow'; txHz: number };
+  js8?: { submode: 'Normal' | 'Fast' | 'Turbo' | 'Slow'; txHz: number; autoReply?: boolean; info?: string; also?: '' | 'Normal' | 'Fast' | 'Turbo' | 'Slow' };
   input: string;        // audio input deviceId ('' = default)
   /** The input's name, to find it again if its id changes (Android, replugged USB). */
   inputLabel?: string;

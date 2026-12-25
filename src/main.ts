@@ -14,6 +14,8 @@ import { SimG90Transport } from './transport/sim-g90';
 import { Qmx } from './radio/qmx';
 import { isKenwoodFamily, Kenwood, kenwoodModel } from './radio/kenwood';
 import { SimKenwoodTransport } from './transport/sim-kenwood';
+import { FlexRadio } from './radio/flex';
+import { SimFlexTransport } from './transport/sim-flex';
 import { TrUsdx } from './radio/trusdx';
 import { defaultManualRig, ManualRadio } from './radio/manual';
 import { SimTrUsdxTransport } from './transport/sim-trusdx';
@@ -1591,7 +1593,7 @@ function makeNetRadio(): Radio & { stopCw?: () => void } {
   const t = new TcpTransport(n.host, n.port);
   catTransport = null;
   lastUsbDev = null; lastSerialInfo = null;
-  return settings.rig === 'flrig' ? new FlrigRadio(t, n.host) : new RigctldRadio(t, { maxW: n.maxW });
+  return settings.rig === 'flrig' ? new FlrigRadio(t, n.host) : settings.rig === 'flex' ? new FlexRadio(t, { maxW: n.maxW }) : new RigctldRadio(t, { maxW: n.maxW });
 }
 async function connectRadioNow(ask: boolean): Promise<void> {
   if (isNetRig(settings.rig)) { await attach(makeNetRadio()); return; }
@@ -1613,6 +1615,7 @@ async function connectRadioNow(ask: boolean): Promise<void> {
   finally { portAskNow = false; }
 }
 $('#btnDemo').addEventListener('click', () => {
+  if (settings.rig === 'flex') { void attach(new FlexRadio(new SimFlexTransport(), { maxW: 100 })); return; }
   if (isNetRig(settings.rig)) { flash('No demo for rigctld or FLRig: start one and press Connect', true); return; }
   // Icom: the CI-V simulator (it answers at the G90's address).
   const ic = icomModel(settings.rig);
@@ -1905,6 +1908,7 @@ function renderKeyPortSelect() {
     ? (rig === 'qmx' ? 'The QMX sends the text from its buffer (KY) at its own keyer speed.'
       : isKenwoodFamily(rig) ? `The ${radioName}'s keyer sends the text (KY), at the keyer speed set here.`
       : isIcom(rig) ? `The ${radioName}'s keyer sends the text (CI-V), at the keyer speed set here.`
+      : rig === 'flex' ? 'The FlexRadio\'s CWX keyer sends the text, at the keyer speed set here.'
       : isNetRig(rig) ? `${radioName.split(' (')[0]} passes the text to the radio's keyer, if the radio takes CW text over CAT. If nothing goes out, use DTR keying instead.`
       : `The ${radioName} sends text loaded into a CW memory; that memory must be set to TEXT on the radio. If nothing goes out, use DTR keying instead.`)
     : `DitDahDeck makes the dots and dashes and keys the ${m.toUpperCase()} line of a second serial port (not the CAT port)${rig === 'g90' || rig === 'trusdx' ? `, for example a Digirig's, wired to the ${rigInfo(rig).label}'s key jack`  : rig === 'ft710' ? ': the FT-710\'s Standard COM port. FT-710 menus: PC KEYING = ' + m.toUpperCase() + ', and RPTT SELECT must NOT be ' + m.toUpperCase() + ' (set it to OFF — DitDahDeck switches transmit over CAT). If the radio clicks in and out of transmit but sends nothing, that line is working the PTT instead of the CW key: fix RPTT SELECT / PC KEYING' : ''}. Use CW mode with break-in on; speed follows DitDahDeck's WPM. "Test key" holds the key down for 2 seconds: you should see power out on the ${radioName}.${platform === 'web' ? ' (Browser: needs Chrome or Edge.)' : ''}`;
@@ -2137,6 +2141,7 @@ const settingsdialogUi: settingsdialogUiT = initSettingsDialog({
   get SIG_COLORS() { return SIG_COLORS; },
   get SIG_COLORS_BASE() { return SIG_COLORS_BASE; },
   get actEditorOnActivate() { return actEditorOnActivate; },
+  onJs8Settings: () => strip.js8.settingsChanged(),
   get applyActEdits() { return applyActEdits; },
   get applyPane() { return applyPane; },
   get closeKeyer() { return closeKeyer; },

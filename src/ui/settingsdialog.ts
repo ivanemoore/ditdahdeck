@@ -50,6 +50,8 @@ export interface SettingsDialogDeps {
   readonly SIG_COLORS: Record<string, string>;
   readonly SIG_COLORS_BASE: { [x: string]: string; };
   readonly actEditorOnActivate: () => boolean;
+  /** JS8 settings changed (a second speed to decode, auto-replies). */
+  readonly onJs8Settings?: () => void;
   readonly applyActEdits: () => void;
   readonly applyPane: (...a: Parameters<ReturnType<typeof initMapPane>['applyPane']>) => ReturnType<ReturnType<typeof initMapPane>['applyPane']>;
   readonly closeKeyer: () => Promise<void>;
@@ -211,6 +213,7 @@ function fillSettingsForm() {
   for (const k of ['watch', 'newOne', 'event'] as const) ($(`#alSnd_${k}`) as HTMLSelectElement).value = D.settings.alerts.sounds[k];
   inp('#alVol').value = String(D.settings.alerts.volume);
   $('#huntedNote').textContent = `${D.huntedParks().size} parks known as hunted${D.importedParks.length ? ` (${D.importedParks.length} imported)` : ''}`;
+  { const j = D.settings.ft8.js8; inp('#sJs8Auto').checked = !!j?.autoReply; inp('#sJs8Info').value = j?.info ?? ''; ($('#sJs8Also') as HTMLSelectElement).value = j?.also ?? ''; }
   inp('#pskUp').checked = D.settings.psk.upload; inp('#pskAnt').value = D.settings.psk.antenna;
   $('#pskNote').textContent = canSendUdp() ? `Uploads every 5 minutes while FT8/FT4 is decoding.${D.psk.sent ? ` ${D.psk.sent} reports sent this session.` : ''}${D.psk.lastError ? ` Last error: ${D.psk.lastError}` : ''}` : 'Needs the desktop or Android app (a browser can\'t send UDP).';
   ($('#sVkSrc') as HTMLSelectElement).value = D.settings.vk.source;
@@ -249,6 +252,7 @@ function fillSettingsForm() {
     : D.settings.rig === 'trusdx' ? '(tr)uSDX: it has no USB sound card. Connect its audio jacks to the computer or an interface (e.g. Digirig) and pick that for input and output; DitDahDeck sets USB mode and keys over CAT.'
     : D.settings.rig === 'qmx' ? 'QMX: pick the QMX USB sound card for input and output. DitDahDeck sets USB mode with USB audio as the source and keys over CAT.'
     : isIcom(D.settings.rig) ? `${rigInfo(D.settings.rig).label}: pick its USB sound card ("USB Audio CODEC") for input and output and set DATA MOD to USB in the radio's menu. DitDahDeck uses USB-D and keys over CI-V.`
+    : D.settings.rig === 'flex' ? 'FlexRadio: pick the DAX audio devices (SmartSDR DAX on Windows) or the interface on the radio\'s rear audio jacks; DitDahDeck sets DIGU and keys the radio over the network.'
     : isNetRig(D.settings.rig) ? 'rigctld / FLRig: the audio isn\'t carried over the network. Pick the radio\'s USB sound card (or an interface) plugged into this device; DitDahDeck sets the data mode and keys through rigctld / FLRig.'
     : 'FT-710: set DATA MOD SOURCE to USB. Start with TX level low and raise it until power just stops rising (no ALC).'}${D.settings.ft8.clockMs ? ` FT8 clock correction: ${(D.settings.ft8.clockMs / 1000).toFixed(1)} s.` : ''}`;
   ($('#sBaud') as HTMLSelectElement).value = String(D.settings.baudRate);
@@ -444,6 +448,7 @@ function applySettingsForm(final: boolean) {
     volume: Number(inp('#alVol').value) || 0.6 };
   if (D.settings.alerts.notify && 'Notification' in window && Notification.permission === 'default') void Notification.requestPermission();
   D.settings.psk = { upload: inp('#pskUp').checked, antenna: inp('#pskAnt').value.trim() };
+  { const j = (D.settings.ft8.js8 ??= { submode: 'Normal', txHz: 1000 }); j.autoReply = inp('#sJs8Auto').checked; j.info = inp('#sJs8Info').value.trim().toUpperCase().slice(0, 60); j.also = ($('#sJs8Also') as HTMLSelectElement).value as NonNullable<typeof j.also>; D.onJs8Settings?.(); }
   D.settings.vk = { ...D.settings.vk, source: ($('#sVkSrc') as HTMLSelectElement).value as Settings['vk']['source'],
     labels: inp('#sVkLabels').value.split(',').map((x) => x.trim()).slice(0, 5), level: Number(inp('#sVkLevel').value) || 0.5 };
   D.renderVk();
@@ -586,6 +591,7 @@ function updateRigNote() {
     : isIcom(id)
     ? `${rigInfo(id).label}: one USB cable gives CAT (CI-V, address ${(icomModel(id)?.addr ?? 0).toString(16).toUpperCase()}h unless you set another) and a USB sound card. In the radio's menu: CI-V USB Baud Rate Auto (or the baud here), CI-V USB Echo Back OFF, and DATA MOD (or MOD Input → DATA) set to USB. Keyboard CW uses the radio's keyer (CI-V command 17).`
     : id === 'rigctld' ? 'Hamlib rigctld: start rigctld for your radio (for example "rigctld -m 3073 -r /dev/ttyUSB0" on a Raspberry Pi by the radio, or the rigctld that comes with WSJT-X), then enter its host and port (4532). Works with any radio Hamlib supports, including network ones. Audio still comes from a sound card on this device.'
+    : id === 'flex' ? 'DitDahDeck talks to the radio over your network (its own API, port 4992): enter the radio\'s address in Settings → Radio (SmartSDR shows it). Open a slice in SmartSDR or on the radio first. Audio isn\'t carried by the API: use SmartSDR\'s DAX audio (Windows) or an interface on the radio\'s rear audio jacks.'
     : id === 'flrig' ? 'FLRig: run FLRig for your radio with XML-RPC on (Config → Setup → Server, port 12345), then enter its host and port. Works with any radio FLRig supports. Audio still comes from a sound card on this device.'
     : id === 'g90'
     ? 'G90: CI-V at 19200 bps, 1 stop bit, address 0x70, cable into the display head\'s COMM port. FT8 uses USB mode; CW text sending is not available over CAT.'

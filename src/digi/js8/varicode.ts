@@ -253,6 +253,8 @@ export interface Js8Text {
   /** Directed frames: the call or group it's for, and the command. */
   to?: string;
   cmd?: string;
+  /** The number sent with a command (an SNR report, "-05"). */
+  num?: string;
   grid?: string;
   /** "First" / "last" frame of a transmission. */
   first: boolean;
@@ -286,12 +288,12 @@ export function js8Text(frame: string, type: number): Js8Text {
         const grid = cp.extra[0]?.trim();
         return { ...base, text: `${call}: `, frameType: cp.type, from: call, grid: grid && /^[A-R]{2}\d{2}$/.test(grid) ? grid : undefined };
       }
-      return { ...base, text: `${call}${cp.extra.join(' ')} `, frameType: cp.type, to: call, cmd: cp.extra[0] };
+      return { ...base, text: `${call}${cp.extra.join(' ')} `, frameType: cp.type, to: call, cmd: cp.extra[0], num: cp.extra[1] };
     }
     const d = unpackDirected(m);
     if (d) {
       const text = d.length === 3 || d.length === 4 ? `${d[0]}: ${d[1]}${d.slice(2).join(' ')} ` : d.join('');
-      return { ...base, text, frameType: FRAME.Directed, from: d[0], to: d[1], cmd: d[2] };
+      return { ...base, text, frameType: FRAME.Directed, from: d[0], to: d[1], cmd: d[2], num: d[3] };
     }
   }
   return base;

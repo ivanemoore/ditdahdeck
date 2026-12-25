@@ -1,7 +1,10 @@
 // Icom CI-V radios over USB (IC-7300, IC-705, IC-7610, IC-9700, IC-7100…). Same framing as the G90 (civ.ts).
 // Commands from Icom's CI-V reference: 03/05 frequency, 04/06 mode (+ filter), 26 00 mode + data mode, 07 VFO,
 // 0F split, 14 0A RF power, 14 0C key speed, 15 02 S meter, 15 11 power out, 15 12 SWR, 15 15 supply voltage
-// (where the radio has the Vd meter), 17 send CW text, 1C 00 PTT, 1C 01 02 start the tuner.
+// (where the radio has the Vd meter), 17 send CW text (FF stops it), 14 09 CW pitch, 16 47 break-in (off/semi/full),
+// 28 00 nn play voice memory nn (00 stops), 1C 00 PTT, 1C 01 02 start the tuner.
+// The CI-V reference has no command to play the radio's CW keyer memories: DitDahDeck's own CW macros send their
+// text through command 17 instead.
 // Network Icoms (and anything Hamlib or FLRig can drive) connect through rigctld or FLRig instead.
 import { emptyState, type Mode, type Radio, type RadioCapabilities, type RadioState, type RigControl, type Transport } from './types';
 import { bcdToFreq, bcdToNum, CivLink, freqToBcd, numToBcd2, civVolts } from './civ';
@@ -19,13 +22,33 @@ export interface IcomModel {
   tuner: boolean;
   /** Reports the supply voltage (15 15). */
   vd: boolean;
+  /** Voice TX memories playable over CI-V (28 00 nn): how many. */
+  voice?: number;
 }
 const HF = ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'];
+/** CI-V 14 09 (0–255) → CW pitch in Hz (300–900, in 5 Hz steps as the radio shows it). */
+export const icomPitchHz = (raw: number) => Math.round((300 + (raw / 255) * 600) / 5) * 5;
+/** What Icom's keyer sends from command 17 (letters, digits, / ? . - , : ' ( ) = + " @ and space). */
+export const sanitizeIcomCw = (s: string) => s.toUpperCase().replace(/[^A-Z0-9 /?.,\-:'()=+"@]/g, '').replace(/\s+/g, ' ');
+/** Split CW text into command-17 frames of up to 30 characters, at spaces where it can. */
+export function icomCwChunks(text: string): string[] {
+  const out: string[] = [];
+  let rest = text;
+  while (rest.length > 30) {
+    let cut = rest.lastIndexOf(' ', 30);
+    if (cut <= 0) cut = 30;
+    out.push(rest.slice(0, cut + (rest[cut] === ' ' ? 1 : 0)));
+    rest = rest.slice(cut + (rest[cut] === ' ' ? 1 : 0));
+  }
+  if (rest) out.push(rest);
+  return out;
+}
+
 export const ICOM_MODELS: IcomModel[] = [
-  { id: 'ic7300', name: 'Icom IC-7300', addr: 0x94, maxW: 100, minW: 2, bands: HF, tuner: true, vd: true },
-  { id: 'ic705', name: 'Icom IC-705', addr: 0xa4, maxW: 10, minW: 0.5, bands: [...HF, '2', '70c'], tuner: false, vd: true },
-  { id: 'ic7610', name: 'Icom IC-7610', addr: 0x98, maxW: 100, minW: 2, bands: HF, tuner: true, vd: true },
-  { id: 'ic9700', name: 'Icom IC-9700', addr: 0xa2, maxW: 100, minW: 0.5, bands: ['2', '70c'], tuner: false, vd: true },
+  { id: 'ic7300', name: 'Icom IC-7300', addr: 0x94, maxW: 100, minW: 2, bands: HF, tuner: true, vd: true, voice: 8 },
+  { id: 'ic705', name: 'Icom IC-705', addr: 0xa4, maxW: 10, minW: 0.5, bands: [...HF, '2', '70c'], tuner: false, vd: true, voice: 8 },
+  { id: 'ic7610', name: 'Icom IC-7610', addr: 0x98, maxW: 100, minW: 2, bands: HF, tuner: true, vd: true, voice: 8 },
+  { id: 'ic9700', name: 'Icom IC-9700', addr: 0xa2, maxW: 100, minW: 0.5, bands: ['2', '70c'], tuner: false, vd: true, voice: 8 },
   { id: 'ic7100', name: 'Icom IC-7100', addr: 0x88, maxW: 100, minW: 2, bands: [...HF, '2', '70c'], tuner: false, vd: false },
 ];
 export const icomModel = (id: string) => ICOM_MODELS.find((m) => m.id === id);
@@ -77,6 +100,7 @@ export class Icom implements Radio {
     try { await this.readMode(); } catch { /* ignore */ }
     try { await this.readPower(); } catch { /* ignore */ }
     try { const k = bcdToNum(await this.link.read(0x14, 0x0c)); this.update({ keySpeedWpm: Math.round(6 + (k / 255) * 42) }); } catch { /* ignore */ }
+    try { this.update({ cwPitchHz: icomPitchHz(bcdToNum(await this.link.read(0x14, 0x09))) }); } catch { /* ignore */ }
     this.polling = true;
     void this.pollLoop();
   }
@@ -194,15 +218,51 @@ export class Icom implements Radio {
     await this.link.set(0x1c, [0x01, 0x02]);
   }
 
-  /** CW text through the radio's keyer (command 17, up to 30 characters a frame). */
+  /** CW text through the radio's keyer: command 17, up to 30 characters a frame, split between words. The radio
+   *  refuses a frame (NG) while its buffer is full: wait and send it again. Break-in is turned on (semi) if it's off,
+   *  or the keyer only plays the sidetone. */
   async sendCw(text: string) {
-    const clean = text.toUpperCase().replace(/[^A-Z0-9 /?.,=+\-@]/g, '');
-    for (let i = 0; i < clean.length; i += 30) {
-      await this.link.set(0x17, [...clean.slice(i, i + 30)].map((c) => c.charCodeAt(0)));
+    const clean = sanitizeIcomCw(text).trim();
+    if (!clean) return;
+    this.cwAbort = false;
+    if (!this.bkChecked) {
+      this.bkChecked = true;
+      try {
+        const bk = (await this.link.read(0x16, 0x47))[0] ?? 0;
+        if (bk === 0) { await this.link.set(0x16, [0x47, 0x01]); this.onLog?.('info', `${this.model.name}: break-in was off; turned on semi break-in so the CW text transmits`); }
+      } catch { /* not on this model */ }
+    }
+    for (const chunk of icomCwChunks(clean)) {
+      for (let tries = 0; ; tries++) {
+        if (this.cwAbort) return;
+        try { await this.link.set(0x17, [...chunk].map((c) => c.charCodeAt(0))); break; }
+        catch (e) {
+          if (tries >= 60 || !/refused/.test((e as Error).message)) throw e;
+          await new Promise((r) => setTimeout(r, 150)); // buffer full: let it send some
+        }
+      }
     }
   }
   /** Stop sending CW: command 17 with FF. */
-  stopCw() { void this.link.set(0x17, [0xff]).catch(() => undefined); }
+  stopCw() { this.cwAbort = true; void this.link.set(0x17, [0xff]).catch(() => undefined); }
+  private cwAbort = false;
+  private bkChecked = false;
+
+  /** CW pitch (sidetone and receive offset): 14 09, 0–255 for 300–900 Hz. */
+  async setCwPitch(hz: number) {
+    hz = Math.max(300, Math.min(900, Math.round(hz)));
+    await this.link.set(0x14, [0x09, ...numToBcd2(Math.round(((hz - 300) / 600) * 255))]);
+    this.update({ cwPitchHz: hz });
+  }
+
+  /** Play a voice TX memory (28 00 nn). */
+  async playVoice(channel: number) {
+    const n = this.model.voice ?? 0;
+    if (!n) throw new Error(`The ${this.model.name}'s voice memories can't be played over CI-V`);
+    if (channel < 1 || channel > n) throw new Error(`Voice memory ${channel}: the ${this.model.name} has T1–T${n}`);
+    await this.link.set(0x28, [0x00, channel]);
+  }
+  async stopVoice() { if (this.model.voice) await this.link.set(0x28, [0x00, 0x00]); }
 
   async setKeySpeed(wpm: number) {
     wpm = Math.max(6, Math.min(48, Math.round(wpm)));
@@ -220,6 +280,7 @@ export class Icom implements Radio {
       { id: 'nr', label: 'NR', kind: 'toggle', group: 'Noise' },
       { id: 'anf', label: 'Auto notch', kind: 'toggle', group: 'Noise' },
       { id: 'comp', label: 'Compressor', kind: 'toggle', group: 'Transmit' },
+      { id: 'bkin', label: 'Break-in', kind: 'select', group: 'Transmit', options: [{ v: 0, label: 'Off' }, { v: 1, label: 'Semi' }, { v: 2, label: 'Full' }], hint: 'CW' },
       { id: 'split', label: 'Split', kind: 'toggle', group: 'Transmit' },
     ];
   }
@@ -233,6 +294,7 @@ export class Icom implements Radio {
     await r('nr', 0x16, 0x40, (d) => (d[0] ? 1 : 0));
     await r('anf', 0x16, 0x41, (d) => (d[0] ? 1 : 0));
     await r('comp', 0x16, 0x44, (d) => (d[0] ? 1 : 0));
+    await r('bkin', 0x16, 0x47, (d) => d[0] ?? 0);
     await r('att', 0x11, undefined, (d) => (d[0] ? 1 : 0));
     await r('split', 0x0f, undefined, (d) => (d[0] === 1 ? 1 : 0));
     return { ...this.ctl };
@@ -246,6 +308,7 @@ export class Icom implements Radio {
       case 'nr': await this.link.set(0x16, [0x40, v ? 1 : 0]); break;
       case 'anf': await this.link.set(0x16, [0x41, v ? 1 : 0]); break;
       case 'comp': await this.link.set(0x16, [0x44, v ? 1 : 0]); break;
+      case 'bkin': await this.link.set(0x16, [0x47, v]); this.bkChecked = true; break;
       case 'att': await this.link.set(0x11, [v ? 0x20 : 0x00]); break; // 20 dB on the IC-7300 / 7610
       case 'split': await this.link.set(0x0f, [v ? 1 : 0]); this.update({ split: !!v }); break;
       default: throw new Error(`Unknown control ${id}`);

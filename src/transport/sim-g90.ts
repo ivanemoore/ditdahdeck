@@ -15,7 +15,11 @@ export class SimG90Transport implements Transport {
   private open_ = false;
   echo = false; // single-wire bus echo
   sw: Record<number, number> = { 0x02: 1, 0x12: 3, 0x22: 0, 0x44: 0, 0x50: 0 };
-  att = 0; af = 128; split = 0; data = 0;
+  att = 0; af = 128; split = 0; data = 0; pitch = 128; keySpd = 100;
+  /** CW text received with command 17, and voice memories played (28). */
+  cw: string[] = []; voice: number[] = [];
+  /** Test fixture: refuse this many command-17 frames (buffer full). */
+  cwBusy = 0;
   /** Pretend to be older firmware without command 0x26. */
   noData26 = false;
   /** Pretend the radio takes U-D / L-D but can't report it (no 0x26 read). */
@@ -57,7 +61,15 @@ export class SimG90Transport implements Transport {
       case 0x11: if (d.length) { this.att = this.att ? 0 : 1; return this.ack(); } return this.reply(0x11, [this.att ? 0x20 : 0x00]);
       case 0x0f: this.split = d[0] ?? 0; return this.ack();
       case 0x14: if (d[0] === 0x01) { if (d.length > 1) { this.af = bcdToNum(d.slice(1)); return this.ack(); } return this.reply(0x14, [0x01, ...numToBcd2(this.af)]); }
-        if (d[0] === 0x0a) { if (d.length > 1) { this.power = bcdToNum(d.slice(1)); return this.ack(); } return this.reply(0x14, [0x0a, ...numToBcd2(this.power)]); } return this.nak();
+        if (d[0] === 0x0a) { if (d.length > 1) { this.power = bcdToNum(d.slice(1)); return this.ack(); } return this.reply(0x14, [0x0a, ...numToBcd2(this.power)]); }
+        if (d[0] === 0x09) { if (d.length > 1) { this.pitch = bcdToNum(d.slice(1)); return this.ack(); } return this.reply(0x14, [0x09, ...numToBcd2(this.pitch)]); }
+        if (d[0] === 0x0c) { if (d.length > 1) { this.keySpd = bcdToNum(d.slice(1)); return this.ack(); } return this.reply(0x14, [0x0c, ...numToBcd2(this.keySpd)]); }
+        return this.nak();
+      case 0x17:
+        if (d[0] === 0xff) return this.ack();
+        if (this.cwBusy > 0) { this.cwBusy--; return this.nak(); }
+        this.cw.push(String.fromCharCode(...d)); return this.ack();
+      case 0x28: this.voice.push(d[1] ?? -1); return this.ack();
       case 0x15: {
         if (d[0] === 0x15) return this.vd === undefined ? this.nak() : this.reply(0x15, [0x15, ...numToBcd2(this.vd)]);
         const v = d[0] === 0x02 ? Math.round(60 + 40 * Math.sin(Date.now() / 600)) : d[0] === 0x11 ? (this.ptt ? this.power : 0) : d[0] === 0x12 ? (this.ptt ? 30 : 0) : 255;

@@ -1036,6 +1036,7 @@ button.on .pill { background: #111; color: var(--accent); }
 .js8call b { font-family: var(--mono); }
 .js8call span { color: var(--dim); font-family: var(--mono); text-align: right; }
 .js8tx { align-items: center; }
+.js8sub { font-style: normal; font-size: 10.5px; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
 @media (max-width: 760px) {
   .js8rx { grid-template-columns: 1fr; grid-template-rows: minmax(150px, 1fr) minmax(90px, auto); min-height: 280px; }
   .js8rx .js8calls { border-left: 0; border-top: 1px solid var(--line); max-height: 130px; }

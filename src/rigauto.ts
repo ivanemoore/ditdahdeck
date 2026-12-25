@@ -84,6 +84,7 @@ export const RECOMMENDED_POWER: Partial<Record<Settings['rig'], Record<string, n
   k4: { SSB: 100, CW: 100, AM: 25, FM: 50, FT8: 50, FT4: 50, RTTY: 50, PSK: 30, OLIVIA: 40, HELL: 50, WSPR: 5, DATA: 50 },
   kx3: { SSB: 10, CW: 10, AM: 2, FM: 5, FT8: 5, FT4: 5, RTTY: 5, PSK: 5, OLIVIA: 5, HELL: 5, WSPR: 1, DATA: 5 },
   kx2: { SSB: 10, CW: 10, AM: 2, FM: 5, FT8: 5, FT4: 5, RTTY: 5, PSK: 5, OLIVIA: 5, HELL: 5, WSPR: 1, DATA: 5 },
+  flex: { SSB: 100, CW: 100, AM: 25, FM: 50, FT8: 50, FT4: 50, RTTY: 50, PSK: 30, OLIVIA: 40, HELL: 50, WSPR: 5, DATA: 50 },
   ic7300: { SSB: 100, CW: 100, AM: 25, FM: 50, FT8: 50, FT4: 50, RTTY: 50, PSK: 30, OLIVIA: 40, HELL: 50, WSPR: 5, DATA: 50 },
   ic7610: { SSB: 100, CW: 100, AM: 30, FM: 50, FT8: 50, FT4: 50, RTTY: 50, PSK: 30, OLIVIA: 40, HELL: 50, WSPR: 5, DATA: 50 },
   ic705: { SSB: 10, CW: 10, AM: 2.5, FM: 10, FT8: 5, FT4: 5, RTTY: 5, PSK: 5, OLIVIA: 5, HELL: 5, WSPR: 1, DATA: 5 },

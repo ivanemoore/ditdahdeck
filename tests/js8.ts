@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { COSTAS, crc12, js8Audio, Js8Decoder, js8Encode, JS8_SUBMODES } from '../src/digi/js8/js8';
 import { buildMessageFrames, checksum16, jscCompress, jscDecompress, js8Text, packCallsign, packGrid, setJscWords, TX, unpackCallsign, unpackGrid } from '../src/digi/js8/varicode';
 import { FFT } from '../src/digi/js8/fft';
+import { js8AutoReply } from '../src/ui/js8ui';
 
 let fails = 0;
 const t = async (n: string, f: () => Promise<void> | void) => { try { await f(); console.log('PASS ', n); } catch (e) { fails++; console.log('FAIL ', n, (e as Error).message); } };
@@ -137,6 +138,27 @@ await t('Whole chain: typed text → frames → audio → decoder → text', () 
     text += js8Text(got[0].frame, got[0].type).text;
   }
   assert.equal(text, 'K7STY: KN4CRD  HOW ARE YOU');
+});
+
+await t('Automatic replies say what JS8Call says, and pack as directed frames', () => {
+  assert.equal(js8AutoReply(' SNR?', 'G4ABC', { snr: -7, grid: 'DM43cf', info: '' }), 'G4ABC SNR -07');
+  assert.equal(js8AutoReply(' GRID?', 'G4ABC', { snr: 0, grid: 'DM43cf', info: '' }), 'G4ABC GRID DM43');
+  assert.equal(js8AutoReply(' INFO?', 'G4ABC', { snr: 0, grid: '', info: '' }), null);
+  assert.equal(js8AutoReply(' INFO?', 'G4ABC', { snr: 0, grid: '', info: 'FT-710 50W' }), 'G4ABC INFO FT-710 50W');
+  assert.equal(js8AutoReply(' HEARING?', 'G4ABC', { snr: 0, grid: '', info: '' }), null);
+  assert.equal(said(frames('G4ABC SNR -07')), 'K7STY: G4ABC SNR -07 ');
+  assert.equal(said(frames('G4ABC GRID DM43')), 'K7STY: G4ABC GRID DM43');
+  const d = js8Text(frames('K7STY SNR -05', { me: 'G4ABC' })[0].frame, 3);
+  assert.equal(d.cmd, ' SNR'); assert.equal(d.num, '-05');
+});
+
+await t('Two speeds: a Fast decoder and a Normal decoder each find only their own signal', () => {
+  const n = JS8_SUBMODES.Normal, f = JS8_SUBMODES.Fast;
+  const buf = cycle(n, [{ frame: 'NORMALFRAME1', type: 0, hz: 900, snr: -6 }]);
+  const fast = cycle(f, [{ frame: 'FASTFRAME123', type: 4, hz: 1800, snr: -2 }]);
+  for (let i = 0; i < fast.length; i++) buf[i] += fast[i];
+  assert.deepEqual(new Js8Decoder(n).decode(buf).map((x) => x.frame), ['NORMALFRAME1']);
+  assert.deepEqual(new Js8Decoder(f).decode(buf.subarray(0, f.txSeconds * 12000)).map((x) => x.frame), ['FASTFRAME123']);
 });
 
 console.log(fails ? `${fails} FAILED` : 'All JS8 tests passed');

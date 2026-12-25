@@ -258,7 +258,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
         <label class="hint inl" title="Your transmit offset in the audio passband (click the waterfall to move it)">TX <input id="js8Hz" class="sm secs" inputmode="numeric" value="1000" /> Hz</label>
         <button class="sm" id="js8Cq" title="Call CQ (your call and grid to @ALLCALL)">CQ</button>
         <button class="sm" id="js8Hb" title="Send a heartbeat (your call and grid), so others see you're on">HB</button>
-        <span class="pill mono" id="js8Clock" title="Seconds left in this JS8 cycle">—</span>
+        <span class="pill mono" id="js8Clock" title="Seconds left in this JS8 cycle">—</span><span class="pill" id="js8Auto" hidden title="Answers SNR?, GRID? and INFO? sent to you automatically (Settings → Digital → JS8)">Auto-reply</span>
       </span>
       <span class="wfctl" data-wfm="wspr">
         <select id="wsprPwr" class="sm" aria-label="Reported power"></select>
@@ -286,7 +286,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="psktx js8tx" data-wfm="js8">
       <span class="hint">To</span><input id="js8To" class="sm" style="width:7em" placeholder="(everyone)" autocomplete="off" aria-label="Directed to" title="Who the message is for: click a call heard, type one, or leave empty" />
       <input id="js8Text" class="grow" placeholder="Type a message, Enter to send (e.g. SNR?, GRID?, or text)" autocomplete="off" />
-      <button class="sm" id="js8Send">Send</button><button class="sm" id="js8Stop">Stop</button>
+      <button class="sm" id="js8Send">Send</button><button class="sm" id="js8Stop">Stop</button><button class="sm" id="js8Log" title="Put this contact in the log bar: call, mode, frequency and the reports both ways">Log</button>
       <span class="hint ell" id="js8TxNote"></span>
     </div>
     <div class="psktx" data-wfm="psk rtty olivia hell fldigi">
@@ -602,9 +602,9 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow" id="sSlotWrap">CW buffer memory (Yaesu) <select id="sSlot">${[1, 2, 3, 4, 5].map((n) => `<option>${n}</option>`).join('')}</select></label>
     </div>
     <div id="netBox" class="row" hidden>
-      <label class="grow" title="The computer running rigctld or FLRig: localhost (this one) or its address on the network">Host <input id="nrHost" placeholder="localhost or 192.168.1.20" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
+      <label class="grow" title="The computer running rigctld or FLRig (localhost is this one), or the FlexRadio itself: its address on the network">Host <input id="nrHost" placeholder="localhost or 192.168.1.20" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
       <label style="width:110px">Port <input id="nrPort" type="number" min="1" max="65535" /></label>
-      <label style="width:130px" title="rigctld gives power as a fraction of full power: this turns it into watts">Full power (W) <input id="nrMaxW" type="number" min="1" max="2000" /></label>
+      <label style="width:130px" title="rigctld and the FlexRadio give power as a fraction of full power: this turns it into watts">Full power (W) <input id="nrMaxW" type="number" min="1" max="2000" /></label>
     </div>
     <div id="civBox" class="row" hidden>
       <label style="width:220px" title="Leave blank for the model's usual address">CI-V address (hex) <input id="civAddr" placeholder="model default" autocapitalize="characters" spellcheck="false" /></label>
@@ -704,6 +704,13 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="row"><button type="button" class="sm" id="btnF8ColorReset">Reset colours</button></div>
     <h3>PSK, RTTY, Olivia, Contestia, Feld Hell, fldigi and WSPR</h3>
     <p class="hint">Pick them from the mode menu at the top left of the Digital screen (where FT8 and FT4 are). They use the radio audio devices (Settings → Radio) and the TX level above. Keyboard modes: click a signal on the waterfall to read it, type to reply. WSPR: decodes every even minute and lists who was heard; Start beacon sends your call, grid and power, and "Heard me" shows who reported you on wspr.live.</p>
+    <h3>JS8</h3>
+    <div class="row">
+      <label><span><input type="checkbox" id="sJs8Auto" /> Answer SNR?, GRID? and INFO? automatically</span></label>
+      <label style="width:190px">Also decode <select id="sJs8Also"><option value="">Nothing else</option><option value="Normal">Normal</option><option value="Fast">Fast</option><option value="Turbo">Turbo</option><option value="Slow">Slow</option></select></label>
+    </div>
+    <div class="row"><label class="grow">INFO reply <input id="sJs8Info" maxlength="60" placeholder="e.g. FT-710 50W EFHW, DitDahDeck" /></label></div>
+    <p class="hint">JS8 stations expect SNR? and GRID? to be answered by the program, as JS8Call does. With this on, DitDahDeck answers a question sent to your call at the next free cycle (once per station and question every 2 minutes, never while you're sending). INFO? is answered only when there's an INFO reply. "Also decode" listens to a second speed at the same time (more work for the computer or phone); you send on the speed picked on the Digital screen.</p>
     <h3>Companion apps (JS8Call, WSJT-X / JTTY)</h3>
     <div class="row">
       <label><span><input type="checkbox" id="cpOn" /> Log what they log</span></label>
@@ -713,7 +720,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <p class="hint" id="cpNote">JS8 and the new JTTY keyboard mode (WSJT-X 3.2) run in their own apps. Point them at DitDahDeck and their contacts land in your DitDahDeck log, then go on to PoLo, QRZ, Club Log, World Radio League and LoTW. WSJT-X: Settings → Reporting → UDP Server 127.0.0.1, port above (use a different port from PoLo's 2237), and tick "Accept UDP requests". JS8Call: Settings → Reporting → API, UDP server 127.0.0.1 and the port above. The radio's CAT port can only be used by one app: give WSJT-X/JS8Call the FT-710's second (Standard) COM port, or let them use "Hamlib NET rigctl"/none. Desktop app (and Android, for apps on your network).</p>
     <h3 hidden>Voice keyer</h3>
     <div class="row" hidden>
-      <label class="grow">Messages from <select id="sVkSrc"><option value="auto">Automatic</option><option value="dvs">Radio's voice memories (FT-710 DVS)</option><option value="clips">Clips recorded in DitDahDeck</option></select></label>
+      <label class="grow">Messages from <select id="sVkSrc"><option value="auto">Automatic</option><option value="dvs">Radio's voice memories (FT-710 DVS, Icom T1–T8)</option><option value="clips">Clips recorded in DitDahDeck</option></select></label>
       <label class="grow">Labels (1–5, comma separated) <input id="sVkLabels" /></label>
       <label class="grow">Clip level <input type="range" id="sVkLevel" min="0.05" max="1" step="0.01" /></label>
     </div>
@@ -825,7 +832,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <p class="hint">On pota.app, open My Stats and download your hunter park list (CSV) and your activator park list (CSV), then import them here. Both count in Awards. Parks in your log and imported ADIF count too. Spots for parks you haven't hunted get a NEW PARK tag.</p>
     <h3>PSK Reporter</h3>
     <div class="row">
-      <label><span><input type="checkbox" id="pskUp" /> Report the stations I decode on FT8/FT4</span></label>
+      <label><span><input type="checkbox" id="pskUp" /> Report the stations I decode (FT8/FT4, JS8 and the keyboard modes)</span></label>
       <label class="grow">Antenna (optional) <input id="pskAnt" placeholder="EFHW on POTA33H mast" /></label>
     </div>
     <p class="hint" id="pskNote"></p>
