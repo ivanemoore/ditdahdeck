@@ -24,7 +24,7 @@ SPOTS AND HUNTING
 • Map of spots, worked grids and band activity; alerts and watch lists
 
 DIGITAL AND CW
-• FT8 and FT4 with automatic QSOs, CQ, hunting (new DXCC, new grids, activators, your own lists)
+• FT8 and FT4 with automatic QSOs, CQ, hunting (new DXCC, new grids, activators, your own lists), DXpedition Hound mode
 • Colour-coded band activity like WSJT-X, PSK Reporter "heard me" map
 • JS8 built in (chat, heartbeats and directed messages, compatible with JS8Call)
 • PSK31/63/125, RTTY, Olivia, Contestia and Feld Hell keyboard modes; the other fldigi modes through fldigi;

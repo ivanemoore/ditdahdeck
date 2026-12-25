@@ -210,6 +210,8 @@ export function initFt8(deps: Ft8Deps) {
   function syncModeUi() {
     $<HTMLSelectElement>('f8Mode').value = other || engine.mode;
     $('ft8View').classList.toggle('kbdmode', !!other);
+    // Fox/Hound is an FT8-only convention.
+    (document.querySelector('.f8houndset') as HTMLElement | null)?.toggleAttribute('hidden', engine.mode !== 'FT8');
     const ok = deps.radio()?.caps.bands;
     $('f8Band').innerHTML = `<option value="" hidden>—</option>${Object.entries(freqs()).filter(([b]) => !ok || ok.includes(b)).sort((x, y) => x[1] - y[1]).map(([b, hz]) => `<option value="${b}">${b}m · ${(hz / 1e6).toFixed(4).replace(/0$/, '')}</option>`).join('')}`;
     { const cur = bandOf(deps.state().freqHz)?.name ?? ''; const sel = $<HTMLSelectElement>('f8Band'); sel.value = [...sel.options].some((o) => o.value === cur) ? cur : ''; }
@@ -1222,6 +1224,7 @@ export function initFt8(deps: Ft8Deps) {
     const huntTxt = S().hunt !== 'off' ? ` · Hunting ${HUNT_MODES.find((m) => m.id === S().hunt)?.label.toLowerCase()}${S().hunt === 'activators' && S().huntProgram ? ` (${S().huntProgram})` : ''}` : '';
     let html: string;
     if (txNow) html = `<b class="txing">TX</b> ${esc(txNow)}`;
+    else if (q.stage === 'idle' && houndOn()) html = `<span class="hint"><b class="houndtag">Hound mode</b> Click the DXpedition's CQ to call it (untick Hound for normal FT8).${huntTxt}</span>`;
     else if (q.stage === 'idle') html = `<span class="hint">Click a station to call it, or press CQ.${huntTxt}</span>`;
     else if (q.stage === 'done') html = `${q.partner ? `Done with <b>${esc(q.partner)}</b>` : 'Done'}${q.logged ? ' · logged' : ''}${q.note ? ` · ${esc(q.note)}` : ''}<span class="hint">${huntTxt}</span>`;
     else html = `${q.cqMode && !q.partner ? 'Calling CQ' : `QSO with <b>${esc(q.partner ?? '')}</b>${q.partnerGrid ? ` ${esc(q.partnerGrid)}` : ''}`}`
