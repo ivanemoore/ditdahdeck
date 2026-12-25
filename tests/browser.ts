@@ -144,7 +144,7 @@ async function main() {
       await pg.click('#btnDemo'); await pg.waitForTimeout(1200);
       await pg.selectOption('#opMode', 'digi'); await pg.waitForTimeout(800);
       const modes = await pg.$$eval('#f8Mode option', (o) => o.map((x) => (x as HTMLOptionElement).value).join(','));
-      ok(modes === 'FT8,FT4,PSK31,PSK63,PSK125,RTTY,OLIVIA,HELL,WSPR', `mode menu: ${modes}`);
+      ok(modes === 'FT8,FT4,PSK31,PSK63,PSK125,RTTY,OLIVIA,HELL,FLDIGI,WSPR', `mode menu: ${modes}`);
       await pg.selectOption('#f8Mode', 'RTTY'); await pg.waitForTimeout(600);
       ok(await pg.evaluate(() => document.querySelector('#wfStrip')!.parentElement!.id === 'ft8View'), 'RTTY runs inside the Digital screen');
       ok(!(await pg.isVisible('.f8cols')) && await pg.isVisible('#rtShift'), 'FT8 parts hidden, RTTY controls shown');
