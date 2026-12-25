@@ -21,6 +21,7 @@ unsigned Mac app doesn't hold up 1.0 (no Apple Developer ID yet); the download p
 - SuperFox (a full decoder port).
 - RADE V2 digital voice (waits for V2 in the RADE C library).
 - New references for every program, in Band activity too (below).
+- Your own alert sounds (below).
 - The rest of Other ideas: JS8 relays and the heartbeat network, FlexRadio meters and DAX.
 - FT2 and JTTY stay on hold for their own reasons.
 
@@ -96,6 +97,11 @@ QSOs still land in DitDahDeck's log.
   for the other programs (SOTA summits, WWFF, WWBOTA, LLOTA, HOTA, Tiles…) from your log, with each program's own
   hunted list imported where it offers one, plus "new on this band/mode" where the program counts that. It would feed
   the Band activity filters and the Activators hunt too.
+- **Your own alert sounds.** Add your own sound files (MP3, WAV, OGG, M4A) as choices beside the built-in ones for each
+  alert (watch list, new one, event) and the other notification sounds. Kept on the device (with a size limit, a few
+  seconds and about 1 MB each), played on the same output as the built-in sounds (Play alerts on), listed with Play and
+  Remove; on Android they'd also be offered for the alert notifications. Whether they sync to your other devices is to
+  be decided (they'd count against the Drive app folder).
 - **More Band activity filters (FT8/FT4).** Today's filter shows everything, CQs only, or CQs and stations finishing a
   QSO. Add: only new DXCC, new grids, new on this band, activators (POTA/SOTA…), or hide stations already worked
   (anywhere, or on this band); combinable, with the filter's state shown on the button.
