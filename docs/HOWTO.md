@@ -766,7 +766,7 @@ stations, dates, goal and alert; **Remove** in that window deletes it. **+ Add e
   don't document a way to read it on the G90 and QMX: DitDahDeck asks once when it connects (the G90 the Icom way, the
   QMX by looking through its menu for a voltage reading) and shows it if the radio answers. Set **Low battery below V** in
   Settings → Display to have it turn red and warn you (it's judged on receive, since voltage dips while
-  transmitting). The G90 and QMX don't report their voltage over CAT.
+  transmitting).
 - <a id="maps-without-signal"></a>**Maps without signal:** the map comes from OpenFreeMap (OpenStreetMap data). Places you've looked
   at are kept on the device. To have a park's map before you go, press **Save map for offline** in its schedule, or
   **Save maps for offline** in a trip (it saves about 8 km around each stop, not the roads between). OpenFreeMap allows
