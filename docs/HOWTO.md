@@ -220,12 +220,22 @@ and the radio keys itself.
 **Icom IC-7300, IC-705, IC-7610, IC-9700, IC-7100:** one USB cable gives CAT (CI-V) and a sound card. In the radio's
 menu set **CI-V USB Baud Rate** to Auto (or the baud in DitDahDeck), **CI-V USB Echo Back** off, and **DATA MOD** (or
 MOD Input → DATA) to USB for FT8. DitDahDeck uses each model's usual CI-V address; type another in **CI-V address**
-if you changed it. FT8 uses USB-D; keyboard CW goes to the radio's keyer.
+if you changed it. FT8 uses USB-D; keyboard CW goes to the radio's keyer, 30 characters at a time (DitDahDeck waits
+while the radio's buffer is full), and if break-in is off DitDahDeck turns on semi break-in so the text transmits.
+The CW pitch set in Settings → Radio → Radio tuning goes to the radio, and **Break-in** (off, semi, full) is in the
+**Rig ▾** panel. The voice keyer plays the radio's own voice memories T1–T8 (IC-7300, IC-705, IC-7610, IC-9700; record
+them on the radio). There's no CI-V command for the radio's CW keyer memories: DitDahDeck's CW macros do that job.
 
 **Hamlib rigctld (any Hamlib radio, over the network):** run rigctld for your radio, on this computer or on another
 one by the radio (a Raspberry Pi, say), for example `rigctld -m 3073 -r /dev/ttyUSB0`, and enter its **Host** and
 **Port** (4532). **Full power** turns rigctld's 0–1 power into watts. This is also the way to reach network radios
 that Hamlib supports. The audio isn't carried over the network: pick a sound card plugged into this device.
+
+**FlexRadio 6000 / 8000 series:** DitDahDeck talks to the radio itself over your network (its API on port 4992):
+enter the radio's address in **Host** (SmartSDR shows it) and its full power. Open a slice first, in SmartSDR or on
+the radio; DitDahDeck works the transmit slice: frequency, mode (DIGU for the data modes), transmit, power, the ATU
+(**Tune**), a tune carrier (**Rig ▾**) and keyboard CW through the radio's CWX keyer. The API doesn't carry audio or
+meters: use SmartSDR's DAX audio (Windows) or an interface on the radio's rear audio jacks, and there's no S-meter.
 
 **FLRig (any FLRig radio, over the network):** run FLRig for your radio with its XML-RPC server on (port 12345), and
 enter its **Host** and **Port**. DitDahDeck reads FLRig's list of modes and picks the right names for the radio.
@@ -598,9 +608,19 @@ JS8Call needed (if you'd rather run JS8Call, DitDahDeck still logs its contacts:
   out as it is (start it with a call or `@ALLCALL` to address someone). **CQ** sends your call and grid to everyone;
   **HB** sends a heartbeat. One frame goes out each cycle, starting at the next cycle; a long message takes several.
   **Stop** stops. Click the waterfall to set your transmit offset (**TX … Hz**; stay out of others' way).
-- **Logging:** JS8 contacts are logged by hand in the log bar (mode JS8).
-- Not built in (yet): JS8Call's automatic replies (it answers `SNR?` and the like by itself), message storage and
-  relays, and the heartbeat network. Those need JS8Call.
+- **Logging:** pick the station (click it in Calls heard) and press **Log**: the log bar gets the call, mode JS8,
+  their frequency, the SNR you heard them at (sent) and the SNR they reported for you (received, if they sent one),
+  with their grid in the notes. Check it and press **Log** in the log bar.
+- **Automatic replies** (Settings → Digital → JS8, off unless you turn it on): JS8 stations expect `SNR?` and `GRID?`
+  to be answered by the program, as JS8Call does. DitDahDeck then answers a question sent to your call at the next
+  free cycle (once per station and question in 2 minutes, never while you're sending); `INFO?` gets the **INFO reply**
+  you type there. **Auto-reply** shows in the JS8 bar while it's on. The power check still runs.
+- **Two speeds at once:** Settings → Digital → JS8 → **Also decode** listens to a second speed (Fast, say) as well;
+  its lines are tagged with the speed. You send on the speed picked on the Digital screen.
+- **PSK Reporter:** with reporting on (Settings → Digital), the stations you decode are reported as JS8.
+- Not built in: JS8Call's message storage and relays, and its heartbeat network. Those need JS8Call.
+
+![JS8 on the Digital screen: band activity, calls heard and an automatic SNR reply](howto/32-js8.png)
 
 The **Waterfall** button in the main toolbar still shows a plain waterfall at the bottom of the main screen: click a
 signal to tune the radio to it.

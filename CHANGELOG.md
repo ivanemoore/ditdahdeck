@@ -3,6 +3,14 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **JS8:** optional automatic replies to SNR?, GRID? and INFO? (Settings → Digital → JS8), a **Log** button that fills
+  the log bar (call, frequency, reports both ways, grid), PSK Reporter spots for JS8 decodes, and a second speed
+  decoded at the same time.
+- **FlexRadio 6000/8000** over the radio's own network API: frequency, mode, transmit, power, ATU, tune carrier and
+  CWX keyboard CW. Demo mode has a simulated FLEX-6600.
+- **Icom:** keyboard CW waits while the radio's keyer buffer is full and turns on break-in if it's off; the CW pitch
+  setting reaches the radio; Break-in in the Rig ▾ panel; the voice keyer plays the radio's T1–T8 voice memories.
+- **Under the hood:** the radio connection code and the log bar moved out of main.ts (now about 2,500 lines).
 - **JS8 built in** (Digital screen → JS8): decodes every JS8 cycle (Normal, Fast, Turbo or Slow) and shows the band
   activity and the calls heard, with messages for you highlighted; sends CQs, heartbeats, directed commands (SNR?,
   GRID?, 73…) and free text, one frame a cycle. A port of JS8Call's encoder, decoder and message format (GPL-3.0),

@@ -976,7 +976,7 @@ export function initFt8(deps: Ft8Deps) {
       { id: 'kbd', title: 'Keyboard modes, JS8 and WSPR', rows: [
         { ico: tb('PSK31') + tb('RTTY'), text: 'PSK, RTTY, Olivia/Contestia, Feld Hell and fldigi: click a signal on the waterfall to receive it; type and press Enter or <b>Send</b>; <b>CQ</b>, <b>Answer</b>, <b>Exch</b> and <b>73</b> are macros, <b>Stop</b> stops sending. Click a callsign in the text to put it in the log bar.' },
         { ico: tb('Find spot') + tb('Band…'), text: '<b>Find spot</b> moves to a quiet stretch; <b>Band…</b> lists each mode\'s usual frequencies.' },
-        { ico: tb('JS8'), text: 'JS8 (built in): <b>Band activity</b> fills in at the end of each cycle (Normal 15 s; Fast, Turbo and Slow too). Click a call to talk to it (it goes in <b>To</b> and the log bar), type a command (SNR?, GRID?, 73) or text and press Enter. <b>CQ</b> and <b>HB</b> send a CQ or a heartbeat; click the waterfall to set your transmit offset. One frame goes out each cycle; <b>Stop</b> stops.' },
+        { ico: tb('JS8'), text: 'JS8 (built in): <b>Band activity</b> fills in at the end of each cycle (Normal 15 s; Fast, Turbo and Slow too). Click a call to talk to it (it goes in <b>To</b> and the log bar), type a command (SNR?, GRID?, 73) or text and press Enter. <b>CQ</b> and <b>HB</b> send a CQ or a heartbeat; click the waterfall to set your transmit offset. One frame goes out each cycle; <b>Stop</b> stops. <b>Log</b> puts the contact in the log bar. Automatic replies to SNR?/GRID?/INFO? and a second speed are in Settings → Digital → JS8.' },
         { ico: tb('WSPR'), text: '<b>Start beacon</b> transmits WSPR; <b>Decode</b> lists stations heard every even minute; <b>Upload</b> reports them to WSPRnet.' },
       ] },
     ];

@@ -8,7 +8,7 @@
 # DitDahDeck
 
 Free, open-source rig control, spots, logging, FT8/FT4, CW and other digital modes for amateur radio, in the shack and in the park.
-Works with the **Yaesu FT-710, FT-891, FT-991/991A, FTDX10, FTDX101D/MP, FTX-1, FT-817/818, FT-857 and FT-897**, **Xiegu G90, X6100, X6200, G106 and X5105**, **Kenwood TS-480, TS-590S/SG, TS-890S and TS-990S**, **Elecraft KX2, KX3, K3/K3S and K4**, **QRP Labs QMX/QMX+**, **(tr)uSDX** and **Icom IC-7300 / IC-705 / IC-7610 / IC-9700 / IC-7100**, any radio **Hamlib rigctld** or **FLRig** can drive (also over the network), plus any radio without CAT (a handheld, say) set up by hand, on a Mac, Windows or Linux computer and on Android.
+Works with the **Yaesu FT-710, FT-891, FT-991/991A, FTDX10, FTDX101D/MP, FTX-1, FT-817/818, FT-857 and FT-897**, **Xiegu G90, X6100, X6200, G106 and X5105**, **Kenwood TS-480, TS-590S/SG, TS-890S and TS-990S**, **Elecraft KX2, KX3, K3/K3S and K4**, **QRP Labs QMX/QMX+**, **(tr)uSDX** and **Icom IC-7300 / IC-705 / IC-7610 / IC-9700 / IC-7100**, **FlexRadio 6000/8000** (over the network), any radio **Hamlib rigctld** or **FLRig** can drive (also over the network), plus any radio without CAT (a handheld, say) set up by hand, on a Mac, Windows or Linux computer and on Android.
 
 This exists because I wanted something that worked for me with the things I wanted it to have.  There are some things that I haven't seen elsewhere and a lot of things that everyone else is doing.  No real re-invention of anything here.  I put it up on github in case there are others that line up with what I like and use.  I personally have a FT-710 and a Xiegu G90 and a QMX on the way so those are the radios this will support to begin with. I have some ideas of other things I want to do but for now I'm focusing on these with primary on the FT-710 and G90.   
 
@@ -86,7 +86,8 @@ logbook and uploads, with screenshots.
   LICW lessons, a warm-up on your weakest characters, made-up QSOs (also with stations from your own log), and
   recordings you can export and import.
 - **JS8 built in:** decodes and sends JS8 (JS8Call's mode) in Normal, Fast, Turbo and Slow: band activity, calls
-  heard, CQ, heartbeats, directed commands (SNR?, GRID?, 73…) and free text, compatible with JS8Call.
+  heard, CQ, heartbeats, directed commands (SNR?, GRID?, 73…) and free text, compatible with JS8Call; optional
+  automatic replies to SNR?/GRID?/INFO?, a second speed decoded at once, PSK Reporter spots and one-click logging.
 - **Keyboard modes and WSPR:** the Digital screen also reads and sends PSK31/63/125, RTTY (45.45–75 baud,
   170–850 Hz shift), Olivia (4/125 to 32/1000), Contestia and Feld Hell, every other fldigi mode through a running fldigi, a WSPR beacon, and a WSPR decoder that lists
   everything heard each two-minute cycle (with optional WSPRnet upload). The Band menu knows each mode's usual
@@ -111,7 +112,10 @@ logbook and uploads, with screenshots.
   CAT RATE to match). The FT-817/818/857/897 use the older binary CAT: tuning, mode, PTT and meters; power is set on
   the radio.
 - **Icom (IC-7300, IC-705, IC-7610, IC-9700, IC-7100):** CI-V over USB at each model's usual address; CI-V USB Echo
-  Back off, DATA MOD set to USB for FT8.
+  Back off, DATA MOD set to USB for FT8. Keyboard CW through the radio's keyer (break-in turned on if it's off),
+  CW pitch, and the voice memories T1–T8 for the voice keyer.
+- **FlexRadio 6000/8000:** over the radio's own network API (port 4992): frequency, mode, transmit, power, ATU and
+  CWX keyboard CW on the transmit slice. Audio through SmartSDR DAX or the rear jacks; no S-meter.
 - **Xiegu G90:** CAT on the COMM port (CI-V 0x70, 19200 baud). It has no CW-text CAT command and needs an
   audio interface (e.g. Digirig) for FT8. Turn it on before pressing Connect.
 - **Xiegu X6100 / X6200** (CI-V 0xA4, CAT and audio over USB), **G106 and X5105** (0x70).
@@ -133,6 +137,7 @@ The [How-To guide](docs/HOWTO.md#3-set-up-your-radio) has the details.
 - Find my radio (tested against simulated radios and a simulated serial port).
 - The Yaesus other than the FT-710 and the Xiegus other than the G90 (written from Hamlib's backends and tested against
   simulators).
+- The FlexRadio driver (written from FlexRadio's API as FlexLib uses it, tested against a simulator).
 - The Icom CI-V driver, rigctld and FLRig (written from the CI-V reference, Hamlib's rigctld protocol and FLRig's
   XML-RPC methods, and tested against simulators).
 - The (tr)uSDX (written from DL2MAN's CAT description and tested against a simulator).
