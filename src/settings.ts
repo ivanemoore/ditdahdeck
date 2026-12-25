@@ -484,3 +484,6 @@ const sortKey = (label: string) => label.replace(/[()]/g, '');
 /** The radios in alphabetical order (as shown in Settings and setup), with "Other radio" last. */
 export const RIG_MODELS_SORTED: typeof RIG_MODELS = [...RIG_MODELS].sort((a, b) =>
   a.id === 'manual' ? 1 : b.id === 'manual' ? -1 : sortKey(a.label).localeCompare(sortKey(b.label), 'en', { numeric: true, sensitivity: 'base' }));
+
+/** The operating screen: SSB, CW or Digital. */
+export type OpMode = 'ssb' | 'cw' | 'digi';

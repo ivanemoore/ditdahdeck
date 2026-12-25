@@ -3,9 +3,8 @@ import './migrate';   // first: moves data saved under the old RigDeck name
 import './styles.css';
 import { icon } from './ui/icons';
 import 'leaflet/dist/leaflet.css';
-import L from 'leaflet';
 import { BANDS, bandOf, CW_SEGMENTS, inPhoneSegment } from './bands';
-import { cwDurationMs, Ft710 } from './radio/ft710';
+import { Ft710 } from './radio/ft710';
 import { G90, isXiegu, XIEGU_MODELS, type XieguModelId } from './radio/g90';
 import { Ft817 } from './radio/ft817';
 import { detectRadio, type PortToProbe } from './radio/detect';
@@ -20,19 +19,18 @@ import { SimQmxTransport } from './transport/sim-qmx';
 import type { Mode, Radio, RadioState, RigControl, Transport } from './radio/types';
 import { emptyState } from './radio/types';
 import { SimFt710Transport } from './transport/sim-ft710';
-import { defaultCwKeyer, defaultTuning, expandMacro, load, onSettingsSaved, save, settingsLoadNote, rigInfo, type CwKeyerSettings, type RigModel, type RigProfile, type Settings } from './settings';
+import { defaultCwKeyer, defaultTuning, load, save, settingsLoadNote, rigInfo, type CwKeyerSettings, type RigModel, type RigProfile, type Settings } from './settings';
 import { AndroidKeyPort, AndroidUsbTransport, TcpTransport, WebSerialKeyPort, WebSerialTransport, canSendUdp, listUsbSerial, pickSerial, platform, serialSupported, setUsbChooser, usbKey, usbLabel } from './platform';
-import { adifMode, defaultRst, loadFullLog, loadLog, logLoadReport, newId, onLogSaved, saveLog, type Qso } from './log/qso';
-import { backfillDistance, qsoLatLon, qsoMiles } from './log/logview';
+import { adifMode, defaultRst, loadFullLog, loadLog, logLoadReport, newId, saveLog, type Qso } from './log/qso';
+import { backfillDistance } from './log/logview';
 import { WsjtxBroadcaster } from './net/udplog';
 import { adifToQso, parseAdif } from './log/adif';
-import { addToHistory, onHistorySaved, saveHistory, type History } from './log/history';
+import { addToHistory, saveHistory, type History } from './log/history';
 import { openPullBooks } from './ui/pullbooks';
-import { filterSpots, modeKey, PROGRAMS, rigModeForSpot, SpotholeFeed, type Spot } from './spots/spots';
-import { flushQueue, queuedSpots, queueFailed, routeFor, sendSelfSpots, type SelfSpot, type SpotResult } from './spots/selfspot';
-import { isRecording, loadClip, playClip, saveClip, startRecording, stopClip, stopRecording } from './voice';
+import { modeKey, PROGRAMS, rigModeForSpot, SpotholeFeed, type Spot } from './spots/spots';
+import { queueFailed, routeFor, sendSelfSpots, type SelfSpot, type SpotResult } from './spots/selfspot';
 import { cachedRef, nearbyRefs } from './spots/refs';
-import { isFt817Family, isIcom, isNetRig, NET_PORTS } from './settings';
+import { isFt817Family, isIcom, isNetRig, NET_PORTS, type OpMode } from './settings';
 import { Icom, icomModel } from './radio/icom';
 import { RigctldRadio } from './radio/rigctld';
 import { FlrigRadio } from './radio/flrig';
@@ -42,19 +40,17 @@ import { baseCall, lookupCall, type CallInfo, type Provider } from './lookup/cal
 import { initFt8, type Ft8Contact } from './ft8/panel';
 import { guessRadioDevice, listAudioDevices } from './ft8/engine';
 import { CVD_COLORS } from './themes';
-import { clublogInsert, eqslInsert, isUploaded, lotwAdif, markUploaded, qrzInsert, tqslOk, TQSL_CODES, wrlCheck, wrlInsert, wrlLogbooks, type UploadTarget } from './net/uploads';
+import { isUploaded } from './net/uploads';
 import { entriesBetween, splitSeriesEvents } from './calendar';
 import { askBatteryExempt, BluetoothTransport, isAndroid, keepingRunning, listBluetooth, notify as phoneNotify, openUrl, vibrate } from './android';
-import { initActUploads, groupKey } from './ui/actuploads';
 import { initStartupNotices } from './ui/startnotices';
 import { initEventsEditor } from './ui/eventseditor';
-import { crashNotice, desktopNotify, desktopOsName, initDesktop, macChecks, showChecks } from './desktop';
+import { crashNotice, desktopNotify, initDesktop, macChecks, showChecks } from './desktop';
 import { showKeypad } from './ui/keypad';
-import { saveFiles as saveFilesNow, type SaveFile } from './ui/savefiles';
 import { checkUpdates } from './ui/updatebar';
 import { initPhone } from './ui/phone';
 import { eventsFor, isActive, newEvent, progress, progressLabel, stillNeeds, upgradeEvents, type EventDef } from './events';
-import { isActivator, isPotaRef } from './spots/hide';
+import { isPotaRef } from './spots/hide';
 import { playSound, type SoundId } from './sounds';
 import { LineKeyer, type KeyLine, type KeyPort } from './cwkey';
 import { webSerialSupported } from './transport/webserial';
@@ -62,21 +58,13 @@ import { CwDecoder } from './digi/cwdecode';
 import { QsoForm, type QsoFields, type QsoFormDeps } from './ui/qsoform';
 import { ActivateView } from './activate';
 import { checkPartial, clearOffline, exportOfflineText, gunzipText, gzipText, importOfflineText, loadScp, lookupOffline, offlineMeta, parseScp, saveScp, scpDate, scpSize } from './callsigns';
-import { httpGetText, tqslLocations, tqslSign, udpListen, watchAndroidUsb } from './platform';
+import { udpListen, watchAndroidUsb } from './platform';
 import { UndoStack } from './log/undo';
-import type { initPlanner } from './ui/planner';
-import type { initTripPlanner } from './ui/tripplanner';
 import { initGoals } from './ui/goalsui';
 import { speak, spotSpeech } from './speak';
-import { initQslNeed } from './ui/qslneedui';
 import { initHeard } from './ui/heard';
-import { eqslConf, isEqslConfirmed, isLotwConfirmed, lotwConf, pullEqsl, pullLotw, reloadConf } from './net/confirm';
-import { initSync } from './sync/engine';
-import { initSyncUi } from './ui/syncui';
 import { initProp } from './ui/prop';
 import { parseJs8, parseWsjtx } from './net/companion';
-import { computeAwards, gridBounds, US_STATES, type ModeClass } from './awards';
-import { activationFile, activationGroups, activationOutings, ACT_GOALS as FILE_GOALS, type ActGroup } from './actfiles';
 import { Alerter, notify, parseActivatedParks, reasonKind } from './alerts';
 import { PskReporter } from './net/pskreporter';
 import { parse as parseFt8 } from './ft8/messages';
@@ -84,16 +72,14 @@ import { dxccOf, loadDxcc } from './dxcc';
 import { httpGetJson, httpRequest, udpSend } from './platform';
 import { bearing, distanceMiles, gridToLatLon, latLonToGrid } from './geo';
 import { fmtDist } from './units';
-import { initBackup } from './ui/backup';
 import { buildSettingsNav, type SettingsNav } from './ui/settingsnav';
-import { buildSummary, initSummary, type ActSummary } from './ui/actsummary';
 import { cwHelp, showHelp, ssbHelp } from './ui/help';
 import { Sidetone } from './cw/sidetone';
 import type { CwRecorder } from './ui/practice';
 import { initRigAuto, opModeKey } from './rigauto';
 import { clearTileCache, tileCacheStats } from './maptiles';
-import { renderSavedAreas, saveOffline, type OfflineDeps } from './ui/offlineui';
-import { forgetAllAreas, pruneAreas } from './offlinemaps';
+import { renderSavedAreas } from './ui/offlineui';
+import { forgetAllAreas } from './offlinemaps';
 import { initDigiStrip, radioAudioDevice } from './ui/digistrip';
 import { hubState, reopen as reopenRadioAudio, setHubLog, useRadioAudio, type AudioUse } from './audiohub';
 import { audioNotes, chooseUsbSoundCard, setNativeAudioLog, usbAudioInfo, usbSoundCards, usbSoundCardVolume } from './nativeaudio';
@@ -105,6 +91,9 @@ import { initSpotsTable } from './ui/spotstable';
 import { initMapPane } from './ui/mappane';
 import { initLogbookPane } from './ui/logbookpane';
 import { initSettingsDialog } from './ui/settingsdialog';
+import { initCwStrip } from './ui/cwstrip';
+import { initUploadsUi } from './ui/uploadsui';
+import { initActDash } from './ui/actdash';
 // Statistics and the calendar load when first opened.
 const openStatsUi = async (d: StatsDeps) => (await import('./ui/stats')).openStats(d);
 
@@ -474,232 +463,38 @@ $('#power').addEventListener('input', (e) => { $('#powerVal').textContent = `${(
 // CW strip
 // ======================================================================
 const cwLog = $('#cwlog');
-let cwSeq = 0;
-/** Once CW has finished (and nothing new was sent), make sure the radio has gone back to receive. */
-function releaseAfterCw(seq: number) {
-  setTimeout(() => { if (seq === cwSeq) void (radio as { endLineKeying?: () => Promise<void> } | null)?.endLineKeying?.(); }, 1200);
-}
-async function sendCw(raw: string) {
-  if (!(radio?.sendCw || lineKeying()) || !radio || !st.connected || !raw.trim()) return;
-  if (!(await powerOk('CW'))) return;
-  const text = expandMacro(raw, settings, { CALL: qCall.value.trim().toUpperCase() });
-  if (cwLog.querySelector('.hint')) cwLog.innerHTML = '';
-  const line = document.createElement('span');
-  line.className = 'sent';
-  line.textContent = `${text.toUpperCase()} `;
-  cwLog.append(line);
-  cwLog.scrollLeft = cwLog.scrollWidth;
-  if (!st.mode.startsWith('CW')) log('err', 'Radio is not in CW mode; the keyer will not transmit.');
-  const seq = ++cwSeq;
-  // Local sidetone (Settings → CW keyer), for when the radio's own sidetone is off.
-  const ks = keyerS();
-  if (ks.sidetone) void sidetone.playText(text, st.keySpeedWpm ?? ks.wpm, ks.tone, ks.volume);
-  try {
-    if (lineKeying()) {
-      const k = await getKeyer();
-      await (radio as { prepareLineKeying?: () => Promise<void> }).prepareLineKeying?.();
-      await k.send(text, st.keySpeedWpm ?? keyerS().wpm);
-    } else if (radio.sendCw) await radio.sendCw(text);
-  } catch (e) { log('err', (e as Error).message); flash((e as Error).message, true); }
-  finally { releaseAfterCw(seq); }
-}
-inp('#cwText').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { void sendCw((e.target as HTMLInputElement).value); (e.target as HTMLInputElement).value = ''; }
+// cwstrip: src/ui/cwstrip.ts
+type cwstripUiT = ReturnType<typeof initCwStrip>;
+const cwstripUi: cwstripUiT = initCwStrip({
+  get cwLog() { return cwLog; },
+  get flash() { return flash; },
+  get getKeyer() { return getKeyer; },
+  get isCwStripShown() { return isCwStripShown; },
+  get keyer() { return keyer; },
+  get keyerS() { return keyerS; },
+  get lineKeying() { return lineKeying; },
+  get log() { return log; },
+  get logQso() { return logQso; },
+  get powerOk() { return powerOk; },
+  get qCall() { return qCall; },
+  get radio() { return radio; },
+  get setOpMode() { return setOpMode; },
+  get setPtt() { return setPtt; },
+  get settings() { return settings; },
+  get sidetone() { return sidetone; },
+  get ssbFor() { return ssbFor; },
+  get st() { return st; },
 });
-$('#btnCwStop').addEventListener('click', () => {
-  sidetone.stop();
-  radio?.stopCw?.();
-  keyer?.stop();
-  cwSeq++;
-  void (radio as { endLineKeying?: () => Promise<void> } | null)?.endLineKeying?.();
-});
-document.querySelectorAll<HTMLButtonElement>('[data-wpm]').forEach((b) =>
-  b.addEventListener('click', () => {
-    const w = Math.max(5, Math.min(50, (st.keySpeedWpm ?? keyerS().wpm) + Number(b.dataset.wpm)));
-    keyerS().wpm = w; save(settings);
-    if (radio?.setKeySpeed) void radio.setKeySpeed(w); else $('#wpm').textContent = `${w} wpm`;
-  }));
-function renderMacros() {
-  $('#macros').innerHTML = settings.macros.map((m, i) => `<button class="sm" data-macro="${i}" title="${esc(m.text)}">${esc(m.label)}</button>`).join('');
-  document.querySelectorAll<HTMLButtonElement>('[data-macro]').forEach((b) =>
-    b.addEventListener('click', () => void sendCw(settings.macros[Number(b.dataset.macro)].text)));
-}
-// ---- CW "Enter sends message" (ESM), F-keys and repeating CQ ----
-inp('#cwEsm').checked = settings.esm;
-inp('#cwEsm').addEventListener('change', () => { settings.esm = inp('#cwEsm').checked; save(settings); });
-inp('#cwRepSec').value = String(settings.cwRepeatSec);
-inp('#cwRepSec').addEventListener('change', () => { settings.cwRepeatSec = Math.max(5, Number(inp('#cwRepSec').value) || 20); inp('#cwRepSec').value = String(settings.cwRepeatSec); save(settings); });
-const cwReady = () => !!(radio?.sendCw || (radio && lineKeying())) && st.connected && st.mode.startsWith('CW');
-const macroFor = (label: string, idx: number) => settings.macros.find((m) => m.label.toUpperCase() === label) ?? settings.macros[idx];
-let esmSentTo = '';
-/** Enter in the log bar with ESM on: CQ when the call is empty, exchange once a call is typed, then TU + log. */
-function esmEnter(): boolean {
-  if (!settings.esm || !cwReady()) return false;
-  const call = qCall.value.trim().toUpperCase();
-  stopRepeat();
-  if (!call) { const m = macroFor('CQ', 0); if (m) void sendCw(m.text); return true; }
-  if (esmSentTo !== call) {
-    const m = macroFor('EXCH', 1);
-    if (m) void sendCw(m.text.includes('{CALL}') ? m.text : `{CALL} ${m.text}`);
-    esmSentTo = call;
-    return true;
-  }
-  const m = macroFor('TU', 2);
-  if (m) void sendCw(m.text);
-  esmSentTo = '';
-  void logQso();
-  return true;
-}
-document.addEventListener('keydown', (e) => {
-  const n = /^F([1-8])$/.exec(e.key);
-  if (!n) return;
-  if (cwReady() && settings.macros[Number(n[1]) - 1]) { e.preventDefault(); stopRepeat(); void sendCw(settings.macros[Number(n[1]) - 1].text); }
-  else if (vkReady() && Number(n[1]) <= 5) { e.preventDefault(); stopRepeat(); void vkPlay(Number(n[1])); }
-});
-
-// Repeating CQ (CW macro 1 or voice message 1) until the operator types a call or presses Stop.
-let repTimer: ReturnType<typeof setTimeout> | null = null;
-function stopRepeat() {
-  if (repTimer) clearTimeout(repTimer);
-  repTimer = null;
-  inp('#cwRep').checked = false; inp('#vkRep').checked = false;
-}
-function startRepeat(kind: 'cw' | 'voice') {
-  if (repTimer) clearTimeout(repTimer);
-  const once = async () => {
-    let durMs = 0;
-    if (kind === 'cw') {
-      const m = settings.macros[0];
-      if (!m || !cwReady()) { stopRepeat(); return; }
-      const text = expandMacro(m.text, settings, { CALL: '' });
-      durMs = cwDurationMs(text, st.keySpeedWpm ?? 20);
-      void sendCw(m.text);
-    } else {
-      if (!vkReady()) { stopRepeat(); return; }
-      durMs = ((await vkPlay(1)) ?? 0) * 1000;
-    }
-    const every = (kind === 'cw' ? settings.cwRepeatSec : settings.vk.repeatSec) * 1000;
-    repTimer = setTimeout(() => void once(), Math.max(every, durMs + 2500));
-  };
-  void once();
-}
-inp('#cwRep').addEventListener('change', () => (inp('#cwRep').checked ? startRepeat('cw') : stopRepeat()));
-queueMicrotask(() => qCall.addEventListener('input', () => { if (repTimer && qCall.value.trim()) stopRepeat(); }));
-$('#btnCwStop').addEventListener('click', () => stopRepeat());
-
-// ---- Voice keyer: the radio's own voice memories (FT-710 DVS) or clips recorded here ----
-const vkSource = (): 'dvs' | 'clips' => (settings.vk.source === 'auto' ? (radio?.playVoice ? 'dvs' : 'clips') : settings.vk.source === 'dvs' && radio?.playVoice ? 'dvs' : 'clips');
-const vkReady = () => st.connected && !!radio && ['LSB', 'USB', 'AM', 'FM'].includes(st.mode);
-const clipLoaded = new Set<number>();
-async function refreshClips() {
-  clipLoaded.clear();
-  for (let i = 1; i <= 5; i++) if (await loadClip(i).catch(() => undefined)) clipLoaded.add(i);
-  renderVk();
-}
-let vkArmRec = false;
-let vkRecSlot = 0;
-function renderVk() {
-  const src = vkSource();
-  $('#vkBtns').innerHTML = settings.vk.labels.slice(0, 5).map((l, i) => {
-    const n = i + 1;
-    const empty = src === 'clips' && !clipLoaded.has(n);
-    return `<button class="sm ${vkRecSlot === n ? 'on' : ''} ${empty ? 'empty' : ''}" data-vk="${n}" title="F${n}${empty ? ' — nothing recorded yet' : ''}">${n} ${esc(l || `Msg ${n}`)}</button>`;
-  }).join('');
-  ($('#vkRec') as HTMLElement).hidden = src !== 'clips';
-  $('#vkRec').innerHTML = vkRecSlot ? `${icon('stop')} Stop recording` : vkArmRec ? 'Pick a slot…' : `${icon('rec')} Rec`;
-  $('#vkRec').classList.toggle('on', vkArmRec || !!vkRecSlot);
-  $('#vkRepName').textContent = settings.vk.labels[0] || 'msg 1';
-  $('#vkNote').textContent = src === 'dvs'
-    ? 'Plays the radio\'s voice memories (record them on the radio: DVS → REC).'
-    : vkRecSlot ? `Recording ${vkRecSlot}… speak now, then press Stop.` : vkArmRec ? 'Now press the slot to record into.' : '';
-}
-async function vkPlay(n: number): Promise<number | null> {
-  if (!radio || !st.connected) { flash('Connect the radio first', true); return null; }
-  if (vkSource() === 'dvs') { await radio.playVoice!(n).catch((e) => log('err', e.message)); return null; }
-  const blob = await loadClip(n);
-  if (!blob) { flash(`Nothing recorded in voice slot ${n} — press ● Rec, then ${n}`, true); return null; }
-  await setPtt(true);
-  await new Promise((r) => setTimeout(r, 150));
-  try {
-    return await playClip(blob, settings.ft8.output, settings.vk.level, () => setTimeout(() => void setPtt(false), 150));
-  } catch (e) { void setPtt(false); flash(`Couldn't play the clip: ${(e as Error).message}`, true); return null; }
-}
-$('#vkBtns').addEventListener('click', async (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-vk]');
-  if (!b) return;
-  const n = Number(b.dataset.vk);
-  if (vkArmRec) {
-    vkArmRec = false;
-    try { await startRecording(); vkRecSlot = n; } catch (err) { flash(`Microphone: ${(err as Error).message}`, true); }
-    renderVk();
-    return;
-  }
-  stopRepeat();
-  void vkPlay(n);
-});
-$('#vkRec').addEventListener('click', async () => {
-  if (vkRecSlot) {
-    const blob = await stopRecording();
-    if (blob && blob.size) { await saveClip(vkRecSlot, blob); clipLoaded.add(vkRecSlot); flash(`Saved voice message ${vkRecSlot}`); }
-    vkRecSlot = 0;
-  } else vkArmRec = !vkArmRec;
-  renderVk();
-});
-$('#vkStop').addEventListener('click', () => {
-  stopRepeat();
-  stopClip();
-  if (vkSource() === 'dvs') void radio?.stopVoice?.();
-  if (st.tx) void setPtt(false);
-});
-inp('#vkRepSec').value = String(settings.vk.repeatSec);
-inp('#vkRepSec').addEventListener('change', () => { settings.vk.repeatSec = Math.max(5, Number(inp('#vkRepSec').value) || 15); inp('#vkRepSec').value = String(settings.vk.repeatSec); save(settings); });
-inp('#vkRep').addEventListener('change', () => (inp('#vkRep').checked ? startRepeat('voice') : stopRepeat()));
-let vkManual: boolean | null = null;
-$('#btnVkToggle').addEventListener('click', () => { vkManual = ($('#vkStrip') as HTMLElement).hidden === true; updateVkStrip(); });
-/** The voice keyer is switched off for now (it may come back); its code stays. */
-const VOICE_KEYER = false;
-function updateVkStrip() {
-  const show = VOICE_KEYER && (vkManual ?? vkReady());
-  const was = ($('#vkStrip') as HTMLElement).hidden;
-  ($('#vkStrip') as HTMLElement).hidden = !show;
-  $('#btnVkToggle').classList.toggle('on', show);
-  if (show && was) renderVk();
-}
-void refreshClips();
-void isRecording;
-
-let cwManual: boolean | null = settings.opMode === 'cw' && !settings.ft8Mode; // the CW panel: on in CW (the SSB / CW / Digital menu)
-/** Whether this radio can send CW from the keyboard (CAT CW or a keying line). */
-let cwCanSend = true;
-const rigAutoS = () => settings.rigAuto ?? { cwrLow: true, moveSegment: true };
-/** CW or CW-R for this band and radio: CW-R on the LSB bands when the radio has it (setting), else CW. */
-function cwFor(hz: number, r: Radio): Mode {
-  return rigAutoS().cwrLow !== false && r.caps.modes.includes('CW-R') && ssbFor(hz) === 'LSB' ? 'CW-R' : 'CW';
-}
-$('#btnCwToggle').addEventListener('click', () => void setOpMode(isCwStripShown() ? 'ssb' : 'cw'));
-
-/**
- * A menu where picking the entry that's already selected still does something (tune again: the radio may have
- * moved). Browsers send no change event for that, so the menu is blank while it's open, and puts the entry back
- * if nothing was picked.
- */
-function pickAgain(sel: HTMLSelectElement) {
-  let prev = '', t: ReturnType<typeof setTimeout> | undefined;
-  const end = () => { clearTimeout(t); if (!sel.dataset.picking) return; delete sel.dataset.picking; if (sel.value === '') sel.value = prev; };
-  sel.addEventListener('mousedown', () => {
-    if (sel.dataset.picking || !sel.value || ![...sel.options].some((o) => o.value === '')) return;
-    prev = sel.value; sel.dataset.picking = '1'; sel.value = '';
-    t = setTimeout(end, 8000);
-  });
-  sel.addEventListener('change', () => { clearTimeout(t); delete sel.dataset.picking; }, true);
-  sel.addEventListener('blur', end);
-  sel.addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'Tab') end(); });
-}
-pickAgain($('#rigBand') as HTMLSelectElement);
+function cwFor(...a: Parameters<cwstripUiT['cwFor']>): ReturnType<cwstripUiT['cwFor']> { return cwstripUi.cwFor(...a); }
+function esmEnter(...a: Parameters<cwstripUiT['esmEnter']>): ReturnType<cwstripUiT['esmEnter']> { return cwstripUi.esmEnter(...a); }
+function pickAgain(...a: Parameters<cwstripUiT['pickAgain']>): ReturnType<cwstripUiT['pickAgain']> { return cwstripUi.pickAgain(...a); }
+function renderMacros(...a: Parameters<cwstripUiT['renderMacros']>): ReturnType<cwstripUiT['renderMacros']> { return cwstripUi.renderMacros(...a); }
+function renderVk(...a: Parameters<cwstripUiT['renderVk']>): ReturnType<cwstripUiT['renderVk']> { return cwstripUi.renderVk(...a); }
+function stopRepeat(...a: Parameters<cwstripUiT['stopRepeat']>): ReturnType<cwstripUiT['stopRepeat']> { return cwstripUi.stopRepeat(...a); }
+function updateVkStrip(...a: Parameters<cwstripUiT['updateVkStrip']>): ReturnType<cwstripUiT['updateVkStrip']> { return cwstripUi.updateVkStrip(...a); }
 pickAgain($('#f8Band') as HTMLSelectElement);
 // ---- SSB / CW / Digital (the menu left of the band menu) ----
-type OpMode = 'ssb' | 'cw' | 'digi';
-const curOpMode = (): OpMode => (settings.ft8Mode ? 'digi' : cwManual ? 'cw' : 'ssb');
+const curOpMode = (): OpMode => (settings.ft8Mode ? 'digi' : cwstripUi.cwManual ? 'cw' : 'ssb');
 /** The menu shows where we are (also after a spot click or the Activate screen changed it). */
 function syncOpModeUi() {
   const m = curOpMode();
@@ -719,7 +514,7 @@ async function setOpMode(m: OpMode) {
   const prev = curOpMode();
   if (m !== 'digi') settings.spots.modes = [m === 'cw' ? 'CW' : 'SSB'];
   if (m === 'digi') {
-    if (cwManual) { cwManual = false; updateCwStrip(); }
+    if (cwstripUi.cwManual) { cwstripUi.cwManual = false; updateCwStrip(); }
     if (!settings.ft8Mode) setFt8Mode(true);
     else modeForScreen(true);
   } else {
@@ -728,7 +523,7 @@ async function setOpMode(m: OpMode) {
       if (b && st.mode.startsWith('CW')) settings.cwFreqs = { ...settings.cwFreqs, [b.name]: st.freqHz };
     }
     if (settings.ft8Mode) setFt8Mode(false, false);
-    cwManual = m === 'cw';
+    cwstripUi.cwManual = m === 'cw';
     updateCwStrip();
     await tuneForOpMode(m);
   }
@@ -742,7 +537,7 @@ async function tuneForOpMode(m: 'ssb' | 'cw') {
   const r = radio;
   if (!r || !st.connected || st.tx) return;
   const band = bandOf(st.freqHz);
-  const move = rigAutoS().moveSegment !== false;
+  const move = cwstripUi.rigAutoS().moveSegment !== false;
   try {
     if (m === 'cw') {
       const seg = band ? CW_SEGMENTS[band.name] : undefined;
@@ -776,13 +571,13 @@ async function tuneForOpMode(m: 'ssb' | 'cw') {
 }
 const isCwStripShown = () => !($('#cwStrip') as HTMLElement).hidden;
 function updateCwStrip() {
-  const show = cwManual ?? (st.connected && st.mode.startsWith('CW'));
+  const show = cwstripUi.cwManual ?? (st.connected && st.mode.startsWith('CW'));
   ($('#cwStrip') as HTMLElement).hidden = !show;
   // Decoder only when the radio can't be keyed from here.
   const ti = inp('#cwText');
-  ti.disabled = !cwCanSend;
-  ti.placeholder = cwCanSend ? 'Type CW and press Enter' : 'Receive only: this radio can\'t send CW over CAT. Set up a keying line in Settings → Radio → CW keying to send.';
-  $('#macros').toggleAttribute('hidden', !cwCanSend);
+  ti.disabled = !cwstripUi.cwCanSend;
+  ti.placeholder = cwstripUi.cwCanSend ? 'Type CW and press Enter' : 'Receive only: this radio can\'t send CW over CAT. Set up a keying line in Settings → Radio → CW keying to send.';
+  $('#macros').toggleAttribute('hidden', !cwstripUi.cwCanSend);
   $('#btnCwToggle').classList.toggle('on', show);
   updateVkStrip();
   queueMicrotask(() => void updateCwRx(show)); // after start-up (the waterfall is set up further down)
@@ -880,7 +675,7 @@ const mappaneUi: mappaneUiT = initMapPane({
   get filteredLog() { return logbookpaneUi.filteredLog; },
   get ft8() { return ft8; },
   get goodColor() { return goodColor; },
-  get gridLayer() { return gridLayer; }, set gridLayer(v) { gridLayer = v; },
+  get gridLayer() { return uploadsuiUi.gridLayer; }, set gridLayer(v) { uploadsuiUi.gridLayer = v; },
   get log() { return log; },
   get logSel() { return logbookpaneUi.logSel; },
   get logShown() { return logShown; },
@@ -1106,7 +901,7 @@ function modeForScreen(digital: boolean) {
     void (async () => {
       let hz = st.freqHz;
       const band = bandOf(hz);
-      if (band && rigAutoS().moveSegment !== false && !inPhoneSegment(hz)) {
+      if (band && cwstripUi.rigAutoS().moveSegment !== false && !inPhoneSegment(hz)) {
         const mem = settings.bandMemory[band.name];
         hz = mem && inPhoneSegment(mem.hz) && (mem.mode === 'USB' || mem.mode === 'LSB') ? mem.hz : band.startMode === 'CW' ? CW_SEGMENTS[band.name]?.start ?? band.start : band.start;
         await r.setFrequency(hz);
@@ -1154,7 +949,7 @@ function setFt8Mode(on: boolean, setMode = true) {
   placePane();
   $('#shell').classList.toggle('ft8mode', on);
   $('#btnFt8').classList.toggle('on', on);
-  if (on) { cwManual = false; applyDigiSpotFilter(); }
+  if (on) { cwstripUi.cwManual = false; applyDigiSpotFilter(); }
   syncOpModeUi();
   void updateCwRx(isCwStripShown());
   ($('#ft8View') as HTMLElement).hidden = !on;
@@ -1180,7 +975,7 @@ const spotstableUi: spotstableUiT = initSpotsTable({
   get allQsos() { return allQsos; },
   get checkAlerts() { return checkAlerts; },
   get cwFor() { return cwFor; },
-  get cwManual() { return cwManual; }, set cwManual(v) { cwManual = v; },
+  get cwManual() { return cwstripUi.cwManual; }, set cwManual(v) { cwstripUi.cwManual = v; },
   get digiMode() { return mappaneUi.digiMode; },
   get digiRestoringUntil() { return digiRestoringUntil; }, set digiRestoringUntil(v) { digiRestoringUntil = v; },
   get feed() { return feed; },
@@ -1454,7 +1249,7 @@ async function logQso() {
 $('#btnLog').addEventListener('click', () => void logQso());
 $('.logbar').addEventListener('keydown', (e) => {
   if ((e as KeyboardEvent).key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { if (!esmEnter()) void logQso(); }
-  if ((e as KeyboardEvent).key === 'Escape') { stopRepeat(); esmSentTo = ''; [qCall, qSent, qRcvd, qRef, qNotes].forEach((el) => { el.value = ''; }); selectedSpot = null; updateQInfo(); }
+  if ((e as KeyboardEvent).key === 'Escape') { stopRepeat(); cwstripUi.esmSentTo = ''; [qCall, qSent, qRcvd, qRef, qNotes].forEach((el) => { el.value = ''; }); selectedSpot = null; updateQInfo(); }
 });
 udp.onError = (m) => log('err', `UDP: ${m}`);
 // logbookpane: src/ui/logbookpane.ts
@@ -1858,7 +1653,7 @@ function applyCaps(r: Radio) {
   const b = $('#btnCwToggle') as HTMLButtonElement;
   b.disabled = false;
   b.title = cw ? 'CW: keyboard, macros and decoder' : `CW decoder. ${r.state.model} has no CAT command for sending CW text: set up a keying line in Settings → Radio → CW keying to send`;
-  cwCanSend = cw;
+  cwstripUi.cwCanSend = cw;
   updateCwStrip();
 }
 document.addEventListener('visibilitychange', async () => {
@@ -2349,7 +2144,7 @@ const settingsdialogUi: settingsdialogUiT = initSettingsDialog({
   get lotwStatus() { return lotwStatus; },
   get mappaneUi() { return mappaneUi; },
   get myLatLon() { return myLatLon; },
-  get offlineDeps() { return offlineDeps; },
+  get offlineDeps() { return actdashUi.offlineDeps; },
   get pane() { return pane; },
   get phone() { return phone; },
   get psk() { return psk; },
@@ -2432,404 +2227,48 @@ $('#btnSendSpot').addEventListener('click', async () => {
   if (queued) $('#spResults').innerHTML += `<div class="hint">No signal: ${queued} spot${queued === 1 ? '' : 's'} queued — sent automatically when you're back online (within 20 minutes).</div>`;
   if (results.some((r) => r.ok)) { flash(`Spotted: ${results.filter((r) => r.ok).map((r) => r.target).join(', ')}`); lastSpotFetch = 0; markSpotted(); renderActStrip(); rememberSpot(khz * 1000, ($('#spMode') as HTMLSelectElement).value); }
 });
-
-// ======================================================================
-// Online logbooks, POTA files, awards
-// ======================================================================
-/** Save one or more text files: share sheet where available (Android), otherwise downloads. */
-const saveFiles = (files: SaveFile[]) => saveFilesNow(files, flash);
-const backupUi = initBackup({
-  backup: () => settings.backup, save: () => save(settings), qsos: () => qsos, history: () => history.qsos,
-  flash, saveFiles, settingsPane: settingsPane('sync'), menuAfter: $('#btnExport'),
-  restore: async (files) => {
-    for (const f of files) {
-      const recs = parseAdif(f.text).map(adifToQso).filter((q): q is Qso => !!q);
-      if (!recs.length) continue;
-      if (/imported/.test(f.name)) await addToHistory(history, recs, f.name);
-      else { qsos = recs; backfillDistance(qsos, settings.myGrid); saveLog(qsos); }
-    }
-    wbIndex = null; renderLog(); updateQInfo();
-    flash(`Log put back from the phone's backup: ${qsos.length} QSOs${history.qsos.length ? ` and ${history.qsos.length} imported` : ''}.`);
-  },
+// uploadsui: src/ui/uploadsui.ts
+type uploadsuiUiT = ReturnType<typeof initUploadsUi>;
+const uploadsuiUi: uploadsuiUiT = initUploadsUi({
+  get SIG_COLORS() { return SIG_COLORS; },
+  get actView() { return actView; },
+  get allQsos() { return allQsos; },
+  get applyDisplay() { return applyDisplay; },
+  get downloadText() { return downloadText; },
+  get ensureMap() { return ensureMap; },
+  get fillSettingsForm() { return fillSettingsForm; },
+  get flash() { return flash; },
+  get ft8() { return ft8; },
+  get goodColor() { return goodColor; },
+  get histReady() { return histReady; },
+  get history() { return history; }, set history(v) { history = v; },
+  get huntedCache() { return huntedCache; }, set huntedCache(v) { huntedCache = v; },
+  get importedActivated() { return importedActivated; }, set importedActivated(v) { importedActivated = v; },
+  get importedParks() { return importedParks; }, set importedParks(v) { importedParks = v; },
+  get log() { return log; },
+  get logReady() { return logReady; },
+  get mappaneUi() { return mappaneUi; },
+  get openCallCard() { return openCallCard; },
+  get openStatsUi() { return openStatsUi; },
+  get pane() { return pane; },
+  get qsos() { return qsos; }, set qsos(v) { qsos = v; },
+  get render() { return render; },
+  get renderActStrip() { return renderActStrip; },
+  get renderLog() { return renderLog; },
+  get renderSpots() { return renderSpots; },
+  get saveAdif() { return saveAdif; },
+  get setPane() { return setPane; },
+  get settings() { return settings; },
+  get settingsPane() { return settingsPane; },
+  get st() { return st; },
+  get unkeyAll() { return unkeyAll; },
+  get updateQInfo() { return updateQInfo; },
+  get wbIndex() { return wbIndex; }, set wbIndex(v) { wbIndex = v; },
 });
-// ---------- Sync between devices (Google Drive app folder) and settings files ----------
-const sync = initSync({
-  settings: () => settings as unknown as Record<string, unknown> & { sync: Settings['sync'] },
-  saveSettings: () => save(settings),
-  qsos: () => qsos,
-  setQsos: (list) => { qsos = list; saveLog(qsos); wbIndex = null; renderLog(); updateQInfo(); actView.render(); renderActStrip(); },
-  settingsChanged: () => { applyDisplay(); ft8.applySettings(); render(st); updateQInfo(); renderActStrip(); renderSpots(); if (($('#dlgSettings') as HTMLDialogElement).open) fillSettingsForm(); },
-  storesChanged: (keys) => {
-    if (keys.some((k) => /conf/.test(k))) { reloadConf(); renderLog(); }
-    if (keys.includes('ditdahdeck.huntedParks.v1')) { try { importedParks = JSON.parse(localStorage.getItem('ditdahdeck.huntedParks.v1') ?? '[]'); } catch { /* keep */ } huntedCache = null; renderSpots(); }
-    if (keys.includes('ditdahdeck.activatedParks.v1')) { try { importedActivated = JSON.parse(localStorage.getItem('ditdahdeck.activatedParks.v1') ?? '{}'); } catch { /* keep */ } }
-    if (keys.includes('ditdahdeck.uploads.v1')) renderLog();
-  },
-  history: async () => history,
-  setHistory: async (h) => { history = { qsos: h.qsos, files: h.files }; await saveHistory(history); wbIndex = null; renderLog(); updateQInfo(); },
-  ready: () => ({ log: logReady, hist: histReady }),
-  defaultDevice: platform === 'electron' ? desktopOsName() : platform === 'android' ? (window.matchMedia('(min-width: 700px)').matches ? 'Tablet' : 'Phone') : 'Browser',
-});
-onLogSaved(() => sync.soon());
-onHistorySaved(() => sync.soonHist());
-onSettingsSaved(() => sync.soon());
-initSyncUi({
-  pane: settingsPane('sync'), settings: () => settings as unknown as Record<string, unknown> & { sync: Settings['sync'] }, save: () => save(settings),
-  sync, saveFiles, flash, version: __APP_VERSION__,
-  beforeRestart: async () => { await unkeyAll(); saveLog(qsos); },
-});
-
-type ApiTarget = 'qrz' | 'clublog' | 'wrl' | 'eqsl';
-const TARGET_NAME: Record<UploadTarget, string> = { qrz: 'QRZ', clublog: 'Club Log', wrl: 'World Radio League', lotw: 'LoTW', eqsl: 'eQSL' };
-const eqCreds = () => ({ user: settings.uploads.eqslUser || settings.myCall, password: settings.uploads.eqslPassword, nickname: settings.uploads.eqslNickname });
-/** Upload failures are shown (once a minute per service) instead of only going to the CAT log. */
-const upErrShown: Record<string, number> = {};
-function showUploadError(where: string, msg: string) {
-  if (Date.now() - (upErrShown[where] ?? 0) < 60_000) return;
-  upErrShown[where] = Date.now();
-  flash(msg, true);
-}
-async function uploadOne(q: Qso, where: ApiTarget): Promise<boolean> {
-  const u = settings.uploads;
-  if (isUploaded(where, q.id)) return true;
-  try {
-    const r = where === 'qrz' ? await qrzInsert(u.qrzKey, q) : where === 'wrl' ? await wrlInsert(u, q) : where === 'eqsl' ? await eqslInsert(eqCreds(), q) : await clublogInsert(u, q);
-    if (r.ok) { markUploaded(where, q.id); return true; }
-    log('err', `${TARGET_NAME[where]} upload of ${q.call}: ${r.message}`);
-    showUploadError(where, `${TARGET_NAME[where]}: ${q.call} not uploaded — ${r.message.replace(/^(World Radio League|eQSL):?\s*/, '')}`);
-  } catch (e) { log('err', `${TARGET_NAME[where]} upload of ${q.call}: ${(e as Error).message}`); showUploadError(where, `${TARGET_NAME[where]} upload failed: ${(e as Error).message}`); }
-  return false;
-}
-async function autoUpload(q: Qso) {
-  if (settings.uploads.hold) return; // held for review: sent with "Upload pending" or "Send selected"
-  if (platform === 'web' || !navigator.onLine) return; // offline: stays pending, uploaded when back online
-  const u = settings.uploads;
-  if (u.qrzAuto && u.qrzKey) await uploadOne(q, 'qrz');
-  if (u.clublogAuto && u.clublogEmail && u.clublogApi) await uploadOne(q, 'clublog');
-  if (u.wrlAuto && u.wrlKey) await uploadOne(q, 'wrl');
-  if (u.eqslAuto && u.eqslPassword) await uploadOne(q, 'eqsl');
-  renderLog();
-}
-async function uploadPending(quiet = false) {
-  const u = settings.uploads;
-  const targets: ApiTarget[] = [];
-  if (u.qrzKey) targets.push('qrz');
-  if (u.clublogEmail && u.clublogApi) targets.push('clublog');
-  if (u.wrlKey) targets.push('wrl');
-  if (u.eqslPassword) targets.push('eqsl');
-  if (!targets.length) { if (!quiet) flash('Add QRZ, Club Log, World Radio League or eQSL details in Settings → Accounts first', true); return; }
-  if (platform === 'web') { if (!quiet) flash('Uploads need the desktop or Android app', true); return; }
-  if (!navigator.onLine) { if (!quiet) flash('No internet right now — the QSOs stay pending and go up when you\'re back online', true); return; }
-  let ok = 0, failed = 0;
-  for (const where of targets) {
-    for (const q of qsos.filter((x) => !isUploaded(where, x.id))) { if (await uploadOne(q, where)) ok++; else failed++; await new Promise((r) => setTimeout(r, where === 'wrl' ? 1100 : where === 'eqsl' ? 600 : 250)); }
-  }
-  renderLog();
-  if (!quiet || failed) flash(`Uploaded ${ok}${failed ? `, ${failed} failed (see CAT traffic log)` : ''}`, failed > 0);
-}
-$('#btnUploadPending').addEventListener('click', () => openActFiles({ title: 'Upload to online logbooks' }));
-/** Send (or send again) the chosen QSOs to every online logbook that's set up. */
-async function uploadSelected(list: Qso[]) {
-  if (!list.length) return;
-  const u = settings.uploads;
-  const targets: ApiTarget[] = [];
-  if (u.qrzKey) targets.push('qrz');
-  if (u.clublogEmail && u.clublogApi) targets.push('clublog');
-  if (u.wrlKey) targets.push('wrl');
-  if (u.eqslPassword) targets.push('eqsl');
-  const lotw = platform === 'electron' && !!u.lotwLocation;
-  if (!targets.length && !lotw) { flash('Add QRZ, Club Log, World Radio League, eQSL or LoTW details in Settings → Accounts first', true); return; }
-  if (platform === 'web') { flash('Uploads need the desktop or Android app', true); return; }
-  if (!navigator.onLine) { flash('No internet right now', true); return; }
-  const names = [...targets.map((t) => TARGET_NAME[t]), ...(lotw ? ['LoTW'] : [])].join(', ');
-  if (!confirm(`Send ${list.length} QSO${list.length === 1 ? '' : 's'} to ${names}? QSOs already there are sent again (the services ignore exact duplicates).`)) return;
-  let ok = 0, failed = 0;
-  for (const where of targets) {
-    for (const q of list) { if (await uploadOne(q, where)) ok++; else failed++; await new Promise((r) => setTimeout(r, where === 'wrl' ? 1100 : where === 'eqsl' ? 600 : 250)); }
-  }
-  if (lotw) await lotwUpload(true, list);
-  renderLog();
-  flash(`Sent ${ok}${failed ? `, ${failed} failed (see CAT traffic log)` : ''}${lotw ? ' · LoTW signed with TQSL' : ''}`, failed > 0);
-}
-// Activations logged without signal: catch up when the connection comes back (and shortly after start-up).
-const anyAutoUpload = () => { const u = settings.uploads; return !u.hold && (u.qrzAuto && u.qrzKey) || (u.clublogAuto && u.clublogApi) || (u.wrlAuto && u.wrlKey) || (u.eqslAuto && u.eqslPassword); };
-window.addEventListener('online', () => { setTimeout(() => { if (anyAutoUpload()) void uploadPending(true); }, 5000); });
-setTimeout(() => { if (anyAutoUpload() && navigator.onLine) void uploadPending(true); }, 20_000);
-setInterval(() => { const u = settings.uploads; if (!u.hold && (u.qrzAuto && u.qrzKey) || (u.clublogAuto && u.clublogApi) || (u.wrlAuto && u.wrlKey) || (u.eqslAuto && u.eqslPassword)) void uploadPending(true); }, 10 * 60_000);
-
-// ---- World Radio League logbooks ----
-$('#btnWrlBooks').addEventListener('click', async () => {
-  const key = inp('#upWrlKey').value.trim();
-  if (!key) { $('#wrlNote').textContent = 'Paste your API key first.'; return; }
-  if (platform === 'web') { $('#wrlNote').textContent = 'Needs the desktop or Android app.'; return; }
-  $('#wrlNote').textContent = 'Loading logbooks…';
-  try {
-    const books = await wrlLogbooks(key);
-    const sel = $('#upWrlBook') as HTMLSelectElement;
-    const cur = sel.value || settings.uploads.wrlLogbook;
-    sel.innerHTML = '<option value="">Default logbook</option>' + books.map((b) => `<option value="${esc(b.id)}" ${b.locked ? 'disabled' : ''}>${esc(b.name)}${b.call ? ` (${esc(b.call)})` : ''}${b.locked ? ' — locked' : ''}</option>`).join('');
-    sel.value = books.some((b) => b.id === cur) ? cur : books.length === 1 ? books[0].id : '';
-    $('#wrlNote').textContent = `${books.length} logbook${books.length === 1 ? '' : 's'} found${books.length > 1 ? ' — pick one' : ''}`;
-  } catch (e) { $('#wrlNote').textContent = `Couldn't load logbooks: ${(e as Error).message}`; }
-});
-
-// ---- eQSL received ----
-
-$('#btnEqConf').addEventListener('click', async () => {
-  const c = { user: inp('#upEqUser').value.trim() || settings.myCall, password: inp('#upEqPass').value, nickname: inp('#upEqNick').value.trim() };
-  if (!c.user || !c.password) { $('#eqNote').textContent = 'Enter your eQSL username and password first.'; return; }
-  if (platform === 'web') { $('#eqNote').textContent = 'Needs the desktop or Android app.'; return; }
-  $('#eqNote').textContent = 'Downloading from eQSL…';
-  try {
-    const n = await pullEqsl(c); renderLog();
-    $('#eqNote').textContent = `${n} new eQSL${n === 1 ? '' : 's'} · ${eqslConf.keys.size} received in all`;
-  } catch (e) { $('#eqNote').textContent = (e as Error).message; }
-});
-
-// ---- TQSL station locations ----
-$('#btnLotwFind').addEventListener('click', async () => {
-  const r = await tqslLocations();
-  if (!r.found) { $('#lotwNote').textContent = 'Couldn\'t find TQSL\'s station locations. Open TQSL and create one (Station Locations tab).'; return; }
-  $('#lotwLocs').innerHTML = r.locations.map((l) => `<option value="${esc(l.name)}">${esc(l.call)}${l.grid ? ` ${esc(l.grid)}` : ''}</option>`).join('');
-  const cur = inp('#upLotwLoc').value.trim();
-  const pick = r.locations.find((l) => l.name === cur) ?? (r.locations.length === 1 ? r.locations[0] : r.locations.find((l) => l.call.toUpperCase() === settings.myCall.toUpperCase()));
-  if (pick) { inp('#upLotwLoc').value = pick.name; if (!inp('#upLotwCall').value) inp('#upLotwCall').value = pick.call; }
-  $('#lotwNote').textContent = r.locations.length
-    ? `TQSL locations: ${r.locations.map((l) => `${l.name} (${l.call})`).join(', ')}`
-    : 'TQSL has no station locations yet. Create one in TQSL first.';
-});
-
-// ---- World Radio League key test ----
-$('#btnWrlTest').addEventListener('click', async () => {
-  const key = inp('#upWrlKey').value.trim();
-  if (!key) { $('#wrlNote').textContent = 'Paste your API key first.'; return; }
-  if (platform === 'web') { $('#wrlNote').textContent = 'Needs the desktop or Android app (WRL doesn\'t allow web pages to call it).'; return; }
-  $('#wrlNote').textContent = 'Checking…';
-  try { $('#wrlNote').textContent = await wrlCheck(key); } catch (e) { $('#wrlNote').textContent = (e as Error).message; }
-});
-
-// ---- LoTW ----
-
-function lotwStatus() {
-  const unsent = qsos.filter((q) => !isUploaded('lotw', q.id)).length;
-  return `${unsent} QSO${unsent === 1 ? '' : 's'} not yet sent to LoTW · ${lotwConf.keys.size} confirmation${lotwConf.keys.size === 1 ? '' : 's'}${lotwConf.since ? ` (checked ${lotwConf.since})` : ''}`;
-}
-async function lotwUpload(quiet = false, only?: Qso[], interactive = false) {
-  const u = { ...settings.uploads, lotwLocation: inp('#upLotwLoc').value.trim() || settings.uploads.lotwLocation, lotwTqslPath: inp('#upLotwPath').value.trim() || settings.uploads.lotwTqslPath,
-    lotwCall: inp('#upLotwCall').value.trim().toUpperCase() || settings.uploads.lotwCall };
-  const list = only ?? qsos.filter((q) => !isUploaded('lotw', q.id));
-  if (!list.length) { if (!quiet) flash('Everything is already sent to LoTW'); return; }
-  if (!u.lotwLocation) { if (!quiet) flash('Set your TQSL station location name in Settings → Accounts → LoTW first', true); return; }
-  $('#lotwNote').textContent = interactive ? `TQSL is open: sign the ${list.length} QSOs there (it asks for your certificate's password if it has one)…` : `Signing ${list.length} QSOs with TQSL…`;
-  try {
-    const r = await tqslSign(lotwAdif(list), { location: u.lotwLocation, path: u.lotwTqslPath, call: u.lotwCall || undefined, interactive });
-    if (!r.found) { $('#lotwNote').textContent = 'TQSL isn\'t installed (or set its path). Get it from arrl.org/tqsl-download.'; if (!quiet) flash('TQSL not found', true); return; }
-    const msg = TQSL_CODES[r.code] ?? `TQSL exit code ${r.code}`;
-    if (tqslOk(r.code)) { for (const q of list) markUploaded('lotw', q.id); renderLog(); }
-    else log('err', `LoTW: ${msg}. ${r.out}`);
-    const detail = !tqslOk(r.code) ? (r.out.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^TQSL Version/i.test(l)).slice(-2).join(' ') || '') : '';
-    const pw = !tqslOk(r.code) && !interactive && /password|passphrase|private key/i.test(r.out);
-    $('#lotwNote').textContent = pw ? 'Your callsign certificate has a password, so TQSL needs to ask for it: press "Sign in TQSL…".' : `${msg}${detail ? `: ${detail}` : ''}. ${lotwStatus()}`;
-    if (!quiet || !tqslOk(r.code)) flash(`LoTW: ${msg}`, !tqslOk(r.code));
-  } catch (e) { $('#lotwNote').textContent = (e as Error).message; if (!quiet) flash((e as Error).message, true); }
-}
-$('#btnLotwUp').addEventListener('click', () => void lotwUpload());
-$('#btnLotwUpTq').addEventListener('click', () => void lotwUpload(false, undefined, true));
-$('#btnLotwExport').addEventListener('click', async () => {
-  const list = qsos.filter((q) => !isUploaded('lotw', q.id));
-  if (!list.length) { flash('Everything is already sent to LoTW'); return; }
-  await downloadText(`lotw-${(settings.myCall || 'log').replace(/\//g, '-')}-${new Date().toISOString().slice(0, 10)}.adi`, lotwAdif(list));
-  if (confirm(`Saved ${list.length} QSOs for TQSL. Mark them as sent to LoTW? (Choose Cancel if you might not sign this file.)`)) { for (const q of list) markUploaded('lotw', q.id); renderLog(); }
-  $('#lotwNote').textContent = lotwStatus();
-});
-$('#btnLotwConf').addEventListener('click', async () => {
-  const user = inp('#upLotwUser').value.trim(), pass = inp('#upLotwPass').value;
-  if (!user || !pass) { $('#lotwNote').textContent = 'Enter your LoTW website username and password first.'; return; }
-  if (platform === 'web') { $('#lotwNote').textContent = 'Needs the desktop or Android app.'; return; }
-  $('#lotwNote').textContent = 'Downloading confirmations from LoTW…';
-  try {
-    const n = await pullLotw(user, pass); renderLog();
-    $('#lotwNote').textContent = `${n} new confirmation${n === 1 ? '' : 's'}. ${lotwStatus()}`;
-  } catch (e) { $('#lotwNote').textContent = (e as Error).message; }
-});
-/** Check LoTW and eQSL for new confirmations with the saved accounts (apps only). */
-async function checkConfirmations(quiet: boolean): Promise<string> {
-  if (platform === 'web') return 'Checking confirmations needs the desktop or Android app.';
-  const u = settings.uploads;
-  const out: string[] = [];
-  let total = 0;
-  if (u.lotwUser && u.lotwPassword) { try { const n = await pullLotw(u.lotwUser, u.lotwPassword); renderLog(); total += n; out.push(`LoTW: ${n} new`); } catch (e) { out.push(`LoTW: ${(e as Error).message}`); } }
-  if (u.eqslPassword && (u.eqslUser || settings.myCall)) { try { const n = await pullEqsl({ user: u.eqslUser || settings.myCall, password: u.eqslPassword, nickname: u.eqslNickname }); renderLog(); total += n; out.push(`eQSL: ${n} new`); } catch (e) { out.push(`eQSL: ${(e as Error).message}`); } }
-  if (!out.length) return 'Set up LoTW or eQSL in Settings → Accounts to check confirmations.';
-  try { localStorage.setItem('ditdahdeck.confCheck.v1', String(Date.now())); } catch { /* full */ }
-  if (!quiet || total) flash(`${total} new confirmation${total === 1 ? '' : 's'} (${out.join(' · ')})`);
-  return out.join(' · ');
-}
-// Every 6 hours (and a minute after start if it's been that long), when an account is set up.
-const confDue = () => Date.now() - Number(localStorage.getItem('ditdahdeck.confCheck.v1') || 0) > 6 * 3600_000;
-setTimeout(() => { if (confDue() && navigator.onLine) void checkConfirmations(true); }, 60_000);
-setInterval(() => { if (confDue() && navigator.onLine) void checkConfirmations(true); }, 30 * 60_000);
-setInterval(() => { if (platform === 'electron' && !settings.uploads.hold && settings.uploads.lotwAuto && settings.uploads.lotwLocation) void lotwUpload(true); }, 30 * 60_000);
-
-// Activation log files (every programme) + online-logbook catch-up
-const dlgPota = $('#dlgPota') as HTMLDialogElement;
-let actG: ActGroup[] = [];
-const actUploads = initActUploads({ settings: () => settings, save: () => save(settings), flash, groups: () => actG, version: __APP_VERSION__ });
-let actPreselect: Set<string> | null = null;
-/** The first and last QSO times of an activation (ms). */
-const groupSpan = (g: ActGroup): [number, number] => { const t = g.qsos.map((q) => Date.parse(q.timeOn)).filter(Number.isFinite); return t.length ? [Math.min(...t), Math.max(...t)] : [0, 0]; };
-/**
- * The most recent activation: the references worked last, together (an n-fer is several references at once, so all
- * whose QSOs overlap the newest one, give or take an hour).
- */
-function recentGroups(): Set<ActGroup> {
-  const spans = actG.map((g) => [g, groupSpan(g)] as const);
-  const newest = spans.reduce<readonly [ActGroup, [number, number]] | null>((m, x) => (!m || x[1][1] > m[1][1] ? x : m), null);
-  if (!newest) return new Set();
-  const [a, b] = newest[1], hr = 3600_000;
-  return new Set(spans.filter(([, [s0, s1]]) => s1 >= a - hr && s0 <= b + hr).map(([g]) => g));
-}
-function inWhen(g: ActGroup, when: string): boolean {
-  if (when === 'all') return true;
-  if (when === 'recent') return recentGroups().has(g);
-  const days = when === '24h' ? 1 : when === '7d' ? 7 : 30;
-  return groupSpan(g)[1] >= Date.now() - days * 86_400_000;
-}
-function renderActFiles() {
-  const sig = ($('#potaSig') as HTMLSelectElement).value;
-  const when = ($('#potaWhen') as HTMLSelectElement).value;
-  const list = actG.filter((g) => (!sig || g.sig === sig) && inWhen(g, when));
-  $('#potaCount').textContent = `${list.length} activation${list.length === 1 ? '' : 's'}`;
-  $('#potaList').innerHTML = list.length ? list.map((g) => {
-    const i = actG.indexOf(g);
-    const goal = FILE_GOALS[g.sig] ?? 0;
-    const okN = !goal || g.qsos.length >= goal;
-    const checked = actPreselect ? actPreselect.has(groupKey(g)) : (i < 4 && g.date === actG[0].date);
-    return `<label class="potarow"><input type="checkbox" data-pg="${i}" ${checked ? 'checked' : ''} />
-      <b class="pill">${esc(g.sig)}</b> <b class="mono">${esc(g.ref)}</b> <span class="mono">${g.date}</span>
-      <span class="${okN ? 'ok' : 'warn'}">${g.qsos.length} QSO${g.qsos.length === 1 ? '' : 's'}${goal ? (okN ? ' ✓' : ` (needs ${goal})`) : ''}</span>
-      <span class="hint">${esc(cachedRef(g.sig, g.ref)?.name ?? '')} · ${esc(activationFile(g, settings.myCall, __APP_VERSION__).how)}</span></label>`;
-  }).join('') : '<p class="hint">No activations in DitDahDeck\'s log yet. Set what you\'re activating before logging.</p>';
-}
-function renderUploadNote() {
-  const u = settings.uploads;
-  const parts: string[] = [];
-  const pend = (w: UploadTarget) => qsos.filter((q) => !isUploaded(w, q.id)).length;
-  if (u.qrzKey) parts.push(`QRZ ${pend('qrz')}`);
-  if (u.clublogEmail && u.clublogApi) parts.push(`Club Log ${pend('clublog')}`);
-  if (u.wrlKey) parts.push(`World Radio League ${pend('wrl')}`);
-  if (u.eqslPassword) parts.push(`eQSL ${pend('eqsl')}`);
-  if (platform === 'electron' && u.lotwLocation) parts.push(`LoTW ${pend('lotw')}`);
-  $('#potaUpNote').textContent = parts.length
-    ? `QSOs not yet uploaded: ${parts.join(' · ')}. QSOs logged without internet stay here until they're uploaded${navigator.onLine ? '.' : ' — you look offline right now.'}`
-    : 'No online logbooks set up (Settings → Accounts: QRZ, Club Log, World Radio League, eQSL, LoTW).';
-  ($('#btnPotaUpload') as HTMLButtonElement).disabled = !parts.length;
-}
-function openActFiles(opts: { preselect?: ActGroup[]; title?: string } = {}) {
-  actG = activationGroups(qsos);
-  actPreselect = opts.preselect ? new Set(opts.preselect.map(groupKey)) : null;
-  const sigs = [...new Set(actG.map((g) => g.sig))];
-  ($('#potaSig') as HTMLSelectElement).innerHTML = '<option value="">All</option>' + sigs.map((x) => `<option>${esc(x)}</option>`).join('');
-  $('#potaTitle').textContent = opts.title ?? 'Activation log files';
-  // Just finished: only that activation (change Show for older ones). Opened from the menu: the last 30 days.
-  ($('#potaWhen') as HTMLSelectElement).value = opts.preselect ? 'recent' : (actG.length > 20 ? '30d' : 'all');
-  renderActFiles();
-  renderUploadNote();
-  actUploads.renderNotes();
-  if (!dlgPota.open) dlgPota.showModal();
-}
-$('#btnPotaFiles').addEventListener('click', () => openActFiles());
-$('#potaSig').addEventListener('change', renderActFiles);
-$('#potaList').addEventListener('change', () => actUploads.renderNotes());
-$('#potaWhen').addEventListener('change', renderActFiles);
-$('#btnPotaSave').addEventListener('click', async () => {
-  const chosen = [...document.querySelectorAll<HTMLInputElement>('[data-pg]')].filter((c) => c.checked).map((c) => actG[Number(c.dataset.pg)]);
-  if (!chosen.length) return;
-  await saveFiles(chosen.map((g) => {
-    const f = activationFile(g, settings.myCall, __APP_VERSION__);
-    return { name: f.name, text: f.text, about: { sig: g.sig, ref: g.ref, name: cachedRef(g.sig, g.ref)?.name ?? '', date: g.date, qsos: g.qsos.length, how: f.how } };
-  }));
-});
-$('#btnPotaUpload').addEventListener('click', async () => {
-  const b = $('#btnPotaUpload') as HTMLButtonElement;
-  b.disabled = true; b.textContent = 'Uploading…';
-  await uploadPending();
-  if (platform === 'electron' && settings.uploads.lotwLocation) await lotwUpload(true);
-  b.textContent = 'Upload pending now';
-  renderUploadNote();
-});
-
-// Awards
-const dlgAwards = $('#dlgAwards') as HTMLDialogElement;
-let gridLayer: L.LayerGroup | null = null;
-async function renderAwards() {
-  $('#awBody').innerHTML = '<p class="hint">Working it out…</p>';
-  await loadDxcc();
-  const a = computeAwards(allQsos(), dxccOf, ($('#awBand') as HTMLSelectElement).value, ($('#awMode') as HTMLSelectElement).value as ModeClass);
-  // pota.app lists (all bands/modes) count too when no band/mode filter is set.
-  const unfiltered = !($('#awBand') as HTMLSelectElement).value && !($('#awMode') as HTMLSelectElement).value;
-  if (unfiltered) {
-    for (const r of importedParks) a.parksHunted.add(r);
-    for (const [r, n] of Object.entries(importedActivated)) a.parksActivated.set(r, Math.max(n, a.parksActivated.get(r) ?? 0));
-  }
-  const conts = ['NA', 'SA', 'EU', 'AF', 'AS', 'OC', 'AN'];
-  const dx = [...a.dxcc.values()].sort((x, y) => x.name.localeCompare(y.name));
-  const act = [...a.parksActivated.entries()].sort((x, y) => y[1] - x[1]);
-  $('#awBody').innerHTML = `
-    <p class="hint">${a.qsos} QSOs counted (your DitDahDeck log plus imported history).</p>
-    ${settings.events.filter((e) => e.calls.length).map((e) => { const pr = progress(e, allQsos()); return `<section><h3>${esc(e.emoji)} ${esc(e.name)} <span class="awn">${progressLabel(pr)}</span>${pr.done ? ' <span class="ok">complete</span>' : ''}</h3>
-      <div class="wasgrid">${e.calls.filter((c) => !c.includes('*')).map((c, i, arr) => { const nth = arr.slice(0, i).filter((x) => x === c).length; return `<span class="${(pr.contexts.get(c)?.size ?? 0) > nth ? 'yes' : ''}">${esc(c)}</span>`; }).join('')}${[...pr.worked.keys()].filter((c) => !e.calls.includes(c)).map((c) => `<span class="yes">${esc(c)}</span>`).join('')}${(e.bonus ?? []).map((c) => `<span class="${pr.bonus.has(c) ? 'yes' : ''}" title="Bonus">${esc(c)}★</span>`).join('')}</div>
-      <p class="hint">${esc(e.start)} → ${esc(e.end)}${isActive(e) ? ' · on now' : ''}</p></section>`; }).join('')}
-    <section><h3>Worked All States <span class="awn">${a.states.size}/50</span></h3>
-      <div class="wasgrid">${US_STATES.map((st2) => `<span class="${a.states.has(st2) ? 'yes' : ''}" title="${a.states.get(st2) ?? 'not yet'}">${st2}</span>`).join('')}</div>
-      ${a.states.size < 50 ? `<p class="hint">Needed: ${US_STATES.filter((x) => !a.states.has(x)).join(' ')}</p>` : '<p class="ok">All 50 worked!</p>'}</section>
-    <section><h3>DXCC <span class="awn">${a.dxcc.size}</span></h3>
-      <p class="hint">${conts.map((c) => `${c} ${dx.filter((d) => d.continent === c).length}`).join(' · ')}</p>
-      <div class="dxlist">${dx.map((d) => `<span title="first ${d.first}">${esc(d.name)}</span>`).join('')}</div></section>
-    <section><h3>Grids <span class="awn">${a.grids.size}</span></h3>
-      <div class="dxlist mono">${[...a.grids.keys()].sort().map((g) => `<span>${g}</span>`).join('')}</div></section>
-    <section><h3>POTA <span class="awn">${a.parksHunted.size} hunted · ${a.parksActivated.size} activated</span></h3>
-      ${act.length ? `<div class="dxlist">${act.map(([p2, n]) => `<span>${esc(p2)}${n > 1 ? ` ×${n}` : ''}</span>`).join('')}</div>` : '<p class="hint">No valid activations (10+ QSOs in a UTC day) logged in DitDahDeck yet.</p>'}
-      <p class="hint">${unfiltered ? 'Includes the hunted and activated park lists imported from pota.app (Settings → Spots &amp; alerts).' : 'With a band or mode picked, only QSOs in your logs count (pota.app lists have no band/mode).'}</p></section>`;
-  ($('#btnGridMap') as HTMLButtonElement).onclick = () => {
-    if (pane() !== 'map') setPane('map');
-    setTimeout(() => {
-      ensureMap();
-      if (!mappaneUi.map) return;
-      gridLayer?.remove();
-      gridLayer = L.layerGroup(  [...a.grids.keys()].map((g) => L.rectangle(gridBounds(g), { color: goodColor(), weight: 0.6, fillOpacity: 0.25 }).bindTooltip(g))).addTo(mappaneUi.map);
-      flash(`${a.grids.size} worked grids on the map — click Map twice to clear`);
-    }, 100);
-    dlgAwards.close();
-  };
-}
-$('#btnAwards').addEventListener('click', () => void openStatsUi(statsDeps()));
-const qslNeed = initQslNeed({
-  qsos: allQsos, confirmed: (q) => isLotwConfirmed(q) || isEqslConfirmed(q),
-  dxccName: (q) => dxccOf(q.call)?.name ?? (q.dxcc ? `DXCC ${q.dxcc}` : null),
-  loadDxcc, exportAdif: (list, name) => void saveAdif(list, name),
-  uploadedTo: (q) => (['qrz', 'clublog', 'wrl', 'eqsl', 'lotw'] as UploadTarget[]).filter((t) => isUploaded(t, q.id)).map((t) => ({ qrz: 'QRZ', clublog: 'Club Log', wrl: 'WRL', eqsl: 'eQSL', lotw: 'LoTW' } as Record<string, string>)[t] ?? t),
-  checkNow: () => checkConfirmations(false),
-});
-$('#btnQslNeed').addEventListener('click', () => void qslNeed.open());
-const statsDeps = (): StatsDeps => ({
-  qsos: allQsos, confirmed: (q) => isLotwConfirmed(q) || isEqslConfirmed(q), dxccOf, loadDxcc,
-  miles: (q) => qsoMiles(q, settings.myGrid), units: () => settings.units, events: () => settings.events,
-  sigColor: (sig) => SIG_COLORS[sig] ?? '#8b9bab',
-  importedPota: () => ({ hunted: importedParks, activated: importedActivated }),
-  showGrids: (grids) => {
-    if (pane() !== 'map') setPane('map');
-    setTimeout(() => {
-      ensureMap(); if (!mappaneUi.map) return;
-      gridLayer?.remove();
-      gridLayer = L.layerGroup(grids.map((g) => L.rectangle(gridBounds(g), { color: goodColor(), weight: 0.6, fillOpacity: 0.25 }).bindTooltip(g))).addTo(mappaneUi.map);
-      flash(`${grids.length} worked grids on the map — click Map twice to clear`);
-    }, 100);
-  },
-  openCall: (c) => void openCallCard(c),
-});
-($('#awBand') as HTMLSelectElement).addEventListener('change', () => void renderAwards());
-($('#awMode') as HTMLSelectElement).addEventListener('change', () => void renderAwards());
+function autoUpload(...a: Parameters<uploadsuiUiT['autoUpload']>): ReturnType<uploadsuiUiT['autoUpload']> { return uploadsuiUi.autoUpload(...a); }
+function lotwStatus(...a: Parameters<uploadsuiUiT['lotwStatus']>): ReturnType<uploadsuiUiT['lotwStatus']> { return uploadsuiUi.lotwStatus(...a); }
+function openActFiles(...a: Parameters<uploadsuiUiT['openActFiles']>): ReturnType<uploadsuiUiT['openActFiles']> { return uploadsuiUi.openActFiles(...a); }
+function uploadSelected(...a: Parameters<uploadsuiUiT['uploadSelected']>): ReturnType<uploadsuiUiT['uploadSelected']> { return uploadsuiUi.uploadSelected(...a); }
 
 // ======================================================================
 // Rig panel (filters, noise, AGC, split, RIT…) and rig profiles
@@ -2976,257 +2415,51 @@ $('#btnProfDel').addEventListener('click', () => {
   save(settings); renderProfiles(); inp('#sProfName').value = '';
 });
 renderProfiles();
-
-// ======================================================================
-// Activation dashboard
-// ======================================================================
-let lastSelfSpotAt = 0;
-// Whether this activation (these references, this UTC day) has been spotted yet: the button says Spot me until it has.
-const SPOTTED_KEY = 'ditdahdeck.spottedActivation.v1';
-const activationSig = () => `${new Date().toISOString().slice(0, 10)}|${activeRefs(settings).map((a) => `${a.sig}:${a.ref.toUpperCase()}`).sort().join(',')}`;
-function markSpotted() { lastSelfSpotAt = Date.now(); try { localStorage.setItem(SPOTTED_KEY, activationSig()); } catch { /* ignore */ } }
-const spottedThisActivation = () => { try { return localStorage.getItem(SPOTTED_KEY) === activationSig(); } catch { return lastSelfSpotAt > 0; } };
-function activationQsos() {
-  const acts = activeRefs(settings);
-  if (!acts.length) return [];
-  const today = new Date().toISOString().slice(0, 10);
-  const refs = new Set(acts.map((a) => a.ref.toUpperCase()));
-  return qsos.filter((q) => q.timeOn.slice(0, 10) === today
-    && ((q.myActs ?? []).some((a) => refs.has(a.ref.toUpperCase())) || (q.myRef ?? '').split(',').some((r) => refs.has(r.trim().toUpperCase()))));
-}
-const ago = (ms: number) => { const m = Math.floor(ms / 60_000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${m % 60} min ago`; };
-function renderActStrip() {
-  const acts = activeRefs(settings);
-  const strip = $('#actStrip');
-  strip.hidden = !acts.length;
-  if (!acts.length) return;
-  const list = activationQsos();
-  $('#actRefs').innerHTML = acts.map((a) => `<span class="sb" style="--c:${SIG_COLORS[a.sig] ?? '#8b9bab'}">${esc(a.sig)}</span> <b class="mono">${esc(a.ref)}</b>`).join(' ');
-  $('#actN').textContent = String(list.length);
-  ($('#actBar') as HTMLElement).style.width = `${Math.min(100, list.length * 10)}%`;
-  $('#actBar').classList.toggle('done', list.length >= 10);
-  const byBand: Record<string, number> = {};
-  for (const q of list) { const b = bandOf(q.freqHz)?.name ?? '?'; byBand[b] = (byBand[b] ?? 0) + 1; }
-  $('#actBands').textContent = Object.entries(byBand).map(([b, n]) => `${b}m ${n}`).join(' · ');
-  const first = list[0] ? Date.parse(list[0].timeOn) : 0;
-  const last = list.length ? Date.parse(list[list.length - 1].timeOn) : 0;
-  const el = first ? Math.floor((Date.now() - first) / 60_000) : 0;
-  $('#actTimer').textContent = first ? `⏱ ${Math.floor(el / 60)}:${String(el % 60).padStart(2, '0')}` : 'no QSOs yet';
-  $('#actLast').textContent = last ? `last QSO ${ago(Date.now() - last)}` : '';
-  const q = queuedSpots();
-  updateP2pChip();
-  $('#actQueue').textContent = q ? `${q} spot${q === 1 ? '' : 's'} waiting for signal` : '';
-  // Nudge: quiet for 10 minutes and no spot in the last 10 minutes.
-  const quiet = Date.now() - Math.max(last, lastSelfSpotAt) > 10 * 60_000;
-  const spotted = spottedThisActivation();
-  const rb = $('#btnRespot');
-  rb.textContent = spotted ? 'Re-spot' : 'Spot me';
-  rb.classList.toggle('nudge', !spotted || (quiet && st.connected));
-  rb.title = !spotted ? 'Spot this activation: choose the frequency, mode and comment'
-    : quiet ? 'Quiet for 10 minutes — spot yourself again?' : 'Spot yourself again on the current frequency';
-}
-/** Park-to-park while activating: other activators on bands the radio has, not yet worked on that band today. */
-function updateP2pChip() {
-  const btn = $('#btnP2p');
-  const acts = activeRefs(settings);
-  if (!acts.length) { btn.hidden = true; return; }
-  const today = new Date().toISOString().slice(0, 10);
-  const done = new Set(qsos.filter((q) => q.timeOn.slice(0, 10) === today).map((q) => `${baseCall(q.call)}|${bandOf(q.freqHz)?.name}`));
-  const me = baseCall(settings.myCall || '').toUpperCase();
-  // Same mode, program and age filters as the list (so the count matches what clicking shows), any band the radio has.
-  const pool = filterSpots(spots, { ...spotFilterOpts(), band: null }, (hz) => bandOf(hz)?.name ?? null);
-  const n = new Set(pool.filter((sp) => isActivator(sp) && !sp.qrt && onRadioBand(sp) && !hiddenCalls.has(sp.call)
-    && baseCall(sp.call).toUpperCase() !== me && !done.has(`${baseCall(sp.call)}|${bandOf(sp.freqHz)?.name}`)).map((sp) => sp.call)).size;
-  $('#p2pN').textContent = String(n);
-  btn.hidden = !n && !settings.spots.hide.p2pOnly;
-  btn.classList.toggle('on', !!settings.spots.hide.p2pOnly);
-}
-$('#btnP2p').addEventListener('click', () => {
-  const h = settings.spots.hide;
-  h.p2pOnly = !h.p2pOnly; save(settings); renderSpots();
-  flash(h.p2pOnly ? 'Showing other activators only (Spot Filters → Only Show)' : 'Showing all spots again');
+// actdash: src/ui/actdash.ts
+type actdashUiT = ReturnType<typeof initActDash>;
+const actdashUi: actdashUiT = initActDash({
+  get SIG_COLORS() { return SIG_COLORS; },
+  get actView() { return actView; },
+  get allQsos() { return allQsos; },
+  get curOpMode() { return curOpMode; },
+  get downloadText() { return downloadText; },
+  get drawSavedAreas() { return drawSavedAreas; },
+  get ensureMap() { return ensureMap; },
+  get flash() { return flash; },
+  get goalsUi() { return goalsUi; }, set goalsUi(v) { goalsUi = v; },
+  get hiddenCalls() { return hiddenCalls; },
+  get importedActivated() { return importedActivated; },
+  get importedParks() { return importedParks; },
+  get lastSpotFetch() { return lastSpotFetch; }, set lastSpotFetch(v) { lastSpotFetch = v; },
+  get log() { return log; },
+  get mappaneUi() { return mappaneUi; },
+  get onRadioBand() { return onRadioBand; },
+  get openActFiles() { return openActFiles; },
+  get pane() { return pane; },
+  get propPill() { return propPill; }, set propPill(v) { propPill = v; },
+  get qFreq() { return qFreq; },
+  get qMode() { return qMode; },
+  get qsos() { return qsos; },
+  get radio() { return radio; },
+  get radioBandList() { return radioBandList; },
+  get renderActRows() { return renderActRows; },
+  get renderMapExtras() { return renderMapExtras; },
+  get renderSpots() { return renderSpots; },
+  get setPane() { return setPane; },
+  get settings() { return settings; },
+  get settingsdialogUi() { return settingsdialogUi; },
+  get spotFilterOpts() { return spotFilterOpts; },
+  get spots() { return spots; },
+  get st() { return st; },
+  get updateQInfo() { return updateQInfo; },
+  get uploadsuiUi() { return uploadsuiUi; },
 });
-/** Spot all ready activations on the current frequency, queueing what can't be sent for lack of signal. */
-// The frequency and mode of the last self-spot, so Re-spot and QRT work without the radio connected.
-const LASTSPOT_KEY = 'ditdahdeck.lastSelfSpot.v1';
-function rememberSpot(freqHz: number, mode: string) { try { localStorage.setItem(LASTSPOT_KEY, JSON.stringify({ freqHz, mode, at: Date.now() })); } catch { /* ignore */ } }
-function lastSpot(): { freqHz: number; mode: string } | null { try { const j = JSON.parse(localStorage.getItem(LASTSPOT_KEY) ?? 'null'); return j && j.freqHz > 0 && Date.now() - j.at < 24 * 3600_000 ? j : null; } catch { return null; } }
-async function quickSpot(comment: string, detailed = false): Promise<void> {
-  const acts = activeRefs(settings).filter((a) => routeFor(a.sig, settings.spotting).ready);
-  if (!acts.length) { flash('Nothing to spot — add your activation (and any keys) in Settings', true); return; }
-  // Frequency: the radio, else the log bar, else your last spot (a QRT goes where you were spotted).
-  const prev = lastSpot();
-  const typed = parseFloat(qFreq.value);
-  let freqHz = st.connected ? st.freqHz : typed > 0 ? typed * 1000 : prev?.freqHz ?? 0;
-  let mode = st.connected ? (adifMode(st.mode).mode === 'SSB' ? 'SSB' : adifMode(st.mode).mode) : typed > 0 ? qMode.value : prev?.mode ?? qMode.value;
-  if (!freqHz) {
-    const ans = prompt('Frequency to spot (kHz)? The radio isn\'t connected and there\'s no earlier spot to use.', '');
-    const k = parseFloat(ans ?? '');
-    if (!(k > 0)) return;
-    freqHz = k * 1000;
-    mode = qMode.value || mode;
-  }
-  const sp: SelfSpot = { myCall: settings.myCall, freqHz, mode, comment, activations: acts };
-  let results: SpotResult[];
-  try { results = await sendSelfSpots(sp, settings.spotting); } catch (e) { results = [{ target: 'Spot', ok: false, message: (e as Error).message, network: true, acts }]; }
-  const queued = queueFailed(sp, results);
-  const ok = results.filter((r) => r.ok);
-  if (ok.length) { if (!/\bQRT\b/i.test(comment)) markSpotted(); else lastSelfSpotAt = Date.now(); lastSpotFetch = 0; if (!/\bQRT\b/i.test(comment)) rememberSpot(freqHz, mode); }
-  for (const r of results) log(r.ok ? 'info' : 'err', `Spot ${r.target}: ${r.message}`);
-  // QRT: say what each site answered, so a refused QRT doesn't look like it went out.
-  if (detailed) { alert(results.map((r) => `${r.ok ? '✓' : '✗'} ${r.target}: ${r.message}`).join('\n') || 'Nothing was spotted.'); renderActStrip(); return; }
-  flash(ok.length ? `Spotted: ${ok.map((r) => r.target).join(', ')}${queued ? ` · ${queued} queued` : ''}`
-    : queued ? `No signal — spot queued, it goes out when you're back online` : `Spot failed: ${results.map((r) => r.message).join('; ')}`, !ok.length && !queued);
-  renderActStrip();
-}
-// The first spot of an activation opens Spot me (frequency, mode and comment to check); after that it re-spots at once.
-$('#btnRespot').addEventListener('click', () => { if (spottedThisActivation()) void quickSpot(settings.spotting.comment); else $('#btnSpotMe').click(); });
-// ---- Activation summary (after QRT, or the Summary button while activating) ----
-const actSummary = initSummary({
-  list: () => logSummaries(),
-  km: () => settings.units === 'km', flash,
-  groupBy: () => settings.sumBy ?? 'outing',
-  setGroupBy: (g) => { settings.sumBy = g; save(settings); },
-  savePng: async (name, blob) => {
-    const f = new File([blob], name, { type: 'image/png' });
-    try { if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; } } catch { /* fall back */ }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  },
-});
-/** Every activation in the log: one per outing, or per UTC day and set of references (like the log files). */
-function logSummaries(): ActSummary[] {
-  const by = new Map<string, { refs: ActSummary['refs']; qsos: Qso[] }>();
-  for (const g of (settings.sumBy === 'day' ? activationGroups : activationOutings)(qsos)) {
-    // A two-fer's references have the same QSOs: one summary for them.
-    const k = `${g.date}|${g.qsos.map((q) => q.id).join(',')}`;
-    const e = by.get(k) ?? by.set(k, { refs: [], qsos: g.qsos }).get(k)!;
-    e.refs.push({ sig: g.sig, ref: g.ref });
-  }
-  return [...by.values()].map((e) => buildSummary(e.qsos, e.refs, e.qsos[0]?.myCall || settings.myCall, settings.myGrid, (q) => qsoLatLon(q)))
-    .sort((a, b) => b.first.localeCompare(a.first));
-}
-function currentSummary() {
-  return buildSummary(activationQsos(), activeRefs(settings).map((a) => ({ sig: a.sig, ref: a.ref.toUpperCase() })), settings.myCall, settings.myGrid, (q) => qsoLatLon(q));
-}
-$('#btnActSum').addEventListener('click', () => actSummary.open(currentSummary()));
-$('#btnSummaries').addEventListener('click', () => actSummary.open());
-propPill = initProp($('#propPill'), {
-  getText: httpGetText, getJson: httpGetJson,
-  latLon: () => gridToLatLon(settings.myGrid),
-  rigBand: () => (st.connected ? bandOf(st.freqHz)?.name : null) ?? null,
-  greyline: () => !!settings.mapOpts.greyline,
-  setGreyline: (on) => { settings.mapOpts = { ...settings.mapOpts, greyline: on }; save(settings); mappaneUi.mapLayersDirty = true; renderMapExtras(); },
-});
-setInterval(() => { if (settings.mapOpts.greyline) renderMapExtras(); }, 60_000);
-goalsUi = initGoals($('#goalStrip'), {
-  goals: () => settings.goals ?? [], setGoals: (g) => { settings.goals = g; save(settings); },
-  streakKind: () => settings.streakKind ?? 'hunt', setStreakKind: (k) => { settings.streakKind = k; save(settings); },
-  stripOn: () => settings.goalStrip !== false, setStripOn: (on) => { settings.goalStrip = on; save(settings); },
-  qsos: allQsos, importedParks: () => importedParks, dxccOf: (c) => dxccOf(c)?.dxcc ?? null, flash,
-});
-$('#btnGoals').addEventListener('click', () => goalsUi?.open());
-setTimeout(() => goalsUi?.refresh(), 1500); // once the country data has loaded
-setInterval(() => goalsUi?.refresh(), 10 * 60_000);
-/** Your scheduled activations already posted (sig|ref|yyyy-mm-dd), from Spothole's list of upcoming activations. */
-async function postedAlerts(call: string): Promise<Set<string>> {
-  const list = (await httpGetJson(`https://spothole.app/api/v3/alerts?dx_call_includes=${encodeURIComponent(baseCall(call))}&limit=200`)) as { start_time_iso?: string; activity_refs?: { activity: string; id: string }[] }[];
-  const out = new Set<string>();
-  for (const a of Array.isArray(list) ? list : []) for (const r of a.activity_refs ?? []) out.add(`${r.activity}|${r.id}|${(a.start_time_iso ?? '').slice(0, 10)}`);
-  return out;
-}
-// Schedules and the trip planner load the first time they're opened (they're big, and most sessions don't use them).
-const offlineDeps: OfflineDeps = { customTiles: mappaneUi.customTiles, flash, android: isAndroid(), onSaved: () => drawSavedAreas() };
-// Saved offline maps go a week after their activation or trip.
-setTimeout(() => void pruneAreas().then(() => drawSavedAreas()), 15_000);
-const plannerDeps: Parameters<typeof initPlanner>[0] = {
-  saveOffline: (name, places, until) => saveOffline(offlineDeps, name, places, until),
-  sigColor: (sig) => SIG_COLORS[sig] ?? '',
-  getJson: httpGetJson, myGrid: () => settings.myGrid, km: () => settings.units === 'km', flash,
-  myCall: () => settings.myCall, postedAlerts: (call) => postedAlerts(call), openUrl: (url) => { window.open(url, '_blank', 'noopener'); },
-  spotholeKey: () => settings.spotting.spotholeKey,
-  locate: () => settingsdialogUi.getLocation(),
-  openTrip: (id) => void tripPlanner().then((t) => t.open(id)),
-  nearby: (lat, lon, programs) => nearbyRefs(lat, lon, programs),
-  tileUrl: mappaneUi.customTiles,
-  radioBands: () => radioBandList() ?? BANDS.map((b) => b.name),
-  hasVhf: () => !$('#btnSats').classList.contains('gone'),
-  showOnMap: (lat, lon, label) => {
-    if (pane() !== 'map') setPane('map');
-    setTimeout(() => {
-      ensureMap();
-      if (!mappaneUi.map) return;
-      mappaneUi.map.setView([lat, lon], 12);
-      L.circleMarker([lat, lon], { radius: 7, color: '#fff', weight: 2, fillColor: '#f5a524', fillOpacity: 1 }).bindTooltip(esc(label), { permanent: true, direction: 'top' }).addTo(mappaneUi.map);
-      flash('Map tiles you look at are kept for use without signal. For the whole area, use Save map for offline in Schedules');
-    }, 150);
-  },
-  startActivation: (acts) => {
-    settings.activations = acts.map((a) => ({ sig: a.sig, ref: a.ref }));
-    save(settings);
-    renderActRows(settings.activations);
-    actView.render(); renderActStrip(); renderSpots();
-    flash(`Activating ${acts.map((a) => `${a.sig} ${a.ref}`).join(' + ')}`);
-  },
-};
-const tripDeps: Parameters<typeof initTripPlanner>[0] = {
-  getJson: httpGetJson, myGrid: () => settings.myGrid, myCall: () => settings.myCall, km: () => settings.units === 'km', flash,
-  tileUrl: mappaneUi.customTiles,
-  activated: () => {
-    const set = new Set<string>(Object.keys(importedActivated).map((r) => `POTA|${r.toUpperCase()}`));
-    for (const q of qsos) for (const a of q.myActs?.length ? q.myActs : q.mySig && q.myRef ? q.myRef.split(',').map((r) => ({ sig: q.mySig!, ref: r.trim() })) : []) set.add(`${a.sig}|${a.ref.toUpperCase()}`);
-    return set;
-  },
-  postedAlerts: (call) => postedAlerts(call),
-  saveFile: (name, text) => void downloadText(name, text),
-  saveOffline: (name, places, until) => saveOffline(offlineDeps, name, places.map(([lat, lon]) => ({ lat, lon })), until),
-  openUrl: (url) => { window.open(url, '_blank', 'noopener'); },
-  openPlanner: (sig, ref, at) => void planner().then((p) => p.open(ref, at, sig)),
-};
-let plannerP: Promise<ReturnType<typeof initPlanner>> | null = null, tripP: Promise<ReturnType<typeof initTripPlanner>> | null = null;
-const planner = () => (plannerP ??= import('./ui/planner').then((m) => m.initPlanner(plannerDeps)));
-const tripPlanner = () => (tripP ??= import('./ui/tripplanner').then((m) => m.initTripPlanner(tripDeps)));
-$('#avTrip').addEventListener('click', () => void tripPlanner().then((t) => t.open()));
-const openSchedules = () => { const r = activeRefs(settings)[0]; void planner().then((p) => p.open(r?.ref, undefined, r?.sig)); };
-$('#avPlan').addEventListener('click', openSchedules);
-$('#avHelp').addEventListener('click', () => showHelp(curOpMode() === 'cw' ? 'CW' : 'SSB', curOpMode() === 'cw' ? cwHelp() : ssbHelp(), 'activate'));
-// The satellites window (and the orbit maths) loads the first time it's opened.
-let satWinP: Promise<{ open(): Promise<void> }> | null = null;
-$('#btnSats').addEventListener('click', async () => {
-  satWinP ??= import('./ui/satwin').then((m) => m.initSatWin({ myGrid: () => settings.myGrid, getText: httpGetText, flash }));
-  void (await satWinP).open();
-});
-/** The Sats button shows when the radio has 2 m or 70 cm (a handheld or VHF/UHF rig). */
-function syncSatsButton() {
-  const b = (radio && st.connected ? radio.caps.bands : undefined) ?? (settings.rig === 'manual' ? settings.manualRig?.bands : rigInfo(settings.rig).bands) ?? [];
-  $('#btnSats').classList.toggle('gone', !b.some((x) => x === '2' || x === '70c'));
-}
-syncSatsButton();
-$('#btnQrt').addEventListener('click', async () => {
-  const n = activationQsos().length;
-  const summary = n ? currentSummary() : null;
-  if (!confirm(`Send a QRT spot for ${activationLabel(settings)}? (${n} QSO${n === 1 ? '' : 's'} today)`)) return;
-  await quickSpot(`QRT${n ? ` 73 thanks for ${n} QSOs` : ' 73'}`, true);
-  if (confirm('Finish this activation? This clears what you\'re activating (your log is kept).')) {
-    const refs = new Set(activeRefs(settings).map((a) => `${a.sig}|${a.ref.toUpperCase()}`));
-    const today = new Date().toISOString().slice(0, 10);
-    settings.activations = []; save(settings); renderActStrip(); updateQInfo();
-    // Offer this session's log files (and uploads) straight away.
-    const session = activationGroups(qsos).filter((g) => g.date === today && refs.has(`${g.sig}|${g.ref}`));
-    if (session.length) openActFiles({ preselect: session, title: 'Activation finished — save your logs' });
-    backupUi.afterActivation();
-  }
-  // The summary card, kept with the log (Logbook ⋯ → Activation summaries shows them again).
-  if (summary) actSummary.open(summary);
-});
-async function tryFlushSpots() {
-  if (!queuedSpots() || !navigator.onLine) return;
-  const r = await flushQueue(settings.spotting).catch(() => []);
-  if (r.some((x) => x.ok)) { markSpotted(); flash(`Sent queued spot: ${r.filter((x) => x.ok).map((x) => x.target).join(', ')}`); }
-  renderActStrip();
-}
-window.addEventListener('online', () => void tryFlushSpots());
-setInterval(() => void tryFlushSpots(), 60_000);
+function activationQsos(...a: Parameters<actdashUiT['activationQsos']>): ReturnType<actdashUiT['activationQsos']> { return actdashUi.activationQsos(...a); }
+function markSpotted(...a: Parameters<actdashUiT['markSpotted']>): ReturnType<actdashUiT['markSpotted']> { return actdashUi.markSpotted(...a); }
+function rememberSpot(...a: Parameters<actdashUiT['rememberSpot']>): ReturnType<actdashUiT['rememberSpot']> { return actdashUi.rememberSpot(...a); }
+function renderActStrip(...a: Parameters<actdashUiT['renderActStrip']>): ReturnType<actdashUiT['renderActStrip']> { return actdashUi.renderActStrip(...a); }
+function syncSatsButton(...a: Parameters<actdashUiT['syncSatsButton']>): ReturnType<actdashUiT['syncSatsButton']> { return actdashUi.syncSatsButton(...a); }
+function updateP2pChip(...a: Parameters<actdashUiT['updateP2pChip']>): ReturnType<actdashUiT['updateP2pChip']> { return actdashUi.updateP2pChip(...a); }
 
 
 // ======================================================================
@@ -3731,7 +2964,7 @@ setTimeout(() => setup.maybeFirstRun(), 400);
     const name = `ditdahdeck-diagnostics-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`;
     const nat = platform === 'electron' ? window.ditdahdeckNative : undefined;
     if (nat?.saveTextAs) { const p = await nat.saveTextAs(name, text); if (p) flash(`Saved ${p}`); }
-    else await saveFiles([{ name, text }]);
+    else await uploadsuiUi.saveFiles([{ name, text }]);
   });
 }
 
@@ -3926,7 +3159,7 @@ const desktop = initDesktop({
       case 'export': return click('btnExport');
       case 'cabrillo': return click('btnExportCab');
       case 'actfiles': return click('btnPotaFiles');
-      case 'backup': void backupUi.runNow(); return true;
+      case 'backup': void uploadsuiUi.backupUi.runNow(); return true;
       case 'undo': {
         // In a text box ⌘Z undoes typing; elsewhere it undoes the last change to the log.
         const t = document.activeElement as HTMLElement | null;
