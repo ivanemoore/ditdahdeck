@@ -2952,7 +2952,7 @@ async function connectRadioNow(ask: boolean): Promise<void> {
 $('#btnDemo').addEventListener('click', () => void attach(settings.rig === 'manual' ? makeManual() : makeRadio(settings.rig === 'g90' ? new SimG90Transport() : settings.rig === 'qmx' ? new SimQmxTransport() : settings.rig === 'trusdx' ? new SimTrUsdxTransport() : new SimFt710Transport())));
 function makeRadio(t: Transport): Radio & { stopCw?: () => void } {
   catTransport = t;
-  return settings.rig === 'g90' ? new G90(t) : settings.rig === 'qmx' ? new Qmx(t) : settings.rig === 'trusdx' ? new TrUsdx(t) : new Ft710(t, { cwMemorySlot: settings.cwSlot, pollMs: isAndroid() ? 1000 : 200 });
+  return settings.rig === 'g90' ? new G90(t) : settings.rig === 'qmx' ? new Qmx(t) : settings.rig === 'trusdx' ? new TrUsdx(t) : new Ft710(t, { cwMemorySlot: settings.cwSlot });
 }
 /** Fit the rig bar to what the connected radio can do. */
 function applyCaps(r: Radio) {

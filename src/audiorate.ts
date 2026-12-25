@@ -19,16 +19,40 @@ export async function openRadioInput(deviceId?: string): Promise<{ stream: Media
     audioLog?.('info', `Audio opened: ${tr.label || 'input'} ${st.sampleRate ?? '?'} Hz`);
     tr.addEventListener('ended', () => audioLog?.('err', `Audio input ended by the system: ${tr.label || 'input'}`));
   }
-  const ctx = makeContext();
+  const ctx = captureContext(true);
   try {
     ctx.createMediaStreamSource(stream).disconnect();
     return { stream, ctx };
   } catch {
     // This browser can't resample a stream into a context with another rate: use the device's own rate.
     void ctx.close();
-    return { stream, ctx: new AudioContext({ latencyHint: 'interactive' }) };
+    return { stream, ctx: captureContext(false) };
   }
 }
+
+const isAndroid = () => typeof window !== 'undefined' && !!window.Capacitor?.isNativePlatform?.() && window.Capacitor.getPlatform() === 'android';
+let captureNoted = '';
+/**
+ * The context that only listens. A Web Audio context always plays to a sound output too, and on Android that output
+ * is the USB sound card, i.e. the radio: a nonstop low-latency stream to the radio on top of the one from it, which
+ * made the FT-710 drop off the phone's USB every ~20 s. So on Android it plays to no device at all where the system
+ * allows that, and otherwise uses relaxed (larger) buffers.
+ */
+function captureContext(withRate: boolean): AudioContext {
+  if (!isAndroid()) return withRate ? makeContext() : new AudioContext({ latencyHint: 'interactive' });
+  const rate = withRate && wanted ? { sampleRate: wanted } : {};
+  try {
+    const opts = { latencyHint: 'playback', sinkId: { type: 'none' }, ...rate } as unknown as AudioContextOptions;
+    const c = new AudioContext(opts);
+    const sink = (c as AudioContext & { sinkId?: unknown }).sinkId;
+    if (sink && typeof sink === 'object' && (sink as { type?: string }).type === 'none') { note('Audio: listening without a sound output'); return c; }
+    note('Audio: listening (this phone always plays to a sound output; using larger buffers)');
+    return c;
+  } catch { /* no sinkId option here */ }
+  try { const c = new AudioContext({ latencyHint: 'playback', ...rate }); note('Audio: listening with larger buffers'); return c; } catch { /* rate not allowed */ }
+  return new AudioContext({ latencyHint: 'playback' });
+}
+function note(m: string) { if (captureNoted !== m) { captureNoted = m; audioLog?.('info', m); } }
 
 /** An AudioContext at the chosen rate (used for audio to the radio too). */
 export function makeContext(): AudioContext {

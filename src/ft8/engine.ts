@@ -211,6 +211,7 @@ export class Ft8Engine {
       this.outCtx = makeContext();
       if (this.outId) await this.setOutput(this.outId);
     }
+    if (this.idleTimer) { clearTimeout(this.idleTimer); this.idleTimer = null; }
     if (this.outCtx.state === 'suspended') await this.outCtx.resume();
     return this.outCtx;
   }
@@ -243,7 +244,7 @@ export class Ft8Engine {
     src.start(when, lateS);
     return new Promise<boolean>((resolve) => {
       this.txDone = resolve;
-      const end = setTimeout(() => { this.onPtt?.(false); this.onTx?.(null); this.txSrc = null; this.txDone = null; resolve(true); }, leadMs + durS * 1000 + 150);
+      const end = setTimeout(() => { this.onPtt?.(false); this.onTx?.(null); this.txSrc = null; this.txDone = null; this.idleOut(); resolve(true); }, leadMs + durS * 1000 + 150);
       this.txTimers.push(end);
       src.onended = () => undefined;
     });
@@ -264,7 +265,7 @@ export class Ft8Engine {
     osc.start();
     await new Promise<void>((resolve) => {
       this.txDone = () => resolve();
-      const t = setTimeout(() => { try { osc.stop(); } catch { /* */ } this.onPtt?.(false); this.onTx?.(null); this.txDone = null; resolve(); }, seconds * 1000);
+      const t = setTimeout(() => { try { osc.stop(); } catch { /* */ } this.onPtt?.(false); this.onTx?.(null); this.txDone = null; this.idleOut(); resolve(); }, seconds * 1000);
       this.txTimers.push(t);
       this.txSrc = osc as unknown as AudioBufferSourceNode;
     });
@@ -277,6 +278,16 @@ export class Ft8Engine {
     const done = this.txDone;
     this.txDone = null;
     done?.(false); // a pending transmit/test resolves (not sent) instead of hanging
+    this.idleOut();
+  }
+
+  /** Android: stop the transmit audio stream between transmissions (it goes to the radio's USB sound card, and a
+   *  stream left running there made the radio drop off USB). It starts again for the next transmission. */
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  private idleOut() {
+    if (!this.outCtx || typeof window === 'undefined' || window.Capacitor?.getPlatform?.() !== 'android') return;
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => { this.idleTimer = null; if (!this.txSrc && this.outCtx?.state === 'running') void this.outCtx.suspend().catch(() => undefined); }, 1000);
   }
 
   /** Median DT of recent decodes: a clock-error estimate (positive = our clock is ahead of the other stations'). */
