@@ -179,7 +179,8 @@ async function probeFt817(port: PortToProbe, baud: number): Promise<Detected | n
 
 export interface DetectOptions {
   log?: (s: string) => void;
-  /** Also look for the FT-817 family (binary CAT) on ports nothing else answered. */
+  /** Also look for the FT-817 family (binary CAT) on ports nothing else answered. Off unless asked for: at a wrong
+   *  speed an FT-817 can receive scrambled bytes, and it acts on any 5 bytes. */
   ft817?: boolean;
   cancelled?: () => boolean;
   bauds?: number[];
@@ -196,7 +197,7 @@ export async function detectOnPort(port: PortToProbe, o: DetectOptions = {}): Pr
       if (r) return r;
     } catch { return null; } // can't open it: in use, or no permission
   }
-  if (o.ft817 !== false) {
+  if (o.ft817) {
     for (const baud of FT817_BAUDS) {
       if (o.cancelled?.()) return null;
       log(`${port.label}: trying FT-817/857/897 at ${baud} baud…`);

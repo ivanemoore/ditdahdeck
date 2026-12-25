@@ -75,21 +75,23 @@ await t('G90 at 0x70, 19200', async () => {
 });
 await t('FT-817 at 9600: found by its frequency read; it only ever received safe bytes', async () => {
   const { p, sent } = port(() => new SimFt817Transport(), 9600);
-  const r = await detectOnPort(p);
+  const r = await detectOnPort(p, { ft817: true });
   assert.equal(r?.rig, 'ft817'); assert.equal(r?.baud, 9600); assert.ok(r?.alternatives?.includes('ft857'));
   assert.deepEqual(sent.filter((b) => FT817_UNSAFE.has(b)), []);
 });
 await t('FT-817 left half-way through a command still answers (the 0x03 bytes re-sync it)', async () => {
   const { p } = port(() => { const s = new SimFt817Transport(); (s as unknown as { open_: boolean }).open_ = true; void s.write(new Uint8Array([0x88, 0x88])); return s; }, 38400);
-  const r = await detectOnPort(p, { bauds: [] });
+  const r = await detectOnPort(p, { bauds: [], ft817: true });
   assert.equal(r?.rig, 'ft817');
 });
 await t('nothing there: no radio, and the FT-817 pass can be left out', async () => {
   const dead = port(() => new WrongBaud(), -1);
-  assert.equal(await detectOnPort(dead.p), null);
+  assert.equal(await detectOnPort(dead.p, { ft817: true }), null);
   const fast = port(() => new WrongBaud(), -1);
-  await detectOnPort(fast.p, { ft817: false });
-  assert.equal(fast.bauds.length, 6);
+  await detectOnPort(fast.p);
+  assert.equal(fast.bauds.length, 6, 'FT-817 speeds not tried unless asked');
+  const ft = port(() => new SimFt817Transport(), 9600);
+  assert.equal(await detectOnPort(ft.p), null, 'an FT-817 is not looked for by default');
 });
 await t('several ports: skips the one that does not answer', async () => {
   const r = await detectRadio([port(() => new WrongBaud(), -1, 'Standard COM').p, port(() => new SimFt710Transport(), 38400, 'Enhanced COM').p], { ft817: false });

@@ -1975,7 +1975,7 @@ async function portsToProbe(): Promise<{ probe: PortToProbe; key: string }[]> {
 interface RadioFound { rig: RigModel; baud: number; stopBits: 1 | 2; civAddr?: number; port: { key: string; label: string } | null; detail: string }
 let finding = false;
 /** Look for the radio on every port. Disconnects first (the port can't be opened twice). */
-async function findMyRadio(note: (s: string) => void): Promise<RadioFound | null> {
+async function findMyRadio(note: (s: string) => void, ft817 = false): Promise<RadioFound | null> {
   if (finding) return null;
   if (!serialSupported()) { note('This browser can\'t use serial ports: use the DitDahDeck app, or Chrome or Edge.'); return null; }
   finding = true;
@@ -1984,8 +1984,8 @@ async function findMyRadio(note: (s: string) => void): Promise<RadioFound | null
     note('Looking for serial ports…');
     const ports = await portsToProbe();
     if (!ports.length) { note('No serial ports found. Is the radio on and its USB cable connected? (A radio with no CAT, like the Pebble HF, can\'t be found: pick Other radio.)'); return null; }
-    const hit = await detectRadio(ports.map((p) => p.probe), { log: note });
-    if (!hit) { note(`No radio answered on ${ports.length} port${ports.length === 1 ? '' : 's'}. Check it's on and its CAT/USB cable is in; a radio with no CAT (Pebble HF, handhelds) can't be found.`); return null; }
+    const hit = await detectRadio(ports.map((p) => p.probe), { log: note, ft817 });
+    if (!hit) { note(`No radio answered on ${ports.length} port${ports.length === 1 ? '' : 's'}. Check it's on and its CAT/USB cable is in${ft817 ? '' : ' (for an FT-817/818/857/897, tick that box and look again)'}; a radio with no CAT (Pebble HF, handhelds) can't be found.`); return null; }
     let rig = hit.found.rig;
     if (hit.found.alternatives?.length) {
       const pick = await choose('Which radio is it?', `It ${hit.found.detail}, which more than one radio uses.`, hit.found.alternatives.map((r) => ({ label: rigInfo(r).label, value: r })));
@@ -2027,7 +2027,7 @@ async function applyFoundToForm(f: RadioFound) {
 $('#sFind').addEventListener('click', async () => {
   const b = $('#sFind') as HTMLButtonElement;
   b.disabled = true;
-  const f = await findMyRadio((s) => { $('#sFindNote').textContent = s; });
+  const f = await findMyRadio((s) => { $('#sFindNote').textContent = s; }, inp('#sFind817').checked);
   b.disabled = false;
   if (f) { await applyFoundToForm(f); $('#sFindNote').textContent += ' Settings filled in: press Done to keep them, then Connect.'; }
 });
@@ -3662,7 +3662,7 @@ const setup = initSetup({
   settings: () => settings, save: () => save(settings),
   applied: () => { ft8.applySettings(); render(st); updateQInfo(); renderActStrip(); },
   gridFromLocation: async () => { const loc = await settingsdialogUi.getLocation(); return loc ? latLonToGrid(loc.lat, loc.lon) : null; },
-  findRadio: (note) => findMyRadio(note),
+  findRadio: (note, ft817) => findMyRadio(note, ft817),
 });
 $('#btnSetupAgain').addEventListener('click', () => { ($('#dlgSettings') as HTMLDialogElement).close(); setup.open(); });
 setTimeout(() => setup.maybeFirstRun(), 400);

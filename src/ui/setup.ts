@@ -15,7 +15,7 @@ export interface SetupDeps {
   /** Location → grid, or null (the app's own GPS-with-fallback). */
   gridFromLocation: () => Promise<string | null>;
   /** Find my radio: ask each serial port which radio is there. */
-  findRadio?: (note: (s: string) => void) => Promise<{ rig: RigModel; baud: number; stopBits: 1 | 2; civAddr?: number; port: { key: string; label: string } | null } | null>;
+  findRadio?: (note: (s: string) => void, ft817?: boolean) => Promise<{ rig: RigModel; baud: number; stopBits: 1 | 2; civAddr?: number; port: { key: string; label: string } | null } | null>;
 }
 
 const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -65,7 +65,7 @@ export function initSetup(d: SetupDeps) {
         <p class="hint" id="suErr"></p>`;
     } else if (step === 1) {
       body = `<p>Which radio? You can add more later (Settings → Radio → profiles).</p>
-        ${d.findRadio ? '<div class="row findrow"><button type="button" class="sm" id="suFind">Find my radio</button><p class="hint grow" id="suFindNote">Plug in and turn on the radio, then let DitDahDeck work it out.</p></div>' : ''}
+        ${d.findRadio ? '<div class="row findrow"><button type="button" class="sm" id="suFind">Find my radio</button><label class="hint inl" title="Only if you have one: they act on any 5 bytes they receive, so looking for them is a small risk for other radios"><input type="checkbox" id="suFind817" /> FT-817/857/897</label><p class="hint grow" id="suFindNote">Plug in and turn on the radio, then let DitDahDeck work it out.</p></div>' : ''}
         <div class="setupradios">${RIG_MODELS_SORTED.map((r) => `<label><input type="radio" name="suRig" value="${r.id}" ${s.rig === r.id ? 'checked' : ''}/> ${esc(r.label)}</label>`).join('')}</div>
         <p class="hint" id="suRigNote">${esc(RADIO_NOTES[s.rig])}</p>`;
     } else if (step === 2) {
@@ -106,7 +106,7 @@ export function initSetup(d: SetupDeps) {
       dlg.querySelector<HTMLInputElement>('input[name=suRig]:checked')?.closest('label')?.scrollIntoView({ block: 'nearest' });
       q('suFind')?.addEventListener('click', async () => {
         const b = q<HTMLButtonElement>('suFind')!; b.disabled = true;
-        const f = await d.findRadio!((t) => { q('suFindNote').textContent = t; });
+        const f = await d.findRadio!((t) => { q('suFindNote').textContent = t; }, !!q<HTMLInputElement>('suFind817')?.checked);
         b.disabled = false;
         if (!f) return;
         const r = dlg.querySelector<HTMLInputElement>(`input[name=suRig][value="${f.rig}"]`);

@@ -573,6 +573,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <p class="hint">A profile remembers the radio, CAT port and its settings, power, audio devices, TX level, CQ program and voice keyer source. Switch profiles from the menu next to Connect.</p>
     <div class="row findrow">
       <button type="button" class="sm" id="sFind" title="Ask each serial port which radio is there (read-only questions; nothing transmits)">Find my radio</button>
+      <label class="hint inl" title="The FT-817, 818, 857 and 897 have no ID command and act on any 5 bytes they receive, so looking for them is a small risk for other radios: tick this only if you have one."><input type="checkbox" id="sFind817" /> FT-817/857/897</label>
       <p class="hint grow" id="sFindNote">Plug in and turn on the radio, then let DitDahDeck work out which radio it is, its port and speed.</p>
     </div>
     <div class="row">
