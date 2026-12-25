@@ -3,6 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Android, FT-710: reads the radio once a second instead of five times** (test). With the radio's audio streaming
+  over the same USB cable, the faster rate may have been too much for some phones.
 - **FT8: clicking a callsign calls it when nothing's going on.** It only added the station to the Waiting list,
   which doesn't move until a QSO or CQ is under way, so the station was never called. During a QSO or CQ it still
   joins the Waiting list.
