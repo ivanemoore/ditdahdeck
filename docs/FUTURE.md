@@ -20,6 +20,7 @@ unsigned Mac app doesn't hold up 1.0 (no Apple Developer ID yet); the download p
 - Visual how-tos (guided tours), once the screens are settled, FT8 first.
 - SuperFox (a full decoder port).
 - RADE V2 digital voice (waits for V2 in the RADE C library).
+- New references for every program, in Band activity too (below).
 - The rest of Other ideas: JS8 relays and the heartbeat network, FlexRadio meters and DAX.
 - FT2 and JTTY stay on hold for their own reasons.
 
@@ -89,6 +90,12 @@ QSOs still land in DitDahDeck's log.
   each related setting pointed to in turn with what it does (Tx offset, Tx 1st/2nd, Hold Tx, Hound, CQ program, Hunt,
   TX level, Call waiting stations…); and step-by-step highlights of what to press for a task (calling CQ, hunting,
   answering a station, logging). Started from the ? help on each screen, skippable, and able to resume.
+- **New references for every program, in Band activity too.** The spot list already marks POTA parks you haven't
+  hunted (★ and NEW PARK, from your log and your imported hunted-parks list) and can show only those. Still to do:
+  mark a new reference in FT8/FT4 Band activity (the program tag, e.g. "POTA US-3027", would say NEW), and do the same
+  for the other programs (SOTA summits, WWFF, WWBOTA, LLOTA, HOTA, Tiles…) from your log, with each program's own
+  hunted list imported where it offers one, plus "new on this band/mode" where the program counts that. It would feed
+  the Band activity filters and the Activators hunt too.
 - **More Band activity filters (FT8/FT4).** Today's filter shows everything, CQs only, or CQs and stations finishing a
   QSO. Add: only new DXCC, new grids, new on this band, activators (POTA/SOTA…), or hide stations already worked
   (anywhere, or on this band); combinable, with the filter's state shown on the button.
