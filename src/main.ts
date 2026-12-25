@@ -107,6 +107,7 @@ import { initSetup } from './ui/setup';
 import { captureErrors, clearErrors, diagReport, loadErrors, noteError } from './diag';
 import { openCallCard as openCallCardUi } from './ui/callcard';
 import type { StatsDeps } from './ui/stats';
+import { initSpotsTable } from './ui/spotstable';
 // Statistics and the calendar load when first opened.
 const openStatsUi = async (d: StatsDeps) => (await import('./ui/stats')).openStats(d);
 
@@ -170,8 +171,6 @@ let spots: Spot[] = [];
 let lastSpotFetch = 0;
 let selectedSpot: Spot | null = null;
 const hiddenCalls = new Set<string>();
-type SortKey = 'age' | 'freq' | 'call' | 'dist' | 'sig';
-let sort: { key: SortKey; dir: 1 | -1 } = { key: 'age', dir: 1 };
 const SIGS = PROGRAMS;
 const feed = new SpotholeFeed();
 const SIG_COLORS: Record<string, string> = {
@@ -1437,531 +1436,64 @@ function applyDigiSpotFilter() {
   renderSfMenu();
 }
 $('#f8Mode').addEventListener('change', () => setTimeout(() => { if (settings.ft8Mode) applyDigiSpotFilter(); renderSpots(); rigAuto.check(); }, 0));
-
-// ======================================================================
-// Spots
-// ======================================================================
-const ageText = (ms: number) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)}m` : `${Math.round(s / 3600)}h`; };
-const spotDist = (sp: Spot) => {
-  const home = myLatLon();
-  return home && sp.lat !== undefined && sp.lon !== undefined ? distanceMiles(home, [sp.lat, sp.lon]) : null;
-};
-
-async function refreshSpots() {
-  lastSpotFetch = Date.now();
-  $('#spStatus').textContent = 'Loading…';
-  const shOn = settings.spotting.spottedHamFeed !== false;
-  const [main, hota, sham] = await Promise.allSettled([feed.poll(settings.spots.includeDx || settings.spots.sigs.some((x) => x === 'DX' || COMMENT_PROGRAMS.includes(x))), hotaSource.fetch(), shOn ? spottedHamSource.fetch() : Promise.resolve([] as Spot[])]);
-  const notes: string[] = [];
-  let merged: Spot[] = [];
-  if (main.status === 'fulfilled') merged = main.value;
-  else {
-    try { merged = await potaSource.fetch(); notes.push('Spothole down, POTA only'); }
-    catch { notes.push(`Spothole: ${(main.reason as Error).message}`); }
-  }
-  if (hota.status === 'fulfilled') {
-    const seen = new Set(merged.filter((x) => x.sigs.includes('HOTA')).map((x) => x.call));
-    merged = merged.concat(hota.value.filter((x) => !seen.has(x.call)));
-  } else notes.push('HOTA unavailable');
-  if (sham.status === 'fulfilled') merged = merged.concat(sham.value);
-  else if (shOn) notes.push('Spotted Ham unavailable');
-  spots = merged;
-  noteFirstSeen(merged);
-  $('#spStatus').dataset.base = notes.join(' · ');
-  checkAlerts();
-  renderSpots();
-}
-
-// ---- Hide ▾ filters ----
-let hideCache: { n: number; day: string; calls: Map<string, Set<string>>; refs: Set<string>; grids: Set<string> } | null = null;
-function hideIndex() {
-  const all = allQsos();
-  const day = new Date().toISOString().slice(0, 10);
-  if (hideCache && hideCache.n === all.length && hideCache.day === day) return hideCache;
-  const calls = new Map<string, Set<string>>(); const refs = new Set<string>(); const grids = new Set<string>();
-  for (const q of all) {
-    const k = baseCall(q.call).toUpperCase();
-    const b = bandOf(q.freqHz)?.name ?? '?';
-    const set = calls.get(k) ?? calls.set(k, new Set()).get(k)!;
-    set.add('ever'); set.add(`b:${b}`);
-    if (q.timeOn.slice(0, 10) === day) { set.add('today'); set.add(`t:${b}`); }
-    for (const r of (q.theirRef ?? '').split(',')) if (r.trim()) refs.add(r.trim().toUpperCase());
-    if (q.grid && q.grid.length >= 4) grids.add(q.grid.slice(0, 4).toUpperCase());
-  }
-  hideCache = { n: all.length, day, calls, refs, grids };
-  return hideCache;
-}
-let myDxccNo: number | null | undefined;
-let dxccReady = false;
-function hideCtx(): HideCtx {
-  const ix = hideIndex();
-  let hpCache: Set<string> | null = null;
-  if (settings.spots.hide.dxOnly && (myDxccNo === undefined || (myDxccNo === null && settings.myCall && dxccReady))) {
-    myDxccNo = null;
-    const first = !dxccReady;
-    void loadDxcc().then(() => { dxccReady = true; myDxccNo = settings.myCall ? dxccOf(settings.myCall)?.dxcc ?? null : null; if (first) renderSpots(); });
-  }
-  return {
-    workedCall: (call: string, band: string | null, scope: WorkedScope) => {
-      const set = ix.calls.get(baseCall(call).toUpperCase());
-      if (!set) return false;
-      return scope === 'ever' ? true : scope === 'today' ? set.has('today') : scope === 'band' ? set.has(`b:${band}`) : set.has(`t:${band}`);
-    },
-    workedRef: (ref: string, sig: string) => (sig === 'POTA' && huntedParks().has(ref.toUpperCase())) || ix.refs.has(ref.toUpperCase()),
-    workedGrid: (g: string) => ix.grids.has(g),
-    gridOf: (sp: Spot) => (sp.lat !== undefined && sp.lon !== undefined ? latLonToGrid(sp.lat, sp.lon).slice(0, 4) : null),
-    isDx: (call: string) => {
-      if (!myDxccNo) return null; // not loaded yet, or my call isn't set
-      const d = dxccOf(call);
-      return d ? d.dxcc !== myDxccNo : null;
-    },
-    isEvent: (call: string) => eventsFor(call, settings.events).length > 0,
-    isWatched,
-    isNewPark: (sp: Spot) => { const hp = (hpCache ??= huntedParks()); return sp.sigs.includes('POTA') && sp.refs.some((r) => isPotaRef(r.id) && !hp.has(r.id.toUpperCase()) && !ix.refs.has(r.id.toUpperCase())); },
-    bandOf: (hz: number) => bandOf(hz)?.name ?? null,
-  };
-}
-/** On the watch list: a watched call, reference or program (not the "new park / new DXCC" alerts). */
-const isWatched = (sp: Spot) => {
-  const why = alertReason(sp, { ...settings.alerts, newPark: false, newDxcc: false }, { newDxcc: () => false, newPark: () => false });
-  return !!why;
-};
-const sfCount = () => hideCount(settings.spots.hide) + settings.spots.modes.length + (settings.spots.maxAgeMin !== 10 ? 1 : 0);
-function spotModesOffered(): string[] {
-  const present = spots.map((sp) => modeKey(sp.mode)).filter((m) => m !== 'CW' && m !== 'SSB' && !NOT_A_MODE.has(m));
-  return [...new Set([...DATA_MODES, ...present, ...settings.spots.modes.filter((m) => m !== 'CW' && m !== 'SSB' && !NOT_A_MODE.has(m))])];
-}
-function renderSfMenu() {
-  const h = settings.spots.hide;
-  const ms = new Set(settings.spots.modes);
-  const n = sfCount();
-  for (const id of ['#btnSf']) { $(id).innerHTML = n ? `Spot Filters: <b>${n}</b> ▾` : 'Spot Filters ▾'; $(id).classList.toggle('on', n > 0); }
-  const item = (key: string, label: string, on: boolean, title = '') => `<button class="menuitem ${on ? 'on' : ''}" data-sf="${key}" title="${esc(title)}"><span class="check">${on ? '✓' : ''}</span>${label}</button>`;
-  const chip = (m: string) => `<button class="sm ${ms.has(m) ? 'on' : ''}" data-spmode="${esc(m)}">${esc(m)}</button>`;
-  const scopes: [WorkedScope, string][] = [['bandToday', 'on this band today'], ['today', 'today, any band'], ['band', 'ever, on this band'], ['ever', 'ever, any band']];
-  const activeEvents = settings.events.filter((e) => isActive(e));
-  const watching = settings.alerts.calls.length + settings.alerts.refs.length + settings.alerts.programs.length;
-  $('#sfMenu').innerHTML = `
-    <div class="sfsec"><button class="menuitem" data-sf="reset" title="All programs, all modes, all bands, the last 10 minutes, nothing hidden"><span class="check">↺</span>Reset all spot filters</button></div>
-    <div class="sfsec"><label class="sfage" title="Leave out spots older than this">Spots from the last <select id="fAge" class="sm">${[10, 20, 30, 60].map((m) => `<option value="${m}" ${settings.spots.maxAgeMin === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></label></div>
-    <div class="sfsec"><div class="sfh">Modes <button class="linkbtn" data-sf="allmodes">${ms.size ? 'All modes' : ''}</button></div>
-      <div class="sfchips">${chip('CW')}${chip('SSB')}</div>
-      <div class="sfchips">${spotModesOffered().map(chip).join('')}</div>
-      <p class="hint">${ms.size ? `Showing ${[...ms].join(', ')}` : 'All modes shown. Tap modes to show only those.'}</p></div>
-    <div class="sfsec">${item('dx', 'Include DX cluster / RBN spots', settings.spots.includeDx, 'Also show spots of non-activators from the DX cluster and Reverse Beacon Network')}</div>
-    <div class="sfsec"><div class="sfh">Hide</div>
-      ${item('worked', 'Worked stations', h.worked, 'Hide stations already in your log')}
-      <div class="menusub">${scopes.map(([k, l]) => `<label><input type="radio" name="hideScope" value="${k}" ${h.workedScope === k ? 'checked' : ''}/> ${l}</label>`).join('')}</div>
-      ${item('refs', 'Worked parks / references', h.refs, 'Hide spots whose park/summit/reference you have already worked (POTA uses your hunted list too)')}
-      ${item('grids', 'Worked grids', h.grids, 'Hide spots in grid squares you have already worked (spots with a known location)')}
-      ${item('rigBands', `Bands the ${esc(rigInfo(settings.rig).label)} doesn't have`, settings.spots.rigBandsOnly !== false, 'Hide spots on bands your radio can\'t work (for example 6 m and 2 m on the G90)')}
-    </div>
-    <div class="sfsec"><div class="sfh">Only Show</div>
-      ${item('dxOnly', 'Show DX only', h.dxOnly, 'Only stations outside your own country')}
-      ${item('eventsOnly', `Show Event stations only${activeEvents.length ? '' : ' <span class="dim">(no event on now)</span>'}`, h.eventsOnly, 'Only stations in an active event (Settings → Spots & alerts → Events)')}
-      ${item('watchOnly', `Show Watch list only${watching ? '' : ' <span class="dim">(list is empty)</span>'}`, h.watchOnly, 'Only spots matching your watch list (★): calls, references and programs in Settings → Spots & alerts')}
-      ${item('newParks', 'Show parks I haven\'t worked', !!h.newParks, 'Only POTA parks that aren\'t in your log or your hunted-parks list (marked ★ in the list)')}
-      ${item('p2pOnly', `Show other activators (park-to-park)${activeRefs(settings).length ? '' : ' <span class="dim">(you\'re not activating)</span>'}`, !!h.p2pOnly, 'Only stations activating a park, summit or other reference, for park-to-park contacts')}
-    </div>
-    ${n ? '<div class="sfsec"><button class="menuitem nocheck" data-sf="none">✕ Clear all spot filters</button></div>' : ''}`;
-}
-// The menu lives on <body> so it also works on the Digital screen (where the filter bar is hidden).
-document.body.append($('#sfMenu'));
-function toggleSfMenu(btn: HTMLElement) {
-  const m = $('#sfMenu') as HTMLElement;
-  m.hidden = !m.hidden;
-  if (!m.hidden) {
-    renderSfMenu();
-    const r = btn.getBoundingClientRect();
-    m.style.top = `${r.bottom + 4}px`;
-    m.style.left = `${Math.max(6, Math.min(r.left, window.innerWidth - 300))}px`;
-    m.style.maxHeight = `${Math.max(200, window.innerHeight - r.bottom - 16)}px`;
-  }
-}
-$('#btnSf').addEventListener('click', (e) => { e.stopPropagation(); toggleSfMenu($('#btnSf')); });
-$('#sfMenu').addEventListener('click', (e) => {
-  e.stopPropagation();
-  const t = e.target as HTMLElement;
-  const mb = t.closest<HTMLElement>('[data-spmode]');
-  if (mb) {
-    const set = new Set(settings.spots.modes); const v = mb.dataset.spmode!;
-    set.has(v) ? set.delete(v) : set.add(v);
-    settings.spots.modes = [...set]; save(settings); renderSfMenu(); renderSpots(); return;
-  }
-  const b = t.closest<HTMLElement>('[data-sf]');
-  if (!b) return;
-  const k = b.dataset.sf!;
-  const h = settings.spots.hide;
-  if (k === 'reset') {
-    settings.spots = { ...settings.spots, sigs: [], modes: [], maxAgeMin: 10, hideQrt: true, hide: defaultHide() };
-    ($('#fBand') as HTMLSelectElement).value = ''; inp('#fCall').value = ''; hiddenCalls.clear();
-    save(settings); renderSfMenu(); renderSpots(); void refreshSpots(); return;
-  }
-  if (k === 'allmodes') settings.spots.modes = [];
-  else if (k === 'rigBands') { settings.spots.rigBandsOnly = settings.spots.rigBandsOnly === false; save(settings); renderSfMenu(); renderSpots(); return; }
-  else if (k === 'dx') { settings.spots.includeDx = !settings.spots.includeDx; save(settings); renderSfMenu(); renderSpots(); void refreshSpots(); return; }
-  else if (k === 'none') { h.worked = h.refs = h.grids = h.dxOnly = h.eventsOnly = h.watchOnly = h.newParks = h.p2pOnly = false; settings.spots.modes = []; }
-  else if (k in h) (h as unknown as Record<string, boolean>)[k] = !(h as unknown as Record<string, boolean>)[k];
-  save(settings); renderSfMenu(); renderSpots();
+// spotstable: src/ui/spotstable.ts
+type spotstableUiT = ReturnType<typeof initSpotsTable>;
+const spotstableUi: spotstableUiT = initSpotsTable({
+  get SIGS() { return SIGS; },
+  get SIG_COLORS() { return SIG_COLORS; },
+  get allQsos() { return allQsos; },
+  get checkAlerts() { return checkAlerts; },
+  get cwFor() { return cwFor; },
+  get cwManual() { return cwManual; }, set cwManual(v) { cwManual = v; },
+  get digiMode() { return digiMode; },
+  get digiRestoringUntil() { return digiRestoringUntil; }, set digiRestoringUntil(v) { digiRestoringUntil = v; },
+  get feed() { return feed; },
+  get flash() { return flash; },
+  get ft8() { return ft8; },
+  get hiddenCalls() { return hiddenCalls; },
+  get huntedParks() { return huntedParks; },
+  get isCwStripShown() { return isCwStripShown; },
+  get lastSpotFetch() { return lastSpotFetch; }, set lastSpotFetch(v) { lastSpotFetch = v; },
+  get log() { return log; },
+  get map() { return map; },
+  get myLatLon() { return myLatLon; },
+  get openLogWindow() { return openLogWindow; },
+  get qCall() { return qCall; },
+  get qFreq() { return qFreq; },
+  get qFreqTouched() { return qFreqTouched; }, set qFreqTouched(v) { qFreqTouched = v; },
+  get qMode() { return qMode; },
+  get qRef() { return qRef; },
+  get qSig() { return qSig; },
+  get qsos() { return qsos; },
+  get radio() { return radio; },
+  get renderActivity() { return renderActivity; },
+  get renderBand() { return renderBand; },
+  get renderMap() { return renderMap; },
+  get scheduleLookup() { return scheduleLookup; },
+  get selectedSpot() { return selectedSpot; }, set selectedSpot(v) { selectedSpot = v; },
+  get setFt8Mode() { return setFt8Mode; },
+  get setRstDefaults() { return setRstDefaults; },
+  get settings() { return settings; },
+  get spotTags() { return spotTags; },
+  get spots() { return spots; }, set spots(v) { spots = v; },
+  get st() { return st; },
+  get strip() { return strip; },
+  get syncOpModeUi() { return syncOpModeUi; },
+  get updateCwRx() { return updateCwRx; },
+  get updateCwStrip() { return updateCwStrip; },
+  get updateP2pChip() { return updateP2pChip; },
+  get updateQInfo() { return updateQInfo; },
 });
-$('#sfMenu').addEventListener('change', (e) => {
-  const r = e.target as HTMLInputElement;
-  if (r.name !== 'hideScope') return;
-  settings.spots.hide.workedScope = r.value as WorkedScope; settings.spots.hide.worked = true;
-  save(settings); renderSfMenu(); renderSpots();
-});
-document.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('#sfDrop, #sfMenu')) ($('#sfMenu') as HTMLElement).hidden = true; });
-
-function renderFilters() {
-  const present = new Set(spots.flatMap((s) => s.sigs).filter((x) => x !== 'DX' && /OTA$/.test(x)));
-  const sigs = [...new Set([...SIGS, ...present])];
-  const sel = new Set(settings.spots.sigs);
-  const label = sel.size === 0 ? 'All' : sel.size <= 2 ? [...sel].join(', ') : `${sel.size} selected`;
-  // DX: with All programs it follows "Include DX cluster / RBN"; with specific programs it's one of the picks.
-  const dxOn = sel.size === 0 ? settings.spots.includeDx : sel.has('DX');
-  $('#btnProgToggle').innerHTML = `Programs: <b>${esc(label)}${sel.size === 0 && settings.spots.includeDx ? ' + DX' : ''}</b> ▾`;
-  { const n = sfCount(); $('#btnSf').innerHTML = n ? `Spot Filters: <b>${n}</b> ▾` : 'Spot Filters ▾'; $('#btnSf').classList.toggle('on', n > 0); }
-  $('#sigChips').innerHTML = `<button class="menuitem ${sel.size === 0 ? 'on' : ''}" data-sig="*"><span class="check">${sel.size === 0 ? '✓' : ''}</span>All programs</button><hr />` +
-    sigs.map((x) => `<button class="menuitem ${sel.has(x) ? 'on' : ''}" data-sig="${esc(x)}"><span class="check">${sel.has(x) ? '✓' : ''}</span><span class="sb" style="--c:${SIG_COLORS[x] ?? '#8b9bab'}">${esc(x)}</span></button>`).join('') +
-    `<hr /><button class="menuitem ${dxOn ? 'on' : ''}" data-sig="DX" title="DX cluster and Reverse Beacon Network spots of stations that aren't activating a program"><span class="check">${dxOn ? '✓' : ''}</span><span class="sb" style="--c:${SIG_COLORS.DX}">DX</span> <span class="hint">cluster / RBN</span></button>`;
-}
-$('#btnProgToggle').addEventListener('click', (e) => {
-  e.stopPropagation();
-  const m = $('#sigChips') as HTMLElement;
-  m.hidden = !m.hidden;
-  if (!m.hidden) { // fixed position so a scrolling filter row can't clip it
-    const r = $('#btnProgToggle').getBoundingClientRect();
-    m.style.top = `${r.bottom + 4}px`;
-    m.style.left = `${Math.max(6, Math.min(r.left, window.innerWidth - 200))}px`;
-  }
-});
-document.addEventListener('click', (e) => {
-  if (!(e.target as HTMLElement).closest('#progDrop')) ($('#sigChips') as HTMLElement).hidden = true;
-});
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') ($('#sigChips') as HTMLElement).hidden = true; });
-$('#sigChips').addEventListener('click', (e) => {
-  e.stopPropagation(); // keep the menu open so several programs can be ticked
-  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-sig]');
-  if (!b) return;
-  const v = b.dataset.sig!;
-  if (v === '*') settings.spots.sigs = [];
-  else if (v === 'DX' && settings.spots.sigs.length === 0) { settings.spots.includeDx = !settings.spots.includeDx; save(settings); renderSfMenu(); renderSpots(); void refreshSpots(); return; }
-  else { const s = new Set(settings.spots.sigs); s.has(v) ? s.delete(v) : s.add(v); settings.spots.sigs = [...s]; }
-  save(settings); renderSpots();
-  // DX, DTMBA and JCC come from cluster spots: fetch those too when they're picked.
-  if (v === 'DX' || COMMENT_PROGRAMS.includes(v)) void refreshSpots();
-});
-$('#fBand').addEventListener('change', () => renderSpots());
-// The age select lives in the Spot Filters menu, which is redrawn: listen on the menu.
-$('#sfMenu').addEventListener('change', (e) => { const t = e.target as HTMLSelectElement; if (t.id !== 'fAge') return; settings.spots.maxAgeMin = Number(t.value); save(settings); renderSpots(); renderSfMenu(); });
-inp('#fCall').addEventListener('input', () => renderSpots());
-$('#btnSpRefresh').addEventListener('click', () => void refreshSpots());
-document.querySelectorAll<HTMLElement>('[data-sort]').forEach((th) => th.addEventListener('click', () => {
-  const k = th.dataset.sort as SortKey;
-  sort = sort.key === k ? { key: k, dir: (sort.dir * -1) as 1 | -1 } : { key: k, dir: 1 };
-  renderSpots();
-}));
-
-/** The band the radio is on (nearest band when it's tuned just outside one); null when not connected. */
-function rigBand() {
-  if (!st.connected || !st.freqHz) return null;
-  return bandOf(st.freqHz) ?? BANDS.reduce<(typeof BANDS)[number] | null>((best, b) => {
-    const d = Math.min(Math.abs(st.freqHz - b.lo), Math.abs(st.freqHz - b.hi));
-    return d < st.freqHz * 0.05 && (!best || d < Math.min(Math.abs(st.freqHz - best.lo), Math.abs(st.freqHz - best.hi))) ? b : best;
-  }, null);
-}
-function labelRigBand() {
-  const o = ($('#fBand') as HTMLSelectElement).querySelector('option[value="@rig"]');
-  const rb = rigBand();
-  if (o) o.textContent = `Rig's${rb ? ` (${rb.name}m)` : ''}`;
-}
-/** Max distance (Settings → Spot list): spots farther away are hidden; 0 = no limit; spots with no location show. */
-function withinDist(sp: Spot): boolean {
-  const max = settings.spots.maxDist ?? 0;
-  if (!max) return true;
-  const mi = spotDist(sp);
-  return mi === null || (settings.units === 'km' ? mi * 1.609 : mi) <= max;
-}
-/** The spot filters as set now (Programs, band, modes, age, QRT). */
-function spotFilterOpts() {
-  const fb = ($('#fBand') as HTMLSelectElement).value;
-  return {
-    sigs: new Set(settings.spots.sigs), includeDx: settings.spots.includeDx, band: fb === '@rig' ? rigBand()?.name ?? null : fb || null,
-    modes: new Set(settings.spots.modes), maxAgeMin: settings.spots.maxAgeMin, hideQrt: settings.spots.hideQrt,
-  };
-}
-/** The radio's bands (the connected radio, else the radio picked in Settings), or null when it has them all. */
-function radioBandList(): string[] | null {
-  if (settings.spots.rigBandsOnly === false) return null;
-  return (radio && st.connected ? radio.caps.bands : undefined) ?? (settings.rig === 'manual' ? settings.manualRig?.bands : rigInfo(settings.rig).bands) ?? null;
-}
-/** Spot filter: on a band the radio has (Spot Filters → Hide → Bands the radio doesn't have). */
-function onRadioBand(sp: Spot): boolean {
-  const list = radioBandList();
-  if (!list) return true;
-  const b = bandOf(sp.freqHz)?.name;
-  return !!b && list.includes(b);
-}
-/** Why the list is empty: which filters hide the spots there are. */
-function emptySpotsText(): string {
-  if (!spots.length) return lastSpotFetch ? 'No spots right now.' : 'Loading spots…';
-  const o = spotFilterOpts();
-  const bandFn = (hz: number) => bandOf(hz)?.name ?? null;
-  const n = (x: typeof o, rb = true, dist = true) => filterSpots(spots, x, bandFn).filter((sp) => !hiddenCalls.has(sp.call) && (!rb || onRadioBand(sp)) && (!dist || withinDist(sp))).length;
-  const why: string[] = [];
-  if (o.sigs.size && n({ ...o, sigs: new Set() })) why.push(`Programs (${[...o.sigs].join(', ')})`);
-  if (o.band && n({ ...o, band: null })) why.push(`band ${o.band} m${($('#fBand') as HTMLSelectElement).value === '@rig' ? ' (the radio\'s band)' : ''}`);
-  if (o.modes.size && n({ ...o, modes: new Set() })) why.push(`modes (${[...o.modes].join(', ')})`);
-  if (n({ ...o, maxAgeMin: 100_000 })) why.push(`age (last ${o.maxAgeMin} min)`);
-  if (radioBandList() && n(o, false)) why.push(`bands the ${rigInfo(settings.rig).label} doesn't have`);
-  if (o.hideQrt && n({ ...o, hideQrt: false })) why.push('hiding QRT');
-  if (!why.length && n(o)) why.push(inp('#fCall').value.trim() ? 'the search box' : 'Spot Filters → Hide / Only show');
-  if (!why.length && o.sigs.size && !n({ ...o, sigs: new Set(), band: null, modes: new Set(), maxAgeMin: 100_000 })) why.push('the filters together');
-  return `${spots.length} spots, none shown${why.length ? `: ${why.join(', ')} ${why.length === 1 ? 'hides' : 'hide'} them` : ''}. Change the filters above, or use Spot Filters → Reset.`;
-}
-// ---- Power check before digital / CW transmissions ----
-/** Highest power the operator has said yes to this session (asked again only if it goes higher). */
-let powerAckW = 0;
-let powerAsking: Promise<boolean> | null = null;
-/** The user said go ahead although the power couldn't be read (this session). */
-let powerAckUnknown = false;
-async function powerOk(kind: 'digital' | 'CW'): Promise<boolean> {
-  // Read the power now: it may have been turned up on the radio's own knob since DitDahDeck last looked.
-  if (radio?.readPower && st.connected && !st.tx) await Promise.race([radio.readPower().catch(() => undefined), new Promise((r) => setTimeout(r, 1500))]);
-  const p = st.powerW, max = radio?.caps.maxPowerW;
-  if (!st.connected || !max) return true;
-  const limit = settings.powerWarnW && settings.powerWarnW > 0 ? settings.powerWarnW : Math.round(max / 2);
-  // Power not known (the radio didn't answer): ask once a session rather than let it through unchecked.
-  if (!p) {
-    if (max <= limit || powerAckUnknown) return true;
-    if (!confirm(`DitDahDeck couldn't read the ${st.model}'s power setting. ${kind === 'CW' ? 'CW' : 'Digital modes'} send at full power for long stretches: check the radio is at ${limit} W or less.\n\nTransmit?`)) return false;
-    powerAckUnknown = true;
-    return true;
-  }
-  if (p <= limit || p <= powerAckW) return true;
-  if (powerAsking) return powerAsking;
-  powerAsking = new Promise<boolean>((resolve) => {
-    const d = document.createElement('dialog');
-    d.className = 'pwrdlg';
-    d.innerHTML = `<h2 style="margin-top:0">Transmit at ${p} W?</h2>
-      <p>The radio is set to <b>${p} W</b>${max ? ` (its maximum is ${max} W)` : ''}. ${kind === 'CW' ? 'CW' : 'Digital modes'} send at full power for long stretches, which works the radio hard. The usual advice is ${limit} W or less${settings.powerWarnW ? ' (your setting)' : ' (half its maximum)'}.</p>
-      <div class="row" style="justify-content:flex-end;gap:8px;flex-wrap:wrap">
-        <button value="cancel" class="sm">Don't transmit</button>
-        <button value="keep" class="sm">Transmit at ${p} W</button>
-        <button value="lower" class="sm primary">Lower to ${limit} W and transmit</button>
-      </div>
-      <p class="hint">Change when this asks in Settings → Radio → "Ask above". You won't be asked again this session unless the power goes higher.</p>`;
-    document.body.append(d);
-    d.addEventListener('click', async (e) => {
-      const v = (e.target as HTMLElement).closest<HTMLButtonElement>('button')?.value;
-      if (!v) return;
-      d.close(); d.remove();
-      if (v === 'lower') {
-        try { await radio?.setPower(limit); powerAckW = limit; resolve(true); } catch (err) { flash(`Couldn't set the power: ${(err as Error).message}`, true); resolve(false); }
-      } else if (v === 'keep') { powerAckW = p; resolve(true); } else resolve(false);
-    });
-    d.addEventListener('cancel', () => { d.remove(); resolve(false); });
-    d.showModal();
-  }).finally(() => { powerAsking = null; });
-  return powerAsking;
-}
-
-/** Merged spots as last shown, by id (a merged line carries every program and reference). */
-const shownSpots = new Map<string, Spot>();
-const spotById = (id?: string) => (id ? shownSpots.get(id) ?? spots.find((x) => x.id === id) : undefined);
-function visibleSpots(): Spot[] {
-  const fb = ($('#fBand') as HTMLSelectElement).value;
-  const band = fb === '@rig' ? rigBand()?.name ?? null : fb || null;
-  let list = filterSpots(spots, { ...spotFilterOpts(), band }, (hz) => bandOf(hz)?.name ?? null).filter((s) => !hiddenCalls.has(s.call) && onRadioBand(s) && withinDist(s));
-  for (const sp of list) shownSpots.set(sp.id, sp);
-  if (shownSpots.size > 3000) { shownSpots.clear(); for (const sp of list) shownSpots.set(sp.id, sp); }
-  list = applyHide(list, settings.spots.hide, hideCtx());
-  const q = inp('#fCall').value.trim().toUpperCase();
-  if (q) list = list.filter((s) => s.call.includes(q) || s.refs.some((r) => r.id.toUpperCase().includes(q)));
-  const key = (s: Spot): number | string => {
-    switch (sort.key) {
-      case 'age': return -s.time;
-      case 'freq': return s.freqHz;
-      case 'call': return s.call;
-      case 'sig': return s.sig;
-      case 'dist': return spotDist(s) ?? 1e9;
-    }
-  };
-  return list.sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir; });
-}
-
-function renderSpots() {
-  renderFilters();
-  updateP2pChip();
-  labelRigBand();
-  { const a = document.querySelector<HTMLSelectElement>('#fAge'); if (a) a.value = String(settings.spots.maxAgeMin); }
-  const list = visibleSpots();
-  const today = new Date().toISOString().slice(0, 10);
-  const worked = new Set(qsos.filter((q) => q.timeOn.slice(0, 10) === today).map((q) => q.call));
-  const myRefActive = activeRefs(settings).length > 0;
-  const hunted = huntedParks();
-  /** A shape before the call as well as a colour, so it reads in colour-blind mode too: ✓ worked today, ★ new park. */
-  const mark = (sp: Spot) => worked.has(sp.call) ? '<span class="mk mk-worked" title="Worked today">✓</span>'
-    : sp.sigs.includes('POTA') && sp.refs.some((r) => isPotaRef(r.id) && !hunted.has(r.id)) ? '<span class="mk mk-new" title="A park you haven\'t worked">★</span>' : '';
-  document.querySelectorAll<HTMLElement>('[data-sort]').forEach((th) =>
-    th.classList.toggle('sorted', th.dataset.sort === sort.key));
-
-  const rowHtml = (sp: Spot) => {
-    const ref = sp.refs.map((r) => r.id).join(', ');
-    const name = sp.refs[0]?.name || sp.comment;
-    const d = spotDist(sp);
-    const onFreq = st.connected && Math.abs(st.freqHz - sp.freqHz) < 600;
-    const cls = [onFreq ? 'tuned' : '', worked.has(sp.call) ? 'worked' : '', selectedSpot?.id === sp.id ? 'sel' : '',
-      myRefActive && sp.sig !== 'DX' ? 'p2p' : '', isFresh(sp) ? 'fresh' : '', isHot(sp) ? 'hot' : ''].join(' ');
-    return { sp, ref, name, d, cls };
-  };
-  const rows = list.slice(0, 300).map(rowHtml);
-  $('#spotRows').innerHTML = rows.map(({ sp, ref, name, d, cls }) => `
-    <tr class="${cls}" data-spot="${esc(sp.id)}"${sp.merged ? ` title="${sp.merged} spots merged from ${esc((sp.sources ?? []).join(', '))}"` : ''}>
-      <td class="mono dim">${ageText(sp.time)}${sp.merged ? `<sup class="mrg" ${isHot(sp) ? 'title="Spotted by several people in the last few minutes"' : ''}>×${sp.merged}</sup>` : ''}${isFresh(sp) ? '<sup class="newtag" title="Just appeared">new</sup>' : ''}</td>
-      <td class="mono call">${mark(sp)}${esc(sp.call)}</td>
-      <td class="mono fq" style="--bc:${bandColor(sp.freqHz)}">${(sp.freqHz / 1000).toFixed(1)}</td>
-      <td><span class="mb m-${modeClass(sp.mode)}">${esc(sp.mode || '?')}</span></td>
-      <td>${sp.sig !== 'DX' ? sp.sigs.map((x) => `<span class="sb" style="--c:${SIG_COLORS[x] ?? '#8b9bab'}">${esc(x)}</span>`).join(' ') : '<span class="dim">DX</span>'}</td>
-      <td class="mono">${esc(ref)}${spotTags(sp)}</td>
-      <td class="wide ell">${esc(name)}</td>
-      <td class="ell dim">${esc(sp.location ?? '')}</td>
-      <td class="mono dim">${d === null ? '' : Math.round(toUnit(d, settings.units))}</td>
-      <td class="acts"><button class="mini logat" data-logspot="${esc(sp.id)}" title="Log a QSO with ${esc(sp.call)}">@</button></td>
-      <td class="acts"><button class="mini" data-hide="${esc(sp.call)}" title="Hide ${esc(sp.call)} for this session" aria-label="Hide">${icon('x')}</button></td>
-    </tr>`).join('') || `<tr><td colspan="11" class="hint" style="padding:16px">${esc(emptySpotsText())}</td></tr>`;
-  $('#spotCards').innerHTML = rows.map(({ sp, ref, name, d, cls }) => `
-    <div class="card ${cls}" data-spot="${esc(sp.id)}" role="button" tabindex="0">
-      <button class="mini logat cardlog" data-logspot="${esc(sp.id)}" title="Log a QSO with ${esc(sp.call)}">@</button>
-      <span class="mono fq" style="color:${bandColor(sp.freqHz)}">${(sp.freqHz / 1000).toFixed(1)}</span>
-      <b class="mono call">${mark(sp)}${esc(sp.call)}</b>
-      <span class="mb m-${modeClass(sp.mode)}">${esc(sp.mode || '?')}</span>
-      <span class="dim age">${ageText(sp.time)}</span>
-      <span class="sub">${sp.sig !== 'DX' ? `<span class="sb" style="--c:${SIG_COLORS[sp.sig] ?? '#8b9bab'}">${esc(sp.sig)}</span> ${esc(ref)} · ` : ''}${esc(name)}${d !== null ? ` · ${fmtDist(d, settings.units)}` : ''}</span>
-    </div>`).join('') || `<p class="hint" style="padding:16px">${esc(emptySpotsText())}</p>`;
-  const base = $('#spStatus').dataset.base;
-  $('#spStatus').textContent = `${list.length} spots${lastSpotFetch ? ` · ${ageText(lastSpotFetch)} ago` : ''}${base ? ` · ${base}` : ''}`;
-  $('#btnSpRefresh').title = `Refresh spots · ${$('#spStatus').textContent}`;
-  renderMap(list);
-  renderActivity(list);
-  renderBand();
-}
-$('.spots-pane').addEventListener('click', (e) => {
-  const lg = (e.target as HTMLElement).closest<HTMLElement>('[data-logspot]');
-  if (lg) { e.stopPropagation(); const sp = spotById(lg.dataset.logspot); if (sp) openLogWindow(sp); return; }
-  const hide = (e.target as HTMLElement).closest<HTMLElement>('[data-hide]');
-  if (hide) { e.stopPropagation(); hiddenCalls.add(hide.dataset.hide!); renderSpots(); return; }
-  const row = (e.target as HTMLElement).closest<HTMLElement>('[data-spot]');
-  if (row) { const sp = spotById(row.dataset.spot); if (sp) void tuneToSpot(sp); }
-});
-
-/** The Digital screen's mode for a spot, if DitDahDeck runs that mode ('' = not one of ours). */
-function digiModeForSpot(sp: Spot): string {
-  const u = sp.mode.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (u === 'FT8' || u === 'FT4' || u === 'RTTY' || u === 'WSPR') return u;
-  if (u.startsWith('RTTY')) return 'RTTY';
-  const psk = u.match(/^B?PSK(31|63|125)/);
-  if (psk) return `PSK${psk[1]}`;
-  if (u.startsWith('OLIVIA') || u.startsWith('CONTESTI')) return 'OLIVIA';
-  if (u.includes('HELL')) return 'HELL';
-  return '';
-}
-/**
- * Go where a clicked spot is, on the right screen: a digital spot in a mode DitDahDeck runs opens the Digital
- * screen in that mode (FT8/FT4: the band's dial frequency, and call the station when it's heard; keyboard modes:
- * the signal on the waterfall); a CW spot opens the CW panel in CW / CW-R; a phone spot closes both and sets
- * USB/LSB/AM/FM.
- */
-async function goToSpot(sp: Spot, r: Radio, m: ReturnType<typeof rigModeForSpot>) {
-  const dm = digiModeForSpot(sp);
-  const closeCw = () => { if (isCwStripShown()) { cwManual = false; updateCwStrip(); void updateCwRx(false); } };
-  if (dm) {
-    closeCw();
-    const sel = $('#f8Mode') as HTMLSelectElement;
-    if (digiMode() !== dm) { sel.value = dm; sel.dispatchEvent(new Event('change')); await new Promise((res) => setTimeout(res, 50)); }
-    if (!settings.ft8Mode) setFt8Mode(true, false);
-    const band = bandOf(sp.freqHz)?.name;
-    const want = rigInfo(settings.rig).dataMode;
-    const dataMode: Mode = r.caps.modes.includes(want) ? want : 'USB';
-    digiRestoringUntil = Date.now() + 2000;
-    if (dm === 'FT8' || dm === 'FT4') {
-      const dials = dm === 'FT4' ? FT4_FREQS : FT8_FREQS;
-      await r.setFrequency(band && dials[band] ? dials[band] : sp.freqHz);
-      await r.setMode(dataMode);
-      void ft8.huntCall(sp.call);
-    } else {
-      // Keyboard modes: the dial below the signal, so it sits at the mode's usual audio frequency on the waterfall.
-      const audio = otherFreqs(dm)?.audioHz ?? 1500;
-      await r.setFrequency(Math.round(sp.freqHz - audio));
-      await r.setMode(dataMode);
-      if (strip.KBD_MODES.includes(dm as typeof strip.wfMode)) strip.startKbdDecoder(audio);
-    }
-    return;
-  }
-  if (m === 'CW') {
-    if (settings.ft8Mode) setFt8Mode(false, false);
-    if (!isCwStripShown()) {
-      cwManual = true;
-      updateCwStrip();
-      void updateCwRx(true);
-    }
-    await r.setFrequency(sp.freqHz);
-    await r.setMode(cwFor(sp.freqHz, r));
-    return;
-  }
-  // Phone (and digital modes DitDahDeck doesn't run): off the CW panel and the Digital screen.
-  closeCw();
-  if (settings.ft8Mode) setFt8Mode(false, false);
-  const mm = (m && !r.caps.modes.includes(m as Mode) && m.startsWith('DATA') ? 'USB' : m) as Mode;
-  await r.setFrequency(sp.freqHz);
-  if (mm && r.caps.modes.includes(mm)) await r.setMode(mm);
-}
-// "Back to where I was": the frequency before a run of spot clicks (kept for 30 minutes).
-let backPoint: { hz: number; mode: Mode; digi: boolean; at: number } | null = null;
-function rememberBackPoint() {
-  if (backPoint && Date.now() - backPoint.at < 30 * 60_000) { backPoint.at = Date.now(); return; }
-  if (!st.freqHz) return;
-  backPoint = { hz: st.freqHz, mode: st.mode as Mode, digi: !!settings.ft8Mode, at: Date.now() };
-  showBackFreq();
-}
-function showBackFreq() {
-  const b = $('#btnBackFreq');
-  b.hidden = !backPoint;
-  if (backPoint) { $('#backFreqVal').textContent = (backPoint.hz / 1e6).toFixed(3); b.title = `Back to ${(backPoint.hz / 1e6).toFixed(3)} MHz ${backPoint.mode}, where you were before clicking spots`; }
-}
-$('#btnBackFreq').addEventListener('click', async () => {
-  const bp = backPoint;
-  backPoint = null; showBackFreq();
-  if (!bp || !radio || !st.connected || st.tx) return;
-  try {
-    if (bp.digi && !settings.ft8Mode) setFt8Mode(true);
-    else if (!bp.digi && settings.ft8Mode) setFt8Mode(false, false);
-    await radio.setFrequency(bp.hz);
-    if (radio.caps.modes.includes(bp.mode)) await radio.setMode(bp.mode);
-    syncOpModeUi();
-  } catch (e) { log('err', (e as Error).message); }
-});
-setInterval(() => { if (backPoint && Date.now() - backPoint.at > 30 * 60_000) { backPoint = null; showBackFreq(); } }, 60_000);
-async function tuneToSpot(sp: Spot) {
-  selectedSpot = sp;
-  qCall.value = sp.call;
-  qSig.value = SIGS.includes(sp.sig) ? sp.sig : '';
-  qRef.value = sp.refs.map((r) => r.id).join(',');
-  const m = rigModeForSpot(sp);
-  qMode.value = m === 'CW' ? 'CW' : m === 'DATA-U' ? (sp.mode === 'FT4' ? 'FT4' : 'FT8') : m === 'AM' ? 'AM' : m === 'FM' ? 'FM' : 'SSB';
-  qFreqTouched = false;
-  qFreq.value = (sp.freqHz / 1000).toFixed(1);
-  if (radio && st.connected && !st.tx) {
-    rememberBackPoint();
-    try { await goToSpot(sp, radio, m); } catch (e) { log('err', (e as Error).message); }
-    syncOpModeUi();
-  }
-  updateQInfo();
-  scheduleLookup();
-  setRstDefaults(true);
-  renderSpots();
-  if (map && sp.lat !== undefined && sp.lon !== undefined && !map.getBounds().contains([sp.lat, sp.lon])) map.panTo([sp.lat, sp.lon]);
-}
+function labelRigBand(...a: Parameters<spotstableUiT['labelRigBand']>): ReturnType<spotstableUiT['labelRigBand']> { return spotstableUi.labelRigBand(...a); }
+function onRadioBand(...a: Parameters<spotstableUiT['onRadioBand']>): ReturnType<spotstableUiT['onRadioBand']> { return spotstableUi.onRadioBand(...a); }
+function powerOk(...a: Parameters<spotstableUiT['powerOk']>): ReturnType<spotstableUiT['powerOk']> { return spotstableUi.powerOk(...a); }
+function radioBandList(...a: Parameters<spotstableUiT['radioBandList']>): ReturnType<spotstableUiT['radioBandList']> { return spotstableUi.radioBandList(...a); }
+function refreshSpots(...a: Parameters<spotstableUiT['refreshSpots']>): ReturnType<spotstableUiT['refreshSpots']> { return spotstableUi.refreshSpots(...a); }
+function renderSfMenu(...a: Parameters<spotstableUiT['renderSfMenu']>): ReturnType<spotstableUiT['renderSfMenu']> { return spotstableUi.renderSfMenu(...a); }
+function renderSpots(...a: Parameters<spotstableUiT['renderSpots']>): ReturnType<spotstableUiT['renderSpots']> { return spotstableUi.renderSpots(...a); }
+function spotFilterOpts(...a: Parameters<spotstableUiT['spotFilterOpts']>): ReturnType<spotstableUiT['spotFilterOpts']> { return spotstableUi.spotFilterOpts(...a); }
+function tuneToSpot(...a: Parameters<spotstableUiT['tuneToSpot']>): ReturnType<spotstableUiT['tuneToSpot']> { return spotstableUi.tuneToSpot(...a); }
+function visibleSpots(...a: Parameters<spotstableUiT['visibleSpots']>): ReturnType<spotstableUiT['visibleSpots']> { return spotstableUi.visibleSpots(...a); }
 
 // ======================================================================
 // Log bar
@@ -2760,7 +2292,7 @@ setInterval(() => {
   if (Math.abs(st.freqHz - lastMarkedHz) < 50) return;
   lastMarkedHz = st.freqHz;
   document.querySelectorAll<HTMLElement>('[data-spot]').forEach((el) => {
-    const sp = spotById(el.dataset.spot);
+    const sp = spotstableUi.spotById(el.dataset.spot);
     el.classList.toggle('tuned', !!sp && st.connected && Math.abs(st.freqHz - sp.freqHz) < 600);
   });
 }, 400);
@@ -3714,7 +3246,7 @@ function applySettingsForm(final: boolean) {
   renderVk();
   if (oldIn !== radioAudioDevice(settings)) void strip.restartRadioAudio(radioAudioDevice(settings));
   settings.baudRate = Number(($('#sBaud') as HTMLSelectElement).value);
-  { const w = Number(inp('#sPwrWarn').value); const nw = Number.isFinite(w) && w > 0 ? Math.round(w) : 0; if (nw !== (settings.powerWarnW ?? 0)) { settings.powerWarnW = nw; powerAckW = 0; } }
+  { const w = Number(inp('#sPwrWarn').value); const nw = Number.isFinite(w) && w > 0 ? Math.round(w) : 0; if (nw !== (settings.powerWarnW ?? 0)) { settings.powerWarnW = nw; spotstableUi.powerAckW = 0; } }
   { const pl = ($('#dLogPlace') as HTMLSelectElement).value === 'below' ? 'below' : 'right';
     if (pl !== (settings.logView.place ?? 'right')) { settings.logView.place = pl; $('#btnLogPlace').innerHTML = pl === 'below' ? `${icon('right')} Right` : `${icon('below')} Below`; queueMicrotask(applyPane); } }
   if (inp('#dTogether').checked !== settings.logView.together) {
@@ -5527,7 +5059,7 @@ setInterval(() => {
 }, 1000);
 setInterval(() => {
   if ((document.visibilityState === 'visible' || keepingRunning()) && Date.now() - lastSpotFetch >= (settings.spots.refreshSec ?? 60) * 1000 * (phone?.saver ? 3 : 1)) void refreshSpots();
-  else if (spots.length) $('#spStatus').textContent = $('#spStatus').textContent!.replace(/· \d+[smh] ago/, `· ${ageText(lastSpotFetch)} ago`);
+  else if (spots.length) $('#spStatus').textContent = $('#spStatus').textContent!.replace(/· \d+[smh] ago/, `· ${spotstableUi.ageText(lastSpotFetch)} ago`);
 }, 5_000);
 if (platform === 'web' && 'serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register('./sw.js').catch(() => undefined);
