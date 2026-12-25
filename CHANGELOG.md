@@ -11,6 +11,9 @@ The full history is in the git log; this lists what changed for users from 0.50 
   The web engine kept a sound output running to the radio even while only listening, and the FT-710 dropped off
   the phone's USB every ~20 seconds with it. Transmit audio now goes straight to the radio's USB sound card, and
   only while transmitting. Other inputs (the phone's microphone, a headset) still use the web engine.
+  Android scales USB audio by the media volume, so it's turned up to full while transmitting and put back after,
+  and transmit audio is sent at 48 kHz. If the radio still reports transmitting after DitDahDeck un-keys it, it
+  sends TX off again.
 - **FT8: clicking a callsign calls it when nothing's going on.** It only added the station to the Waiting list,
   which doesn't move until a QSO or CQ is under way, so the station was never called. During a QSO or CQ it still
   joins the Waiting list.

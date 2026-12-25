@@ -16,6 +16,7 @@ export const ft8Lib = () => (libP ??= import('@e04/ft8ts'));
 export const SLOT_MS = 15_000;
 export type DigiMode = 'FT8' | 'FT4';
 const FT8_RATE = 12_000;
+const NATIVE_RATE = 48_000;
 // Decoding starts this far into the slot: FT8 signals end at ~13.1 s, FT4 at ~5.5 s.
 const DECODE_AT: Record<DigiMode, number> = { FT8: 13.4, FT4: 5.9 };
 const TX_START_S = 0.5;       // FT8 transmissions start 0.5 s into the slot
@@ -220,8 +221,10 @@ export class Ft8Engine {
   async transmit(msg: string, audioHz: number, slot: number): Promise<boolean> {
     this.haltTx();
     const L = await ft8Lib();
-    const wave = (this.mode === 'FT4' ? L.encodeFT4 : L.encodeFT8)(msg, { sampleRate: FT8_RATE, baseFrequency: audioHz });
-    if (await this.useNativeOut()) return this.transmitNative(msg, wave, slot);
+    const enc = this.mode === 'FT4' ? L.encodeFT4 : L.encodeFT8;
+    // Android: at 48 kHz, the USB sound card's own rate (no resampling on the way to the radio).
+    if (await this.useNativeOut()) return this.transmitNative(msg, enc(msg, { sampleRate: NATIVE_RATE, baseFrequency: audioHz }), slot);
+    const wave = enc(msg, { sampleRate: FT8_RATE, baseFrequency: audioHz });
     const ctx = await this.out();
     const buf = ctx.createBuffer(1, wave.length, FT8_RATE);
     buf.getChannelData(0).set(wave);
@@ -266,14 +269,14 @@ export class Ft8Engine {
     const startAt = slot + TX_START_S * 1000;
     const lateS = Math.max(0, (this.now() - startAt) / 1000);
     if (lateS > (this.mode === 'FT4' ? 1 : 2)) return Promise.reject(new Error('Too late to transmit in this slot'));
-    const samples = wave.subarray(Math.round(lateS * FT8_RATE));
+    const samples = wave.subarray(Math.round(lateS * NATIVE_RATE));
     const leadMs = Math.max(0, startAt - this.now());
     return new Promise<boolean>((resolve) => {
       this.txDone = resolve;
       // Key the radio ~200 ms before the audio, unkey ~150 ms after it ends. The audio is handed over ~60 ms early
       // (Android's output takes about that long to start).
       this.txTimers.push(setTimeout(() => { this.nativeKeyed = true; this.onPtt?.(true); this.onTx?.(msg); }, Math.max(0, leadMs - 200)));
-      this.txTimers.push(setTimeout(() => void this.playNow(samples, FT8_RATE, resolve), Math.max(0, leadMs - 60)));
+      this.txTimers.push(setTimeout(() => void this.playNow(samples, NATIVE_RATE, resolve), Math.max(0, leadMs - 60)));
     });
   }
   private async playNow(samples: Float32Array, rate: number, resolve: (ok: boolean) => void) {

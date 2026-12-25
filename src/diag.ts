@@ -46,7 +46,7 @@ export function redact<T>(v: T): T {
 
 export interface DiagInput {
   version: string; platform: string; userAgent: string;
-  settings: unknown; radio: unknown; audio: { inputs: string[]; outputs: string[] };
+  settings: unknown; radio: unknown; audio: { inputs: string[]; outputs: string[]; notes?: string[] };
   catLog: string[]; qsoCount: number; importedCount: number;
 }
 export function diagReport(d: DiagInput, errors = loadErrors()): string {
@@ -58,7 +58,7 @@ export function diagReport(d: DiagInput, errors = loadErrors()): string {
     '',
     '== Radio ==', JSON.stringify(d.radio, null, 1),
     '',
-    '== Audio devices ==', `Inputs: ${d.audio.inputs.join(' | ') || '(none or no permission)'}`, `Outputs: ${d.audio.outputs.join(' | ') || '(none or no permission)'}`,
+    '== Audio devices ==', `Inputs: ${d.audio.inputs.join(' | ') || '(none or no permission)'}`, `Outputs: ${d.audio.outputs.join(' | ') || '(none or no permission)'}`, ...(d.audio.notes?.length ? ['Audio notes:', ...d.audio.notes.map((n) => `  ${n}`)] : []),
     '',
     `== Errors (${errors.length}, newest last) ==`,
     ...errors.map((e) => `${e.t} [${e.where}] ${e.msg}${e.stack ? `\n    ${e.stack.replace(/\n/g, '\n    ')}` : ''}`),

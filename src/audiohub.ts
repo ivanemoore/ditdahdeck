@@ -5,7 +5,7 @@
 // Web Audio there also keeps a sound output running to the radio, and the FT-710 dropped off USB with that.
 import { openRadioInput } from './audiorate';
 import { JsAnalyser, type AnalyserLike } from './analyser';
-import { nativeAudio, startNativeCapture, usbAudioInfo, type NativeCapture } from './nativeaudio';
+import { audioNote, nativeAudio, startNativeCapture, usbAudioInfo, type NativeCapture } from './nativeaudio';
 
 export type SampleTap = (d: Float32Array, rate: number) => void;
 
@@ -64,9 +64,10 @@ async function openNative(deviceId: string): Promise<NativeOpen> {
     o.rate = r;
     for (const a of analysers) a.push(d);
     for (const t of taps) { try { t(d, r); } catch (err) { log?.(`Audio listener failed: ${(err as Error).message}`); } }
-  }, (reason) => log?.(`Radio audio stopped: ${reason}`));
+  }, (reason) => { audioNote(`Radio audio stopped: ${reason}`); log?.(`Radio audio stopped: ${reason}`); });
   o.rate = o.cap.rate;
-  infoLog?.(`Audio opened (Android audio): ${o.cap.device} ${o.cap.rate} Hz, ${o.cap.source}`);
+  const m = `Audio opened (Android audio): ${o.cap.device} ${o.cap.rate} Hz, ${o.cap.source}`;
+  audioNote(m); infoLog?.(m);
   return o;
 }
 
@@ -88,8 +89,9 @@ async function openWeb(deviceId: string): Promise<WebOpen> {
 
 async function open(deviceId: string): Promise<Open> {
   if (await wantNative(deviceId)) {
-    try { return await openNative(deviceId); } catch (e) { log?.(`Android audio didn't open (${(e as Error).message}); using the web audio instead`); }
+    try { return await openNative(deviceId); } catch (e) { const m = `Android audio didn't open (${(e as Error).message}); using the web audio instead`; audioNote(m); log?.(m); }
   }
+  audioNote(`Audio opened (web engine): ${deviceId ? 'chosen input' : 'default input'}`);
   return openWeb(deviceId);
 }
 

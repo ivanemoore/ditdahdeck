@@ -36,6 +36,25 @@ public class RigAudioPlugin extends Plugin {
     private AudioTrack track;
     private Thread playThread;
     private volatile boolean playing;
+    /** Media volume before a transmission raised it (-1: not changed). */
+    private int savedVolume = -1;
+
+    /** Android scales audio to a USB sound card by the media volume: full volume while transmitting, then back. */
+    private String raiseVolume() {
+        AudioManager a = am();
+        try {
+            int max = a.getStreamMaxVolume(AudioManager.STREAM_MUSIC), cur = a.getStreamVolume(AudioManager.STREAM_MUSIC);
+            if (a.isVolumeFixed()) return "fixed";
+            if (cur < max) { if (savedVolume < 0) savedVolume = cur; a.setStreamVolume(AudioManager.STREAM_MUSIC, max, 0); }
+            int now = a.getStreamVolume(AudioManager.STREAM_MUSIC);
+            return (cur < max ? cur + "/" + max + " → " : "") + now + "/" + max;
+        } catch (Exception e) { return "couldn't change it (" + e.getClass().getSimpleName() + ")"; }
+    }
+    private void restoreVolume() {
+        if (savedVolume < 0) return;
+        try { am().setStreamVolume(AudioManager.STREAM_MUSIC, savedVolume, 0); } catch (Exception ignored) {}
+        savedVolume = -1;
+    }
 
     private AudioManager am() { return (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE); }
 
@@ -158,6 +177,7 @@ public class RigAudioPlugin extends Plugin {
                 .build();
         } catch (Exception e) { call.reject("Could not open audio to the radio: " + e.getMessage()); return; }
         t.setPreferredDevice(usb);
+        final String volume = raiseVolume();
         track = t;
         playing = true;
         final int frames = data.length / 2;
@@ -177,7 +197,7 @@ public class RigAudioPlugin extends Plugin {
             } catch (Exception ignored) {}
             try { t.stop(); } catch (Exception ignored) {}
             t.release();
-            if (track == t) { track = null; playing = false; }
+            if (track == t) { track = null; playing = false; restoreVolume(); }
             JSObject o = new JSObject();
             o.put("completed", done);
             notifyListeners("playDone", o);
@@ -185,6 +205,9 @@ public class RigAudioPlugin extends Plugin {
         playThread.start();
         JSObject ret = new JSObject();
         ret.put("device", String.valueOf(usb.getProductName()));
+        ret.put("volume", volume);
+        AudioDeviceInfo routed = t.getRoutedDevice();
+        ret.put("routed", routed != null ? String.valueOf(routed.getProductName()) + (isUsb(routed) ? " (USB)" : " (not USB)") : "");
         call.resolve(ret);
     }
 
@@ -193,6 +216,7 @@ public class RigAudioPlugin extends Plugin {
 
     private void stopTrack() {
         playing = false;
+        restoreVolume();
         AudioTrack t = track; track = null;
         if (t != null) { try { t.pause(); t.flush(); } catch (Exception ignored) {} }
         Thread th = playThread; playThread = null;

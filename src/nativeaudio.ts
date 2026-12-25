@@ -6,7 +6,7 @@ type Plugin = {
   info(): Promise<{ usbIn: boolean; usbOut: boolean; name: string; permission: boolean }>;
   start(o: { rate: number }): Promise<{ rate: number; device: string; source: string }>;
   stop(): Promise<void>;
-  play(o: { data: string; rate: number }): Promise<{ device: string }>;
+  play(o: { data: string; rate: number }): Promise<{ device: string; volume?: string; routed?: string }>;
   stopPlay(): Promise<void>;
   addListener(ev: string, fn: (e: any) => void): Promise<{ remove(): void }>;
 };
@@ -20,6 +20,9 @@ const plugin = (): Plugin | null => {
 let nlog: ((dir: 'info' | 'err', m: string) => void) | null = null;
 export function setNativeAudioLog(f: typeof nlog) { nlog = f; }
 let lastOut = '';
+/** Recent audio notes, kept for the diagnostics (the CAT log scrolls them away). */
+export const audioNotes: string[] = [];
+export function audioNote(m: string) { audioNotes.push(`${new Date().toISOString().slice(11, 19)} ${m}`); if (audioNotes.length > 30) audioNotes.shift(); }
 
 /** Native radio audio is available (the Android app, with a build that has it). */
 export const nativeAudio = () => !!plugin();
@@ -92,8 +95,9 @@ export async function playNative(samples: Float32Array, rate: number, level: num
   const sub = await p.addListener('playDone', (e: { completed?: boolean }) => { sub.remove(); finish(!!e?.completed); });
   try {
     const r = await p.play({ data: int16ToB64(toPcm(samples, level)), rate });
-    const note = `Transmit audio: Android audio to ${r.device || 'the USB sound card'} (level ${Math.round(level * 100)}%)`;
+    const note = `Transmit audio: Android audio to ${r.device || 'the USB sound card'}${r.routed ? `, playing on ${r.routed}` : ''}, ${rate} Hz, level ${Math.round(level * 100)}%, media volume ${r.volume ?? '?'}`;
+    audioNote(note);
     if (note !== lastOut) { lastOut = note; nlog?.('info', note); }
-  } catch (e) { sub.remove(); nlog?.('err', `Transmit audio to the USB sound card failed: ${(e as Error).message}`); throw e; }
+  } catch (e) { sub.remove(); audioNote(`Transmit audio failed: ${(e as Error).message}`); nlog?.('err', `Transmit audio to the USB sound card failed: ${(e as Error).message}`); throw e; }
   return { done, stop() { void p.stopPlay().catch(() => undefined); } };
 }

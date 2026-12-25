@@ -97,7 +97,7 @@ import { areaBounds, forgetAllAreas, pruneAreas, savedAreas, type MapStyle } fro
 import { spottedHamSource } from './spots/spottedham';
 import { initDigiStrip, radioAudioDevice } from './ui/digistrip';
 import { hubState, setHubLog, useRadioAudio, type AudioUse } from './audiohub';
-import { setNativeAudioLog, usbAudioInfo } from './nativeaudio';
+import { audioNotes, setNativeAudioLog, usbAudioInfo } from './nativeaudio';
 import { appHtml, RIG_MODES, type Pane } from './ui/markup';
 import { initSetup } from './ui/setup';
 import { captureErrors, clearErrors, diagReport, loadErrors, noteError } from './diag';
@@ -457,6 +457,12 @@ async function setPtt(on: boolean) {
   if (txTimer) { clearTimeout(txTimer); txTimer = null; }
   if (on) txTimer = setTimeout(() => { log('err', 'TX timeout: PTT released'); void setPtt(false); }, TX_TIMEOUT_MS);
   await radio.setPtt(on).catch((e) => log('err', e.message));
+  // Make sure it really stopped: if the radio still reports transmitting a moment later (and nothing keyed it again), un-key again.
+  if (!on) {
+    for (const ms of [1500, 4000]) {
+      setTimeout(() => { if (st.tx && !txTimer && radio) { log('err', 'The radio is still transmitting after un-keying: sending TX off again'); void radio.setPtt(false).catch(() => undefined); } }, ms);
+    }
+  }
 }
 $('#btnPtt').addEventListener('click', () => void setPtt(!st.tx));
 // ? help for the screen you're on: SSB or CW (the Digital screen has its own).
@@ -5514,8 +5520,8 @@ setTimeout(() => setup.maybeFirstRun(), 400);
   $('#btnSettings').addEventListener('click', note);
   $('#btnDiagClear').addEventListener('click', () => { clearErrors(); note(); });
   $('#btnDiag').addEventListener('click', async () => {
-    let audio = { inputs: [] as string[], outputs: [] as string[] };
-    try { const a = await listAudioDevices(); audio = { inputs: a.inputs.map((x) => x.label), outputs: a.outputs.map((x) => x.label) }; } catch { /* no permission */ }
+    let audio = { inputs: [] as string[], outputs: [] as string[], notes: [...audioNotes] };
+    try { const a = await listAudioDevices(); audio = { ...audio, inputs: a.inputs.map((x) => x.label), outputs: a.outputs.map((x) => x.label) }; } catch { /* no permission */ }
     const u = await usbAudioInfo();
     if (u) {
       const h = hubState() as { open: boolean; native?: boolean };
