@@ -8,7 +8,7 @@ import { EVENT_TEMPLATES } from '../events';
 import { ft8Html } from '../ft8/panel';
 import { PROVIDERS } from '../lookup/callbook';
 import type { Mode } from '../radio/types';
-import { RIG_MODELS, type Settings } from '../settings';
+import { RIG_MODELS_SORTED, type Settings } from '../settings';
 import { SOUNDS } from '../sounds';
 import { PROGRAMS } from '../spots/spots';
 import { THEMES } from '../themes';
@@ -572,7 +572,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     </div>
     <p class="hint">A profile remembers the radio, CAT port and its settings, power, audio devices, TX level, CQ program and voice keyer source. Switch profiles from the menu next to Connect.</p>
     <div class="row">
-      <label class="grow">Radio <select id="sRig">${RIG_MODELS.map((r) => `<option value="${r.id}">${r.label}</option>`).join('')}</select></label>
+      <label class="grow">Radio <select id="sRig">${RIG_MODELS_SORTED.map((r) => `<option value="${r.id}">${r.label}</option>`).join('')}</select></label>
       <label class="grow" title="Sample rate for the radio's USB audio. Auto lets the phone or computer choose; the FT-710 may need 44100 Hz.">Audio rate <select id="sARate"><option value="0">Auto</option><option value="44100">44100 Hz</option><option value="48000">48000 Hz</option></select></label>
       <label class="grow" title="Before a digital or CW transmission above this power, DitDahDeck asks first. Blank = half the radio's maximum.">Ask above (W) <input id="sPwrWarn" type="number" min="1" max="200" placeholder="½ max" /></label>
       <label class="grow">CAT baud <select id="sBaud">${[4800, 9600, 19200, 38400, 115200].map((b) => `<option>${b}</option>`).join('')}</select></label>

@@ -4,7 +4,7 @@ import { listAudioDevices, guessRadioDevice } from '../ft8/engine';
 import { YAESU_MODELS } from '../radio/yaesu-models';
 import { XIEGU_MODELS } from '../radio/g90';
 import { icon } from './icons';
-import { RIG_MODELS, rigInfo, type RigModel, type Settings } from '../settings';
+import { RIG_MODELS_SORTED, rigInfo, type RigModel, type Settings } from '../settings';
 import { defaultRigAuto, seedPower, type RigAutoSettings } from '../rigauto';
 
 export interface SetupDeps {
@@ -62,7 +62,7 @@ export function initSetup(d: SetupDeps) {
         <p class="hint" id="suErr"></p>`;
     } else if (step === 1) {
       body = `<p>Which radio? You can add more later (Settings → Radio → profiles).</p>
-        <div class="setupradios">${RIG_MODELS.map((r) => `<label><input type="radio" name="suRig" value="${r.id}" ${s.rig === r.id ? 'checked' : ''}/> ${esc(r.label)}</label>`).join('')}</div>
+        <div class="setupradios">${RIG_MODELS_SORTED.map((r) => `<label><input type="radio" name="suRig" value="${r.id}" ${s.rig === r.id ? 'checked' : ''}/> ${esc(r.label)}</label>`).join('')}</div>
         <p class="hint" id="suRigNote">${esc(RADIO_NOTES[s.rig])}</p>`;
     } else if (step === 2) {
       body = `<p>FT8, the CW decoder and the other digital modes listen to the radio's USB sound card and send audio back to it.</p>

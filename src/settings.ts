@@ -478,3 +478,9 @@ export const activationLabel = (s: Settings) => activeRefs(s).map((a) => a.ref).
 
 /** The FT-817 / FT-818 / FT-857 / FT-897 (Yaesu's older binary CAT). */
 export const isFt817Family = (id: string): id is 'ft817' | 'ft857' | 'ft897' => id === 'ft817' || id === 'ft857' || id === 'ft897';
+
+/** "(tr)uSDX" sorts as "truSDX". */
+const sortKey = (label: string) => label.replace(/[()]/g, '');
+/** The radios in alphabetical order (as shown in Settings and setup), with "Other radio" last. */
+export const RIG_MODELS_SORTED: typeof RIG_MODELS = [...RIG_MODELS].sort((a, b) =>
+  a.id === 'manual' ? 1 : b.id === 'manual' ? -1 : sortKey(a.label).localeCompare(sortKey(b.label), 'en', { numeric: true, sensitivity: 'base' }));
