@@ -1,6 +1,6 @@
 import { batteryExempt, isAndroid, systemColors, type SystemColors } from '../android';
 import { canSendUdp, platform } from '../platform';
-import { defaultCwKeyer, defaults, defaultTuning, save, rigInfo, isIcom, isNetRig, NET_PORTS, activationLabel, defaultPtt, defaultSerialLines, type CwKeyerSettings, type RigModel, type Settings, type RadioTuning } from '../settings';
+import { defaultCwKeyer, defaults, defaultTuning, save, rigInfo, isIcom, isNetRig, isFt817Family, NET_PORTS, activationLabel, defaultPtt, defaultSerialLines, type CwKeyerSettings, type RigModel, type Settings, type RadioTuning } from '../settings';
 import { type MapStyle } from '../offlinemaps';
 import { defaultManualRig } from '../radio/manual';
 import { type Mode, type Radio, type RadioState } from '../radio/types';
@@ -17,6 +17,9 @@ import { setAudioRate } from '../audiorate';
 import { listAudioDevices } from '../ft8/engine';
 import { parseParkList } from '../alerts';
 import { icomModel } from '../radio/icom';
+import { isXiegu, XIEGU_MODELS, type XieguModelId } from '../radio/g90';
+import { isYaesuNew, yaesuModel } from '../radio/yaesu-models';
+import { FT817_NOTE } from './setup';
 import { applyCvdColors, applyFieldColors, applyTheme, CVD_COLORS, THEMES } from '../themes';
 import { applyLayout, defaultLayout, enableEditing, tagLayout } from '../layout';
 import { addSplitter, clamp } from './splitter';
@@ -235,7 +238,11 @@ function fillSettingsForm() {
   $('#spDistUnit').textContent = D.settings.units === 'km' ? 'km' : 'mi';
   ($('#sF8QWhen') as HTMLSelectElement).value = D.settings.ft8.queueWhen === 'free' ? 'free' : 'now';
   renderColorTable(colorsWithDefaults(D.settings.ft8.colors));
-  $('#sF8Note').textContent = `${D.settings.rig === 'g90'
+  $('#sF8Note').textContent = `${isXiegu(D.settings.rig) && D.settings.rig !== 'g90' ? `${rigInfo(D.settings.rig).label}: pick its USB sound card if it has one (X6100, X6200), or an audio interface on its audio jacks; DitDahDeck keys the radio over CI-V.`
+    : isFt817Family(D.settings.rig) ? `${rigInfo(D.settings.rig).label}: pick the audio interface on its DATA jack for input and output, and set DIG mode to USER-U in the radio's menu; DitDahDeck selects DIG and keys over CAT.`
+    : isYaesuNew(D.settings.rig) && D.settings.rig !== 'ft710' && D.settings.rig !== 'ft891' ? `${rigInfo(D.settings.rig).label}: pick its USB sound card ("USB Audio CODEC") for input and output, and set the radio's data audio source to rear/USB. DitDahDeck uses DATA-U and keys over CAT.`
+    : D.settings.rig === 'ft891' ? 'FT-891: it has no USB sound card. Use an interface (e.g. a Digirig) on the DATA jack and pick it for input and output; DitDahDeck uses DATA-U and keys over CAT.'
+    : D.settings.rig === 'g90'
     ? 'G90: use an audio interface (e.g. Digirig) on the G90\'s audio jacks; DitDahDeck keys the radio over CI-V.'
     : D.settings.rig === 'trusdx' ? '(tr)uSDX: it has no USB sound card. Connect its audio jacks to the computer or an interface (e.g. Digirig) and pick that for input and output; DitDahDeck sets USB mode and keys over CAT.'
     : D.settings.rig === 'qmx' ? 'QMX: pick the QMX USB sound card for input and output. DitDahDeck sets USB mode with USB audio as the source and keys over CAT.'
@@ -536,15 +543,33 @@ $('#sF8Colors').addEventListener('input', () => {
   for (const { key } of COLOR_CATS) { const el = document.querySelector<HTMLElement>(`[data-cc-prev="${key}"]`)!; el.style.color = c[key].fg; el.style.background = c[key].bg || 'transparent'; }
 });
 $('#btnF8ColorReset').addEventListener('click', () => renderColorTable(colorsWithDefaults()));
+/** Ready-made settings for radios without CAT. */
+const MANUAL_PRESETS: Record<string, { name: string; maxW: number; bands: string[]; modes: string[]; vox?: boolean }> = {
+  // Pebble HF (HamRadioDuo / WB2CBA, uSDX firmware): 20 m only, ~5 W, CAT off in its firmware; digital modes key on VOX.
+  pebble: { name: 'Pebble HF', maxW: 5, bands: ['20'], modes: ['USB', 'LSB', 'CW', 'DATA-U'], vox: true },
+  uvk5: { name: 'Handheld (2 m / 70 cm)', maxW: 5, bands: ['2', '70c'], modes: ['FM'] },
+};
+$('#mrPreset').addEventListener('change', () => {
+  const p = MANUAL_PRESETS[($('#mrPreset') as HTMLSelectElement).value];
+  if (!p) return;
+  inp('#mrName').value = p.name; inp('#mrMaxW').value = String(p.maxW);
+  document.querySelectorAll<HTMLInputElement>('[data-mrband]').forEach((c) => { c.checked = p.bands.includes(c.dataset.mrband!); });
+  document.querySelectorAll<HTMLInputElement>('[data-mrmode]').forEach((c) => { c.checked = p.modes.includes(c.dataset.mrmode!); });
+  if (p.vox) { ($('#sPtt') as HTMLSelectElement).value = 'vox'; ($('#sPtt') as HTMLSelectElement).dispatchEvent(new Event('change')); }
+  $('#rigNote').textContent = p.vox
+    ? `${p.name}: no CAT, so DitDahDeck doesn't tune it: set the radio to the frequency DitDahDeck shows. For FT8 and the other digital modes, connect its audio to this device (pick it in Audio), turn VOX on in the radio's menu, and keep Transmit (PTT) on VOX: DitDahDeck plays the audio and the radio keys itself.`
+    : `${p.name}: set the radio to match DitDahDeck's frequency and mode; key it yourself.`;
+  ($('#mrPreset') as HTMLSelectElement).value = '';
+});
 function updateRigNote() {
   const id = ($('#sRig') as HTMLSelectElement).value as RigModel;
-  ($('#sSlotWrap') as HTMLElement).hidden = id !== 'ft710';
+  ($('#sSlotWrap') as HTMLElement).hidden = !isYaesuNew(id);
   // Baud and stop bits don't matter over the QMX's USB; a radio without CAT has no port at all.
   const manual = id === 'manual', net = isNetRig(id);
   for (const sel of ['#sBaud', '#sStop']) ($(sel).closest('label') as HTMLElement).hidden = id === 'qmx' || manual || net;
   $('#manualBox').hidden = !manual;
   $('#netBox').hidden = !net;
-  $('#civBox').hidden = !isIcom(id);
+  $('#civBox').hidden = !isIcom(id) && !isXiegu(id);
   for (const sel of ['#sPortRow', '#sPortNote', '#sLinesRow', '#sLinesNote']) ($(sel) as HTMLElement).hidden = manual || net;
   // The G90's CI-V speed is fixed (19200 bps, 1 stop bit): filled in and not changeable.
   const fixed = id === 'g90';
@@ -552,7 +577,10 @@ function updateRigNote() {
   ($('#sBaud') as HTMLSelectElement).disabled = fixed; ($('#sStop') as HTMLSelectElement).disabled = fixed;
   D.renderKeyPortSelect();
   D.renderPttSelect();
-  $('#rigNote').textContent = isIcom(id)
+  $('#rigNote').textContent = isXiegu(id) && id !== 'g90' ? XIEGU_MODELS[id as XieguModelId].note
+    : isFt817Family(id) ? FT817_NOTE
+    : isYaesuNew(id) && id !== 'ft710' ? `${yaesuModel(id).note} For keyboard CW, set CW memory ${($('#sSlot') as HTMLSelectElement).value} to TEXT in the radio's keyer menu; DitDahDeck turns BK-IN on when it sends. FT8 uses DATA-U.`
+    : isIcom(id)
     ? `${rigInfo(id).label}: one USB cable gives CAT (CI-V, address ${(icomModel(id)?.addr ?? 0).toString(16).toUpperCase()}h unless you set another) and a USB sound card. In the radio's menu: CI-V USB Baud Rate Auto (or the baud here), CI-V USB Echo Back OFF, and DATA MOD (or MOD Input → DATA) set to USB. Keyboard CW uses the radio's keyer (CI-V command 17).`
     : id === 'rigctld' ? 'Hamlib rigctld: start rigctld for your radio (for example "rigctld -m 3073 -r /dev/ttyUSB0" on a Raspberry Pi by the radio, or the rigctld that comes with WSJT-X), then enter its host and port (4532). Works with any radio Hamlib supports, including network ones. Audio still comes from a sound card on this device.'
     : id === 'flrig' ? 'FLRig: run FLRig for your radio with XML-RPC on (Config → Setup → Server, port 12345), then enter its host and port. Works with any radio FLRig supports. Audio still comes from a sound card on this device.'

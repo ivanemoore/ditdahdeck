@@ -166,10 +166,33 @@ decoder only, unless you set up a keying line in Settings → Radio → CW keyin
   RTS). If the PTT clicks but nobody hears you, this is almost always the reason.
 - CW through the keyer memory instead: set that memory to **TEXT** (not MESSAGE) in the keyer menu.
 
+**Other new-CAT Yaesus (FT-891, FT-991/991A, FTDX10, FTDX101D/MP, FTX-1):** they work like the FT-710: pick the
+Enhanced COM port, set CAT RATE in the radio's menu to the baud rate in DitDahDeck (38400), and set a CW memory to
+TEXT for keyboard CW. The differences DitDahDeck handles for you: the FT-891 has no USB sound card (use an interface on
+its DATA jack) and can only set the clarifier offset over CAT, not turn RIT on; the FT-991 has 2 m and 70 cm and
+can't switch to VFO-B over CAT; the FTDX101MP goes to 200 W; the FTX-1's Field head is 0.5–10 W (DitDahDeck notices
+the SPA-1 amplifier and allows 5–100 W). The filter width choices are the FT-710's, so they're offered on the FTDX10
+and FTDX101 only.
+
+**FT-817 / FT-818 / FT-857 / FT-897:** these use Yaesu's older binary CAT. CAT cable to the ACC jack (FT-817/818) or
+CAT jack (FT-857/897), CAT RATE to match (38400 is quickest). DitDahDeck tunes, changes mode, keys the radio and
+reads the S-meter, power bars and split. Power is set on the radio (there's no CAT command for it), and there's no
+keyer text. They have no USB sound card: for FT8 use an interface on the DATA jack, and set DIG mode to USER-U in the
+menu (DitDahDeck selects DIG).
+
 **Xiegu G90:** CAT cable on the **COMM** port; turn the radio on before pressing Connect. FT8 needs an audio
 interface such as a Digirig. There's no CAT command for sending CW text.
 
+**Xiegu X6100, X6200, G106, X5105:** CI-V like the G90. The X6100 and X6200 answer at address 0xA4 and give CAT
+and a sound card over one USB cable; the G106 and X5105 use 0x70. If you changed the address on the radio, type it in
+**CI-V address**. No keyer text over CAT on any of them (use DTR/RTS keying).
+
 **QMX / QMX+:** one USB cable gives CAT and a sound card. Leave "TS-480 KY mode" off in its System menu.
+
+**Pebble HF:** its firmware has CAT turned off, so pick **Other radio, no CAT** and **Fill in for → Pebble HF**
+(20 m, 5 W, VOX). Set the radio to the frequency DitDahDeck shows. For FT8 and the other digital modes, connect
+its audio to this device, turn VOX on in its menu, and leave **Transmit (PTT)** on VOX: DitDahDeck plays the audio
+and the radio keys itself.
 
 **Icom IC-7300, IC-705, IC-7610, IC-9700, IC-7100:** one USB cable gives CAT (CI-V) and a sound card. In the radio's
 menu set **CI-V USB Baud Rate** to Auto (or the baud in DitDahDeck), **CI-V USB Echo Back** off, and **DATA MOD** (or

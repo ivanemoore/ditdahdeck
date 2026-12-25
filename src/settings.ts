@@ -178,7 +178,7 @@ export const defaultLogView = (): LogViewSettings => ({
   cols: ['time', 'call', 'freq', 'mode', 'sent', 'rcvd', 'dist', 'ref', 'status', 'notes'], together: true, dualLog: false, dupBandMode: false,
 });
 
-export type RigModel = 'ft710' | 'g90' | 'qmx' | 'trusdx' | 'ic7300' | 'ic705' | 'ic7610' | 'ic9700' | 'ic7100' | 'rigctld' | 'flrig' | 'manual';
+export type RigModel = 'ft710' | 'ft891' | 'ft991' | 'ftdx10' | 'ftdx101d' | 'ftdx101mp' | 'ftx1' | 'ft817' | 'ft857' | 'ft897' | 'g90' | 'x6100' | 'x6200' | 'g106' | 'x5105' | 'qmx' | 'trusdx' | 'ic7300' | 'ic705' | 'ic7610' | 'ic9700' | 'ic7100' | 'rigctld' | 'flrig' | 'manual';
 export interface NetRig { host: string; port: number; maxW: number }
 export const NET_PORTS: Record<string, number> = { rigctld: 4532, flrig: 12345 };
 /** Radios reached over the network (rigctld, FLRig) rather than a serial port. */
@@ -261,7 +261,20 @@ export interface RigProfile {
 }
 export const RIG_MODELS: { id: RigModel; label: string; baud: number; stopBits: 1 | 2; dataMode: 'DATA-U' | 'USB'; bands?: string[] }[] = [
   { id: 'ft710', label: 'Yaesu FT-710', baud: 38400, stopBits: 2, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
+  { id: 'ft891', label: 'Yaesu FT-891', baud: 38400, stopBits: 2, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
+  { id: 'ft991', label: 'Yaesu FT-991 / FT-991A', baud: 38400, stopBits: 2, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6', '2', '70c'] },
+  { id: 'ftdx10', label: 'Yaesu FTDX10', baud: 38400, stopBits: 2, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
+  { id: 'ftdx101d', label: 'Yaesu FTDX101D', baud: 38400, stopBits: 2, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
+  { id: 'ftdx101mp', label: 'Yaesu FTDX101MP', baud: 38400, stopBits: 2, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
+  { id: 'ftx1', label: 'Yaesu FTX-1', baud: 38400, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6', '2', '70c'] },
+  { id: 'ft817', label: 'Yaesu FT-817 / FT-818', baud: 38400, stopBits: 2, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6', '2', '70c'] },
+  { id: 'ft857', label: 'Yaesu FT-857', baud: 38400, stopBits: 2, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6', '2', '70c'] },
+  { id: 'ft897', label: 'Yaesu FT-897', baud: 38400, stopBits: 2, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6', '2', '70c'] },
   { id: 'g90', label: 'Xiegu G90', baud: 19200, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10'] }, // U-D (firmware 1.8+; falls back to USB)
+  { id: 'x6100', label: 'Xiegu X6100', baud: 19200, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
+  { id: 'x6200', label: 'Xiegu X6200', baud: 19200, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
+  { id: 'g106', label: 'Xiegu G106', baud: 19200, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10'] },
+  { id: 'x5105', label: 'Xiegu X5105', baud: 19200, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
   { id: 'qmx', label: 'QRP Labs QMX / QMX+', baud: 38400, stopBits: 1, dataMode: 'USB' },
   { id: 'trusdx', label: '(tr)uSDX', baud: 115200, stopBits: 1, dataMode: 'USB', bands: ['80', '60', '40', '30', '20', '17', '15', '12', '10'] },
   { id: 'ic7300', label: 'Icom IC-7300', baud: 19200, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
@@ -271,7 +284,7 @@ export const RIG_MODELS: { id: RigModel; label: string; baud: number; stopBits: 
   { id: 'ic7100', label: 'Icom IC-7100', baud: 19200, stopBits: 1, dataMode: 'DATA-U' },
   { id: 'rigctld', label: 'Hamlib rigctld (network: any Hamlib radio)', baud: 0, stopBits: 1, dataMode: 'DATA-U' },
   { id: 'flrig', label: 'FLRig (network: any FLRig radio)', baud: 0, stopBits: 1, dataMode: 'DATA-U' },
-  { id: 'manual', label: 'Other radio (no CAT)', baud: 9600, stopBits: 1, dataMode: 'USB' },
+  { id: 'manual', label: 'Other radio, no CAT (Pebble HF, handhelds…)', baud: 9600, stopBits: 1, dataMode: 'USB' },
 ];
 export const rigInfo = (id: RigModel) => RIG_MODELS.find((r) => r.id === id) ?? RIG_MODELS[0];
 
@@ -462,3 +475,6 @@ export function expandMacro(text: string, s: Settings, vars: Record<string, stri
 /** Activation references currently set (what you are activating right now). */
 export const activeRefs = (s: Settings) => s.activations.filter((a) => a.sig && a.ref.trim());
 export const activationLabel = (s: Settings) => activeRefs(s).map((a) => a.ref).join(', ');
+
+/** The FT-817 / FT-818 / FT-857 / FT-897 (Yaesu's older binary CAT). */
+export const isFt817Family = (id: string): id is 'ft817' | 'ft857' | 'ft897' => id === 'ft817' || id === 'ft857' || id === 'ft897';

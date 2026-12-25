@@ -588,6 +588,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label style="width:220px" title="Leave blank for the model's usual address">CI-V address (hex) <input id="civAddr" placeholder="model default" autocapitalize="characters" spellcheck="false" /></label>
     </div>
     <div id="manualBox" class="manualbox" hidden>
+      <div class="row"><label class="grow">Fill in for <select id="mrPreset"><option value="">—</option><option value="pebble">Pebble HF (20 m, 5 W, VOX)</option><option value="uvk5">Quansheng UV-K5 / Baofeng (2 m + 70 cm FM)</option></select></label></div>
       <div class="row">
         <label class="grow">Name <input id="mrName" placeholder="e.g. Quansheng UV-K5" /></label>
         <label style="width:110px">Max power (W) <input id="mrMaxW" type="number" min="0.1" step="0.1" /></label>

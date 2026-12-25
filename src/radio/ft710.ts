@@ -1,8 +1,10 @@
-// Yaesu FT-710 driver.
+// Yaesu "new CAT" driver: the FT-710, and through a model table the FT-891, FT-991/991A, FTDX10, FTDX101D/MP and
+// FTX-1 (src/radio/yaesu-models.ts lists how they differ).
 // Connect to the radio's "Enhanced COM port" (CAT-1). Default CAT-1 RATE is 38400 bps.
 // Command formats follow Yaesu's CAT reference for the FT-710 / FTDX10 family.
 import { emptyState, type Mode, type Radio, type RadioCapabilities, type RadioState, type RigControl, type Transport } from './types';
 import { YaesuAsciiLink } from './yaesu-ascii';
+import { formatFtx1Power, interpCal, parseFtx1Power, YAESU_MODELS, type YaesuModel } from './yaesu-models';
 
 const MODE_TO_CODE: Partial<Record<Mode, string>> = {
   LSB: '1', USB: '2', CW: '3', FM: '4', AM: '5', RTTY: '6', 'CW-R': '7',
@@ -14,8 +16,7 @@ const CODE_TO_MODE: Record<string, Mode> = {
 };
 
 // Approximate meter calibrations (0..255 raw). Refine against your own radio later.
-export function sMeterLabel(raw: number): string {
-  const S9 = 130;
+export function sMeterLabel(raw: number, S9 = 130): string {
   if (raw <= S9) return `S${Math.max(0, Math.min(9, Math.round((raw / S9) * 9)))}`;
   const over = Math.round(((raw - S9) / (255 - S9)) * 60 / 5) * 5;
   return over <= 0 ? 'S9' : `S9+${over}`;
@@ -69,14 +70,15 @@ export function cwDurationMs(text: string, wpm: number): number {
 export interface Ft710Options {
   pollMs?: number;
   cwMemorySlot?: 1 | 2 | 3 | 4 | 5; // keyer memory used as a buffer for keyboard CW
+  /** Which Yaesu radio (default the FT-710). */
+  model?: YaesuModel;
 }
 
 export class Ft710 implements Radio {
-  readonly caps: RadioCapabilities = {
-    modes: ['LSB', 'USB', 'CW', 'CW-R', 'AM', 'FM', 'DATA-U', 'DATA-L', 'RTTY'],
-    maxPowerW: 100, minPowerW: 5, hasTuner: true, hasCwTextSend: true,
-    bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'],
-  };
+  readonly caps: RadioCapabilities;
+  readonly model: YaesuModel;
+  /** FTX-1: which head is on (1 = Field head, tenths of a watt; 2 = SPA-1, watts). */
+  private head: 1 | 2 = 1;
   state: RadioState = emptyState();
   onState: ((s: RadioState) => void) | null = null;
   onLog: ((dir: 'tx' | 'rx' | 'info' | 'err', text: string) => void) | null = null;
@@ -86,10 +88,17 @@ export class Ft710 implements Radio {
   private pollCount = 0;
   private holdPollUntil = 0;
   private cwAbort = false;
-  private opts: Required<Ft710Options>;
+  private opts: Required<Omit<Ft710Options, 'model'>>;
 
   constructor(private transport: Transport, opts: Ft710Options = {}) {
-    this.opts = { pollMs: 200, cwMemorySlot: 5, ...opts };
+    this.model = opts.model ?? YAESU_MODELS.ft710;
+    this.caps = {
+      modes: ['LSB', 'USB', 'CW', 'CW-R', 'AM', 'FM', 'DATA-U', 'DATA-L', 'RTTY'],
+      maxPowerW: this.model.maxW, minPowerW: this.model.minW, hasTuner: this.model.hasTuner, hasCwTextSend: true,
+      bands: [...this.model.bands],
+    };
+    const { model: _m, ...rest } = opts;
+    this.opts = { pollMs: 200, cwMemorySlot: 5, ...rest };
     this.link = new YaesuAsciiLink(transport);
     this.link.onAnswer = (a) => this.parse(a);
     this.link.onLog = (d, t) => this.onLog?.(d, t);
@@ -109,22 +118,32 @@ export class Ft710 implements Radio {
     const cmd = a.slice(0, 2);
     const body = a.slice(2, -1);
     switch (cmd) {
-      case 'ID':
-        this.update({ model: body === '0800' ? 'FT-710' : `Yaesu (ID ${body})` });
+      case 'ID': {
+        const known = Object.values(YAESU_MODELS).find((m) => m.ids.includes(body));
+        this.update({ model: known ? known.label : `Yaesu (ID ${body})` });
+        if (known && known.id !== this.model.id) this.onLog?.('info', `The radio says it's an ${known.label}, but Settings has the ${this.model.label}: pick the right model in Settings → Radio`);
         break;
+      }
       case 'FA':
         if (this.state.vfo === 'A') this.update({ freqHz: parseInt(body, 10) });
         break;
       case 'FB':
         if (this.state.vfo === 'B') this.update({ freqHz: parseInt(body, 10) });
         break;
-      case 'IF': // IF + P1(3) + freq(9) + clar(5) + rxclar + txclar + mode + ...
-        if (body.length >= 20 && performance.now() >= this.holdPollUntil) { // ignore answers queued before a set
-          const freq = parseInt(body.slice(3, 12), 10);
-          const mode = CODE_TO_MODE[body[19]] ?? 'OTHER';
+      case 'IF': { // IF + P1(3, or 5 on the FTX-1) + freq(9) + clar(5) + rxclar + txclar + mode + ...
+        const o = this.model.ifP1;
+        if (body.length >= o + 17 && performance.now() >= this.holdPollUntil) { // ignore answers queued before a set
+          const freq = parseInt(body.slice(o, o + 9), 10);
+          const mode = CODE_TO_MODE[body[o + 16]] ?? 'OTHER';
           this.update({ ...(this.state.vfo === 'A' && freq ? { freqHz: freq } : {}), mode });
+          if (this.model.clar !== 'cf') {
+            this.ctl.clar = parseInt(body.slice(o + 9, o + 14), 10) || 0;
+            this.ctl.rit = body[o + 14] === '1' ? 1 : 0;
+            this.ctl.xit = body[o + 15] === '1' ? 1 : 0;
+          }
         }
         break;
+      }
       case 'MD':
         if (body.length >= 2 && performance.now() >= this.holdPollUntil) this.update({ mode: CODE_TO_MODE[body[1]] ?? 'OTHER' });
         break;
@@ -132,7 +151,16 @@ export class Ft710 implements Radio {
         this.update({ tx: body !== '0' });
         break;
       case 'PC':
-        this.update({ powerW: parseInt(body, 10) });
+        if (this.model.power === 'ftx1') {
+          const p = parseFtx1Power(body);
+          if (p) {
+            if (p.head !== this.head) { this.head = p.head; this.caps.maxPowerW = p.head === 2 ? 100 : 10; this.caps.minPowerW = p.head === 2 ? 5 : 0.5; }
+            this.update({ powerW: p.watts });
+          }
+        } else this.update({ powerW: parseInt(body, 10) });
+        break;
+      case 'FT': // FT-991: TX VFO (0 = A, 1 = B): split when transmitting on B
+        if (this.model.split === 'ft' && body) this.update({ split: body === '1' });
         break;
       case 'VS':
         this.update({ vfo: body === '1' ? 'B' : 'A' });
@@ -150,16 +178,21 @@ export class Ft710 implements Radio {
       }
       case 'SM': {
         const raw = parseInt(body.slice(1, 4), 10);
-        if (!Number.isNaN(raw)) this.update({ sMeter: raw / 255, sLabel: sMeterLabel(raw) });
+        if (!Number.isNaN(raw)) this.update({ sMeter: raw / 255, sLabel: sMeterLabel(raw, this.model.s9) });
         break;
       }
       case 'RM': {
         const meter = body[0];
         const raw = parseInt(body.slice(1, 4), 10);
         if (Number.isNaN(raw)) break;
-        if (meter === '5') { const w = poWattsFromRaw(raw); this.update({ poMeter: Math.min(1, w / 100), poWatts: Math.round(w * 10) / 10, poRaw: raw }); }
-        // VDD: Hamlib's FT-710 calibration, 192 = 13.8 V (linear from 0).
-        if (meter === '8') this.update({ supplyV: Math.round((raw * 13.8 / 192) * 10) / 10 });
+        if (meter === '5') {
+          if (this.model.po.length) {
+            const w = Math.max(0, Math.min(this.caps.maxPowerW * 1.3, interpCal(this.model.po, raw)));
+            this.update({ poMeter: Math.min(1, w / this.caps.maxPowerW), poWatts: Math.round(w * 10) / 10, poRaw: raw });
+          } else this.update({ poMeter: raw / 255, poRaw: raw });
+        }
+        // VDD: Hamlib's calibration for the model (FT-710: 192 = 13.8 V, linear from 0).
+        if (meter === '8' && this.model.vd.length) this.update({ supplyV: Math.round(interpCal(this.model.vd, raw) * 10) / 10 });
         if (meter === '6') {
           const swr = swrFromRaw(raw);
           this.update({ swrMeter: raw / 255, swrLabel: swr >= 9.9 ? '∞' : swr.toFixed(1) });
@@ -183,7 +216,7 @@ export class Ft710 implements Radio {
       throw new Error('No reply from the radio. Check you picked the Enhanced COM port and that CAT-1 RATE matches the baud rate.');
     }
     await this.link.send('AI0;'); // we poll; auto-info would only add noise
-    for (const q of ['VS;', 'IF;', 'PC;', 'KS;', 'KP;', 'TX;']) {
+    for (const q of [...(this.model.vs ? ['VS;'] : []), 'IF;', 'PC;', 'KS;', 'KP;', 'TX;']) {
       try { await this.link.query(q); } catch (e) { this.onLog?.('err', (e as Error).message); }
     }
     if (this.state.vfo === 'B') { try { await this.link.query('FB;'); } catch { /* ignore */ } }
@@ -207,7 +240,12 @@ export class Ft710 implements Radio {
           } else {
             await this.link.query('SM0;', 'SM');
           }
-          if (this.pollCount % 10 === 0) { await this.link.query('PC;'); await this.link.query('VS;'); await this.link.query('RM8;', 'RM8'); await this.link.query('ST;', 'ST'); }
+          if (this.pollCount % 10 === 0) {
+            await this.link.query('PC;');
+            if (this.model.vs) await this.link.query('VS;');
+            if (this.model.vd.length) await this.link.query('RM8;', 'RM8');
+            if (this.model.split === 'ft') await this.link.query('FT;', 'FT'); else await this.link.query('ST;', 'ST');
+          }
           if (this.pollCount % 25 === 0) await this.link.query('KS;');
         } catch (e) {
           if (this.polling) this.onLog?.('err', (e as Error).message);
@@ -239,7 +277,7 @@ export class Ft710 implements Radio {
 
   async setMode(m: Mode): Promise<void> {
     const code = MODE_TO_CODE[m];
-    if (!code) throw new Error(`Mode ${m} not supported on FT-710`);
+    if (!code) throw new Error(`Mode ${m} not supported on the ${this.model.label}`);
     this.hold();
     this.update({ mode: m });
     await this.link.send(`MD0${code};`);
@@ -252,12 +290,19 @@ export class Ft710 implements Radio {
   }
 
   async setPower(w: number): Promise<void> {
+    if (this.model.power === 'ftx1') {
+      w = Math.max(this.caps.minPowerW, Math.min(this.caps.maxPowerW, this.head === 1 ? Math.round(w * 10) / 10 : Math.round(w)));
+      this.update({ powerW: w });
+      await this.link.send(formatFtx1Power(this.head, w));
+      return;
+    }
     w = Math.round(Math.max(this.caps.minPowerW, Math.min(this.caps.maxPowerW, w)));
     this.update({ powerW: w });
     await this.link.send(`PC${String(w).padStart(3, '0')};`);
   }
 
   async selectVfo(v: 'A' | 'B'): Promise<void> {
+    if (!this.model.vs && v === 'B') throw new Error(`The ${this.model.label} can't switch VFOs over CAT: DitDahDeck stays on VFO-A`);
     await this.link.send(`VS${v === 'B' ? 1 : 0};`);
     this.update({ vfo: v });
     await this.link.query(v === 'B' ? 'FB;' : 'FA;');
@@ -272,7 +317,7 @@ export class Ft710 implements Radio {
 
   async tune(): Promise<void> {
     // Internal tuner: start tuning. The FT-710 uses AC003 (AC002 is the FTDX10/FT-991 code; the FT-710 ignores it).
-    await this.link.send('AC003;');
+    await this.link.send(this.model.tune);
   }
 
   /** CW pitch (Hz): KP 00–75 = 300–1050 Hz in 10 Hz steps. */
@@ -284,6 +329,7 @@ export class Ft710 implements Radio {
 
   /** Receive filter width (Hz): the nearest width in the table for the current mode (SH0). */
   async setFilterHz(hz: number): Promise<void> {
+    if (!this.model.family710) return; // other models have their own width tables
     const m = this.state.mode;
     if (m === 'AM' || m === 'FM') return;
     const table = m.startsWith('CW') || m.startsWith('RTTY') ? CW_WIDTHS : SSB_WIDTHS;
@@ -344,7 +390,7 @@ export class Ft710 implements Radio {
       await this.link.send(`KM${slot}${chunk}};`);
       // Read the memory back. If the memory is set to MESSAGE the radio answers "?" to the KM write (which may
       // land on whichever request is waiting) and the memory won't hold our text, so check the contents.
-      const refused = `The FT-710 didn't accept the text into CW memory ${slot}. On the radio, set CW memory ${slot} to TEXT (CW SETTING → KEYER), then try again.`;
+      const refused = `The ${this.model.label} didn't accept the text into CW memory ${slot}. On the radio, set CW memory ${slot} to TEXT (CW SETTING → KEYER), then try again.`;
       let back = '';
       try { back = await this.link.query(`KM${slot};`); } catch { /* a "?" for the write can land here */ }
       if (!back) { try { back = await this.link.query(`KM${slot};`); } catch { throw new Error(refused); } }
@@ -361,6 +407,7 @@ export class Ft710 implements Radio {
   // ---------------- Rig panel controls (FT-710 / FTDX10 CAT) ----------------
   private ctl: Record<string, number> = {};
   controls(): RigControl[] {
+    if (!this.model.family710) return this.basicControls();
     const m = this.state.mode;
     const cwLike = m.startsWith('CW') || m.startsWith('RTTY');
     const widths = cwLike ? CW_WIDTHS : SSB_WIDTHS;
@@ -395,6 +442,25 @@ export class Ft710 implements Radio {
     return out;
   }
 
+  /** FT-891, FT-991 and FTX-1: the controls whose commands are the same as the FT-710's. */
+  private basicControls(): RigControl[] {
+    const out: RigControl[] = [
+      { id: 'pre', label: 'Preamp', kind: 'select', group: 'Receive', options: [{ v: 0, label: 'IPO' }, { v: 1, label: 'AMP 1' }, ...(this.model.id === 'ft891' ? [] : [{ v: 2, label: 'AMP 2' }])] },
+      { id: 'att', label: 'ATT', kind: 'select', group: 'Receive', options: [{ v: 0, label: 'Off' }, { v: 1, label: 'On' }] },
+      { id: 'agc', label: 'AGC', kind: 'select', group: 'Receive', options: [{ v: 0, label: 'Off' }, { v: 1, label: 'Fast' }, { v: 2, label: 'Mid' }, { v: 3, label: 'Slow' }, { v: 4, label: 'Auto' }] },
+      { id: 'nb', label: 'NB', kind: 'toggle', group: 'Noise' },
+      { id: 'nr', label: 'DNR', kind: 'toggle', group: 'Noise' },
+      { id: 'dnf', label: 'Auto notch', kind: 'toggle', group: 'Noise' },
+      { id: 'split', label: 'Split', kind: 'toggle', group: 'Transmit' },
+    ];
+    if (this.model.clar !== 'rc') out.push({ id: 'rit', label: 'RIT', kind: 'toggle', group: 'Transmit' }, { id: 'xit', label: 'XIT', kind: 'toggle', group: 'Transmit' });
+    out.push(
+      { id: 'clar', label: 'Clarifier', kind: 'range', group: 'Transmit', min: -2000, max: 2000, step: 10, unit: 'Hz', ...(this.model.clar === 'rc' ? { hint: 'Turn the clarifier on at the radio: the FT-891 can only set its offset over CAT' } : {}) },
+      { id: 'clarclr', label: 'Clear', kind: 'button', group: 'Transmit' },
+    );
+    return out;
+  }
+
   async readControls(): Promise<Record<string, number>> {
     const q = async (cmd: string, prefix: string, parse: (body: string) => number, id: string) => {
       try { const a = await this.link.query(cmd, prefix); this.ctl[id] = parse(a.slice(prefix.length, -1)); } catch { /* not supported */ }
@@ -415,7 +481,9 @@ export class Ft710 implements Radio {
     await q('BC0;', 'BC0', n, 'dnf');
     await q('BP00;', 'BP00', n, 'notch');
     await q('BP01;', 'BP01', (b) => n(b) * 10, 'notchf');
+    if (this.model.split === 'ft') { await q('FT;', 'FT', (b) => (b === '1' ? 1 : 0), 'split'); return this.readClarFromIf(); }
     await q('ST;', 'ST', (b) => (n(b) ? 1 : 0), 'split');
+    if (this.model.clar !== 'cf') return this.readClarFromIf();
     // RIT and XIT: the FT-710 has no RT/XT commands; both are the clarifier's RX/TX switches (CF000 → CF000 r x 000).
     try {
       const a = await this.link.query('CF000;', 'CF000');
@@ -424,6 +492,12 @@ export class Ft710 implements Radio {
       this.ctl.xit = b[1] === '1' ? 1 : 0;
     } catch { /* not supported */ }
     await q('CF001;', 'CF001', (b) => n(b), 'clar');
+    return { ...this.ctl };
+  }
+
+  /** RIT/XIT state and the clarifier offset from the IF answer (radios without the CF command). */
+  private async readClarFromIf(): Promise<Record<string, number>> {
+    try { await this.link.query('IF;'); } catch { /* keep what we have */ }
     return { ...this.ctl };
   }
 
@@ -440,6 +514,13 @@ export class Ft710 implements Radio {
       rit: () => `CF000${v ? 1 : 0}${this.ctl.xit ? 1 : 0}000;`, xit: () => `CF000${this.ctl.rit ? 1 : 0}${v ? 1 : 0}000;`,
       clar: () => `CF001${sgn(v)}${d(v, 4)};`, clarclr: () => 'RC;',
     };
+    if (this.model.split === 'ft') cmd.split = () => (v ? 'FT3;' : 'FT2;');
+    if (this.model.clar !== 'cf') {
+      // RT/XT switches (not on the FT-891), offset with RC (clear) then RU/RD (up/down from zero)
+      cmd.rit = () => `RT${v ? 1 : 0};`;
+      cmd.xit = () => `XT${v ? 1 : 0};`;
+      cmd.clar = () => (Math.round(v) === 0 ? 'RC;' : `RC;${v < 0 ? 'RD' : 'RU'}${d(v, 4)};`);
+    }
     const c = cmd[id];
     if (!c) throw new Error(`Unknown control ${id}`);
     this.hold();

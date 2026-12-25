@@ -1,6 +1,8 @@
 // First-run setup: callsign and grid, radio, audio devices, then a short "what next". Shown the first time the
 // app opens without a callsign; Settings → Station → "Run setup again" brings it back.
 import { listAudioDevices, guessRadioDevice } from '../ft8/engine';
+import { YAESU_MODELS } from '../radio/yaesu-models';
+import { XIEGU_MODELS } from '../radio/g90';
 import { icon } from './icons';
 import { RIG_MODELS, rigInfo, type RigModel, type Settings } from '../settings';
 import { defaultRigAuto, seedPower, type RigAutoSettings } from '../rigauto';
@@ -19,7 +21,12 @@ const CALL_RE = /^[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,3}[A-Z](\/[A-Z0-9]{1,4})?$|^[A-Z0
 const GRID_RE = /^[A-R]{2}[0-9]{2}([A-X]{2})?$/i;
 
 const ICOM_NOTE = 'One USB cable gives CAT (CI-V) and a sound card. In the radio\'s menu set CI-V USB Baud Rate to Auto (or match the baud here), CI-V USB Echo Back off, and DATA MOD to USB for FT8.';
+export const FT817_NOTE = 'CAT cable to the ACC (FT-817/818) or CAT jack (FT-857/897); set CAT RATE in the menu to match (38400 is quickest). No USB sound card: FT8 needs an audio interface on the DATA jack, with DIG mode set to USER-U in the menu. Power is set on the radio, not over CAT.';
 const RADIO_NOTES: Record<RigModel, string> = {
+  ft891: YAESU_MODELS.ft891.note, ft991: YAESU_MODELS.ft991.note, ftdx10: YAESU_MODELS.ftdx10.note, ftdx101d: YAESU_MODELS.ftdx101d.note,
+  ftdx101mp: YAESU_MODELS.ftdx101mp.note, ftx1: YAESU_MODELS.ftx1.note,
+  ft817: FT817_NOTE, ft857: FT817_NOTE, ft897: FT817_NOTE,
+  x6100: XIEGU_MODELS.x6100.note, x6200: XIEGU_MODELS.x6200.note, g106: XIEGU_MODELS.g106.note, x5105: XIEGU_MODELS.x5105.note,
   ft710: 'Use the Enhanced COM port for CAT, and set the radio\'s CAT-1 RATE to 38400. For FT8 and the other data modes set DATA MOD SOURCE to USB (rear).',
   g90: 'CAT goes to the COMM port (CI-V 0x70, 19200 baud). FT8 and the other data modes need an audio interface such as a Digirig. Turn the radio on before pressing Connect.',
   qmx: 'One USB cable gives CAT and a sound card. Power follows the supply voltage.',

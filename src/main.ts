@@ -6,7 +6,10 @@ import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { BANDS, bandOf, CW_SEGMENTS, FT4_FREQS, FT8_FREQS, inPhoneSegment, otherFreqs } from './bands';
 import { cwDurationMs, Ft710 } from './radio/ft710';
-import { G90 } from './radio/g90';
+import { G90, isXiegu, XIEGU_MODELS, type XieguModelId } from './radio/g90';
+import { Ft817 } from './radio/ft817';
+import { SimFt817Transport } from './transport/sim-ft817';
+import { isYaesuNew, yaesuModel } from './radio/yaesu-models';
 import { SimG90Transport } from './transport/sim-g90';
 import { Qmx } from './radio/qmx';
 import { TrUsdx } from './radio/trusdx';
@@ -28,7 +31,7 @@ import { COMMENT_PROGRAMS, DATA_MODES, filterSpots, hotaSource, modeClass, modeK
 import { flushQueue, queuedSpots, queueFailed, routeFor, sendSelfSpots, type SelfSpot, type SpotResult } from './spots/selfspot';
 import { isRecording, loadClip, playClip, saveClip, startRecording, stopClip, stopRecording } from './voice';
 import { cachedRef, lookupRef, nearbyRefs, normGrid, offlineRefSets, saveRefsForOffline, searchRefs, type NearbyRef, type RefInfo } from './spots/refs';
-import { isIcom, isNetRig, NET_PORTS } from './settings';
+import { isFt817Family, isIcom, isNetRig, NET_PORTS } from './settings';
 import { Icom, icomModel } from './radio/icom';
 import { RigctldRadio } from './radio/rigctld';
 import { FlrigRadio } from './radio/flrig';
@@ -1802,7 +1805,7 @@ async function connectRadioNow(ask: boolean): Promise<void> {
   portChosen = null;
   try {
     const t = isAndroid() && settings.phone.useBluetooth ? await pickBluetooth(portAskNow)
-      : await pickSerial({ baudRate: settings.baudRate, stopBits: settings.stopBits, ...catLines(), usbVendorIds: settings.rig === 'ft710' || isIcom(settings.rig) ? [SILABS] : undefined,
+      : await pickSerial({ baudRate: settings.baudRate, stopBits: settings.stopBits, ...catLines(), usbVendorIds: isYaesuNew(settings.rig) || isIcom(settings.rig) ? [SILABS] : undefined,
         portKey: portAskNow ? undefined : cp.key || undefined });
     if (t instanceof AndroidUsbTransport) portChosen = { key: usbKey(t.dev), label: usbLabel(t.dev), auto: t.autoPicked };
     lastUsbDev = t instanceof AndroidUsbTransport ? { dev: t.dev, baudRate: settings.baudRate, stopBits: settings.stopBits } : null;
@@ -1819,13 +1822,19 @@ $('#btnDemo').addEventListener('click', () => {
   // Icom: the CI-V simulator (it answers at the G90's address).
   const ic = icomModel(settings.rig);
   if (ic) { void attach(new Icom(Object.assign(new SimG90Transport(), { vd: 130 }), ic, { address: 0x70 })); return; }
+  // Other Xiegus: the same CI-V simulator, at its address. FT-817 family: the binary-CAT simulator.
+  if (isXiegu(settings.rig) && settings.rig !== 'g90') { catTransport = new SimG90Transport(); void attach(new G90(catTransport, { model: XIEGU_MODELS[settings.rig as XieguModelId], address: 0x70 })); return; }
+  if (isFt817Family(settings.rig)) { void attach(makeRadio(new SimFt817Transport())); return; }
+  if (isYaesuNew(settings.rig) && settings.rig !== 'ft710') { const m = yaesuModel(settings.rig); void attach(makeRadio(Object.assign(new SimFt710Transport(), { id: m.ids[0], ftx1: m.id === 'ftx1', pc: Math.min(50, m.maxW) }))); return; }
   void attach(settings.rig === 'manual' ? makeManual() : makeRadio(settings.rig === 'g90' ? new SimG90Transport() : settings.rig === 'qmx' ? new SimQmxTransport() : settings.rig === 'trusdx' ? new SimTrUsdxTransport() : new SimFt710Transport()));
 });
 function makeRadio(t: Transport): Radio & { stopCw?: () => void } {
   catTransport = t;
   const ic = icomModel(settings.rig);
   if (ic) return new Icom(t, ic, { address: settings.civAddr });
-  return settings.rig === 'g90' ? new G90(t) : settings.rig === 'qmx' ? new Qmx(t) : settings.rig === 'trusdx' ? new TrUsdx(t) : new Ft710(t, { cwMemorySlot: settings.cwSlot });
+  if (isXiegu(settings.rig)) { const m = XIEGU_MODELS[settings.rig as XieguModelId]; return new G90(t, { model: m, address: settings.civAddr ?? m.address }); }
+  if (isFt817Family(settings.rig)) return new Ft817(t, settings.rig);
+  return settings.rig === 'qmx' ? new Qmx(t) : settings.rig === 'trusdx' ? new TrUsdx(t) : new Ft710(t, { cwMemorySlot: settings.cwSlot, model: yaesuModel(isYaesuNew(settings.rig) ? settings.rig : 'ft710') });
 }
 /** Fit the rig bar to what the connected radio can do. */
 function applyCaps(r: Radio) {
@@ -1879,6 +1888,9 @@ function choose<T>(title: string, hint: string, items: { label: string; sub?: st
 }
 const portHint = () => settings.rig === 'g90'
   ? 'Pick the USB serial adapter plugged into the G90 head\'s COMM port (often CH340 or CP2102).'
+  : isXiegu(settings.rig) ? `Pick the ${rigInfo(settings.rig).label}'s USB serial port (or the adapter on its CI-V jack).`
+  : isFt817Family(settings.rig) ? `Pick the USB serial port of the CAT cable on the ${rigInfo(settings.rig).label}.`
+  : isYaesuNew(settings.rig) && settings.rig !== 'ft710' ? `The ${rigInfo(settings.rig).label} shows two ports. Pick the Enhanced COM port, usually the first.`
   : settings.rig === 'qmx' ? 'Pick the QMX\'s USB serial port (it appears with a USB sound card; pick the serial one).'
   : settings.rig === 'trusdx' ? 'Pick the (tr)uSDX\'s USB serial port (usually CH340 / USB-SERIAL).'
   : 'The FT-710 shows two ports. Pick the Enhanced COM port (CAT-1), usually the first.';
@@ -1979,7 +1991,7 @@ function renderKeyPortSelect() {
   // The over-CAT choice and the notes are for the radio picked in Settings.
   const rig = ($('#sRig') as HTMLSelectElement).value as RigModel;
   const catOpt = ($('#sCwKey') as HTMLSelectElement).querySelector('option[value=cat]') as HTMLOptionElement;
-  const noCatCw = rig === 'g90' || rig === 'trusdx';
+  const noCatCw = isXiegu(rig) || rig === 'trusdx' || isFt817Family(rig);
   catOpt.textContent = noCatCw ? `Over CAT (the ${rigInfo(rig).label} can't: use DTR or RTS)` : rig === 'qmx' ? 'The QMX\'s text buffer, over CAT' : 'Radio\'s keyer memory, over CAT';
   catOpt.disabled = noCatCw;
   if (noCatCw && ($('#sCwKey') as HTMLSelectElement).value === 'cat') ($('#sCwKey') as HTMLSelectElement).value = 'dtr';
@@ -2797,7 +2809,7 @@ function currentProfile(name: string): RigProfile {
     powerW: st.connected && st.powerW !== null ? st.powerW : undefined, ft8Input: settings.ft8.input, ft8Output: settings.ft8.output,
     ft8Level: settings.ft8.level, cqMod: settings.ft8.cqMod, vkSource: settings.vk.source, catPort: { ...settings.catPort },
     manualRig: settings.rig === 'manual' && settings.manualRig ? { ...settings.manualRig } : undefined,
-    netRig: isNetRig(settings.rig) && settings.netRig ? { ...settings.netRig } : undefined, civAddr: isIcom(settings.rig) ? settings.civAddr : undefined };
+    netRig: isNetRig(settings.rig) && settings.netRig ? { ...settings.netRig } : undefined, civAddr: isIcom(settings.rig) || isXiegu(settings.rig) ? settings.civAddr : undefined };
 }
 function renderProfiles() {
   const sel = $('#profSel') as HTMLSelectElement;
@@ -2816,7 +2828,7 @@ async function applyProfile(name: string) {
   if (p.serialLines) settings.serialLines = { ...defaultSerialLines(), ...p.serialLines };
   if (p.manualRig) settings.manualRig = { ...p.manualRig };
   if (p.netRig) settings.netRig = { ...p.netRig };
-  if (isIcom(p.rig)) settings.civAddr = p.civAddr;
+  if (isIcom(p.rig) || isXiegu(p.rig)) settings.civAddr = p.civAddr;
   settings.ft8 = { ...settings.ft8, input: p.ft8Input, output: p.ft8Output, level: p.ft8Level, cqMod: p.cqMod };
   settings.vk = { ...settings.vk, source: p.vkSource };
   if (p.catPort) settings.catPort = { ...p.catPort };

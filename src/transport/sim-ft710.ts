@@ -11,6 +11,8 @@ export class SimFt710Transport implements Transport {
   private open_ = false;
   // radio state
   fa = 14_074_000; fb = 7_074_000; mode = 'C'; tx = 0; pc = 50; vs = 0; ks = 22; st = 0;
+  /** Other Yaesu models (tests): ID answer, the FTX-1's 5-digit IF channel and PC1/PC2 power, FT split, RT/XT clarifier. */
+  id = '0800'; ftx1 = false; ftxHead: 1 | 2 = 1; ft = 0; rt = 0; xt = 0; clar = 0;
   keyer: Record<string, string> = {};
   played: string[] = [];
   bkin = false;
@@ -44,18 +46,25 @@ export class SimFt710Transport implements Transport {
   private exec(c: string) {
     const pk = Object.keys(this.panel).sort((a, b) => b.length - a.length).find((k) => c.startsWith(k));
     if (pk) { if (c === pk) this.reply(`${this.panel[pk]};`); else this.panel[pk] = c; return; }
-    if (c === 'RC') { this.panel.CF001 = 'CF001+0000'; return; }
+    if (c === 'RC') { this.panel.CF001 = 'CF001+0000'; this.clar = 0; return; }
     const cmd = c.slice(0, 2), p = c.slice(2);
     const n9 = (n: number) => String(n).padStart(9, '0');
     switch (cmd) {
-      case 'ID': return this.reply('ID0800;');
+      case 'ID': return this.reply(`ID${this.id};`);
+      case 'FT': if (p) { this.ft = p === '3' ? 1 : 0; return; } return this.reply(`FT${this.ft};`);
+      case 'RT': if (p) { this.rt = +p; return; } return this.reply(`RT${this.rt};`);
+      case 'XT': if (p) { this.xt = +p; return; } return this.reply(`XT${this.xt};`);
+      case 'RU': this.clar += +p; return;
+      case 'RD': this.clar -= +p; return;
       case 'AI': return;
       case 'FA': if (p) { this.fa = +p; return; } return this.reply(`FA${n9(this.fa)};`);
       case 'FB': if (p) { this.fb = +p; return; } return this.reply(`FB${n9(this.fb)};`);
       case 'MD': if (p.length === 2) { this.mode = p[1]; return; } return this.reply(`MD0${this.mode};`);
-      case 'IF': return this.reply(`IF001${n9(this.fa)}+000000${this.mode}00000;`);
+      case 'IF': return this.reply(`IF${this.ftx1 ? '00001' : '001'}${n9(this.fa)}${this.clar < 0 ? '-' : '+'}${String(Math.abs(this.clar)).padStart(4, '0')}${this.rt}${this.xt}${this.mode}00000;`);
       case 'TX': if (p) { this.tx = +p; return; } return this.reply(`TX${this.tx};`);
-      case 'PC': if (p) { this.pc = +p; return; } return this.reply(`PC${String(this.pc).padStart(3, '0')};`);
+      case 'PC':
+        if (this.ftx1) { if (p) { this.pc = parseFloat(p.slice(1)); return; } return this.reply(`PC${this.ftxHead}${this.ftxHead === 1 && this.pc % 1 ? this.pc.toFixed(1) : String(Math.round(this.pc)).padStart(3, '0')};`); }
+        if (p) { this.pc = +p; return; } return this.reply(`PC${String(this.pc).padStart(3, '0')};`);
       case 'VS': if (p) { this.vs = +p; return; } return this.reply(`VS${this.vs};`);
       case 'SV': [this.fa, this.fb] = [this.fb, this.fa]; return;
       case 'ST': if (p) { this.st = +p; return; } return this.reply(`ST${this.st};`);

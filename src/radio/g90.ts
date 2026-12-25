@@ -1,4 +1,6 @@
-// Xiegu G90 driver (CI-V). Default address 0x70, 19200 bps, cable to the display head's COMM port.
+// Xiegu CI-V driver: the G90, and through XIEGU_MODELS the X6100, X6200, G106 and X5105 (addresses, power and bands
+// from Hamlib's rigs/icom/xiegu.c and the radios' specs). G90: default address 0x70, 19200 bps, cable to the display
+// head's COMM port.
 // Supported per the Xiegu/Radioddity CI-V table: 03/05 freq, 04/06 mode, 07 VFO, 15 02/11/12 meters,
 // 14 0A power, 1C 00 PTT, 1C 01 tuner, 26 mode + data (U-D / L-D, firmware 1.8+). No CW-text keyer over CAT.
 import { emptyState, type Mode, type Radio, type RadioCapabilities, type RadioState, type RigControl, type Transport } from './types';
@@ -7,7 +9,23 @@ import { swrFromRaw } from './ft710';
 
 const MODE_TO_CODE: Partial<Record<Mode, number>> = { LSB: 0x00, USB: 0x01, AM: 0x02, CW: 0x03, 'CW-R': 0x07 };
 const CODE_TO_MODE: Record<number, Mode> = { 0x00: 'LSB', 0x01: 'USB', 0x02: 'AM', 0x03: 'CW', 0x05: 'FM', 0x07: 'CW-R' };
-const MAX_W = 20;
+export type XieguModelId = 'g90' | 'x6100' | 'x6200' | 'g106' | 'x5105';
+export interface XieguModel {
+  id: XieguModelId; label: string; address: number; maxW: number; minW: number; bands: string[];
+  /** AGC codes: the G90's (0 off, 1 fast, 2 slow, 3 auto) or Icom's usual (1 fast, 2 mid, 3 slow). */
+  agc: 'g90' | 'icom';
+  hasTuner: boolean;
+  note: string;
+}
+const HF = ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10'];
+export const XIEGU_MODELS: Record<XieguModelId, XieguModel> = {
+  g90: { id: 'g90', label: 'G90', address: 0x70, maxW: 20, minW: 1, bands: HF, agc: 'g90', hasTuner: true, note: '' },
+  x6100: { id: 'x6100', label: 'X6100', address: 0xa4, maxW: 10, minW: 1, bands: [...HF, '6'], agc: 'icom', hasTuner: true, note: 'X6100: one USB cable gives CAT and a sound card. Its CI-V address is 0xA4 (Settings → Radio if you changed it); set the CI-V baud in its menu to match.' },
+  x6200: { id: 'x6200', label: 'X6200', address: 0xa4, maxW: 8, minW: 1, bands: [...HF, '6'], agc: 'icom', hasTuner: true, note: 'X6200: one USB cable gives CAT and a sound card. Its CI-V address is 0xA4 (Settings → Radio if you changed it); set the CI-V baud in its menu to match.' },
+  g106: { id: 'g106', label: 'G106', address: 0x70, maxW: 5, minW: 1, bands: HF, agc: 'g90', hasTuner: false, note: 'G106: CAT over CI-V (address 0x70 unless you changed it). For FT8 use its USB sound card if your unit has one, or an audio interface.' },
+  x5105: { id: 'x5105', label: 'X5105', address: 0x70, maxW: 5, minW: 1, bands: [...HF, '6'], agc: 'icom', hasTuner: true, note: 'X5105: CAT over CI-V (address 0x70), 19200 baud. FT8 needs an audio interface (e.g. a Digirig).' },
+};
+export const isXiegu = (id: string): boolean => id in XIEGU_MODELS;
 
 /** Icom-style S-meter scale: S0 = 0, S9 = 120, S9+60 = 241. */
 export function civSLabel(raw: number): string {
@@ -16,16 +34,11 @@ export function civSLabel(raw: number): string {
   return over <= 0 ? 'S9' : `S9+${Math.min(60, over)}`;
 }
 
-export interface G90Options { address?: number; pollMs?: number }
+export interface G90Options { address?: number; pollMs?: number; model?: XieguModel }
 
 export class G90 implements Radio {
-  readonly caps: RadioCapabilities = {
-    modes: ['LSB', 'USB', 'CW', 'CW-R', 'AM', 'DATA-U', 'DATA-L'],
-    modeLabels: { 'DATA-U': 'U-D', 'DATA-L': 'L-D' },
-    // HF only: 160–10 m (no 6 m).
-    bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10'],
-    maxPowerW: MAX_W, minPowerW: 1, hasTuner: true, hasCwTextSend: false,
-  };
+  readonly caps: RadioCapabilities;
+  readonly model: XieguModel;
   state: RadioState = emptyState();
   onState: ((s: RadioState) => void) | null = null;
   onLog: ((dir: 'tx' | 'rx' | 'info' | 'err', text: string) => void) | null = null;
@@ -33,7 +46,7 @@ export class G90 implements Radio {
   private polling = false;
   private misses = 0;
   private holdUntil = 0;
-  private opts: Required<G90Options>;
+  private opts: Required<Omit<G90Options, 'model'>>;
   /** Whether the radio takes command 0x26 (mode + data: U-D / L-D), firmware 1.8 and later. null = not known yet. */
   private data26: boolean | null = null;
   /** Whether the radio can report U-D / L-D (command 0x26 read); setting it can work when reading doesn't. */
@@ -45,7 +58,15 @@ export class G90 implements Radio {
   private vd = false;
 
   constructor(private transport: Transport, opts: G90Options = {}) {
-    this.opts = { address: 0x70, pollMs: 300, ...opts };
+    this.model = opts.model ?? XIEGU_MODELS.g90;
+    this.caps = {
+      modes: ['LSB', 'USB', 'CW', 'CW-R', 'AM', 'DATA-U', 'DATA-L'],
+      modeLabels: { 'DATA-U': 'U-D', 'DATA-L': 'L-D' },
+      bands: [...this.model.bands],
+      maxPowerW: this.model.maxW, minPowerW: this.model.minW, hasTuner: this.model.hasTuner, hasCwTextSend: false,
+    };
+    const { model: _m, ...rest } = opts;
+    this.opts = { address: this.model.address, pollMs: 300, ...rest };
     this.link = new CivLink(transport, this.opts.address);
     this.link.onLog = (d, t) => this.onLog?.(d, t);
     transport.onClose = () => { this.polling = false; this.update({ connected: false }); this.onLog?.('err', 'Radio disconnected'); };
@@ -61,11 +82,13 @@ export class G90 implements Radio {
     for (let i = 0; i < 3 && !freq; i++) { try { freq = bcdToFreq(await this.link.read(0x03)); } catch { /* retry */ } }
     if (!freq) {
       await this.transport.close();
-      throw new Error('No reply from the G90. Check the cable goes to the display head\'s COMM port, the baud rate is 19200, and the CI-V address is 0x70.');
+      throw new Error(this.model.id === 'g90'
+        ? 'No reply from the G90. Check the cable goes to the display head\'s COMM port, the baud rate is 19200, and the CI-V address is 0x70.'
+        : `No reply from the ${this.model.label}. Check the cable, that the baud rate matches the radio's CI-V baud, and the CI-V address (0x${this.opts.address.toString(16).toUpperCase()}).`);
     }
-    this.update({ connected: true, model: 'Xiegu G90', freqHz: freq });
+    this.update({ connected: true, model: `Xiegu ${this.model.label}`, freqHz: freq });
     try { await this.readMode(); } catch { /* ignore */ }
-    try { const p = bcdToNum(await this.link.read(0x14, 0x0a)); this.update({ powerW: Math.round(p / 255 * MAX_W) }); } catch { /* ignore */ }
+    try { const p = bcdToNum(await this.link.read(0x14, 0x0a)); this.update({ powerW: Math.round(p / 255 * this.model.maxW) }); } catch { /* ignore */ }
     await this.readVolts(true);
     this.polling = true;
     void this.pollLoop();
@@ -154,7 +177,7 @@ export class G90 implements Radio {
   async setMode(m: Mode) {
     const data = m === 'DATA-U' || m === 'DATA-L';
     const code = MODE_TO_CODE[m === 'DATA-U' ? 'USB' : m === 'DATA-L' ? 'LSB' : m];
-    if (code === undefined) throw new Error(`Mode ${m} not supported on the G90`);
+    if (code === undefined) throw new Error(`Mode ${m} not supported on the ${this.model.label}`);
     this.hold(800);
     if (data && this.data26 !== false) {
       // U-D / L-D: mode, data on, filter 1 (Xiegu CI-V reference: "26 00 00 01 01" = LSB, data, filter 1).
@@ -166,7 +189,7 @@ export class G90 implements Radio {
         return;
       } catch {
         this.data26 = false;
-        this.onLog?.('err', 'This G90 doesn\'t take U-D / L-D over CAT (needs firmware 1.8 or later): using USB/LSB. Select U-D on the radio for the rear audio input.');
+        this.onLog?.('err', `This ${this.model.label} doesn't take U-D / L-D over CAT${this.model.id === 'g90' ? ' (needs firmware 1.8 or later)' : ''}: using USB/LSB. Select the data mode on the radio for the rear audio input.`);
       }
     }
     if (!data && this.data26 !== false) {
@@ -194,13 +217,13 @@ export class G90 implements Radio {
 
   async readPower() {
     const p = bcdToNum(await this.link.read(0x14, 0x0a));
-    this.update({ powerW: Math.max(this.caps.minPowerW, Math.round(p / 255 * MAX_W)) });
+    this.update({ powerW: Math.max(this.caps.minPowerW, Math.round(p / 255 * this.model.maxW)) });
   }
 
   async setPower(w: number) {
-    w = Math.max(this.caps.minPowerW, Math.min(MAX_W, Math.round(w)));
+    w = Math.max(this.caps.minPowerW, Math.min(this.model.maxW, Math.round(w)));
     this.update({ powerW: w });
-    await this.link.set(0x14, [0x0a, ...numToBcd2(Math.round(w / MAX_W * 255))]);
+    await this.link.set(0x14, [0x0a, ...numToBcd2(Math.round(w / this.model.maxW * 255))]);
   }
 
   async selectVfo(v: 'A' | 'B') {
@@ -222,11 +245,13 @@ export class G90 implements Radio {
     return [
       { id: 'pre', label: 'Preamp', kind: 'toggle', group: 'Receive' },
       { id: 'att', label: 'ATT', kind: 'toggle', group: 'Receive' },
-      { id: 'agc', label: 'AGC', kind: 'select', group: 'Receive', options: [{ v: 0, label: 'Off' }, { v: 1, label: 'Fast' }, { v: 2, label: 'Slow' }, { v: 3, label: 'Auto' }] }, // G90 codes (Hamlib), not the X6100's
+      { id: 'agc', label: 'AGC', kind: 'select', group: 'Receive', options: this.model.agc === 'g90'
+        ? [{ v: 0, label: 'Off' }, { v: 1, label: 'Fast' }, { v: 2, label: 'Slow' }, { v: 3, label: 'Auto' }] // G90 codes (Hamlib)
+        : [{ v: 1, label: 'Fast' }, { v: 2, label: 'Mid' }, { v: 3, label: 'Slow' }] },
       { id: 'af', label: 'AF gain', kind: 'range', group: 'Receive', min: 0, max: 100, step: 1, unit: '%' },
       { id: 'nb', label: 'NB', kind: 'toggle', group: 'Noise' },
-      { id: 'comp', label: 'Compressor', kind: 'toggle', group: 'Transmit', hint: 'Speech compressor (SSB). The G90 can\'t report it over CAT, so this shows what DitDahDeck last set' },
-      { id: 'split', label: 'Split', kind: 'toggle', group: 'Transmit', hint: 'The G90 can\'t report split, so this shows what DitDahDeck last set' },
+      { id: 'comp', label: 'Compressor', kind: 'toggle', group: 'Transmit', hint: 'Speech compressor (SSB). The radio can\'t report it over CAT, so this shows what DitDahDeck last set' },
+      { id: 'split', label: 'Split', kind: 'toggle', group: 'Transmit', hint: 'The radio can\'t report split, so this shows what DitDahDeck last set' },
       { id: 'lock', label: 'Dial lock', kind: 'toggle', group: 'Transmit' },
     ];
   }

@@ -3,6 +3,10 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **More Yaesu and Xiegu radios:** FT-891, FT-991/991A, FTDX10, FTDX101D, FTDX101MP and FTX-1 (on the FT-710's driver,
+  with each model's differences from Hamlib), FT-817/818, FT-857 and FT-897 (the older binary CAT), and the Xiegu X6100,
+  X6200, G106 and X5105 (on the G90's driver). **Pebble HF**: a ready-made setup under Other radio (no CAT; VOX for
+  digital modes).
 - **Under the hood:** the Settings dialog, spots table, map and logbook moved out of main.ts into their own modules
   (src/ui/settingsdialog.ts, spotstable.ts, mappane.ts, logbookpane.ts). No change in behaviour.
 - **Contestia** (built in, next to Olivia), and a **bridge to fldigi** for all its other modes (MFSK, DominoEX, THOR,

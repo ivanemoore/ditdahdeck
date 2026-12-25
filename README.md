@@ -8,7 +8,7 @@
 # DitDahDeck
 
 Free, open-source rig control, spots, logging, FT8/FT4, CW and other digital modes for amateur radio, in the shack and in the park.
-Works with the **Yaesu FT-710**, **Xiegu G90**, **QRP Labs QMX/QMX+**, **(tr)uSDX** and **Icom IC-7300 / IC-705 / IC-7610 / IC-9700 / IC-7100**, any radio **Hamlib rigctld** or **FLRig** can drive (also over the network), plus any radio without CAT (a handheld, say) set up by hand, on a Mac, Windows or Linux computer and on Android.
+Works with the **Yaesu FT-710, FT-891, FT-991/991A, FTDX10, FTDX101D/MP, FTX-1, FT-817/818, FT-857 and FT-897**, **Xiegu G90, X6100, X6200, G106 and X5105**, **QRP Labs QMX/QMX+**, **(tr)uSDX** and **Icom IC-7300 / IC-705 / IC-7610 / IC-9700 / IC-7100**, any radio **Hamlib rigctld** or **FLRig** can drive (also over the network), plus any radio without CAT (a handheld, say) set up by hand, on a Mac, Windows or Linux computer and on Android.
 
 This exists because I wanted something that worked for me with the things I wanted it to have.  There are some things that I haven't seen elsewhere and a lot of things that everyone else is doing.  No real re-invention of anything here.  I put it up on github in case there are others that line up with what I like and use.  I personally have a FT-710 and a Xiegu G90 and a QMX on the way so those are the radios this will support to begin with. I have some ideas of other things I want to do but for now I'm focusing on these with primary on the FT-710 and G90.   
 
@@ -105,6 +105,11 @@ logbook and uploads, with screenshots.
 - **FT-710:** use the **Enhanced** COM port for CAT; **CAT-1 RATE** must match DitDahDeck's baud rate (default
   38400). For FT8 set **DATA MOD SOURCE** to USB (rear). For CW keyed on the second (Standard) port, set the radio's
   **PC KEYING** to the same line chosen in Settings → Radio → CW sending (DTR or RTS). FT8 and CW have been used on the air with the FT-710.
+- **Other Yaesus:** the FT-891, FT-991/991A, FTDX10, FTDX101D/MP and FTX-1 work like the FT-710 (Enhanced COM port,
+  CAT RATE to match). The FT-817/818/857/897 use the older binary CAT: tuning, mode, PTT and meters; power is set on
+  the radio.
+- **Xiegu X6100 / X6200** (CI-V 0xA4, CAT and audio over USB), **G106 and X5105** (0x70).
+- **Pebble HF:** no CAT in its firmware; use Other radio → Fill in for Pebble HF (VOX for digital modes).
 - **Xiegu G90:** CAT on the COMM port (CI-V 0x70, 19200 baud). It has no CW-text CAT command and needs an
   audio interface (e.g. Digirig) for FT8. Turn it on before pressing Connect.
 - **QRP Labs QMX/QMX+:** one USB cable gives CAT and a sound card. Power follows the supply voltage.
@@ -118,6 +123,8 @@ logbook and uploads, with screenshots.
 The [How-To guide](docs/HOWTO.md#3-set-up-your-radio) has the details.
 
 ## Not yet confirmed on real hardware
+- The Yaesus other than the FT-710 and the Xiegus other than the G90 (written from Hamlib's backends and tested against
+  simulators).
 - The Icom CI-V driver, rigctld and FLRig (written from the CI-V reference, Hamlib's rigctld protocol and FLRig's
   XML-RPC methods, and tested against simulators).
 - The (tr)uSDX (written from DL2MAN's CAT description and tested against a simulator).
