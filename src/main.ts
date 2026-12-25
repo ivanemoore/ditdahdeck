@@ -4,7 +4,7 @@ import './styles.css';
 import { icon } from './ui/icons';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
-import { BANDS, bandOf, CW_SEGMENTS, FT4_FREQS, FT8_FREQS, inPhoneSegment, otherFreqs } from './bands';
+import { BANDS, bandOf, CW_SEGMENTS, inPhoneSegment } from './bands';
 import { cwDurationMs, Ft710 } from './radio/ft710';
 import { G90, isXiegu, XIEGU_MODELS, type XieguModelId } from './radio/g90';
 import { Ft817 } from './radio/ft817';
@@ -20,33 +20,31 @@ import { SimQmxTransport } from './transport/sim-qmx';
 import type { Mode, Radio, RadioState, RigControl, Transport } from './radio/types';
 import { emptyState } from './radio/types';
 import { SimFt710Transport } from './transport/sim-ft710';
-import { defaultCwKeyer, defaults, defaultTuning, expandMacro, load, onSettingsSaved, save, settingsLoadNote, rigInfo, type CwKeyerSettings, type RigModel, type RigProfile, type Settings } from './settings';
+import { defaultCwKeyer, defaultTuning, expandMacro, load, onSettingsSaved, save, settingsLoadNote, rigInfo, type CwKeyerSettings, type RigModel, type RigProfile, type Settings } from './settings';
 import { AndroidKeyPort, AndroidUsbTransport, TcpTransport, WebSerialKeyPort, WebSerialTransport, canSendUdp, listUsbSerial, pickSerial, platform, serialSupported, setUsbChooser, usbKey, usbLabel } from './platform';
-import { adifMode, defaultRst, loadFullLog, loadLog, logLoadReport, newId, onLogSaved, saveLog, toAdifFile, type Qso } from './log/qso';
-import { theirActsOf, backfillDistance, dateRange, dayLabel, findDuplicates, groupByDay, matchesFilter, programsIn, qsoLatLon, qsoMiles, type LogFilter } from './log/logview';
+import { adifMode, defaultRst, loadFullLog, loadLog, logLoadReport, newId, onLogSaved, saveLog, type Qso } from './log/qso';
+import { backfillDistance, qsoLatLon, qsoMiles } from './log/logview';
 import { WsjtxBroadcaster } from './net/udplog';
 import { adifToQso, parseAdif } from './log/adif';
-import { addToHistory, clearHistory, loadHistory, onHistorySaved, saveHistory, type History } from './log/history';
+import { addToHistory, onHistorySaved, saveHistory, type History } from './log/history';
 import { openPullBooks } from './ui/pullbooks';
-import { COMMENT_PROGRAMS, DATA_MODES, filterSpots, hotaSource, modeClass, modeKey, NOT_A_MODE, potaSource, PROGRAMS, rigModeForSpot, SPOT_ONLY_PROGRAMS, SpotholeFeed, type Spot } from './spots/spots';
+import { filterSpots, modeKey, PROGRAMS, rigModeForSpot, SpotholeFeed, type Spot } from './spots/spots';
 import { flushQueue, queuedSpots, queueFailed, routeFor, sendSelfSpots, type SelfSpot, type SpotResult } from './spots/selfspot';
 import { isRecording, loadClip, playClip, saveClip, startRecording, stopClip, stopRecording } from './voice';
-import { cachedRef, lookupRef, nearbyRefs, normGrid, offlineRefSets, saveRefsForOffline, searchRefs, type NearbyRef, type RefInfo } from './spots/refs';
+import { cachedRef, nearbyRefs } from './spots/refs';
 import { isFt817Family, isIcom, isNetRig, NET_PORTS } from './settings';
 import { Icom, icomModel } from './radio/icom';
 import { RigctldRadio } from './radio/rigctld';
 import { FlrigRadio } from './radio/flrig';
-import { activeRefs, activationLabel, defaultLogView, defaultPtt, defaultSerialLines, lineStates, LOG_COLUMNS, methodLine } from './settings';
+import { activeRefs, activationLabel, defaultPtt, defaultSerialLines, lineStates, methodLine } from './settings';
 import { setAudioRate, setAudioLog } from './audiorate';
-import { baseCall, lookupCall, PROVIDERS, clearCallbookSession, type CallInfo, type Provider } from './lookup/callbook';
+import { baseCall, lookupCall, type CallInfo, type Provider } from './lookup/callbook';
 import { initFt8, type Ft8Contact } from './ft8/panel';
 import { guessRadioDevice, listAudioDevices } from './ft8/engine';
-import { renderBandMap } from './bandmap';
-import { applyCvdColors, applyFieldColors, applyTheme, CVD_COLORS, THEMES } from './themes';
-import { applyLayout, defaultLayout, enableEditing, tagLayout } from './layout';
+import { CVD_COLORS } from './themes';
 import { clublogInsert, eqslInsert, isUploaded, lotwAdif, markUploaded, qrzInsert, tqslOk, TQSL_CODES, wrlCheck, wrlInsert, wrlLogbooks, type UploadTarget } from './net/uploads';
-import { contestQsos, entriesBetween, splitSeriesEvents, type CalEntry } from './calendar';
-import { askBatteryExempt, batteryExempt, BluetoothTransport, isAndroid, keepingRunning, listBluetooth, notify as phoneNotify, openUrl, shareFiles, systemColors, vibrate, type SystemColors } from './android';
+import { entriesBetween, splitSeriesEvents } from './calendar';
+import { askBatteryExempt, BluetoothTransport, isAndroid, keepingRunning, listBluetooth, notify as phoneNotify, openUrl, vibrate } from './android';
 import { initActUploads, groupKey } from './ui/actuploads';
 import { initStartupNotices } from './ui/startnotices';
 import { initEventsEditor } from './ui/eventseditor';
@@ -56,11 +54,10 @@ import { saveFiles as saveFilesNow, type SaveFile } from './ui/savefiles';
 import { checkUpdates } from './ui/updatebar';
 import { initPhone } from './ui/phone';
 import { eventsFor, isActive, newEvent, progress, progressLabel, stillNeeds, upgradeEvents, type EventDef } from './events';
-import { applyHide, defaultHide, hideCount, isActivator, isPotaRef, type HideCtx, type WorkedScope } from './spots/hide';
+import { isActivator, isPotaRef } from './spots/hide';
 import { playSound, type SoundId } from './sounds';
 import { LineKeyer, type KeyLine, type KeyPort } from './cwkey';
 import { webSerialSupported } from './transport/webserial';
-import { COLOR_CATS, colorsWithDefaults, type ColorKey, type ColorRule } from './ft8/colors';
 import { CwDecoder } from './digi/cwdecode';
 import { QsoForm, type QsoFields, type QsoFormDeps } from './ui/qsoform';
 import { ActivateView } from './activate';
@@ -72,25 +69,21 @@ import type { initTripPlanner } from './ui/tripplanner';
 import { initGoals } from './ui/goalsui';
 import { speak, spotSpeech } from './speak';
 import { initQslNeed } from './ui/qslneedui';
-import { bandColor, isFresh, isHot, noteFirstSeen } from './spots/hot';
-import { initLocation } from './ui/location';
 import { initHeard } from './ui/heard';
 import { eqslConf, isEqslConfirmed, isLotwConfirmed, lotwConf, pullEqsl, pullLotw, reloadConf } from './net/confirm';
 import { initSync } from './sync/engine';
 import { initSyncUi } from './ui/syncui';
 import { initProp } from './ui/prop';
-import { nightPolygon, sunElevation } from './solar';
 import { parseJs8, parseWsjtx } from './net/companion';
 import { computeAwards, gridBounds, US_STATES, type ModeClass } from './awards';
 import { activationFile, activationGroups, activationOutings, ACT_GOALS as FILE_GOALS, type ActGroup } from './actfiles';
-import { Alerter, alertReason, notify, parseActivatedParks, parseParkList, reasonKind } from './alerts';
+import { Alerter, notify, parseActivatedParks, reasonKind } from './alerts';
 import { PskReporter } from './net/pskreporter';
 import { parse as parseFt8 } from './ft8/messages';
 import { dxccOf, loadDxcc } from './dxcc';
 import { httpGetJson, httpRequest, udpSend } from './platform';
-import { bearing, distanceMiles, greatCircle, gridToLatLon, latLonToGrid, sameGrid } from './geo';
-import { fmtDist, toUnit, unitMetres } from './units';
-import { addSplitter, clamp } from './ui/splitter';
+import { bearing, distanceMiles, gridToLatLon, latLonToGrid } from './geo';
+import { fmtDist } from './units';
 import { initBackup } from './ui/backup';
 import { buildSettingsNav, type SettingsNav } from './ui/settingsnav';
 import { buildSummary, initSummary, type ActSummary } from './ui/actsummary';
@@ -99,17 +92,14 @@ import { Sidetone } from './cw/sidetone';
 import type { CwRecorder } from './ui/practice';
 import { initRigAuto, opModeKey } from './rigauto';
 import { clearTileCache, tileCacheStats } from './maptiles';
-import { addBasemap, setMapStyle, type Basemap } from './basemap';
 import { renderSavedAreas, saveOffline, type OfflineDeps } from './ui/offlineui';
-import { areaBounds, forgetAllAreas, pruneAreas, savedAreas, type MapStyle } from './offlinemaps';
-import { spottedHamSource } from './spots/spottedham';
+import { forgetAllAreas, pruneAreas } from './offlinemaps';
 import { initDigiStrip, radioAudioDevice } from './ui/digistrip';
 import { hubState, reopen as reopenRadioAudio, setHubLog, useRadioAudio, type AudioUse } from './audiohub';
 import { audioNotes, chooseUsbSoundCard, setNativeAudioLog, usbAudioInfo, usbSoundCards, usbSoundCardVolume } from './nativeaudio';
 import { appHtml, RIG_MODES, type Pane } from './ui/markup';
 import { initSetup } from './ui/setup';
 import { captureErrors, clearErrors, diagReport, loadErrors, noteError } from './diag';
-import { openCallCard as openCallCardUi } from './ui/callcard';
 import type { StatsDeps } from './ui/stats';
 import { initSpotsTable } from './ui/spotstable';
 import { initMapPane } from './ui/mappane';
@@ -1516,7 +1506,7 @@ function selectLog(...a: Parameters<logbookpaneUiT['selectLog']>): ReturnType<lo
 // ======================================================================
 let lastRenderedBand = '';
 let lowWarned = false;
-/** Supply voltage in the top bar (FT-710 reports it), red below the warning level, with a one-time warning. */
+/** Supply voltage in the top bar (radios that report it), red below the warning level, with a one-time warning. */
 function renderBattery(s: RadioState) {
   const el = $('#batt');
   const v = s.connected ? s.supplyV : null;
@@ -1846,6 +1836,10 @@ function applyCaps(r: Radio) {
   // No Tune button for radios without a tuner DitDahDeck can start (QMX, (tr)uSDX).
   const pw = inp('#power');
   pw.min = String(r.caps.minPowerW); pw.max = String(r.caps.maxPowerW);
+  // Radios whose power is set on the radio, not over CAT
+  const fixedPower = r instanceof Ft817 || r instanceof Qmx || r instanceof TrUsdx;
+  pw.disabled = fixedPower;
+  pw.title = fixedPower ? 'Power is set on the radio itself' : 'Power';
   const sel = $('#rigMode') as HTMLSelectElement;
   // Only the bands this radio has.
   const rb = $('#rigBand') as HTMLSelectElement;
@@ -1898,6 +1892,7 @@ const portHint = () => settings.rig === 'g90'
   : isYaesuNew(settings.rig) && settings.rig !== 'ft710' ? `The ${rigInfo(settings.rig).label} shows two ports. Pick the Enhanced COM port, usually the first.`
   : settings.rig === 'qmx' ? 'Pick the QMX\'s USB serial port (it appears with a USB sound card; pick the serial one).'
   : settings.rig === 'trusdx' ? 'Pick the (tr)uSDX\'s USB serial port (usually CH340 / USB-SERIAL).'
+  : isIcom(settings.rig) ? `Pick the ${rigInfo(settings.rig).label}'s USB serial port (Silicon Labs CP210x).`
   : 'The FT-710 shows two ports. Pick the Enhanced COM port (CAT-1), usually the first.';
 if (platform === 'electron') {
   window.ditdahdeckNative!.onSerialPortList(async (ports) => {
@@ -2075,7 +2070,7 @@ let keyer: LineKeyer | null = null;
 let keyerOpening: Promise<LineKeyer> | null = null;
 let keyPortsFound: { key: string; label: string }[] = [];
 const lineKeying = () => settings.cwKey.method !== 'cat';
-const cwKeyHint = 'FT-710: the Standard COM port (usually the second of its two ports). QMX: its second USB serial port. Not the CAT port.';
+const cwKeyHint = 'Yaesu FT-710, FT-991, FTDX: the Standard COM port (usually the second of its two ports). QMX: its second USB serial port. Otherwise the interface wired to the key jack. Not the CAT port.';
 function readCwKey(): Settings['cwKey'] {
   const method = ($('#sCwKey') as HTMLSelectElement).value as Settings['cwKey']['method'];
   const sel = $('#sKeyPort') as HTMLSelectElement;
@@ -2104,7 +2099,10 @@ function renderKeyPortSelect() {
   $('#sCwKeyNote').textContent = m.startsWith('cat-')
     ? `DitDahDeck makes the dots and dashes and keys the ${methodLine(m)!.toUpperCase()} line of the CAT port itself.${rig === 'qmx' ? ' QMX: set CW → Key from USB DTR to USB 1 (firmware 1.03 or later). On Linux, keying the QMX\'s own USB port may not work; a USB serial adapter (FTDI, CH340) on the key jack does.' : rig === 'trusdx' ? ' Not for the (tr)uSDX: its DTR must stay on and its RTS keys the transmitter.' : ''} Use CW mode with break-in on. "Test key" holds the key down for 2 seconds.`
     : m === 'cat'
-    ? (rig === 'qmx' ? 'The QMX sends the text from its buffer (KY) at its own keyer speed.' : 'The FT-710 sends text loaded into a CW memory; that memory must be set to TEXT on the radio. If nothing goes out, use DTR keying instead.')
+    ? (rig === 'qmx' ? 'The QMX sends the text from its buffer (KY) at its own keyer speed.'
+      : isIcom(rig) ? `The ${radioName}'s keyer sends the text (CI-V), at the keyer speed set here.`
+      : isNetRig(rig) ? `${radioName.split(' (')[0]} passes the text to the radio's keyer, if the radio takes CW text over CAT. If nothing goes out, use DTR keying instead.`
+      : `The ${radioName} sends text loaded into a CW memory; that memory must be set to TEXT on the radio. If nothing goes out, use DTR keying instead.`)
     : `DitDahDeck makes the dots and dashes and keys the ${m.toUpperCase()} line of a second serial port (not the CAT port)${rig === 'g90' || rig === 'trusdx' ? `, for example a Digirig's, wired to the ${rigInfo(rig).label}'s key jack`  : rig === 'ft710' ? ': the FT-710\'s Standard COM port. FT-710 menus: PC KEYING = ' + m.toUpperCase() + ', and RPTT SELECT must NOT be ' + m.toUpperCase() + ' (set it to OFF — DitDahDeck switches transmit over CAT). If the radio clicks in and out of transmit but sends nothing, that line is working the PTT instead of the CW key: fix RPTT SELECT / PC KEYING' : ''}. Use CW mode with break-in on; speed follows DitDahDeck's WPM. "Test key" holds the key down for 2 seconds: you should see power out on the ${radioName}.${platform === 'web' ? ' (Browser: needs Chrome or Edge.)' : ''}`;
 }
 $('#sCwKey').addEventListener('change', () => { renderKeyPortSelect(); renderPttSelect(); });
@@ -2129,16 +2127,16 @@ function renderPttSelect() {
   sel.value = keep && [...sel.options].some((o) => o.value === keep) ? keep : p.key || '@ask';
   const ps = $('#sPtt') as HTMLSelectElement;
   // Without CAT there's no CAT port: no CAT command and no CAT-port lines.
-  for (const o of ps.options) o.disabled = manual && (o.value === 'cat-rts' || o.value === 'cat-dtr');
+  for (const o of ps.options) o.disabled = (manual || isNetRig(rig)) && (o.value === 'cat-rts' || o.value === 'cat-dtr');
   (ps.querySelector('option[value=cat]') as HTMLOptionElement).textContent = manual ? 'Nothing: I key the radio myself' : 'CAT command';
-  if (manual && ps.value.startsWith('cat-')) ps.value = 'vox';
+  if ((manual || isNetRig(rig)) && ps.value.startsWith('cat-')) ps.value = manual ? 'vox' : 'cat';
   const m = ps.value;
   const usesPort = m.startsWith('port-');
   ($('#sPttPortWrap') as HTMLElement).hidden = !usesPort;
   ($('#btnPttTest') as HTMLElement).hidden = m === 'cat' || m === 'vox';
   const cw = ($('#sCwKey') as HTMLSelectElement).value;
   const clash = methodLine(m) && methodLine(m) === methodLine(cw) && m.startsWith('cat-') === cw.startsWith('cat-');
-  const name = rigInfo(rig).label;
+  const name = rigInfo(rig).label.replace(/ \(network.*\)$/, '');
   $('#sPttNote').textContent = (clash ? '⚠ CW keying uses the same line: pick the other line for one of them. ' : '') + ({
     cat: manual ? 'DitDahDeck won\'t try to transmit (the Digital screen can\'t send). Use the radio\'s PTT, or pick VOX or a Digirig\'s RTS.' : `DitDahDeck tells the ${name} to transmit over CAT. Best for most radios.`,
     vox: 'DitDahDeck sends audio and the interface (SignaLink) or the radio\'s VOX keys the transmitter. Turn VOX on and set its delay short.',
@@ -2153,8 +2151,8 @@ function renderLinesNote() {
   const rig = ($('#sRig') as HTMLSelectElement).value as RigModel;
   const l = readLines()!;
   const now = lineStates(rig, l, readPtt(), readCwKey());
-  ($('#sLinesRow') as HTMLElement).hidden = rig === 'manual';
-  ($('#sLinesNote') as HTMLElement).hidden = rig === 'manual';
+  ($('#sLinesRow') as HTMLElement).hidden = rig === 'manual' || isNetRig(rig);
+  ($('#sLinesNote') as HTMLElement).hidden = rig === 'manual' || isNetRig(rig);
   const usual = rig === 'trusdx' ? 'the (tr)uSDX needs DTR on and RTS off (RTS keys it)' : rig === 'qmx' ? 'both off: with CW → Key from USB DTR set, DTR on would key the QMX' : rig === 'ft710' ? 'both off, so the FT-710 doesn\'t transmit if RPTT SELECT or PC KEYING is set to one of them' : 'both off, so nothing keys the radio by accident';
   $('#sLinesNote').textContent = `While connected: DTR ${now.dtr ? 'on' : 'off'}, RTS ${now.rts ? 'on' : 'off'}. Radio's usual: ${usual}. Turn one on only if your interface needs it (some take power from it).${l.rts === 'on' && rig === 'trusdx' ? ' ⚠ RTS on keys the (tr)uSDX.' : ''}`;
 }

@@ -3,7 +3,7 @@
 **App name (30 max):** DitDahDeck
 
 **Short description (80 max):**
-Rig control, POTA/SOTA spots, logging, FT8, CW, PSK, RTTY for FT-710, G90, QMX
+Rig control, POTA/SOTA spots, logging, FT8, CW for Yaesu, Icom, Xiegu, QMX
 
 **Full description (4000 max):**
 DitDahDeck is a free, open-source companion for amateur radio operators, built for the shack and for Parks on
@@ -11,7 +11,10 @@ the Air, SOTA and other portable activations. Plug your radio into your phone or
 and run everything from one screen.
 
 RIG CONTROL
-• Yaesu FT-710, Xiegu G90 and QRP Labs QMX/QMX+ over USB
+• Yaesu (FT-710, FT-891, FT-991, FTDX10/101, FTX-1, FT-817/857/897), Icom (IC-7300, IC-705, IC-7610, IC-9700,
+  IC-7100), Xiegu (G90, X6100, X6200, G106, X5105), QRP Labs QMX/QMX+ and (tr)uSDX over USB or Bluetooth;
+  rigctld and FLRig over the network
+• Find my radio works out which radio is plugged in
 • Frequency, band, mode, power, tuner, PTT, VFO A/B, filters, noise reduction and live meters
 
 SPOTS AND HUNTING
@@ -22,7 +25,8 @@ SPOTS AND HUNTING
 DIGITAL AND CW
 • FT8 and FT4 with automatic QSOs, CQ, hunting (new DXCC, new grids, activators, your own lists)
 • Colour-coded band activity like WSJT-X, PSK Reporter "heard me" map
-• PSK31/63/125, RTTY, Olivia and Feld Hell keyboard modes; WSPR beacon and decoder
+• PSK31/63/125, RTTY, Olivia, Contestia and Feld Hell keyboard modes; the other fldigi modes through fldigi;
+  WSPR beacon and decoder
 • CW keyboard and macros, CW decoder
 
 LOGGING

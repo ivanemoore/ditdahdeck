@@ -78,7 +78,7 @@ logbook and uploads, with screenshots.
   files in each program's own format (PARC and Tiles on the Air logs are sent straight from the app).
 - **FT8 / FT4:** built-in decoder and transmitter, auto-sequencing, CQ with the program word (CQ POTA),
   hunting with auto-call, a Waiting list so everyone who calls gets worked, automatic logging, a power
-  check before transmitting, **Clear spot** to find an open lane, and a GridTracker-style call roster (call, grid,
+  check before transmitting, **Find spot** to find an open lane, and a GridTracker-style call roster (call, grid,
   country, state, signal, age, and whether they heard you on PSK Reporter).
 - **CW:** keyboard sending (through the radio's memory or by keying a line on the second USB port), macros,
   Enter-sends-message, and a CW decoder that follows fading signals and keeps each station's speed apart in a QSO. **CW practice:** record real QSOs off the air and replay them to copy
@@ -108,17 +108,17 @@ logbook and uploads, with screenshots.
 - **Other Yaesus:** the FT-891, FT-991/991A, FTDX10, FTDX101D/MP and FTX-1 work like the FT-710 (Enhanced COM port,
   CAT RATE to match). The FT-817/818/857/897 use the older binary CAT: tuning, mode, PTT and meters; power is set on
   the radio.
-- **Xiegu X6100 / X6200** (CI-V 0xA4, CAT and audio over USB), **G106 and X5105** (0x70).
-- **Pebble HF:** no CAT in its firmware; use Other radio → Fill in for Pebble HF (VOX for digital modes).
+- **Icom (IC-7300, IC-705, IC-7610, IC-9700, IC-7100):** CI-V over USB at each model's usual address; CI-V USB Echo
+  Back off, DATA MOD set to USB for FT8.
 - **Xiegu G90:** CAT on the COMM port (CI-V 0x70, 19200 baud). It has no CW-text CAT command and needs an
   audio interface (e.g. Digirig) for FT8. Turn it on before pressing Connect.
+- **Xiegu X6100 / X6200** (CI-V 0xA4, CAT and audio over USB), **G106 and X5105** (0x70).
 - **QRP Labs QMX/QMX+:** one USB cable gives CAT and a sound card. Power follows the supply voltage.
 - **(tr)uSDX:** CAT over its USB port at 115200 baud (38400 before firmware 2.00t). It has no sound card: connect
   its audio jacks to the computer or an interface for FT8. No CAT command for CW text or power.
-- **Icom (IC-7300, IC-705, IC-7610, IC-9700, IC-7100):** CI-V over USB at each model's usual address; CI-V USB Echo
-  Back off, DATA MOD set to USB for FT8.
 - **Hamlib rigctld / FLRig:** enter the host and port (4532 / 12345) of a running rigctld or FLRig, on this computer
   or the network. Audio comes from a sound card on this device.
+- **Pebble HF:** no CAT in its firmware; use Other radio → Fill in for Pebble HF (VOX for digital modes).
 
 The [How-To guide](docs/HOWTO.md#3-set-up-your-radio) has the details.
 
@@ -144,8 +144,9 @@ The [How-To guide](docs/HOWTO.md#3-set-up-your-radio) has the details.
   without a radio.
 - Uploads to PARC and Tiles on the Air, and downloads from QRZ, LoTW and Club Log, against the live services.
 - Satellite pass times and Doppler figures (checked against SGP4 test cases, not yet worked on the air).
-- Android: some phones drop the radio's USB connection while its audio is streaming. See
-  [Troubleshooting](docs/HOWTO.md#15-troubleshooting).
+- Android: some phones drop the radio's USB connection while its audio is streaming, and the FT-710 gives almost no
+  power when Android sends FT8 audio through its built-in USB sound card (receive works; use an interface such as a
+  Digirig on the DATA jack). See [Troubleshooting](docs/HOWTO.md#15-troubleshooting).
 
 ## Future features
 FT2 and JTTY are on hold for now; [docs/FUTURE.md](docs/FUTURE.md) explains why and lists other ideas.

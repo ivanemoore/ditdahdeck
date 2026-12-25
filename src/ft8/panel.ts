@@ -96,7 +96,7 @@ export const ft8Html = (programs: string[]) => `
     <div class="grp">
       <label class="hint">Tx <input id="f8TxHz" class="sm" inputmode="numeric" /> Hz</label>
       <select id="f8Even" class="sm" aria-label="Transmit slot"><option value="1">Tx 1st</option><option value="0">Tx 2nd</option></select>
-      <button class="sm" id="f8Lane" title="Move your Tx offset to the clearest spot: no signals decoded there in the last minute and nothing showing on the waterfall. The green marks on the scale are the open lanes.">Clear spot</button>
+      <button class="sm" id="f8Lane" title="Move your Tx offset to the clearest spot: no signals decoded there in the last minute and nothing showing on the waterfall. The green marks on the scale are the open lanes.">Find spot</button>
       <label class="hint" title="Keep your Tx offset when answering"><input type="checkbox" id="f8Hold" /> Hold Tx</label>
       <label class="hint f8lvlset" title="Transmit audio level: raise until power stops rising (no ALC)">TX level <input type="range" id="f8Level" min="0.02" max="1" step="0.01" /> <span id="f8LevelV" class="mono"></span></label>
     </div>
@@ -914,7 +914,7 @@ export function initFt8(deps: Ft8Deps) {
     const sample: Record<string, string> = { tome: `${deps.settings().myCall || 'N0CALL'} K1ABC FN42`, ends: 'W1AW K1ABC RR73', cq: 'CQ K1ABC FN42' };
     const sections: HelpSection[] = [
       { id: 'top', title: 'Top bar', rows: [
-        { ico: tb('FT8 ▾') + tb('20m ▾'), text: 'The mode (FT8, FT4, PSK, RTTY, Olivia, Feld Hell, WSPR) and band: the radio goes to that frequency.' },
+        { ico: tb('FT8 ▾') + tb('20m ▾'), text: 'The mode (FT8, FT4, PSK, RTTY, Olivia/Contestia, Feld Hell, fldigi, WSPR) and band: the radio goes to that frequency.' },
         { ico: tb('DT') + ib('sync'), text: 'How far off the decodes\' timing is; <b>Time sync</b> shifts DitDahDeck\'s FT8 clock to match.' },
         { ico: ib('palette'), text: 'Waterfall look: layout (waterfall only, a spectrum above it like Icom radios, a filled spectrum with peak hold, or spectrum only), colours (including Icom, Yaesu, SmartSDR and SDR++ looks), brightness, contrast, spectrum height (or drag the line between them), speed, smoothing, and slot lines with the time. Shared with the Waterfall strip.' },
         { ico: ib('help'), text: 'This help.' },
@@ -933,7 +933,7 @@ export function initFt8(deps: Ft8Deps) {
         { ico: tb('CQ Program'), text: 'The word in your CQ: POTA → CQ POTA (your call) (your grid). Blank = plain CQ.' },
         { ico: tb('Hunt ▾'), text: 'Call stations for you: anyone, DX, activators, new grids or countries, or <b>Custom…</b>.' },
         { ico: tb('Tx Hz') + tb('Tx 1st ▾'), text: 'Your audio offset, and which 15-second slot you send in.' },
-        { ico: tb('Clear spot'), text: 'Move your offset to a quiet spot (the green marks on the scale).' },
+        { ico: tb('Find spot'), text: 'Move your offset to a quiet spot (the green marks on the scale).' },
         { ico: tb('Hold Tx'), text: 'Keep your offset when answering, instead of moving to theirs.' },
         { ico: tb('TX level'), text: 'Transmit audio: raise until the power stops rising (no ALC).' },
       ] },
@@ -974,8 +974,8 @@ export function initFt8(deps: Ft8Deps) {
         { ico: '<span class="mono"><b class="txing">TX</b> K1ABC N0CALL DM43</span>', text: 'What you sent; messages to you are highlighted; <b>✓ Logged</b> when a QSO is logged; notes say what happened (skipped, gave up, next in line).' },
       ] },
       { id: 'kbd', title: 'Keyboard modes and WSPR', rows: [
-        { ico: tb('PSK31') + tb('RTTY'), text: 'PSK, RTTY, Olivia and Feld Hell: click a signal on the waterfall to receive it; type and press Enter or <b>Send</b>; <b>CQ</b>, <b>Answer</b>, <b>Exch</b> and <b>73</b> are macros, <b>Stop</b> stops sending. Click a callsign in the text to put it in the log bar.' },
-        { ico: tb('Clear spot') + tb('Band…'), text: '<b>Clear spot</b> moves to a quiet stretch; <b>Band…</b> lists each mode\'s usual frequencies.' },
+        { ico: tb('PSK31') + tb('RTTY'), text: 'PSK, RTTY, Olivia/Contestia, Feld Hell and fldigi: click a signal on the waterfall to receive it; type and press Enter or <b>Send</b>; <b>CQ</b>, <b>Answer</b>, <b>Exch</b> and <b>73</b> are macros, <b>Stop</b> stops sending. Click a callsign in the text to put it in the log bar.' },
+        { ico: tb('Find spot') + tb('Band…'), text: '<b>Find spot</b> moves to a quiet stretch; <b>Band…</b> lists each mode\'s usual frequencies.' },
         { ico: tb('WSPR'), text: '<b>Start beacon</b> transmits WSPR; <b>Decode</b> lists stations heard every even minute; <b>Upload</b> reports them to WSPRnet.' },
       ] },
     ];

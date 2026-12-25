@@ -328,7 +328,7 @@ dialog .row > label { min-width: 0; }
 .f8head .sm { padding: 4px 9px; font-size: 13px; }
 .f8title { font-size: 15px; letter-spacing: .04em; margin-right: 2px; }
 /* The Digital screen's mode and band menus, moved into the rig bar in place of its own. */
-#f8Mode.inbar { font-size: inherit; letter-spacing: normal; margin-right: 0; font-weight: 600; }
+#f8Mode.inbar { font-size: inherit; letter-spacing: normal; margin-right: 0; font-weight: 600; flex: none; min-width: 7.5em; }
 .f8status { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46ch; }
 .f8slot, .f8lvl { position: relative; display: inline-block; width: 70px; height: 8px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
 .f8lvl { width: 44px; }
@@ -758,6 +758,13 @@ td.acts .mini + .mini { margin-left: 2px; }
 .colortable .prev { font-family: var(--font-mono, monospace); padding: 2px 8px; border-radius: 4px; font-size: 13px; }
 .colortable label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; white-space: nowrap; }
 .colortable label input[type=checkbox] { min-height: 0; }
+@media (max-width: 760px) {
+  .colortable { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 4px 6px; }
+  .colortable label { white-space: normal; }
+  .colortable .prev { font-size: 11px; white-space: nowrap; padding: 2px 4px; }
+  .colortable input[type=color] { width: 28px; height: 24px; min-height: 0; min-width: 0; }
+  .colortable span input[type=checkbox] { min-height: 0; }
+}
 .colortable > span:last-child, .colortable span:has(> input[type=color]) { display: inline-flex; align-items: center; gap: 6px; }
 
 /* Current Digital QSO partner on the map */
@@ -1014,8 +1021,10 @@ button.on .pill { background: #111; color: var(--accent); }
 .setup .setupsteps li::before { content: counter(st) ". "; }
 .setup .setupsteps li.on { background: var(--accent); color: #fff; }
 .setup .setupsteps li.done { color: var(--text, inherit); }
-.setup .setupradios { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
-.setup .setupradios label { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.setup .setupradios { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; margin: 8px 0; max-height: 46vh; overflow: auto; }
+.setup .setupradios label { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 6px 10px; min-height: 0; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; font-size: 14px; color: var(--text); }
+.setup .setupradios input { width: auto; min-width: 0; height: auto; flex: none; margin: 0; padding: 0; accent-color: var(--accent); }
+.setup .setupradios label:has(input:checked) { border-color: var(--accent); }
 .setup .setupnext li { margin: 6px 0; }
 .setup .bad { color: var(--bad, #f66); }
 
@@ -1894,3 +1903,6 @@ tr.flashrow td { animation: flashrow 2.4s ease-out; }
 .pltab td .cond.pfair { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .pltab td .cond.ppoor { background: color-mix(in srgb, var(--bad) 18%, transparent); }
 .plcheck { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 10px 28px; }
+
+#power:disabled { opacity: .35; cursor: not-allowed; }
+@media (min-width: 761px) { label:has(> #sRig) { flex: 2 1 15em; } #sRig { width: 100%; } }

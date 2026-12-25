@@ -3,6 +3,12 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Fixes from a review:** the first-run setup's radio list was laid out wrongly (oversized buttons, names pushed
+  aside) and is now a compact grid that shows the radio already picked; network radios (rigctld, FLRig) no longer
+  show serial-port line settings; the power slider is greyed out for radios whose power is set on the radio
+  (FT-817 family, QMX, (tr)uSDX); Icom radios get their own port hint; the Digital mode menu no longer cuts names
+  short on tablets; the band activity colour table fits on phones; wording updated for the new radios and modes.
+- **Clear spot** on the Digital screen is now called **Find spot**.
 - **Find my radio** (Settings → Radio, and the first-run setup): asks each serial port which radio is there, at each
   usual speed, with read-only questions, and fills in the radio, port, speed, CI-V address and sound card.
 - The radio list is in alphabetical order, with Other radio last.

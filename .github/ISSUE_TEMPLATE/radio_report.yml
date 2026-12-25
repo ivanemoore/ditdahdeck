@@ -12,7 +12,7 @@ body:
   - type: input
     id: setup
     attributes:
-      label: DitDahDeck version, and your Mac or Android device
+      label: DitDahDeck version, and your computer or phone (Mac, Windows, Linux, Android)
     validations:
       required: true
   - type: checkboxes
@@ -20,12 +20,15 @@ body:
     attributes:
       label: What works?
       options:
+        - label: Find my radio picked the right radio
         - label: Connecting, and the frequency following the radio
         - label: Changing band and mode from DitDahDeck
         - label: S, power and SWR meters
         - label: FT8 receive
         - label: FT8 transmit
         - label: CW from the keyboard
+        - label: Tune, RIT/XIT and the rig panel controls
+        - label: Supply voltage
   - type: textarea
     id: notes
     attributes:

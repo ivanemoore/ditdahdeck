@@ -99,7 +99,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button id="btnLogbook" class="sm icob ${logShown() ? 'on' : ''}" title="Logbook: show it on the right (click again to hide)" aria-label="Logbook">${icon('book')}<span id="logCount" class="pill icopill">0</span></button>
       <button id="btnWf" class="sm icob" title="Waterfall across the bottom of the screen: click a signal to tune the radio to it. PSK, RTTY, Olivia, Feld Hell and WSPR are on the Digital screen." aria-label="Waterfall">${icon('waterfall')}</button>
       <span class="tsep" id="tsep2" aria-hidden="true"></span>
-      <button id="btnFt8" class="sm gone" title="Digital modes full screen (FT8, FT4, PSK, RTTY, Olivia, Feld Hell, WSPR); click again to go back to spots">Digital</button>
+      <button id="btnFt8" class="sm gone" title="Digital modes full screen (FT8, FT4, PSK, RTTY, Olivia, Contestia, Feld Hell, fldigi, WSPR); click again to go back to spots">Digital</button>
       <button id="btnAct" class="sm icob" title="Activate: note the calls you hear in a pile-up and log them one by one" aria-label="Activate">${icon('megaphone')}</button>
       <button id="btnCwToggle" class="sm gone" title="CW keyboard">CW</button>
       <button id="btnVkToggle" class="sm" hidden title="Voice keyer">Voice</button>
@@ -252,7 +252,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
         <select id="fldModem" class="sm" aria-label="fldigi mode" title="The mode fldigi uses" disabled></select>
         <label class="hint inl" title="DitDahDeck keys the radio while fldigi transmits. Turn this off if fldigi keys the radio itself (its own rig control, or flrig)."><input type="checkbox" id="fldKey" checked /> Key radio</label>
       </span>
-      <span class="wfctl" data-wfm="psk rtty olivia hell fldigi"><label class="hint inl" data-wfm="psk rtty"><input type="checkbox" id="pskAfc" checked /> AFC</label><span class="pill mono" id="pskHz">—</span><span class="qbar" title="Signal quality"><i id="pskQ"></i></span><button class="sm" id="kbdLane" data-wfm="psk rtty olivia hell" title="Move to the clearest spot on the waterfall (no signals there for the last half minute) to call CQ">Clear spot</button><button class="sm" id="pskClear">Clear</button></span>
+      <span class="wfctl" data-wfm="psk rtty olivia hell fldigi"><label class="hint inl" data-wfm="psk rtty"><input type="checkbox" id="pskAfc" checked /> AFC</label><span class="pill mono" id="pskHz">—</span><span class="qbar" title="Signal quality"><i id="pskQ"></i></span><button class="sm" id="kbdLane" data-wfm="psk rtty olivia hell" title="Move to the clearest spot on the waterfall (no signals there for the last half minute) to call CQ">Find spot</button><button class="sm" id="pskClear">Clear</button></span>
       <span class="wfctl" data-wfm="wspr">
         <select id="wsprPwr" class="sm" aria-label="Reported power"></select>
         <label class="hint inl">TX <select id="wsprEvery" class="sm"><option value="1">every cycle</option><option value="3">1 in 3</option><option value="5" selected>1 in 5</option><option value="10">1 in 10</option></select></label>
@@ -581,7 +581,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow" title="Before a digital or CW transmission above this power, DitDahDeck asks first. Blank = half the radio's maximum.">Ask above (W) <input id="sPwrWarn" type="number" min="1" max="200" placeholder="½ max" /></label>
       <label class="grow">CAT baud <select id="sBaud">${[4800, 9600, 19200, 38400, 57600, 115200].map((b) => `<option>${b}</option>`).join('')}</select></label>
       <label class="grow">Stop bits <select id="sStop"><option>1</option><option>2</option></select></label>
-      <label class="grow" id="sSlotWrap">CW buffer memory (FT-710) <select id="sSlot">${[1, 2, 3, 4, 5].map((n) => `<option>${n}</option>`).join('')}</select></label>
+      <label class="grow" id="sSlotWrap">CW buffer memory (Yaesu) <select id="sSlot">${[1, 2, 3, 4, 5].map((n) => `<option>${n}</option>`).join('')}</select></label>
     </div>
     <div id="netBox" class="row" hidden>
       <label class="grow" title="The computer running rigctld or FLRig: localhost (this one) or its address on the network">Host <input id="nrHost" placeholder="localhost or 192.168.1.20" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
@@ -640,17 +640,17 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow">Audio to radio <select id="sF8Out"><option value="">Default output</option></select></label>
       <button type="button" class="sm" id="sF8Devs" style="align-self:flex-end">Find devices</button>
     </div>
-    <p class="hint">Audio from/to the radio is used by the Digital screen (FT8, FT4, PSK, RTTY, Olivia, Feld Hell, WSPR), the CW decoder and the Waterfall strip.</p>
+    <p class="hint">Audio from/to the radio is used by the Digital screen (FT8, FT4, PSK, RTTY, Olivia, Contestia, Feld Hell, WSPR), the CW decoder and the Waterfall strip.</p>
     <p class="hint" id="rigNote"></p>
     <label><span><input type="checkbox" id="sAwake" /> Keep screen awake while connected</span></label>
     <label title="If the USB cable is bumped or RF knocks the connection off, open the radio again when it comes back, and make sure it isn't left transmitting"><span><input type="checkbox" id="sReconnect" /> Reconnect by itself if the USB connection drops</span></label>
     <h3>Radio tuning</h3>
     <div class="row">
       <label class="grow" title="The pitch you hear a CW signal at when it's tuned in (also called CW offset). The CW decoder listens there and the waterfall marks it; set on the radio too where it takes it over CAT (FT-710).">CW offset (Hz) <input id="tnCwOff" type="number" min="300" max="1050" step="10" /></label>
-      <label class="grow" title="Receive filter width set when the radio goes to SSB (FT-710). 0 = leave the radio's setting alone.">SSB filter width (Hz) <input id="tnSsbW" type="number" min="0" max="4000" step="50" /></label>
-      <label class="grow" title="Receive filter width set when the radio goes to a data mode for FT8, FT4, PSK and the rest (FT-710). 0 = leave the radio's setting alone.">Digital filter width (Hz) <input id="tnDigiW" type="number" min="0" max="4000" step="50" /></label>
+      <label class="grow" title="Receive filter width set when the radio goes to SSB (FT-710, FTDX10, FTDX101). 0 = leave the radio's setting alone.">SSB filter width (Hz) <input id="tnSsbW" type="number" min="0" max="4000" step="50" /></label>
+      <label class="grow" title="Receive filter width set when the radio goes to a data mode for FT8, FT4, PSK and the rest (FT-710, FTDX10, FTDX101). 0 = leave the radio's setting alone.">Digital filter width (Hz) <input id="tnDigiW" type="number" min="0" max="4000" step="50" /></label>
     </div>
-    <p class="hint" id="tnNote">The widths are set on radios that take them over CAT (the FT-710 picks its nearest width). You can still change the width yourself afterwards; it's set again on the next mode change.</p>
+    <p class="hint" id="tnNote">The widths are set on radios that take them over CAT (the FT-710, FTDX10 and FTDX101 pick their nearest width). You can still change the width yourself afterwards; it's set again on the next mode change.</p>
     <h3>CW keyer</h3>
     <div class="row">
       <label class="grow">Keyer type <select id="ckType"><option value="iambic">Iambic paddle</option><option value="straight">Straight key</option><option value="bug">Bug (automatic dits)</option></select></label>
@@ -684,7 +684,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <h3>Band activity colours <span class="hint">(first matching line wins, like WSJT-X)</span></h3>
     <div class="colortable" id="sF8Colors"></div>
     <div class="row"><button type="button" class="sm" id="btnF8ColorReset">Reset colours</button></div>
-    <h3>PSK, RTTY, Olivia, Feld Hell and WSPR</h3>
+    <h3>PSK, RTTY, Olivia, Contestia, Feld Hell, fldigi and WSPR</h3>
     <p class="hint">Pick them from the mode menu at the top left of the Digital screen (where FT8 and FT4 are). They use the radio audio devices (Settings → Radio) and the TX level above. Keyboard modes: click a signal on the waterfall to read it, type to reply. WSPR: decodes every even minute and lists who was heard; Start beacon sends your call, grid and power, and "Heard me" shows who reported you on wspr.live.</p>
     <h3>Companion apps (JS8Call, WSJT-X / JTTY)</h3>
     <div class="row">
@@ -881,7 +881,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow">Power meter <select id="dPoUnit"><option value="w">Watts</option><option value="pct">Percent</option></select></label>
       <label style="width:150px" title="Watts at the right-hand end of the PO meter. 0 = the radio's maximum power. Set it so the meter agrees with a wattmeter.">PO full scale W <input id="dPoFull" inputmode="numeric" placeholder="auto" /></label>
       <label style="width:190px" title="Colours that stay apart with colour-blindness: connected / transmitting, worked / new, errors, and the program colours on the map">Colour-blind colours <select id="dCvd"><option value="off">Off</option><option value="rg">Red-green (most common)</option><option value="by">Blue-yellow</option></select></label>
-      <label style="width:150px" title="Shows the radio's supply voltage in the top bar (radios that report it over CAT: FT-710) and warns when it drops below this. Blank = no warning.">Low battery below V <input id="dLowV" inputmode="decimal" placeholder="e.g. 11.8" /></label>
+      <label style="width:150px" title="Shows the radio's supply voltage in the top bar (radios that report it over CAT: the Yaesus, Icoms, and the G90 and QMX when their firmware does) and warns when it drops below this. Blank = no warning.">Low battery below V <input id="dLowV" inputmode="decimal" placeholder="e.g. 11.8" /></label>
       <label class="grow">Distances <select id="dUnits"><option value="mi">Miles</option><option value="km">Kilometres</option></select></label>
       <label class="grow">Font <select id="dFont"><option value="system">System</option><option value="rounded">Rounded</option><option value="mono">Monospace</option></select></label>
     </div>

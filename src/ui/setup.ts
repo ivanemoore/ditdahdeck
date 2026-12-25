@@ -103,6 +103,7 @@ export function initSetup(d: SetupDeps) {
     }
     if (step === 1) {
       dlg.querySelectorAll<HTMLInputElement>('input[name=suRig]').forEach((r) => r.addEventListener('change', () => { q('suRigNote').textContent = RADIO_NOTES[r.value as RigModel]; found = null; }));
+      dlg.querySelector<HTMLInputElement>('input[name=suRig]:checked')?.closest('label')?.scrollIntoView({ block: 'nearest' });
       q('suFind')?.addEventListener('click', async () => {
         const b = q<HTMLButtonElement>('suFind')!; b.disabled = true;
         const f = await d.findRadio!((t) => { q('suFindNote').textContent = t; });

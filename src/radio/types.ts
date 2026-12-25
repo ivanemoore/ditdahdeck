@@ -1,4 +1,4 @@
-// Common radio abstraction shared by every driver (FT-710, G90, QMX, ...).
+// Common radio abstraction shared by every driver (Yaesu, Icom, Xiegu, QMX, (tr)uSDX, rigctld, FLRig, manual).
 
 export type Mode =
   | 'LSB' | 'USB' | 'CW' | 'CW-R' | 'AM' | 'FM'

@@ -25,17 +25,13 @@ In the meantime, run WSJT-X 3.2 for JTTY and turn on Settings → Digital → Co
 QSOs still land in DitDahDeck's log.
 
 ## Other ideas
-- **Decoded messages on the waterfall (optional).** A setting to draw each decoded FT8/FT4 message on the waterfall
-  itself: written vertically at the station's audio frequency, inside the time slot it was heard in, with CQs in a
-  different color (green, say) from other messages.
-- **JS8 built in.** Today JS8Call runs alongside and DitDahDeck logs its QSOs. A native JS8 decoder is a large
-  port (JS8 is a fork of the FT8 code with its own message layer and heartbeat/relay features).
-- **WSPR Type 2 and 3 messages** (compound callsigns such as KH6/K7STY, and 6-character grids). The decoder
-  only reads the normal Type 1 message today; the others are skipped.
-- **More fldigi modes:** Contestia, MFSK16/32, DominoEX, THOR, and Hell variants other than Feld Hell.
-- **An fldigi bridge** (its XML-RPC interface) so any fldigi mode can use DitDahDeck's rig control and log.
-- **Battery voltage on the QMX and G90.** Neither reports its supply voltage over CAT (the QMX CAT manual has no
-  voltage command; Hamlib has none for the G90), so only the FT-710 shows it.
-- **Splitting the rest of main.ts.** The page markup, the Digital-screen strip, the keypad, saving files, the update
-  notice, the desktop integration, the Tiles/PARC uploads, the logbook downloads, the events editor and the start-up
-  notices are in their own files now; the settings dialog, spots table, map and logbook wiring are next. Each is big and touches most of the app, so it's best done on its own with a full test pass.
+- **JS8 built in.** Today JS8Call runs alongside and DitDahDeck logs its QSOs. A native JS8 needs its own decoder
+  (JS8 uses a different error-correcting code and sync pattern from FT8, so the FT8 library can't decode it) and
+  JS8Call's message layer, including its ~262,000-word compression list for free text. Planned in two stages:
+  receive and decode first, then transmit with multi-frame messages.
+- **More radios.** Kenwood (TS-590, TS-890, TS-480 and the like), Elecraft (KX2, KX3, K3, K4) and FlexRadio
+  (SmartSDR CAT) are the obvious next ones; meanwhile rigctld or FLRig can drive them.
+
+Done since this list was written: decoded messages on the waterfall, WSPR Type 2 and 3 messages, Contestia and an
+fldigi bridge for the other fldigi modes, supply voltage on the G90 and QMX where the radio answers, and the rest of
+main.ts split into modules.

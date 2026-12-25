@@ -1,5 +1,5 @@
 // The audio strip: a waterfall on the main screen (click a signal to tune), and on the Digital screen the
-// keyboard modes (PSK31/63/125, RTTY, Olivia, Feld Hell) and WSPR (beacon, decoder, WSPRnet upload).
+// keyboard modes (PSK31/63/125, RTTY, Olivia/Contestia, Feld Hell, fldigi bridge) and WSPR (beacon, decoder, WSPRnet upload).
 // main.ts creates it once with initDigiStrip() and talks to it through the object that returns.
 import { bandOf } from '../bands';
 import { reopen as reopenAudio } from '../audiohub';

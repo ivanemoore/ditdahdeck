@@ -109,7 +109,7 @@ In **Settings → Radio**:
   is right for nearly everyone: both off (many radios and interfaces transmit when one of them is on), except the
   (tr)uSDX, which needs DTR on and RTS off. Turn one **On** only if your interface takes power from it.
 - **Transmit (PTT):** how DitDahDeck keys the transmitter for FT8, the other digital modes, the voice keyer and Tune:
-  - **CAT command** (the default): the radio is told over CAT. Best for the FT-710, G90, QMX and (tr)uSDX.
+  - **CAT command** (the default): the radio is told over CAT. Best for every radio with CAT.
   - **The interface or radio keys itself (VOX, SignaLink):** DitDahDeck just sends the audio.
   - **RTS or DTR on the CAT port:** for radios set to transmit on a line (FT-710: RPTT SELECT).
   - **RTS or DTR on another port:** a Digirig's PTT is its serial port's RTS line (it shows as CP210x). Pick the
@@ -488,7 +488,7 @@ the settings):
 - **DT** is the average timing of the decodes. If it stays above about ±0.5 s, press **Time sync** (the clock with arrows, next to DT).
 - Click the waterfall to set your transmit offset. The red line is where you transmit; the dashed green line
   is the station you're working. **Hold Tx** keeps your offset when you answer someone.
-- **Clear spot** moves your Tx offset to the clearest open lane, judged from everything decoded in the last
+- **Find spot** moves your Tx offset to the clearest open lane, judged from everything decoded in the last
   minute and anything showing on the waterfall, and turns on Hold Tx. The thin green marks along the scale are
   the open lanes.
 
@@ -555,7 +555,7 @@ they're logged by hand (FT8 and FT4 log themselves). Before sending, the app swi
 the power check runs as it does for FT8. Drag the border under the waterfall to make it taller or shorter. The
 Digital screen remembers the mode you last used.
 
-- **Clear spot** finds the quietest stretch of the waterfall wide enough for the mode's signal and moves there,
+- **Find spot** finds the quietest stretch of the waterfall wide enough for the mode's signal and moves there,
   ready to call CQ.
 - **Band…** lists each mode's usual frequencies (PSK31 14.070, RTTY 14.080, Olivia 14.0715, Feld Hell 14.062,
   WSPR 14.0956 and so on) and puts the receiver where signals usually sit. These are customs, not channels: listen

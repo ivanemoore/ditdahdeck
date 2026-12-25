@@ -51,7 +51,7 @@ You can see the exact report and turn this on or off at any time in Settings →
 device has its own setting and its own id; they aren't synced.
 
 ## Permissions
-- **Microphone / audio input:** to hear your radio's receive audio for FT8, FT4, CW, PSK, RTTY, Olivia, Feld Hell and
+- **Microphone / audio input:** to hear your radio's receive audio for FT8, FT4, CW, PSK, RTTY, Olivia, Contestia, Feld Hell and
   WSPR decoding. Audio is processed on the device and never saved or sent anywhere (WSPR keeps each two-minute
   cycle in memory only long enough to decode it).
 - **Location (optional):** only when you press a GPS button, to work out your Maidenhead grid square or find
@@ -72,6 +72,8 @@ DitDahDeck connects directly from your device to the services you turn on, using
 - **PSK Reporter** receives the stations you decode (FT8/FT4, and stations identifying themselves in PSK, RTTY or
   Olivia), with your callsign and grid, if you turn on reporting.
 - **WSPRnet** receives the WSPR stations you decode, with your callsign, grid and frequency, if you tick Upload.
+- **rigctld, FLRig and fldigi**, if you use them, are programs you run yourself, on this device or one on your own
+  network: DitDahDeck connects only to the address you enter, to control the radio or send and receive text.
 - **Maps** are loaded from OpenFreeMap (tiles.openfreemap.org), or from a tile server you choose. On devices that can't
   draw OpenFreeMap's maps (no WebGL), from OpenStreetMap's tile servers.
 

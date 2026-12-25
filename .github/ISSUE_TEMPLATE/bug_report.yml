@@ -33,14 +33,14 @@ body:
     id: device
     attributes:
       label: Where are you running it?
-      options: [Mac (Apple silicon), Mac (Intel), Android phone, Android tablet, Built from source, Something else]
+      options: [Mac (Apple silicon), Mac (Intel), Windows, Linux, Android phone, Android tablet, Web browser, Built from source, Something else]
     validations:
       required: true
   - type: dropdown
     id: radio
     attributes:
       label: Radio
-      options: [Yaesu FT-710, Xiegu G90, QRP Labs QMX or QMX+, (tr)uSDX, Another radio (no CAT), No radio connected]
+      options: [Yaesu FT-710, Another Yaesu, Icom, Xiegu G90, Another Xiegu, QRP Labs QMX or QMX+, (tr)uSDX, Through rigctld or FLRig, Another radio (no CAT), No radio connected]
     validations:
       required: true
   - type: textarea
