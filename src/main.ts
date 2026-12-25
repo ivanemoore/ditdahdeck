@@ -85,7 +85,7 @@ import { fmtDist, toUnit, unitMetres } from './units';
 import { addSplitter, clamp } from './ui/splitter';
 import { initBackup } from './ui/backup';
 import { buildSettingsNav, type SettingsNav } from './ui/settingsnav';
-import { buildSummary, initSummary } from './ui/actsummary';
+import { buildSummary, initSummary, type ActSummary } from './ui/actsummary';
 import { cwHelp, showHelp, ssbHelp } from './ui/help';
 import { Sidetone } from './cw/sidetone';
 import type { CwRecorder } from './ui/practice';
@@ -4888,6 +4888,7 @@ async function quickSpot(comment: string, detailed = false): Promise<void> {
 $('#btnRespot').addEventListener('click', () => { if (spottedThisActivation()) void quickSpot(settings.spotting.comment); else $('#btnSpotMe').click(); });
 // ---- Activation summary (after QRT, or the Summary button while activating) ----
 const actSummary = initSummary({
+  list: () => logSummaries(),
   km: () => settings.units === 'km', flash,
   savePng: async (name, blob) => {
     const f = new File([blob], name, { type: 'image/png' });
@@ -4896,6 +4897,18 @@ const actSummary = initSummary({
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   },
 });
+/** Every activation in the log (one per UTC day and set of references, like the logbook and the log files). */
+function logSummaries(): ActSummary[] {
+  const by = new Map<string, { refs: ActSummary['refs']; qsos: Qso[] }>();
+  for (const g of activationGroups(qsos)) {
+    // A two-fer's references have the same QSOs: one summary for them.
+    const k = `${g.date}|${g.qsos.map((q) => q.id).join(',')}`;
+    const e = by.get(k) ?? by.set(k, { refs: [], qsos: g.qsos }).get(k)!;
+    e.refs.push({ sig: g.sig, ref: g.ref });
+  }
+  return [...by.values()].map((e) => buildSummary(e.qsos, e.refs, e.qsos[0]?.myCall || settings.myCall, settings.myGrid, (q) => qsoLatLon(q)))
+    .sort((a, b) => b.first.localeCompare(a.first));
+}
 function currentSummary() {
   return buildSummary(activationQsos(), activeRefs(settings).map((a) => ({ sig: a.sig, ref: a.ref.toUpperCase() })), settings.myCall, settings.myGrid, (q) => qsoLatLon(q));
 }

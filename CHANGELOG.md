@@ -39,6 +39,9 @@ The full history is in the git log; this lists what changed for users from 0.50 
 - **Schedules** looks better: each plan in the list has its date, program colour and whether it's posted; the plan
   itself has a coloured header with its references, place, distance and time, and the band forecast in colour.
 - The toolbar's ☀︎ (Sunlight mode) button is an icon again, like the others.
+- **Fix: activation summaries showing 0 QSOs.** Summaries are now worked out from your log (one per UTC day and set
+  of references, like the logbook), so every activation is listed with its real count. The Summary button with no QSOs
+  yet shows your last activation instead of saving an empty one.
 - The band activity table under the map can be turned off (Settings → Display → Map → Band activity table).
 - **Settings → Events** is a tidy list (icon, name, dates, how many worked, On); click an event to edit its stations,
   dates, goal and alert in a window.

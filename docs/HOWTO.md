@@ -284,7 +284,8 @@ whether you've worked them before.
    fit them, with great-circle lines from you; **Compass** shows their bearing and distance. It remembers which you
    picked. Then it offers to finish the activation (log files and uploads,
    [section 10](#10-after-the-activation-log-files-and-uploads)). **Summary** shows it any time
-   during the activation, and Logbook ⋯ → **Activation summaries…** has the earlier ones.
+   during the activation, and Logbook ⋯ → **Activation summaries…** has every activation in your log (one per UTC
+   day and set of references, worked out from the log, so the counts always match it).
 
 **Schedules:** **Schedules** (the calendar icon at the top of the Activate page) lists your planned activations, coming up
 first, then past ones. ✓ means it's scheduled, ○ means not yet, and ✕ deletes one. Activations from an **Active** trip

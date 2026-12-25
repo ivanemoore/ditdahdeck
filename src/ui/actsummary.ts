@@ -1,6 +1,6 @@
 // Activation summary: after QRT (or any time during an activation) a card with the QSO count, where the contacts
 // were (on a world map, or as a compass of bearing and distance from you), bands, modes and time on the air. It can be
-// saved as a picture to share, and each one is kept on this device with the log.
+// saved as a picture to share. The list of activations is worked out from the log, so the counts always match it.
 import { bearing, destination, distanceMiles, gridToLatLon } from '../geo';
 import { drawWorld, isWorldView, loadWorld, worldLoaded } from './worldmap';
 import { bandOf } from '../bands';
@@ -124,17 +124,14 @@ function drawMap(g: CanvasRenderingContext2D, s: ActSummary, colors: { accent: s
 }
 
 export interface SummaryDeps {
+  /** Every activation in the log, newest first (worked out from the log each time, so the counts always match it). */
+  list(): ActSummary[];
   km(): boolean;
   flash(m: string, bad?: boolean): void;
   savePng(name: string, blob: Blob): Promise<void>;
 }
-const KEY = 'ditdahdeck.actsummaries.v1';
-export const loadSummaries = (): ActSummary[] => { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { return []; } };
-export function keepSummary(s: ActSummary) {
-  const all = loadSummaries().filter((x) => x.id !== s.id);
-  all.unshift(s);
-  try { localStorage.setItem(KEY, JSON.stringify(all.slice(0, 500))); } catch { /* full */ }
-}
+/** The same activation (the log's and the one just shown can list their references in another order). */
+const same = (a: ActSummary, b: ActSummary) => a.date === b.date && a.first === b.first && a.count === b.count;
 
 export function initSummary(d: SummaryDeps) {
   const dlg = document.createElement('dialog');
@@ -165,24 +162,27 @@ export function initSummary(d: SummaryDeps) {
     try { localStorage.setItem(VKEY, view); } catch { /* private mode */ }
     draw();
   }));
+  let shown: ActSummary[] = [];
   const fillPick = () => {
-    const all = loadSummaries();
-    pick.innerHTML = all.map((s) => `<option value="${esc(s.id)}">${esc(s.date)} · ${esc(s.refs.map((r) => r.ref).join(', '))} · ${s.count} QSOs</option>`).join('');
-    pick.hidden = all.length < 2;
-    if (cur) pick.value = cur.id;
+    shown = d.list();
+    if (cur && !shown.some((s) => same(s, cur!))) shown.unshift(cur);
+    pick.innerHTML = shown.map((s, i) => `<option value="${i}">${esc(s.date)} · ${esc(s.refs.map((r) => `${r.sig} ${r.ref}`).join(', '))} · ${s.count} QSO${s.count === 1 ? '' : 's'}</option>`).join('');
+    pick.hidden = shown.length < 2;
+    if (cur) pick.value = String(Math.max(0, shown.findIndex((s) => same(s, cur!))));
   };
-  pick.addEventListener('change', () => { cur = loadSummaries().find((s) => s.id === pick.value) ?? cur; draw(); });
+  pick.addEventListener('change', () => { cur = shown[Number(pick.value)] ?? cur; draw(); note(); });
+  const note = () => { dlg.querySelector('#sumNote')!.textContent = cur && cur.points.length < cur.count ? `${cur.count - cur.points.length} contact${cur.count - cur.points.length === 1 ? '' : 's'} without a grid or location aren't on the map.` : ''; };
   dlg.querySelector('#sumSave')!.addEventListener('click', () => {
     if (!cur) return;
     canvas.toBlob((b) => { if (b) void d.savePng(`activation-${cur!.date}-${cur!.refs.map((r) => r.ref).join('_') || 'log'}.png`, b); }, 'image/png');
   });
   return {
-    /** Show a summary (and keep it), or the most recent kept one. */
+    /** Show this activation's summary, or the most recent activation in the log. */
     open(s?: ActSummary) {
-      if (s) { keepSummary(s); cur = s; } else cur = loadSummaries()[0] ?? null;
-      if (!cur) { d.flash('No activation summaries yet: they\'re made when you press QRT', true); return; }
-      fillPick(); draw();
-      dlg.querySelector('#sumNote')!.textContent = cur.points.length < cur.count ? `${cur.count - cur.points.length} contact${cur.count - cur.points.length === 1 ? '' : 's'} without a grid or location aren't on the map.` : '';
+      cur = s && s.count ? s : d.list()[0] ?? null;
+      if (s && !s.count && cur) d.flash('No QSOs logged for this activation yet: showing your last one');
+      if (!cur) { d.flash('No activations in your log yet: QSOs logged with a reference (on the Activate page) make one', true); return; }
+      fillPick(); draw(); note();
       dlg.showModal();
     },
   };
