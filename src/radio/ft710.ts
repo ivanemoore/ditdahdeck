@@ -21,14 +21,22 @@ export function sMeterLabel(raw: number): string {
   return over <= 0 ? 'S9' : `S9+${over}`;
 }
 
-const SWR_POINTS: [number, number][] = [[0, 1.0], [48, 1.5], [80, 2.0], [120, 3.0], [255, 10]];
-export function swrFromRaw(raw: number): number {
-  for (let i = 1; i < SWR_POINTS.length; i++) {
-    const [x0, y0] = SWR_POINTS[i - 1], [x1, y1] = SWR_POINTS[i];
+/** Straight lines between calibration points (raw → value). */
+function interp(points: [number, number][], raw: number): number {
+  if (raw <= points[0][0]) return points[0][1] * (points[0][0] ? raw / points[0][0] : 1);
+  for (let i = 1; i < points.length; i++) {
+    const [x0, y0] = points[i - 1], [x1, y1] = points[i];
     if (raw <= x1) return y0 + ((raw - x0) / (x1 - x0)) * (y1 - y0);
   }
-  return 10;
+  const [xa, ya] = points[points.length - 2], [xb, yb] = points[points.length - 1];
+  return yb + ((raw - xb) / (xb - xa)) * (yb - ya);
 }
+// The FT-710's meters aren't linear. Hamlib's FT-710 calibrations (rigs/yaesu/ft710.h, measured on real radios).
+const SWR_POINTS: [number, number][] = [[0, 1.0], [26, 1.2], [52, 1.5], [89, 2.0], [126, 3.0], [173, 4.0], [236, 5.0], [255, 25]];
+export function swrFromRaw(raw: number): number { return Math.min(25, interp(SWR_POINTS, raw)); }
+/** RM5 (PO meter) raw → watts: 27 = 5 W, 94 = 25 W, 147 = 50 W, 176 = 75 W, 205 = 100 W. */
+const PO_POINTS: [number, number][] = [[0, 0], [27, 5], [94, 25], [147, 50], [176, 75], [205, 100]];
+export function poWattsFromRaw(raw: number): number { return Math.max(0, Math.min(130, interp(PO_POINTS, raw))); }
 
 /** Characters the FT-710 keyer memory accepts. Everything else is dropped. */
 // Width tables (CAT SH 01–23 / 01–18), as in the FTDX10/FT-710 CAT reference.
@@ -149,7 +157,7 @@ export class Ft710 implements Radio {
         const meter = body[0];
         const raw = parseInt(body.slice(1, 4), 10);
         if (Number.isNaN(raw)) break;
-        if (meter === '5') this.update({ poMeter: raw / 255 });
+        if (meter === '5') { const w = poWattsFromRaw(raw); this.update({ poMeter: Math.min(1, w / 100), poWatts: Math.round(w * 10) / 10 }); }
         // VDD: Hamlib's FT-710 calibration, 192 = 13.8 V (linear from 0).
         if (meter === '8') this.update({ supplyV: Math.round((raw * 13.8 / 192) * 10) / 10 });
         if (meter === '6') {
