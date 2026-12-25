@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Radio audio is received without a sound output** on computers too (as on Android): listening no longer keeps an
+  output stream open to the computer's default output, which can be the radio's own USB sound card. In a Windows VM
+  this made the receive audio go silent after a moment.
 - **Alert sounds no longer go to the radio.** With a radio on USB, a Mac can make the radio's sound card its default
   output; the alert chimes (and Settings' play buttons) then went to the radio, silent at the computer. They now stay on
   the computer's speakers or headphones, and Settings → Spots & alerts → **Play alerts on** can choose the output.

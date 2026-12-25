@@ -39,8 +39,20 @@ let captureNoted = '';
  * allows that, and otherwise uses relaxed (larger) buffers.
  */
 function captureContext(withRate: boolean): AudioContext {
-  if (!isAndroid()) return withRate ? makeContext() : new AudioContext({ latencyHint: 'interactive' });
   const rate = withRate && wanted ? { sampleRate: wanted } : {};
+  if (!isAndroid()) {
+    // Computers too: listen without a sound output where the browser allows it. Otherwise the context streams to the
+    // default output nonstop, and that can be the radio's own USB sound card (a Mac often makes it the default; in a
+    // Windows VM it may be the only output): the stream out to the radio then starved the stream in (silence after a
+    // moment in a UTM Windows VM).
+    try {
+      const c = new AudioContext({ latencyHint: 'interactive', sinkId: { type: 'none' }, ...rate } as unknown as AudioContextOptions);
+      const sink = (c as AudioContext & { sinkId?: unknown }).sinkId;
+      if (sink && typeof sink === 'object' && (sink as { type?: string }).type === 'none') { note('Audio: listening without a sound output'); return c; }
+      void c.close();
+    } catch { /* no sinkId option here, or that rate */ }
+    return withRate ? makeContext() : new AudioContext({ latencyHint: 'interactive' });
+  }
   try {
     const opts = { latencyHint: 'playback', sinkId: { type: 'none' }, ...rate } as unknown as AudioContextOptions;
     const c = new AudioContext(opts);
