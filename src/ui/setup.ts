@@ -3,6 +3,7 @@
 import { listAudioDevices, guessRadioDevice } from '../ft8/engine';
 import { icon } from './icons';
 import { RIG_MODELS, rigInfo, type RigModel, type Settings } from '../settings';
+import { defaultRigAuto, seedPower, type RigAutoSettings } from '../rigauto';
 
 export interface SetupDeps {
   settings: () => Settings;
@@ -126,7 +127,12 @@ export function initSetup(d: SetupDeps) {
       if (grid) s.myGrid = grid.slice(0, 4).toUpperCase() + grid.slice(4).toLowerCase();
     } else if (step === 1) {
       const r = dlg.querySelector<HTMLInputElement>('input[name=suRig]:checked');
-      if (r) { const info = rigInfo(r.value as RigModel); s.rig = info.id; s.baudRate = info.baud; s.stopBits = info.stopBits; }
+      if (r) {
+        const info = rigInfo(r.value as RigModel); s.rig = info.id; s.baudRate = info.baud; s.stopBits = info.stopBits;
+        // Start with the recommended power for each mode (Settings → Radio → Tuning and power per mode).
+        const ra = (s as typeof s & { rigAuto?: RigAutoSettings }).rigAuto ?? defaultRigAuto();
+        if (seedPower(ra, info.id)) (s as typeof s & { rigAuto?: RigAutoSettings }).rigAuto = ra;
+      }
     } else if (step === 2) {
       const i = q<HTMLSelectElement>('suIn'), o = q<HTMLSelectElement>('suOut');
       if (i) s.ft8.input = i.value;

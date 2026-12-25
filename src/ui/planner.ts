@@ -39,6 +39,8 @@ export interface PlannerDeps {
   openTrip: (id: string) => void;
   /** References of these programs within about 10 km of a point (Spothole, or saved for offline). */
   nearby: (lat: number, lon: number, programs: string[]) => Promise<NearbyRef[]>;
+  /** A program's colour (the same as in the spot list). */
+  sigColor?: (sig: string) => string;
   /** Save the map around places for use without signal (OpenFreeMap). */
   saveOffline?: (name: string, places: { lat: number; lon: number }[], until: Date) => void;
   /** A custom raster tile address from Settings, or '' for the default map. */
@@ -57,6 +59,8 @@ export function initPlanner(d: PlannerDeps) {
     <div class="plbody">
     <div class="pllist" id="plList"></div>
     <div class="plmain">
+    <div class="plsetup">
+    <div class="plsech">${icon('pin')} Where</div>
     <div class="plform">
       <label>Program <select id="plSig">${SCHED_PROGRAMS.map((p) => `<option>${p}</option>`).join('')}<option value="">None (just a place)</option></select></label>
       <label class="plrefl">Reference <input id="plRef" class="mono" placeholder="US-1234" autocapitalize="characters" size="13" /></label>
@@ -81,16 +85,19 @@ export function initPlanner(d: PlannerDeps) {
       <button type="button" class="sm" id="plGridGps" title="Use where this device is now">From GPS</button>
       <span class="hint" id="plGridNote"></span>
     </div>
+    <div class="plsech">${icon('calendar')} When</div>
     <div class="plform" id="plWhen">
       <label>Date <input id="plDate" type="date" /></label>
       <label>Start <input id="plTime" type="time" /></label>
       <label>For <select id="plMins"><option value="30">30 min</option><option value="60">1 hour</option><option value="90">1½ hours</option><option value="120" selected>2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option></select></label>
       <span class="hint" id="plUtc"></span>
     </div>
+    <div class="plsech">${icon('antenna')} On the air</div>
     <div class="plform">
       <label>Frequency <input id="plFreqs" class="mono" placeholder="e.g. 14.285 7.185" size="18" title="MHz or kHz; more than one with spaces or commas (optional)" /></label>
       <span class="hint">Modes</span>${['SSB', 'CW', 'FT8', 'FT4', 'FM'].map((m) => `<label><span><input type="checkbox" data-plmode="${m}" ${m === 'SSB' || m === 'CW' ? 'checked' : ''}/> ${m}</span></label>`).join('')}
       <label><span><input type="checkbox" id="plQrp" /> QRP</span></label>
+    </div>
     </div>
     <p class="hint pltripnote" id="plTripNote" hidden></p>
     <div id="plOut" class="plout"><p class="hint">Pick the program, type the reference and press Look up (or pick None and type a grid).</p></div>
@@ -126,6 +133,7 @@ export function initPlanner(d: PlannerDeps) {
   const minutes = () => Number($<HTMLSelectElement>('plMins').value) || 120;
   const prop = (): Propagation | null => { try { return JSON.parse(localStorage.getItem('ditdahdeck.prop.v1') ?? 'null'); } catch { return null; } };
 
+  const color = (sig: string) => (sig && d.sigColor?.(sig)) || 'var(--accent)';
   const dayHm = (t: Date) => `${t.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} ${hm(t)}`;
   const isPosted = (p: { sig: string; ref: string; start: string; also?: { sig: string; ref: string }[]; postedAt?: string }) => !!p.postedAt || allRefs(p).some((r) => posted.has(`${r.sig}|${r.ref}|${p.start.slice(0, 10)}`));
   /** The list of schedules: coming up first (soonest at the top), then past ones. */
@@ -134,12 +142,20 @@ export function initPlanner(d: PlannerDeps) {
     const now = Date.now() - 6 * 3600_000;
     const up = all.filter((p) => Date.parse(p.start) >= now).sort((a, b) => a.start.localeCompare(b.start));
     const past = all.filter((p) => Date.parse(p.start) < now).sort((a, b) => b.start.localeCompare(a.start));
-    const row = (p: SavedPlan) => `<div class="plitem ${p.id === planId ? 'on' : ''} ${Date.parse(p.start) < now ? 'past' : ''}" data-plid="${esc(p.id)}">
-        <span class="tptime">${esc(dayHm(new Date(p.start)))}</span>
-        <span class="plitemname"><b class="mono">${esc(refLabel(p))}</b> ${esc(p.name)}</span>
-        ${p.trip ? `<span class="pltrip" title="From the Active trip “${esc(p.trip.name)}”">${icon('map')} ${esc(p.trip.name)}</span>` : ''}
-        ${isPosted(p) ? '<span class="good plmark" title="Scheduled">✓</span>' : p.ref && Date.parse(p.start) >= now ? '<span class="hint plmark" title="Not scheduled yet">○</span>' : '<span class="plmark"></span>'}
-        ${p.trip ? '<span></span>' : `<button type="button" class="sm" data-pldel="${esc(p.id)}" aria-label="Delete">✕</button>`}</div>`;
+    const row = (p: SavedPlan) => {
+      const t = new Date(p.start);
+      const isPast = Date.parse(p.start) < now;
+      const mark = isPosted(p) ? '<span class="plstate ok" title="Scheduled with the program (or Spothole)">✓ Scheduled</span>'
+        : p.ref && !isPast ? '<span class="plstate todo" title="Not scheduled with the program yet">Not posted</span>' : '';
+      return `<div class="plitem ${p.id === planId ? 'on' : ''} ${isPast ? 'past' : ''}" data-plid="${esc(p.id)}" style="--c:${color(p.sig)}">
+        <span class="pldate"><small>${esc(t.toLocaleDateString(undefined, { month: 'short' }))}</small><b>${t.getDate()}</b><small>${esc(t.toLocaleDateString(undefined, { weekday: 'short' }))}</small></span>
+        <span class="plitembody">
+          <span class="plitemtop">${p.sig ? `<span class="plsig">${esc(p.sig)}</span>` : ''}<b class="mono">${esc(refLabel(p))}</b><span class="hint">${esc(hm(t))}</span></span>
+          <span class="plitemname">${esc(p.name)}</span>
+          ${p.trip || mark ? `<span class="plitemfoot">${mark}${p.trip ? `<span class="pltrip" title="From the Active trip “${esc(p.trip.name)}”">${icon('route')} ${esc(p.trip.name)}</span>` : ''}</span>` : ''}
+        </span>
+        ${p.trip ? '<span></span>' : `<button type="button" class="mini pldel" data-pldel="${esc(p.id)}" aria-label="Delete" title="Delete this schedule">✕</button>`}</div>`;
+    };
     $('plList').innerHTML = (up.length ? `<h4>Coming up</h4>${up.map(row).join('')}` : '<p class="hint emptystate">No activations planned yet. Look up a reference, then Save; or mark a trip Active in Trips.</p>')
       + (past.length ? `<h4>Past</h4>${past.map(row).join('')}` : '');
   }
@@ -360,7 +376,7 @@ export function initPlanner(d: PlannerDeps) {
     const hours = (minutes() + 30) / 60;
     const passes = FM_SATS.flatMap((s) => { const t = tles.find((x) => s.match.test(x.name)); return t ? findPasses(satrecOf(t), s.name, park!.lat, park!.lon, from, hours, 15) : []; })
       .sort((a, b) => a.aos.getTime() - b.aos.getTime());
-    return `<h3>Satellite passes during the activation</h3>${passes.length ? `<p>${passes.map((p) => `<b>${esc(p.sat)}</b> ${hm(p.aos)}–${hm(p.los)} (max ${p.maxEl}°)`).join(' · ')}</p>` : '<p class="hint">None above 15° in that window.</p>'}`;
+    return `<h3>${icon('sat')} Satellite passes during the activation</h3>${passes.length ? `<p>${passes.map((p) => `<b>${esc(p.sat)}</b> ${hm(p.aos)}–${hm(p.los)} (max ${p.maxEl}°)`).join(' · ')}</p>` : '<p class="hint">None above 15° in that window.</p>'}`;
   }
 
   /** What posting does for these programs: Spothole's list always; the program's own site where Spothole forwards it. */
@@ -385,7 +401,7 @@ export function initPlanner(d: PlannerDeps) {
     const sites = [...new Map(it.refs.flatMap((r) => sitesFor(r.sig, r.ref).map((x) => [x.label, { site: x, sig: r.sig }] as const))).values()];
     const key = d.spotholeKey();
     const over = it.end.getTime() < Date.now();
-    return `<h3>Schedule it ${done ? '<span class="good">✓ scheduled</span>' : ''}</h3>
+    return `<h3>${icon('schedule')} Schedule it ${done ? '<span class="plstate ok">✓ Scheduled</span>' : ''}</h3>
       <div class="plpost">
         <button type="button" class="sm primary" id="plPost" ${!key || over || posting ? 'disabled' : ''}>${posting ? 'Posting…' : done ? 'Post again' : 'Post it'}</button>
         <span class="hint">${!key ? 'Posting from here needs a Spothole API key (Settings → Spotting). Until then, use the program\'s own site below.'
@@ -437,19 +453,29 @@ export function initPlanner(d: PlannerDeps) {
     const far = dist == null ? '' : ` · ${d.km() ? `${Math.round(dist * 1.609)} km` : `${Math.round(dist)} mi`} ${Math.round(bearing(home!, [park.lat, park.lon]))}° from home`;
     const daysOut = (t0.getTime() - Date.now()) / 86_400_000;
     $('plOut').innerHTML = `
-      <div class="plpark"><b>${esc(park.ref ? `${refLabel({ sig: park.sig, ref: park.ref, also, grid: park.grid })} ${park.name}` : park.name)}</b><span class="hint">${esc(park.where ?? '')} ${esc(park.grid)}${far}</span></div>
-      <div class="plsun">
-        <span>${icon('sun')} Sunrise <b>${hm(sun.rise)}</b></span><span>Sunset <b>${hm(sun.set)}</b></span>
-        <span class="hint">Twilight ${hm(sun.dawn)} and ${hm(sun.dusk)}: the greyline helps 80 and 40 m around then.</span>
+      <div class="plhero" style="--c:${color(park.sig)}">
+        <div class="plherotop">${allRefs({ sig: park.sig, ref: park.ref, also }).map((r) => `<span class="plsig" style="--c:${color(r.sig)}">${esc(r.sig)}</span><b class="mono">${esc(r.ref)}</b>`).join(' ')}</div>
+        <div class="plheroname">${esc(park.name || park.grid)}</div>
+        <div class="plchips">
+          ${park.where ? `<span class="plchip">${icon('pin')} ${esc(park.where)}</span>` : ''}
+          <span class="plchip mono">${esc(park.grid)}</span>
+          ${far ? `<span class="plchip">${icon('route')} ${esc(far.replace(/^ · /, ''))}</span>` : ''}
+          <span class="plchip">${icon('calendar')} ${esc(dayHm(t0))}, ${mins < 60 ? `${mins} min` : `${Math.round(mins / 6) / 10} h`}</span>
+        </div>
       </div>
-      <h3>Bands through the activation <span class="hint">(your time; ${pr ? `solar flux ${pr.sfi}, K ${pr.k}${daysOut > 2 ? ', today\'s figures, so a rough guide that far ahead' : ''}` : 'no solar figures yet, a rough guide'})</span></h3>
+      <div class="plsun">
+        <span class="plchip sunup">${icon('sun')} Sunrise <b>${hm(sun.rise)}</b></span><span class="plchip sundown">${icon('sun')} Sunset <b>${hm(sun.set)}</b></span>
+        <span class="plchip">Twilight <b>${hm(sun.dawn)}</b> and <b>${hm(sun.dusk)}</b></span>
+        <span class="hint">The greyline helps 80 and 40 m around twilight.</span>
+      </div>
+      <h3>${icon('prop')} Bands through the activation <span class="hint">(your time; ${pr ? `solar flux ${pr.sfi}, K ${pr.k}${daysOut > 2 ? ', today\'s figures, so a rough guide that far ahead' : ''}` : 'no solar figures yet, a rough guide'})</span></h3>
       <table class="pltab"><thead><tr><th></th>${slots.map((s) => `<th>${hm(s.t)}<br><small class="hint">${s.light === 'day' ? 'day' : s.light === 'twilight' ? 'dusk/dawn' : 'night'}</small></th>`).join('')}</tr></thead>
-        <tbody>${bands.map((b, i) => `<tr><td>${esc(b.band)}</td>${slots.map((s) => `<td class="${cls(s.bands[i].cond)}">${s.bands[i].cond}</td>`).join('')}</tr>`).join('')}</tbody></table>
+        <tbody>${bands.map((b, i) => `<tr><td>${esc(b.band)}</td>${slots.map((s) => `<td><span class="cond ${cls(s.bands[i].cond)}">${s.bands[i].cond}</span></td>`).join('')}</tr>`).join('')}</tbody></table>
       <p>${best.length ? `Best bands on your radio: <b>${best.map((b) => `${b} m`).join(', ')}</b>` : 'Conditions look poor on HF in that window: try the low bands, or later.'}</p>
       ${satRows()}
-      <h3>Spot comment</h3>
+      <h3>${icon('spotme')} Spot comment</h3>
       <div class="row"><input id="plComment" class="grow" maxlength="120" value="${esc(comment)}" /><button type="button" class="sm" id="plCopy">Copy</button></div>
-      <h3>Before you go</h3>
+      <h3>${icon('list')} Before you go</h3>
       <ul class="plcheck">
         <li><button type="button" class="sm" id="plMap">${icon('map')} Show it on the map</button>${d.saveOffline ? ` <button type="button" class="sm" id="plOffline" title="Download the map about 8 km around this place, so it works without phone signal">${icon('save')} Save map for offline</button>` : ''}</li>
         <li class="hint">Charge the battery, and check the site's rules and opening hours${park.sig === 'POTA' && park.ref ? ` (<a href="https://pota.app/#/park/${encodeURIComponent(park.ref)}" target="_blank" rel="noopener">${esc(park.ref)} on pota.app</a>)` : ''}.</li>

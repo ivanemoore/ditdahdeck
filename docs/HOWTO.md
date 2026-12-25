@@ -98,8 +98,20 @@ In **Settings → Radio**:
   lists them.
 - **Audio from / to the radio:** the radio's USB sound card, used by FT8/FT4, the CW decoder, the other digital modes (PSK, RTTY, Olivia, Feld Hell, WSPR) and the
   waterfall. **Audio rate** can force 44100 or 48000 Hz if your radio needs one.
-- **CW sending:** the radio's keyer memory over CAT, or keying the DTR or RTS line on a second port.
-  **Test key** keys the transmitter for 2 seconds so you can check.
+- **CAT port DTR / RTS:** what those two lines of the CAT port do while DitDahDeck is connected. *Radio's usual*
+  is right for nearly everyone: both off (many radios and interfaces transmit when one of them is on), except the
+  (tr)uSDX, which needs DTR on and RTS off. Turn one **On** only if your interface takes power from it.
+- **Transmit (PTT):** how DitDahDeck keys the transmitter for FT8, the other digital modes, the voice keyer and Tune:
+  - **CAT command** (the default): the radio is told over CAT. Best for the FT-710, G90, QMX and (tr)uSDX.
+  - **The interface or radio keys itself (VOX, SignaLink):** DitDahDeck just sends the audio.
+  - **RTS or DTR on the CAT port:** for radios set to transmit on a line (FT-710: RPTT SELECT).
+  - **RTS or DTR on another port:** a Digirig's PTT is its serial port's RTS line (it shows as CP210x). Pick the
+    port, or let it ask the first time. On Android, CW keying and PTT can share one extra port, not two.
+  **Test PTT** transmits for 2 seconds so you can check. Changes take effect the next time you connect.
+- **CW sending:** the radio's keyer memory over CAT, keying the DTR or RTS line of the CAT port (QMX: set CW → Key
+  from USB DTR to USB 1), or keying the DTR or RTS line of a second port (the FT-710's Standard COM port, the QMX's
+  second USB port, or a Digirig). **Test key** keys the transmitter for 2 seconds so you can check. A line used for
+  CW or PTT is always held off until it keys.
 - **Ask above (W):** before a digital or CW transmission above this power, DitDahDeck asks first (blank = half
   the radio's maximum). You can lower the power from the prompt.
 - **Profiles** save all of this per radio, so you can switch between the FT-710 at home and the G90 in the field.
@@ -110,8 +122,11 @@ In **Settings → Radio**:
     then puts your power back. It's used for the **Tune** button too, and if the radio doesn't take the lower
     setting nothing is keyed.
   - **Power per mode** sets the power when you change mode, on the radio or on the Digital screen. Each radio
-    model has its own list: for example G90 SSB 20 W with CW and data 10 W, and FT-710 SSB 100 W, RTTY 40 W, WSPR
-    5 W. Leave a box empty to leave the power alone for that mode.
+    model has its own list, filled in with recommended powers when you first set the radio up: full power for SSB
+    and CW, about half for FT8, RTTY and the other modes that transmit continuously (FT-710 50 W, G90 10 W), the
+    radio's AM limit (25 W and 5 W) and 5 W for WSPR. Change any of them; leave a box empty to leave the power alone
+    for that mode; **Use recommended powers** puts them back. The QMX's and (tr)uSDX's power follows the supply
+    voltage, so there's nothing to set.
 
 Then press **Connect** on the rig bar.
 
@@ -180,7 +195,7 @@ From the top:
   the dot shows how the radio's band is doing right now; click it for band conditions by day and night and to turn
   on the greyline); then, after a divider, the views: Map, Band map, Logbook (with the QSO count) and Waterfall (a plain
   waterfall: click a signal to tune to it); the operating screens: Digital, Activate, CW and Voice when they apply;
-  the Calendar and **Sats** (with a 2 m / 70 cm radio); and **☀︎ Sunlight** and Settings. Settings → Display → **Edit layout…**
+  the Calendar and **Sats** (with a 2 m / 70 cm radio); and **☀︎** (Sunlight mode) and Settings. Settings → Display → **Edit layout…**
   can move or hide any of them, dividers included.
 - **Help:** **?** on the main screen, the Activate page and the Digital screen shows what every button and icon
   does there (SSB, CW or Digital).
@@ -720,7 +735,7 @@ stations, dates, goal and alert; **Remove** in that window deletes it. **+ Add e
   night vision, and turns the map, waterfalls and pictures red too), or any other theme. **Darken after dark** dims
   the whole screen as well (0–70 %).
 - **Text sizes** (Settings → Display) go down to 8 px for the text, menus, spot list and log bar.
-- **☀︎ Sunlight** (next to ⚙︎) switches to field mode: text a quarter bigger and higher contrast, for sunlight. Click again
+- **☀︎** (next to ⚙︎) switches to Sunlight (field) mode: text a quarter bigger and higher contrast, for sunlight. Click again
   for normal.
 - **Battery:** with the FT-710, the radio's supply voltage shows next to the clock. Set **Low battery below V** in
   Settings → Display to have it turn red and warn you (it's judged on receive, since voltage dips while

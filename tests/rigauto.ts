@@ -1,4 +1,4 @@
-import { defaultRigAuto, opModeKey, powerFor } from '../src/rigauto';
+import { defaultRigAuto, opModeKey, powerFor, RECOMMENDED_POWER, seedPower } from '../src/rigauto';
 let fail = 0;
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail++; };
 ok(opModeKey(false, 'FT8', 'USB') === 'SSB' && opModeKey(false, '', 'LSB') === 'SSB', 'phone on the main screen');
@@ -10,5 +10,16 @@ ok(powerFor(a, 'g90', 'SSB', g90) === 20 && powerFor(a, 'g90', 'CW', g90) === 10
 ok(powerFor(a, 'ft710', 'SSB', ft) === 100 && powerFor(a, 'ft710', 'RTTY', ft) === 40 && powerFor(a, 'ft710', 'WSPR', ft) === 5, 'FT-710 powers');
 ok(powerFor(a, 'ft710', 'CW', ft) === 100, 'clamped to the radio maximum');
 ok(powerFor(a, 'ft710', 'FT8', ft) === null && powerFor(a, 'qmx', 'SSB', { minPowerW: 0, maxPowerW: 5 }) === null, 'unset: leave power alone');
+{
+  const b = defaultRigAuto();
+  ok(seedPower(b, 'g90') && b.modePower.g90.SSB === 20 && b.modePower.g90.FT8 === 10 && b.modePower.g90.AM === 5, 'G90 starts with recommended powers');
+  b.modePower.g90.SSB = 15;
+  ok(!seedPower(b, 'g90') && b.modePower.g90.SSB === 15, 'your own powers are kept');
+  b.modePower.ft710 = {};
+  ok(!seedPower(b, 'ft710') && !Object.keys(b.modePower.ft710).length, 'emptied boxes stay empty');
+  ok(seedPower(b, 'ft710', true) && b.modePower.ft710.SSB === 100, '"Use recommended" fills them in');
+  ok(!seedPower(b, 'qmx') && !seedPower(b, 'trusdx') && !seedPower(b, 'manual') && b.modePower.qmx === undefined, 'nothing for radios whose power DitDahDeck can\'t set');
+  ok(Object.values(RECOMMENDED_POWER).every((r) => r!.WSPR === 5), 'WSPR at 5 W');
+}
 console.log(fail ? `${fail} FAILED` : 'All rig automation tests passed');
 process.exit(fail ? 1 : 0);

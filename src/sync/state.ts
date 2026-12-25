@@ -14,7 +14,7 @@ import { qsoKey } from '../log/history';
 
 /** Settings that belong to one radio or one device and never leave it. */
 export const DEVICE_KEYS = new Set([
-  'rig', 'rigAuto', 'baudRate', 'audioRate', 'stopBits', 'catPort', 'cwKey', 'manualRig', 'profiles', 'activeProfile',
+  'rig', 'rigAuto', 'baudRate', 'audioRate', 'stopBits', 'catPort', 'cwKey', 'serialLines', 'ptt', 'manualRig', 'profiles', 'activeProfile',
   'bandMemory', 'powerWarnW', 'autoReconnect', 'keepAwake', 'ft8', 'ft8Mode', 'opMode', 'udp', 'companion', 'phone',
   'desktop', 'display', 'layout', 'splits', 'filtersCollapsed', 'settingsTab', 'bandMapZoom', 'backup', 'setupDone',
   'esm', 'sync', 'stats',

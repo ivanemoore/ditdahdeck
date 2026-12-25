@@ -47,8 +47,9 @@ export class WebSerialTransport implements Transport {
       flowControl: 'none',
       bufferSize: 4096,
     });
-    // Keep RTS/DTR low so the radio doesn't key up if PTT/CW is mapped to them.
-    try { await this.port.setSignals({ dataTerminalReady: !!this.settings.dtr, requestToSend: false }); } catch { /* not supported */ }
+    // DTR and RTS are held off (some radios and interfaces key the transmitter with them) unless the radio needs one on
+    // ((tr)uSDX: DTR) or Settings → Radio → Serial lines says so.
+    try { await this.port.setSignals({ dataTerminalReady: !!this.settings.dtr, requestToSend: !!this.settings.rts }); } catch { /* not supported */ }
     this.closing = false;
     void this.readLoop();
   }

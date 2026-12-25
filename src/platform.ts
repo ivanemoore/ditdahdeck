@@ -202,9 +202,12 @@ export class AndroidUsbTransport implements Transport {
       deviceId: this.dev.deviceId, port: this.dev.port,
       baudRate: this.settings.baudRate, stopBits: this.settings.stopBits,
     });
-    if (this.settings.dtr) { try { await plugin.setSignals({ dtr: true, rts: false }); } catch { /* older app */ } }
+    // DTR and RTS off unless the radio needs one on ((tr)uSDX: DTR) or Settings says so (some radios key on them).
+    try { await plugin.setSignals({ dtr: !!this.settings.dtr, rts: !!this.settings.rts }); } catch { /* older app */ }
   }
   async write(data: Uint8Array) { await capPlugin('RigSerial').write({ data: b64(data) }); }
+  /** Switch one of the port's lines (PTT or CW keying on the CAT port). */
+  async setLine(line: KeyLine, on: boolean) { await capPlugin('RigSerial').setSignals(line === 'dtr' ? { dtr: on } : { rts: on }); }
   async close() {
     try { await capPlugin('RigSerial').close(); } catch { /* ignore */ }
     this.listeners.forEach((l) => l.remove());
@@ -241,28 +244,52 @@ export async function tqslLocations() {
   return window.ditdahdeckNative.tqslLocations();
 }
 
-// ---------- CW keying port (DTR/RTS on a second serial port) ----------
+// ---------- A second serial port whose DTR/RTS key CW or PTT (one port can do both: CW on DTR, PTT on RTS) ----------
+const webPortUsers = new Map<SerialPort, number>();
 export class WebSerialKeyPort implements KeyPort {
   label = 'keying port';
   constructor(private port: SerialPort, private line: KeyLine, label?: string) { if (label) this.label = label; }
   async open() {
-    try { await this.port.open({ baudRate: 9600, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none' }); }
-    catch (e) { if (!/already open/i.test((e as Error).message)) throw e; }
-    // The Mac raises both DTR and RTS when a port opens. On the FT-710's Standard COM port the other line is often
-    // set up as PTT, which would leave the radio transmitting, so both are dropped and the unused one stays low.
-    await this.port.setSignals({ dataTerminalReady: false, requestToSend: false });
+    const users = webPortUsers.get(this.port) ?? 0;
+    if (!users) {
+      try { await this.port.open({ baudRate: 9600, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none' }); }
+      catch (e) { if (!/already open/i.test((e as Error).message)) throw e; }
+      // The Mac raises both DTR and RTS when a port opens. On the FT-710's Standard COM port the other line is often
+      // set up as PTT, which would leave the radio transmitting, so both are dropped first.
+      await this.port.setSignals({ dataTerminalReady: false, requestToSend: false });
+    }
+    webPortUsers.set(this.port, users + 1);
   }
-  async set(on: boolean) {
-    await this.port.setSignals(this.line === 'dtr' ? { dataTerminalReady: on, requestToSend: false } : { requestToSend: on, dataTerminalReady: false });
+  /** Only this port's line changes: the other may be keying something else. */
+  async set(on: boolean) { await this.port.setSignals(this.line === 'dtr' ? { dataTerminalReady: on } : { requestToSend: on }); }
+  async close() {
+    const users = (webPortUsers.get(this.port) ?? 1) - 1;
+    try { await this.set(false); } catch { /* gone */ }
+    if (users > 0) { webPortUsers.set(this.port, users); return; }
+    webPortUsers.delete(this.port);
+    try { await this.port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch { /* gone */ }
+    try { await this.port.close(); } catch { /* gone */ }
   }
-  async close() { try { await this.port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch { /* gone */ } try { await this.port.close(); } catch { /* gone */ } }
 }
+/** Android has one extra port at a time (the RigSerial plugin's "key" port), shared by CW keying and PTT. */
+let androidKeyPort: { deviceId: number; port: number; users: number } | null = null;
 export class AndroidKeyPort implements KeyPort {
   label: string;
   constructor(private dev: UsbDeviceInfo, private line: KeyLine) { this.label = usbLabel(dev); }
-  async open() { await capPlugin('RigSerial').openKey({ deviceId: this.dev.deviceId, port: this.dev.port }); }
-  async set(on: boolean) { await capPlugin('RigSerial').setKey(this.line === 'dtr' ? { dtr: on, rts: false } : { rts: on, dtr: false }); }
-  async close() { try { await capPlugin('RigSerial').closeKey(); } catch { /* ignore */ } }
+  async open() {
+    const k = androidKeyPort;
+    if (k && k.deviceId === this.dev.deviceId && k.port === this.dev.port) { k.users++; return; }
+    if (k) throw new Error('On Android, CW keying and PTT can only use one extra port: pick the same port for both, or use CAT for one of them');
+    await capPlugin('RigSerial').openKey({ deviceId: this.dev.deviceId, port: this.dev.port });
+    androidKeyPort = { deviceId: this.dev.deviceId, port: this.dev.port, users: 1 };
+  }
+  async set(on: boolean) { await capPlugin('RigSerial').setKey(this.line === 'dtr' ? { dtr: on } : { rts: on }); }
+  async close() {
+    try { await this.set(false); } catch { /* gone */ }
+    if (androidKeyPort && --androidKeyPort.users > 0) return;
+    androidKeyPort = null;
+    try { await capPlugin('RigSerial').closeKey(); } catch { /* ignore */ }
+  }
 }
 
 /** Log in to a DX cluster (telnet) with a callsign, send command lines, and return the text that came back. */

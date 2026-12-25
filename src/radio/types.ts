@@ -100,8 +100,11 @@ export interface SerialSettings {
   baudRate: number;
   stopBits: 1 | 2;
   usbVendorIds?: number[];
-  /** Hold DTR high while open (the (tr)uSDX needs it; RTS stays low, since it keys the transmitter). */
+  /** Hold DTR high while open (the (tr)uSDX needs it). Otherwise DTR is held low. */
   dtr?: boolean;
+  /** Hold RTS high while open (some interfaces take power from it). Otherwise RTS is held low: on many radios and
+   *  interfaces (the (tr)uSDX, a Digirig) RTS keys the transmitter. */
+  rts?: boolean;
   /** Remembered port to use without asking (Android: "vid:pid:port"). */
   portKey?: string;
 }

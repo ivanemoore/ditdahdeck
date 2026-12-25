@@ -76,7 +76,7 @@ function topSections(mode: 'ssb' | 'cw'): HelpSection[] {
       { ico: ib('calendar'), text: 'Calendar: contests and operating events coming up (month, week, day, next few days or a list). Click one for its exchange, bands, modes, sign-up, logging and the official rules.' },
       { ico: ib('waterfall'), text: 'Waterfall across the bottom: click a signal to tune to it. Its palette button sets the look: a spectrum above it, colours, speed, smoothing.' },
       { ico: `${ib('book')}`, text: 'Logbook on the right (the number is how many QSOs). Click again to hide.' },
-      { ico: tb(`${icon('sun')} Sunlight`), text: 'Sunlight (field mode): bigger text and higher contrast for using it outdoors. Click again for normal.' },
+      { ico: ib('sun'), text: 'Sunlight (field mode): bigger text and higher contrast for using it outdoors. Click again for normal.' },
       { ico: ib('gear'), text: 'Settings.' },
     ], note: 'Settings → Display → Menus sets the size of the text in these bars. Settings → Display → Edit layout… moves or hides buttons and the dividers between them.' },
     { id: 'spots', title: 'Spots', rows: [

@@ -16,8 +16,8 @@ The full history is in the git log; this lists what changed for users from 0.50 
 - **Logbook ⋯ menu** is grouped (Get QSOs, Save and send, Review), fits the window, shows the Selected items only when
   something is selected, and has the Clear items last, in red. "Clear imported history" is now **Clear imported
   logs**, and the duplicate Statistics item is gone (it's the **Stats** button).
-- **Toolbar** buttons are grouped with dividers (views, operating, planning), and the sun button is labelled
-  **Sunlight**. Layout editing can move or hide the dividers like any button.
+- **Toolbar** buttons are grouped with dividers (views, operating, planning). Layout editing can move or hide the
+  dividers like any button.
 - **Phone:** **Pocket lock** is first in More, and there's a lock button on the Activate screen.
 - The Activate screen's call box hint is shorter, so it isn't cut off.
 - **More for maps:** **Save map here** on the Activate page (under What I'm activating) saves the map around where
@@ -27,6 +27,18 @@ The full history is in the git log; this lists what changed for users from 0.50 
   set, so the list has room.
 - **Phone Activate screen:** Schedules, Spot me and the lock stay in the header; Help, Trips, Spots and Return are
   under ⋯.
+- **Transmit (PTT)** in Settings → Radio: a CAT command (as before), VOX (a SignaLink), or the RTS or DTR line of
+  the CAT port or of another port (a Digirig's PTT). **Test PTT** checks it.
+- **CAT port DTR / RTS** in Settings → Radio: held off by default (some radios and interfaces transmit when one is
+  on), on for the (tr)uSDX's DTR as it needs, or held on for an interface that takes power from a line.
+- **CW keying on the CAT port's DTR or RTS** (the QMX's "Key from USB DTR"), as well as on a second port. CW keying
+  and PTT can share one second port (CW on one line, PTT on the other).
+- **Recommended power per mode** is filled in when you first set up the FT-710 or G90 (full power for SSB and CW,
+  about half for FT8 and the other continuous modes, the AM limit, 5 W for WSPR), and **Use recommended powers**
+  puts them back.
+- **Schedules** looks better: each plan in the list has its date, program colour and whether it's posted; the plan
+  itself has a coloured header with its references, place, distance and time, and the band forecast in colour.
+- The toolbar's ☀︎ (Sunlight mode) button is an icon again, like the others.
 - **Settings → Events** is a tidy list (icon, name, dates, how many worked, On); click an event to edit its stations,
   dates, goal and alert in a window.
 - **PARC:** only your own PARC API key is used (PARC issues personal keys; none is built into the app), and when PARC

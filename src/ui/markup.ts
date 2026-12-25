@@ -106,7 +106,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button id="btnCal" class="sm icob" title="Calendar: contests and operating events coming up, with their rules, exchange and how to take part" aria-label="Calendar">${icon('calendar')}</button>
       <button id="btnSats" class="sm gone" title="FM satellite passes over you, with the Doppler-corrected frequencies to dial on a handheld">Sats</button>
       <span class="tsep" id="tsep4" aria-hidden="true"></span>
-      <button id="btnField" class="sm fieldbtn" title="Sunlight (field mode): bigger text and higher contrast for using it outdoors (click again for normal)" aria-label="Sunlight mode">${icon('sun')}<span class="tlabel">Sunlight</span></button>
+      <button id="btnField" class="sm icob fieldbtn" title="Sunlight (field mode): bigger text and higher contrast for using it outdoors (click again for normal)" aria-label="Sunlight mode">${icon('sun')}</button>
       <button id="btnSettings" class="sm" aria-label="Settings" title="Settings">${icon('gear')}</button>
     </div>
   </div>
@@ -585,9 +585,29 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button type="button" class="sm" id="sPortFind" style="align-self:flex-end">Find ports</button>
     </div>
     <p class="hint" id="sPortNote"></p>
+    <div class="row" id="sLinesRow">
+      <label class="grow" title="What the CAT port's DTR line does while DitDahDeck has it open">CAT port DTR <select id="sDtr"><option value="auto">Radio's usual</option><option value="off">Off</option><option value="on">On</option></select></label>
+      <label class="grow" title="What the CAT port's RTS line does while DitDahDeck has it open">CAT port RTS <select id="sRts"><option value="auto">Radio's usual</option><option value="off">Off</option><option value="on">On</option></select></label>
+    </div>
+    <p class="hint" id="sLinesNote"></p>
+    <div class="row">
+      <label class="grow">Transmit (PTT) <select id="sPtt">
+        <option value="cat">CAT command</option>
+        <option value="vox">The interface or radio keys itself (VOX, SignaLink)</option>
+        <option value="cat-rts">RTS on the CAT port</option>
+        <option value="cat-dtr">DTR on the CAT port</option>
+        <option value="port-rts">RTS on another port (Digirig)</option>
+        <option value="port-dtr">DTR on another port</option>
+      </select></label>
+      <label class="grow" id="sPttPortWrap">PTT port <select id="sPttPort"></select></label>
+      <button type="button" class="sm" id="btnPttTest" style="align-self:flex-end" title="Key the transmitter for 2 seconds the way you picked: power should show">Test PTT</button>
+    </div>
+    <p class="hint" id="sPttNote"></p>
     <div class="row">
       <label class="grow">CW sending <select id="sCwKey">
         <option value="cat">Radio's keyer memory, over CAT</option>
+        <option value="cat-dtr">Key the DTR line of the CAT port</option>
+        <option value="cat-rts">Key the RTS line of the CAT port</option>
         <option value="dtr">Key the DTR line on a second port</option>
         <option value="rts">Key the RTS line on a second port</option>
       </select></label>

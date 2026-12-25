@@ -110,6 +110,10 @@ export interface Settings {
   phone: PhoneSettings;
   /** How keyboard CW is sent: the radio's keyer memory over CAT, or keying DTR/RTS on a second port. */
   cwKey: CwKey;
+  /** The CAT port's DTR/RTS while open (most radios: both off). */
+  serialLines?: SerialLines;
+  /** How the transmitter is keyed (PTT). */
+  ptt?: PttMethod;
   rig: RigModel;
   ft8: Ft8Settings;
   ft8Mode: boolean;     // FT8 fills the screen
@@ -205,7 +209,27 @@ export interface CwKeyerSettings {
   volume: number;
 }
 export const defaultCwKeyer = (): CwKeyerSettings => ({ type: 'iambic', mode: 'A', swap: false, input: 'keys', midiId: '', wpm: 20, sidetone: false, tone: 600, volume: 0.5 });
-export interface CwKey { method: 'cat' | 'dtr' | 'rts'; key: string; label: string }
+/** Keyboard CW: the radio's keyer over CAT, a line of the CAT port (QMX "Key from USB DTR"), or a line of a second port. */
+export interface CwKey { method: 'cat' | 'dtr' | 'rts' | 'cat-dtr' | 'cat-rts'; key: string; label: string }
+/** What the CAT port's DTR and RTS lines do while it's open: the radio's usual (auto), held on, or held off. */
+export interface SerialLines { dtr: 'auto' | 'on' | 'off'; rts: 'auto' | 'on' | 'off' }
+/**
+ * How DitDahDeck keys the transmitter: a CAT command (most radios), nothing (the audio interface's VOX keys it: a
+ * SignaLink or the radio's VOX), a line of the CAT port, or a line of another serial port (a Digirig's RTS).
+ */
+export interface PttMethod { method: 'cat' | 'vox' | 'cat-rts' | 'cat-dtr' | 'port-rts' | 'port-dtr'; key: string; label: string }
+export const defaultSerialLines = (): SerialLines => ({ dtr: 'auto', rts: 'auto' });
+export const defaultPtt = (): PttMethod => ({ method: 'cat', key: '', label: '' });
+/** The CAT port's line states when it opens: the setting, or the radio's need ((tr)uSDX: DTR on); off otherwise. */
+export function lineStates(rig: RigModel, l: SerialLines | undefined, ptt?: PttMethod, cw?: CwKey): { dtr: boolean; rts: boolean } {
+  const s = l ?? defaultSerialLines();
+  const dtr = s.dtr === 'on' || (s.dtr === 'auto' && rig === 'trusdx');
+  const rts = s.rts === 'on';
+  // A line that keys PTT or CW always starts off.
+  return { dtr: dtr && ptt?.method !== 'cat-dtr' && cw?.method !== 'cat-dtr', rts: rts && ptt?.method !== 'cat-rts' && cw?.method !== 'cat-rts' };
+}
+/** Which line a PTT or CW method uses, if any. */
+export const methodLine = (m: string): 'dtr' | 'rts' | null => (/dtr$/.test(m) ? 'dtr' : /rts$/.test(m) ? 'rts' : null);
 export interface CatPort { mode: 'auto' | 'ask' | 'fixed'; key: string; label: string }
 
 export interface RigProfile {
@@ -213,6 +237,8 @@ export interface RigProfile {
   ft8Input: string; ft8Output: string; ft8Level: number; cqMod: string; vkSource: 'auto' | 'dvs' | 'clips';
   catPort?: CatPort;
   cwKey?: CwKey;
+  serialLines?: SerialLines;
+  ptt?: PttMethod;
   manualRig?: import('./radio/manual').ManualRigSettings;
 }
 export const RIG_MODELS: { id: RigModel; label: string; baud: number; stopBits: 1 | 2; dataMode: 'DATA-U' | 'USB'; bands?: string[] }[] = [
@@ -307,6 +333,8 @@ export const defaults = (): Settings => ({
   mapOpts: defaultMapOpts(),
   catPort: { mode: 'auto', key: '', label: '' },
   cwKey: { method: 'cat', key: '', label: '' },
+  serialLines: defaultSerialLines(),
+  ptt: defaultPtt(),
   rig: 'ft710',
   ft8Mode: false,
   esm: true,
@@ -358,6 +386,8 @@ export function load(): Settings {
       out.backup = { ...d.backup, ...p.backup };
       out.catPort = { ...d.catPort, ...p.catPort };
       out.cwKey = { ...d.cwKey, ...p.cwKey };
+      out.serialLines = { ...defaultSerialLines(), ...p.serialLines };
+      out.ptt = { ...defaultPtt(), ...p.ptt };
       if (out.udp.clientId === 'DitDeck') out.udp.clientId = 'DitDahDeck'; // renamed in 0.17.1
       if (!Array.isArray(out.events)) out.events = [];
       if (!Array.isArray(out.activations)) out.activations = [];

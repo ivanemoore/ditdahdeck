@@ -27,6 +27,24 @@ export const POWER_MODES: { key: string; label: string }[] = [
   { key: 'DATA', label: 'Other data (JS8, WSJT-X…)' },
 ];
 
+/**
+ * Starting powers (W) for each radio, filled in when it's first set up: full power for SSB and CW, about half for the
+ * modes that transmit continuously (FT8, RTTY…) so the finals stay cool, the limits the radio has for AM (the FT-710
+ * makes 25 W carrier, the G90 5 W), and 5 W for WSPR. Radios whose power follows the supply voltage (QMX, (tr)uSDX)
+ * and radios without CAT have none.
+ */
+export const RECOMMENDED_POWER: Partial<Record<Settings['rig'], Record<string, number>>> = {
+  ft710: { SSB: 100, CW: 100, AM: 25, FM: 50, FT8: 50, FT4: 50, RTTY: 50, PSK: 30, OLIVIA: 40, HELL: 50, WSPR: 5, DATA: 50 },
+  g90: { SSB: 20, CW: 20, AM: 5, FM: 10, FT8: 10, FT4: 10, RTTY: 10, PSK: 10, OLIVIA: 10, HELL: 10, WSPR: 5, DATA: 10 },
+};
+/** Fill in the recommended powers for a radio that has none yet (first setup, or a radio picked for the first time). */
+export function seedPower(a: RigAutoSettings, rig: string, force = false): boolean {
+  const rec = RECOMMENDED_POWER[rig as Settings['rig']];
+  if (!rec || (!force && a.modePower[rig] !== undefined)) return false;
+  a.modePower = { ...a.modePower, [rig]: { ...rec } };
+  return true;
+}
+
 /** What you're operating: the Digital screen's mode when it's open, otherwise the radio's mode. */
 export function opModeKey(digitalScreen: boolean, digiMode: string, rigMode: Mode): string {
   if (digitalScreen && digiMode) return digiMode.startsWith('PSK') ? 'PSK' : digiMode;
@@ -59,6 +77,7 @@ export interface RigAutoDeps {
   log: (dir: 'info' | 'err', text: string) => void;
 }
 
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function initRigAuto(d: RigAutoDeps) {
@@ -164,12 +183,16 @@ export function initRigAuto(d: RigAutoDeps) {
         <label><span><input type="checkbox" id="raCwr" ${a.cwrLow !== false ? 'checked' : ''}/> CW-R on 160, 80 and 40 m (the LSB bands), CW above</span></label>
         <label><span><input type="checkbox" id="raSeg" ${a.moveSegment !== false ? 'checked' : ''}/> Move to the CW part of the band for CW, and to the phone part when leaving Digital</span></label>
       </div>
-      <p class="hint">Power for each mode on the <b>${info.label}</b> (W). It's set when you change to that mode, on the radio or on the Digital screen. Leave a box empty to leave the power alone. Each radio model keeps its own list: pick another radio above to set its powers.</p>
-      <div class="row wraprow" id="raPowers">${row}</div>`;
+      <p class="hint">Power for each mode on the <b>${info.label}</b> (W). It's set when you change to that mode, on the radio or on the Digital screen. Leave a box empty to leave the power alone. Each radio model keeps its own list: pick another radio above to set its powers.${RECOMMENDED_POWER[rig as Settings['rig']] ? '' : ` The ${info.label}'s power ${rig === 'manual' ? 'is set on the radio' : 'follows its supply voltage, so DitDahDeck can\'t set it'}.`}</p>
+      <div class="row wraprow" id="raPowers">${row}</div>
+      ${RECOMMENDED_POWER[rig as Settings['rig']] ? `<div class="row"><button type="button" class="sm" id="raRec" title="${esc(Object.entries(RECOMMENDED_POWER[rig as Settings['rig']]!).map(([k, v]) => `${k} ${v} W`).join(', '))}">Use recommended powers</button><span class="hint">Full power for SSB and CW, about half for FT8, RTTY and the other modes that transmit continuously, the radio's AM limit, and 5 W for WSPR.</span></div>` : ''}`;
   }
   /** Fill the settings section for a radio model (the one picked in Settings, which may not be saved yet). */
-  function bind(root: HTMLElement, rig: string = d.settings().rig) {
+  function bind(root: HTMLElement, rig: string = d.settings().rig, picked = false) {
+    // A radio picked in Settings for the first time starts with the recommended powers.
+    if (picked && seedPower(A(), rig)) d.save();
     root.innerHTML = settingsHtml(rig);
+    root.querySelector('#raRec')?.addEventListener('click', () => { seedPower(A(), rig, true); d.save(); lastPowerKey = ''; bind(root, rig); d.flash('Recommended powers filled in'); });
     root.querySelector('#raTuneBand')!.addEventListener('change', (e) => { A().tuneOnBand = (e.target as HTMLInputElement).checked; d.save(); });
     root.querySelector('#raCwr')!.addEventListener('change', (e) => { A().cwrLow = (e.target as HTMLInputElement).checked; d.save(); });
     root.querySelector('#raSeg')!.addEventListener('change', (e) => { A().moveSegment = (e.target as HTMLInputElement).checked; d.save(); });

@@ -28,7 +28,7 @@ import { COMMENT_PROGRAMS, DATA_MODES, filterSpots, hotaSource, modeClass, modeK
 import { flushQueue, queuedSpots, queueFailed, routeFor, sendSelfSpots, type SelfSpot, type SpotResult } from './spots/selfspot';
 import { isRecording, loadClip, playClip, saveClip, startRecording, stopClip, stopRecording } from './voice';
 import { cachedRef, lookupRef, nearbyRefs, normGrid, offlineRefSets, saveRefsForOffline, searchRefs, type NearbyRef, type RefInfo } from './spots/refs';
-import { activeRefs, activationLabel, defaultLogView, LOG_COLUMNS } from './settings';
+import { activeRefs, activationLabel, defaultLogView, defaultPtt, defaultSerialLines, lineStates, LOG_COLUMNS, methodLine } from './settings';
 import { setAudioRate, setAudioLog } from './audiorate';
 import { baseCall, lookupCall, PROVIDERS, clearCallbookSession, type CallInfo, type Provider } from './lookup/callbook';
 import { initFt8, type Ft8Contact } from './ft8/panel';
@@ -50,7 +50,7 @@ import { initPhone } from './ui/phone';
 import { eventsFor, isActive, newEvent, progress, progressLabel, stillNeeds, upgradeEvents, type EventDef } from './events';
 import { applyHide, defaultHide, hideCount, isActivator, isPotaRef, type HideCtx, type WorkedScope } from './spots/hide';
 import { playSound, type SoundId } from './sounds';
-import { LineKeyer, type KeyPort } from './cwkey';
+import { LineKeyer, type KeyLine, type KeyPort } from './cwkey';
 import { webSerialSupported } from './transport/webserial';
 import { COLOR_CATS, colorsWithDefaults, type ColorKey, type ColorRule } from './ft8/colors';
 import { CwDecoder } from './digi/cwdecode';
@@ -399,6 +399,57 @@ $('#rigBand').addEventListener('change', async (e) => {
 $('#rigMode').addEventListener('change', (e) => radio?.setMode((e.target as HTMLSelectElement).value as Mode).catch((er) => log('err', er.message)));
 
 let lastPttOnAt = 0;
+// ---- How the transmitter is keyed (Settings → Radio → Transmit (PTT)) and the CAT port's DTR/RTS ----
+/** The CAT connection's transport (for its DTR/RTS lines); null for a radio without CAT. */
+let catTransport: Transport | null = null;
+const pttS = () => settings.ptt ?? defaultPtt();
+/** DTR/RTS for the CAT port when it opens. */
+const catLines = () => lineStates(settings.rig, settings.serialLines, pttS(), settings.cwKey);
+/** Switch one line of the CAT port (leaving the other as it is). */
+async function setCatLine(line: KeyLine, on: boolean) {
+  const t = catTransport;
+  if (t instanceof WebSerialTransport) return t.setSignals(line === 'dtr' ? { dataTerminalReady: on } : { requestToSend: on });
+  if (t instanceof AndroidUsbTransport) return t.setLine(line, on);
+  throw new Error(t ? 'This connection has no DTR or RTS line (Bluetooth): use CAT or VOX for PTT, and CAT for CW' : 'Connect the radio first: the CAT port\'s lines are used');
+}
+let pttPort: KeyPort | null = null;
+let pttPortOpening: Promise<KeyPort> | null = null;
+const pttHint = 'Pick the port whose line keys the radio: a Digirig shows as CP210x (Silicon Labs). Not the radio\'s CAT port.';
+async function getPttPort(line: KeyLine): Promise<KeyPort> {
+  if (pttPort) return pttPort;
+  pttPortOpening ??= (async () => {
+    const p = await openSecondPort(line, pttS(), (x) => { settings.ptt = { ...pttS(), ...x }; save(settings); }, 'Choose the PTT port', pttHint);
+    await p.open();
+    log('info', `PTT on ${p.label} (${line.toUpperCase()})`);
+    return (pttPort = p);
+  })().finally(() => { pttPortOpening = null; });
+  return pttPortOpening;
+}
+async function closePttPort() { const p = pttPort; pttPort = null; pttPortOpening = null; if (p) await p.close(); }
+/** Key or unkey by the chosen method other than CAT (lines, or VOX: nothing to do). */
+async function linePtt(on: boolean) {
+  const m = pttS().method;
+  const line = methodLine(m);
+  if (m === 'vox' || !line) return;
+  if (m.startsWith('cat-')) await setCatLine(line, on);
+  else await (await getPttPort(line)).set(on);
+}
+/** Use the chosen PTT method for everything that transmits (FT8, PSK, voice, tune…), and let go of it on disconnect. */
+function usePttMethod(r: Radio) {
+  if (pttS().method === 'cat') return;
+  const manual = r instanceof ManualRadio;
+  r.setPtt = async (on: boolean) => {
+    await linePtt(on);
+    // A radio without CAT can't say it's transmitting: show it from here.
+    if (manual) { (r as ManualRadio).state.tx = on; r.onState?.({ ...(r as ManualRadio).state }); }
+  };
+  const disconnect = r.disconnect.bind(r);
+  r.disconnect = async () => {
+    await linePtt(false).catch(() => undefined);
+    await closePttPort();
+    return disconnect();
+  };
+}
 async function setPtt(on: boolean) {
   if (!radio || !st.connected) return;
   if (on) lastPttOnAt = Date.now();
@@ -2735,7 +2786,7 @@ async function handleDrop() {
   for (let i = 0; i < 15 && !st.connected && !userDisconnect; i++) {
     await new Promise((r) => setTimeout(r, 2000));
     try {
-      const t = await AndroidUsbTransport.reopen(lastUsbDev.dev, { baudRate: lastUsbDev.baudRate, stopBits: lastUsbDev.stopBits, dtr: settings.rig === 'trusdx' });
+      const t = await AndroidUsbTransport.reopen(lastUsbDev.dev, { baudRate: lastUsbDev.baudRate, stopBits: lastUsbDev.stopBits, ...catLines() });
       if (!t) continue;
       lastUsbDev = { ...lastUsbDev, dev: t.dev };
       if (await attach(makeRadio(t), true)) {
@@ -2768,7 +2819,7 @@ async function desktopReconnect(duringTx: boolean) {
         try {
           // Still open from before the drop (the cable wasn't pulled): close it so it can be opened again.
           if (port.readable || port.writable) await port.close().catch(() => undefined);
-          const t = new WebSerialTransport({ baudRate: settings.baudRate, stopBits: settings.stopBits, dtr: settings.rig === 'trusdx' }, port);
+          const t = new WebSerialTransport({ baudRate: settings.baudRate, stopBits: settings.stopBits, ...catLines() }, port);
           if (await attach(makeRadio(t), true)) {
             await radio?.setPtt(false).catch(() => undefined);
             flash('Radio reconnected (and un-keyed)');
@@ -2785,6 +2836,7 @@ let rfiWarnings = 0;
 let dropTimes: number[] = [];
 
 async function attach(r: Radio & { stopCw?: () => void }, quiet = false): Promise<boolean> {
+  usePttMethod(r);
   radio = r;
   r.onState = onRadioState;
   r.onLog = log;
@@ -2832,6 +2884,7 @@ let portListOnly: ((ports: { key: string; label: string }[]) => void) | null = n
 /** "Other radio (no CAT)": nothing to open, just start using it (it remembers where it was set). */
 function makeManual() {
   const cfg = (settings.manualRig ??= defaultManualRig());
+  catTransport = null;
   return new ManualRadio(cfg, (hz, mode) => { cfg.freqHz = hz; cfg.mode = mode; save(settings); });
 }
 /** A Bluetooth serial adapter (paired in Android's settings): the remembered one, or pick from the paired list. */
@@ -2852,7 +2905,7 @@ async function connectRadio(ask: boolean): Promise<void> {
   portChosen = null;
   try {
     const t = isAndroid() && settings.phone.useBluetooth ? await pickBluetooth(portAskNow)
-      : await pickSerial({ baudRate: settings.baudRate, stopBits: settings.stopBits, dtr: settings.rig === 'trusdx', usbVendorIds: settings.rig === 'ft710' ? [SILABS] : undefined,
+      : await pickSerial({ baudRate: settings.baudRate, stopBits: settings.stopBits, ...catLines(), usbVendorIds: settings.rig === 'ft710' ? [SILABS] : undefined,
         portKey: portAskNow ? undefined : cp.key || undefined });
     if (t instanceof AndroidUsbTransport) portChosen = { key: usbKey(t.dev), label: usbLabel(t.dev), auto: t.autoPicked };
     lastUsbDev = t instanceof AndroidUsbTransport ? { dev: t.dev, baudRate: settings.baudRate, stopBits: settings.stopBits } : null;
@@ -2866,6 +2919,7 @@ async function connectRadio(ask: boolean): Promise<void> {
 }
 $('#btnDemo').addEventListener('click', () => void attach(settings.rig === 'manual' ? makeManual() : makeRadio(settings.rig === 'g90' ? new SimG90Transport() : settings.rig === 'qmx' ? new SimQmxTransport() : settings.rig === 'trusdx' ? new SimTrUsdxTransport() : new SimFt710Transport())));
 function makeRadio(t: Transport): Radio & { stopCw?: () => void } {
+  catTransport = t;
   return settings.rig === 'g90' ? new G90(t) : settings.rig === 'qmx' ? new Qmx(t) : settings.rig === 'trusdx' ? new TrUsdx(t) : new Ft710(t, { cwMemorySlot: settings.cwSlot });
 }
 /** Fit the rig bar to what the connected radio can do. */
@@ -2928,10 +2982,11 @@ if (platform === 'electron') {
     const label = (p: (typeof ports)[number]) => `${p.displayName || p.portName}${p.displayName && p.portName ? ` (${p.portName})` : ''}`;
     if (portListOnly) { const f = portListOnly; portListOnly = null; f(ports.map((p) => ({ key: p.portName, label: label(p) }))); window.ditdahdeckNative!.chooseSerialPort(''); return; }
     if (keyPortPick) {
-      const f = keyPortPick; keyPortPick = null;
-      const kp = ports.find((p) => p.portName === settings.cwKey.key);
+      const kpk = keyPortPick; keyPortPick = null;
+      const f = kpk.done;
+      const kp = ports.find((p) => p.portName === kpk.key);
       if (kp) { f({ key: kp.portName, label: label(kp) }); window.ditdahdeckNative!.chooseSerialPort(kp.portId); return; }
-      const id = await choose('Choose the CW keying port', 'FT-710: the Standard COM port (usually the second of its two ports). Not the CAT port.', ports.map((p) => ({ label: p.displayName || p.portName, sub: p.portName, value: p.portId })));
+      const id = await choose(kpk.title, kpk.hint, ports.map((p) => ({ label: p.displayName || p.portName, sub: p.portName, value: p.portId })));
       const p = ports.find((x) => x.portId === id);
       f(p ? { key: p.portName, label: label(p) } : null);
       window.ditdahdeckNative!.chooseSerialPort(id ?? '');
@@ -2983,7 +3038,7 @@ $('#sPortFind').addEventListener('click', async () => {
   renderPortSelect(found);
   // The same list fills the CW keying-port choice.
   const kv = ($('#sKeyPort') as HTMLSelectElement).value;
-  keyPortsFound = found; renderKeyPortSelect();
+  keyPortsFound = found; renderKeyPortSelect(); renderPttSelect();
   if (found.some((f) => f.key === kv)) ($('#sKeyPort') as HTMLSelectElement).value = kv;
   if (!found.length) $('#sPortNote').textContent = 'No serial ports found. Is the radio on and the USB cable connected?';
   else { ($('#sPort') as HTMLSelectElement).value = found.find((f) => f.key === settings.catPort.key)?.key ?? ($('#sPort') as HTMLSelectElement).value; $('#sPortNote').textContent = `${found.length} port${found.length === 1 ? '' : 's'} found. ${portHint()}`; }
@@ -2996,11 +3051,13 @@ function readPortSelect(): Settings['catPort'] {
   return { mode: 'fixed', key: v, label: sel.selectedOptions[0]?.textContent ?? v };
 }
 // ---- CW keying on a second port (DTR/RTS) ----
-let keyPortPick: ((p: { key: string; label: string } | null) => void) | null = null;
+/** Electron: the next port-list request is for a second port (CW keying or PTT), not the CAT port. */
+let keyPortPick: { done: (p: { key: string; label: string } | null) => void; key: string; title: string; hint: string } | null = null;
 let keyer: LineKeyer | null = null;
 let keyerOpening: Promise<LineKeyer> | null = null;
 let keyPortsFound: { key: string; label: string }[] = [];
 const lineKeying = () => settings.cwKey.method !== 'cat';
+const cwKeyHint = 'FT-710: the Standard COM port (usually the second of its two ports). QMX: its second USB serial port. Not the CAT port.';
 function readCwKey(): Settings['cwKey'] {
   const method = ($('#sCwKey') as HTMLSelectElement).value as Settings['cwKey']['method'];
   const sel = $('#sKeyPort') as HTMLSelectElement;
@@ -3023,14 +3080,80 @@ function renderKeyPortSelect() {
   if (noCatCw && ($('#sCwKey') as HTMLSelectElement).value === 'cat') ($('#sCwKey') as HTMLSelectElement).value = 'dtr';
   const m = ($('#sCwKey') as HTMLSelectElement).value;
   const radioName = rigInfo(rig).label;
-  ($('#sKeyPortWrap') as HTMLElement).hidden = m === 'cat';
+  ($('#sKeyPortWrap') as HTMLElement).hidden = m === 'cat' || m.startsWith('cat-');
   ($('#btnKeyTest') as HTMLElement).hidden = m === 'cat';
   ($('#sSlotWrap') as HTMLElement).style.opacity = m === 'cat' ? '' : '.5';
-  $('#sCwKeyNote').textContent = m === 'cat'
+  $('#sCwKeyNote').textContent = m.startsWith('cat-')
+    ? `DitDahDeck makes the dots and dashes and keys the ${methodLine(m)!.toUpperCase()} line of the CAT port itself.${rig === 'qmx' ? ' QMX: set CW → Key from USB DTR to USB 1 (firmware 1.03 or later). On Linux, keying the QMX\'s own USB port may not work; a USB serial adapter (FTDI, CH340) on the key jack does.' : rig === 'trusdx' ? ' Not for the (tr)uSDX: its DTR must stay on and its RTS keys the transmitter.' : ''} Use CW mode with break-in on. "Test key" holds the key down for 2 seconds.`
+    : m === 'cat'
     ? (rig === 'qmx' ? 'The QMX sends the text from its buffer (KY) at its own keyer speed.' : 'The FT-710 sends text loaded into a CW memory; that memory must be set to TEXT on the radio. If nothing goes out, use DTR keying instead.')
     : `DitDahDeck makes the dots and dashes and keys the ${m.toUpperCase()} line of a second serial port (not the CAT port)${rig === 'g90' || rig === 'trusdx' ? `, for example a Digirig's, wired to the ${rigInfo(rig).label}'s key jack`  : rig === 'ft710' ? ': the FT-710\'s Standard COM port. FT-710 menus: PC KEYING = ' + m.toUpperCase() + ', and RPTT SELECT must NOT be ' + m.toUpperCase() + ' (set it to OFF — DitDahDeck switches transmit over CAT). If the radio clicks in and out of transmit but sends nothing, that line is working the PTT instead of the CW key: fix RPTT SELECT / PC KEYING' : ''}. Use CW mode with break-in on; speed follows DitDahDeck's WPM. "Test key" holds the key down for 2 seconds: you should see power out on the ${radioName}.${platform === 'web' ? ' (Browser: needs Chrome or Edge.)' : ''}`;
 }
-$('#sCwKey').addEventListener('change', renderKeyPortSelect);
+$('#sCwKey').addEventListener('change', () => { renderKeyPortSelect(); renderPttSelect(); });
+
+/** Settings → Radio: Transmit (PTT) and the CAT port's lines, with notes for the radio picked. */
+function readPtt(): Settings['ptt'] {
+  const method = ($('#sPtt') as HTMLSelectElement).value as NonNullable<Settings['ptt']>['method'];
+  const sel = $('#sPttPort') as HTMLSelectElement;
+  const key = sel.value === '@ask' ? '' : sel.value;
+  return { method, key, label: key ? sel.selectedOptions[0]?.textContent ?? key : '' };
+}
+const readLines = (): Settings['serialLines'] => ({ dtr: ($('#sDtr') as HTMLSelectElement).value as 'auto', rts: ($('#sRts') as HTMLSelectElement).value as 'auto' });
+function renderPttSelect() {
+  const rig = ($('#sRig') as HTMLSelectElement).value as RigModel;
+  const manual = rig === 'manual';
+  const p = settings.ptt ?? defaultPtt();
+  const sel = $('#sPttPort') as HTMLSelectElement;
+  const opts = ['<option value="@ask">Ask the first time it transmits</option>', ...keyPortsFound.map((f) => `<option value="${esc(f.key)}">${esc(f.label)}</option>`)];
+  if (p.key && !keyPortsFound.some((f) => f.key === p.key)) opts.push(`<option value="${esc(p.key)}">${esc(p.label || p.key)}</option>`);
+  const keep = sel.value;
+  sel.innerHTML = opts.join('');
+  sel.value = keep && [...sel.options].some((o) => o.value === keep) ? keep : p.key || '@ask';
+  const ps = $('#sPtt') as HTMLSelectElement;
+  // Without CAT there's no CAT port: no CAT command and no CAT-port lines.
+  for (const o of ps.options) o.disabled = manual && (o.value === 'cat-rts' || o.value === 'cat-dtr');
+  (ps.querySelector('option[value=cat]') as HTMLOptionElement).textContent = manual ? 'Nothing: I key the radio myself' : 'CAT command';
+  if (manual && ps.value.startsWith('cat-')) ps.value = 'vox';
+  const m = ps.value;
+  const usesPort = m.startsWith('port-');
+  ($('#sPttPortWrap') as HTMLElement).hidden = !usesPort;
+  ($('#btnPttTest') as HTMLElement).hidden = m === 'cat' || m === 'vox';
+  const cw = ($('#sCwKey') as HTMLSelectElement).value;
+  const clash = methodLine(m) && methodLine(m) === methodLine(cw) && m.startsWith('cat-') === cw.startsWith('cat-');
+  const name = rigInfo(rig).label;
+  $('#sPttNote').textContent = (clash ? '⚠ CW keying uses the same line: pick the other line for one of them. ' : '') + ({
+    cat: manual ? 'DitDahDeck won\'t try to transmit (the Digital screen can\'t send). Use the radio\'s PTT, or pick VOX or a Digirig\'s RTS.' : `DitDahDeck tells the ${name} to transmit over CAT. Best for most radios.`,
+    vox: 'DitDahDeck sends audio and the interface (SignaLink) or the radio\'s VOX keys the transmitter. Turn VOX on and set its delay short.',
+    'cat-rts': `The CAT port's RTS line keys the transmitter.${rig === 'ft710' ? ' FT-710: set RPTT SELECT to RTS for the modes you use (and PC KEYING not to RTS).' : rig === 'trusdx' ? ' (tr)uSDX: RTS keys it, as its manual says.' : ''}`,
+    'cat-dtr': `The CAT port's DTR line keys the transmitter.${rig === 'ft710' ? ' FT-710: set RPTT SELECT to DTR (and PC KEYING not to DTR).' : rig === 'trusdx' ? ' Not for the (tr)uSDX: its DTR must stay on.' : ''}`,
+    'port-rts': 'The RTS line of another port keys the transmitter: a Digirig\'s PTT works this way (its port shows as CP210x). Keep the radio\'s CAT on its own port.',
+    'port-dtr': 'The DTR line of another port keys the transmitter (some home-made and CH340 interfaces).',
+  } as Record<string, string>)[m];
+  renderLinesNote();
+}
+function renderLinesNote() {
+  const rig = ($('#sRig') as HTMLSelectElement).value as RigModel;
+  const l = readLines()!;
+  const now = lineStates(rig, l, readPtt(), readCwKey());
+  ($('#sLinesRow') as HTMLElement).hidden = rig === 'manual';
+  ($('#sLinesNote') as HTMLElement).hidden = rig === 'manual';
+  const usual = rig === 'trusdx' ? 'the (tr)uSDX needs DTR on and RTS off (RTS keys it)' : rig === 'qmx' ? 'both off: with CW → Key from USB DTR set, DTR on would key the QMX' : rig === 'ft710' ? 'both off, so the FT-710 doesn\'t transmit if RPTT SELECT or PC KEYING is set to one of them' : 'both off, so nothing keys the radio by accident';
+  $('#sLinesNote').textContent = `While connected: DTR ${now.dtr ? 'on' : 'off'}, RTS ${now.rts ? 'on' : 'off'}. Radio's usual: ${usual}. Turn one on only if your interface needs it (some take power from it).${l.rts === 'on' && rig === 'trusdx' ? ' ⚠ RTS on keys the (tr)uSDX.' : ''}`;
+}
+$('#sPtt').addEventListener('change', renderPttSelect);
+$('#sDtr').addEventListener('change', renderLinesNote);
+$('#sRts').addEventListener('change', renderLinesNote);
+$('#btnPttTest').addEventListener('click', async () => {
+  const p = readPtt()!;
+  if (!radio || !st.connected) { flash('Connect the radio first', true); return; }
+  if (JSON.stringify(p) !== JSON.stringify(settings.ptt)) { flash('Close Settings and connect again to use the new PTT setting, then test', true); return; }
+  if (!(await powerOk('digital'))) return;
+  try {
+    flash('Transmitting for 2 seconds: watch the radio');
+    await radio.setPtt(true);
+    setTimeout(() => void radio?.setPtt(false).catch((e) => flash((e as Error).message, true)), 2000);
+  } catch (e) { await radio.setPtt(false).catch(() => undefined); flash((e as Error).message, true); }
+});
 $('#btnKeyTest').addEventListener('click', async () => {
   const k = readCwKey();
   if (k.method === 'cat') { flash('Test key is for DTR / RTS keying', true); return; }
@@ -3046,33 +3169,47 @@ $('#btnKeyTest').addEventListener('click', async () => {
   } catch (e) { flash((e as Error).message, true); }
 });
 async function closeKeyer() { const k = keyer; keyer = null; keyerOpening = null; if (k) await k.close(); }
-async function openKeyer(): Promise<LineKeyer> {
-  const line = settings.cwKey.method === 'rts' ? 'rts' : 'dtr';
-  let port: KeyPort;
+/**
+ * Open a second serial port to key one of its lines (CW keying or PTT). `pick` remembers the choice.
+ * Desktop: Web Serial (the Mac/Windows/Linux app asks which port the first time); Android: one extra USB port.
+ */
+async function openSecondPort(line: KeyLine, saved: { key: string; label: string }, pick: (p: { key: string; label: string }) => void, title: string, hint: string): Promise<KeyPort> {
   if (platform === 'android') {
     const devs = await listUsbSerial();
-    let dev = settings.cwKey.key ? devs.find((d) => usbKey(d) === settings.cwKey.key) : undefined;
+    let dev = saved.key ? devs.find((d) => usbKey(d) === saved.key) : undefined;
     if (!dev) {
       const cat = settings.catPort.key;
       const choices = devs.filter((d) => usbKey(d) !== cat);
-      dev = (await choose('Choose the CW keying port', 'FT-710: the second port (Standard COM). Not the CAT port.', choices.map((d) => ({ label: usbLabel(d), sub: `${d.driver} · USB ${d.vendorId.toString(16)}:${d.productId.toString(16)}`, value: d })))) ?? undefined;
-      if (!dev) throw new Error('No keying port chosen');
-      settings.cwKey = { ...settings.cwKey, key: usbKey(dev), label: usbLabel(dev) }; save(settings);
+      dev = (await choose(title, hint, choices.map((d) => ({ label: usbLabel(d), sub: `${d.driver} · USB ${d.vendorId.toString(16)}:${d.productId.toString(16)}`, value: d })))) ?? undefined;
+      if (!dev) throw new Error('No port chosen');
+      pick({ key: usbKey(dev), label: usbLabel(dev) });
     }
-    port = new AndroidKeyPort(dev, line);
-  } else {
-    if (!webSerialSupported()) throw new Error('This browser can\'t use serial ports');
-    let sp: SerialPort;
-    if (platform === 'electron') {
-      const picked = new Promise<{ key: string; label: string } | null>((r) => { keyPortPick = r; });
-      const req = navigator.serial.requestPort({});
-      const p = await picked;
-      if (!p) { await req.catch(() => undefined); throw new Error('No keying port chosen'); }
-      sp = await req;
-      if (p.key !== settings.cwKey.key) { settings.cwKey = { ...settings.cwKey, key: p.key, label: p.label }; save(settings); }
-    } else sp = await navigator.serial.requestPort({});
-    port = new WebSerialKeyPort(sp, line, settings.cwKey.label || 'keying port');
+    return new AndroidKeyPort(dev, line);
   }
+  if (!webSerialSupported()) throw new Error('This browser can\'t use serial ports');
+  let sp: SerialPort;
+  let label = saved.label;
+  if (platform === 'electron') {
+    const picked = new Promise<{ key: string; label: string } | null>((r) => { keyPortPick = { done: r, key: saved.key, title, hint }; });
+    const req = navigator.serial.requestPort({});
+    const p = await picked;
+    if (!p) { await req.catch(() => undefined); throw new Error('No port chosen'); }
+    sp = await req;
+    label = p.label;
+    if (p.key !== saved.key) pick(p);
+  } else sp = await navigator.serial.requestPort({});
+  return new WebSerialKeyPort(sp, line, label || 'serial port');
+}
+/** One line of the CAT port as a keying "port" (QMX: Key from USB DTR = USB 1). */
+const catLinePort = (line: KeyLine): KeyPort => ({
+  label: 'the CAT port', open: async () => undefined,
+  set: (on) => setCatLine(line, on), close: async () => { await setCatLine(line, false).catch(() => undefined); },
+});
+async function openKeyer(): Promise<LineKeyer> {
+  const m = settings.cwKey.method;
+  const line: KeyLine = methodLine(m) ?? 'dtr';
+  const port = m.startsWith('cat-') ? catLinePort(line)
+    : await openSecondPort(line, settings.cwKey, (p) => { settings.cwKey = { ...settings.cwKey, ...p }; save(settings); }, 'Choose the CW keying port', cwKeyHint);
   await port.open();
   log('info', `CW keying on ${port.label} (${line.toUpperCase()})`);
   return new LineKeyer(port);
@@ -3322,6 +3459,11 @@ function fillSettingsForm() {
   ($('#sSlot') as HTMLSelectElement).value = String(settings.cwSlot);
   ($('#sCwKey') as HTMLSelectElement).value = settings.cwKey.method;
   renderKeyPortSelect();
+  ($('#sPtt') as HTMLSelectElement).value = (settings.ptt ?? defaultPtt()).method;
+  ($('#sDtr') as HTMLSelectElement).value = (settings.serialLines ?? defaultSerialLines()).dtr;
+  ($('#sRts') as HTMLSelectElement).value = (settings.serialLines ?? defaultSerialLines()).rts;
+  ($('#sPttPort') as HTMLSelectElement).value = '';
+  renderPttSelect();
   inp('#sAwake').checked = settings.keepAwake;
   inp('#sReconnect').checked = settings.autoReconnect !== false;
   ($('#sMacros') as HTMLTextAreaElement).value = settings.macros.map((m) => `${m.label} | ${m.text}`).join('\n');
@@ -3453,6 +3595,13 @@ function applySettingsForm(final: boolean) {
     settings.manualRig = { ...old, name: inp('#mrName').value.trim() || 'My radio', maxW: Math.max(0.1, Number(inp('#mrMaxW').value) || 5), bands, modes: modes.length ? modes : ['FM'] }; }
   settings.catPort = readPortSelect();
   { const k = readCwKey(); if (JSON.stringify(k) !== JSON.stringify(settings.cwKey)) { settings.cwKey = k; void closeKeyer(); } }
+  {
+    // PTT and the CAT port's lines: used from the next Connect (the radio is told so if it's connected now).
+    const p = readPtt()!, l = readLines()!;
+    const changed = JSON.stringify(p) !== JSON.stringify(settings.ptt ?? defaultPtt()) || JSON.stringify(l) !== JSON.stringify(settings.serialLines ?? defaultSerialLines());
+    settings.ptt = p; settings.serialLines = l;
+    if (changed && final && st.connected) flash('PTT and serial line settings take effect the next time you connect');
+  }
   settings.ft8 = {
     ...settings.ft8,
     input: ($('#sF8In') as HTMLSelectElement).value, output: ($('#sF8Out') as HTMLSelectElement).value,
@@ -3606,6 +3755,7 @@ function updateRigNote() {
   if (fixed) { ($('#sBaud') as HTMLSelectElement).value = '19200'; ($('#sStop') as HTMLSelectElement).value = '1'; }
   ($('#sBaud') as HTMLSelectElement).disabled = fixed; ($('#sStop') as HTMLSelectElement).disabled = fixed;
   renderKeyPortSelect();
+  renderPttSelect();
   $('#rigNote').textContent = id === 'g90'
     ? 'G90: CI-V at 19200 bps, 1 stop bit, address 0x70, cable into the display head\'s COMM port. FT8 uses USB mode; CW text sending is not available over CAT.'
     : id === 'manual' ? 'A radio without CAT: DitDahDeck uses the name, bands, modes and power you give it for the spot filters, band menus and log. Connect just starts using it; set the radio to the frequency and mode DitDahDeck shows (click a spot, use the band menu, or double-click the frequency to type it). Transmitting is up to you (PTT or VOX).'
@@ -4581,6 +4731,8 @@ async function applyProfile(name: string) {
   const rigChanged = p.rig !== settings.rig;
   Object.assign(settings, { rig: p.rig, baudRate: p.baudRate, stopBits: p.stopBits, cwSlot: p.cwSlot, activeProfile: p.name });
   if (p.cwKey) { settings.cwKey = { ...p.cwKey }; void closeKeyer(); }
+  if (p.ptt) { settings.ptt = { ...defaultPtt(), ...p.ptt }; void closePttPort(); }
+  if (p.serialLines) settings.serialLines = { ...defaultSerialLines(), ...p.serialLines };
   if (p.manualRig) settings.manualRig = { ...p.manualRig };
   settings.ft8 = { ...settings.ft8, input: p.ft8Input, output: p.ft8Output, level: p.ft8Level, cqMod: p.cqMod };
   settings.vk = { ...settings.vk, source: p.vkSource };
@@ -4611,6 +4763,7 @@ $('#btnProfSave').addEventListener('click', () => {
   p.ft8Level = settings.ft8.level; p.cqMod = settings.ft8.cqMod;
   p.catPort = readPortSelect();
   p.cwKey = readCwKey();
+  p.ptt = readPtt(); p.serialLines = readLines();
   p.vkSource = ($('#sVkSrc') as HTMLSelectElement).value as RigProfile['vkSource'];
   settings.profiles = [...settings.profiles.filter((x) => x.name !== name), p];
   settings.activeProfile = name;
@@ -4776,6 +4929,7 @@ const offlineDeps: OfflineDeps = { customTiles, flash, android: isAndroid(), onS
 setTimeout(() => void pruneAreas().then(() => drawSavedAreas()), 15_000);
 const plannerDeps: Parameters<typeof initPlanner>[0] = {
   saveOffline: (name, places, until) => saveOffline(offlineDeps, name, places, until),
+  sigColor: (sig) => SIG_COLORS[sig] ?? '',
   getJson: httpGetJson, myGrid: () => settings.myGrid, km: () => settings.units === 'km', flash,
   myCall: () => settings.myCall, postedAlerts: (call) => postedAlerts(call), openUrl: (url) => { window.open(url, '_blank', 'noopener'); },
   spotholeKey: () => settings.spotting.spotholeKey,
@@ -5345,7 +5499,7 @@ if (new URLSearchParams(location.search).has('demo')) (window as unknown as { __
   settingsPane('radio').append(box);
   rigAuto.bind(box);
   $('#btnSettings').addEventListener('click', () => rigAuto.bind(box));
-  $('#sRig').addEventListener('change', () => rigAuto.bind(box, ($('#sRig') as HTMLSelectElement).value));
+  $('#sRig').addEventListener('change', () => rigAuto.bind(box, ($('#sRig') as HTMLSelectElement).value, true));
 }
 
 // ---- Settings window layout (after every part of the form is in place) ----
