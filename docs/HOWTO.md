@@ -451,7 +451,8 @@ the settings):
 
 **Hunting with FT8**
 - Click a station's line in **Band activity** to call it now.
-- Click just its **callsign** to add it to the **Waiting** list without interrupting what you're doing. Stations
+- During a QSO or CQ, click just its **callsign** to add it to the **Waiting** list without interrupting what you're
+  doing (with nothing going on, clicking the callsign calls it straight away). Stations
   stay in the list until you work them or remove them (✕). Click a chip to work that station next (or now, if
   nothing's going on). The Waiting list comes first: when a QSO ends, or you **Skip** one, the next station in line
   is called before Hunt looks for anyone new.

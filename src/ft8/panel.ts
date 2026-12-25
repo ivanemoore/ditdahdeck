@@ -824,14 +824,19 @@ export function initFt8(deps: Ft8Deps) {
       el.dataset.snr = String(d.snr);
       el.dataset.slot = String(slot);
       const from = p.from && p.from !== my ? p.from : '';
-      const msgHtml = from ? esc(d.msg).replace(new RegExp(`(^|\\s|&lt;)(${from.replace(/[/]/g, '\\/')})(?=$|\\s|&gt;)`), `$1<a class="f8call" href="#" title="Add ${esc(from)} to the Waiting list">$2</a>`) : esc(d.msg);
+      const msgHtml = from ? esc(d.msg).replace(new RegExp(`(^|\\s|&lt;)(${from.replace(/[/]/g, '\\/')})(?=$|\\s|&gt;)`), `$1<a class="f8call" href="#" title="Call ${esc(from)} (added to the Waiting list during a QSO)">$2</a>`) : esc(d.msg);
       el.innerHTML = `<span>${d.snr >= 0 ? '+' : ''}${d.snr}</span><span>${d.dt.toFixed(1)}</span><span>${Math.round(d.freq)}</span>`
         + `<span class="msg">${msgHtml}${d.ap ? ` <em>${esc(String(d.ap))}</em>` : ''}</span><span class="meta"></span>`;
       decorate(el, p, ctx);
       if (p.from && p.from !== my) {
         el.title = p.kind === 'CQ' ? `Answer ${p.from}` : `Call ${p.from}`;
         el.addEventListener('click', (e) => {
-          if ((e.target as HTMLElement).closest('.f8call')) { e.preventDefault(); queueCaller({ ...d, slot }, p, true); return; }
+          // The callsign: queue it during a QSO or CQ; with nothing going on, call it now (the queue only moves during one).
+          if ((e.target as HTMLElement).closest('.f8call')) {
+            e.preventDefault();
+            const free = !txEnabled || qso.stage === 'idle' || qso.stage === 'done';
+            if (!free) { queueCaller({ ...d, slot }, p, true); return; }
+          }
           pick({ ...d, slot }, p);
         });
       }

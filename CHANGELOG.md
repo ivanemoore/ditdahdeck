@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **FT8: clicking a callsign calls it when nothing's going on.** It only added the station to the Waiting list,
+  which doesn't move until a QSO or CQ is under way, so the station was never called. During a QSO or CQ it still
+  joins the Waiting list.
 - **Android: reconnecting after a USB drop works.** Each reconnect attempt used to leave the old connection listening
   to the radio, so every reply arrived several times and the old connections kept reporting "Radio connection lost",
   which set off more reconnects and finally "The radio keeps disconnecting". Now only the newest connection hears the
