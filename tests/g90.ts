@@ -94,7 +94,7 @@ for (const echo of [false, true]) {
   await rig.setMode('CW'); await sleep(400);
   ok(rig.controls().filter((c) => c.group === 'CW').length === 2, 'CW mode: Speed and Tone');
   await rig.setControl('wpm', 20); await rig.setControl('pitch', 600);
-  ok(sim.keySpd === Math.round((14 / 42) * 255) && sim.pitch === Math.round((100 / 600) * 255), 'CW speed and pitch sent with Icom scaling');
+  ok(sim.keySpd === Math.round((15 / 45) * 255) && sim.pitch === Math.round((100 / 600) * 255), 'CW speed and pitch sent with Icom scaling');
   const cv = await rig.readControls();
   ok(cv.wpm === 20 && cv.pitch === 600, `CW speed and pitch read back (${cv.wpm}, ${cv.pitch})`);
   await rig.disconnect();

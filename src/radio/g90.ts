@@ -244,10 +244,11 @@ export class G90 implements Radio {
   // doesn't switch them, so the buttons would do nothing. Use SPL and CMP on the radio.
   private ctl: Record<string, number> = {};
   controls(): RigControl[] {
-    // CW mode: keyer speed and pitch (G90 CI-V 14 0C and 14 09). Speed uses Icom scaling (0–255 = 6–48 WPM); the G90's
+    // CW mode: keyer speed and pitch (G90 CI-V 14 0C and 14 09). Speed: 0–255 = 5–50 WPM (checked on air; the G90
+    // answers the read in binary, e.g. 00 6E, though it takes BCD); the G90's
     // tone runs 500–1100 Hz over 0–255 (checked on air: 0 → 500, 255 → 1100).
     const cw: RigControl[] = this.state.mode.startsWith('CW') ? [
-      { id: 'wpm', label: 'Speed', kind: 'range', group: 'CW', min: 6, max: 48, step: 1, unit: 'WPM', hint: 'The radio\'s keyer speed (KEY → SPEED on the radio)' },
+      { id: 'wpm', label: 'Speed', kind: 'range', group: 'CW', min: 5, max: 50, step: 1, unit: 'WPM', hint: 'The radio\'s keyer speed (KEY → SPEED on the radio)' },
       { id: 'pitch', label: 'Tone', kind: 'range', group: 'CW', min: 500, max: 1100, step: 10, unit: 'Hz', hint: 'CW tone (the radio\'s TONE setting)' },
     ] : [];
     return [...cw,
@@ -273,7 +274,7 @@ export class G90 implements Radio {
     await r('lock', 0x16, 0x50, (d) => (d[0] ? 1 : 0));
     await r('att', 0x11, undefined, (d) => (d[0] ? 1 : 0));
     if (this.state.mode.startsWith('CW')) {
-      await r('wpm', 0x14, 0x0c, (d) => Math.round(6 + (bcdToNum(d) / 255) * 42));
+      await r('wpm', 0x14, 0x0c, (d) => { const bin = d.some((b) => (b & 0x0f) > 9 || b >> 4 > 9); const raw = bin ? (d[0] << 8) | d[1] : bcdToNum(d); return Math.round(5 + (Math.min(255, raw) / 255) * 45); });
       await r('pitch', 0x14, 0x09, (d) => Math.round((500 + (bcdToNum(d) / 255) * 600) / 10) * 10);
     }
     await r('sql', 0x14, 0x03, (d) => Math.round((bcdToNum(d) / 255) * 100));
@@ -289,7 +290,7 @@ export class G90 implements Radio {
       case 'nb': await this.link.set(0x16, [0x22, v ? 1 : 0]); break;
       case 'lock': await this.link.set(0x16, [0x50, v ? 1 : 0]); break;
       case 'af': await this.link.set(0x14, [0x01, ...numToBcd2(Math.round((v / 100) * 255))]); break;
-      case 'wpm': await this.link.set(0x14, [0x0c, ...numToBcd2(Math.round(((v - 6) / 42) * 255))]); break;
+      case 'wpm': await this.link.set(0x14, [0x0c, ...numToBcd2(Math.round(((v - 5) / 45) * 255))]); break;
       case 'pitch': await this.link.set(0x14, [0x09, ...numToBcd2(Math.round(((v - 500) / 600) * 255))]); break;
       case 'sql': await this.link.set(0x14, [0x03, ...numToBcd2(Math.round((v / 100) * 255))]); break;
       case 'atu': await this.link.set(0x1c, [0x01, v ? 1 : 0]); break;
