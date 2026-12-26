@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- When the radio's serial port won't open, the message says why it usually happens on that computer (Linux: the
+  dialout group or ModemManager; Windows: another program has the COM port) instead of the browser's bare "Failed to
+  open serial port".
 - **Linux:** the app starts on X11 (through XWayland on Wayland desktops), as Electron apps did until recently; on
   Wayland in a virtual machine the window never appeared.
 - **The window always appears**, even where the graphics don't work (some virtual machines): it shows after a few

@@ -39,14 +39,18 @@ export class WebSerialTransport implements Transport {
       this.label = `USB ${info.usbVendorId.toString(16).padStart(4, '0')}:${(info.usbProductId ?? 0)
         .toString(16).padStart(4, '0')}`;
     }
-    await this.port.open({
-      baudRate: this.settings.baudRate,
-      stopBits: this.settings.stopBits,
-      dataBits: 8,
-      parity: 'none',
-      flowControl: 'none',
-      bufferSize: 4096,
-    });
+    try {
+      await this.port.open({
+        baudRate: this.settings.baudRate,
+        stopBits: this.settings.stopBits,
+        dataBits: 8,
+        parity: 'none',
+        flowControl: 'none',
+        bufferSize: 4096,
+      });
+    } catch (e) {
+      throw new Error(serialOpenHelp((e as Error).message));
+    }
     // DTR and RTS are held off (some radios and interfaces key the transmitter with them) unless the radio needs one on
     // ((tr)uSDX: DTR) or Settings → Radio → Serial lines says so.
     try { await this.port.setSignals({ dataTerminalReady: !!this.settings.dtr, requestToSend: !!this.settings.rts }); } catch { /* not supported */ }
@@ -90,4 +94,17 @@ export class WebSerialTransport implements Transport {
     try { await this.reader?.cancel(); } catch { /* ignore */ }
     try { await this.port?.close(); } catch { /* ignore */ }
   }
+}
+
+/** The browser's "Failed to open serial port" says nothing useful: add the likely reasons for this computer. */
+export function serialOpenHelp(msg: string, ua = typeof navigator !== 'undefined' ? navigator.userAgent : ''): string {
+  if (!/failed to open serial port|access denied|permission|busy|in use/i.test(msg)) return msg;
+  const linux = /Linux/.test(ua) && !/Android/.test(ua);
+  const why = linux
+    ? 'On Linux this is usually permission: run sudo usermod -aG dialout $USER once, then log out and back in (Arch/Manjaro: uucp). ' +
+      'Or another program has the port: close WSJT-X, fldigi, flrig or rigctld, and if ModemManager is installed, stop it from probing the radio (sudo systemctl disable --now ModemManager).'
+    : /Windows/.test(ua)
+      ? 'Another program probably has the port (WSJT-X, fldigi, N1MM, Omni-Rig, the radio maker\'s software): close it and connect again. Check the COM port in Device Manager too.'
+      : 'Another program probably has the port (WSJT-X, fldigi, flrig, rigctld): close it and connect again, or unplug and replug the radio.';
+  return `Couldn't open the radio's serial port. ${why}`;
 }
