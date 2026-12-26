@@ -65,6 +65,9 @@ from the computer app connected to an FT-710 during a POTA activation; the phone
 4. Started from the applications menu it uses X11 (through XWayland on Wayland desktops), which works in more places.
    From a terminal, if the window doesn't appear (seen in virtual machines), start it with
    `ditdahdeck --ozone-platform=x11 --disable-gpu`. Don't start it with `sudo`.
+5. Radio audio: if the radio's sound card shows as **Digital Stereo (IEC958)**, switch its profile to **Analog Stereo
+   Duplex** (Volume Control / `pavucontrol` → Configuration), then pick **USB Audio Device Analog Stereo** and its input
+   in Settings → Radio; check in Ubuntu's Sound settings that neither is muted.
 
 **Android**
 1. Download the `.apk` from [ditdahdeck.com](https://www.ditdahdeck.com/download.html) on the phone or tablet.

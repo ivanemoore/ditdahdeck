@@ -3,6 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- Finding the radio's sound card skips digital (IEC958/S-PDIF) and HDMI outputs, which Linux lists for a USB sound
+  card's digital profile; FT8 sent there went out at 0 W.
 - **Windows has been used on the air** (FT-710, CAT, FT8 receive and transmit): the "untested" warnings are gone for
   Windows; Linux is marked early (CAT works, radio audio not yet confirmed). The guide has a Windows sound checklist.
 - **Radio audio reconnects by itself:** when the system ends the input (the sound card unplugged, the radio turned off,

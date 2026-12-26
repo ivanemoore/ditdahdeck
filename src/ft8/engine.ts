@@ -36,7 +36,10 @@ export const guessRadioDevice = (list: AudioDevice[], rig = '') => {
   const order: RegExp[] = ['g90', 'trusdx', 'ft891', 'ft817', 'ft857', 'ft897', 'g106', 'x5105', 'ts480', 'kx2', 'kx3', 'k3'].includes(rig) ? [/digirig|usb pnp|pnp sound|c-media|usb audio device/i, /usb audio(?! codec)/i, /codec/i]
     : rig === 'qmx' ? [/qmx/i, /usb audio(?! codec)/i, /usb pnp|digirig/i, /codec/i]
     : [/usb audio codec|ft-?710|codec/i, /usb audio/i, /digirig|usb pnp/i];
-  for (const re of order) { const hit = list.find((d) => re.test(d.label)); if (hit) return hit.id; }
+  // Never a digital (S/PDIF, IEC958) or HDMI output: Linux offers a USB sound card's digital profile too, and the radio
+  // doesn't take its audio from it.
+  const ok = list.filter((d) => !/iec958|s\/?pdif|digital stereo|hdmi|displayport/i.test(d.label));
+  for (const re of order) { const hit = ok.find((d) => re.test(d.label)); if (hit) return hit.id; }
   return undefined;
 };
 
