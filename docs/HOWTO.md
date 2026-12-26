@@ -181,7 +181,7 @@ screen and sets USB/LSB (or AM/FM); a CW spot opens the CW panel in CW or CW-R; 
 runs (FT8, FT4, RTTY, PSK31/63/125, Olivia, Feld Hell) opens the Digital screen in that mode — FT8/FT4 on the band's
 dial frequency, calling the station when it's heard; keyboard modes with the signal at the usual audio frequency. On radios that can't send CW over CAT (the G90), the CW panel is the
 decoder only, unless you set up a keying line in Settings → Radio → CW keying. **SPLIT** appears next to the VFO letter while the radio is in split
-(the G90 can't switch or report split over CAT: use SPL on the radio. Its compressor is the same: use CMP on the radio). In CW the G90's Rig row adds Speed and Pitch.
+(the G90 can't switch or report split over CAT: use SPL on the radio. Its compressor is the same: use CMP on the radio). The G90's Rig row also has Squelch and ATU in/out, and in CW, Speed and Pitch.
 
 **FT-710 menu settings**
 - CAT uses the **Enhanced** COM port (the first of the two). **CAT-1 RATE** must match DitDahDeck (38400).

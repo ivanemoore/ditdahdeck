@@ -15,7 +15,7 @@ export class SimG90Transport implements Transport {
   private open_ = false;
   echo = false; // single-wire bus echo
   sw: Record<number, number> = { 0x02: 1, 0x12: 3, 0x22: 0, 0x44: 0, 0x50: 0 };
-  att = 0; af = 128; split = 0; data = 0; pitch = 128; keySpd = 100;
+  att = 0; af = 128; sql = 0; atu = 0; split = 0; data = 0; pitch = 128; keySpd = 100;
   /** CW text received with command 17, and voice memories played (28). */
   cw: string[] = []; voice: number[] = [];
   /** Test fixture: refuse this many command-17 frames (buffer full). */
@@ -60,7 +60,8 @@ export class SimG90Transport implements Transport {
       case 0x16: if (d.length > 1) { this.sw[d[0]] = d[1]; return this.ack(); } if (d[0] === 0x44) return this.reply(0x16, [0x44, 0]); return this.reply(0x16, [d[0], this.sw[d[0]] ?? 0]); // like the G90: COMP always reads off
       case 0x11: if (d.length) { this.att = this.att ? 0 : 1; return this.ack(); } return this.reply(0x11, [this.att ? 0x20 : 0x00]);
       case 0x0f: this.split = d[0] ?? 0; return this.ack();
-      case 0x14: if (d[0] === 0x01) { if (d.length > 1) { this.af = bcdToNum(d.slice(1)); return this.ack(); } return this.reply(0x14, [0x01, ...numToBcd2(this.af)]); }
+      case 0x14: if (d[0] === 0x03) { if (d.length > 1) { this.sql = bcdToNum(d.slice(1)); return this.ack(); } return this.reply(0x14, [0x03, ...numToBcd2(this.sql)]); }
+        if (d[0] === 0x01) { if (d.length > 1) { this.af = bcdToNum(d.slice(1)); return this.ack(); } return this.reply(0x14, [0x01, ...numToBcd2(this.af)]); }
         if (d[0] === 0x0a) { if (d.length > 1) { this.power = bcdToNum(d.slice(1)); return this.ack(); } return this.reply(0x14, [0x0a, ...numToBcd2(this.power)]); }
         if (d[0] === 0x09) { if (d.length > 1) { this.pitch = bcdToNum(d.slice(1)); return this.ack(); } return this.reply(0x14, [0x09, ...numToBcd2(this.pitch)]); }
         if (d[0] === 0x0c) { if (d.length > 1) { this.keySpd = bcdToNum(d.slice(1)); return this.ack(); } return this.reply(0x14, [0x0c, ...numToBcd2(this.keySpd)]); }
@@ -77,6 +78,8 @@ export class SimG90Transport implements Transport {
       }
       case 0x1c:
         if (d[0] === 0x00 && d.length > 1) { this.ptt = d[1]; return this.ack(); }
+        if (d[0] === 0x01 && d.length > 1 && d[1] !== 0x02) { this.atu = d[1]; return this.ack(); }
+        if (d[0] === 0x01 && d.length === 1) return this.reply(0x1c, [0x01, this.atu]);
         if (d[0] === 0x01 && d.length > 1) { this.tuned++; (globalThis as any).__simTunes = this.tuned; return this.ack(); }
         return this.nak();
       default: return this.nak();
