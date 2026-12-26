@@ -82,7 +82,8 @@ logbook and uploads, with screenshots.
   new grids, new on this band, activators, new references, hide worked), a Waiting list so everyone who calls gets worked, automatic logging, a power
   check before transmitting, **Find spot** to find an open lane (by hand or automatically every few minutes), and a GridTracker-style call roster (call, grid,
   country, state, signal, age, and whether they heard you on PSK Reporter).
-- **CW:** keyboard sending (through the radio's memory or by keying a line on the second USB port), macros,
+- **CW:** keyboard sending (through the radio's memory, by keying a line on the second USB port, or, for radios with no
+  CW over CAT, as a keyed audio tone with no cable), macros,
   Enter-sends-message, and a CW decoder that follows fading signals and keeps each station's speed apart in a QSO. **CW practice:** record real QSOs off the air and replay them to copy
   along, or work one side yourself with a paddle, key, MIDI adapter or your keyer's sidetone, without transmitting;
   LICW lessons, a warm-up on your weakest characters, made-up QSOs (also with stations from your own log), and

@@ -179,6 +179,7 @@ async function attach(r: Radio & { stopCw?: () => void }, quiet = false): Promis
   // Only one radio at a time: stop an earlier one still polling (two connects at once, e.g. plugging in during a reconnect).
   const prev = D.radio;
   if (prev && prev !== r) { D.radio = null; await prev.disconnect().catch(() => undefined); }
+  const origPtt = r.setPtt.bind(r), catPttOff = () => origPtt(false); // the radio's own (CAT) PTT, before a PTT-line method wraps it
   D.usePttMethod(r);
   D.radio = r;
   // Only the current radio speaks: an old one (dropped, or a reconnect attempt that failed) can't report a "disconnect".
@@ -191,7 +192,10 @@ async function attach(r: Radio & { stopCw?: () => void }, quiet = false): Promis
     await r.connect();
     // Never start out transmitting: whatever happened before (a crash, a hung page restarted by the watchdog, the app
     // closed while keyed), PTT goes off as soon as the radio is connected.
-    await r.setPtt(false).catch(() => undefined);
+    await catPttOff().catch(() => undefined);
+    // A PTT line on the CAT port: held off too (a line on a second port is held off when it opens, and isn't opened
+    // here: that would ask for the port on every connect).
+    if ((D.settings.ptt?.method ?? 'cat').startsWith('cat-')) await r.setPtt(false).catch(() => undefined);
     applyCaps(r);
     // Opened on the Digital screen: go to where it was last used.
     if (D.settings.ft8Mode) {

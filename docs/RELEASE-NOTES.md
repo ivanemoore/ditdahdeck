@@ -1,22 +1,26 @@
-> ⚠️ **Windows and Linux are untested.** These versions are brand new: they build, but nobody has used them with a radio yet. Expect problems, keep a copy of your log, and please tell us how it goes.
+> **Windows** has been used on the air (FT-710: CAT, FT8 receive and transmit). **Linux** is early: CAT control works,
+> but radio audio hasn't been confirmed on a real Linux machine yet. Please tell us how it goes.
 
-### New in 1.0.0-beta.3
-- **More radios:** Yaesu FT-891, FT-991/991A, FTDX10, FTDX101D/MP, FTX-1 and FT-817/818/857/897; Icom IC-7300, IC-705,
-  IC-7610, IC-9700 and IC-7100; Kenwood TS-480, TS-590, TS-890 and TS-990; Elecraft KX2, KX3, K3 and K4; FlexRadio
-  6000/8000; Xiegu X6100, X6200, G106 and X5105; Hamlib rigctld and FLRig. Most aren't confirmed on real hardware yet:
-  the app asks you to report how it went the first time you connect one.
-- **Find my radio** (Settings → Radio): detects the radio, port, speed and CI-V address.
-- **JS8 built in**, with automatic replies, logging and two speeds at once; JS8 stations on the map.
-- **FT8:** portable and nonstandard calls fixed (W1AW/5AR no longer heard you as "K7ST"), DXpedition **Hound mode**,
-  combined DXpedition replies understood, and CQ no longer stops after one QSO.
-- **Transmit by CAT, VOX or a serial line** (Digirig and similar), and CW keying on a serial line.
-- **Logbook:** put QSOs in an activation afterwards (for when you forgot to set it up first).
-- **Map:** OpenFreeMap maps in several styles, colours you choose for Heard me and your QSOs, the Heard me summary on
-  hover.
-- **More modes:** Contestia, an fldigi bridge, WSPR compound calls, decoded FT8 messages on the waterfall.
-- **Android:** radio audio through Android's own audio system (fixes the FT-710 dropping off USB), choose the USB sound
-  card, phone Log tab shows the whole logbook.
-- After updating, a note confirms your settings carried over and links to what's new.
+### New in 1.0.0-beta.4
+- **New references for every program:** NEW PARK, NEW SUMMIT, NEW WWFF, NEW BUNKER… in the spot list for references
+  not in your log, and a filter to show only those, for every program.
+- **FT8/FT4 Band activity filters:** only new DXCC, new grids, new on this band, activators or new references; hide
+  worked stations; a **New references** hunt; and automatic **Find spot** that keeps your Tx offset in a clear lane.
+- **CW without a cable on the G90** (and other radios with no CW over CAT): CW by audio tone, keyed with CAT PTT and
+  landing exactly on your listening frequency.
+- **Never stuck transmitting:** time limits on every transmission, a watchdog in the desktop app that releases PTT if
+  the app hangs, and PTT off on every connect. Turn on your radio's own time-out timer too (the guide says how).
+- **Smoother radio control:** PTT, frequency and mode changes go ahead of background reads, and Settings → Radio →
+  Polling sets how often the radio is read.
+- **Rig ▾ → Check controls:** a few minutes to check each control on your radio and send a radio report. Especially
+  useful for radios not yet confirmed on real hardware.
+- **Audio that looks after itself:** each radio remembers its sound card, the audio reopens when it stalls or comes
+  back, and a **No audio** bar shows if it stays silent.
+- **FT-710:** CW controls in Rig ▾, a calibrated power reading, 40 W recommended for data modes.
+  **G90:** Squelch, ATU, CW speed and tone in Rig ▾ (Split and Compressor removed: the G90 ignores them over CAT).
+- **Fixes:** Google Drive sync on the Play Store copy, RTTY gibberish from noise, digital modes moving to their usual
+  frequency, desktop Copy buttons, Linux window and serial port help.
+- **What's new** opens in the app after an update, and **Copy diagnostics** makes bug reports easy.
 
 The full list is at [ditdahdeck.com/changes](https://www.ditdahdeck.com/changes.html).
 
@@ -51,3 +55,8 @@ DitDahDeck says when a newer version is out (turn that off in Settings → Displ
 ### What's in it
 See the [changelog](https://github.com/ivanemoore/ditdahdeck/blob/main/CHANGELOG.md). Changes since the last release
 are listed below.
+
+### Google Play release notes (beta.4, under 500 characters)
+```
+New: NEW PARK / NEW SUMMIT tags for every program; FT8 Band activity filters (new DXCC, grids, activators, new references) and automatic Find spot; CW by audio tone for radios without CW over CAT; time limits and PTT-off on connect so the radio is never left transmitting; Rig > Check controls; each radio remembers its sound card, with a No audio warning. Fixed: Google Drive sync, RTTY noise, digital mode frequencies.
+```

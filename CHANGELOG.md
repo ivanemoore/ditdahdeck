@@ -3,72 +3,52 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
-- PTT, frequency and mode changes go ahead of waiting reads on every radio link (CI-V, Yaesu/Kenwood/QMX ASCII, FT-817 binary, rigctld), so a transmission never waits behind a Rig panel refresh. Settings → Radio → Polling: Normal, Fast (200 ms), Slow (500 ms) or Very slow (1 s).
-- Never stuck transmitting: every transmission has a time limit (FT8 20 s, FT4 12 s, PSK/RTTY/Olivia/Hell the message plus 15 s, WSPR 130 s, otherwise 3 minutes), and all transmit paths now go through it; the desktop app's main process restarts a page that stops answering while transmitting (releasing PTT); connecting always sends PTT off. The guide also recommends turning on the radio's own time-out timer.
-- CW by audio tone, no cable (Settings → Radio → CW sending): for radios with no CW over CAT (the G90, the (tr)uSDX…), keyboard CW goes out as a clean keyed tone in the data mode with CAT PTT, the dial set so the signal lands on the frequency you're listening to, and the radio goes back to CW after each message.
-- What's new after an update now opens in the app (works offline): the changes since the version you had.
-- Settings → Advanced → Copy diagnostics: the diagnostics report on the clipboard, ready to paste into a bug report (passwords, keys and email addresses left out).
-- Band activity says how many decodes the filters are hiding ("14 last slot · 9 hidden by filters").
-- The notice for a radio not yet confirmed on real hardware offers Check controls, which fills in the radio report.
-- New-reference tags (NEW PARK, NEW SUMMIT…) update as soon as you edit a QSO's reference.
-- A rig profile that sets the sound card now wins over the radio's remembered sound card when connecting.
-- Android: Google Drive sync works in the Google Play copy, and if Google sign-in fails the Sync page shows Google's own error instead of doing nothing.
-- Rig ▾ → Check controls…: changes each control once, asks whether the radio followed, puts it back, and sends the results as a radio report (some radios answer OK and ignore a command, like the G90's split).
-- Each radio remembers its own sound card: switching between radios moves the waterfall, CW decoder and Digital screen to that radio's input and output.
-- A red "No audio" bar over the waterfalls when the radio's sound card stays silent, with a Reopen audio button (the sound card is also reopened by itself when it stalls).
-- New references for every program: the spot list marks NEW PARK, NEW SUMMIT, NEW BUNKER, NEW LIGHTHOUSE… for references not in your log (POTA also uses the hunted-parks list), and the Spot Filters option is now "Show references I haven't worked", for every program.
-- FT8/FT4 Band activity: the activator's tag adds NEW PARK / NEW SUMMIT… for an unworked reference, a New references hunt, and more filters: only show New DXCC, New grids, New on this band, Activators or New references (any of them), and hide stations worked on any band or on this band. The filter button shows how many are on.
-- Automatic Find spot (FT8/FT4): every 1, 2, 5 or 10 minutes, between your transmissions and never during a QSO, your Tx offset moves if its spot has become busy (above 1000 Hz in Hound mode).
-- Xiegu G90: the Rig row adds Squelch and ATU in/out, and in CW mode the radio's keyer Speed and CW Tone.
-- Xiegu G90: Split and Compressor removed from the Rig row. The radio answers OK to both commands but doesn't switch them, so use SPL and CMP on the radio.
-- Desktop app: Copy buttons work again (copying the Cabrillo log, the spot comment, CAT traffic and others was blocked by the app's permission settings). Reading the clipboard stays blocked.
-- Settings → CAT traffic: repeated polling is hidden unless you tick Show repeated polling, plus Copy and Clear buttons.
-- **Google Drive sync on Android says why it didn't start:** Google's own error (for example "10: this copy of the app
-  isn't registered with Google") instead of "cancelled", and the message stays on the Sync page.
-- **RTTY no longer prints gibberish from band noise:** a real squelch compares the two tones with the noise just
-  outside them, so nothing prints until a signal is there (and AFC doesn't wander off on noise). Weak signals still
-  decode as before.
-- **Changing the Digital screen's mode follows on the radio:** picking RTTY, PSK, Olivia, Feld Hell, JS8 or WSPR moves
-  to that mode's usual frequency on the same band (RTTY on 40 m: 7.080), as FT8 ↔ FT4 already did.
-- **JS8 and fldigi modes now set the power** from Power per mode's "Other data (JS8, WSJT-X…)" box, as it says; before,
-  switching to them left the power where it was (100 W after SSB or CW).
-- **CW controls in Rig ▾** (FT-710, FTDX10): in CW mode, the radio's keyer on/off, break-in, keyer speed, pitch,
-  break-in delay, monitor and monitor level. Speed and pitch stay in step with DitDahDeck's own CW settings.
-- **JS8 checked against JS8Call itself:** the frames and tones the app sends are now tested against values from JS8Call's
-  own code (they match exactly), and transmissions start precisely 0.5 s into the cycle however long the radio and
-  sound output take to get going (they could start late before).
-- FT-710 recommended powers: FT8, FT4, RTTY, Feld Hell and other data modes start at 40 W (were 50 W). Existing
-  settings aren't changed: **Use recommended powers** in Settings → Radio picks up the new ones.
-- **FT-710 power reading calibrated** against a wattmeter: it read 16 W at 10 W and 91 W at 108 W (Hamlib's figures);
-  it now matches within about a watt across 10–100 W.
-- Finding the radio's sound card skips digital (IEC958/S-PDIF) and HDMI outputs, which Linux lists for a USB sound
-  card's digital profile; FT8 sent there went out at 0 W.
-- **Windows has been used on the air** (FT-710, CAT, FT8 receive and transmit): the "untested" warnings are gone for
-  Windows; Linux is marked early (CAT works, radio audio not yet confirmed). The guide has a Windows sound checklist.
-- **Radio audio reconnects by itself:** when the system ends the input (the sound card unplugged, the radio turned off,
-  a virtual machine losing the USB device), DitDahDeck watches for it for two minutes and reopens it when it's back.
-- **The output to the radio pauses between transmissions** on computers too (it already did on Android), instead of
-  streaming silence to the radio's USB sound card nonstop; in a Windows VM that stopped the receive audio after the
-  first transmission.
-- **Radio audio that goes silent is reopened:** if the input had audio and then delivers only silence for 6 seconds
-  (outside transmitting), DitDahDeck opens it again, up to three times, and notes it in CAT traffic.
-- **"Audio error: Requested device not found" fixed:** when the saved radio audio input or output has a new id (after a
-  restart, a different USB port, or a virtual machine re-attaching it), DitDahDeck finds the radio's sound card again
-  by name instead of stopping, and says so in CAT traffic.
-- When the radio's serial port won't open, the message says why it usually happens on that computer (Linux: the
-  dialout group or ModemManager; Windows: another program has the COM port) instead of the browser's bare "Failed to
-  open serial port".
-- **Linux:** the app starts on X11 (through XWayland on Wayland desktops), as Electron apps did until recently; on
-  Wayland in a virtual machine the window never appeared.
-- **The window always appears**, even where the graphics don't work (some virtual machines): it shows after a few
-  seconds if the page hasn't, and if the graphics process keeps failing the app restarts without hardware graphics
-  (delete the `no-gpu` file in its data folder to try them again; `--disable-gpu` does the same for one launch).
-- **Radio audio is received without a sound output** on computers too (as on Android): listening no longer keeps an
-  output stream open to the computer's default output, which can be the radio's own USB sound card. In a Windows VM
-  this made the receive audio go silent after a moment.
-- **Alert sounds no longer go to the radio.** With a radio on USB, a Mac can make the radio's sound card its default
-  output; the alert chimes (and Settings' play buttons) then went to the radio, silent at the computer. They now stay on
-  the computer's speakers or headphones, and Settings → Spots & alerts → **Play alerts on** can choose the output.
+- **New references for every program:** the spot list marks NEW PARK, NEW SUMMIT, NEW WWFF, NEW BUNKER, NEW
+  LIGHTHOUSE… for references not in your log (POTA also uses your hunted-parks list), and Spot Filters' "Show
+  references I haven't worked" covers every program. The tags update as soon as you edit a QSO, and show on the
+  phone's spot cards too.
+- **FT8/FT4 Band activity filters:** only show New DXCC, New grids, New on this band, Activators or New references (any
+  of them), and hide stations worked on any band or on this band. The filter button shows how many are on, and the
+  title says how many decodes they're hiding. Activators at a reference you haven't worked get a NEW PARK / NEW
+  SUMMIT… tag, and there's a **New references** hunt.
+- **Automatic Find spot (FT8/FT4):** every 1, 2, 5 or 10 minutes, between your transmissions and never during a QSO,
+  your Tx offset moves if its spot has become busy (above 1000 Hz in Hound mode).
+- **CW by audio tone, no cable** (Settings → Radio → CW sending): for radios with no CW over CAT (the G90, the
+  (tr)uSDX…), keyboard CW goes out as a clean keyed tone with CAT PTT, landing exactly on the frequency you're
+  listening to; the radio goes back to CW after each message.
+- **Never stuck transmitting:** every transmission has a time limit (FT8 20 s, FT4 12 s, PSK/RTTY/Olivia/Hell the
+  message plus 15 s, WSPR 130 s, otherwise 3 minutes) on every transmit path; the desktop app restarts a page that
+  stops answering while transmitting, releasing PTT; and connecting always sends PTT off. The guide recommends the
+  radio's own time-out timer too.
+- **PTT, frequency and mode changes go ahead of waiting reads** on every radio link, so a transmission never waits
+  behind a Rig panel refresh. **Settings → Radio → Polling:** Normal, Fast (200 ms), Slow (500 ms) or Very slow (1 s).
+- **Rig ▾ → Check controls…:** changes each control once, asks whether the radio followed, puts it back, and sends the
+  results as a radio report (some radios answer OK and ignore a command). The notice for a radio not yet confirmed on
+  real hardware offers it too.
+- **Each radio remembers its own sound card:** switching radios moves the waterfall, CW decoder and Digital screen to
+  that radio's input and output (a rig profile that sets the sound card still wins).
+- **Radio audio looks after itself:** it reopens when the sound card comes back or stalls, finds the radio's sound card
+  by name when its id changes ("Requested device not found" is gone), and a red **No audio** bar with a **Reopen
+  audio** button shows if it stays silent. Listening no longer keeps an output open, the output to the radio pauses
+  between transmissions, and alert sounds stay on the computer's speakers (Settings → Spots & alerts → Play alerts on).
+- **What's new** after an update opens in the app (it works offline), and **Settings → Advanced → Copy diagnostics**
+  puts the bug report on the clipboard (passwords, keys and email addresses left out).
+- **FT-710:** CW controls in Rig ▾ in CW mode (keyer, break-in, speed, pitch, break-in delay, monitor and level; also
+  the FTDX10); the power reading is calibrated against a wattmeter (it read 16 W at 10 W before); recommended data
+  powers are 40 W (Use recommended powers in Settings → Radio picks them up).
+- **Xiegu G90:** Squelch (Off, S1…S9) and ATU in/out in the Rig row, and in CW the radio's keyer Speed and Tone.
+  Split and Compressor are gone from the Rig row: the radio answers OK but ignores them (use SPL and CMP on the radio).
+- **Digital modes:** picking RTTY, PSK, Olivia, Feld Hell, JS8 or WSPR moves the radio to that mode's usual frequency;
+  JS8 and fldigi's modes use the "Other data" power; RTTY no longer prints gibberish from band noise; JS8 is checked
+  against JS8Call's own code (frames and tones match exactly) and starts exactly 0.5 s into the cycle.
+- **Android:** Google Drive sync works in the Google Play copy, and if Google sign-in fails the Sync page shows
+  Google's own error.
+- **Windows** has been used on the air (FT-710: CAT, FT8 receive and transmit), with a sound checklist in the guide.
+  **Linux** is marked early: the app starts on X11, the window always appears (it falls back to software graphics),
+  digital (IEC958) and HDMI outputs are never picked for the radio, and serial port errors say why (the dialout group,
+  ModemManager).
+- **Copy buttons work again** in the desktop app (the Cabrillo log, the spot comment, CAT traffic…), and **Settings →
+  CAT traffic** hides repeated polling, with Copy and Clear.
 
 ## 1.0.0-beta.3
 - The Logbook ⋯ menu fits the window (opens upward when the logbook is low on the screen, scrolls if needed) and

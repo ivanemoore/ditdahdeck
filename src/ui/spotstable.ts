@@ -475,7 +475,7 @@ function renderSpots() {
       <b class="mono call">${mark(sp)}${esc(sp.call)}</b>
       <span class="mb m-${modeClass(sp.mode)}">${esc(sp.mode || '?')}</span>
       <span class="dim age">${ageText(sp.time)}</span>
-      <span class="sub">${sp.sig !== 'DX' ? `<span class="sb" style="--c:${D.SIG_COLORS[sp.sig] ?? '#8b9bab'}">${esc(sp.sig)}</span> ${esc(ref)} · ` : ''}${esc(name)}${d !== null ? ` · ${fmtDist(d, D.settings.units)}` : ''}</span>
+      <span class="sub">${sp.sig !== 'DX' ? `<span class="sb" style="--c:${D.SIG_COLORS[sp.sig] ?? '#8b9bab'}">${esc(sp.sig)}</span> ${esc(ref)}${D.spotTags(sp)} · ` : ''}${esc(name)}${d !== null ? ` · ${fmtDist(d, D.settings.units)}` : ''}</span>
     </div>`).join('') || `<p class="hint" style="padding:16px">${esc(emptySpotsText())}</p>`;
   const base = $('#spStatus').dataset.base;
   $('#spStatus').textContent = `${list.length} spots${D.lastSpotFetch ? ` · ${ageText(D.lastSpotFetch)} ago` : ''}${base ? ` · ${base}` : ''}`;

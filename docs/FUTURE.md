@@ -29,10 +29,8 @@ Things that have been asked for or considered but aren't in DitDahDeck yet, and 
 - Done: the Dec 26 review fixes (new-reference tags refresh on edit; a profile's sound card wins) and the smaller
   improvements (Check controls from the untested-radio notice, Copy diagnostics, What's new in the app, "hidden by
   filters" count).
-- **Release prep:** beta.4 release notes (the changelog's Next version is long: a short, readable summary; tidy its
-  entries into one style, since What's new now shows them in the app); retake the
-  guide and Play Store screenshots (Auto Find spot, the Band activity filters, NEW tags, Check controls, No audio bar);
-  version bump and release build when it's go.
+- **Release prep:** done Dec 26 (changelog tidied into one style, beta.4 release notes and Play text in
+  docs/RELEASE-NOTES.md, guide and Play Store screenshots retaken). Left: the version bump and release build on go.
 
 **What makes it 1.0** rather than another beta: no serious open bugs from testers; the Play closed test requirement
 met (12 testers opted in for 14 days in a row); the main radios confirmed; Linux tried with radio audio (Windows done). The

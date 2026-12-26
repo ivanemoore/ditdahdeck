@@ -14,8 +14,9 @@ Uninstalling the app removes them.
 - **Log backups** (computer app) are ADIF files written to a folder you choose on your own computer (Documents/DitDahDeck
   Backups unless you pick another). If that folder is in iCloud Drive or Dropbox, that service keeps a copy.
 - **Errors** the app runs into are kept in a list on your device for bug reports. The **diagnostics report** is a
-  file saved where you choose; it leaves out passwords, API keys and email addresses, and it goes nowhere unless you
-  send it yourself.
+  file saved where you choose (or copied to the clipboard); it leaves out passwords, API keys and email addresses, and it
+  goes nowhere unless you send it yourself. **Rig ▾ → Check controls** keeps its results on your device; **Send radio
+  report** opens a GitHub issue form with them filled in, which is sent only if you submit it there.
 - **Maps** you view, and areas you save for offline use, are kept on your device so the map works without signal.
   Saved areas are deleted a week after their activation or trip.
 

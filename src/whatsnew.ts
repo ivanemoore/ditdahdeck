@@ -24,7 +24,8 @@ export function changesSince(md: string, from: string, to: string): ChangeSectio
   const hasTo = secs.some((s) => s.version === to);
   return secs
     .map((s) => (s.version === 'Next version' && !hasTo ? { ...s, version: to } : s))
-    .filter((s) => /^\d/.test(s.version) && compareVersions(s.version, to) <= 0 && (!from || compareVersions(s.version, from) > 0) && s.items.length);
+    // Without a known earlier version (set up before versions were noted): just this version's changes.
+    .filter((s) => /^\d/.test(s.version) && compareVersions(s.version, to) <= 0 && (from ? compareVersions(s.version, from) > 0 : s.version === to) && s.items.length);
 }
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
