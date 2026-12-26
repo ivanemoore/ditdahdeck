@@ -804,7 +804,8 @@ export function initFt8(deps: Ft8Deps) {
     $('f8BandN').textContent = `${heard.length} last slot`;
     laneSigs = laneSigs.concat(list.map((d) => ({ hz: d.freq, slot })));
     updateLanes();
-    autoLane();
+    // Not when anyone is calling us this slot: they called on our current offset.
+    if (!heard.some((d) => parse(d.msg, my).to === my)) autoLane();
     const ctx = huntCtx();
     const parsed = heard.sort((a, b) => a.freq - b.freq).map((d) => ({ d, p: parse(d.msg, my) }));
     for (const { p } of parsed) if (p.from && p.grid && /^[A-R]{2}\d{2}$/i.test(p.grid) && p.grid.toUpperCase() !== 'RR73') heardGrid.set(p.from, p.grid.toUpperCase());

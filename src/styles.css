@@ -378,6 +378,8 @@ dialog .row > label { min-width: 0; }
 .f8list.cqonly .f8row:not(.cq):not(.tome) { display: none; }
 .f8list.cq73 .f8row:not(.cq):not(.tome):not(.ends) { display: none; }
 .f8list .f8row.fhide { display: none; }
+/* A slot whose decodes are all filtered out: no empty header. */
+.f8list .f8grp:has(.f8row):not(:has(.f8row:not(.fhide))) { display: none; }
 .f8only { display: flex; flex-direction: column; gap: 2px; margin: 6px 0; }
 .f8filtmenu .f8only label { display: flex; align-items: center; gap: 6px; margin: 0; justify-content: flex-start; }
 #f8FiltBtn .fn { font-size: 10px; margin-left: 2px; }
