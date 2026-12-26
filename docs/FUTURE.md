@@ -13,6 +13,10 @@ Things that have been asked for or considered but aren't in DitDahDeck yet, and 
 - PARC: Laurent F5PYI's OK, and anything he asks for.
 - More Band activity filters (FT8/FT4) and automatic Find spot (both below).
 - On-air checks of the beta.3 FT8 changes: portable calls, Hound mode with a real DXpedition, CQ runs.
+- G90: digital modes (FT8, RTTY, JS8, Olivia) and the Rig row (AF, Squelch, ATU, Tune, CW Speed/Tone) confirmed Dec 26.
+  Sending CW from the app waits on a keying cable: the G90 has no CW-text command, and the Digirig's RTS switch goes to
+  PTT with the stock cables (radio keys with no carrier). Needs ring 2 of the Digirig AUDIO jack to the KEY jack tip
+  (Y-splitter), key type Manual, QSK on, CW keying → RTS on the Digirig port. Back burner until K7STY has the cable.
 
 **What makes it 1.0** rather than another beta: no serious open bugs from testers; the Play closed test requirement
 met (12 testers opted in for 14 days in a row); the main radios confirmed; Linux tried with radio audio (Windows done). The
