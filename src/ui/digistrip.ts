@@ -216,8 +216,8 @@ async function fillWfDevices() {
 $('#btnWf').addEventListener('click', () => void showWaterfall(!wfShown()));
 $('#wfClose').addEventListener('click', () => void showWaterfall(false));
 const KBD_HINT: Record<string, string> = {
-  psk: 'Click a PSK trace to read it. 20 m PSK31 is around 14.070 MHz.',
-  rtty: 'Click between the two RTTY tones. 20 m RTTY is around 14.080–14.090 MHz.',
+  psk: 'Click a PSK trace to read it. PSK31 is around 14.070 (20 m) and 7.070 MHz (40 m).',
+  rtty: 'RTTY is two steady parallel lines 170 Hz apart: click between them. It\'s around 14.080–14.090 (20 m) and 7.080–7.100 MHz (40 m); the busy blocks at 7.074 and 14.074 are FT8.',
   olivia: 'Click the middle of an Olivia signal (8/250 is the usual one, e.g. 14.072 or 7.072 MHz).',
   hell: 'Click a Feld Hell trace. The text is painted, not decoded: read it in the strip below.',
   fldigi: 'fldigi decodes and sends; click the waterfall to move its carrier. Point fldigi at the radio\'s sound card.',
