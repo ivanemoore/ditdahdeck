@@ -16,7 +16,7 @@ export interface Js8Deps {
   st: () => RadioState;
   radio: () => Radio | null;
   wf: WaterfallStrip;
-  playTx: (samples: Float32Array, rate: number, onEnd: () => void) => Promise<{ stop(): void }>;
+  playTx: (samples: Float32Array, rate: number, onEnd: () => void, startAt?: number, clock?: () => number) => Promise<{ stop(): void }>;
   setPtt: (on: boolean) => Promise<void>;
   flash: (msg: string, bad?: boolean) => void;
   log: (dir: string, text: string) => void;
@@ -288,18 +288,16 @@ export function initJs8Ui(D: Js8Deps) {
       if (r.caps.modes.includes('DATA-U') && D.st().mode !== 'DATA-U') await r.setMode('DATA-U').catch(() => undefined);
       const s = sub(), rate = 48000;
       const sig = js8Audio(js8Encode(f.type, f.frame, COSTAS[s.costas]), s, cfg().txHz, rate, 0.9);
-      // Key now and start the tones at the cycle's start delay.
-      const lead = Math.max(0, Math.round(((start + s.startDelayMs - now()) / 1000) * rate));
-      const audio = new Float32Array(lead + sig.length);
-      audio.set(sig, lead);
+      // Key now; the tones start exactly at the cycle's start delay (0.5 s for Normal, as JS8Call), however long keying
+      // and opening the sound output took.
       await D.setPtt(true);
       for (const rec of recs.values()) if (rec) rec.tx = true;
       note(`Transmitting${queue.length ? ` (${queue.length} more)` : ''}…`);
-      txPlaying = await D.playTx(audio, rate, () => {
+      txPlaying = await D.playTx(sig, rate, () => {
         txPlaying = null;
         void D.setPtt(false);
         if (queue.length) schedule(); else note('Sent');
-      });
+      }, start + s.startDelayMs, now);
     } catch (e) { txPlaying = null; queue.length = 0; await D.setPtt(false).catch(() => undefined); note((e as Error).message); }
   }
 

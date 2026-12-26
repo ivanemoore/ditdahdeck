@@ -161,5 +161,17 @@ await t('Two speeds: a Fast decoder and a Normal decoder each find only their ow
   assert.deepEqual(new Js8Decoder(f).decode(buf.subarray(0, f.txSeconds * 12000)).map((x) => x.frame), ['FASTFRAME123']);
 });
 
+// Reference values from JS8Call's own code (varicode.cpp buildMessageFrames and JS8.cpp encode, built from
+// github.com/js8call/js8call, Dec 2026): the same text must give the same frames, and each frame the same 79 tones.
+await t('frames and tones match JS8Call exactly', () => {
+  const fr = (text: string) => buildMessageFrames({ mycall: 'K7STY', mygrid: 'DM43CF', selectedCall: '', text, submode: 0 }).map((f) => `${f.frame} ${f.type}`);
+  assert.deepEqual(fr('HEARTBEAT DM43'), ['2VoBjkPgOpDu 3']);
+  assert.deepEqual(fr('@HB HEARTBEAT DM43'), ['2VoBjkPgOpDu 3']);
+  assert.deepEqual(fr('CQ CQ CQ DM43'), ['2VoBjkPgPpDu 3']);
+  assert.deepEqual(fr('HELLO WORLD'), ['tYuMzoX+++++ 3']);
+  assert.equal(js8Encode(3, '2VoBjkPgOpDu', COSTAS.original).join(''), '4256130707443663576304635307311700134256130023762135556315230631570310744256130');
+  assert.equal(js8Encode(3, 'tYuMzoX+++++', COSTAS.original).join(''), '4256130636300710160051117152307551524256130674270267562417777777777377404256130');
+});
+
 console.log(fails ? `${fails} FAILED` : 'All JS8 tests passed');
 process.exit(fails ? 1 : 0);

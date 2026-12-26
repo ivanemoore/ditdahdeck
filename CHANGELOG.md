@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **JS8 checked against JS8Call itself:** the frames and tones the app sends are now tested against values from JS8Call's
+  own code (they match exactly), and transmissions start precisely 0.5 s into the cycle however long the radio and
+  sound output take to get going (they could start late before).
 - FT-710 recommended powers: FT8, FT4, RTTY, Feld Hell and other data modes start at 40 W (were 50 W). Existing
   settings aren't changed: **Use recommended powers** in Settings → Radio picks up the new ones.
 - **FT-710 power reading calibrated** against a wattmeter: it read 16 W at 10 W and 91 W at 108 W (Hamlib's figures);
