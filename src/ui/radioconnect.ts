@@ -45,7 +45,7 @@ export interface RadioConnectDeps {
   /** Rig ▾ → Check controls (main.ts). */
   checkControls?: () => void;
   /** Transmit on/off by the PTT method in Settings (main.ts). */
-  setPtt: (on: boolean) => Promise<void>;
+  setPtt: (on: boolean, maxMs?: number) => Promise<void>;
   readonly SILABS: number;
   readonly catLines: () => { dtr: boolean; rts: boolean; };
   catTransport: Transport | null;
@@ -189,6 +189,9 @@ async function attach(r: Radio & { stopCw?: () => void }, quiet = false): Promis
   if (D.settings.ft8Mode) D.digiRestoringUntil = Date.now() + 15000;
   try {
     await r.connect();
+    // Never start out transmitting: whatever happened before (a crash, a hung page restarted by the watchdog, the app
+    // closed while keyed), PTT goes off as soon as the radio is connected.
+    await r.setPtt(false).catch(() => undefined);
     applyCaps(r);
     // Opened on the Digital screen: go to where it was last used.
     if (D.settings.ft8Mode) {
@@ -669,9 +672,9 @@ $('#btnPttTest').addEventListener('click', async () => {
   if (!(await D.powerOk('digital'))) return;
   try {
     D.flash('Transmitting for 2 seconds: watch the radio');
-    await D.radio.setPtt(true);
-    setTimeout(() => void D.radio?.setPtt(false).catch((e) => D.flash((e as Error).message, true)), 2000);
-  } catch (e) { await D.radio.setPtt(false).catch(() => undefined); D.flash((e as Error).message, true); }
+    await D.setPtt(true, 5000);
+    setTimeout(() => void D.setPtt(false).catch((e) => D.flash((e as Error).message, true)), 2000);
+  } catch (e) { await D.setPtt(false).catch(() => undefined); D.flash((e as Error).message, true); }
 });
 $('#btnKeyTest').addEventListener('click', async () => {
   const k = readCwKey();

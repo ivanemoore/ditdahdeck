@@ -463,11 +463,18 @@ function usePttMethod(r: Radio) {
     return disconnect();
   };
 }
-async function setPtt(on: boolean) {
+/**
+ * Transmit on/off. Every transmission has a time limit: `maxMs` for timed modes (an FT8 slot can't last more than
+ * ~13 s, so a stuck one ends in seconds), never more than 3 minutes. While transmitting, a heartbeat goes to the desktop
+ * app's main process, which restarts a hung page (releasing PTT) if the heartbeats stop.
+ */
+async function setPtt(on: boolean, maxMs = TX_TIMEOUT_MS) {
   if (!radio || !st.connected) return;
   if (on) lastPttOnAt = Date.now();
   if (txTimer) { clearTimeout(txTimer); txTimer = null; }
-  if (on) txTimer = setTimeout(() => { log('err', 'TX timeout: PTT released'); void setPtt(false); }, TX_TIMEOUT_MS);
+  const limit = Math.min(Math.max(1000, maxMs), TX_TIMEOUT_MS);
+  if (on) txTimer = setTimeout(() => { txTimer = null; log('err', `TX time limit (${Math.round(limit / 1000)} s): PTT released`); flash(`Transmitting stopped: longer than ${Math.round(limit / 1000)} s`, true); void unkeyAll(); }, limit);
+  window.ditdahdeckNative?.txBeat?.(on);
   await radio.setPtt(on).catch((e) => log('err', e.message));
   // Make sure it really stopped: if the radio still reports transmitting a moment later (and nothing keyed it again), un-key again.
   if (!on) {
@@ -477,6 +484,22 @@ async function setPtt(on: boolean) {
   }
 }
 $('#btnPtt').addEventListener('click', () => void setPtt(!st.tx));
+// The transmit watchdog restarted the page (it stopped answering while transmitting): say so, and reconnect so PTT is
+// sent off (connecting always un-keys). RTS/DTR PTT already dropped when the old page let go of the port.
+void window.ditdahdeckNative?.txResetTaken?.().then((r) => {
+  if (!r) return;
+  const msg = `DitDahDeck stopped answering while transmitting (${Math.round(r.silentMs / 1000)} s), so it was restarted to release the radio. Reconnecting to make sure the radio isn't transmitting.`;
+  log('err', msg);
+  noteError('tx-watchdog', msg);
+  const bar = document.createElement('div');
+  bar.className = 'updbar';
+  bar.innerHTML = `<span>${esc(msg)} Please send a bug report (Settings → Advanced → Copy diagnostics).</span><button type="button" class="sm">OK</button>`;
+  bar.querySelector('button')!.addEventListener('click', () => bar.remove());
+  document.body.append(bar);
+  if (settings.rig !== 'manual') setTimeout(() => void radioconnectUi.connectRadio(false), 800);
+}).catch(() => undefined);
+// Heartbeat for the desktop app's transmit watchdog (electron/main.cjs): transmitting = PTT asked for, or the radio says so.
+if (window.ditdahdeckNative?.txBeat) setInterval(() => window.ditdahdeckNative?.txBeat?.(!!txTimer || (st.connected && st.tx)), 1000);
 // ? help for the screen you're on: SSB or CW (the Digital screen has its own).
 $('#btnHelp').addEventListener('click', () => showHelp(curOpMode() === 'cw' ? 'CW' : 'SSB', curOpMode() === 'cw' ? cwHelp() : ssbHelp()));
 $('#power').addEventListener('change', (e) => radio?.setPower(Number((e.target as HTMLInputElement).value)));
@@ -1269,7 +1292,7 @@ setInterval(() => {
 type radioconnectUiT = ReturnType<typeof initRadioConnect>;
 const radioconnectUi: radioconnectUiT = initRadioConnect({
   checkControls: () => startControlCheck(),
-  setPtt: (on) => setPtt(on),
+  setPtt: (on, maxMs) => setPtt(on, maxMs),
   get SILABS() { return SILABS; },
   get catLines() { return catLines; },
   get catTransport() { return catTransport; }, set catTransport(v) { catTransport = v; },

@@ -23,7 +23,7 @@ export interface Ft8Deps {
   save: () => void;
   radio: () => Radio | null;
   state: () => RadioState;
-  setPtt: (on: boolean) => Promise<void>;
+  setPtt: (on: boolean, maxMs?: number) => Promise<void>;
   log: (dir: string, text: string) => void;
   flash: (msg: string, bad?: boolean) => void;
   /** Log a finished contact. Resolves to the record, or null if it was a duplicate of the same QSO. */
@@ -205,7 +205,8 @@ export function initFt8(deps: Ft8Deps) {
   engine.depth = S().depth;
   engine.level = S().level;
   engine.onError = (m) => deps.log('err', `FT8: ${m}`);
-  engine.onPtt = (on) => { void deps.setPtt(on); };
+  // A slot's transmission ends by itself in ~13 s (FT8) or ~5 s (FT4): a stuck one is cut well before the 3-minute limit.
+  engine.onPtt = (on) => { void deps.setPtt(on, engine.mode === 'FT4' ? 12_000 : 20_000); };
   engine.onTx = (m) => { txNow = m; renderQso(); };
   // Development (?demo): feed decodes by hand to test the sequencer.
   if (new URLSearchParams(location.search).has('demo')) (window as unknown as { __ft8feed?: unknown }).__ft8feed = (slot: number, list: Ft8Decode[]) => engine.onDecodes?.(slot, list, false);

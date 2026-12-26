@@ -26,7 +26,7 @@ export interface CwStripDeps {
   readonly qCall: HTMLInputElement;
   readonly radio: (Radio & { stopCw?: () => void }) | null;
   readonly setOpMode: (m: OpMode) => Promise<void>;
-  readonly setPtt: (on: boolean) => Promise<void>;
+  readonly setPtt: (on: boolean, maxMs?: number) => Promise<void>;
   readonly settings: Settings;
   readonly sidetone: Sidetone;
   readonly ssbFor: (hz: number) => Mode;

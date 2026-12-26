@@ -30,6 +30,9 @@ interface ElectronBridge {
   backupWrite?(dir: string, files: { name: string; text: string }[], keep: number): Promise<{ dir: string; written: string[] }>;
   openFolder?(dir: string): Promise<string>;
   saveTextAs?(name: string, text: string): Promise<string>;
+  /** Transmit watchdog (electron/main.cjs): a heartbeat while transmitting, and whether the page was restarted by it. */
+  txBeat?(on: boolean): void;
+  txResetTaken?(): Promise<{ at: string; silentMs: number } | null>;
   saveFilesTo?(files: { name: string; text: string }[]): Promise<{ dir: string; written: string[] }>;
   onUnkey?(cb: (why: string) => void | Promise<void>): void;
   powerBlock?(on: boolean): void;

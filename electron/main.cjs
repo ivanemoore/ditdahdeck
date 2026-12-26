@@ -309,6 +309,24 @@ ipcMain.handle('backup-write', async (_e, dir, files, keep) => {
 });
 ipcMain.handle('open-folder', (_e, dir) => shell.openPath(String(dir || backupDefaultDir())));
 /** Save one text file where the user chooses (diagnostics). */
+// ---- Transmit watchdog, outside the page ----
+// While the radio is transmitting, the page sends a heartbeat every second. If they stop for 10 s (the page is hung),
+// the page is ended and reloaded: that releases the serial port (RTS/DTR PTT drops at once), and the reloaded page
+// reconnects and sends PTT off (CAT PTT). A note is left so it can say what happened.
+let txOn = false, txBeatAt = 0;
+const TX_RESET_FILE = () => path.join(app.getPath('userData'), 'tx-reset.json');
+ipcMain.on('tx-beat', (_e, on) => { txOn = !!on; txBeatAt = Date.now(); });
+ipcMain.handle('tx-reset-taken', () => {
+  try { const v = JSON.parse(fs.readFileSync(TX_RESET_FILE(), 'utf8')); fs.unlinkSync(TX_RESET_FILE()); return v; } catch { return null; }
+});
+setInterval(() => {
+  if (!txOn || Date.now() - txBeatAt < 10_000 || !win || win.isDestroyed() || quitting) return;
+  txOn = false;
+  try { fs.writeFileSync(TX_RESET_FILE(), JSON.stringify({ at: new Date().toISOString(), silentMs: Date.now() - txBeatAt })); } catch { /* ignore */ }
+  console.error('Transmit watchdog: the page stopped answering while transmitting; restarting it to release PTT');
+  try { win.webContents.forcefullyCrashRenderer(); } catch { try { win.reload(); } catch { /* ignore */ } }
+}, 2000);
+
 ipcMain.handle('save-text-as', async (_e, name, text) => {
   const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('downloads'), path.basename(String(name))) });
   if (r.canceled || !r.filePath) return '';

@@ -46,7 +46,7 @@ export interface DigiStripDeps {
   openCallCard: (call: string) => void;
   powerOk: (kind: 'digital' | 'CW') => Promise<boolean>;
   renderSpots: () => void;
-  setPtt: (on: boolean) => Promise<void>;
+  setPtt: (on: boolean, maxMs?: number) => Promise<void>;
   setRstDefaults: (force?: boolean) => void;
   isCwStripShown: () => boolean;
   stopCwRxAudio: () => Promise<void>;
@@ -449,10 +449,10 @@ async function pskSend(text: string) {
     : encodePsk31(` ${text} `, hz, rate, 0.8, 24, PSK_BAUDS[($('#pskBaud') as HTMLSelectElement).value] ?? 31.25);
   if (wfMode !== 'hell') appendPsk(`\n${text}\n`, true);
   try {
-    await D.radio()!.setPtt(true);
-    pskTx = await playTx(audio, rate, () => { pskTx = null; void D.radio()?.setPtt(false).catch(() => undefined); });
+    await D.setPtt(true, Math.round(audio.length / rate * 1000) + 15_000);
+    pskTx = await playTx(audio, rate, () => { pskTx = null; void D.setPtt(false).catch(() => undefined); });
     if (pskDec && 'afc' in pskDec) pskDec.afc = false; // don't chase our own signal
-  } catch (e) { pskTx = null; await D.radio()!.setPtt(false).catch(() => undefined); flash((e as Error).message, true); }
+  } catch (e) { pskTx = null; await D.setPtt(false).catch(() => undefined); flash((e as Error).message, true); }
   setTimeout(() => { if (pskDec && 'afc' in pskDec) pskDec.afc = inp('#pskAfc').checked; }, audio.length / rate * 1000 + 500);
 }
 function pskStop() { if (wfMode === 'fldigi' && fld?.connected) { void fld.abort().catch(() => undefined); return; } pskTx?.stop(); }
@@ -687,10 +687,10 @@ async function wsprTransmit() {
     if (D.radio()!.caps.modes.includes('DATA-U') && D.st().mode !== 'DATA-U') await D.radio()!.setMode('DATA-U');
     if (Math.abs(D.st().freqHz - dial) > 10) await D.radio()!.setFrequency(dial);
     const hz = Math.max(1400, Math.min(1600, Number(inp('#wsprHz').value) || 1500));
-    await D.radio()!.setPtt(true);
+    await D.setPtt(true, 130_000); // a WSPR transmission is 110.6 s
     wsprStatus(`Transmitting WSPR (Type ${type}) on ${((dial + hz) / 1e6).toFixed(6)} MHz…`);
-    wsprTx = await playTx(wsprAudio(syms, hz, 12000), 12000, () => { wsprTx = null; void D.radio()?.setPtt(false).catch(() => undefined); wsprStatus('Sent. Check "Heard me" in a few minutes.'); });
-  } catch (e) { wsprTx = null; await D.radio()!.setPtt(false).catch(() => undefined); wsprStatus((e as Error).message); }
+    wsprTx = await playTx(wsprAudio(syms, hz, 12000), 12000, () => { wsprTx = null; void D.setPtt(false).catch(() => undefined); wsprStatus('Sent. Check "Heard me" in a few minutes.'); });
+  } catch (e) { wsprTx = null; await D.setPtt(false).catch(() => undefined); wsprStatus((e as Error).message); }
 }
 function stopWspr() {
   if (wsprTimer) clearTimeout(wsprTimer);

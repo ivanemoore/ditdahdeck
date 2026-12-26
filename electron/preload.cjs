@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('ditdahdeckNative', {
   httpRequest: (method, url, headers, body) => ipcRenderer.invoke('http-request', method, url, headers, body),
   onSerialPortList: (cb) => ipcRenderer.on('serial-port-list', (_e, list) => cb(list)),
   chooseSerialPort: (portId) => ipcRenderer.send('serial-port-chosen', portId),
+  txBeat: (on) => ipcRenderer.send('tx-beat', !!on),
+  txResetTaken: () => ipcRenderer.invoke('tx-reset-taken'),
   tqslSign: (adif, opts) => ipcRenderer.invoke('tqsl-sign', adif, opts),
   tqslLocations: () => ipcRenderer.invoke('tqsl-locations'),
   clusterTelnet: (host, port, login, lines) => ipcRenderer.invoke('cluster-telnet', host, port, login, lines),

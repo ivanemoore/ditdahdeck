@@ -22,7 +22,8 @@ Things that have been asked for or considered but aren't in DitDahDeck yet, and 
   Meanwhile: CW by audio tone (no cable) is built (Dec 26), to try on air with the G90.
 - Android Google Drive sync from the Play build: fixed Dec 26 (Play's app signing key added as an Android client in the
   same Cloud project; the app now also shows Google's real sign-in error).
-- **Not yet tried on air:** CW by audio tone on the G90 (heard on RBN? clean, on frequency?); PSK31 and Feld Hell; Check controls with a real radio; the No audio bar on a real stall
+- **Not yet tried on air:** the transmit time limits and the desktop watchdog (a stuck transmission, a hung page);
+  CW by audio tone on the G90 (heard on RBN? clean, on frequency?); PSK31 and Feld Hell; Check controls with a real radio; the No audio bar on a real stall
   (only simulated); automatic Find spot in a real CQ run; the new Band activity filters and NEW PARK / NEW SUMMIT tags.
 - **Phone checks:** logging on the phone, putting QSOs in an activation there, the Heard me tap.
 - Done: the Dec 26 review fixes (new-reference tags refresh on edit; a profile's sound card wins) and the smaller
@@ -102,6 +103,10 @@ In the meantime, run WSJT-X 3.2 for JTTY and turn on Settings → Digital → Co
 QSOs still land in DitDahDeck's log.
 
 ## Other ideas
+- **Transmit watchdog on Android:** the foreground service as the outside watchdog (heartbeat from the page while
+  transmitting; if it stops, the service un-keys over USB), like the desktop app's main process does now.
+- **Set the radio's own time-out timer over CAT** where the radio allows it (FT-710/FTDX10 menu, Icom TIME-OUT
+  TIMER), offered once on connecting, so the radio protects itself even if the computer or the cable fails.
 - **CW contest / run mode (FT-710 and other radios that send CW):** auto exchange, serial numbers, dupe check, the
   CQ/exchange/TU flow on function keys.
 - **Activation timer and reminders:** time on site, QSOs toward the goal, a nudge to self-spot again when the spot

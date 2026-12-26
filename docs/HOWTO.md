@@ -282,6 +282,25 @@ its speaker and mic jacks to the computer or an audio interface (such as a Digir
 Radio → Audio. Power follows the supply voltage, and CW text can't be sent over CAT (use DTR or RTS keying). Its
 own audio-over-USB stream (what the truSDX drivers use) isn't supported yet.
 
+### Never stuck transmitting
+
+DitDahDeck guards against leaving the radio keyed:
+
+- **Every transmission has a time limit.** Timed modes stop themselves well before it (an FT8 transmission is cut at
+  20 s, FT4 at 12 s, PSK/RTTY/Olivia/Hell at the message's length plus 15 s, WSPR at 130 s); anything else at 3 minutes.
+  When a limit is hit, everything stops and it says so.
+- **A watchdog outside the app's page** (the Mac, Windows and Linux app): if the page stops answering while
+  transmitting, it's restarted after 10 seconds. That releases the serial port (RTS/DTR PTT drops at once), and the
+  restarted page reconnects and sends PTT off, then tells you what happened.
+- **Connecting always sends PTT off**, so after a crash the radio is released as soon as DitDahDeck is back.
+- Un-keying is checked: if the radio still says it's transmitting a moment after PTT off, it's sent again. Closing the
+  app, a phone call, the screen locking and (if set) the phone going to the background all stop transmitting. **.**
+  (or the menu) stops everything.
+
+**Also turn on your radio's own time-out timer (TOT)** if it has one. It's the only protection that still works if the
+computer freezes or the USB cable drops while the radio is keyed. On the FT-710 and FTDX10 it's FUNC → OPERATION SETTING → GENERAL → TX TIME OUT TIMER (1–30 minutes;
+3 or 5 minutes is plenty for FT8 and CW); Icom radios call it TIME-OUT TIMER; check your radio's manual for others.
+
 ## 4. The main screen
 
 ![The main screen](howto/01-main.png)
