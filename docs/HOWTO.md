@@ -42,6 +42,16 @@ from the computer app connected to an FT-710 during a POTA activation; the phone
    press **More info → Run anyway**.
 3. The FT-710 and G90 drivers come from Windows Update. If no COM port shows up when you press Connect, install the
    [Silicon Labs CP210x driver](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers).
+4. Check the radio's sound card in Windows' Sound control panel (Win+R, `mmsys.cpl`); Windows often leaves a new one
+   muted or very low:
+   - **Playback → Speakers (USB Audio Device) → Properties → Levels:** unmuted and high (80–100). This is the audio to
+     the radio: muted or low, the radio is keyed but makes no power.
+   - **Recording → Microphone (USB Audio Device) → Properties:** **Levels** unmuted, about 50–75 (the receive level
+     bar on the FT8 screen should sit in the middle); **Listen:** "Listen to this device" off; **Advanced:** 48000 Hz,
+     and "Allow applications to take exclusive control" off.
+   - **Communications** tab: **Do nothing**, so Windows doesn't turn the radio's audio down.
+   - In DitDahDeck pick **Microphone (USB Audio Device)** and **Speakers (USB Audio Device)**, not the "Communications -"
+     versions or the computer's own sound card.
 
 **Linux** (64-bit PC, or ARM64 such as a Raspberry Pi 4/5 with 64-bit Raspberry Pi OS)
 1. Download the **AppImage** (runs on almost any distribution) or the **.deb** (Ubuntu, Debian, Mint, Pi OS).
