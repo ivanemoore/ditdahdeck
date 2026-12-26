@@ -3,6 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Windows has been used on the air** (FT-710, CAT, FT8 receive and transmit): the "untested" warnings are gone for
+  Windows; Linux is marked early (CAT works, radio audio not yet confirmed). The guide has a Windows sound checklist.
 - **Radio audio reconnects by itself:** when the system ends the input (the sound card unplugged, the radio turned off,
   a virtual machine losing the USB device), DitDahDeck watches for it for two minutes and reopens it when it's back.
 - **The output to the radio pauses between transmissions** on computers too (it already did on Android), instead of

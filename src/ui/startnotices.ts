@@ -20,14 +20,15 @@ export function initStartupNotices(d: StartupNoticeDeps) {
   const platform = d.platform;
   const appVersion = d.version;
   // ---------- Windows and Linux: new and untested, so say so once per version ----------
-  if (platform === 'electron' && desktopOsName() !== 'Mac') {
+  // Windows has been used on the air (FT-710, Dec 2026); Linux hasn't been tried with radio audio yet.
+  if (platform === 'electron' && desktopOsName() === 'Linux') {
     const key = `ditdahdeck.untestedSeen.${appVersion}`;
     let seen = false; try { seen = !!localStorage.getItem(key); } catch { /* ignore */ }
     if (!seen) setTimeout(() => {
       const dlg = document.createElement('dialog');
       dlg.className = 'deskdlg';
-      dlg.innerHTML = `<form method="dialog"><h3>⚠ ${desktopOsName()} version: untested</h3>
-        <p>DitDahDeck for ${desktopOsName()} is brand new. It builds, but nobody has used it with a radio yet, so expect problems.</p>
+      dlg.innerHTML = `<form method="dialog"><h3>⚠ ${desktopOsName()} version: early</h3>
+        <p>DitDahDeck for ${desktopOsName()} is brand new. CAT control has been tried with a radio, but radio audio (FT8, the waterfall) hasn't been confirmed yet, so expect problems.</p>
         <p>Keep a copy of your log (Logbook ⋯ → Export ADIF), and please tell us what works and what doesn't: Help → Report a Problem, or ivan@k7sty.com.</p>
         <div class="row"><span class="grow"></span><button value="ok" class="primary">OK, I understand</button></div></form>`;
       document.body.append(dlg);

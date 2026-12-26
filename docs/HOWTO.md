@@ -33,8 +33,9 @@ from the computer app connected to an FT-710 during a POTA activation; the phone
 3. The first time you open it, macOS refuses (the app isn't signed with an Apple Developer ID yet). Go to
    **System Settings → Privacy & Security** and press **Open Anyway**. You only do this once per version.
 
-> ⚠️ **Windows and Linux are untested.** These versions are brand new: they build, but nobody has used them with a
-> radio yet. Expect problems, back up your log, and please report how it goes.
+> **Windows** has now been used on the air with an FT-710 (Windows 11 on ARM): CAT control, FT8 receive and transmit
+> with PSK Reporter reports. **Linux** is still early: CAT control works (Ubuntu 26.04 on ARM), but radio audio
+> hasn't been confirmed yet. Both are new, so back up your log and please report how it goes.
 
 **Windows** (10 or 11)
 1. Download the installer (`…-windows-x64.exe`, or `…-windows-arm64.exe` for ARM PCs) and run it.
@@ -43,7 +44,7 @@ from the computer app connected to an FT-710 during a POTA activation; the phone
 3. The FT-710 and G90 drivers come from Windows Update. If no COM port shows up when you press Connect, install the
    [Silicon Labs CP210x driver](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers).
 4. Check the radio's sound card in Windows' Sound control panel (Win+R, `mmsys.cpl`); Windows often leaves a new one
-   muted or very low:
+   muted or very low (after changing a level, press **Apply** or **OK**: the change may only take effect then):
    - **Playback → Speakers (USB Audio Device) → Properties → Levels:** unmuted and high (80–100). This is the audio to
      the radio: muted or low, the radio is keyed but makes no power.
    - **Recording → Microphone (USB Audio Device) → Properties:** **Levels** unmuted, about 50–75 (the receive level

@@ -6,8 +6,8 @@
 <div data-release>
 <div class="actions">
 <a class="btn main" data-file="mac" href="{{REPO}}/releases">Mac<small>Apple silicon and Intel, .dmg file</small></a>
-<a class="btn main" data-file="win" href="{{REPO}}/releases">Windows<small>untested · installer</small></a>
-<a class="btn main" data-file="appimage" href="{{REPO}}/releases">Linux<small>untested · AppImage</small></a>
+<a class="btn main" data-file="win" href="{{REPO}}/releases">Windows<small>new · installer</small></a>
+<a class="btn main" data-file="appimage" href="{{REPO}}/releases">Linux<small>early · AppImage</small></a>
 <a class="btn main" data-file="apk" href="{{REPO}}/releases">Android<small>.apk file</small></a>
 </div>
 <p class="dim" data-more hidden>Also: <a data-file="winarm" href="{{REPO}}/releases">Windows on ARM</a> ·
@@ -17,8 +17,8 @@
 <p class="dim" data-note>Downloads are on the project's GitHub releases page.</p>
 </div>
 <p class="warn" data-known hidden></p>
-<div class="untested"><strong>⚠ Windows and Linux are untested.</strong> These versions are brand new: they build, but nobody has used
-them with a radio yet. Expect problems, back up your log, and please <a href="support.html">tell us</a> how it goes.</div>
+<div class="untested"><strong>Windows and Linux are new.</strong> Windows has been used on the air with an FT-710 (CAT, FT8 receive and
+transmit); on Linux, CAT control works but radio audio hasn't been confirmed yet. Back up your log, and please <a href="support.html">tell us</a> how it goes.</div>
 <p class="dim" data-beta hidden><strong>This is a beta for public testing.</strong> It works, but expect rough edges: back up your log
 (Logbook ⋯ → Export ADIF) before you start, and please <a href="support.html">tell us</a> what goes wrong.</p>
 
@@ -34,7 +34,7 @@ them with a radio yet. Expect problems, back up your log, and please <a href="su
 </div>
 <div>
 <h2 id="windows">Install on Windows</h2>
-<p class="untested"><strong>⚠ Untested:</strong> new in this version and not yet tried with a radio.</p>
+<p class="dim"><strong>New:</strong> used on the air with an FT-710 (Windows 11). If the radio keys but makes no power, see the sound settings in the <a href="guide.html">guide</a> (Windows often leaves the radio's sound card muted).</p>
 <ol>
 <li>Run the installer. Windows may say <strong>Windows protected your PC</strong>, because the app isn't signed with a
 Microsoft certificate yet: press <strong>More info → Run anyway</strong>.</li>
@@ -45,7 +45,7 @@ Connect, install the <a href="https://www.silabs.com/developers/usb-to-uart-brid
 </div>
 <div>
 <h2 id="linux">Install on Linux</h2>
-<p class="untested"><strong>⚠ Untested:</strong> new in this version and only started without a radio so far.</p>
+<p class="untested"><strong>⚠ Early:</strong> CAT control works (Ubuntu 26.04); radio audio not yet confirmed.</p>
 <ol>
 <li><strong>AppImage:</strong> make it executable (<code>chmod +x DitDahDeck-*.AppImage</code>, or Properties →
 Allow executing) and open it. <strong>.deb:</strong> <code>sudo apt install ./DitDahDeck-*.deb</code>.</li>

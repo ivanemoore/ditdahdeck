@@ -7,13 +7,14 @@ Things that have been asked for or considered but aren't in DitDahDeck yet, and 
 - Fixes for what beta.3 testers report (Play closed test and GitHub issues) come first.
 - Radios confirmed on real hardware: the QMX and at least one Icom, Kenwood or Elecraft radio through the radio report
   form, and the FT-710 power readings.
-- Windows and Linux used with a radio, so the "untested" warning can come off or be narrowed.
+- Windows: done (used on the air with the FT-710, Dec 25). Linux: radio audio confirmed with a radio, so its "early"
+  warning can come off.
 - PARC: Laurent F5PYI's OK, and anything he asks for.
 - More Band activity filters (FT8/FT4) and automatic Find spot (both below).
 - On-air checks of the beta.3 FT8 changes: portable calls, Hound mode with a real DXpedition, CQ runs.
 
 **What makes it 1.0** rather than another beta: no serious open bugs from testers; the Play closed test requirement
-met (12 testers opted in for 14 days in a row); the main radios confirmed; Windows and Linux tried with a radio. The
+met (12 testers opted in for 14 days in a row); the main radios confirmed; Linux tried with radio audio (Windows done). The
 unsigned Mac app doesn't hold up 1.0 (no Apple Developer ID yet); the download page keeps explaining how to open it.
 
 **After 1.0: bigger features**
