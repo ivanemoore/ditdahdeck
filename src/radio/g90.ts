@@ -259,7 +259,7 @@ export class G90 implements Radio {
         ? [{ v: 0, label: 'Off' }, { v: 1, label: 'Fast' }, { v: 2, label: 'Slow' }, { v: 3, label: 'Auto' }] // G90 codes (Hamlib)
         : [{ v: 1, label: 'Fast' }, { v: 2, label: 'Mid' }, { v: 3, label: 'Slow' }] },
       { id: 'af', label: 'AF gain', kind: 'range', group: 'Receive', min: 0, max: 100, step: 1, unit: '%' },
-      { id: 'sql', label: 'Squelch', kind: 'range', group: 'Receive', min: 0, max: 100, step: 1, unit: '%', hint: 'Squelch level (0 = open). Keep it at 0 for digital modes' },
+      { id: 'sql', label: 'Squelch', kind: 'select', group: 'Receive', options: [{ v: 0, label: 'Off' }, ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ v: n, label: `S${n}` }))], hint: 'Squelch, as the radio labels it. Keep it Off for digital modes' },
       { id: 'nb', label: 'NB', kind: 'toggle', group: 'Noise' },
       { id: 'atu', label: 'ATU', kind: 'toggle', group: 'Transmit', hint: 'The built-in antenna tuner in or out of line (Tune starts a tune)' },
       { id: 'lock', label: 'Dial lock', kind: 'toggle', group: 'Transmit' },
@@ -281,7 +281,7 @@ export class G90 implements Radio {
       if (this.ctl.wpm === undefined) await r('wpm', 0x14, 0x0c, (d) => 5 + Math.floor((raw(d) * 45) / 255));
       if (this.ctl.pitch === undefined) await r('pitch', 0x14, 0x09, (d) => Math.round((500 + Math.floor((raw(d) * 600) / 255)) / 10) * 10);
     }
-    await r('sql', 0x14, 0x03, (d) => Math.round((bcdToNum(d) / 255) * 100));
+    await r('sql', 0x14, 0x03, (d) => Math.min(9, Math.round(bcdToNum(d) / 25.5))); // G90: 0–255 in steps of 25.5 = Off, S1…S9 (checked on air)
     await r('atu', 0x1c, 0x01, (d) => (d[0] ? 1 : 0));
     await r('af', 0x14, 0x01, (d) => Math.round((bcdToNum(d) / 255) * 100));
     return { ...this.ctl };
@@ -296,7 +296,7 @@ export class G90 implements Radio {
       case 'af': await this.link.set(0x14, [0x01, ...numToBcd2(Math.round((v / 100) * 255))]); break;
       case 'wpm': await this.link.set(0x14, [0x0c, ...numToBcd2(Math.min(255, Math.ceil(((v - 5) * 255) / 45)))]); break; // the G90 rounds down
       case 'pitch': await this.link.set(0x14, [0x09, ...numToBcd2(Math.min(255, Math.ceil(((v - 500) * 255) / 600)))]); break;
-      case 'sql': await this.link.set(0x14, [0x03, ...numToBcd2(Math.round((v / 100) * 255))]); break;
+      case 'sql': await this.link.set(0x14, [0x03, ...numToBcd2(Math.round(v * 25.5))]); break;
       case 'atu': await this.link.set(0x1c, [0x01, v ? 1 : 0]); break;
       case 'att': if ((this.ctl.att ?? 0) !== (v ? 1 : 0)) await this.link.set(0x11, [0x00]); break; // 0x11 toggles
       default: throw new Error(`Unknown control ${id}`);

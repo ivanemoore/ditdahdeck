@@ -87,10 +87,10 @@ for (const echo of [false, true]) {
   ok(sim.sw[0x12] === 3 && rig.controls().find((c) => c.id === 'agc')!.options!.find((o) => o.v === 3)!.label === 'Auto', 'AGC 3 is Auto');
   ok(!rig.controls().some((c) => c.id === 'comp' || c.id === 'split'), 'no Split or Compressor buttons on the G90');
   ok(!rig.controls().some((c) => c.group === 'CW'), 'no CW controls outside CW');
-  await rig.setControl('sql', 50); await rig.setControl('atu', 1);
+  await rig.setControl('sql', 5); await rig.setControl('atu', 1);
   ok(sim.sql === 128 && sim.atu === 1, 'squelch and ATU sent');
   const sv = await rig.readControls();
-  ok(sv.sql === 50 && sv.atu === 1, 'squelch and ATU read back');
+  ok(sv.sql === 5 && sv.atu === 1, 'squelch and ATU read back');
   await rig.setMode('CW'); await sleep(400);
   ok(rig.controls().filter((c) => c.group === 'CW').length === 2, 'CW mode: Speed and Tone');
   await rig.setControl('wpm', 20); await rig.setControl('pitch', 600);
