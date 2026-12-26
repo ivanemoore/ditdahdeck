@@ -334,6 +334,7 @@ export class Ft8Engine {
     this.txTimers = [];
     if (this.txSrc) { try { this.txSrc.stop(); } catch { /* not started */ } this.txSrc = null; this.onPtt?.(false); this.onTx?.(null); }
     if (this.nativePb || this.nativeKeyed) { this.nativePb?.stop(); this.nativePb = null; this.nativeKeyed = false; this.onPtt?.(false); this.onTx?.(null); }
+    this.idleOut();
     const done = this.txDone;
     this.txDone = null;
     done?.(false); // a pending transmit/test resolves (not sent) instead of hanging
@@ -343,8 +344,13 @@ export class Ft8Engine {
   /** Android: stop the transmit audio stream between transmissions (it goes to the radio's USB sound card, and a
    *  stream left running there made the radio drop off USB). It starts again for the next transmission. */
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * Pause the output to the radio a second after transmitting. An idle context still streams silence to the radio's
+   * USB sound card nonstop: on Android that made the FT-710 drop off USB, and in a Windows VM it stopped the radio's
+   * receive audio after the first transmission (WSJT-X doesn't keep that stream going). Resumed for the next one.
+   */
   private idleOut() {
-    if (!this.outCtx || typeof window === 'undefined' || window.Capacitor?.getPlatform?.() !== 'android') return;
+    if (!this.outCtx) return;
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.idleTimer = setTimeout(() => { this.idleTimer = null; if (!this.txSrc && this.outCtx?.state === 'running') void this.outCtx.suspend().catch(() => undefined); }, 1000);
   }

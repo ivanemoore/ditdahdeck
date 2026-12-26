@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **The output to the radio pauses between transmissions** on computers too (it already did on Android), instead of
+  streaming silence to the radio's USB sound card nonstop; in a Windows VM that stopped the receive audio after the
+  first transmission.
 - **Radio audio that goes silent is reopened:** if the input had audio and then delivers only silence for 6 seconds
   (outside transmitting), DitDahDeck opens it again, up to three times, and notes it in CAT traffic.
 - **"Audio error: Requested device not found" fixed:** when the saved radio audio input or output has a new id (after a
