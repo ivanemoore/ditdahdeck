@@ -82,13 +82,10 @@ for (const echo of [false, true]) {
   ok(sim.mode === 0x01 && rig.state.mode === 'USB', 'old firmware: DATA-U falls back to USB');
   await sleep(500);
   ok(rig.state.mode === 'USB', 'old firmware: reads USB');
-  // AGC codes and the compressor (G90 can't report it)
+  // AGC codes; no Split or Compressor buttons (the G90 answers OK but ignores them)
   await rig.setControl('agc', 3);
   ok(sim.sw[0x12] === 3 && rig.controls().find((c) => c.id === 'agc')!.options!.find((o) => o.v === 3)!.label === 'Auto', 'AGC 3 is Auto');
-  await rig.setControl('comp', 1);
-  ok(sim.sw[0x44] === 1, 'compressor on');
-  const v = await rig.readControls();
-  ok(v.comp === 1, 'compressor stays on after reading the controls');
+  ok(!rig.controls().some((c) => c.id === 'comp' || c.id === 'split'), 'no Split or Compressor buttons on the G90');
   await rig.disconnect();
 }
 

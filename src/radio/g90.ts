@@ -240,6 +240,8 @@ export class G90 implements Radio {
   async tune() { await this.link.set(0x1c, [0x01, 0x02]); }
 
   // ---------------- Rig panel controls (from the G90 CI-V table) ----------------
+  // Split (0F) and the compressor (16 44) are left out: a G90 tested on air answers OK (FB) to both but
+  // doesn't switch them, so the buttons would do nothing. Use SPL and CMP on the radio.
   private ctl: Record<string, number> = {};
   controls(): RigControl[] {
     return [
@@ -250,8 +252,6 @@ export class G90 implements Radio {
         : [{ v: 1, label: 'Fast' }, { v: 2, label: 'Mid' }, { v: 3, label: 'Slow' }] },
       { id: 'af', label: 'AF gain', kind: 'range', group: 'Receive', min: 0, max: 100, step: 1, unit: '%' },
       { id: 'nb', label: 'NB', kind: 'toggle', group: 'Noise' },
-      { id: 'comp', label: 'Compressor', kind: 'toggle', group: 'Transmit', hint: 'Speech compressor (SSB). The radio can\'t report it over CAT, so this shows what DitDahDeck last set' },
-      { id: 'split', label: 'Split', kind: 'toggle', group: 'Transmit', hint: 'The radio can\'t report split, so this shows what DitDahDeck last set' },
       { id: 'lock', label: 'Dial lock', kind: 'toggle', group: 'Transmit' },
     ];
   }
@@ -273,9 +273,7 @@ export class G90 implements Radio {
       case 'pre': await this.link.set(0x16, [0x02, v ? 0x01 : 0x00]); break;
       case 'agc': await this.link.set(0x16, [0x12, v]); break;
       case 'nb': await this.link.set(0x16, [0x22, v ? 1 : 0]); break;
-      case 'comp': await this.link.set(0x16, [0x44, v ? 1 : 0]); break;
       case 'lock': await this.link.set(0x16, [0x50, v ? 1 : 0]); break;
-      case 'split': await this.link.set(0x0f, [v ? 1 : 0]); this.update({ split: !!v }); break;
       case 'af': await this.link.set(0x14, [0x01, ...numToBcd2(Math.round((v / 100) * 255))]); break;
       case 'att': if ((this.ctl.att ?? 0) !== (v ? 1 : 0)) await this.link.set(0x11, [0x00]); break; // 0x11 toggles
       default: throw new Error(`Unknown control ${id}`);
