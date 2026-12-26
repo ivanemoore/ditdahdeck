@@ -76,6 +76,7 @@ export class G90 implements Radio {
   private hold(ms = 300) { this.holdUntil = performance.now() + ms; }
 
   async connect(): Promise<void> {
+    this.ctl = {};
     await this.transport.open();
     this.onLog?.('info', `Opened ${this.transport.label}`);
     let freq = 0;
@@ -273,9 +274,12 @@ export class G90 implements Radio {
     await r('nb', 0x16, 0x22, (d) => (d[0] ? 1 : 0));
     await r('lock', 0x16, 0x50, (d) => (d[0] ? 1 : 0));
     await r('att', 0x11, undefined, (d) => (d[0] ? 1 : 0));
+    // Speed and tone are read once per connection: the G90's answers to these reads aren't reliable (seen on air
+    // jumping to 50 WPM or 2 WPM off while the radio hadn't changed), so after that the panel shows what was last set.
     if (this.state.mode.startsWith('CW')) {
-      await r('wpm', 0x14, 0x0c, (d) => { const bin = d.some((b) => (b & 0x0f) > 9 || b >> 4 > 9); const raw = bin ? (d[0] << 8) | d[1] : bcdToNum(d); return Math.round(5 + (Math.min(255, raw) / 255) * 45); });
-      await r('pitch', 0x14, 0x09, (d) => Math.round((500 + (bcdToNum(d) / 255) * 600) / 10) * 10);
+      const raw = (d: number[]) => { const bin = d.some((b) => (b & 0x0f) > 9 || b >> 4 > 9); return Math.min(255, bin ? (d[0] << 8) | d[1] : bcdToNum(d)); };
+      if (this.ctl.wpm === undefined) await r('wpm', 0x14, 0x0c, (d) => 5 + Math.floor((raw(d) * 45) / 255));
+      if (this.ctl.pitch === undefined) await r('pitch', 0x14, 0x09, (d) => Math.round((500 + Math.floor((raw(d) * 600) / 255)) / 10) * 10);
     }
     await r('sql', 0x14, 0x03, (d) => Math.round((bcdToNum(d) / 255) * 100));
     await r('atu', 0x1c, 0x01, (d) => (d[0] ? 1 : 0));
@@ -290,8 +294,8 @@ export class G90 implements Radio {
       case 'nb': await this.link.set(0x16, [0x22, v ? 1 : 0]); break;
       case 'lock': await this.link.set(0x16, [0x50, v ? 1 : 0]); break;
       case 'af': await this.link.set(0x14, [0x01, ...numToBcd2(Math.round((v / 100) * 255))]); break;
-      case 'wpm': await this.link.set(0x14, [0x0c, ...numToBcd2(Math.round(((v - 5) / 45) * 255))]); break;
-      case 'pitch': await this.link.set(0x14, [0x09, ...numToBcd2(Math.round(((v - 500) / 600) * 255))]); break;
+      case 'wpm': await this.link.set(0x14, [0x0c, ...numToBcd2(Math.min(255, Math.ceil(((v - 5) * 255) / 45)))]); break; // the G90 rounds down
+      case 'pitch': await this.link.set(0x14, [0x09, ...numToBcd2(Math.min(255, Math.ceil(((v - 500) * 255) / 600)))]); break;
       case 'sql': await this.link.set(0x14, [0x03, ...numToBcd2(Math.round((v / 100) * 255))]); break;
       case 'atu': await this.link.set(0x1c, [0x01, v ? 1 : 0]); break;
       case 'att': if ((this.ctl.att ?? 0) !== (v ? 1 : 0)) await this.link.set(0x11, [0x00]); break; // 0x11 toggles
