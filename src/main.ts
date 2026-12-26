@@ -202,7 +202,13 @@ function log(dir: string, text: string) {
   while (consoleEl.childElementCount > 500) consoleEl.firstElementChild!.remove();
   if (dir === 'err') { flash(text, true); noteError('app', text); }
 }
-$('#conCopy').addEventListener('click', () => { void navigator.clipboard.writeText([...consoleEl.children].map((c) => c.textContent).join('\n')).then(() => flash('CAT traffic copied')); });
+$('#conCopy').addEventListener('click', async (e) => {
+  const btn = e.currentTarget as HTMLButtonElement;
+  const text = [...consoleEl.children].map((c) => c.textContent).join('\n');
+  const say = (t: string) => { btn.textContent = t; setTimeout(() => { btn.textContent = 'Copy'; }, 2500); };
+  if (!text) { say('Nothing yet'); return; }
+  try { await navigator.clipboard.writeText(text); say(`Copied ${consoleEl.childElementCount} lines`); } catch { say('Couldn\'t copy'); }
+});
 $('#conClear').addEventListener('click', () => { consoleEl.textContent = ''; polledAt.clear(); });
 captureErrors();
 let flashTimer: ReturnType<typeof setTimeout> | null = null;
