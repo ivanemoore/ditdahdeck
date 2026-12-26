@@ -229,6 +229,12 @@ export function initFt8(deps: Ft8Deps) {
       other = v; S().other = v; deps.save();
       syncModeUi();
       deps.onOther?.(v);
+      // Follow the mode on the radio, as FT8 <-> FT4 does: to this mode's usual frequency on the same band (RTTY on 40 m
+      // → 7.080), through the band menu, which also sets the data mode and the receive offset.
+      const band = bandOf(deps.state().freqHz)?.name, sel = $<HTMLSelectElement>('f8Band');
+      if (band && freqs()[band] && deps.radio() && deps.state().connected && [...sel.options].some((o) => o.value === band)) {
+        sel.value = band; sel.dispatchEvent(new Event('change'));
+      }
       return;
     }
     const wasOther = !!other;
