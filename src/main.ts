@@ -181,14 +181,29 @@ if (!serialSupported()) {
 // CAT traffic log
 // ======================================================================
 const consoleEl = $('#console');
+/** A request that only asks the radio something (CI-V with at most a sub-command, or a two-letter ASCII query like "FA;"). */
+const isPollRequest = (text: string) => /^FE FE [0-9A-F]{2} E0 [0-9A-F]{2}( [0-9A-F]{2})? FD$/.test(text) || /^[A-Z]{2}[0-9]?;$/.test(text.trim());
+const polledAt = new Map<string, number>();
+let hidingReply = false;
 function log(dir: string, text: string) {
+  const showPolls = ($('#conPolls') as HTMLInputElement | null)?.checked;
+  if (!showPolls && (dir === 'tx' || dir === 'rx')) {
+    if (dir === 'tx') {
+      const seen = polledAt.get(text);
+      hidingReply = isPollRequest(text) && seen !== undefined && Date.now() - seen < 60_000;
+      if (isPollRequest(text)) polledAt.set(text, Date.now());
+      if (hidingReply) return;
+    } else if (hidingReply) return; // the echo and the answer to a hidden poll
+  }
   const line = document.createElement('div');
   line.className = dir;
   line.textContent = `${new Date().toISOString().slice(11, 19)} ${dir === 'tx' ? '→' : dir === 'rx' ? '←' : '•'} ${text}`;
   consoleEl.append(line);
-  while (consoleEl.childElementCount > 300) consoleEl.firstElementChild!.remove();
+  while (consoleEl.childElementCount > 500) consoleEl.firstElementChild!.remove();
   if (dir === 'err') { flash(text, true); noteError('app', text); }
 }
+$('#conCopy').addEventListener('click', () => { void navigator.clipboard.writeText([...consoleEl.children].map((c) => c.textContent).join('\n')).then(() => flash('CAT traffic copied')); });
+$('#conClear').addEventListener('click', () => { consoleEl.textContent = ''; polledAt.clear(); });
 captureErrors();
 let flashTimer: ReturnType<typeof setTimeout> | null = null;
 function flash(msg: string, bad = false) {
