@@ -148,7 +148,7 @@ In **Settings → Radio**:
     setting nothing is keyed.
   - **Power per mode** sets the power when you change mode, on the radio or on the Digital screen. Each radio
     model has its own list, filled in with recommended powers when you first set the radio up: full power for SSB
-    and CW, about half for FT8, RTTY and the other modes that transmit continuously (FT-710 50 W, G90 10 W), the
+    and CW, about half for FT8, RTTY and the other modes that transmit continuously (FT-710 40 W, G90 10 W), the
     radio's AM limit (25 W and 5 W) and 5 W for WSPR. Change any of them; leave a box empty to leave the power alone
     for that mode; **Use recommended powers** puts them back. The QMX's and (tr)uSDX's power follows the supply
     voltage, so there's nothing to set.

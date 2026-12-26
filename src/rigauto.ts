@@ -64,7 +64,8 @@ export const POWER_MODES: { key: string; label: string }[] = [
  * and radios without CAT have none.
  */
 export const RECOMMENDED_POWER: Partial<Record<Settings['rig'], Record<string, number>>> = {
-  ft710: { SSB: 100, CW: 100, AM: 25, FM: 50, FT8: 50, FT4: 50, RTTY: 50, PSK: 30, OLIVIA: 40, HELL: 50, WSPR: 5, DATA: 50 },
+  // FT-710: 40 W for the continuous modes (it makes about 43 W there by a wattmeter, and runs cooler than at 50 W).
+  ft710: { SSB: 100, CW: 100, AM: 25, FM: 50, FT8: 40, FT4: 40, RTTY: 40, PSK: 30, OLIVIA: 40, HELL: 40, WSPR: 5, DATA: 40 },
   g90: { SSB: 20, CW: 20, AM: 5, FM: 10, FT8: 10, FT4: 10, RTTY: 10, PSK: 10, OLIVIA: 10, HELL: 10, WSPR: 5, DATA: 10 },
   ft891: { SSB: 100, CW: 100, AM: 25, FM: 50, FT8: 50, FT4: 50, RTTY: 50, PSK: 30, OLIVIA: 40, HELL: 50, WSPR: 5, DATA: 50 },
   ft991: { SSB: 100, CW: 100, AM: 25, FM: 50, FT8: 50, FT4: 50, RTTY: 50, PSK: 30, OLIVIA: 40, HELL: 50, WSPR: 5, DATA: 50 },

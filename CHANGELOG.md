@@ -3,6 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- FT-710 recommended powers: FT8, FT4, RTTY, Feld Hell and other data modes start at 40 W (were 50 W). Existing
+  settings aren't changed: **Use recommended powers** in Settings → Radio picks up the new ones.
 - **FT-710 power reading calibrated** against a wattmeter: it read 16 W at 10 W and 91 W at 108 W (Hamlib's figures);
   it now matches within about a watt across 10–100 W.
 - Finding the radio's sound card skips digital (IEC958/S-PDIF) and HDMI outputs, which Linux lists for a USB sound
