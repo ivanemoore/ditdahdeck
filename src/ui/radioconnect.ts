@@ -339,11 +339,11 @@ function applyCaps(r: Radio) {
   sel.innerHTML = RIG_MODES.filter((m) => r.caps.modes.includes(m)).map((m) => `<option value="${m}">${r.caps.modeLabels?.[m] ?? m}</option>`).join('');
   sel.value = D.st.mode;
   // The CW panel is always available: the decoder works on any radio. Sending needs CAT CW (FT-710, QMX) or a
-  // keying line (Settings → Radio → CW keying); without one the panel says so.
+  // keying line or the audio tone (Settings → Radio → CW sending); without one the panel says so.
   const cw = (!!r.caps.hasCwTextSend && !!r.sendCw) || lineKeying();
   const b = $('#btnCwToggle') as HTMLButtonElement;
   b.disabled = false;
-  b.title = cw ? 'CW: keyboard, macros and decoder' : `CW decoder. ${r.state.model} has no CAT command for sending CW text: set up a keying line in Settings → Radio → CW keying to send`;
+  b.title = cw ? 'CW: keyboard, macros and decoder' : `CW decoder. ${r.state.model} has no CAT command for sending CW text: to send, pick a keying line or Audio tone (no cable) in Settings → Radio → CW sending`;
   D.cwstripUi.cwCanSend = cw;
   D.updateCwStrip();
 }
@@ -595,7 +595,7 @@ function renderKeyPortSelect() {
   const rig = ($('#sRig') as HTMLSelectElement).value as RigModel;
   const catOpt = ($('#sCwKey') as HTMLSelectElement).querySelector('option[value=cat]') as HTMLOptionElement;
   const noCatCw = isXiegu(rig) || rig === 'trusdx' || isFt817Family(rig);
-  catOpt.textContent = noCatCw ? `Over CAT (the ${rigInfo(rig).label} can't: use DTR or RTS)` : rig === 'qmx' ? 'The QMX\'s text buffer, over CAT' : isKenwoodFamily(rig) ? 'Radio\'s keyer (KY text), over CAT' : 'Radio\'s keyer memory, over CAT';
+  catOpt.textContent = noCatCw ? `Over CAT (the ${rigInfo(rig).label} can't: use DTR, RTS or the audio tone)` : rig === 'qmx' ? 'The QMX\'s text buffer, over CAT' : isKenwoodFamily(rig) ? 'Radio\'s keyer (KY text), over CAT' : 'Radio\'s keyer memory, over CAT';
   catOpt.disabled = noCatCw;
   if (noCatCw && ($('#sCwKey') as HTMLSelectElement).value === 'cat') ($('#sCwKey') as HTMLSelectElement).value = 'dtr';
   const m = ($('#sCwKey') as HTMLSelectElement).value;

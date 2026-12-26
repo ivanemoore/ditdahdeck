@@ -622,7 +622,7 @@ function updateCwStrip() {
   // Decoder only when the radio can't be keyed from here.
   const ti = inp('#cwText');
   ti.disabled = !cwstripUi.cwCanSend;
-  ti.placeholder = cwstripUi.cwCanSend ? 'Type CW and press Enter' : 'Receive only: this radio can\'t send CW over CAT. Set up a keying line in Settings → Radio → CW keying to send.';
+  ti.placeholder = cwstripUi.cwCanSend ? 'Type CW and press Enter' : 'Receive only: this radio can\'t send CW over CAT. To send: Settings → Radio → CW sending (a keying line, or Audio tone, no cable).';
   $('#macros').toggleAttribute('hidden', !cwstripUi.cwCanSend);
   $('#btnCwToggle').classList.toggle('on', show);
   updateVkStrip();

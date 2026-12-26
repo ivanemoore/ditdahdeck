@@ -296,7 +296,8 @@ It takes effect the next time you connect. A radio that stops answering is read 
 DitDahDeck guards against leaving the radio keyed:
 
 - **Every transmission has a time limit.** Timed modes stop themselves well before it (an FT8 transmission is cut at
-  20 s, FT4 at 12 s, PSK/RTTY/Olivia/Hell at the message's length plus 15 s, WSPR at 130 s); anything else at 3 minutes.
+  20 s, FT4 at 12 s, JS8 at the frame plus 10 s, PSK/RTTY/Olivia/Hell at the message's length plus 15 s, WSPR at 130 s);
+  anything else at 3 minutes.
   When a limit is hit, everything stops and it says so.
 - **A watchdog outside the app's page** (the Mac, Windows and Linux app): if the page stops answering while
   transmitting, it's restarted after 10 seconds. That releases the serial port (RTS/DTR PTT drops at once), and the

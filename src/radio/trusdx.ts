@@ -123,7 +123,7 @@ export class TrUsdx implements Radio {
   async tune(): Promise<void> { throw new Error('The (tr)uSDX has no tuner to start over CAT'); }
   async setKeySpeed(wpm: number): Promise<void> { this.update({ keySpeedWpm: Math.round(wpm) }); }
   async sendCw(_text: string): Promise<void> {
-    throw new Error('The (tr)uSDX can\'t send CW text over CAT. Set up a keying line in Settings → Radio → CW keying.');
+    throw new Error('The (tr)uSDX can\'t send CW text over CAT. Use a keying line or Audio tone (no cable) in Settings → Radio → CW sending.');
   }
   stopCw() { /* nothing queued in the radio */ }
 }
