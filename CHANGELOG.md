@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- Xiegu G90: in CW mode the Rig row has the radio's keyer Speed and CW Pitch.
 - Xiegu G90: Split and Compressor removed from the Rig row. The radio answers OK to both commands but doesn't switch them, so use SPL and CMP on the radio.
 - Desktop app: Copy buttons work again (copying the Cabrillo log, the spot comment, CAT traffic and others was blocked by the app's permission settings). Reading the clipboard stays blocked.
 - Settings → CAT traffic: repeated polling is hidden unless you tick Show repeated polling, plus Copy and Clear buttons.

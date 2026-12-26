@@ -86,6 +86,13 @@ for (const echo of [false, true]) {
   await rig.setControl('agc', 3);
   ok(sim.sw[0x12] === 3 && rig.controls().find((c) => c.id === 'agc')!.options!.find((o) => o.v === 3)!.label === 'Auto', 'AGC 3 is Auto');
   ok(!rig.controls().some((c) => c.id === 'comp' || c.id === 'split'), 'no Split or Compressor buttons on the G90');
+  ok(!rig.controls().some((c) => c.group === 'CW'), 'no CW controls outside CW');
+  await rig.setMode('CW'); await sleep(400);
+  ok(rig.controls().filter((c) => c.group === 'CW').length === 2, 'CW mode: Speed and Pitch');
+  await rig.setControl('wpm', 20); await rig.setControl('pitch', 600);
+  ok(sim.keySpd === Math.round((14 / 42) * 255) && sim.pitch === Math.round((300 / 600) * 255), 'CW speed and pitch sent with Icom scaling');
+  const cv = await rig.readControls();
+  ok(cv.wpm === 20 && cv.pitch === 600, `CW speed and pitch read back (${cv.wpm}, ${cv.pitch})`);
   await rig.disconnect();
 }
 

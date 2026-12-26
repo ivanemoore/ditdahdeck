@@ -244,7 +244,12 @@ export class G90 implements Radio {
   // doesn't switch them, so the buttons would do nothing. Use SPL and CMP on the radio.
   private ctl: Record<string, number> = {};
   controls(): RigControl[] {
-    return [
+    // CW mode: keyer speed and pitch (G90 CI-V 14 0C and 14 09, Icom scaling: 0–255 = 6–48 WPM and 300–900 Hz).
+    const cw: RigControl[] = this.state.mode.startsWith('CW') ? [
+      { id: 'wpm', label: 'Speed', kind: 'range', group: 'CW', min: 6, max: 48, step: 1, unit: 'WPM', hint: 'The radio\'s keyer speed (KEY → SPEED on the radio)' },
+      { id: 'pitch', label: 'Pitch', kind: 'range', group: 'CW', min: 300, max: 900, step: 10, unit: 'Hz', hint: 'CW sidetone pitch' },
+    ] : [];
+    return [...cw,
       { id: 'pre', label: 'Preamp', kind: 'toggle', group: 'Receive' },
       { id: 'att', label: 'ATT', kind: 'toggle', group: 'Receive' },
       { id: 'agc', label: 'AGC', kind: 'select', group: 'Receive', options: this.model.agc === 'g90'
@@ -264,6 +269,10 @@ export class G90 implements Radio {
     await r('nb', 0x16, 0x22, (d) => (d[0] ? 1 : 0));
     await r('lock', 0x16, 0x50, (d) => (d[0] ? 1 : 0));
     await r('att', 0x11, undefined, (d) => (d[0] ? 1 : 0));
+    if (this.state.mode.startsWith('CW')) {
+      await r('wpm', 0x14, 0x0c, (d) => Math.round(6 + (bcdToNum(d) / 255) * 42));
+      await r('pitch', 0x14, 0x09, (d) => Math.round((300 + (bcdToNum(d) / 255) * 600) / 10) * 10);
+    }
     await r('af', 0x14, 0x01, (d) => Math.round((bcdToNum(d) / 255) * 100));
     return { ...this.ctl };
   }
@@ -275,6 +284,8 @@ export class G90 implements Radio {
       case 'nb': await this.link.set(0x16, [0x22, v ? 1 : 0]); break;
       case 'lock': await this.link.set(0x16, [0x50, v ? 1 : 0]); break;
       case 'af': await this.link.set(0x14, [0x01, ...numToBcd2(Math.round((v / 100) * 255))]); break;
+      case 'wpm': await this.link.set(0x14, [0x0c, ...numToBcd2(Math.round(((v - 6) / 42) * 255))]); break;
+      case 'pitch': await this.link.set(0x14, [0x09, ...numToBcd2(Math.round(((v - 300) / 600) * 255))]); break;
       case 'att': if ((this.ctl.att ?? 0) !== (v ? 1 : 0)) await this.link.set(0x11, [0x00]); break; // 0x11 toggles
       default: throw new Error(`Unknown control ${id}`);
     }
