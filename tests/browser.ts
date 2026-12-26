@@ -171,6 +171,8 @@ async function main() {
       ok(callHz >= 1000, `Hound calls above 1000 Hz (${callHz} Hz), not on the Fox (420 Hz)`);
       await feed([{ msg: 'K7STY VP8PJ -12', freq: 480 }]);
       ok(Number(await pg.inputValue('#f8TxHz')) === 480, `the Fox's report moves Tx to where it called (480 Hz)`);
+      // While a transmission of the earlier message is under way the line shows "TX …"; the R+report follows it.
+      await pg.waitForFunction(() => document.querySelector('#f8Qso')?.textContent?.includes('R-'), undefined, { timeout: 17_000 }).catch(() => undefined);
       ok((await pg.textContent('#f8Qso'))!.includes('R-'), `next: R+report (${(await pg.textContent('#f8Qso'))!.trim().slice(0, 80)})`);
       const before = Number(await pg.textContent('#logCount')) || 0;
       await feed([{ msg: 'K7STY RR73; W6CZ <VP8PJ> -10', freq: 480 }]);
