@@ -135,7 +135,8 @@
       "maintainer": "Ivan Moore <ivan@k7sty.com>",
       "synopsis": "Rig control, spots, logging, FT8 and CW for amateur radio",
       "executableArgs": [
-        "--no-sandbox"
+        "--no-sandbox",
+        "--ozone-platform=x11"
       ],
       "artifactName": "DitDahDeck-${version}-linux-${arch}.${ext}",
       "desktop": {

@@ -3,6 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Linux:** the app starts on X11 (through XWayland on Wayland desktops), as Electron apps did until recently; on
+  Wayland in a virtual machine the window never appeared.
 - **The window always appears**, even where the graphics don't work (some virtual machines): it shows after a few
   seconds if the page hasn't, and if the graphics process keeps failing the app restarts without hardware graphics
   (delete the `no-gpu` file in its data folder to try them again; `--disable-gpu` does the same for one launch).

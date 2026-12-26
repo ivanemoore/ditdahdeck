@@ -51,6 +51,9 @@ from the computer app connected to an FT-710 during a POTA activation; the phone
    Arch and Manjaro the group is `uucp`). Without it, Connect can't open the port. Settings → Display → **Check
    this computer…** shows whether this is needed.
 3. If the AppImage won't open on a newer Ubuntu (a sandbox error), start it with `--no-sandbox` or use the .deb.
+4. Started from the applications menu it uses X11 (through XWayland on Wayland desktops), which works in more places.
+   From a terminal, if the window doesn't appear (seen in virtual machines), start it with
+   `ditdahdeck --ozone-platform=x11 --disable-gpu`. Don't start it with `sudo`.
 
 **Android**
 1. Download the `.apk` from [ditdahdeck.com](https://www.ditdahdeck.com/download.html) on the phone or tablet.
