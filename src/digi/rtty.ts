@@ -77,9 +77,19 @@ export class RttyDecoder {
   private shift: number; private baud: number; private reverse: boolean;
   private sps: number;
   private len: number;
-  private buf: Float64Array; // ring of (markI, markQ, spaceI, spaceQ) per sample for the box filters
+  private buf: Float64Array; // ring of (markI, markQ, spaceI, spaceQ, ref1I, ref1Q, ref2I, ref2Q) per sample for the box filters
   private pos = 0;
   private mi = 0; private mq = 0; private si = 0; private sq = 0;
+  // Two noise references, one shift beyond each tone (no RTTY energy there): the squelch compares the tones with them,
+  // so band noise alone prints nothing (the tones' own levels are normalised, which made noise look like clean bits).
+  private ai = 0; private aq = 0; private bi = 0; private bq = 0;
+  private c3 = 1; private s3 = 0; private c4 = 1; private s4 = 0;
+  private r3c = 1; private r3s = 0; private r4c = 1; private r4s = 0;
+  private sigLvl = 0; private noiseLvl = 0; private lvlAlpha = 0;
+  /** Signal-to-noise (tone power over the references' average), smoothed over about ½ s. */
+  snr = 0;
+  /** The squelch opens above this SNR (linear power ratio). */
+  snrOpen = 4;
   private pm = 0; private ps = 0;
   private c1 = 1; private s1 = 0; private c2 = 1; private s2 = 0;
   private r1c = 1; private r1s = 0; private r2c = 1; private r2s = 0;
@@ -100,7 +110,8 @@ export class RttyDecoder {
     this.shift = o.shift ?? RTTY_SHIFT; this.baud = o.baud ?? RTTY_BAUD; this.reverse = !!o.reverse;
     this.sps = rate / this.baud;
     this.len = Math.max(4, Math.round(this.sps));
-    this.buf = new Float64Array(this.len * 4);
+    this.buf = new Float64Array(this.len * 8);
+    this.lvlAlpha = 1 / (rate * 0.4);
     this.alpha = 1 / (rate * 0.25); // each tone's level, averaged over ~¼ s (copes with selective fading)
     this.tune();
   }
@@ -111,7 +122,11 @@ export class RttyDecoder {
     const mark = this.center + (this.reverse ? -1 : 1) * this.shift / 2, space = this.center - (this.reverse ? -1 : 1) * this.shift / 2;
     const w1 = (2 * Math.PI * mark) / this.rate, w2 = (2 * Math.PI * space) / this.rate;
     this.r1c = Math.cos(w1); this.r1s = Math.sin(w1); this.r2c = Math.cos(w2); this.r2s = Math.sin(w2);
+    const w3 = (2 * Math.PI * (this.center + 1.5 * this.shift)) / this.rate, w4 = (2 * Math.PI * Math.max(50, this.center - 1.5 * this.shift)) / this.rate;
+    this.r3c = Math.cos(w3); this.r3s = Math.sin(w3); this.r4c = Math.cos(w4); this.r4s = Math.sin(w4);
   }
+  /** Is a signal there (the squelch open)? */
+  get open() { return this.snr >= this.snrOpen; }
 
   process(x: Float32Array) {
     const L = this.len, b = this.buf;
@@ -120,25 +135,39 @@ export class RttyDecoder {
       // rotate the two local oscillators
       let c = this.c1 * this.r1c - this.s1 * this.r1s; this.s1 = this.s1 * this.r1c + this.c1 * this.r1s; this.c1 = c;
       c = this.c2 * this.r2c - this.s2 * this.r2s; this.s2 = this.s2 * this.r2c + this.c2 * this.r2s; this.c2 = c;
-      const p = this.pos * 4;
+      c = this.c3 * this.r3c - this.s3 * this.r3s; this.s3 = this.s3 * this.r3c + this.c3 * this.r3s; this.c3 = c;
+      c = this.c4 * this.r4c - this.s4 * this.r4s; this.s4 = this.s4 * this.r4c + this.c4 * this.r4s; this.c4 = c;
+      const p = this.pos * 8;
       const a0 = v * this.c1, a1 = -v * this.s1, a2 = v * this.c2, a3 = -v * this.s2;
+      const a4 = v * this.c3, a5 = -v * this.s3, a6 = v * this.c4, a7 = -v * this.s4;
       this.mi += a0 - b[p]; this.mq += a1 - b[p + 1]; this.si += a2 - b[p + 2]; this.sq += a3 - b[p + 3];
-      b[p] = a0; b[p + 1] = a1; b[p + 2] = a2; b[p + 3] = a3;
+      this.ai += a4 - b[p + 4]; this.aq += a5 - b[p + 5]; this.bi += a6 - b[p + 6]; this.bq += a7 - b[p + 7];
+      b[p] = a0; b[p + 1] = a1; b[p + 2] = a2; b[p + 3] = a3; b[p + 4] = a4; b[p + 5] = a5; b[p + 6] = a6; b[p + 7] = a7;
       this.pos = (this.pos + 1) % L;
       if (++this.n % 4096 === 0) { // keep the oscillators on the unit circle and the sums honest
         const g1 = 1 / Math.hypot(this.c1, this.s1), g2 = 1 / Math.hypot(this.c2, this.s2);
-        this.c1 *= g1; this.s1 *= g1; this.c2 *= g2; this.s2 *= g2;
-        this.mi = 0; this.mq = 0; this.si = 0; this.sq = 0;
-        for (let j = 0; j < L; j++) { this.mi += b[j * 4]; this.mq += b[j * 4 + 1]; this.si += b[j * 4 + 2]; this.sq += b[j * 4 + 3]; }
+        const g3 = 1 / Math.hypot(this.c3, this.s3), g4 = 1 / Math.hypot(this.c4, this.s4);
+        this.c1 *= g1; this.s1 *= g1; this.c2 *= g2; this.s2 *= g2; this.c3 *= g3; this.s3 *= g3; this.c4 *= g4; this.s4 *= g4;
+        this.mi = 0; this.mq = 0; this.si = 0; this.sq = 0; this.ai = 0; this.aq = 0; this.bi = 0; this.bq = 0;
+        for (let j = 0; j < L; j++) {
+          const q = j * 8;
+          this.mi += b[q]; this.mq += b[q + 1]; this.si += b[q + 2]; this.sq += b[q + 3];
+          this.ai += b[q + 4]; this.aq += b[q + 5]; this.bi += b[q + 6]; this.bq += b[q + 7];
+        }
       }
       const m = this.mi * this.mi + this.mq * this.mq, s = this.si * this.si + this.sq * this.sq;
+      // Squelch: the stronger tone against the quieter of the two references (another signal may sit on one side).
+      const ra = this.ai * this.ai + this.aq * this.aq, rb = this.bi * this.bi + this.bq * this.bq;
+      this.sigLvl += (Math.max(m, s) - this.sigLvl) * this.lvlAlpha;
+      this.noiseLvl += (Math.min(ra, rb) - this.noiseLvl) * this.lvlAlpha;
+      if ((this.n & 255) === 0) this.snr = this.noiseLvl > 0 ? this.sigLvl / this.noiseLvl : 0;
       // slow averages of each tone's level (automatic threshold for selective fading)
       if (m > s) this.pm += (m - this.pm) * this.alpha; else this.ps += (s - this.ps) * this.alpha;
       const norm = this.pm > 0 && this.ps > 0;
       const mm = norm ? m / this.pm : m, ss = norm ? s / this.ps : s;
       const d = (mm - ss) / (mm + ss + 1e-12); // +1 mark … −1 space
       this.step(d >= 0 ? 1 : 0, Math.abs(d));
-      if (this.afc && (this.n & 63) === 0) this.track(m, s);
+      if (this.afc && (this.n & 63) === 0 && this.open) this.track(m, s);
     }
   }
 
@@ -174,7 +203,7 @@ export class RttyDecoder {
       this.state = 'idle'; this.prev = bit;
       const q = (this.conf + conf) / 7;
       this.quality = this.quality * 0.7 + q * 0.3;
-      if (bit === 1 && q >= this.squelch) this.emit(this.code);
+      if (bit === 1 && q >= this.squelch && this.open) this.emit(this.code);
     }
   }
 

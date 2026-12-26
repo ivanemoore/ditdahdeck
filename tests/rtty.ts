@@ -21,10 +21,15 @@ o = run(msg, 1508, 1500, 44100, 0.3);
 ok(o.includes('K7STY 599 AZ'), `8 Hz off, noisy, 44.1 kHz: "${o}"`);
 o = run('RYRYRY THE QUICK BROWN FOX 1234567890', 1000, 1000, 8000, 0.1, { reverse: true });
 ok(o.includes('THE QUICK BROWN FOX 1234567890'), `reverse: "${o}"`);
-const silent = new RttyDecoder(1500, 8000); let junk = '';
-silent.onChar = (c) => { junk += c; };
-const nz = new Float32Array(8000 * 10); for (let i = 0; i < nz.length; i++) nz[i] = 0.3 * gauss();
-silent.process(nz);
-ok(junk.length < 15, `noise mostly squelched (${junk.length} chars)`);
+for (const [rate, amp] of [[8000, 0.3], [48000, 0.05], [48000, 1]]) {
+  const silent = new RttyDecoder(1500, rate); let junk = '';
+  silent.onChar = (c) => { junk += c; };
+  const nz = new Float32Array(rate * 30); for (let i = 0; i < nz.length; i++) nz[i] = amp * gauss();
+  for (let i = 0; i < nz.length; i += 2048) silent.process(nz.subarray(i, i + 2048));
+  ok(junk.trim().length === 0, `30 s of band noise prints nothing at ${rate} Hz, level ${amp} ("${junk.trim()}")`);
+}
+// Weak but readable: about 10 dB in the tones' bandwidth.
+o = run(msg, 1500, 1500, 12000, 0.45);
+ok(o.includes('K7STY 599 AZ'), `weak signal still prints: "${o}"`);
 console.log(failed ? `${failed} FAILED` : 'All RTTY tests passed');
 process.exit(failed ? 1 : 0);

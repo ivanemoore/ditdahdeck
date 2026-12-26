@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **RTTY no longer prints gibberish from band noise:** a real squelch compares the two tones with the noise just
+  outside them, so nothing prints until a signal is there (and AFC doesn't wander off on noise). Weak signals still
+  decode as before.
 - **Changing the Digital screen's mode follows on the radio:** picking RTTY, PSK, Olivia, Feld Hell, JS8 or WSPR moves
   to that mode's usual frequency on the same band (RTTY on 40 m: 7.080), as FT8 ↔ FT4 already did.
 - **JS8 and fldigi modes now set the power** from Power per mode's "Other data (JS8, WSJT-X…)" box, as it says; before,
