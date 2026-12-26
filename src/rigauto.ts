@@ -101,7 +101,11 @@ export function seedPower(a: RigAutoSettings, rig: string, force = false): boole
 
 /** What you're operating: the Digital screen's mode when it's open, otherwise the radio's mode. */
 export function opModeKey(digitalScreen: boolean, digiMode: string, rigMode: Mode): string {
-  if (digitalScreen && digiMode) return digiMode.startsWith('PSK') ? 'PSK' : digiMode;
+  if (digitalScreen && digiMode) {
+    if (digiMode.startsWith('PSK')) return 'PSK';
+    // Modes with their own power box; the rest (JS8, fldigi's modes…) use "Other data (JS8, WSJT-X…)".
+    return ['FT8', 'FT4', 'RTTY', 'OLIVIA', 'HELL', 'WSPR'].includes(digiMode) ? digiMode : 'DATA';
+  }
   switch (rigMode) {
     case 'USB': case 'LSB': return 'SSB';
     case 'CW': case 'CW-R': return 'CW';

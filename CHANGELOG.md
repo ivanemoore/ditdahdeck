@@ -3,6 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **JS8 and fldigi modes now set the power** from Power per mode's "Other data (JS8, WSJT-X…)" box, as it says; before,
+  switching to them left the power where it was (100 W after SSB or CW).
 - **CW controls in Rig ▾** (FT-710, FTDX10): in CW mode, the radio's keyer on/off, break-in, keyer speed, pitch,
   break-in delay, monitor and monitor level. Speed and pitch stay in step with DitDahDeck's own CW settings.
 - **JS8 checked against JS8Call itself:** the frames and tones the app sends are now tested against values from JS8Call's
