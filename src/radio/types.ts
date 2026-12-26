@@ -60,7 +60,7 @@ export interface RigControl {
   id: string;
   label: string;
   kind: 'toggle' | 'select' | 'range' | 'button';
-  group: 'Receive' | 'Filter' | 'Noise' | 'Transmit';
+  group: 'CW' | 'Receive' | 'Filter' | 'Noise' | 'Transmit';
   options?: { v: number; label: string }[];
   min?: number; max?: number; step?: number; unit?: string;
   hint?: string;

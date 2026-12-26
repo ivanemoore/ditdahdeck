@@ -1504,7 +1504,7 @@ function renderRigPanel() {
   const ctrls: RigControl[] = radio?.controls?.() ?? [];
   if (!radio || !st.connected) { el.innerHTML = `<span class="hint">${st.connected ? 'No extra controls for this radio.' : 'Connect the radio to use these controls.'}</span>`; return; }
   rigPanelMode = st.mode;
-  const groups = ['Receive', 'Filter', 'Noise', 'Transmit'] as const;
+  const groups = ['CW', 'Receive', 'Filter', 'Noise', 'Transmit'] as const; // CW: only in CW modes, first
   const vfo = `<div class="rpgroup"><span class="rplabel">VFO</span><button class="sm" data-vfo="1" title="Switch between VFO A and B">A/B <span class="hint">(on ${esc(st.vfo ?? 'A')})</span></button>${radio.caps.hasTuner ? `<button class="sm" data-atu="1" title="Run the radio's antenna tuner (at low power, then back to your power)">${icon('tune')} Tune</button>` : ''}</div>`;
   el.innerHTML = vfo + groups.map((g) => {
     const items = ctrls.filter((c) => c.group === g);

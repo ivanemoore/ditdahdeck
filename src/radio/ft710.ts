@@ -411,11 +411,22 @@ export class Ft710 implements Radio {
     const m = this.state.mode;
     const cwLike = m.startsWith('CW') || m.startsWith('RTTY');
     const widths = cwLike ? CW_WIDTHS : SSB_WIDTHS;
-    const out: RigControl[] = [
+    const out: RigControl[] = [];
+    // CW mode: the radio's own keyer and break-in settings (FT-710 / FTDX10 CAT: KR, BI, KS, KP, SD, ML).
+    if (m.startsWith('CW')) out.push(
+      { id: 'keyer', label: 'Keyer', kind: 'toggle', group: 'CW', hint: 'The radio\'s electronic keyer (for a paddle on its KEY jack)' },
+      { id: 'bkin', label: 'BK-IN', kind: 'toggle', group: 'CW', hint: 'Break-in: keying transmits by itself (needed for CW sent from DitDahDeck)' },
+      { id: 'wpm', label: 'Speed', kind: 'range', group: 'CW', min: 4, max: 60, step: 1, unit: 'WPM', hint: 'The radio\'s keyer speed (also used for CW sent from DitDahDeck)' },
+      { id: 'pitch', label: 'Pitch', kind: 'range', group: 'CW', min: 300, max: 1050, step: 10, unit: 'Hz', hint: 'CW pitch: sidetone and receive offset' },
+      { id: 'bkdelay', label: 'BK delay', kind: 'range', group: 'CW', min: 30, max: 3000, step: 10, unit: 'ms', hint: 'How long the radio stays in transmit after the last element (semi break-in)' },
+      { id: 'moni', label: 'MONI', kind: 'toggle', group: 'CW', hint: 'Transmit monitor' },
+      { id: 'monil', label: 'MONI level', kind: 'range', group: 'CW', min: 0, max: 100, step: 1 },
+    );
+    out.push(
       { id: 'pre', label: 'Preamp', kind: 'select', group: 'Receive', options: [{ v: 0, label: 'IPO' }, { v: 1, label: 'AMP 1' }, { v: 2, label: 'AMP 2' }] },
       { id: 'att', label: 'ATT', kind: 'select', group: 'Receive', options: [{ v: 0, label: 'Off' }, { v: 1, label: '6 dB' }, { v: 2, label: '12 dB' }, { v: 3, label: '18 dB' }] },
       { id: 'agc', label: 'AGC', kind: 'select', group: 'Receive', options: [{ v: 0, label: 'Off' }, { v: 1, label: 'Fast' }, { v: 2, label: 'Mid' }, { v: 3, label: 'Slow' }, { v: 4, label: 'Auto' }] },
-    ];
+    );
     if (m !== 'AM' && m !== 'FM') {
       out.push(
         { id: 'width', label: 'Width', kind: 'select', group: 'Filter', options: [{ v: 0, label: 'Default' }, ...widths.map((hz, i) => ({ v: i + 1, label: `${hz} Hz` }))] },
@@ -466,6 +477,15 @@ export class Ft710 implements Radio {
       try { const a = await this.link.query(cmd, prefix); this.ctl[id] = parse(a.slice(prefix.length, -1)); } catch { /* not supported */ }
     };
     const n = (b: string) => parseInt(b, 10);
+    if (this.model.family710 && this.state.mode.startsWith('CW')) {
+      await q('KR;', 'KR', n, 'keyer');
+      await q('BI;', 'BI', n, 'bkin');
+      await q('KS;', 'KS', n, 'wpm');
+      await q('KP;', 'KP', (b) => 300 + n(b) * 10, 'pitch');
+      await q('SD;', 'SD', n, 'bkdelay');
+      await q('ML0;', 'ML0', (b) => (n(b) ? 1 : 0), 'moni');
+      await q('ML1;', 'ML1', n, 'monil');
+    }
     await q('PA0;', 'PA0', n, 'pre');
     await q('RA0;', 'RA0', n, 'att');
     await q('GT0;', 'GT0', (b) => { const v = n(b); return v >= 4 ? 4 : v; }, 'agc');
@@ -513,7 +533,13 @@ export class Ft710 implements Radio {
       split: () => `ST${v ? 1 : 0};`,
       rit: () => `CF000${v ? 1 : 0}${this.ctl.xit ? 1 : 0}000;`, xit: () => `CF000${this.ctl.rit ? 1 : 0}${v ? 1 : 0}000;`,
       clar: () => `CF001${sgn(v)}${d(v, 4)};`, clarclr: () => 'RC;',
+      keyer: () => `KR${v ? 1 : 0};`, bkin: () => `BI${v ? 1 : 0};`,
+      bkdelay: () => `SD${d(Math.max(30, Math.min(3000, v)), 4)};`,
+      moni: () => `ML0${d(v ? 1 : 0, 3)};`, monil: () => `ML1${d(Math.max(0, Math.min(100, v)), 3)};`,
     };
+    // Speed and pitch go through the usual setters, so DitDahDeck's own CW speed and pitch follow.
+    if (id === 'wpm') { this.ctl.wpm = Math.round(v); return this.setKeySpeed(v); }
+    if (id === 'pitch') { this.ctl.pitch = v; return this.setCwPitch(v); }
     if (this.model.split === 'ft') cmd.split = () => (v ? 'FT3;' : 'FT2;');
     if (this.model.clar !== 'cf') {
       // RT/XT switches (not on the FT-891), offset with RC (clear) then RU/RD (up/down from zero)

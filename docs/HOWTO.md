@@ -277,7 +277,8 @@ own audio-over-USB stream (what the truSDX drivers use) isn't supported yet.
 From the top:
 - **Rig bar:** the frequency (scroll, drag or click the digits; ↑/↓ and ←/→ on a computer), band, mode, S / PO /
   SWR meters, power, **Rig ▾** (VFO A/B, **Tune** for the radio's antenna tuner, filters, noise reduction, notch,
-  split) and **PTT** (on SSB only).
+  split; in CW on the FT-710 and FTDX10 also a **CW** row: the radio's **Keyer**, **BK-IN**, keyer **Speed**, **Pitch**,
+  **BK delay**, **MONI** and **MONI level**) and **PTT** (on SSB only).
 - **Activation bar** (while activating): your references, QSOs toward the goal (10 for POTA), per-band counts,
   the time on the air, time since your last QSO, **P2P** (other activators on the air), **Spot me** (until the activation's
   first spot; it then becomes **Re-spot**, which glows after 10 quiet minutes), **Summary** and **QRT**.

@@ -41,6 +41,19 @@ ok((globalThis as { __simTunes?: number[] }).__simTunes?.length === 1, 'Tune sen
 await sleep(2100);
 await rig.setMode('CW'); await sleep(300);
 ok(rig.controls().find((c) => c.id === 'width')!.options![10].label === '500 Hz' && rig.controls().some((c) => c.id === 'apf'), 'CW: CW width table and APF');
+// CW controls: the radio's keyer, break-in, speed, pitch, break-in delay and monitor.
+let cwIds = rig.controls().filter((c) => c.group === 'CW').map((c) => c.id);
+ok(cwIds.join() === 'keyer,bkin,wpm,pitch,bkdelay,moni,monil', `CW group in CW mode (${cwIds.join()})`);
+v = await rig.readControls();
+ok(v.keyer === 1 && v.bkdelay === 200 && v.moni === 0 && v.monil === 50 && v.wpm === rig.state.keySpeedWpm, `reads keyer, BK delay, monitor, speed (${JSON.stringify({ k: v.keyer, d: v.bkdelay, m: v.moni, l: v.monil, w: v.wpm })})`);
+await rig.setControl('keyer', 0); await rig.setControl('bkin', 1); await rig.setControl('bkdelay', 450);
+await rig.setControl('moni', 1); await rig.setControl('monil', 35); await rig.setControl('wpm', 25); await rig.setControl('pitch', 650);
+await sleep(50);
+ok(sim.panel.KR === 'KR0' && sim.panel.SD === 'SD0450' && sim.panel.ML0 === 'ML0001' && sim.panel.ML1 === 'ML1035', 'sends KR0, SD0450, ML0001, ML1035');
+ok(rig.state.keySpeedWpm === 25 && rig.state.cwPitchHz === 650, 'speed and pitch follow (KS025, KP35)');
+await rig.setMode('USB'); await sleep(300);
+ok(!rig.controls().some((c) => c.group === 'CW'), 'no CW group outside CW');
+await rig.setMode('CW'); await sleep(300);
 await rig.playVoice(2); await sleep(30);
 ok(sim.panel.PB0 === 'PB02', 'DVS playback PB02');
 await rig.disconnect();
