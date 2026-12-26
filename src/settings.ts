@@ -237,7 +237,7 @@ export interface CwKeyerSettings {
 }
 export const defaultCwKeyer = (): CwKeyerSettings => ({ type: 'iambic', mode: 'A', swap: false, input: 'keys', midiId: '', wpm: 20, sidetone: false, tone: 600, volume: 0.5 });
 /** Keyboard CW: the radio's keyer over CAT, a line of the CAT port (QMX "Key from USB DTR"), or a line of a second port. */
-export interface CwKey { method: 'cat' | 'dtr' | 'rts' | 'cat-dtr' | 'cat-rts'; key: string; label: string }
+export interface CwKey { method: 'cat' | 'dtr' | 'rts' | 'cat-dtr' | 'cat-rts' | 'tone'; key: string; label: string }
 /** What the CAT port's DTR and RTS lines do while it's open: the radio's usual (auto), held on, or held off. */
 export interface SerialLines { dtr: 'auto' | 'on' | 'off'; rts: 'auto' | 'on' | 'off' }
 /**

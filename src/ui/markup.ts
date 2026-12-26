@@ -650,6 +650,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
         <option value="cat-rts">Key the RTS line of the CAT port</option>
         <option value="dtr">Key the DTR line on a second port</option>
         <option value="rts">Key the RTS line on a second port</option>
+        <option value="tone">Audio tone, no cable (keyed tone in USB, CAT PTT)</option>
       </select></label>
       <label class="grow" id="sKeyPortWrap">Keying port <select id="sKeyPort"></select></label>
       <button type="button" class="sm" id="btnKeyTest" style="align-self:flex-end" title="Key the transmitter for 2 seconds (radio in CW mode): power should show">Test key</button>

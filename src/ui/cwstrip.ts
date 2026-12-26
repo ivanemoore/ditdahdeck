@@ -3,7 +3,7 @@ import { cwDurationMs } from '../radio/ft710';
 import { isRecording, loadClip, playClip, saveClip, startRecording, stopClip, stopRecording } from '../voice';
 import { icon } from './icons';
 import { type Mode, type Radio, type RadioState } from '../radio/types';
-import { type LineKeyer } from '../cwkey';
+import { type Keyer } from '../cwkey';
 import { type initSpotsTable } from './spotstable';
 import { type Sidetone } from '../cw/sidetone';
 
@@ -15,9 +15,9 @@ const inp = (sel: string) => $(sel) as HTMLInputElement;
 export interface CwStripDeps {
   readonly cwLog: HTMLElement;
   readonly flash: (msg: string, bad?: boolean) => void;
-  readonly getKeyer: () => Promise<LineKeyer>;
+  readonly getKeyer: () => Promise<Keyer>;
   readonly isCwStripShown: () => boolean;
-  readonly keyer: LineKeyer | null;
+  readonly keyer: Keyer | null;
   readonly keyerS: () => CwKeyerSettings;
   readonly lineKeying: () => boolean;
   readonly log: (dir: string, text: string) => void;
@@ -38,6 +38,7 @@ export function initCwStrip(D: CwStripDeps) {
 let cwSeq = 0;
 /** Once CW has finished (and nothing new was sent), make sure the radio has gone back to receive. */
 function releaseAfterCw(seq: number) {
+  if (D.settings.cwKey.method === 'tone') return;
   setTimeout(() => { if (seq === cwSeq) void (D.radio as { endLineKeying?: () => Promise<void> } | null)?.endLineKeying?.(); }, 1200);
 }
 async function sendCw(raw: string) {
@@ -58,7 +59,7 @@ async function sendCw(raw: string) {
   try {
     if (D.lineKeying()) {
       const k = await D.getKeyer();
-      await (D.radio as { prepareLineKeying?: () => Promise<void> }).prepareLineKeying?.();
+      if (D.settings.cwKey.method !== 'tone') await (D.radio as { prepareLineKeying?: () => Promise<void> }).prepareLineKeying?.();
       await k.send(text, D.st.keySpeedWpm ?? D.keyerS().wpm);
     } else if (D.radio.sendCw) await D.radio.sendCw(text);
   } catch (e) { D.log('err', (e as Error).message); D.flash((e as Error).message, true); }

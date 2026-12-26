@@ -28,7 +28,9 @@ import { BANDS, bandOf } from '../bands';
 import { RIG_MODES } from './markup';
 import { detectRadio, type PortToProbe } from '../radio/detect';
 import { guessRadioDevice, listAudioDevices } from '../ft8/engine';
-import { LineKeyer, type KeyLine, type KeyPort } from '../cwkey';
+import { LineKeyer, type Keyer, type KeyLine, type KeyPort } from '../cwkey';
+import { ToneKeyer } from '../cwtone';
+import { playToRadio } from '../txaudio';
 import { webSerialSupported } from '../transport/webserial';
 import { type initCwStrip } from './cwstrip';
 import { type initFt8 } from '../ft8/panel';
@@ -42,6 +44,8 @@ const inp = (sel: string) => $(sel) as HTMLInputElement;
 export interface RadioConnectDeps {
   /** Rig ▾ → Check controls (main.ts). */
   checkControls?: () => void;
+  /** Transmit on/off by the PTT method in Settings (main.ts). */
+  setPtt: (on: boolean) => Promise<void>;
   readonly SILABS: number;
   readonly catLines: () => { dtr: boolean; rts: boolean; };
   catTransport: Transport | null;
@@ -544,8 +548,8 @@ function readPortSelect(): Settings['catPort'] {
 // ---- CW keying on a second port (DTR/RTS) ----
 /** Electron: the next port-list request is for a second port (CW keying or PTT), not the CAT port. */
 let keyPortPick: { done: (p: { key: string; label: string } | null) => void; key: string; title: string; hint: string } | null = null;
-let keyer: LineKeyer | null = null;
-let keyerOpening: Promise<LineKeyer> | null = null;
+let keyer: Keyer | null = null;
+let keyerOpening: Promise<Keyer> | null = null;
 let keyPortsFound: { key: string; label: string }[] = [];
 /** This radio's own sound card (audiorig.ts): move the open radio audio and the Digital screen's output to it. */
 async function useRigAudio(model: string) {
@@ -588,10 +592,12 @@ function renderKeyPortSelect() {
   if (noCatCw && ($('#sCwKey') as HTMLSelectElement).value === 'cat') ($('#sCwKey') as HTMLSelectElement).value = 'dtr';
   const m = ($('#sCwKey') as HTMLSelectElement).value;
   const radioName = rigInfo(rig).label;
-  ($('#sKeyPortWrap') as HTMLElement).hidden = m === 'cat' || m.startsWith('cat-');
+  ($('#sKeyPortWrap') as HTMLElement).hidden = m === 'cat' || m.startsWith('cat-') || m === 'tone';
   ($('#btnKeyTest') as HTMLElement).hidden = m === 'cat';
   ($('#sSlotWrap') as HTMLElement).style.opacity = m === 'cat' ? '' : '.5';
-  $('#sCwKeyNote').textContent = m.startsWith('cat-')
+  $('#sCwKeyNote').textContent = m === 'tone'
+    ? `For radios with no CW over CAT and no keying cable. DitDahDeck plays a clean keyed tone (soft edges, no clicks) through "Audio to radio" with CAT PTT on: for each message it switches the ${radioName} from CW to ${rigInfo(rig).dataMode} with the dial set so the signal lands exactly on the frequency you're listening to, sends, and switches back. On the air it's CW (J2A, which counts as CW in the US). Turn the radio's compressor / speech processor off${rig === 'g90' ? ' (CMP on the G90: it can\'t be switched over CAT)' : ''}, and use the same audio level as FT8 (ALC barely moving). It's semi break-in (the radio switches for each message); a keying cable is better where you can use one. "Test key" sends a 2-second tone.`
+    : m.startsWith('cat-')
     ? `DitDahDeck makes the dots and dashes and keys the ${methodLine(m)!.toUpperCase()} line of the CAT port itself.${rig === 'qmx' ? ' QMX: set CW → Key from USB DTR to USB 1 (firmware 1.03 or later). On Linux, keying the QMX\'s own USB port may not work; a USB serial adapter (FTDI, CH340) on the key jack does.' : rig === 'trusdx' ? ' Not for the (tr)uSDX: its DTR must stay on and its RTS keys the transmitter.' : ''} Use CW mode with break-in on. "Test key" holds the key down for 2 seconds.`
     : m === 'cat'
     ? (rig === 'qmx' ? 'The QMX sends the text from its buffer (KY) at its own keyer speed.'
@@ -675,8 +681,9 @@ $('#btnKeyTest').addEventListener('click', async () => {
   if (JSON.stringify(k) !== JSON.stringify(D.settings.cwKey)) { D.settings.cwKey = k; save(D.settings); await closeKeyer(); }
   try {
     const kr = await getKeyer();
-    await (D.radio as { prepareLineKeying?: () => Promise<void> }).prepareLineKeying?.();
-    D.flash(`Key down 2 s on ${kr.label} (${k.method.toUpperCase()}) — watch the PO meter`);
+    if (k.method !== 'tone') await (D.radio as { prepareLineKeying?: () => Promise<void> }).prepareLineKeying?.();
+    if (k.method === 'tone' && !(await D.powerOk('CW'))) return;
+    D.flash(k.method === 'tone' ? 'Sending a 2-second tone — watch the PO and ALC meters' : `Key down 2 s on ${kr.label} (${k.method.toUpperCase()}) — watch the PO meter`);
     await kr.hold(2000);
     setTimeout(() => { void (D.radio as { endLineKeying?: () => Promise<void> } | null)?.endLineKeying?.(); }, 800);
   } catch (e) { D.flash((e as Error).message, true); }
@@ -718,8 +725,18 @@ const catLinePort = (line: KeyLine): KeyPort => ({
   label: 'the CAT port', open: async () => undefined,
   set: (on) => D.setCatLine(line, on), close: async () => { await D.setCatLine(line, false).catch(() => undefined); },
 });
-async function openKeyer(): Promise<LineKeyer> {
+async function openKeyer(): Promise<Keyer> {
   const m = D.settings.cwKey.method;
+  if (m === 'tone') {
+    D.log('info', 'CW by audio tone: keyed tone in the data mode, CAT PTT');
+    return new ToneKeyer({
+      radio: () => (D.radio && D.st.connected ? { state: D.st, caps: D.radio.caps, setMode: (x) => D.radio!.setMode(x as never), setFreq: (hz) => D.radio!.setFrequency(hz), setPtt: (on) => D.setPtt(on) } : null),
+      play: (smp, rate, onEnd) => playToRadio(smp, rate, D.settings.ft8.output, D.settings.ft8.level, onEnd),
+      dataMode: () => rigInfo(D.settings.rig).dataMode,
+      pitch: () => D.settings.tuning?.cwOffset ?? 700,
+      note: (msg) => D.flash(msg),
+    });
+  }
   const line: KeyLine = methodLine(m) ?? 'dtr';
   const port = m.startsWith('cat-') ? catLinePort(line)
     : await openSecondPort(line, D.settings.cwKey, (p) => { D.settings.cwKey = { ...D.settings.cwKey, ...p }; save(D.settings); }, 'Choose the CW keying port', cwKeyHint);
@@ -727,7 +744,7 @@ async function openKeyer(): Promise<LineKeyer> {
   D.log('info', `CW keying on ${port.label} (${line.toUpperCase()})`);
   return new LineKeyer(port);
 }
-async function getKeyer(): Promise<LineKeyer> {
+async function getKeyer(): Promise<Keyer> {
   if (keyer) return keyer;
   keyerOpening ??= openKeyer().then((k) => (keyer = k)).finally(() => { keyerOpening = null; });
   return keyerOpening;

@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- CW by audio tone, no cable (Settings → Radio → CW sending): for radios with no CW over CAT (the G90, the (tr)uSDX…), keyboard CW goes out as a clean keyed tone in the data mode with CAT PTT, the dial set so the signal lands on the frequency you're listening to, and the radio goes back to CW after each message.
 - What's new after an update now opens in the app (works offline): the changes since the version you had.
 - Settings → Advanced → Copy diagnostics: the diagnostics report on the clipboard, ready to paste into a bug report (passwords, keys and email addresses left out).
 - Band activity says how many decodes the filters are hiding ("14 last slot · 9 hidden by filters").

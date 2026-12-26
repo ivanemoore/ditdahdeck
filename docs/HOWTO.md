@@ -141,6 +141,14 @@ In **Settings → Radio**:
   from USB DTR to USB 1), or keying the DTR or RTS line of a second port (the FT-710's Standard COM port, the QMX's
   second USB port, or a Digirig). **Test key** keys the transmitter for 2 seconds so you can check. A line used for
   CW or PTT is always held off until it keys.
+- **Audio tone, no cable:** for radios with no CW over CAT and no keying cable (the G90, the (tr)uSDX…). DitDahDeck
+  plays a clean keyed tone (soft edges, no key clicks) through Audio to radio with CAT PTT on. Leave the radio in CW
+  to listen: for each message DitDahDeck switches it to the data mode (U-D on the G90) with the dial set your CW
+  pitch below the frequency you're on, so the signal lands exactly where you're listening, sends, and switches back
+  to CW on the same frequency. On the air it's CW (a keyed tone through SSB, J2A, which counts as CW in the US). Turn
+  the radio's compressor and speech processor off (CMP on the G90), and use the FT8 audio level (ALC barely moving).
+  It's semi break-in: the radio switches for each message, not between characters. A keying cable is still better
+  where you can use one. **Test key** sends a 2-second tone.
 - **Ask above (W):** before a digital or CW transmission above this power, DitDahDeck asks first (blank = half
   the radio's maximum). You can lower the power from the prompt.
 - **Profiles** save all of this per radio, so you can switch between the FT-710 at home and the G90 in the field.
@@ -184,7 +192,7 @@ Clicking a spot can switch too (see Spots).
 screen and sets USB/LSB (or AM/FM); a CW spot opens the CW panel in CW or CW-R; a digital spot in a mode DitDahDeck
 runs (FT8, FT4, RTTY, PSK31/63/125, Olivia, Feld Hell) opens the Digital screen in that mode — FT8/FT4 on the band's
 dial frequency, calling the station when it's heard; keyboard modes with the signal at the usual audio frequency. On radios that can't send CW over CAT (the G90), the CW panel is the
-decoder only, unless you set up a keying line in Settings → Radio → CW keying. The keying line has to reach the radio's KEY jack: with a Digirig, its RTS switch goes to PTT on the stock G90 cables (the radio switches to transmit with no carrier), so it needs a cable from ring 2 of the Digirig's AUDIO jack to the KEY jack's tip (a TRRS Y-splitter keeps the audio cable in), the G90's key type on Manual and QSK on. **SPLIT** appears next to the VFO letter while the radio is in split
+decoder only, unless you pick **Audio tone, no cable** in Settings → Radio → CW sending (see above), or set up a keying line. The keying line has to reach the radio's KEY jack: with a Digirig, its RTS switch goes to PTT on the stock G90 cables (the radio switches to transmit with no carrier), so it needs a cable from ring 2 of the Digirig's AUDIO jack to the KEY jack's tip (a TRRS Y-splitter keeps the audio cable in), the G90's key type on Manual and QSK on. **SPLIT** appears next to the VFO letter while the radio is in split
 (the G90 can't switch or report split over CAT: use SPL on the radio. Its compressor is the same: use CMP on the radio). The G90's Rig row also has Squelch and ATU in/out, and in CW, Speed and Tone.
 
 **FT-710 menu settings**

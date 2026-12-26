@@ -36,7 +36,10 @@ const sleepUntil = (t: number) => new Promise<void>((r) => {
   tick();
 });
 
-export class LineKeyer {
+/** What sends keyboard CW without the radio's own keyer: a keying line (LineKeyer) or an audio tone (cwtone.ts). */
+export interface Keyer { readonly label: string; send(text: string, wpm: number): Promise<void>; hold(ms: number): Promise<void>; stop(): void; close(): Promise<void> }
+
+export class LineKeyer implements Keyer {
   private abort = false;
   private busy: Promise<void> = Promise.resolve();
   constructor(private port: KeyPort) {}

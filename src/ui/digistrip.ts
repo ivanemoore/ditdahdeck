@@ -28,7 +28,7 @@ import { WSPRNET_URL, wsprnetBodies } from '../net/wsprnet';
 import { FldigiBridge, FLDIGI_PORT } from '../net/fldigi';
 import { initJs8Ui } from './js8ui';
 import { canTcp, TcpTransport } from '../platform';
-import { nativeAudio, playNative, usbAudioInfo } from '../nativeaudio';
+import { playToRadio } from '../txaudio';
 
 export interface DigiStripDeps {
   settings: () => Settings;
@@ -432,32 +432,7 @@ $('#pskMacros').addEventListener('click', (e) => {
 });
 /** Play `samples` to the radio. `startAt` (epoch ms, the app's corrected clock): start exactly then, however long the
  *  sound output took to open; late by under 2 s, the start is cut so the rest still lines up with the cycle. */
-async function playTx(samples: Float32Array, rate: number, onEnd: () => void, startAt?: number, clock: () => number = Date.now): Promise<{ stop(): void }> {
-  // Android with the radio's USB sound card: Android's own audio, straight to the radio (nativeaudio.ts).
-  if (nativeAudio() && (await usbAudioInfo())?.usbOut) {
-    const pb = await playNative(samples, rate, S().ft8.level);
-    void pb.done.then(() => onEnd());
-    return { stop: () => pb.stop() };
-  }
-  const ctx = new AudioContext({ sampleRate: rate });
-  if (S().ft8.output && 'setSinkId' in ctx) await (ctx as AudioContext & { setSinkId(id: string): Promise<void> }).setSinkId(S().ft8.output).catch(() => undefined);
-  if (ctx.state === 'suspended') await ctx.resume().catch(() => undefined);
-  let when = 0;
-  if (startAt !== undefined) {
-    const lead = (startAt - clock()) / 1000 - (ctx.outputLatency || ctx.baseLatency || 0);
-    if (lead >= 0) when = ctx.currentTime + lead;
-    else if (lead > -2) samples = samples.subarray(Math.min(samples.length, Math.round(-lead * rate)));
-  }
-  const buf = ctx.createBuffer(1, Math.max(1, samples.length), rate);
-  buf.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
-  const src = ctx.createBufferSource();
-  src.buffer = buf;
-  const g = ctx.createGain(); g.gain.value = S().ft8.level;
-  src.connect(g).connect(ctx.destination);
-  src.onended = () => { void ctx.close(); onEnd(); };
-  src.start(when);
-  return { stop: () => { try { src.stop(); } catch { /* ended */ } } };
-}
+const playTx = (samples: Float32Array, rate: number, onEnd: () => void, startAt?: number, clock: () => number = Date.now) => playToRadio(samples, rate, S().ft8.output, S().ft8.level, onEnd, startAt, clock);
 const js8 = initJs8Ui({ settings: S, st: D.st, radio: D.radio, wf, playTx, setPtt: D.setPtt, flash, log, powerOk, openCallCard, psk: D.psk, qCall: D.qCall, qMode, showHeard: (l, c) => D.showHeard?.(l, c) });
 async function pskSend(text: string) {
   if (!text.trim()) return;

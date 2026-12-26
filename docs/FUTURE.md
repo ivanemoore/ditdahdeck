@@ -19,9 +19,10 @@ Things that have been asked for or considered but aren't in DitDahDeck yet, and 
   Sending CW from the app waits on a keying cable: the G90 has no CW-text command, and the Digirig's RTS switch goes to
   PTT with the stock cables (radio keys with no carrier). Needs ring 2 of the Digirig AUDIO jack to the KEY jack tip
   (Y-splitter), key type Manual, QSK on, CW keying → RTS on the Digirig port. Back burner until K7STY has the cable.
+  Meanwhile: CW by audio tone (no cable) is built (Dec 26), to try on air with the G90.
 - Android Google Drive sync from the Play build: fixed Dec 26 (Play's app signing key added as an Android client in the
   same Cloud project; the app now also shows Google's real sign-in error).
-- **Not yet tried on air:** PSK31 and Feld Hell; Check controls with a real radio; the No audio bar on a real stall
+- **Not yet tried on air:** CW by audio tone on the G90 (heard on RBN? clean, on frequency?); PSK31 and Feld Hell; Check controls with a real radio; the No audio bar on a real stall
   (only simulated); automatic Find spot in a real CQ run; the new Band activity filters and NEW PARK / NEW SUMMIT tags.
 - **Phone checks:** logging on the phone, putting QSOs in an activation there, the Heard me tap.
 - Done: the Dec 26 review fixes (new-reference tags refresh on edit; a profile's sound card wins) and the smaller
@@ -106,12 +107,6 @@ QSOs still land in DitDahDeck's log.
 - **Activation timer and reminders:** time on site, QSOs toward the goal, a nudge to self-spot again when the spot
   goes stale or the rate drops.
 - **A "to chase" list:** mark a NEW reference from the spot list; alert when it's spotted again (any program).
-- **CW by audio tone, for radios without a keying line.** For the G90, the (tr)uSDX and others with no CW-text command
-  and no keying cable: send CW as a clean, shaped tone (rise and fall times like a real keyer, no clicks) in USB with
-  CAT PTT. An option, clearly labelled, set per radio; the keying cable stays the better way. Needs: the tone
-  generator on the radio's output, PTT held for the whole message (with a hang time), the pitch matching the radio's
-  CW receive offset so the other station hears you where they expect, and a check of the radio's ALC/power with a
-  pure tone.
 - **Hunted lists for other programs.** Import each program's own record of what you've worked, so NEW SUMMIT, NEW WWFF
   and the rest are right for contacts logged outside DitDahDeck: SOTA (chaser CSV from SOTAdata), WWFF (Logsearch),
   WWBOTA and the others that offer an export, like the POTA hunted-parks import.

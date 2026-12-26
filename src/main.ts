@@ -68,6 +68,7 @@ import { forgetAllAreas } from './offlinemaps';
 import { initDigiStrip, radioAudioDevice } from './ui/digistrip';
 import { isNewRef, newRefLabel, newRefsOf, workedRefs, type NewRefCtx } from './refs/newref';
 import { openControlCheck } from './ui/controlcheck';
+import { toneTxBusy } from './cwtone';
 import { hubState, onAudioHealth, reopen as reopenRadioAudio, setHubLog, useRadioAudio, type AudioUse } from './audiohub';
 import { audioNotes, chooseUsbSoundCard, setNativeAudioLog, usbAudioInfo, usbSoundCards, usbSoundCardVolume } from './nativeaudio';
 import { appHtml, RIG_MODES, type Pane } from './ui/markup';
@@ -1192,7 +1193,9 @@ function applyFilterWidth(s: RadioState) {
   if (w > 0) setTimeout(() => { if (st.mode === s.mode) void radio?.setFilterHz?.(w).catch((e: Error) => log('err', `Filter width: ${e.message}`)); }, 400);
 }
 function render(s: RadioState) {
-  applyFilterWidth(s);
+  // A CW-by-tone message briefly puts the radio in the data mode: nothing should follow that (cwtone.ts).
+  const toneTx = toneTxBusy();
+  if (!toneTx) applyFilterWidth(s);
   // The Activate page's frequency, mode and power follow the radio (unless typed over).
   if (typeof actView !== 'undefined' && document.getElementById('shell')?.classList.contains('actmode')) queueMicrotask(() => actView.refreshBase());
   // The radio's keyer speed (its knob) is the keyer speed while connected.
@@ -1203,7 +1206,7 @@ function render(s: RadioState) {
     settings.ft8.lastFreqHz = s.freqHz;
     clearTimeout(lastFreqSave); lastFreqSave = setTimeout(() => save(settings), 2000);
   }
-  rigAuto.check();
+  if (!toneTx) rigAuto.check();
   ($('#splitBadge') as HTMLElement).hidden = !(s.connected && s.split);
   st = s;
   // The "Rig's band" spot filter follows the radio: re-filter as soon as the band changes.
@@ -1266,6 +1269,7 @@ setInterval(() => {
 type radioconnectUiT = ReturnType<typeof initRadioConnect>;
 const radioconnectUi: radioconnectUiT = initRadioConnect({
   checkControls: () => startControlCheck(),
+  setPtt: (on) => setPtt(on),
   get SILABS() { return SILABS; },
   get catLines() { return catLines; },
   get catTransport() { return catTransport; }, set catTransport(v) { catTransport = v; },
