@@ -66,6 +66,7 @@ import { clearTileCache, tileCacheStats } from './maptiles';
 import { renderSavedAreas } from './ui/offlineui';
 import { forgetAllAreas } from './offlinemaps';
 import { initDigiStrip, radioAudioDevice } from './ui/digistrip';
+import { isNewRef, newRefLabel, newRefsOf, workedRefs, type NewRefCtx } from './refs/newref';
 import { hubState, reopen as reopenRadioAudio, setHubLog, useRadioAudio, type AudioUse } from './audiohub';
 import { audioNotes, chooseUsbSoundCard, setNativeAudioLog, usbAudioInfo, usbSoundCards, usbSoundCardVolume } from './nativeaudio';
 import { appHtml, RIG_MODES, type Pane } from './ui/markup';
@@ -732,6 +733,16 @@ function huntedParks(): Set<string> {
 }
 /** A park is "new" only once we know some of your hunting history (imported list or logged POTA contacts). */
 const isNewPark = (ref: string) => { const h = huntedParks(); return h.size > 0 && /^[A-Z0-9]{1,4}-\d{4,5}$/.test(ref) && !h.has(ref.toUpperCase()); };
+/** New references for every program (refs/newref.ts), from the log and the hunted-parks list. */
+let refCtxCache: { n: number; ctx: NewRefCtx } | null = null;
+function newRefCtx(): NewRefCtx {
+  const all = allQsos();
+  const n = all.length + importedParks.length;
+  if (refCtxCache?.n === n) return refCtxCache.ctx;
+  refCtxCache = { n, ctx: { worked: workedRefs(all), huntedParks: huntedParks(), haveLog: all.length > 0 } };
+  return refCtxCache.ctx;
+}
+const isNewRefAny = (ref: string, sig: string) => isNewRef(ref, sig, newRefCtx());
 let workedDxcc: { n: number; set: Set<number> } | null = null;
 function isNewDxcc(call: string) {
   const d = dxccOf(call);
@@ -748,8 +759,8 @@ const alertedIds = new Set<string>();
 function spotTags(sp: Spot): string {
   let t = '';
   if (alertedIds.has(sp.id)) t += ' <b class="tag alert" title="Matches your watch list">★</b>';
-  const np = sp.sigs.includes('POTA') ? sp.refs.find((r) => isNewPark(r.id)) : undefined;
-  if (np) t += ' <b class="tag newpark">NEW PARK</b>';
+  const nr = newRefsOf(sp.refs, sp.sig, newRefCtx());
+  for (const sig of [...new Set(nr.map((r) => r.sig))]) t += ` <b class="tag newpark" title="${esc(nr.filter((r) => r.sig === sig).map((r) => r.id).join(', '))}: not in your log${sig === 'POTA' ? ' or hunted-parks list' : ''}">${newRefLabel(sig)}</b>`;
   for (const ev of eventsFor(sp.call, settings.events)) {
     const pr = progress(ev, allQsos());
     const done = !stillNeeds(pr, sp.call);
@@ -992,6 +1003,7 @@ const spotstableUi: spotstableUiT = initSpotsTable({
   get ft8() { return ft8; },
   get hiddenCalls() { return hiddenCalls; },
   get huntedParks() { return huntedParks; },
+  get isNewRef() { return isNewRefAny; },
   get isCwStripShown() { return isCwStripShown; },
   get lastSpotFetch() { return lastSpotFetch; }, set lastSpotFetch(v) { lastSpotFetch = v; },
   get log() { return log; },
@@ -1291,6 +1303,7 @@ const ft8 = initFt8({
   logContact: logFt8,
   qsos: allQsos,
   activatorOf: (call) => { const sp = logbarUi.spotOf(call); return sp ? { sig: sp.sig, refs: sp.refs.map((r) => r.id) } : undefined; },
+  isNewRef: (ref, sig) => isNewRefAny(ref, sig),
   cqWord: resolveCqWord,
   powerOk: () => powerOk('digital'),
   stateOf: (call) => rosterState(call),

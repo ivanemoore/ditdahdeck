@@ -67,3 +67,13 @@ export function bestSpot(lanes: Lane[], o: LaneOpts, nowHz: number): { hz: numbe
   }
   return best && { hz: best.hz, lane: best.lane };
 }
+
+/**
+ * Automatic Find spot: stay put while the current offset still sits in an open lane; otherwise the best spot.
+ * `floor` keeps it above a frequency (Hound mode: 1000 Hz, where the Fox listens for callers).
+ */
+export function autoSpot(lanes: Lane[], o: LaneOpts, nowHz: number, floor = 0): { hz: number; lane: Lane } | null {
+  const usable = lanes.map((l) => ({ lo: Math.max(l.lo, floor), hi: l.hi })).filter((l) => l.hi - l.lo >= o.width);
+  if (nowHz >= floor && usable.some((l) => nowHz >= l.lo && nowHz + o.width - 10 <= l.hi)) return null;
+  return bestSpot(usable, o, nowHz);
+}

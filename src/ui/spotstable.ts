@@ -36,6 +36,8 @@ export interface SpotsTableDeps {
   readonly ft8: ReturnType<typeof initFt8>;
   readonly hiddenCalls: Set<string>;
   readonly huntedParks: () => Set<string>;
+  /** A reference you haven't worked, any program (refs/newref.ts). */
+  readonly isNewRef: (ref: string, sig: string) => boolean;
   readonly isCwStripShown: () => boolean;
   lastSpotFetch: number;
   readonly log: (dir: string, text: string) => void;
@@ -153,7 +155,7 @@ function hideCtx(): HideCtx {
     },
     isEvent: (call: string) => eventsFor(call, D.settings.events).length > 0,
     isWatched,
-    isNewPark: (sp: Spot) => { const hp = (hpCache ??= D.huntedParks()); return sp.sigs.includes('POTA') && sp.refs.some((r) => isPotaRef(r.id) && !hp.has(r.id.toUpperCase()) && !ix.refs.has(r.id.toUpperCase())); },
+    isNewPark: (sp: Spot) => sp.refs.some((r) => D.isNewRef(r.id, r.sig ?? sp.sig)),
     bandOf: (hz: number) => bandOf(hz)?.name ?? null,
   };
 }
@@ -196,7 +198,7 @@ function renderSfMenu() {
       ${item('dxOnly', 'Show DX only', h.dxOnly, 'Only stations outside your own country')}
       ${item('eventsOnly', `Show Event stations only${activeEvents.length ? '' : ' <span class="dim">(no event on now)</span>'}`, h.eventsOnly, 'Only stations in an active event (Settings → Spots & alerts → Events)')}
       ${item('watchOnly', `Show Watch list only${watching ? '' : ' <span class="dim">(list is empty)</span>'}`, h.watchOnly, 'Only spots matching your watch list (★): calls, references and programs in Settings → Spots & alerts')}
-      ${item('newParks', 'Show parks I haven\'t worked', !!h.newParks, 'Only POTA parks that aren\'t in your log or your hunted-parks list (marked ★ in the list)')}
+      ${item('newParks', 'Show references I haven\'t worked', !!h.newParks, 'Only parks, summits, bunkers, lighthouses… that aren\'t in your log for that program (POTA also uses your hunted-parks list). Marked NEW PARK, NEW SUMMIT… in the list')}
       ${item('p2pOnly', `Show other activators (park-to-park)${activeRefs(D.settings).length ? '' : ' <span class="dim">(you\'re not activating)</span>'}`, !!h.p2pOnly, 'Only stations activating a park, summit or other reference, for park-to-park contacts')}
     </div>
     ${n ? '<div class="sfsec"><button class="menuitem nocheck" data-sf="none">✕ Clear all spot filters</button></div>' : ''}`;

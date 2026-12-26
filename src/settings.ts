@@ -346,6 +346,11 @@ export interface Ft8Settings {
   logCommentOn?: boolean; // add it at all (default on)
   skipMin: number;      // how long a skipped / given-up station is left alone when hunting
   bandShow?: 'all' | 'cq' | 'cq73'; // Band activity filter
+  /** Band activity "Only show" (any of) and "Hide worked" filters. */
+  bandOnly?: ('newdxcc' | 'newgrid' | 'newband' | 'act' | 'newref')[];
+  bandHideWkd?: 'off' | 'any' | 'band';
+  /** Automatic Find spot: minutes between checks (0 = off). */
+  autoLaneMin?: number;
   roster?: boolean;       // Band activity as a call roster (one line per station)
   rosterExpMin?: number;  // roster: drop stations not heard for this long
   rosterSort?: string; rosterDir?: 1 | -1;

@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- New references for every program: the spot list marks NEW PARK, NEW SUMMIT, NEW BUNKER, NEW LIGHTHOUSE… for references not in your log (POTA also uses the hunted-parks list), and the Spot Filters option is now "Show references I haven't worked", for every program.
+- FT8/FT4 Band activity: the activator's tag adds NEW PARK / NEW SUMMIT… for an unworked reference, a New references hunt, and more filters: only show New DXCC, New grids, New on this band, Activators or New references (any of them), and hide stations worked on any band or on this band. The filter button shows how many are on.
+- Automatic Find spot (FT8/FT4): every 1, 2, 5 or 10 minutes, between your transmissions and never during a QSO, your Tx offset moves if its spot has become busy (above 1000 Hz in Hound mode).
 - Xiegu G90: the Rig row adds Squelch and ATU in/out, and in CW mode the radio's keyer Speed and CW Tone.
 - Xiegu G90: Split and Compressor removed from the Rig row. The radio answers OK to both commands but doesn't switch them, so use SPL and CMP on the radio.
 - Desktop app: Copy buttons work again (copying the Cabrillo log, the spot comment, CAT traffic and others was blocked by the app's permission settings). Reading the clipboard stays blocked.

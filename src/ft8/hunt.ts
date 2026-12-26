@@ -1,13 +1,15 @@
 // FT8 hunting: what's interesting in a decode, and which CQ to answer automatically.
 import type { DxccInfo } from '../dxcc';
+import { newRefLabel } from '../refs/newref';
 import type { Parsed } from './messages';
 
-export type HuntMode = 'off' | 'any' | 'dx' | 'activators' | 'grids' | 'countries' | 'custom';
+export type HuntMode = 'off' | 'any' | 'dx' | 'activators' | 'newrefs' | 'grids' | 'countries' | 'custom';
 export const HUNT_MODES: { id: HuntMode; label: string }[] = [
   { id: 'off', label: 'Off' },
   { id: 'any', label: 'Anyone' },
   { id: 'dx', label: 'DX' },
   { id: 'activators', label: 'Activators' },
+  { id: 'newrefs', label: 'New references' },
   { id: 'grids', label: 'New grids' },
   { id: 'countries', label: 'New countries' },
   { id: 'custom', label: 'Custom…' },
@@ -73,11 +75,13 @@ export interface HuntCtx {
   workedDxccBand?: Set<number>;
   band?: string;
   activatorOf: (call: string) => { sig: string; refs: string[] } | undefined;
+  /** A reference you haven't worked, any program (POTA, SOTA, WWFF…). */
+  isNewRef?: (ref: string, sig: string) => boolean;
   program: string; // '' = any program
   custom?: CustomHunt;
 }
 
-export interface Tag { kind: 'newdxcc' | 'newdxccband' | 'newgrid' | 'newgridband' | 'act' | 'dx' | 'worked' | 'newcall' | 'wkdband' | 'wkd'; text: string }
+export interface Tag { kind: 'newdxcc' | 'newdxccband' | 'newgrid' | 'newgridband' | 'act' | 'dx' | 'worked' | 'newcall' | 'wkdband' | 'wkd' | 'newref'; text: string }
 
 /** The program a station is activating, from its CQ word or the spot feed. */
 export function activation(p: Parsed, ctx: HuntCtx): { sig: string; refs: string[] } | undefined {
@@ -93,7 +97,10 @@ export function tagsFor(p: Parsed, ctx: HuntCtx): Tag[] {
   const out: Tag[] = [];
   const d = ctx.dxccOf(p.from);
   const act = activation(p, ctx);
-  if (act) out.push({ kind: 'act', text: `${act.sig}${act.refs.length ? ` ${act.refs.join(',')}` : ''}` });
+  if (act) {
+    out.push({ kind: 'act', text: `${act.sig}${act.refs.length ? ` ${act.refs.join(',')}` : ''}` });
+    if (ctx.isNewRef && act.refs.some((r) => ctx.isNewRef!(r, act.sig))) out.push({ kind: 'newref', text: newRefLabel(act.sig) });
+  }
   const b = ctx.band ? `${ctx.band}m` : 'band';
   if (d && !ctx.workedDxcc.has(d.dxcc)) out.push({ kind: 'newdxcc', text: 'NEW DXCC' });
   else if (d && ctx.workedDxccBand && !ctx.workedDxccBand.has(d.dxcc)) out.push({ kind: 'newdxccband', text: `DXCC ${b}` });
@@ -128,6 +135,7 @@ export function matches(mode: HuntMode, p: Parsed, ctx: HuntCtx): boolean {
     case 'any': return true;
     case 'dx': return !!d && !!ctx.me && d.dxcc !== ctx.me.dxcc;
     case 'activators': { const a = activation(p, ctx); return !!a && (!ctx.program || a.sig === ctx.program); }
+    case 'newrefs': { const a = activation(p, ctx); return !!a && (!ctx.program || a.sig === ctx.program) && !!ctx.isNewRef && a.refs.some((r) => ctx.isNewRef!(r, a.sig)); }
     case 'grids': return !!p.grid && !ctx.workedGrids.has(p.grid.slice(0, 4).toUpperCase());
     case 'countries': return !!d && !ctx.workedDxcc.has(d.dxcc);
     case 'custom': return !!ctx.custom && customMatch(p, ctx, ctx.custom) !== null;
@@ -152,4 +160,32 @@ export function pickTarget<T>(cands: Candidate<T>[], mode: HuntMode, ctx: HuntCt
     return s;
   };
   return ok.sort((a, b) => score(b) - score(a))[0];
+}
+
+/** Band activity "Only show" choices (combined as OR) and "Hide worked". */
+export type BandOnly = 'newdxcc' | 'newgrid' | 'newband' | 'act' | 'newref';
+export const BAND_ONLY: { id: BandOnly; label: string; title: string }[] = [
+  { id: 'newdxcc', label: 'New DXCC', title: 'Countries you haven\'t worked (NEW DXCC)' },
+  { id: 'newgrid', label: 'New grids', title: 'Grid squares you haven\'t worked (NEW GRID)' },
+  { id: 'newband', label: 'New on this band', title: 'Stations, countries or grids you haven\'t worked on this band' },
+  { id: 'act', label: 'Activators', title: 'Stations activating a park, summit… (from the spots or their CQ word)' },
+  { id: 'newref', label: 'New references', title: 'Activators at a park, summit… you haven\'t worked (NEW PARK, NEW SUMMIT…)' },
+];
+export type HideWorked = 'off' | 'any' | 'band';
+/** Whether a decode passes the Band activity filters (stations calling you are shown by the caller regardless). */
+export function passesBandFilter(tags: Tag[], only: BandOnly[], hide: HideWorked): boolean {
+  const has = (k: Tag['kind']) => tags.some((t) => t.kind === k);
+  if (hide === 'any' && (has('wkd') || has('wkdband') || has('worked'))) return false;
+  if (hide === 'band' && (has('wkdband') || has('worked'))) return false;
+  if (!only.length) return true;
+  return only.some((o) => {
+    switch (o) {
+      case 'newdxcc': return has('newdxcc');
+      case 'newgrid': return has('newgrid');
+      case 'newband': return has('newdxcc') || has('newdxccband') || has('newgrid') || has('newgridband') || has('newcall') || has('wkd');
+      case 'act': return has('act');
+      case 'newref': return has('newref');
+      default: return false;
+    }
+  });
 }

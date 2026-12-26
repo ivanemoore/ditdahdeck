@@ -347,8 +347,11 @@ whether you've worked them before.
   cluster / RBN" in Spot Filters; once you pick specific programs, only spots of those programs show, plus DX spots
   if you tick DX too.
 - **Spot Filters ▾** chooses modes, DX cluster/RBN spots, and what to hide (worked stations, worked parks,
-  worked grids) or show only (DX, event stations, your watch list, **parks I haven't worked**, or **other
+  worked grids) or show only (DX, event stations, your watch list, **references I haven't worked**, or **other
   activators** for park-to-park).
+- **New references, every program:** a park, summit, bunker, lighthouse, hut… that isn't in your log for that
+  program is marked **NEW PARK**, **NEW SUMMIT**, **NEW BUNKER** and so on (hover for the reference). POTA also uses your
+  imported hunted-parks list. With an empty log nothing is marked, since DitDahDeck doesn't know your history yet.
 - **Alerts** (Settings → Spots & alerts): watch calls and references, new parks, new countries; you get a ★, a
   chime and a notification. Tick **Say it out loud** to hear the call, park, band and mode (with phonetics if you
   like).
@@ -543,6 +546,9 @@ the settings):
 - **Find spot** moves your Tx offset to the clearest open lane, judged from everything decoded in the last
   minute and anything showing on the waterfall, and turns on Hold Tx. The thin green marks along the scale are
   the open lanes.
+- **Auto** (the menu beside Find spot) does it for you every 1, 2, 5 or 10 minutes. It moves your offset only if its
+  spot has become busy, only between your own transmissions (never during a QSO or while someone is answering you),
+  says so in My activity, and in Hound mode stays above 1000 Hz.
 
 **Activating with FT8 (CQ)**
 1. Set what you're activating (above). **CQ Program** set to **AUTO** sends `CQ POTA K7STY DM43` when you're at
@@ -564,7 +570,8 @@ the settings):
   default) calls the next station even if they're in a QSO with someone else. **When they're free** waits until
   they call you, call CQ, end their other QSO (RR73 / 73) or go quiet for a minute, and works anyone free in the
   meantime. A station that's busy shows faded, with a dashed outline.
-- **Hunt** picks stations for you: Anyone, DX, Activators, New grids, New countries, or **Custom…** (your own
+- **Hunt** picks stations for you: Anyone, DX, Activators, **New references** (activators at a park, summit… you
+  haven't worked), New grids, New countries, or **Custom…** (your own
   lists of calls, countries and grids). With auto-call on it answers the best match each slot.
 - **Portable and other nonstandard calls** (W1AW/5AR, PJ4/K1ABC, or yours if it has a prefix): a message can carry
   one such call in full and the other only as a short hash, written `<K7STY>`. DitDahDeck sends the same forms WSJT-X
@@ -586,10 +593,14 @@ the settings):
 - Band activity is coloured: calling you, new DXCC, new grid, activators, worked before (B4), CQ, 73. The tags
   show NEW DXCC, NEW GRID and the activator's park. Colours can be changed in Settings → Digital. **?** in the
   Band activity heading shows a key to every label, colour and mark.
-- Band activity has icons for **Filters** (all decodes, CQs only, or CQs and 73s; lit when one is on), **Roster**,
+- Band activity has icons for **Filters**, **Roster**,
   **Clear**, **Stay at the bottom** (keep showing the newest lines; click again to scroll back freely) and **?**
   (help for the whole Digital screen, including what every label and colour means). My activity has Clear, Stay
   at the bottom and ?.
+- **Filters** choose what Band activity (and the roster) lists: **Show** all decodes, CQs only, or CQs and 73s; **Only
+  show** any of New DXCC, New grids, New on this band, Activators and New references (tick several to see any of
+  them); and **Hide worked** (worked on any band, or on this band). The button lights up with the number of filters
+  on, and hovering it says what's showing. Stations calling you always show.
 - **Roster** turns Band activity into a call roster like GridTracker's: one line per station instead of every
   decode.
   - **Columns:** callsign, grid, country, US state (from the offline callsign database, Settings → Advanced),
