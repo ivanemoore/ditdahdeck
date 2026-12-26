@@ -950,7 +950,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <label>CW macros, one per line as <code>Label | text</code> — {MYCALL} {CALL} {STATE} {PARK}
       <textarea id="sMacros" rows="5"></textarea>
     </label>
-    <details><summary class="hint">CAT traffic</summary><div class="row"><label title="The radio is asked for its frequency, meters and so on several times a second. Off: each of those is shown once, so the commands you send stand out"><input type="checkbox" id="conPolls" /> Show repeated polling</label><button type="button" class="sm" id="conCopy">Copy</button><button type="button" class="sm" id="conClear">Clear</button></div><div class="console" id="console"></div></details>
+    <details><summary class="hint">CAT traffic</summary><div class="row" style="align-items:center;gap:8px"><label style="display:flex;align-items:center;gap:6px;margin:0" title="The radio is asked for its frequency, meters and so on several times a second. Off: each of those is shown once, so the commands you send stand out"><input type="checkbox" id="conPolls" /> Show repeated polling</label><button type="button" class="sm" id="conCopy">Copy</button><button type="button" class="sm" id="conClear">Clear</button></div><div class="console" id="console"></div></details>
     <p class="hint about">DitDahDeck ${__APP_VERSION__} · © 2026 Ivan Moore · <a href="https://github.com/ivanemoore/ditdahdeck/blob/main/docs/HOWTO.md" target="_blank" rel="noopener">How-To guide</a> · <button type="button" class="linkbtn" id="btnSetupAgain">Run setup again</button></p>
     <div class="row" style="justify-content:flex-end;margin-top:10px">
       <button value="cancel">Cancel</button>
