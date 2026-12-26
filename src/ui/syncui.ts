@@ -83,7 +83,7 @@ export function initSyncUi(d: SyncUiDeps) {
   $('syncOn').addEventListener('click', async () => {
     $('syncWhy').textContent = 'A Google sign-in opens: pick your account and allow DitDahDeck its own Drive folder…';
     try { const r = await d.sync.turnOn(); d.flash(`Sync is on. ${r.note}`); }
-    catch (e) { S().on = false; d.save(); d.flash(`Sync didn't start: ${(e as Error).message}`, true); }
+    catch (e) { S().on = false; d.save(); d.flash(`Sync didn't start: ${(e as Error).message}`, true); render(); $('syncWhy').textContent = `Sync didn't start: ${(e as Error).message}`; return; }
     render();
   });
   $('syncNow').addEventListener('click', async () => {

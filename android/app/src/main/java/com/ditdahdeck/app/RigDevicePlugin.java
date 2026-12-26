@@ -94,7 +94,16 @@ public class RigDevicePlugin extends Plugin {
             try {
                 resolveAuth(c, Identity.getAuthorizationClient(getContext()).getAuthorizationResultFromIntent(res.getData()));
             } catch (Exception e) {
-                JSObject o = new JSObject(); o.put("error", "Google sign-in was cancelled"); c.resolve(o);
+                // Say what Google said: "10: Developer console is not set up correctly" (DEVELOPER_ERROR) means this copy's
+                // signing key or package name isn't registered as an Android client; 16 / 12501 is a real cancel.
+                String why = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                if (e instanceof com.google.android.gms.common.api.ApiException) {
+                    int code = ((com.google.android.gms.common.api.ApiException) e).getStatusCode();
+                    if (code == 10) why = "10: this copy of the app isn't registered with Google (signing key SHA-1 or package name). " + why;
+                }
+                JSObject o = new JSObject();
+                o.put("error", res.getResultCode() == android.app.Activity.RESULT_CANCELED && res.getData() == null ? "Google sign-in was cancelled" : "Google sign-in failed: " + why);
+                c.resolve(o);
             }
         });
         channels(getContext());

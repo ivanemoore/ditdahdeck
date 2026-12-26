@@ -3,6 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Google Drive sync on Android says why it didn't start:** Google's own error (for example "10: this copy of the app
+  isn't registered with Google") instead of "cancelled", and the message stays on the Sync page.
 - **RTTY no longer prints gibberish from band noise:** a real squelch compares the two tones with the noise just
   outside them, so nothing prints until a signal is there (and AFC doesn't wander off on noise). Weak signals still
   decode as before.
