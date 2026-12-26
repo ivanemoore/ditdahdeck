@@ -48,7 +48,8 @@ logbook and uploads, with screenshots.
 - **Spots:** POTA, SOTA, WWFF, HOTA, WWBOTA, LLOTA, Tiles on the Air, PARC, GMA, HEMA, DTMBA, JCC, DFCF, IIA and more through
   [Spothole](https://spothole.app), plus DX cluster/RBN and [Spotted Ham](https://www.spottedham.com/). Duplicate spots from different sources are merged.
   Click a spot to tune the radio and fill in the log bar (and **↩ Back** to return where you were). Filters (including
-  "parks I haven't worked" and "other activators" for park-to-park), alerts, a band map and a map view with day and
+  "references I haven't worked" for every program, marked NEW PARK, NEW SUMMIT… in the list, and "other activators"
+  for park-to-park), alerts, a band map and a map view with day and
   night (greyline). A **solar flux / K-index** pill shows band conditions at a glance. New spots are marked
   as they appear and busy ones (spotted by several people) stand out; alerts can be **spoken** (call, park, band,
   mode).
@@ -77,8 +78,9 @@ logbook and uploads, with screenshots.
   after QRT (QSOs, a map of your contacts, bands, modes, time on the air) to save as a picture, and activation log
   files in each program's own format (PARC and Tiles on the Air logs are sent straight from the app).
 - **FT8 / FT4:** built-in decoder and transmitter, auto-sequencing, Hound mode for DXpeditions, CQ with the program word (CQ POTA),
-  hunting with auto-call, a Waiting list so everyone who calls gets worked, automatic logging, a power
-  check before transmitting, **Find spot** to find an open lane, and a GridTracker-style call roster (call, grid,
+  hunting with auto-call (including activators at references you haven't worked), Band activity filters (new DXCC,
+  new grids, new on this band, activators, new references, hide worked), a Waiting list so everyone who calls gets worked, automatic logging, a power
+  check before transmitting, **Find spot** to find an open lane (by hand or automatically every few minutes), and a GridTracker-style call roster (call, grid,
   country, state, signal, age, and whether they heard you on PSK Reporter).
 - **CW:** keyboard sending (through the radio's memory or by keying a line on the second USB port), macros,
   Enter-sends-message, and a CW decoder that follows fading signals and keeps each station's speed apart in a QSO. **CW practice:** record real QSOs off the air and replay them to copy
