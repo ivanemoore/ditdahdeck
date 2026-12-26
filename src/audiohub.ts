@@ -30,6 +30,8 @@ interface WebOpen extends Base {
   stream: MediaStream;
   source: MediaStreamAudioSourceNode;
   proc: ScriptProcessorNode;
+  /** Watchdog: when audio last arrived, when it last had any sound in it, and whether it ever did. */
+  lastCall: number; lastSound: number; hadSound: boolean;
 }
 interface NativeOpen extends Base {
   kind: 'native';
@@ -78,13 +80,16 @@ async function openWeb(deviceId: string): Promise<WebOpen> {
   const taps = new Set<SampleTap>();
   proc.onaudioprocess = (e) => {
     const d = e.inputBuffer.getChannelData(0), r = a.ctx.sampleRate;
+    o.lastCall = Date.now();
+    for (let i = 0; i < d.length; i += 16) if (Math.abs(d[i]) > 1e-7) { o.lastSound = o.lastCall; o.hadSound = true; break; }
     for (const t of taps) { try { t(d, r); } catch (err) { log?.(`Audio listener failed: ${(err as Error).message}`); } }
   };
   const mute = a.ctx.createGain();
   mute.gain.value = 0;
   source.connect(proc).connect(mute).connect(a.ctx.destination);
   if (a.ctx.state === 'suspended') await a.ctx.resume();
-  const o: WebOpen = { kind: 'web', deviceId, ctx: a.ctx, stream: a.stream, source, proc, taps, users: 0 };
+  startWatchdog();
+  const o: WebOpen = { kind: 'web', deviceId, ctx: a.ctx, stream: a.stream, source, proc, taps, users: 0, lastCall: Date.now(), lastSound: Date.now(), hadSound: false };
   const tr = a.stream.getAudioTracks()[0];
   tr?.addEventListener('ended', () => { if (cur === o) comeBack(tr.label); });
   return o;
@@ -198,6 +203,34 @@ function comeBack(label: string) {
 }
 const reopenListeners = new Set<() => void>();
 /** Called after the shared input reopens (users that built analysers on the old input rebuild them). */
+/**
+ * Watchdog: an input that had sound and then goes dead silent (exact zeros) or stops delivering audio for 6 s has
+ * stalled without the system ending it (seen on a Mac after a session of keying the radio: the waterfall strip and CW
+ * decoder stayed black until the input was opened again). Reopen it on the same device, at most 3 times in 5 minutes.
+ */
+let stallReopens: number[] = [];
+/** Radios mute their USB receive audio while transmitting: no watchdog then, nor for 3 s after. */
+let txUntil = 0;
+export function noteHubTx(tx: boolean) { if (tx) txUntil = Infinity; else if (txUntil === Infinity) txUntil = Date.now() + 3000; }
+let watchdog: ReturnType<typeof setInterval> | null = null;
+function startWatchdog() {
+  if (watchdog) return;
+  watchdog = setInterval(() => {
+  const o = cur;
+  if (!o) { clearInterval(watchdog!); watchdog = null; return; }
+  if (o.kind !== 'web' || !o.hadSound || o.users === 0 || opening) return;
+  const now = Date.now();
+  if (now < txUntil) { o.lastSound = now; return; }
+  if (now - o.lastSound < 6000) return; // lastSound is never later than lastCall, so this covers both
+  stallReopens = stallReopens.filter((t) => now - t < 300_000);
+  if (stallReopens.length >= 3) return;
+  stallReopens.push(now);
+  log?.('Radio audio went silent: opening it again');
+  o.hadSound = false;
+  void reopen(o.deviceId).catch((e) => log?.(`Reopening the radio audio failed: ${(e as Error).message}`));
+  }, 2000);
+}
+
 export function onReopen(f: () => void) { reopenListeners.add(f); return () => reopenListeners.delete(f); }
 
 /** For diagnostics: is the input open, on what, and how many users. */

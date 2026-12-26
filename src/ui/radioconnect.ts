@@ -1,4 +1,5 @@
 import { emptyState, type Radio, type RadioState, type Transport } from '../radio/types';
+import { noteHubTx } from '../audiohub';
 import { needsRadioNotice, showRadioNotice } from './radionotice';
 import { AndroidKeyPort, AndroidUsbTransport, TcpTransport, WebSerialKeyPort, WebSerialTransport, listUsbSerial, pickSerial, platform, serialSupported, setUsbChooser, usbKey, usbLabel } from '../platform';
 import { isFt817Family, isIcom, isNetRig, NET_PORTS, save, rigInfo, defaultPtt, lineStates, methodLine, type Settings, type RigModel } from '../settings';
@@ -174,7 +175,7 @@ async function attach(r: Radio & { stopCw?: () => void }, quiet = false): Promis
   D.usePttMethod(r);
   D.radio = r;
   // Only the current radio speaks: an old one (dropped, or a reconnect attempt that failed) can't report a "disconnect".
-  r.onState = (s) => { if (D.radio === r) onRadioState(s); };
+  r.onState = (s) => { if (D.radio === r) { noteHubTx(!!s.tx); onRadioState(s); } };
   r.onLog = (dir, text) => { if (D.radio === r || !D.radio) D.log(dir, text); };
   userDisconnect = false;
   // Opened on the Digital screen: don't record where the radio is until it has gone back to the last frequency.

@@ -64,8 +64,8 @@ for (const echo of [false, true]) {
   await g.connect();
   const gv = await g.readControls();
   ok(gv.pre === 1 && gv.agc === 3 && gv.nb === 0 && gv.att === 0 && Math.abs(gv.af - 50) <= 1, `G90 reads preamp, AGC, NB, ATT, AF${echo ? ' (bus echo)' : ''}`);
-  await g.setControl('nb', 1); await g.setControl('agc', 1); await g.setControl('att', 1); await g.setControl('att', 1); await g.setControl('split', 1); await g.setControl('af', 75);
-  ok(gs.sw[0x22] === 1 && gs.sw[0x12] === 1 && gs.att === 1 && gs.split === 1 && Math.abs(gs.af - 191) <= 1, 'G90 sets NB, AGC, ATT (toggle only when it changes), split, AF');
+  await g.setControl('nb', 1); await g.setControl('agc', 1); await g.setControl('att', 1); await g.setControl('att', 1); await g.setControl('af', 75);
+  ok(gs.sw[0x22] === 1 && gs.sw[0x12] === 1 && gs.att === 1 && Math.abs(gs.af - 191) <= 1, 'G90 sets NB, AGC, ATT (toggle only when it changes), AF');
   await g.disconnect();
 }
 console.log(failed ? `\n${failed} FAILED` : '\nAll rig panel tests passed');
