@@ -7,8 +7,9 @@ Things that have been asked for or considered but aren't in DitDahDeck yet, and 
 - Fixes for what beta.3 testers report (Play closed test and GitHub issues) come first.
 - Radios confirmed on real hardware: the QMX and at least one Icom, Kenwood or Elecraft radio through the radio report
   form, and the FT-710 power readings.
-- Windows: done (used on the air with the FT-710, Dec 25). Linux: radio audio confirmed with a radio, so its "early"
-  warning can come off.
+- Windows: done (used on the air with the FT-710, Dec 25). Linux: CAT control works (Ubuntu 26.04 in a UTM VM), but
+  radio audio needs a real Linux machine (a Raspberry Pi 4/5 or a PC): in the VM, transmitting resets the USB sound
+  card (on both the USB 3.0 and 2.0 controllers). Once audio is confirmed there, the "early" warning can come off.
 - PARC: Laurent F5PYI's OK, and anything he asks for.
 - More Band activity filters (FT8/FT4) and automatic Find spot (both below).
 - On-air checks of the beta.3 FT8 changes: portable calls, Hound mode with a real DXpedition, CQ runs.
