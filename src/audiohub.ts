@@ -84,7 +84,10 @@ async function openWeb(deviceId: string): Promise<WebOpen> {
   mute.gain.value = 0;
   source.connect(proc).connect(mute).connect(a.ctx.destination);
   if (a.ctx.state === 'suspended') await a.ctx.resume();
-  return { kind: 'web', deviceId, ctx: a.ctx, stream: a.stream, source, proc, taps, users: 0 };
+  const o: WebOpen = { kind: 'web', deviceId, ctx: a.ctx, stream: a.stream, source, proc, taps, users: 0 };
+  const tr = a.stream.getAudioTracks()[0];
+  tr?.addEventListener('ended', () => { if (cur === o) comeBack(tr.label); });
+  return o;
 }
 
 async function open(deviceId: string): Promise<Open> {
@@ -162,6 +165,36 @@ export async function reopen(deviceId?: string): Promise<void> {
   cur = next;
   if (old.kind !== 'native') close(old);
   for (const f of reopenListeners) f();
+}
+/**
+ * The system ended the input (the sound card went away: unplugged, the radio turned off, a virtual machine losing the
+ * USB device). Watch for it to come back, by name (its id may change), and reopen on it: for two minutes, on each
+ * device change and every 5 s.
+ */
+let watching: (() => void) | null = null;
+function comeBack(label: string) {
+  watching?.();
+  const name = label.replace(/^(default|communications)\s*-\s*/i, '');
+  const until = Date.now() + 120_000;
+  let busy = false;
+  const tryNow = async () => {
+    if (busy || !cur || cur.kind !== 'web') return;
+    if (Date.now() > until) { stop(); log?.(`Radio audio didn't come back: ${name}`); return; }
+    busy = true;
+    try {
+      const ins = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+      const hit = ins.find((d) => d.label === name) ?? ins.find((d) => d.label.replace(/^(default|communications)\s*-\s*/i, '') === name);
+      if (hit) { stop(); infoLog?.(`Radio audio is back: ${hit.label}`); await reopen(hit.deviceId); }
+    } catch (e) { log?.(`Reopening the radio audio failed: ${(e as Error).message}`); }
+    busy = false;
+  };
+  const onChange = () => void tryNow();
+  const timer = setInterval(onChange, 5000);
+  navigator.mediaDevices.addEventListener?.('devicechange', onChange);
+  const stop = () => { clearInterval(timer); navigator.mediaDevices.removeEventListener?.('devicechange', onChange); watching = null; };
+  watching = stop;
+  log?.(`Radio audio went away (${name}): reconnecting when it's back`);
+  setTimeout(onChange, 1500);
 }
 const reopenListeners = new Set<() => void>();
 /** Called after the shared input reopens (users that built analysers on the old input rebuild them). */

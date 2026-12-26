@@ -3,6 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Radio audio reconnects by itself:** when the system ends the input (the sound card unplugged, the radio turned off,
+  a virtual machine losing the USB device), DitDahDeck watches for it for two minutes and reopens it when it's back.
 - **The output to the radio pauses between transmissions** on computers too (it already did on Android), instead of
   streaming silence to the radio's USB sound card nonstop; in a Windows VM that stopped the receive audio after the
   first transmission.
