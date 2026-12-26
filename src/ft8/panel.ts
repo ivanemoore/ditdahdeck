@@ -483,8 +483,27 @@ export function initFt8(deps: Ft8Deps) {
           }
         }
       }
-      await engine.start(input || undefined);
-      if (S().output) await engine.setOutput(S().output);
+      try { await engine.start(input || undefined); } catch (e) {
+        // The saved input is gone or can't be opened under that id (after a restart, the USB cable moved, or a
+        // virtual machine re-attaching it): find the radio's sound card again rather than stopping with an error.
+        if (!input || !/NotFound|Overconstrained|not found/i.test(`${(e as Error).name} ${(e as Error).message}`)) throw e;
+        const { inputs } = await listAudioDevices();
+        const again = (S().inputLabel ? inputs.find((d) => d.label === S().inputLabel && d.id !== input)?.id : undefined)
+          || guessRadioDevice(inputs.filter((d) => d.id !== input), deps.settings().rig) || '';
+        deps.log('info', `Audio input ${S().inputLabel || input} not found: ${again ? `using ${inputs.find((d) => d.id === again)?.label}` : 'using the default input'}`);
+        input = again; S().input = again; deps.save();
+        await engine.start(input || undefined);
+      }
+      if (S().output) {
+        try { await engine.setOutput(S().output); } catch (err) {
+          // Same for the output to the radio: find it again, and say so (TX audio must not quietly go elsewhere).
+          const { outputs } = await listAudioDevices();
+          const o = guessRadioDevice(outputs.filter((d) => d.id !== S().output), deps.settings().rig);
+          deps.log('err', `Audio to radio not found (${(err as Error).message})${o ? `: using ${outputs.find((d) => d.id === o)?.label}` : ': pick it in Settings → Radio'}`);
+          if (o) { S().output = o; deps.save(); await engine.setOutput(o).catch(() => undefined); }
+          else deps.flash('The radio\'s audio output wasn\'t found: pick "Audio to radio" in Settings → Radio before transmitting', true);
+        }
+      }
       startedAt = engine.now();
       // Start drawing now: the radio commands below can be slow (or never answered) and must not hold up the waterfall.
       requestAnimationFrame(drawWf);

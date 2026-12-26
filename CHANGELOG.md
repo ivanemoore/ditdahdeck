@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **"Audio error: Requested device not found" fixed:** when the saved radio audio input or output has a new id (after a
+  restart, a different USB port, or a virtual machine re-attaching it), DitDahDeck finds the radio's sound card again
+  by name instead of stopping, and says so in CAT traffic.
 - When the radio's serial port won't open, the message says why it usually happens on that computer (Linux: the
   dialout group or ModemManager; Windows: another program has the COM port) instead of the browser's bare "Failed to
   open serial port".
