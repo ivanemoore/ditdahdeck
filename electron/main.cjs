@@ -21,6 +21,18 @@ const dgram = require('dgram');
 // Crash reports stay on this Mac (no uploads): ~/Library/Application Support/DitDahDeck/Crashpad.
 crashReporter.start({ uploadToServer: false, compress: true });
 
+// ---- No working graphics (some virtual machines): if the GPU process has failed before, start without it. The app
+// draws fine in software; only the standard map needs WebGL, and it falls back to plain map tiles.
+const noGpuFile = () => path.join(app.getPath('userData'), 'no-gpu');
+if (process.argv.includes('--disable-gpu') || fs.existsSync(noGpuFile())) app.disableHardwareAcceleration();
+let gpuFails = 0;
+app.on('child-process-gone', (_e, d) => {
+  if (d.type !== 'GPU' || d.reason === 'clean-exit' || app.getGPUFeatureStatus?.().gpu_compositing === 'disabled_software') return;
+  if (++gpuFails < 2 || fs.existsSync(noGpuFile())) return;
+  try { fs.writeFileSync(noGpuFile(), `The graphics process failed ${gpuFails} times (${d.reason}) on ${new Date().toISOString()}: DitDahDeck starts without hardware graphics. Delete this file to try them again.\n`); } catch { return; }
+  app.relaunch(); app.exit(0);
+});
+
 // ---- One copy at a time: a second launch brings the first window forward (two would fight over the radio's port
 // and the WSJT-X UDP ports).
 if (!app.requestSingleInstanceLock()) { app.quit(); }
@@ -71,6 +83,8 @@ function createWindow() {
   if (b.maximized) win.maximize();
   if (b.fullScreen) win.setFullScreen(true);
   win.once('ready-to-show', () => win.show());
+  // If the page never reports ready (graphics trouble in a VM), show the window anyway rather than nothing at all.
+  setTimeout(() => { if (win && !win.isDestroyed() && !win.isVisible()) win.show(); }, 6000);
   for (const ev of ['resize', 'move', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) win.on(ev, saveBounds);
 
   // Closing or quitting: tell the page to stop transmitting first (PTT off, FT8/CW/voice stopped), then go.

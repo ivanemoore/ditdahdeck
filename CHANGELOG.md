@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **The window always appears**, even where the graphics don't work (some virtual machines): it shows after a few
+  seconds if the page hasn't, and if the graphics process keeps failing the app restarts without hardware graphics
+  (delete the `no-gpu` file in its data folder to try them again; `--disable-gpu` does the same for one launch).
 - **Radio audio is received without a sound output** on computers too (as on Android): listening no longer keeps an
   output stream open to the computer's default output, which can be the radio's own USB sound card. In a Windows VM
   this made the receive audio go silent after a moment.
