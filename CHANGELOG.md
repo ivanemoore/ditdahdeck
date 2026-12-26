@@ -3,6 +3,12 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- What's new after an update now opens in the app (works offline): the changes since the version you had.
+- Settings → Advanced → Copy diagnostics: the diagnostics report on the clipboard, ready to paste into a bug report (passwords, keys and email addresses left out).
+- Band activity says how many decodes the filters are hiding ("14 last slot · 9 hidden by filters").
+- The notice for a radio not yet confirmed on real hardware offers Check controls, which fills in the radio report.
+- New-reference tags (NEW PARK, NEW SUMMIT…) update as soon as you edit a QSO's reference.
+- A rig profile that sets the sound card now wins over the radio's remembered sound card when connecting.
 - Android: Google Drive sync works in the Google Play copy, and if Google sign-in fails the Sync page shows Google's own error instead of doing nothing.
 - Rig ▾ → Check controls…: changes each control once, asks whether the radio followed, puts it back, and sends the results as a radio report (some radios answer OK and ignore a command, like the G90's split).
 - Each radio remembers its own sound card: switching between radios moves the waterfall, CW decoder and Digital screen to that radio's input and output.

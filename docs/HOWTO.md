@@ -606,7 +606,8 @@ the settings):
 - **Filters** choose what Band activity (and the roster) lists: **Show** all decodes, CQs only, or CQs and 73s; **Only
   show** any of New DXCC, New grids, New on this band, Activators and New references (tick several to see any of
   them); and **Hide worked** (worked on any band, or on this band). The button lights up with the number of filters
-  on, and hovering it says what's showing. Stations calling you always show.
+  on, and hovering it says what's showing. Next to Band activity's title, "14 last slot · 9 hidden by filters" says
+  how many the filters are hiding, so a filtered band doesn't look dead. Stations calling you always show.
 - **Roster** turns Band activity into a call roster like GridTracker's: one line per station instead of every
   decode.
   - **Columns:** callsign, grid, country, US state (from the offline callsign database, Settings → Advanced),
@@ -1037,7 +1038,8 @@ On a phone the frequency is at the top and spots are cards. Settings → Display
   Android's Google backup copies them to your Google account. On a new or reset phone, DitDahDeck offers to put the
   log back. Settings → Sync & backup → Log backups shows the last backup and has **Save a copy to Drive…**.
 - **New versions:** DitDahDeck says when a newer version is out, with a button to get it (turn this off in
-  Settings → Display → Phone).
+  Settings → Display → Phone). After an update, **What's new** lists the changes since the version you had, in the
+  app (it works offline), with the full changelog a tap away.
 - **Wallpaper colors:** on Android 12 and newer, **Use the phone's wallpaper colors** gives DitDahDeck the accent
   color of your wallpaper.
 - **Widget:** add DitDahDeck to the home screen to see what you're activating and the QSO count, or the next contest.
@@ -1151,7 +1153,9 @@ Advanced → Usage statistics. The totals from everyone who said yes are at
 - **Uploads fail:** the logbook's badges show what went; the CAT traffic log shows the error from the service.
 - **Reporting a bug:** Settings → Advanced → **Save diagnostics report…** saves one text file with the app
   version, your radio and audio devices, recent errors, the CAT log and your settings (passwords, API keys and
-  email addresses are taken out). Attach it to the bug report.
+  email addresses are taken out). Attach it to the bug report, or use **Copy diagnostics** and paste the same report
+  into the issue or an email. For a radio that hasn't been confirmed yet, the notice that says so also offers
+  **Check controls**, which goes through Rig ▾ with you and fills in the radio report.
 
 Questions and bug reports are welcome on the project's
 [GitHub issues page](https://github.com/ivanemoore/ditdahdeck/issues), or by email to ivan@k7sty.com.

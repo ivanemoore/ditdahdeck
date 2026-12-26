@@ -51,7 +51,7 @@ export function noticeUpdated(version: string, existing: boolean): boolean {
   bar.addEventListener('click', (e) => {
     const k = (e.target as HTMLElement).closest<HTMLElement>('[data-u]')?.dataset.u;
     if (!k) return;
-    if (k === 'new') void openUrl(changesUrl(version));
+    if (k === 'new') void import('./whatsnewdlg').then((m) => m.showWhatsNew(last, version)).catch(() => void openUrl(changesUrl(version)));
     bar.remove();
   });
   document.body.append(bar);

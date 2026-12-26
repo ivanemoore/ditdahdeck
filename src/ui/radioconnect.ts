@@ -40,6 +40,8 @@ const inp = (sel: string) => $(sel) as HTMLInputElement;
 
 /** What this part of the app uses from the rest of main.ts (read when used, so start-up order doesn't matter). */
 export interface RadioConnectDeps {
+  /** Rig ▾ → Check controls (main.ts). */
+  checkControls?: () => void;
   readonly SILABS: number;
   readonly catLines: () => { dtr: boolean; rts: boolean; };
   catTransport: Transport | null;
@@ -196,7 +198,7 @@ async function attach(r: Radio & { stopCw?: () => void }, quiet = false): Promis
     void useRigAudio(r.state.model);
     // A radio not yet confirmed on real hardware: say so once, and ask for a report.
     const tl = (r as unknown as { transport?: { label?: string } }).transport?.label ?? '';
-    if (needsRadioNotice(D.settings.rig, tl) && !navigator.webdriver) setTimeout(() => showRadioNotice(D.settings.rig, rigInfo(D.settings.rig).label), 2500);
+    if (needsRadioNotice(D.settings.rig, tl) && !navigator.webdriver) setTimeout(() => showRadioNotice(D.settings.rig, rigInfo(D.settings.rig).label, r.controls && r.setControl ? () => D.checkControls?.() : undefined), 2500);
     if (D.settings.keepAwake && 'wakeLock' in navigator) { try { D.wakeLock = await navigator.wakeLock.request('screen'); } catch { /* not allowed */ } }
     return true;
   } catch (e) {
@@ -547,6 +549,9 @@ let keyerOpening: Promise<LineKeyer> | null = null;
 let keyPortsFound: { key: string; label: string }[] = [];
 /** This radio's own sound card (audiorig.ts): move the open radio audio and the Digital screen's output to it. */
 async function useRigAudio(model: string) {
+  // A rig profile for this radio that sets the sound card wins over the remembered one.
+  const prof = D.settings.activeProfile ? D.settings.profiles.find((p) => p.name === D.settings.activeProfile) : undefined;
+  if (prof && prof.rig === D.settings.rig && (prof.ft8Input || prof.ft8Output)) return;
   try {
     const { inputs, outputs } = await listAudioDevices();
     const ch = recallRigAudio(D.settings, inputs, outputs, guessRadioDevice);

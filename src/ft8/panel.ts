@@ -373,7 +373,7 @@ export function initFt8(deps: Ft8Deps) {
   // "Only show" (any of: new DXCC, new grids, new on this band, activators, new references) and "Hide worked".
   for (const el of document.querySelectorAll<HTMLInputElement>('#f8FiltMenu [data-bonly]')) el.checked = (S().bandOnly ?? []).includes(el.dataset.bonly as BandOnly);
   $<HTMLSelectElement>('f8HideWkd').value = S().bandHideWkd ?? 'off';
-  const refilter = () => { deps.save(); syncFiltBtn(); const ctx = huntCtx(); document.querySelectorAll<HTMLElement>('#f8List .f8row').forEach((el) => decorate(el, parse(el.dataset.msg ?? '', me().call), ctx)); renderRoster(); };
+  const refilter = () => { deps.save(); syncFiltBtn(); const ctx = huntCtx(); document.querySelectorAll<HTMLElement>('#f8List .f8row').forEach((el) => decorate(el, parse(el.dataset.msg ?? '', me().call), ctx)); renderRoster(); bandCount(); };
   $('f8FiltMenu').addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement;
     if (t.dataset.bonly) { S().bandOnly = [...document.querySelectorAll<HTMLInputElement>('#f8FiltMenu [data-bonly]')].filter((x) => x.checked).map((x) => x.dataset.bonly as BandOnly); refilter(); }
@@ -801,7 +801,6 @@ export function initFt8(deps: Ft8Deps) {
     const dt = Ft8Engine.medianDt(recentDts);
     $('f8Dt').textContent = dt === null ? 'DT —' : `DT ${dt >= 0 ? '+' : ''}${dt.toFixed(1)}`;
     $('f8Dt').classList.toggle('warn', dt !== null && Math.abs(dt) > 0.7);
-    $('f8BandN').textContent = `${heard.length} last slot`;
     laneSigs = laneSigs.concat(list.map((d) => ({ hz: d.freq, slot })));
     updateLanes();
     // Not when anyone is calling us this slot: they called on our current offset.
@@ -811,6 +810,7 @@ export function initFt8(deps: Ft8Deps) {
     for (const { p } of parsed) if (p.from && p.grid && /^[A-R]{2}\d{2}$/i.test(p.grid) && p.grid.toUpperCase() !== 'RR73') heardGrid.set(p.from, p.grid.toUpperCase());
     if (heardGrid.size > 3000) heardGrid.clear();
     bandGroup(slot, parsed, ctx);
+    bandCount();
     // Optional: the messages written on the waterfall, in the slot they were heard (CQs green, to me red).
     view.label(slot, parsed.map(({ d, p }) => ({
       hz: d.freq, text: d.msg,
@@ -979,6 +979,20 @@ export function initFt8(deps: Ft8Deps) {
     appendStick(list, g, 60);
   }
 
+  /** "14 last slot · 9 hidden by filters": so a filtered band doesn't look dead. */
+  function bandCount() {
+    const hid = (box: Element | null) => box?.querySelectorAll('.f8row.fhide').length ?? 0;
+    if (rosterOn()) {
+      const box = $('f8Roster'), n = box.querySelectorAll('.f8row').length, h = hid(box);
+      $('f8BandN').textContent = `${n} station${n === 1 ? '' : 's'}${h ? ` · ${h} hidden by filters` : ''}`;
+      return;
+    }
+    const last = $('f8List').lastElementChild;
+    if (!last?.classList.contains('f8grp')) { $('f8BandN').textContent = ''; return; }
+    const n = last.querySelectorAll('.f8row').length, h = hid(last);
+    $('f8BandN').textContent = `${n} last slot${h ? ` · ${h} hidden by filters` : ''}`;
+  }
+
   // ---------------- Call roster ----------------
   const roster = new Roster();
   const rosterOn = () => S().roster === true;
@@ -991,6 +1005,7 @@ export function initFt8(deps: Ft8Deps) {
     $('f8FollowBand').hidden = rosterOn();
     $<HTMLSelectElement>('f8RosterExp').value = String(S().rosterExpMin ?? 10);
     renderRoster();
+    bandCount();
   }
   const COLS: { k: RosterSort | ''; label: string; title?: string }[] = [
     { k: 'call', label: 'Call' }, { k: 'grid', label: 'Grid' }, { k: 'dxcc', label: 'Country' }, { k: '', label: 'State' },
@@ -1003,8 +1018,7 @@ export function initFt8(deps: Ft8Deps) {
     const box = $('f8Roster');
     const sortK = (S().rosterSort ?? 'last') as RosterSort, dir = S().rosterDir ?? 1;
     const rows = roster.rows(sortK, dir, (c) => dxccOf(c)?.name ?? '');
-    $('f8BandN').textContent = `${rows.length} station${rows.length === 1 ? '' : 's'}`;
-    if (!rows.length) { box.innerHTML = '<p class="hint pad">Stations appear here as they\'re heard, one line each. Click one to call it.</p>'; return; }
+    if (!rows.length) { $('f8BandN').textContent = ''; box.innerHTML = '<p class="hint pad">Stations appear here as they\'re heard, one line each. Click one to call it.</p>'; return; }
     const keep = box.scrollTop;
     const ctx = huntCtx(), heard = deps.heardMe?.() ?? new Set<string>(), now = Date.now(), exp = rosterExp();
     box.innerHTML = `<div class="rhdr">${COLS.map((c) => c.k ? `<button class="mini${c.k === sortK ? ' on' : ''}" data-rsort="${c.k}"${c.title ? ` title="${c.title}"` : ''}>${c.label}${c.k === sortK ? (dir === 1 ? ' ▾' : ' ▴') : ''}</button>` : `<span${c.title ? ` title="${c.title}"` : ''}>${c.label}</span>`).join('')}</div>`;
@@ -1021,6 +1035,7 @@ export function initFt8(deps: Ft8Deps) {
       box.append(el);
     }
     box.scrollTop = keep;
+    bandCount();
   }
   $('f8RosterTgl').addEventListener('click', () => { S().roster = !rosterOn(); deps.save(); applyRosterUi(); });
   $('f8RosterExp').addEventListener('change', (e) => { S().rosterExpMin = Number((e.target as HTMLSelectElement).value); deps.save(); renderRoster(); });

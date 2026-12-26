@@ -24,19 +24,13 @@ Things that have been asked for or considered but aren't in DitDahDeck yet, and 
 - **Not yet tried on air:** PSK31 and Feld Hell; Check controls with a real radio; the No audio bar on a real stall
   (only simulated); automatic Find spot in a real CQ run; the new Band activity filters and NEW PARK / NEW SUMMIT tags.
 - **Phone checks:** logging on the phone, putting QSOs in an activation there, the Heard me tap.
-- **Fixes found in the Dec 26 review:**
-  - New-reference tags only refresh when the number of QSOs changes; editing an existing QSO's reference doesn't
-    update them until restart. Key the cache on a log revision, not the count.
-  - A rig profile that sets audio loses to the radio's remembered sound card on connect. The profile should win.
-- **Release prep:** beta.4 release notes (the changelog's Next version is long: a short, readable summary); retake the
+- Done: the Dec 26 review fixes (new-reference tags refresh on edit; a profile's sound card wins) and the smaller
+  improvements (Check controls from the untested-radio notice, Copy diagnostics, What's new in the app, "hidden by
+  filters" count).
+- **Release prep:** beta.4 release notes (the changelog's Next version is long: a short, readable summary; tidy its
+  entries into one style, since What's new now shows them in the app); retake the
   guide and Play Store screenshots (Auto Find spot, the Band activity filters, NEW tags, Check controls, No audio bar);
   version bump and release build when it's go.
-- **Smaller improvements:**
-  - The untested-radio notice asks testers to run Rig ▾ → Check controls and send the report.
-  - Settings → Copy diagnostics: version, radio, OS, sound devices and the last 200 CAT lines (keys and passwords
-    stripped), for bug reports.
-  - "What's new" on the first launch after an update, from the changelog.
-  - Band activity says when filters are hiding decodes ("12 hidden by filters"), so a filtered band doesn't look dead.
 
 **What makes it 1.0** rather than another beta: no serious open bugs from testers; the Play closed test requirement
 met (12 testers opted in for 14 days in a row); the main radios confirmed; Linux tried with radio audio (Windows done). The

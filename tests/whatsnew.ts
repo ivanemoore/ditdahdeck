@@ -1,0 +1,20 @@
+// "What's new" after an update (whatsnew.ts): the changelog sections between two versions.
+import { readFileSync } from 'node:fs';
+import { changesSince, itemHtml, parseChangelog } from '../src/whatsnew';
+
+let fail = 0;
+const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail++; };
+const md = `# Changelog\n\nIntro.\n\n## Next version\n- **New thing:** it\n  goes on here.\n- Plain <one>\n\n## 1.0.0-beta.3\n- B3 a\n\n## 1.0.0-beta.2\n- B2 a\n- B2 b\n\n## 0.52.0\n- old\n`;
+const secs = parseChangelog(md);
+ok(secs.length === 4 && secs[0].items[0] === '**New thing:** it goes on here.', 'sections, with wrapped items joined');
+const a = changesSince(md, '1.0.0-beta.2', '1.0.0-beta.4');
+ok(a.map((s) => s.version).join() === '1.0.0-beta.4,1.0.0-beta.3', 'from beta.2 to beta.4: Next version counts as beta.4, and beta.3');
+const b = changesSince(md, '1.0.0-beta.3', '1.0.0-beta.3');
+ok(b.length === 0, 'nothing new when the version is the same');
+const c = changesSince(md.replace('## Next version', '## 1.0.0-beta.4'), '0.52.0', '1.0.0-beta.4');
+ok(c.length === 3, 'a released changelog: every version since');
+ok(itemHtml('**New** `x` <b>') === '<b>New</b> <code>x</code> &lt;b&gt;', 'item HTML escaped, bold and code kept');
+const real = changesSince(readFileSync('CHANGELOG.md', 'utf8'), '1.0.0-beta.3', '1.0.0-beta.4');
+ok(real.length === 1 && real[0].items.length > 5, `the real changelog's Next version reads as beta.4 (${real[0]?.items.length} items)`);
+console.log(fail ? `\n${fail} failed` : "\nAll what's new tests passed");
+process.exit(fail ? 1 : 0);

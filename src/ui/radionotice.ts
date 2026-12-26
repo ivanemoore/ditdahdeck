@@ -15,16 +15,17 @@ export function needsRadioNotice(rig: string, transportLabel: string): boolean {
   try { return !localStorage.getItem(key(rig)); } catch { return false; }
 }
 
-export function showRadioNotice(rig: string, name: string) {
+export function showRadioNotice(rig: string, name: string, checkControls?: () => void) {
   try { localStorage.setItem(key(rig), new Date().toISOString().slice(0, 10)); } catch { /* storage off */ }
   if (document.getElementById('radioNotice')) return;
   const bar = document.createElement('div');
   bar.id = 'radioNotice'; bar.className = 'updbar';
-  bar.innerHTML = `<span>The ${esc(name)} hasn't been confirmed on real hardware with DitDahDeck yet (it was written from the manual and tested against a simulator). Please tell us what works and what doesn't.</span><button type="button" class="sm primary" data-n="report">Report how it went</button><button type="button" class="sm" data-n="ok">OK</button>`;
+  bar.innerHTML = `<span>The ${esc(name)} hasn't been confirmed on real hardware with DitDahDeck yet (it was written from the manual and tested against a simulator). Please tell us what works and what doesn't. ${checkControls ? 'Check controls goes through the Rig ▾ controls with you (a few minutes) and fills in the report.' : ''}</span>${checkControls ? '<button type="button" class="sm primary" data-n="check">Check controls</button>' : ''}<button type="button" class="sm${checkControls ? '' : ' primary'}" data-n="report">Report how it went</button><button type="button" class="sm" data-n="ok">OK</button>`;
   bar.addEventListener('click', (e) => {
     const k = (e.target as HTMLElement).closest<HTMLElement>('[data-n]')?.dataset.n;
     if (!k) return;
     if (k === 'report') void openUrl(RADIO_REPORT_URL);
+    if (k === 'check') checkControls?.();
     bar.remove();
   });
   document.body.append(bar);

@@ -10,7 +10,7 @@ import type { Mode, Radio, RadioState, RigControl, Transport } from './radio/typ
 import { emptyState } from './radio/types';
 import { defaultCwKeyer, defaultTuning, load, save, settingsLoadNote, rigInfo, type CwKeyerSettings, type RigModel, type RigProfile, type Settings } from './settings';
 import { AndroidUsbTransport, WebSerialTransport, canSendUdp, platform, serialSupported } from './platform';
-import { adifMode, defaultRst, loadFullLog, loadLog, logLoadReport, newId, saveLog, type Qso } from './log/qso';
+import { adifMode, defaultRst, loadFullLog, loadLog, logLoadReport, newId, onLogSaved, saveLog, type Qso } from './log/qso';
 import { backfillDistance } from './log/logview';
 import { WsjtxBroadcaster } from './net/udplog';
 import { adifToQso, parseAdif } from './log/adif';
@@ -748,6 +748,7 @@ function huntedParks(): Set<string> {
 const isNewPark = (ref: string) => { const h = huntedParks(); return h.size > 0 && /^[A-Z0-9]{1,4}-\d{4,5}$/.test(ref) && !h.has(ref.toUpperCase()); };
 /** New references for every program (refs/newref.ts), from the log and the hunted-parks list. */
 let refCtxCache: { n: number; ctx: NewRefCtx } | null = null;
+onLogSaved(() => { refCtxCache = null; }); // an edited reference counts too, not just a new QSO
 function newRefCtx(): NewRefCtx {
   const all = allQsos();
   const n = all.length + importedParks.length;
@@ -1264,6 +1265,7 @@ setInterval(() => {
 // radioconnect: src/ui/radioconnect.ts
 type radioconnectUiT = ReturnType<typeof initRadioConnect>;
 const radioconnectUi: radioconnectUiT = initRadioConnect({
+  checkControls: () => startControlCheck(),
   get SILABS() { return SILABS; },
   get catLines() { return catLines; },
   get catTransport() { return catTransport; }, set catTransport(v) { catTransport = v; },
@@ -1586,11 +1588,7 @@ $('#btnRigPanel').addEventListener('click', () => {
 });
 $('#rigPanel').addEventListener('click', async (e) => {
   if ((e.target as HTMLElement).closest('[data-atu]')) { void rigAuto.tune(); return; }
-  if ((e.target as HTMLElement).closest('[data-ccheck]')) {
-    rigTouchedAt = Date.now() + 600_000; // no panel refresh while checking
-    openControlCheck({ radio: () => radio, values: () => rigVals, setValue: (id, v) => { rigVals[id] = v; }, version: __APP_VERSION__, onDone: () => { rigTouchedAt = 0; renderRigPanel(); void refreshRigPanel(true); } });
-    return;
-  }
+  if ((e.target as HTMLElement).closest('[data-ccheck]')) { startControlCheck(); return; }
   if ((e.target as HTMLElement).closest('[data-vfo]')) {
     if (radio) { await radio.selectVfo(st.vfo === 'A' ? 'B' : 'A').catch((err: Error) => log('err', err.message)); setTimeout(renderRigPanel, 400); }
     return;
@@ -1617,6 +1615,15 @@ $('#rigPanel').addEventListener('change', async (e) => {
   const v = Number(el.value);
   try { await radio.setControl(el.dataset.rc, v); rigVals[el.dataset.rc] = v; } catch (err) { flash((err as Error).message, true); }
 });
+
+/** Rig ▾ → Check controls (also offered by the untested-radio notice). */
+function startControlCheck() {
+  if (!radio?.controls) return;
+  rigTouchedAt = Date.now() + 600_000; // no panel refresh while checking
+  void refreshRigPanel(true).catch(() => undefined).finally(() => {
+    openControlCheck({ radio: () => radio, values: () => rigVals, setValue: (id, v) => { rigVals[id] = v; }, version: __APP_VERSION__, onDone: () => { rigTouchedAt = 0; renderRigPanel(); void refreshRigPanel(true); } });
+  });
+}
 
 // ---- Profiles ----
 function currentProfile(name: string): RigProfile {
@@ -2194,7 +2201,7 @@ setTimeout(() => setup.maybeFirstRun(), 400);
     <div class="row"><label>Use <select id="usbCardSel"><option value="">The first USB sound card</option></select></label><span class="hint">With two plugged in (the radio's own and a Digirig on its DATA jack, say), pick the one for the radio's audio.</span></div>
     <div class="row"><button type="button" class="sm" id="btnUsbVolCheck">Check</button><button type="button" class="sm" id="btnUsbVolSet">Set to full</button></div>
     <pre class="hint" id="usbVolOut" hidden style="white-space:pre-wrap"></pre>` : ''}
-    <div class="row"><button type="button" class="sm" id="btnDiag">Save diagnostics report…</button><button type="button" class="sm" id="btnDiagClear">Clear the error list</button><span class="hint" id="diagNote"></span></div>
+    <div class="row"><button type="button" class="sm" id="btnDiagCopy" title="Copy the same report to paste into a GitHub issue or an email (passwords, keys and email addresses left out)">Copy diagnostics</button><button type="button" class="sm" id="btnDiag">Save diagnostics report…</button><button type="button" class="sm" id="btnDiagClear">Clear the error list</button><span class="hint" id="diagNote"></span></div>
     <p class="hint">For bug reports: one text file with the app version, your radio and audio devices, recent errors, the CAT log and your settings, with passwords, API keys and email addresses taken out. Errors are only kept on this device; nothing is sent anywhere unless you send the file yourself.</p>`;
   settingsPane('field').append(...sec.children);
   const note = () => { const n = loadErrors().length; $('#diagNote').textContent = n ? `${n} error${n === 1 ? '' : 's'} recorded` : 'No errors recorded'; };
@@ -2234,7 +2241,7 @@ setTimeout(() => setup.maybeFirstRun(), 400);
   if (cardSel) { $('#btnSettings').addEventListener('click', () => void fillCards()); void fillCards(); }
   document.getElementById('btnUsbVolCheck')?.addEventListener('click', () => void usbVol(false));
   document.getElementById('btnUsbVolSet')?.addEventListener('click', () => void usbVol(true));
-  $('#btnDiag').addEventListener('click', async () => {
+  const buildDiag = async () => {
     let audio = { inputs: [] as string[], outputs: [] as string[], notes: [...audioNotes] };
     try { const a = await listAudioDevices(); audio = { ...audio, inputs: a.inputs.map((x) => x.label), outputs: a.outputs.map((x) => x.label) }; } catch { /* no permission */ }
     const u = await usbAudioInfo();
@@ -2246,6 +2253,15 @@ setTimeout(() => setup.maybeFirstRun(), 400);
       version: __APP_VERSION__, platform, userAgent: navigator.userAgent, settings, radio: { ...st, rig: settings.rig },
       audio, catLog: [...consoleEl.children].map((x) => x.textContent ?? ''), qsoCount: qsos.length, importedCount: history.qsos.length,
     });
+    return text;
+  };
+  $('#btnDiagCopy').addEventListener('click', async (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    const say = (t: string) => { b.textContent = t; setTimeout(() => { b.textContent = 'Copy diagnostics'; }, 2500); };
+    try { await navigator.clipboard.writeText(await buildDiag()); say('Copied: paste it in your report'); } catch { say('Couldn\'t copy'); }
+  });
+  $('#btnDiag').addEventListener('click', async () => {
+    const text = await buildDiag();
     const name = `ditdahdeck-diagnostics-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`;
     const nat = platform === 'electron' ? window.ditdahdeckNative : undefined;
     if (nat?.saveTextAs) { const p = await nat.saveTextAs(name, text); if (p) flash(`Saved ${p}`); }

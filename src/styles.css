@@ -1986,3 +1986,7 @@ tr.flashrow td { animation: flashrow 2.4s ease-out; }
 .noaudiobar { display: flex; align-items: center; gap: 10px; padding: 4px 10px; background: #5c1d1d; color: #ffd7d7; font-size: 12px; }
 .noaudiobar[hidden] { display: none; }
 .noaudiobar span { flex: 1; }
+#dlgWhatsNew { width: min(640px, 94vw); }
+#dlgWhatsNew .wnbody { max-height: 60vh; overflow: auto; margin: 8px 0; }
+#dlgWhatsNew .wnbody h3 { margin: 10px 0 4px; }
+#dlgWhatsNew .wnbody li { margin: 4px 0; line-height: 1.4; }
