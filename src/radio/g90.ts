@@ -172,7 +172,7 @@ export class G90 implements Radio {
     hz = Math.round(Math.max(500_000, Math.min(30_000_000, hz)));
     this.hold();
     this.update({ freqHz: hz });
-    await this.link.set(0x05, freqToBcd(hz));
+    await this.link.set(0x05, freqToBcd(hz), true);
   }
 
   async setMode(m: Mode) {
@@ -183,7 +183,7 @@ export class G90 implements Radio {
     if (data && this.data26 !== false) {
       // U-D / L-D: mode, data on, filter 1 (Xiegu CI-V reference: "26 00 00 01 01" = LSB, data, filter 1).
       try {
-        await this.link.set(0x26, [0x00, code, 0x01, 0x01]);
+        await this.link.set(0x26, [0x00, code, 0x01, 0x01], true);
         this.data26 = true;
         this.dataOn = true;
         this.update({ mode: m });
@@ -197,7 +197,7 @@ export class G90 implements Radio {
       // Every other mode (USB, LSB, CW, CW-R, AM) with the same command, data off: some G90s don't act on the
       // plain mode command (0x06), and from U-D it may only change the sideband.
       try {
-        await this.link.set(0x26, [0x00, code, 0x00, 0x01]);
+        await this.link.set(0x26, [0x00, code, 0x00, 0x01], true);
         this.data26 = true;
         this.dataOn = false;
         this.update({ mode: m });
@@ -208,11 +208,11 @@ export class G90 implements Radio {
     this.dataOn = false;
     this.update({ mode: data ? (m === 'DATA-U' ? 'USB' : 'LSB') : m });
     // With the filter byte, as Hamlib sends it; without, if the radio refuses that.
-    try { await this.link.set(0x06, [code, 0x01]); } catch { await this.link.set(0x06, [code]); }
+    try { await this.link.set(0x06, [code, 0x01], true); } catch { await this.link.set(0x06, [code], true); }
   }
 
   async setPtt(on: boolean) {
-    await this.link.set(0x1c, [0x00, on ? 0x01 : 0x00]);
+    await this.link.set(0x1c, [0x00, on ? 0x01 : 0x00], true);
     this.update({ tx: on, ...(on ? {} : { poMeter: null, swrMeter: null }) });
   }
 

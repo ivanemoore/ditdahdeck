@@ -3,7 +3,7 @@ import { noteHubTx, reopen as reopenAudio, hubState } from '../audiohub';
 import { recallRigAudio, rememberRigAudio } from '../audiorig';
 import { needsRadioNotice, showRadioNotice } from './radionotice';
 import { AndroidKeyPort, AndroidUsbTransport, TcpTransport, WebSerialKeyPort, WebSerialTransport, listUsbSerial, pickSerial, platform, serialSupported, setUsbChooser, usbKey, usbLabel } from '../platform';
-import { isFt817Family, isIcom, isNetRig, NET_PORTS, save, rigInfo, defaultPtt, lineStates, methodLine, type Settings, type RigModel } from '../settings';
+import { isFt817Family, isIcom, isNetRig, NET_PORTS, pollMsFor, save, rigInfo, defaultPtt, lineStates, methodLine, type Settings, type RigModel } from '../settings';
 import { defaultManualRig, ManualRadio } from '../radio/manual';
 import { BluetoothTransport, isAndroid, listBluetooth } from '../android';
 import { FlrigRadio } from '../radio/flrig';
@@ -308,12 +308,13 @@ $('#btnDemo').addEventListener('click', () => {
 });
 function makeRadio(t: Transport): Radio & { stopCw?: () => void } {
   D.catTransport = t;
+  const pollMs = pollMsFor(D.settings.pollRate);
   const ic = icomModel(D.settings.rig);
-  if (ic) return new Icom(t, ic, { address: D.settings.civAddr });
-  if (isXiegu(D.settings.rig)) { const m = XIEGU_MODELS[D.settings.rig as XieguModelId]; return new G90(t, { model: m, address: D.settings.civAddr ?? m.address }); }
-  if (isFt817Family(D.settings.rig)) return new Ft817(t, D.settings.rig);
-  if (isKenwoodFamily(D.settings.rig)) return new Kenwood(t, { model: D.settings.rig });
-  return D.settings.rig === 'qmx' ? new Qmx(t) : D.settings.rig === 'trusdx' ? new TrUsdx(t) : new Ft710(t, { cwMemorySlot: D.settings.cwSlot, model: yaesuModel(isYaesuNew(D.settings.rig) ? D.settings.rig : 'ft710') });
+  if (ic) return new Icom(t, ic, { address: D.settings.civAddr, pollMs });
+  if (isXiegu(D.settings.rig)) { const m = XIEGU_MODELS[D.settings.rig as XieguModelId]; return new G90(t, { model: m, address: D.settings.civAddr ?? m.address, pollMs }); }
+  if (isFt817Family(D.settings.rig)) return new Ft817(t, D.settings.rig, { pollMs });
+  if (isKenwoodFamily(D.settings.rig)) return new Kenwood(t, { model: D.settings.rig, pollMs });
+  return D.settings.rig === 'qmx' ? new Qmx(t, { pollMs }) : D.settings.rig === 'trusdx' ? new TrUsdx(t, { pollMs }) : new Ft710(t, { cwMemorySlot: D.settings.cwSlot, model: yaesuModel(isYaesuNew(D.settings.rig) ? D.settings.rig : 'ft710'), pollMs });
 }
 /** Fit the rig bar to what the connected radio can do. */
 function applyCaps(r: Radio) {

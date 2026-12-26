@@ -83,6 +83,8 @@ export interface Settings {
     /** How often spots are fetched (s); default 60. */ refreshSec?: number;
     /** Hide spots farther than this (in the units picked: mi or km); 0 = no limit. */ maxDist?: number };
   events: EventDef[];
+  /** How often the radio is read: fast 200 ms, normal (the radio's default), slow 500 ms, very slow 1 s. */
+  pollRate?: 'fast' | 'normal' | 'slow' | 'vslow';
   /** Each radio's own sound card, by device name (audiorig.ts). */
   audioByRig?: Record<string, { in?: string; out?: string }>;
   waterfall: {
@@ -516,3 +518,6 @@ export const RIG_MODELS_SORTED: typeof RIG_MODELS = [...RIG_MODELS].sort((a, b) 
 
 /** The operating screen: SSB, CW or Digital. */
 export type OpMode = 'ssb' | 'cw' | 'digi';
+
+/** Settings → Radio → Polling: how often the radio is read, ms (undefined: the radio's own default, 200–300 ms). */
+export const pollMsFor = (rate: string | undefined): number | undefined => (rate === 'fast' ? 200 : rate === 'slow' ? 500 : rate === 'vslow' ? 1000 : undefined);

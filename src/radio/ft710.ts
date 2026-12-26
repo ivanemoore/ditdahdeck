@@ -272,7 +272,7 @@ export class Ft710 implements Radio {
     this.hold();
     this.update({ freqHz: hz });
     const cmd = this.state.vfo === 'B' ? 'FB' : 'FA';
-    await this.link.send(`${cmd}${String(hz).padStart(9, '0')};`);
+    await this.link.send(`${cmd}${String(hz).padStart(9, '0')};`, true);
   }
 
   async setMode(m: Mode): Promise<void> {
@@ -280,12 +280,12 @@ export class Ft710 implements Radio {
     if (!code) throw new Error(`Mode ${m} not supported on the ${this.model.label}`);
     this.hold();
     this.update({ mode: m });
-    await this.link.send(`MD0${code};`);
+    await this.link.send(`MD0${code};`, true);
   }
 
   async setPtt(on: boolean): Promise<void> {
     if (!on) this.cwAbort = true;
-    await this.link.send(on ? 'TX1;' : 'TX0;');
+    await this.link.send(on ? 'TX1;' : 'TX0;', true);
     this.update({ tx: on });
   }
 

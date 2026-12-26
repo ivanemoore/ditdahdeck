@@ -8,6 +8,7 @@
 // Power can't be set over CAT (only through the radio's EEPROM, which DitDahDeck doesn't touch), and there is no
 // keyer-text command. Data modes use DIG, whose sideband (USER-U etc.) is chosen in the radio's menu.
 import { emptyState, type Mode, type Radio, type RadioCapabilities, type RadioState, type RigControl, type Transport } from './types';
+import { CmdQueue } from './cmdqueue';
 
 export type Ft817Model = 'ft817' | 'ft857' | 'ft897';
 const LABELS: Record<Ft817Model, string> = { ft817: 'FT-817 / FT-818', ft857: 'FT-857', ft897: 'FT-897' };
@@ -46,7 +47,7 @@ export class Ft817 implements Radio {
   onLog: ((dir: 'tx' | 'rx' | 'info' | 'err', text: string) => void) | null = null;
   private buf: number[] = [];
   private waiter: (() => void) | null = null;
-  private chain: Promise<unknown> = Promise.resolve();
+  private queue = new CmdQueue();
   private polling = false;
   private holdUntil = 0;
   private misses = 0;
@@ -68,7 +69,7 @@ export class Ft817 implements Radio {
   private hex = (b: ArrayLike<number>) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(' ');
 
   /** One command, and (when `reply` > 0) its answer; serialised so answers can't get mixed up. */
-  private cmd(bytes: number[], reply = 0): Promise<number[]> {
+  private cmd(bytes: number[], reply = 0, urgent = false): Promise<number[]> {
     const run = async () => {
       this.buf = [];
       this.onLog?.('tx', this.hex(bytes));
@@ -85,9 +86,7 @@ export class Ft817 implements Radio {
       this.onLog?.('rx', this.hex(out));
       return out;
     };
-    const p = this.chain.then(run, run);
-    this.chain = p.catch(() => undefined);
-    return p;
+    return this.queue.run(run, urgent);
   }
 
   private async readFreqMode() {
@@ -147,17 +146,17 @@ export class Ft817 implements Radio {
   async setFrequency(hz: number): Promise<void> {
     hz = Math.round(Math.max(100_000, Math.min(470_000_000, hz)) / 10) * 10;
     this.hold(); this.update({ freqHz: hz });
-    await this.cmd([...freqToBcd4(hz), 0x01]);
+    await this.cmd([...freqToBcd4(hz), 0x01], 0, true);
   }
   async setMode(m: Mode): Promise<void> {
     const code = MODE_TO_CODE[m];
     if (code === undefined) throw new Error(`Mode ${m} isn't available on the ${LABELS[this.model]}`);
     this.digiLower = m === 'DATA-L';
     this.hold(); this.update({ mode: m });
-    await this.cmd([code, 0, 0, 0, 0x07]);
+    await this.cmd([code, 0, 0, 0, 0x07], 0, true);
   }
   async setPtt(on: boolean): Promise<void> {
-    await this.cmd([0, 0, 0, 0, on ? 0x08 : 0x88]);
+    await this.cmd([0, 0, 0, 0, on ? 0x08 : 0x88], 0, true);
     this.update({ tx: on });
   }
   async setPower(_w: number): Promise<void> {

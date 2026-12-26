@@ -4,6 +4,7 @@
 // negative error). f / F frequency, m / M mode and passband, t / T PTT, v VFO, l / L levels (RFPOWER 0–1, STRENGTH dB
 // over S9, RFPOWER_METER, SWR, KEYSPD), b send Morse, \stop_morse.
 import { emptyState, type Mode, type Radio, type RadioCapabilities, type RadioState, type Transport } from './types';
+import { CmdQueue } from './cmdqueue';
 
 const TO_HAMLIB: Partial<Record<Mode, string>> = {
   LSB: 'LSB', USB: 'USB', CW: 'CW', 'CW-R': 'CWR', AM: 'AM', FM: 'FM', 'DATA-U': 'PKTUSB', 'DATA-L': 'PKTLSB', RTTY: 'RTTY', 'RTTY-R': 'RTTYR',
@@ -26,7 +27,7 @@ class LineLink {
   private buf = '';
   private lines: string[] = [];
   private waiter: (() => void) | null = null;
-  private chain: Promise<unknown> = Promise.resolve();
+  private queue = new CmdQueue();
   onLog: ((dir: 'tx' | 'rx', t: string) => void) | null = null;
   timeoutMs = 1500;
   constructor(private t: Transport) {
@@ -46,8 +47,8 @@ class LineLink {
     return this.lines.shift()!;
   }
   /** Send a command; read `n` value lines (a "RPRT -x" instead means an error). Set commands: n = 0 reads the RPRT. */
-  cmd(text: string, n: number): Promise<string[]> {
-    const run = this.chain.then(async () => {
+  cmd(text: string, n: number, urgent = false): Promise<string[]> {
+    return this.queue.run(async () => {
       this.lines = [];
       this.onLog?.('tx', text);
       await this.t.write(new TextEncoder().encode(`${text}\n`));
@@ -61,9 +62,7 @@ class LineLink {
       const out = [first];
       while (out.length < n) out.push(await this.line(deadline));
       return out;
-    });
-    this.chain = run.catch(() => undefined);
-    return run;
+    }, urgent);
   }
 }
 
@@ -150,14 +149,14 @@ export class RigctldRadio implements Radio {
     await this.transport.close();
     this.update({ connected: false, tx: false });
   }
-  async setFrequency(hz: number) { this.hold(); this.update({ freqHz: Math.round(hz) }); await this.link.cmd(`F ${Math.round(hz)}`, 0); }
+  async setFrequency(hz: number) { this.hold(); this.update({ freqHz: Math.round(hz) }); await this.link.cmd(`F ${Math.round(hz)}`, 0, true); }
   async setMode(m: Mode) {
     const h = TO_HAMLIB[m];
     if (!h) throw new Error(`Mode ${m} isn't available through rigctld`);
     this.hold(800); this.update({ mode: m });
-    await this.link.cmd(`M ${h} 0`, 0); // passband 0: the radio's default for the mode
+    await this.link.cmd(`M ${h} 0`, 0, true); // passband 0: the radio's default for the mode
   }
-  async setPtt(on: boolean) { await this.link.cmd(`T ${on ? 1 : 0}`, 0); this.update({ tx: on, ...(on ? {} : { poMeter: null, swrMeter: null }) }); }
+  async setPtt(on: boolean) { await this.link.cmd(`T ${on ? 1 : 0}`, 0, true); this.update({ tx: on, ...(on ? {} : { poMeter: null, swrMeter: null }) }); }
   async setPower(w: number) {
     w = Math.max(1, Math.min(this.maxW, Math.round(w)));
     this.update({ powerW: w });

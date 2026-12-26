@@ -169,7 +169,7 @@ export class Icom implements Radio {
     hz = Math.round(Math.max(30_000, Math.min(1_400_000_000, hz)));
     this.hold();
     this.update({ freqHz: hz });
-    await this.link.set(0x05, freqToBcd(hz));
+    await this.link.set(0x05, freqToBcd(hz), true);
   }
 
   async setMode(m: Mode) {
@@ -179,14 +179,14 @@ export class Icom implements Radio {
     this.hold(800);
     this.update({ mode: m });
     if (this.has26) {
-      try { await this.link.set(0x26, [0x00, code, data ? 0x01 : 0x00, 0x01]); return; } catch { this.has26 = false; }
+      try { await this.link.set(0x26, [0x00, code, data ? 0x01 : 0x00, 0x01], true); return; } catch { this.has26 = false; }
     }
-    await this.link.set(0x06, [code, 0x01]);
+    await this.link.set(0x06, [code, 0x01], true);
     if (data) this.onLog?.('err', `This ${this.model.name} didn't take the data mode over CAT: using ${m === 'DATA-U' ? 'USB' : 'LSB'}`);
   }
 
   async setPtt(on: boolean) {
-    await this.link.set(0x1c, [0x00, on ? 0x01 : 0x00]);
+    await this.link.set(0x1c, [0x00, on ? 0x01 : 0x00], true);
     this.update({ tx: on, ...(on ? {} : { poMeter: null, swrMeter: null }) });
   }
 

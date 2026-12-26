@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- PTT, frequency and mode changes go ahead of waiting reads on every radio link (CI-V, Yaesu/Kenwood/QMX ASCII, FT-817 binary, rigctld), so a transmission never waits behind a Rig panel refresh. Settings → Radio → Polling: Normal, Fast (200 ms), Slow (500 ms) or Very slow (1 s).
 - Never stuck transmitting: every transmission has a time limit (FT8 20 s, FT4 12 s, PSK/RTTY/Olivia/Hell the message plus 15 s, WSPR 130 s, otherwise 3 minutes), and all transmit paths now go through it; the desktop app's main process restarts a page that stops answering while transmitting (releasing PTT); connecting always sends PTT off. The guide also recommends turning on the radio's own time-out timer.
 - CW by audio tone, no cable (Settings → Radio → CW sending): for radios with no CW over CAT (the G90, the (tr)uSDX…), keyboard CW goes out as a clean keyed tone in the data mode with CAT PTT, the dial set so the signal lands on the frequency you're listening to, and the radio goes back to CW after each message.
 - What's new after an update now opens in the app (works offline): the changes since the version you had.

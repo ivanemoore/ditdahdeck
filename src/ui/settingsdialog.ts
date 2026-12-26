@@ -275,6 +275,7 @@ function fillSettingsForm() {
   ($('#sARate') as HTMLSelectElement).value = String(D.settings.audioRate || 0);
   inp('#sPwrWarn').value = D.settings.powerWarnW ? String(D.settings.powerWarnW) : '';
   ($('#sStop') as HTMLSelectElement).value = String(D.settings.stopBits);
+  ($('#sPoll') as HTMLSelectElement).value = D.settings.pollRate ?? 'normal';
   updateRigNote(); // after baud and stop bits: the G90's are fixed
   ($('#sSlot') as HTMLSelectElement).value = String(D.settings.cwSlot);
   ($('#sCwKey') as HTMLSelectElement).value = D.settings.cwKey.method;
@@ -499,6 +500,9 @@ function applySettingsForm(final: boolean) {
   { const r = Number(($('#sARate') as HTMLSelectElement).value) || 0;
     if (r !== D.settings.audioRate) { D.settings.audioRate = r; setAudioRate(r); void D.strip.restartRadioAudio(); } }
   D.settings.stopBits = Number(($('#sStop') as HTMLSelectElement).value) as 1 | 2;
+  { const pr = ($('#sPoll') as HTMLSelectElement).value as NonNullable<Settings['pollRate']>;
+    if (final && pr !== (D.settings.pollRate ?? 'normal') && D.st.connected) D.flash('The new polling rate takes effect the next time you connect');
+    D.settings.pollRate = pr; }
   D.settings.cwSlot = Number(($('#sSlot') as HTMLSelectElement).value) as Settings['cwSlot'];
   D.settings.keepAwake = inp('#sAwake').checked;
   D.settings.autoReconnect = inp('#sReconnect').checked;
@@ -608,6 +612,7 @@ function updateRigNote() {
   // Baud and stop bits don't matter over the QMX's USB; a radio without CAT has no port at all.
   const manual = id === 'manual', net = isNetRig(id);
   for (const sel of ['#sBaud', '#sStop']) ($(sel).closest('label') as HTMLElement).hidden = id === 'qmx' || manual || net;
+  ($('#sPoll').closest('label') as HTMLElement).hidden = manual || net; // network radios and no-CAT have their own pace
   $('#manualBox').hidden = !manual;
   $('#netBox').hidden = !net;
   $('#civBox').hidden = !isIcom(id) && !isXiegu(id);

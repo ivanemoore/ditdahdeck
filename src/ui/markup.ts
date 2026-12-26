@@ -601,6 +601,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow" title="Before a digital or CW transmission above this power, DitDahDeck asks first. Blank = half the radio's maximum.">Ask above (W) <input id="sPwrWarn" type="number" min="1" max="200" placeholder="½ max" /></label>
       <label class="grow">CAT baud <select id="sBaud">${[4800, 9600, 19200, 38400, 57600, 115200].map((b) => `<option>${b}</option>`).join('')}</select></label>
       <label class="grow">Stop bits <select id="sStop"><option>1</option><option>2</option></select></label>
+      <label class="grow" title="How often DitDahDeck reads the radio (frequency, mode, meters). Slower suits Bluetooth, a busy USB hub or an older radio; faster gives quicker meters. PTT and frequency changes always go ahead of reads. Takes effect the next time you connect">Polling <select id="sPoll"><option value="normal">Normal (radio's default)</option><option value="fast">Fast (200 ms)</option><option value="slow">Slow (500 ms)</option><option value="vslow">Very slow (1 s)</option></select></label>
       <label class="grow" id="sSlotWrap">CW buffer memory (Yaesu) <select id="sSlot">${[1, 2, 3, 4, 5].map((n) => `<option>${n}</option>`).join('')}</select></label>
     </div>
     <div id="netBox" class="row" hidden>

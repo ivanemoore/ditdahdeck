@@ -282,6 +282,15 @@ its speaker and mic jacks to the computer or an audio interface (such as a Digir
 Radio → Audio. Power follows the supply voltage, and CW text can't be sent over CAT (use DTR or RTS keying). Its
 own audio-over-USB stream (what the truSDX drivers use) isn't supported yet.
 
+### How DitDahDeck talks to the radio
+
+Commands go to the radio one at a time, each answer matched to its command, so reads and writes never collide.
+**PTT, frequency and mode changes go ahead of any waiting reads** (a Rig panel refresh, say): they wait for at most
+the one command already on its way. After you change something, reading pauses for a moment so an older answer can't
+snap the display back. **Settings → Radio → Polling** sets how often the radio is read: Normal (the radio's default,
+200–300 ms), Fast (200 ms), Slow (500 ms, good for Bluetooth, a busy USB hub or an older radio) or Very slow (1 s).
+It takes effect the next time you connect. A radio that stops answering is read every 3 seconds until it's back.
+
 ### Never stuck transmitting
 
 DitDahDeck guards against leaving the radio keyed:

@@ -94,7 +94,7 @@ export class TrUsdx implements Radio {
   async setFrequency(hz: number): Promise<void> {
     hz = Math.round(Math.max(100_000, Math.min(30_000_000, hz)));
     this.hold(); this.update({ freqHz: hz });
-    await this.link.send(`FA${String(hz).padStart(11, '0')};`);
+    await this.link.send(`FA${String(hz).padStart(11, '0')};`, true);
   }
 
   async setMode(m: Mode): Promise<void> {
@@ -103,11 +103,11 @@ export class TrUsdx implements Radio {
     this.hold();
     this.digi = m === 'DATA-U';
     this.update({ mode: m });
-    await this.link.send(`MD${code};`);
+    await this.link.send(`MD${code};`, true);
   }
 
   async setPtt(on: boolean): Promise<void> {
-    await this.link.send(on ? 'TX;' : 'RX;');
+    await this.link.send(on ? 'TX;' : 'RX;', true);
     this.update({ tx: on });
   }
 

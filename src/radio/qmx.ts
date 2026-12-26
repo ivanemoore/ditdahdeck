@@ -163,7 +163,7 @@ export class Qmx implements Radio {
   async setFrequency(hz: number): Promise<void> {
     hz = Math.round(Math.max(100_000, Math.min(60_000_000, hz)));
     this.hold(); this.update({ freqHz: hz });
-    await this.link.send(`${this.state.vfo === 'B' ? 'FB' : 'FA'}${String(hz).padStart(11, '0')};`);
+    await this.link.send(`${this.state.vfo === 'B' ? 'FB' : 'FA'}${String(hz).padStart(11, '0')};`, true);
   }
 
   async setMode(m: Mode): Promise<void> {
@@ -172,13 +172,13 @@ export class Qmx implements Radio {
     this.hold();
     this.digi = m === 'DATA-U';
     this.update({ mode: m });
-    await this.link.send(`MD${code};`);
-    if (m === 'DATA-U' || m === 'USB' || m === 'LSB') { try { await this.link.send(m === 'DATA-U' ? 'SS0;' : 'SS2;'); } catch { /* CW-only firmware */ } }
+    await this.link.send(`MD${code};`, true);
+    if (m === 'DATA-U' || m === 'USB' || m === 'LSB') { try { await this.link.send(m === 'DATA-U' ? 'SS0;' : 'SS2;', true); } catch { /* CW-only firmware */ } }
   }
 
   async setPtt(on: boolean): Promise<void> {
     if (!on) this.cwAbort = true;
-    await this.link.send(on ? 'TQ1;' : 'TQ0;');
+    await this.link.send(on ? 'TQ1;' : 'TQ0;', true);
     this.update({ tx: on });
   }
 

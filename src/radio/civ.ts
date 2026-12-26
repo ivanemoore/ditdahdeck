@@ -1,6 +1,7 @@
 // Icom CI-V framing, used by the Xiegu G90 (and many Icom/Xiegu radios).
 // Frame: FE FE <to> <from> <cmd> [sub] [data…] FD.  Radio answers FB (OK) or FA (NG) to set commands.
 import type { Transport } from './types';
+import { CmdQueue } from './cmdqueue';
 
 export const CONTROLLER = 0xe0;
 export const ACK = 0xfb;
@@ -29,7 +30,7 @@ type Pending = { match: (f: CivFrame) => boolean; resolve: (f: CivFrame) => void
 export class CivLink {
   private buf: number[] = [];
   private pending: Pending | null = null;
-  private chain: Promise<unknown> = Promise.resolve();
+  private queue = new CmdQueue();
   onFrame: ((f: CivFrame) => void) | null = null;
   onLog: ((dir: 'tx' | 'rx', text: string) => void) | null = null;
   timeoutMs = 400;
@@ -60,14 +61,13 @@ export class CivLink {
     }
   }
 
-  private exclusive<T>(fn: () => Promise<T>): Promise<T> {
-    const run = this.chain.then(fn, fn);
-    this.chain = run.catch(() => undefined);
-    return run;
+  /** One command at a time; `urgent` (PTT and the like) goes ahead of waiting reads. */
+  private exclusive<T>(fn: () => Promise<T>, urgent = false): Promise<T> {
+    return this.queue.run(fn, urgent);
   }
 
   /** Send a command and wait for a reply that `match` accepts (or ACK/NAK for set commands). */
-  request(cmd: number, payload: number[] = [], match?: (f: CivFrame) => boolean): Promise<CivFrame> {
+  request(cmd: number, payload: number[] = [], match?: (f: CivFrame) => boolean, urgent = false): Promise<CivFrame> {
     return this.exclusive(() => new Promise<CivFrame>((resolve, reject) => {
       const bytes = [0xfe, 0xfe, this.radioAddr, CONTROLLER, cmd, ...payload, 0xfd];
       const m = match ?? ((f: CivFrame) => f.from === this.radioAddr && (f.cmd === cmd || f.cmd === ACK || f.cmd === NAK));
@@ -75,12 +75,12 @@ export class CivLink {
       this.pending = { match: m, resolve, reject, timer };
       this.onLog?.('tx', hex(bytes));
       this.t.write(new Uint8Array(bytes)).catch((e) => { clearTimeout(timer); this.pending = null; reject(e); });
-    }));
+    }), urgent);
   }
 
   /** Set command: resolves on ACK, rejects on NAK. */
-  async set(cmd: number, payload: number[] = []): Promise<void> {
-    const f = await this.request(cmd, payload, (fr) => fr.from === this.radioAddr && (fr.cmd === ACK || fr.cmd === NAK));
+  async set(cmd: number, payload: number[] = [], urgent = false): Promise<void> {
+    const f = await this.request(cmd, payload, (fr) => fr.from === this.radioAddr && (fr.cmd === ACK || fr.cmd === NAK), urgent);
     if (f.cmd === NAK) throw new Error(`Radio refused CI-V ${hex([cmd, ...payload])}`);
   }
 

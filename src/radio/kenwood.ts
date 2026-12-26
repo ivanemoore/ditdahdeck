@@ -307,7 +307,7 @@ export class Kenwood implements Radio {
   async setFrequency(hz: number): Promise<void> {
     hz = Math.round(Math.max(30_000, Math.min(60_000_000, hz)));
     this.hold(); this.update({ freqHz: hz });
-    await this.link.send(`${this.state.vfo === 'B' ? 'FB' : 'FA'}${String(hz).padStart(11, '0')};`);
+    await this.link.send(`${this.state.vfo === 'B' ? 'FB' : 'FA'}${String(hz).padStart(11, '0')};`, true);
   }
 
   async setMode(m: Mode): Promise<void> {
@@ -321,34 +321,34 @@ export class Kenwood implements Radio {
           const rev = m === 'DATA-L' || m === 'RTTY-R';
           this.elecraftDataMd = rev ? '9' : '6';
           this.digi = true;
-          await this.link.send(`MD${rev ? 9 : 6};`);
-          await this.link.send(`DT${data ? 0 : 1};`);
+          await this.link.send(`MD${rev ? 9 : 6};`, true);
+          await this.link.send(`DT${data ? 0 : 1};`, true);
         } else {
           this.elecraftDataMd = ''; this.digi = false;
-          await this.link.send(`MD${MODE_TO_CODE[m]};`);
+          await this.link.send(`MD${MODE_TO_CODE[m]};`, true);
         }
         return;
       }
       case 'om': { // TS-990: one letter for each mode, the data modes included
         const code = m === 'DATA-U' ? 'D' : m === 'DATA-L' ? 'C' : MODE_TO_CODE[m];
         this.digi = data;
-        await this.link.send(`OM0${code};`);
+        await this.link.send(`OM0${code};`, true);
         return;
       }
       case 'da': // TS-590/890: the mode, then the data flag
         this.digi = data;
-        await this.link.send(`MD${MODE_TO_CODE[this.baseMode(m)]};`);
-        if (data || m === 'USB' || m === 'LSB') await this.link.send(`DA${data ? 1 : 0};`);
+        await this.link.send(`MD${MODE_TO_CODE[this.baseMode(m)]};`, true);
+        if (data || m === 'USB' || m === 'LSB') await this.link.send(`DA${data ? 1 : 0};`, true);
         return;
       default: // TS-480: no data mode
         this.digi = data;
-        await this.link.send(`MD${MODE_TO_CODE[this.baseMode(m)]};`);
+        await this.link.send(`MD${MODE_TO_CODE[this.baseMode(m)]};`, true);
     }
   }
 
   async setPtt(on: boolean): Promise<void> {
     if (!on) this.cwAbort = true;
-    await this.link.send(on ? (this.m.txData && this.digi ? 'TX1;' : 'TX;') : 'RX;');
+    await this.link.send(on ? (this.m.txData && this.digi ? 'TX1;' : 'TX;') : 'RX;', true);
     this.update(on ? { tx: true } : { tx: false, poMeter: null, swrMeter: null, swrLabel: '' });
   }
 

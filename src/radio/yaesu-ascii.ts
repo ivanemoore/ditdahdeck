@@ -1,6 +1,7 @@
 // Shared plumbing for Yaesu "new CAT" ASCII radios (FT-710, FTDX10, FT-991A, FTDX101...).
 // Commands look like "FA014074000;"  — two letters, parameters, ';' terminator.
 import type { Transport } from './types';
+import { CmdQueue } from './cmdqueue';
 
 type Pending = {
   prefix: string;
@@ -12,7 +13,7 @@ type Pending = {
 export class YaesuAsciiLink {
   private rx = '';
   private pending: Pending | null = null;
-  private chain: Promise<unknown> = Promise.resolve();
+  private queue = new CmdQueue();
   private enc = new TextEncoder();
   private dec = new TextDecoder('ascii');
   onAnswer: ((answer: string) => void) | null = null;
@@ -49,23 +50,21 @@ export class YaesuAsciiLink {
     }
   }
 
-  /** Serialise everything so a query's answer can't be confused with another. */
-  private exclusive<T>(fn: () => Promise<T>): Promise<T> {
-    const run = this.chain.then(fn, fn);
-    this.chain = run.catch(() => undefined);
-    return run;
+  /** Serialise everything so a query's answer can't be confused with another; `urgent` goes ahead of waiting reads. */
+  private exclusive<T>(fn: () => Promise<T>, urgent = false): Promise<T> {
+    return this.queue.run(fn, urgent);
   }
 
-  /** Send a set command (no answer expected). */
-  send(cmd: string): Promise<void> {
+  /** Send a set command (no answer expected). `urgent`: PTT and the like, ahead of waiting reads. */
+  send(cmd: string, urgent = false): Promise<void> {
     return this.exclusive(async () => {
       this.onLog?.('tx', cmd);
       await this.t.write(this.enc.encode(cmd));
-    });
+    }, urgent);
   }
 
   /** Send a read command and wait for the answer starting with `prefix`. */
-  query(cmd: string, prefix = cmd.slice(0, 2)): Promise<string> {
+  query(cmd: string, prefix = cmd.slice(0, 2), urgent = false): Promise<string> {
     return this.exclusive(
       () =>
         new Promise<string>((resolve, reject) => {
@@ -81,6 +80,7 @@ export class YaesuAsciiLink {
             reject(e);
           });
         }),
+      urgent,
     );
   }
 }
