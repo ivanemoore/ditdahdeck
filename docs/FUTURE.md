@@ -13,6 +13,7 @@ Things that have been asked for or considered but aren't in DitDahDeck yet, and 
 - PARC: Laurent F5PYI's OK, and anything he asks for.
 - FT-710: CW sent from the CW keyboard heard on PSK Reporter, and the CW Rig controls (Keyer, BK-IN, Speed, Pitch, BK delay,
   MONI) confirmed (Dec 26).
+- Done for beta.4: Rig ▾ → Check controls (radio report), each radio remembers its sound card, the No audio bar.
 - On-air checks of the beta.3 FT8 changes: portable calls, Hound mode with a real DXpedition, CQ runs.
 - G90: digital modes (FT8, RTTY, JS8, Olivia) and the Rig row (AF, Squelch, ATU, Tune, CW Speed/Tone) confirmed Dec 26.
   Sending CW from the app waits on a keying cable: the G90 has no CW-text command, and the Digirig's RTS switch goes to
@@ -88,6 +89,21 @@ In the meantime, run WSJT-X 3.2 for JTTY and turn on Settings → Digital → Co
 QSOs still land in DitDahDeck's log.
 
 ## Other ideas
+- **CW by audio tone, for radios without a keying line.** For the G90, the (tr)uSDX and others with no CW-text command
+  and no keying cable: send CW as a clean, shaped tone (rise and fall times like a real keyer, no clicks) in USB with
+  CAT PTT. An option, clearly labelled, set per radio; the keying cable stays the better way. Needs: the tone
+  generator on the radio's output, PTT held for the whole message (with a hang time), the pitch matching the radio's
+  CW receive offset so the other station hears you where they expect, and a check of the radio's ALC/power with a
+  pure tone.
+- **Hunted lists for other programs.** Import each program's own record of what you've worked, so NEW SUMMIT, NEW WWFF
+  and the rest are right for contacts logged outside DitDahDeck: SOTA (chaser CSV from SOTAdata), WWFF (Logsearch),
+  WWBOTA and the others that offer an export, like the POTA hunted-parks import.
+- **New references by band and mode.** For programs whose awards count a reference per band and mode (POTA's), mark
+  a reference you've worked, but not on this band or mode, in the spot list and Band activity, with a filter for it.
+- **Program information window.** Where you pick programs and references to activate (and in the spot list's program
+  tags), an ⓘ button opening a window about the program: what it is, how references are named, how many contacts an
+  activation needs, the rules worth knowing (distance, power, time on site), how logs are submitted (and whether
+  DitDahDeck uploads them), awards, and links to the program's website and rules.
 - **Visual how-tos (guided tours).** On-screen walk-throughs for the Digital screen (FT8/FT4, JS8, PSK…), CW and
   activating: a short synopsis of how the mode works (for FT8: 15-second slots, even/odd, the exchange from CQ to 73);
   each related setting pointed to in turn with what it does (Tx offset, Tx 1st/2nd, Hold Tx, Hound, CQ program, Hunt,

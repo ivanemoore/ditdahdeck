@@ -77,6 +77,7 @@ export const ft8Html = (programs: string[]) => `
   </div>
   <div class="f8wfwrap">
     <canvas id="f8Scale" height="22"></canvas>
+    <div class="noaudiobar" hidden><span></span><button type="button" class="sm" data-reopen-audio="1">Reopen audio</button></div>
     <canvas id="f8Wf" height="120"></canvas>
     <div class="f8txline" id="f8TxLine" title="Your transmit frequency"></div>
     <div class="f8rxline" id="f8RxLine" hidden title="The station you're working"></div>
@@ -608,6 +609,8 @@ export function initFt8(deps: Ft8Deps) {
     }
     renderQso();
   }
+  // A radio with its own sound card was connected (audiorig.ts): send to its output from now on.
+  window.addEventListener('ddd-rig-audio', () => { if (engine.running && S().output) void engine.setOutput(S().output).catch(() => undefined); });
   $('f8Lane').addEventListener('click', clearSpot);
   $<HTMLSelectElement>('f8AutoLane').value = String(S().autoLaneMin ?? 0);
   $<HTMLSelectElement>('f8AutoLane').addEventListener('change', (e) => {

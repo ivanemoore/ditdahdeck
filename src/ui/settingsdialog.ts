@@ -1,4 +1,5 @@
 import { batteryExempt, isAndroid, systemColors, type SystemColors } from '../android';
+import { rememberRigAudio } from '../audiorig';
 import { canSendUdp, platform } from '../platform';
 import { HEARD_COLORS, QSO_COLORS, defaultCwKeyer, defaults, defaultTuning, save, rigInfo, isIcom, isNetRig, isFt817Family, NET_PORTS, activationLabel, defaultPtt, defaultSerialLines, type CwKeyerSettings, type RigModel, type Settings, type RadioTuning } from '../settings';
 import { type MapStyle } from '../offlinemaps';
@@ -504,6 +505,8 @@ function applySettingsForm(final: boolean) {
   D.settings.macros = ($('#sMacros') as HTMLTextAreaElement).value.split('\n').map((l) => l.split('|'))
     .filter((p) => p.length >= 2 && p[0].trim()).map(([label, ...rest]) => ({ label: label.trim(), text: rest.join('|').trim() }));
   save(D.settings);
+  // The sound card chosen here is remembered for the radio that's connected (audiorig.ts).
+  if (final && D.st.connected) void listAudioDevices().then(({ inputs, outputs }) => { if (rememberRigAudio(D.settings, inputs, outputs)) save(D.settings); }).catch(() => undefined);
   D.renderMacros(); D.renderLog(); D.renderSpots();
   { const u = JSON.stringify(D.settings.udp); if (final || u !== lastUdpCfg) { lastUdpCfg = u; D.udp.start(); } }
 }

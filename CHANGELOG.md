@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- Rig ▾ → Check controls…: changes each control once, asks whether the radio followed, puts it back, and sends the results as a radio report (some radios answer OK and ignore a command, like the G90's split).
+- Each radio remembers its own sound card: switching between radios moves the waterfall, CW decoder and Digital screen to that radio's input and output.
+- A red "No audio" bar over the waterfalls when the radio's sound card stays silent, with a Reopen audio button (the sound card is also reopened by itself when it stalls).
 - New references for every program: the spot list marks NEW PARK, NEW SUMMIT, NEW BUNKER, NEW LIGHTHOUSE… for references not in your log (POTA also uses the hunted-parks list), and the Spot Filters option is now "Show references I haven't worked", for every program.
 - FT8/FT4 Band activity: the activator's tag adds NEW PARK / NEW SUMMIT… for an unworked reference, a New references hunt, and more filters: only show New DXCC, New grids, New on this band, Activators or New references (any of them), and hide stations worked on any band or on this band. The filter button shows how many are on.
 - Automatic Find spot (FT8/FT4): every 1, 2, 5 or 10 minutes, between your transmissions and never during a QSO, your Tx offset moves if its spot has become busy (above 1000 Hz in Hound mode).

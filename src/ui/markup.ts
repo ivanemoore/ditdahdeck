@@ -276,6 +276,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button class="mini" id="wfClose" title="Hide the waterfall" data-wfm="">${icon('x')}</button>
     </div>
     <canvas id="wfScale" class="wfscale" height="22"></canvas>
+    <div class="noaudiobar" hidden><span></span><button type="button" class="sm" data-reopen-audio="1">Reopen audio</button></div>
     <canvas id="wfCanvas" class="wfcanvas"></canvas>
     <div class="pskrx mono" id="pskRx" data-wfm="psk rtty olivia fldigi"></div>
     <div class="hellrx" data-wfm="hell"><canvas id="hellCanvas" height="84"></canvas></div>

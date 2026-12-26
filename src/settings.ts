@@ -83,6 +83,8 @@ export interface Settings {
     /** How often spots are fetched (s); default 60. */ refreshSec?: number;
     /** Hide spots farther than this (in the units picked: mi or km); 0 = no limit. */ maxDist?: number };
   events: EventDef[];
+  /** Each radio's own sound card, by device name (audiorig.ts). */
+  audioByRig?: Record<string, { in?: string; out?: string }>;
   waterfall: {
     show: boolean; height: number; source: string;
     /** Last mode used on the strip, and the keyboard modes' options. */

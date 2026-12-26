@@ -67,7 +67,8 @@ import { renderSavedAreas } from './ui/offlineui';
 import { forgetAllAreas } from './offlinemaps';
 import { initDigiStrip, radioAudioDevice } from './ui/digistrip';
 import { isNewRef, newRefLabel, newRefsOf, workedRefs, type NewRefCtx } from './refs/newref';
-import { hubState, reopen as reopenRadioAudio, setHubLog, useRadioAudio, type AudioUse } from './audiohub';
+import { openControlCheck } from './ui/controlcheck';
+import { hubState, onAudioHealth, reopen as reopenRadioAudio, setHubLog, useRadioAudio, type AudioUse } from './audiohub';
 import { audioNotes, chooseUsbSoundCard, setNativeAudioLog, usbAudioInfo, usbSoundCards, usbSoundCardVolume } from './nativeaudio';
 import { appHtml, RIG_MODES, type Pane } from './ui/markup';
 import { initSetup } from './ui/setup';
@@ -212,6 +213,18 @@ $('#conCopy').addEventListener('click', async (e) => {
 });
 $('#conClear').addEventListener('click', () => { consoleEl.textContent = ''; polledAt.clear(); });
 captureErrors();
+// "No audio" bar over the waterfalls when the radio's sound card delivers only silence (audiohub watchdog).
+onAudioHealth((silent, device) => {
+  document.querySelectorAll<HTMLElement>('.noaudiobar').forEach((b) => {
+    b.hidden = !silent;
+    (b.querySelector('span') as HTMLElement).textContent = `No audio from ${device || 'the radio\'s sound card'}: check the USB cable and the radio's USB audio output level, or reopen it.`;
+  });
+  if (silent) log('info', `No audio from ${device || 'the radio audio input'}`);
+});
+document.addEventListener('click', (e) => {
+  if (!(e.target as HTMLElement).closest('[data-reopen-audio]')) return;
+  void reopenRadioAudio().catch((err: Error) => log('err', `Reopening the radio audio failed: ${err.message}`));
+});
 let flashTimer: ReturnType<typeof setTimeout> | null = null;
 function flash(msg: string, bad = false) {
   const el = $('#logHint');
@@ -1551,7 +1564,7 @@ function renderRigPanel() {
       if (c.kind === 'select') return `<label class="rpsel"${t}>${esc(c.label)} <select class="sm" data-rc="${c.id}">${(c.options ?? []).map((o) => `<option value="${o.v}" ${o.v === v ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}${v === undefined ? '<option selected value="">—</option>' : ''}</select></label>`;
       return `<label class="rprange"${t}>${esc(c.label)} <input type="range" data-rc="${c.id}" min="${c.min}" max="${c.max}" step="${c.step ?? 1}" value="${v ?? 0}" /><output>${v === undefined ? '—' : `${v}${c.unit ? ` ${c.unit}` : ''}`}</output></label>`;
     }).join('')}</div>`;
-  }).join('');
+  }).join('') + (ctrls.some((c) => c.kind !== 'button') ? `<div class="rpgroup"><button class="sm" data-ccheck="1" title="Change each control once, say whether the radio followed, and send the results as a radio report (some radios answer OK and ignore a command)">Check controls…</button></div>` : '');
 }
 async function refreshRigPanel(force = false) {
   if (!radio?.readControls || !st.connected || (!force && Date.now() - rigTouchedAt < 3000)) return;
@@ -1573,6 +1586,11 @@ $('#btnRigPanel').addEventListener('click', () => {
 });
 $('#rigPanel').addEventListener('click', async (e) => {
   if ((e.target as HTMLElement).closest('[data-atu]')) { void rigAuto.tune(); return; }
+  if ((e.target as HTMLElement).closest('[data-ccheck]')) {
+    rigTouchedAt = Date.now() + 600_000; // no panel refresh while checking
+    openControlCheck({ radio: () => radio, values: () => rigVals, setValue: (id, v) => { rigVals[id] = v; }, version: __APP_VERSION__, onDone: () => { rigTouchedAt = 0; renderRigPanel(); void refreshRigPanel(true); } });
+    return;
+  }
   if ((e.target as HTMLElement).closest('[data-vfo]')) {
     if (radio) { await radio.selectVfo(st.vfo === 'A' ? 'B' : 'A').catch((err: Error) => log('err', err.message)); setTimeout(renderRigPanel, 400); }
     return;

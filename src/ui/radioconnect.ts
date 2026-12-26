@@ -1,5 +1,6 @@
 import { emptyState, type Radio, type RadioState, type Transport } from '../radio/types';
-import { noteHubTx } from '../audiohub';
+import { noteHubTx, reopen as reopenAudio, hubState } from '../audiohub';
+import { recallRigAudio, rememberRigAudio } from '../audiorig';
 import { needsRadioNotice, showRadioNotice } from './radionotice';
 import { AndroidKeyPort, AndroidUsbTransport, TcpTransport, WebSerialKeyPort, WebSerialTransport, listUsbSerial, pickSerial, platform, serialSupported, setUsbChooser, usbKey, usbLabel } from '../platform';
 import { isFt817Family, isIcom, isNetRig, NET_PORTS, save, rigInfo, defaultPtt, lineStates, methodLine, type Settings, type RigModel } from '../settings';
@@ -192,6 +193,7 @@ async function attach(r: Radio & { stopCw?: () => void }, quiet = false): Promis
     }
     D.log('info', `Connected: ${r.state.model}`);
     D.flash(`Connected: ${r.state.model}`);
+    void useRigAudio(r.state.model);
     // A radio not yet confirmed on real hardware: say so once, and ask for a report.
     const tl = (r as unknown as { transport?: { label?: string } }).transport?.label ?? '';
     if (needsRadioNotice(D.settings.rig, tl) && !navigator.webdriver) setTimeout(() => showRadioNotice(D.settings.rig, rigInfo(D.settings.rig).label), 2500);
@@ -543,6 +545,20 @@ let keyPortPick: { done: (p: { key: string; label: string } | null) => void; key
 let keyer: LineKeyer | null = null;
 let keyerOpening: Promise<LineKeyer> | null = null;
 let keyPortsFound: { key: string; label: string }[] = [];
+/** This radio's own sound card (audiorig.ts): move the open radio audio and the Digital screen's output to it. */
+async function useRigAudio(model: string) {
+  try {
+    const { inputs, outputs } = await listAudioDevices();
+    const ch = recallRigAudio(D.settings, inputs, outputs, guessRadioDevice);
+    if (ch.inputChanged || ch.outputChanged) {
+      save(D.settings);
+      D.log('info', `Audio for the ${model}: ${inputs.find((d) => d.id === D.settings.ft8.input)?.label ?? 'default input'}`);
+      if (ch.inputChanged && hubState().open) await reopenAudio(ch.inputChanged);
+      window.dispatchEvent(new CustomEvent('ddd-rig-audio'));
+    }
+    if (rememberRigAudio(D.settings, inputs, outputs)) save(D.settings);
+  } catch { /* no device list (permission): leave the audio as it is */ }
+}
 const lineKeying = () => D.settings.cwKey.method !== 'cat';
 const cwKeyHint = 'Yaesu FT-710, FT-991, FTDX: the Standard COM port (usually the second of its two ports). QMX: its second USB serial port. Otherwise the interface wired to the key jack. Not the CAT port.';
 function readCwKey(): Settings['cwKey'] {

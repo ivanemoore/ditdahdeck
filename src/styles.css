@@ -1974,3 +1974,13 @@ tr.flashrow td { animation: flashrow 2.4s ease-out; }
 .houndtag { color: var(--accent-text, var(--accent)); margin-right: 4px; }
 /* A map tooltip overlapping the buttons over the map: they step back under it (see mappane.ts). */
 .heardbox.undertip, #map .leaflet-top.undertip { z-index: 350 !important; opacity: .35; }
+
+/* Rig ▾ → Check controls */
+#dlgCtlCheck { width: min(560px, 94vw); }
+#dlgCtlCheck .ccbody { margin: 10px 0; }
+#dlgCtlCheck .ccbody h3 { margin: 4px 0 8px; }
+#dlgCtlCheck .ccbtns { gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+#dlgCtlCheck .ccresult { white-space: pre-wrap; font-size: 12px; max-height: 40vh; overflow: auto; background: var(--panel2); padding: 8px; border-radius: 6px; }
+.noaudiobar { display: flex; align-items: center; gap: 10px; padding: 4px 10px; background: #5c1d1d; color: #ffd7d7; font-size: 12px; }
+.noaudiobar[hidden] { display: none; }
+.noaudiobar span { flex: 1; }

@@ -122,7 +122,11 @@ In **Settings → Radio**:
 - **CAT port:** *Automatic* uses the port that worked last time and only asks if it's missing. **Find ports**
   lists them.
 - **Audio from / to the radio:** the radio's USB sound card, used by FT8/FT4, the CW decoder, the other digital modes (PSK, RTTY, Olivia, Feld Hell, WSPR) and the
-  waterfall. **Audio rate** can force 44100 or 48000 Hz if your radio needs one.
+  waterfall. **Audio rate** can force 44100 or 48000 Hz if your radio needs one. Each radio remembers its own sound card:
+  connect the G90 and DitDahDeck listens to its interface, connect the FT-710 and it moves to the FT-710's USB Audio
+  CODEC (the first time, if the chosen card is another radio's, it picks the one that looks like this radio's). If the
+  sound card goes silent, it's reopened by itself; if it stays silent, a red **No audio** bar shows over the waterfall
+  with a **Reopen audio** button.
 - **CAT port DTR / RTS:** what those two lines of the CAT port do while DitDahDeck is connected. *Radio's usual*
   is right for nearly everyone: both off (many radios and interfaces transmit when one of them is on), except the
   (tr)uSDX, which needs DTR on and RTS off. Turn one **On** only if your interface takes power from it.
@@ -278,7 +282,9 @@ From the top:
 - **Rig bar:** the frequency (scroll, drag or click the digits; ↑/↓ and ←/→ on a computer), band, mode, S / PO /
   SWR meters, power, **Rig ▾** (VFO A/B, **Tune** for the radio's antenna tuner, filters, noise reduction, notch,
   split; in CW on the FT-710 and FTDX10 also a **CW** row: the radio's **Keyer**, **BK-IN**, keyer **Speed**, **Pitch**,
-  **BK delay**, **MONI** and **MONI level**) and **PTT** (on SSB only).
+  **BK delay**, **MONI** and **MONI level**) and **PTT** (on SSB only). **Check controls…** at the end of Rig ▾ changes
+  each control once, asks whether the radio followed (some radios answer OK and ignore a command), puts it back, and
+  can send the results as a radio report on GitHub.
 - **Activation bar** (while activating): your references, QSOs toward the goal (10 for POTA), per-band counts,
   the time on the air, time since your last QSO, **P2P** (other activators on the air), **Spot me** (until the activation's
   first spot; it then becomes **Re-spot**, which glows after 10 quiet minutes), **Summary** and **QRT**.

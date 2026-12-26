@@ -213,21 +213,33 @@ let stallReopens: number[] = [];
 let txUntil = 0;
 export function noteHubTx(tx: boolean) { if (tx) txUntil = Infinity; else if (txUntil === Infinity) txUntil = Date.now() + 3000; }
 let watchdog: ReturnType<typeof setInterval> | null = null;
+/** "No audio": the input has delivered only silence (exact zeros) for a while, outside transmissions. */
+let silentNow = false;
+const healthListeners = new Set<(silent: boolean, device: string) => void>();
+export function onAudioHealth(f: (silent: boolean, device: string) => void) { healthListeners.add(f); return () => healthListeners.delete(f); }
+function setSilent(v: boolean, o: Open | null) {
+  if (v === silentNow) return;
+  silentNow = v;
+  const label = o && o.kind === 'web' ? o.stream.getAudioTracks()[0]?.label ?? '' : '';
+  for (const f of healthListeners) { try { f(v, label); } catch { /* a listener failed */ } }
+}
 function startWatchdog() {
   if (watchdog) return;
   watchdog = setInterval(() => {
-  const o = cur;
-  if (!o) { clearInterval(watchdog!); watchdog = null; return; }
-  if (o.kind !== 'web' || !o.hadSound || o.users === 0 || opening) return;
-  const now = Date.now();
-  if (now < txUntil) { o.lastSound = now; return; }
-  if (now - o.lastSound < 6000) return; // lastSound is never later than lastCall, so this covers both
-  stallReopens = stallReopens.filter((t) => now - t < 300_000);
-  if (stallReopens.length >= 3) return;
-  stallReopens.push(now);
-  log?.('Radio audio went silent: opening it again');
-  o.hadSound = false;
-  void reopen(o.deviceId).catch((e) => log?.(`Reopening the radio audio failed: ${(e as Error).message}`));
+    const o = cur;
+    if (!o) { setSilent(false, null); clearInterval(watchdog!); watchdog = null; return; }
+    if (o.kind !== 'web' || o.users === 0 || opening) return;
+    const now = Date.now();
+    if (now < txUntil) { o.lastSound = now; return; }
+    const quiet = now - o.lastSound;
+    setSilent(quiet >= (o.hadSound ? 6000 : 8000), o);
+    if (quiet < 6000 || !o.hadSound) return; // lastSound is never later than lastCall, so this covers both
+    stallReopens = stallReopens.filter((t) => now - t < 300_000);
+    if (stallReopens.length >= 3) return;
+    stallReopens.push(now);
+    log?.('Radio audio went silent: opening it again');
+    o.hadSound = false;
+    void reopen(o.deviceId).catch((e) => log?.(`Reopening the radio audio failed: ${(e as Error).message}`));
   }, 2000);
 }
 
