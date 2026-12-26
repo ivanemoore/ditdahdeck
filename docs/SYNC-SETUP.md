@@ -37,8 +37,12 @@ Open **Google Auth Platform** (left menu, or search "OAuth consent").
      (from the APKs GitHub builds; to check: `keytool -list -v -keystore your.jks` or
      `apksigner verify --print-certs DitDahDeck-x.y.z-release.apk`)
    - **Create**. Nothing to copy: Android finds this client from the package name and signing key.
-   - If DitDahDeck goes on Google Play with Play App Signing, add a second Android client with the SHA-1 from
-     Play Console → Setup → App signing.
+   - Google Play (Play App Signing) re-signs the app with its own key, so the Play copy needs a second Android client
+     in the **same project**: package `com.ditdahdeck.app`, SHA-1
+     `07:D5:D9:F3:7D:D9:41:C7:6C:32:48:4E:3A:48:28:61:3B:A4:D3:8B` (Play Console → App integrity → App signing →
+     *App signing key certificate*; not the upload key, which is the GitHub key above). Without it, the Play copy
+     shows Google's account picker and then fails (error 10). To check what a Play copy is signed with, download the
+     signed universal APK from Play Console → App bundle explorer and run `apksigner verify --print-certs` on it.
 
 ## 4. Put the IDs in the app
 In `src/sync/config.ts` set:

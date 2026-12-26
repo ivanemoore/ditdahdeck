@@ -19,8 +19,8 @@ Things that have been asked for or considered but aren't in DitDahDeck yet, and 
   Sending CW from the app waits on a keying cable: the G90 has no CW-text command, and the Digirig's RTS switch goes to
   PTT with the stock cables (radio keys with no carrier). Needs ring 2 of the Digirig AUDIO jack to the KEY jack tip
   (Y-splitter), key type Manual, QSK on, CW keying → RTS on the Digirig port. Back burner until K7STY has the cable.
-- **Android Google Drive sync** (Play build): picking the account does nothing. The Play app signing key's SHA-1 is
-  registered; the app now shows Google's real error (not in a build yet). Next: retry, then an Android test build.
+- Android Google Drive sync from the Play build: fixed Dec 26 (Play's app signing key added as an Android client in the
+  same Cloud project; the app now also shows Google's real sign-in error).
 - **Not yet tried on air:** PSK31 and Feld Hell; Check controls with a real radio; the No audio bar on a real stall
   (only simulated); automatic Find spot in a real CQ run; the new Band activity filters and NEW PARK / NEW SUMMIT tags.
 - **Phone checks:** logging on the phone, putting QSOs in an activation there, the Heard me tap.

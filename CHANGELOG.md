@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- Android: Google Drive sync works in the Google Play copy, and if Google sign-in fails the Sync page shows Google's own error instead of doing nothing.
 - Rig ▾ → Check controls…: changes each control once, asks whether the radio followed, puts it back, and sends the results as a radio report (some radios answer OK and ignore a command, like the G90's split).
 - Each radio remembers its own sound card: switching between radios moves the waterfall, CW decoder and Digital screen to that radio's input and output.
 - A red "No audio" bar over the waterfalls when the radio's sound card stays silent, with a Reopen audio button (the sound card is also reopened by itself when it stalls).
