@@ -35,8 +35,8 @@ function interp(points: [number, number][], raw: number): number {
 // The FT-710's meters aren't linear. Hamlib's FT-710 calibrations (rigs/yaesu/ft710.h, measured on real radios).
 const SWR_POINTS: [number, number][] = [[0, 1.0], [26, 1.2], [52, 1.5], [89, 2.0], [126, 3.0], [173, 4.0], [236, 5.0], [255, 25]];
 export function swrFromRaw(raw: number): number { return Math.min(25, interp(SWR_POINTS, raw)); }
-/** RM5 (PO meter) raw → watts: 27 = 5 W, 94 = 25 W, 147 = 50 W, 176 = 75 W, 205 = 100 W. */
-const PO_POINTS: [number, number][] = [[0, 0], [27, 5], [94, 25], [147, 50], [176, 75], [205, 100]];
+/** RM5 (PO meter) raw → watts, measured on an FT-710 with a Surecom wattmeter (see yaesu-models.ts PO_710). */
+const PO_POINTS: [number, number][] = [[0, 0], [32, 2.5], [64, 10.1], [97, 25.4], [137, 53.4], [193, 107.7]];
 export function poWattsFromRaw(raw: number): number { return Math.max(0, Math.min(130, interp(PO_POINTS, raw))); }
 
 /** Characters the FT-710 keyer memory accepts. Everything else is dropped. */

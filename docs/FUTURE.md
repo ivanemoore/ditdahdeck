@@ -6,7 +6,7 @@ Things that have been asked for or considered but aren't in DitDahDeck yet, and 
 **1.0.0-beta.4: make what's there solid**
 - Fixes for what beta.3 testers report (Play closed test and GitHub issues) come first.
 - Radios confirmed on real hardware: the QMX and at least one Icom, Kenwood or Elecraft radio through the radio report
-  form, and the FT-710 power readings.
+  form (the FT-710 power reading is done: calibrated against a wattmeter).
 - Windows: done (used on the air with the FT-710, Dec 25). Linux: CAT control works (Ubuntu 26.04 in a UTM VM), but
   radio audio needs a real Linux machine (a Raspberry Pi 4/5 or a PC): in the VM, transmitting resets the USB sound
   card (on both the USB 3.0 and 2.0 controllers). Once audio is confirmed there, the "early" warning can come off.

@@ -39,7 +39,11 @@ export interface YaesuModel {
 }
 
 const HF6 = ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'];
-const PO_710: [number, number][] = [[0, 0], [27, 5], [94, 25], [147, 50], [176, 75], [205, 100]];
+// FT-710: measured on K7STY's radio into a dummy load with a Surecom wattmeter (Dec 2026): RM5 64 = 10.1 W, 97 = 25.4 W,
+// 137 = 53.4 W, 193 = 107.7 W (32 = 2.5 W from the curve's shape). Hamlib's points read 16 W at 10 W and 91 W at 108 W.
+const PO_710: [number, number][] = [[0, 0], [32, 2.5], [64, 10.1], [97, 25.4], [137, 53.4], [193, 107.7]];
+/** Hamlib's FT-710/FTDX10 points, kept for the FTDX10 until someone measures one. */
+const PO_10: [number, number][] = [[0, 0], [27, 5], [94, 25], [147, 50], [176, 75], [205, 100]];
 const PO_991: [number, number][] = [[0, 0], [10, 0.8], [50, 8], [100, 26], [150, 54], [200, 92], [250, 140]];
 const PO_101D: [number, number][] = [[0, 0], [38, 5], [94, 25], [147, 50], [176, 75], [205, 100]];
 const PO_101MP: [number, number][] = [[0, 0], [30, 5], [69, 20], [98, 40], [119, 60], [139, 80], [160, 100], [173, 120], [185, 140], [198, 160], [210, 180], [225, 200], [255, 210]];
@@ -59,7 +63,7 @@ export const YAESU_MODELS: Record<YaesuModelId, YaesuModel> = {
     id: 'ft991', label: 'FT-991 / FT-991A', ids: ['0570', '0670'], bands: [...HF6, '2', '70c'], maxW: 100, minW: 5, clar: 'rt', split: 'ft', vs: false, ifP1: 3, tune: 'AC002;', hasTuner: true, family710: false, power: 'pc', s9: 130, po: PO_991, vd: VD_138,
     note: `FT-991/991A: one USB cable gives CAT and a sound card ("USB Audio CODEC"). In the menu ${CAT_NOTE}; for FT8 set the data input to the rear/USB audio in the radio's menu. 2 m and 70 cm are 50 W.`,
   },
-  ftdx10: { id: 'ftdx10', label: 'FTDX10', ids: ['0761'], bands: HF6, maxW: 100, minW: 5, clar: 'cf', split: 'st', vs: true, ifP1: 3, tune: 'AC002;', hasTuner: true, family710: true, power: 'pc', s9: 130, po: PO_710, vd: VD_138, note: `FTDX10: one USB cable gives CAT and a sound card. In the menu ${CAT_NOTE}; for FT8 set the data modulation source to the rear/USB audio.` },
+  ftdx10: { id: 'ftdx10', label: 'FTDX10', ids: ['0761'], bands: HF6, maxW: 100, minW: 5, clar: 'cf', split: 'st', vs: true, ifP1: 3, tune: 'AC002;', hasTuner: true, family710: true, power: 'pc', s9: 130, po: PO_10, vd: VD_138, note: `FTDX10: one USB cable gives CAT and a sound card. In the menu ${CAT_NOTE}; for FT8 set the data modulation source to the rear/USB audio.` },
   ftdx101d: { id: 'ftdx101d', label: 'FTDX101D', ids: ['0681'], bands: HF6, maxW: 100, minW: 5, clar: 'rt', split: 'st', vs: true, ifP1: 3, tune: 'AC002;', hasTuner: true, family710: true, power: 'pc', s9: 160, po: PO_101D, vd: VD_DEFAULT, note: `FTDX101D: one USB cable gives CAT and a sound card. In the menu ${CAT_NOTE}; for FT8 set the data modulation source to the rear/USB audio.` },
   ftdx101mp: { id: 'ftdx101mp', label: 'FTDX101MP', ids: ['0682'], bands: HF6, maxW: 200, minW: 5, clar: 'rt', split: 'st', vs: true, ifP1: 3, tune: 'AC002;', hasTuner: true, family710: true, power: 'pc', s9: 160, po: PO_101MP, vd: VD_200W, note: `FTDX101MP: one USB cable gives CAT and a sound card. In the menu ${CAT_NOTE}; for FT8 set the data modulation source to the rear/USB audio.` },
   ftx1: {
