@@ -3,6 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Radio audio that goes silent is reopened:** if the input had audio and then delivers only silence for 6 seconds
+  (outside transmitting), DitDahDeck opens it again, up to three times, and notes it in CAT traffic.
 - **"Audio error: Requested device not found" fixed:** when the saved radio audio input or output has a new id (after a
   restart, a different USB port, or a virtual machine re-attaching it), DitDahDeck finds the radio's sound card again
   by name instead of stopping, and says so in CAT traffic.

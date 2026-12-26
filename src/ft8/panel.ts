@@ -9,6 +9,7 @@ import { dxccOf, loadDxcc } from '../dxcc';
 import type { Qso as LogQso } from '../log/qso';
 import type { Radio, RadioState } from '../radio/types';
 import { rigInfo, type Settings } from '../settings';
+import { reopen as reopenAudio } from '../audiohub';
 import { Ft8Engine, guessRadioDevice, listAudioDevices, type DigiMode, type Ft8Decode } from './engine';
 import { cqIsForMe, DEFAULT_CUSTOM_HUNT, HUNT_MODES, matches, pickTarget, tagsFor, type HuntCtx, type HuntMode } from './hunt';
 import { bindLookMenu, lookFrom, lookMenuHtml, WfView } from '../wfview';
@@ -511,7 +512,7 @@ export function initFt8(deps: Ft8Deps) {
       const label = (await listAudioDevices()).inputs.find((d) => d.id === input)?.label;
       if (label && input && S().inputLabel !== label) { S().inputLabel = label; deps.save(); }
       deps.log('info', `FT8 listening on ${label ?? 'default input'} at ${engine.sampleRate} Hz${engine.deviceRate && engine.deviceRate !== engine.sampleRate ? ` (device reports ${engine.deviceRate} Hz)` : ''}`);
-      silentSince = 0;
+      silentSince = 0; hadAudio = false; reopens = 0;
       inputLabel = label ?? 'the default input';
       if (waitingFor) checkBack();
       if (!input && !waitingFor) deps.flash('Listening on the default input — choose the radio\'s USB audio in Settings → Radio', true);
@@ -547,6 +548,7 @@ export function initFt8(deps: Ft8Deps) {
   }
   /** When the input has been silent this long, say so (and how to fix it). */
   let silentSince = 0;
+  let hadAudio = false, lastReopen = 0, reopens = 0; // reopening an input that went silent
   let lastTxAt = 0;
 
   // ---------------- TX control ----------------
@@ -1364,7 +1366,17 @@ export function initFt8(deps: Ft8Deps) {
         $('f8Status').textContent = `No audio from ${inputLabel || 'this input'} — pick the radio's audio in Settings → Radio`;
         $('f8Status').classList.add('warn');
       }
-    } else if (silentSince) { silentSince = 0; $('f8Status').classList.remove('warn'); }
+      // The input had audio and then went silent (seen after a transmission in a Windows VM: the sound card stopped
+      // delivering). Open it again, a few times, before leaving it to the user.
+      if (hadAudio && Date.now() - silentSince > 6000 && Date.now() - lastReopen > 30_000 && reopens < 3) {
+        lastReopen = Date.now(); reopens++;
+        deps.log('info', `No audio for 6 s from ${inputLabel || 'the input'}: opening it again (${reopens} of 3)`);
+        void reopenAudio().catch((err) => deps.log('err', `Reopening the audio failed: ${(err as Error).message}`));
+      }
+    } else {
+      if (silentSince) { silentSince = 0; $('f8Status').classList.remove('warn'); }
+      if (!quiet) { hadAudio = true; if (Date.now() - lastReopen > 60_000) reopens = 0; }
+    }
     $('f8Lvl').style.width = `${Math.max(0, Math.min(100, ((mean + 120) / 60) * 100))}%`;
     $('f8Lvl').classList.toggle('hot', mean > -70);
     $('f8Lvl').classList.toggle('low', mean < -110);
