@@ -19,6 +19,24 @@ Things that have been asked for or considered but aren't in DitDahDeck yet, and 
   Sending CW from the app waits on a keying cable: the G90 has no CW-text command, and the Digirig's RTS switch goes to
   PTT with the stock cables (radio keys with no carrier). Needs ring 2 of the Digirig AUDIO jack to the KEY jack tip
   (Y-splitter), key type Manual, QSK on, CW keying → RTS on the Digirig port. Back burner until K7STY has the cable.
+- **Android Google Drive sync** (Play build): picking the account does nothing. The Play app signing key's SHA-1 is
+  registered; the app now shows Google's real error (not in a build yet). Next: retry, then an Android test build.
+- **Not yet tried on air:** PSK31 and Feld Hell; Check controls with a real radio; the No audio bar on a real stall
+  (only simulated); automatic Find spot in a real CQ run; the new Band activity filters and NEW PARK / NEW SUMMIT tags.
+- **Phone checks:** logging on the phone, putting QSOs in an activation there, the Heard me tap.
+- **Fixes found in the Dec 26 review:**
+  - New-reference tags only refresh when the number of QSOs changes; editing an existing QSO's reference doesn't
+    update them until restart. Key the cache on a log revision, not the count.
+  - A rig profile that sets audio loses to the radio's remembered sound card on connect. The profile should win.
+- **Release prep:** beta.4 release notes (the changelog's Next version is long: a short, readable summary); retake the
+  guide and Play Store screenshots (Auto Find spot, the Band activity filters, NEW tags, Check controls, No audio bar);
+  version bump and release build when it's go.
+- **Smaller improvements:**
+  - The untested-radio notice asks testers to run Rig ▾ → Check controls and send the report.
+  - Settings → Copy diagnostics: version, radio, OS, sound devices and the last 200 CAT lines (keys and passwords
+    stripped), for bug reports.
+  - "What's new" on the first launch after an update, from the changelog.
+  - Band activity says when filters are hiding decodes ("12 hidden by filters"), so a filtered band doesn't look dead.
 
 **What makes it 1.0** rather than another beta: no serious open bugs from testers; the Play closed test requirement
 met (12 testers opted in for 14 days in a row); the main radios confirmed; Linux tried with radio audio (Windows done). The
@@ -89,6 +107,11 @@ In the meantime, run WSJT-X 3.2 for JTTY and turn on Settings → Digital → Co
 QSOs still land in DitDahDeck's log.
 
 ## Other ideas
+- **CW contest / run mode (FT-710 and other radios that send CW):** auto exchange, serial numbers, dupe check, the
+  CQ/exchange/TU flow on function keys.
+- **Activation timer and reminders:** time on site, QSOs toward the goal, a nudge to self-spot again when the spot
+  goes stale or the rate drops.
+- **A "to chase" list:** mark a NEW reference from the spot list; alert when it's spotted again (any program).
 - **CW by audio tone, for radios without a keying line.** For the G90, the (tr)uSDX and others with no CW-text command
   and no keying cable: send CW as a clean, shaped tone (rise and fall times like a real keyer, no clicks) in USB with
   CAT PTT. An option, clearly labelled, set per radio; the keying cable stays the better way. Needs: the tone
