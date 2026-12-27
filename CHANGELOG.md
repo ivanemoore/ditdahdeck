@@ -2,6 +2,9 @@
 
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
+## Next version
+- **Map and logbook in one pane: the logbook's header and filters no longer disappear.** With the logbook below the map and the map's share dragged small, the map (which wouldn't go under 200 px) and the band activity table spilled over the top of the logbook, hiding its menu buttons. The map now stays inside its share.
+
 ## 1.0.0-beta.5
 - **PSK Reporter: your callsign always goes up in capitals** as the receiving station (it already did when set in Settings; this covers any other way it got in).
 - **Keyboard modes: Answer, Exch and 73 no longer send "?CALL?"** when the call box is empty. They now ask you to fill in the other station's call first (a station calling you fills it in by itself, and after Log the same caller is no longer put back in the emptied call box).
