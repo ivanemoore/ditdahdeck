@@ -2541,7 +2541,7 @@ $('#mcCheck').addEventListener('click', () => void showMacChecks(true));
 // After a crash: offer the diagnostics report (crash details stay on this Mac).
 setTimeout(() => void crashNotice((c) => noteError('crash', `The app's page stopped (${c.reason}, code ${c.exitCode}) at ${c.at} in ${c.version}`), () => document.getElementById('btnDiag')?.click()), 5000);
 
-// ---------- Windows/Linux "untested" notice and anonymous usage reports (src/ui/startnotices.ts) ----------
+// ---------- Anonymous usage reports (src/ui/startnotices.ts) ----------
 initStartupNotices({ settings: () => settings, save: () => save(settings), qsos: () => qsos, platform, version: __APP_VERSION__ });
 
 // ---------- "A newer version is out" (src/ui/updatebar.ts) ----------

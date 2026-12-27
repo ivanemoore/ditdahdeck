@@ -11,8 +11,7 @@ fixed; new references, Band activity filters, auto Find spot, CW by tone, transm
   under the bottom tabs is already fixed for the next build.
 - **Radios confirmed on real hardware:** the QMX (K7STY's arrives around late January 2027), and at least one Icom,
   Kenwood or Elecraft through the radio report (Rig ▾ → Check controls makes that easy for testers).
-- **Linux radio audio on a real machine:** CAT confirmed on a real Linux laptop with the G90 (Dec 26; needed the dialout group); audio still to try there. Earlier, CAT worked in an Ubuntu 26.04 VM, but in the VM
-  transmitting resets the USB sound card. Once confirmed, the "early" warning comes off.
+- **Linux: done** (Dec 26): CAT and FT8 (heard on PSK Reporter) with the G90 on a real Linux laptop; the "early" notice is gone.
 - **PARC:** Laurent F5PYI's OK, and anything he asks for.
 - **Not yet tried on air:** CW by audio tone on the G90 (heard on RBN? clean, on frequency?); automatic Find spot in a
   real CQ run; Check controls on a real radio; the transmit time limits and the desktop watchdog; the No audio bar on
@@ -25,7 +24,7 @@ fixed; new references, Band activity filters, auto Find spot, CW by tone, transm
 - **The Play closed test requirement:** 12 testers opted in for 14 days in a row.
 
 **What makes it 1.0** rather than another beta: no serious open bugs from testers; the Play closed test requirement
-met (12 testers opted in for 14 days in a row); the main radios confirmed; Linux tried with radio audio (Windows done). The
+met (12 testers opted in for 14 days in a row); the main radios confirmed (Windows and Linux done). The
 unsigned Mac app doesn't hold up 1.0 (no Apple Developer ID yet); the download page keeps explaining how to open it.
 
 **After 1.0: bigger features**

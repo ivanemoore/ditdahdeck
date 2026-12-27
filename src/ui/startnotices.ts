@@ -1,6 +1,5 @@
-// Asked-once windows at start-up: the Windows/Linux "untested" notice, and anonymous usage reports (src/usage.ts):
+// Asked-once windows at start-up: anonymous usage reports (src/usage.ts):
 // asked once, then one report a day. Moved out of main.ts.
-import { desktopOsName } from '../desktop';
 import { httpPostJson } from '../platform';
 import type { Qso } from '../log/qso';
 import type { Settings } from '../settings';
@@ -19,24 +18,8 @@ const inp = (sel: string) => document.querySelector(sel) as HTMLInputElement;
 export function initStartupNotices(d: StartupNoticeDeps) {
   const platform = d.platform;
   const appVersion = d.version;
-  // ---------- Windows and Linux: new and untested, so say so once per version ----------
-  // Windows has been used on the air (FT-710, Dec 2026); Linux hasn't been tried with radio audio yet.
-  if (platform === 'electron' && desktopOsName() === 'Linux') {
-    const key = `ditdahdeck.untestedSeen.${appVersion}`;
-    let seen = false; try { seen = !!localStorage.getItem(key); } catch { /* ignore */ }
-    if (!seen) setTimeout(() => {
-      const dlg = document.createElement('dialog');
-      dlg.className = 'deskdlg';
-      dlg.innerHTML = `<form method="dialog"><h3>⚠ ${desktopOsName()} version: early</h3>
-        <p>DitDahDeck for ${desktopOsName()} is brand new. CAT control has been tried with a radio, but radio audio (FT8, the waterfall) hasn't been confirmed yet, so expect problems.</p>
-        <p>Keep a copy of your log (Logbook ⋯ → Export ADIF), and please tell us what works and what doesn't: Help → Report a Problem, or ivan@k7sty.com.</p>
-        <div class="row"><span class="grow"></span><button value="ok" class="primary">OK, I understand</button></div></form>`;
-      document.body.append(dlg);
-      dlg.addEventListener('close', () => { try { localStorage.setItem(key, '1'); } catch { /* ignore */ } dlg.remove(); }, { once: true });
-      dlg.showModal();
-    }, 2500);
-  }
-
+  // Windows and Linux both confirmed on the air (Windows: FT-710; Linux: G90, CAT and FT8 heard on PSK Reporter, Dec 26 2026),
+  // so there's no "early version" notice any more.
   hookUsage();
   function setUsage(on: boolean) {
     const settings = d.settings();

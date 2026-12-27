@@ -33,9 +33,9 @@ from the computer app connected to an FT-710 during a POTA activation; the phone
 3. The first time you open it, macOS refuses (the app isn't signed with an Apple Developer ID yet). Go to
    **System Settings → Privacy & Security** and press **Open Anyway**. You only do this once per version.
 
-> **Windows** has now been used on the air with an FT-710 (Windows 11 on ARM): CAT control, FT8 receive and transmit
-> with PSK Reporter reports. **Linux** is still early: CAT control works (Ubuntu 26.04 on ARM), but radio audio
-> hasn't been confirmed yet. Both are new, so back up your log and please report how it goes.
+> **Windows** has been used on the air with an FT-710 (Windows 11 on ARM): CAT control, FT8 receive and transmit
+> with PSK Reporter reports. **Linux** has been used on the air with a G90 (a Linux laptop): CAT control, FT8 receive and
+> transmit with PSK Reporter reports. Both are newer than the Mac version, so back up your log and please report how it goes.
 
 **Windows** (10 or 11)
 1. Download the installer (`…-windows-x64.exe`, or `…-windows-arm64.exe` for ARM PCs) and run it.
