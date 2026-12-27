@@ -34,7 +34,7 @@ const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255,
 const pad4 = (a: number[]) => { while (a.length % 4) a.push(0); return a; };
 
 export function buildPacket(me: { call: string; grid: string; software: string; antenna?: string }, recs: Reception[], seq: number, id: number): Uint8Array {
-  const rx = pad4([...str(me.call), ...str(me.grid), ...str(me.software), ...str(me.antenna ?? '')]);
+  const rx = pad4([...str(me.call.toUpperCase()), ...str(me.grid), ...str(me.software), ...str(me.antenna ?? '')]);
   const rxSet = [0x99, 0x92, ...((n) => [(n >> 8) & 255, n & 255])(rx.length + 4), ...rx];
   const body: number[] = [];
   for (const r of recs) {

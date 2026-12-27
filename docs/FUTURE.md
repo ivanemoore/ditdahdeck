@@ -94,6 +94,16 @@ JTTY is the new keyboard-to-keyboard mode in WSJT-X 3.2. It's on hold because:
 In the meantime, run WSJT-X 3.2 for JTTY and turn on Settings → Logging → Companion apps so its
 QSOs still land in DitDahDeck's log.
 
+## FST4W and WSPR-15
+DitDahDeck's WSPR is WSPR-2 (the 2-minute mode almost everyone uses on HF). The other modes that WSPRnet and
+wspr.rocks list aren't supported yet:
+- **FST4W-120, -300, -900 and -1800** are WSJT-X's weak-signal beacon modes (2, 5, 15 and 30-minute cycles),
+  used mostly on 2200 m and 630 m, where they get several dB further than WSPR. They're a different signal (4-tone
+  GFSK with LDPC coding, like FT8's), so they'd need their own encoder and decoder ported from WSJT-X, plus
+  uploading with the right mode code. **Decoding** comes first: it's useful to anyone with a receiver that covers
+  LF/MF. Transmitting would follow, but few of the radios DitDahDeck supports can transmit on 2200 m or 630 m.
+- **WSPR-15** (15-minute cycles) is old and hardly used now; FST4W-900 replaced it. Not planned unless asked for.
+
 ## Other ideas
 - **Desktop: move to Electron's async safeStorage.** Electron warns at start-up that `safeStorage.isEncryptionAvailable`
   and `safeStorage.decryptString` are deprecated: use `isAsyncEncryptionAvailable` / `decryptStringAsync` (and the

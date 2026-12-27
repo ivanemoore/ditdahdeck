@@ -2,6 +2,9 @@
 
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
+## Next version
+- **PSK Reporter: your callsign always goes up in capitals** as the receiving station (it already did when set in Settings; this covers any other way it got in).
+
 ## 1.0.0-beta.5
 - **Keyboard modes: Answer, Exch and 73 no longer send "?CALL?"** when the call box is empty. They now ask you to fill in the other station's call first (a station calling you fills it in by itself, and after Log the same caller is no longer put back in the emptied call box).
 - **Feld Hell and the waterfall are cleaner, closer to fldigi:** band noise no longer paints grey snow across the Feld Hell page (a squelch leaves the paper blank between transmissions, and faint noise is dropped while text stays solid), and in the keyboard modes (PSK, RTTY, Olivia, Feld Hell) the waterfall background is darker so signals stand out. The FT8/FT4 waterfall is unchanged, so weak traces still show. The palette button next to the waterfall still adjusts brightness if you want more of the noise back.
