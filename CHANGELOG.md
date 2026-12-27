@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Settings: JS8 is on the Digital page** (it had landed under Advanced).
 - **Uploads to online logbooks say what went wrong.** When some QSOs don't go up, a bar stays on screen with the reason for each service ("couldn't reach it" instead of "fetch failed"), and a service that can't be reached is skipped for the rest of the batch instead of trying every QSO. "Hold uploads for review" now also holds the automatic retries for Club Log, World Radio League and eQSL (it only held QRZ's).
 - **Android: FT8 and FT4 transmit the whole message.** On the phone, the transmit audio played four times too fast (3 seconds of FT8, at four times the pitch, so the radio put out little or nothing), then the radio un-keyed. It now lasts the full 12.6 s (FT4: 5 s).
 - **Linux confirmed on the air:** CAT control and FT8 with a G90 (heard on PSK Reporter), so the "early version" notice at start-up is gone.

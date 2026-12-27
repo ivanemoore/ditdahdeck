@@ -20,7 +20,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
 ];
 
 /** Which page each section goes on, by its title, and whether "Reset" is offered for it. */
-const SECTION_PLACES: { match: RegExp; page: string; title?: string; reset?: boolean }[] = [
+export const SECTION_PLACES: { match: RegExp; page: string; title?: string; reset?: boolean }[] = [
   { match: /^My station/, page: 'station' },
   { match: /^What I'm activating/, page: 'station' },
   { match: /^Radio profiles/, page: 'station' },
@@ -38,6 +38,7 @@ const SECTION_PLACES: { match: RegExp; page: string; title?: string; reset?: boo
   { match: /^FT8/, page: 'digital', title: 'FT8 and FT4', reset: true },
   { match: /^Band activity colours/, page: 'digital' },
   { match: /^PSK, RTTY/, page: 'digital' },
+  { match: /^JS8$/, page: 'digital' },
   { match: /^Companion apps/, page: 'digital', reset: true },
   { match: /^PSK Reporter/, page: 'digital', reset: true },
   { match: /^Logging over UDP/, page: 'logging', reset: true },
