@@ -3,7 +3,7 @@
 // head's COMM port.
 // Supported per the Xiegu/Radioddity CI-V table: 03/05 freq, 04/06 mode, 07 VFO, 15 02/11/12 meters,
 // 14 0A power, 1C 00 PTT, 1C 01 tuner, 26 mode + data (U-D / L-D, firmware 1.8+). No CW-text keyer over CAT.
-import { emptyState, type Mode, type Radio, type RadioCapabilities, type RadioState, type RigControl, type Transport } from './types';
+import { defined, emptyState, type Mode, type Radio, type RadioCapabilities, type RadioState, type RigControl, type Transport } from './types';
 import { bcdToFreq, bcdToNum, civVolts, CivLink, freqToBcd, numToBcd2 } from './civ';
 import { swrFromRaw } from './ft710';
 
@@ -65,8 +65,10 @@ export class G90 implements Radio {
       bands: [...this.model.bands],
       maxPowerW: this.model.maxW, minPowerW: this.model.minW, hasTuner: this.model.hasTuner, hasCwTextSend: false,
     };
+    // Options passed as undefined ("use the default") must not replace the defaults: an undefined pollMs made the poll
+    // loop wait NaN ms, i.e. not at all, flooding the radio with hundreds of commands a second and starving CW keying.
     const { model: _m, ...rest } = opts;
-    this.opts = { address: this.model.address, pollMs: 300, ...rest };
+    this.opts = { address: this.model.address, pollMs: 300, ...defined(rest) };
     this.link = new CivLink(transport, this.opts.address);
     this.link.onLog = (d, t) => this.onLog?.(d, t);
     transport.onClose = () => { this.polling = false; this.update({ connected: false }); this.onLog?.('err', 'Radio disconnected'); };

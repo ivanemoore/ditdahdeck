@@ -2,7 +2,7 @@
 // FTX-1 (src/radio/yaesu-models.ts lists how they differ).
 // Connect to the radio's "Enhanced COM port" (CAT-1). Default CAT-1 RATE is 38400 bps.
 // Command formats follow Yaesu's CAT reference for the FT-710 / FTDX10 family.
-import { emptyState, type Mode, type Radio, type RadioCapabilities, type RadioState, type RigControl, type Transport } from './types';
+import { defined, emptyState, type Mode, type Radio, type RadioCapabilities, type RadioState, type RigControl, type Transport } from './types';
 import { YaesuAsciiLink } from './yaesu-ascii';
 import { formatFtx1Power, interpCal, parseFtx1Power, YAESU_MODELS, type YaesuModel } from './yaesu-models';
 
@@ -97,8 +97,10 @@ export class Ft710 implements Radio {
       maxPowerW: this.model.maxW, minPowerW: this.model.minW, hasTuner: this.model.hasTuner, hasCwTextSend: true,
       bands: [...this.model.bands],
     };
+    // Options passed as undefined ("use the default") must not replace the defaults: an undefined pollMs made the poll
+    // loop wait NaN ms, i.e. not at all, flooding the radio with hundreds of commands a second and starving CW keying.
     const { model: _m, ...rest } = opts;
-    this.opts = { pollMs: 200, cwMemorySlot: 5, ...rest };
+    this.opts = { pollMs: 200, cwMemorySlot: 5, ...defined(rest) };
     this.link = new YaesuAsciiLink(transport);
     this.link.onAnswer = (a) => this.parse(a);
     this.link.onLog = (d, t) => this.onLog?.(d, t);

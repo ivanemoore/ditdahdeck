@@ -27,6 +27,11 @@ export interface RadioState {
   cwPitchHz?: number;
 }
 
+/** Drop keys whose value is undefined, so `{ ...defaults, ...defined(opts) }` keeps the defaults for them. */
+export function defined<T extends object>(o: T): Partial<T> {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
+}
+
 export const emptyState = (): RadioState => ({
   connected: false, model: '—', freqHz: 0, mode: 'USB', vfo: 'A', tx: false,
   powerW: null, sMeter: null, sLabel: '', poMeter: null, swrMeter: null,
