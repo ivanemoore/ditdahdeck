@@ -540,7 +540,7 @@ setInterval(() => {
 
 // ---- PSK31 transmit ----
 const PSK_MACROS = () => {
-  const me = S().myCall || 'MYCALL', c = inp('#qCall').value.trim().toUpperCase() || '{CALL}';
+  const me = S().myCall || 'MYCALL', c = inp('#qCall').value.trim().toUpperCase();
   const their = inp('#kbdName').value.trim();
   return [
     { label: 'CQ', text: `CQ CQ CQ de ${me} ${me} ${me} pse k` },
@@ -552,7 +552,11 @@ const PSK_MACROS = () => {
 function renderPskMacros() { $('#pskMacros').innerHTML = PSK_MACROS().map((m, i) => `<button class="sm" data-pskm="${i}">${esc(m.label)}</button>`).join(''); }
 $('#pskMacros').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-pskm]');
-  if (b) void pskSend(PSK_MACROS()[Number(b.dataset.pskm)].text);
+  if (!b) return;
+  const i = Number(b.dataset.pskm);
+  // Answer, Exch and 73 are addressed to someone: without their call they would go out with a placeholder in it.
+  if (i > 0 && !inp('#qCall').value.trim()) { flash('Type their call in the call box first (or click it in the received text)', true); inp('#qCall').focus(); return; }
+  void pskSend(PSK_MACROS()[i].text);
 });
 /** Play `samples` to the radio. `startAt` (epoch ms, the app's corrected clock): start exactly then, however long the
  *  sound output took to open; late by under 2 s, the start is cut so the rest still lines up with the cycle. */

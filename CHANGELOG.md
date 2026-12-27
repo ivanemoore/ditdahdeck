@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Keyboard modes: Answer, Exch and 73 no longer send "?CALL?"** when the call box is empty. They now ask you to fill in the other station's call first (a station calling you fills it in by itself).
 - **Feld Hell and the waterfall are cleaner, closer to fldigi:** band noise no longer paints grey snow across the Feld Hell page (a squelch leaves the paper blank between transmissions, and faint noise is dropped while text stays solid), and the waterfall background is darker so signals stand out. The palette button next to the waterfall still adjusts brightness if you want more of the noise back.
 - **Keyboard modes: a "Working" line with their call, Name and QTH** (like fldigi's Call / Op / QTH). They fill in from what the other station sends ("name Andrew qth Bloomington IL"), you can type over them, your Exch and 73 replies use the name ("tnx Andrew"), and Log saves the name and QTH with the QSO.
 - **Keyboard modes: a station calling you goes into the call box.** When the received text has "K7STY de KW9D", KW9D is put in the log bar (if it's empty), so Answer, Exch and 73 address them and Log is ready.
