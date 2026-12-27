@@ -17,19 +17,22 @@ RIG CONTROL
   rigctld and FLRig over the network
 • Find my radio works out which radio is plugged in
 • Frequency, band, mode, power, tuner, PTT, VFO A/B, filters, noise reduction and live meters
+• Never left transmitting: time limits on every transmission, PTT off whenever it connects
 
 SPOTS AND HUNTING
 • Live spots from POTA, SOTA, WWFF, WWBOTA, HOTA, LLOTA, GMA, DX clusters and more
 • Tap a spot to tune the radio and fill in the log
+• NEW PARK, NEW SUMMIT, NEW WWFF… marks references you haven't worked, for every program
 • Map of spots, worked grids and band activity; alerts and watch lists
 
 DIGITAL AND CW
-• FT8 and FT4 with automatic QSOs, CQ, hunting (new DXCC, new grids, activators, your own lists), DXpedition Hound mode
+• FT8 and FT4 with automatic QSOs, CQ, hunting (new DXCC, new grids, activators, new references, your own lists),
+  Band activity filters, automatic clear-frequency finding, DXpedition Hound mode
 • Colour-coded band activity like WSJT-X, PSK Reporter "heard me" map
 • JS8 built in (chat, heartbeats and directed messages, compatible with JS8Call)
 • PSK31/63/125, RTTY, Olivia, Contestia and Feld Hell keyboard modes; the other fldigi modes through fldigi;
   WSPR beacon and decoder
-• CW keyboard and macros, CW decoder
+• CW keyboard and macros (even on radios without CW over CAT, as a keyed tone), CW decoder
 
 LOGGING
 • Fast logging with callsign lookup (QRZ, HamQTH, HamDB, Callook) and an offline US callsign database
