@@ -92,6 +92,12 @@ In the meantime, run WSJT-X 3.2 for JTTY and turn on Settings → Digital → Co
 QSOs still land in DitDahDeck's log.
 
 ## Other ideas
+- **Easier moving around the Digital screen** (most of all on the phone). With long Band activity / My activity lists,
+  getting from the logbook or map at the bottom back to the top means a lot of scrolling. Ideas: a floating "back to
+  top" button that appears once you've scrolled down; a small jump bar (Waterfall · Controls · Band activity · My
+  activity · Log · Map) that stays at the top; tapping the screen title (or the Digital tab again) scrolls to the top;
+  lists capped in height so they scroll inside themselves instead of stretching the page; sections that collapse.
+  Keep the TX controls (Halt, TX on) reachable from anywhere on the screen.
 - **Restructure the Activate window into tabs.**
   - **Nearby:** references within range of your GPS position, or of a place you pick on the map, for every program
     (or the ones you choose), sorted by distance. Each shows its name, program and distance, a link to its official
