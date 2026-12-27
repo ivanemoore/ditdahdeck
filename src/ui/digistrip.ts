@@ -15,7 +15,7 @@ import { bindLookMenu, lookFrom } from '../wfview';
 import { encodePsk31, Psk31Decoder, PSK_BAUDS } from '../digi/psk31';
 import { encodeRtty, RttyDecoder } from '../digi/rtty';
 import { CONTESTIA_MODES, encodeOlivia, OliviaDecoder, OLIVIA_MODES, oliviaName } from '../digi/olivia';
-import { encodeHell, HellDecoder, HELL_ROWS } from '../digi/hell';
+import { encodeHell, HellDecoder } from '../digi/hell';
 import type { WsprSpot } from '../digi/wsprdec';
 import { nextWsprStart, wattsToDbm, wsprAudio, WSPR_DIALS, WSPR_POWERS, wsprPlan } from '../digi/wspr';
 import { CwDecoder } from '../digi/cwdecode';
@@ -94,6 +94,13 @@ const wf: WaterfallStrip = new WaterfallStrip($('#wfCanvas') as HTMLCanvasElemen
     }).filter((m) => m.hz > 50 && m.hz < wf.maxHz - 50);
   },
   cursorHz: () => (KBD_MODES.includes(wfMode) && pskDec ? pskDec.freq : wfMode === 'js8' ? js8.txHz : wfMode === 'wspr' ? Number(inp('#wsprHz').value) || 1500 : null),
+  cursorBw: () => {
+    if (!KBD_MODES.includes(wfMode) || !pskDec) return null;
+    if (wfMode === 'rtty') { const o = rttyOpts(); return o.shift + 2 * o.baud; }
+    if (wfMode === 'olivia') return Number(oliviaMode().bw) || 250;
+    if (wfMode === 'hell') return 300;
+    return Math.max(60, 2 * (PSK_BAUDS[($('#pskBaud') as HTMLSelectElement).value] ?? 31.25));
+  },
   onPick: (rf, audio) => {
     if (KBD_MODES.includes(wfMode)) {
       // PSK/Hell: snap to the trace. RTTY: the click is between the two tones. Olivia: the middle of the signal.
@@ -101,6 +108,7 @@ const wf: WaterfallStrip = new WaterfallStrip($('#wfCanvas') as HTMLCanvasElemen
       const hz = wfMode === 'psk' ? snapCentre(audio, baud * 1.3) : wfMode === 'hell' ? snapPeak(audio, 20) : audio;
       if (!pskDec) startKbdDecoder(hz); else pskDec.setFreq(hz);
       $('#pskHz').textContent = `${Math.round(hz)} Hz`;
+      wf.drawScale(); // move the bracket now
       return;
     }
     if (wfMode === 'wspr') return;
@@ -249,7 +257,7 @@ $('#wfMode').addEventListener('change', () => {
   wf.drawScale();
 });
 ['#pskBaud', '#rtShift', '#rtBaud', '#rtRev', '#olMode'].forEach((id) => $(id).addEventListener('change', () => {
-  S().waterfall.kbd = { psk: ($('#pskBaud') as HTMLSelectElement).value, shift: Number(($('#rtShift') as HTMLSelectElement).value), baud: Number(($('#rtBaud') as HTMLSelectElement).value), rev: inp('#rtRev').checked, olivia: ($('#olMode') as HTMLSelectElement).value, hellPx: S().waterfall.kbd?.hellPx };
+  S().waterfall.kbd = { psk: ($('#pskBaud') as HTMLSelectElement).value, shift: Number(($('#rtShift') as HTMLSelectElement).value), baud: Number(($('#rtBaud') as HTMLSelectElement).value), rev: inp('#rtRev').checked, olivia: ($('#olMode') as HTMLSelectElement).value, hellPx: S().waterfall.kbd?.hellPx, hellDark: S().waterfall.kbd?.hellDark };
   save(S());
   if (KBD_MODES.includes(wfMode)) startKbdDecoder(pskDec?.freq ?? 1000);
 }));
@@ -317,7 +325,7 @@ function startKbdDecoder(hz: number) {
     const d = new OliviaDecoder(hz, rate, oliviaMode());
     d.onChar = (ch) => appendPsk(ch, false); pskDec = d;
   } else if (wfMode === 'hell') {
-    const d = new HellDecoder(hz, rate);
+    const d = new HellDecoder(hz, rate, 2);
     d.onColumn = drawHellColumn; pskDec = d;
   } else {
     const d = new Psk31Decoder(hz, rate, PSK_BAUDS[($('#pskBaud') as HTMLSelectElement).value] ?? 31.25);
@@ -326,24 +334,53 @@ function startKbdDecoder(hz: number) {
   wf.onSamples = (d: Float32Array) => { pskDec?.process(d); };
   $('#pskHz').textContent = `${Math.round(hz)} Hz`;
 }
-/** Feld Hell: paint each column twice, one above the other (so slanted text stays readable). */
+/**
+ * Feld Hell, painted like a page (as fldigi does): columns go left to right and wrap onto a new line at the edge, the
+ * oldest line scrolling off the top. Each column is drawn twice, one copy above the other, so slanted text stays
+ * readable. Smoothed between samples, dark text on a light page by default (or light on dark).
+ */
+const hellPage = { line: 0 };
+const HELL_LINES = 4;
+const hellHc = () => ({ 2: 22, 3: 30, 4: 40 } as Record<number, number>)[S().waterfall.kbd?.hellPx ?? 3] ?? 30; // one copy's height, CSS px
+let hellLine: HTMLCanvasElement | null = null; // the current line, one pixel per column and per sample
+let hellLineCols = 0;
 function drawHellColumn(col: Float32Array) {
   const cv = $('#hellCanvas') as HTMLCanvasElement, c = cv.getContext('2d')!;
-  if (cv.width !== cv.clientWidth && cv.clientWidth > 0) cv.width = cv.clientWidth;
-  // The font is 5×7 doubled in height (14 rows), so a column is as wide as two rows: square letter pixels. Narrower
-  // columns squeezed the letters into tall slivers that were hard to read.
-  const px = cv.height / (2 * HELL_ROWS), W = 2 * px; // rows of px (Small/Medium/Large text: 2, 3, 4), columns twice that
-  c.drawImage(cv, -W, 0);
-  const dark = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#000';
-  c.fillStyle = dark; c.fillRect(cv.width - W, 0, W, cv.height);
-  for (let copy = 0; copy < 2; copy++) {
-    for (let r = 0; r < HELL_ROWS; r++) {
-      const v = Math.round(col[r] * 255);
-      c.fillStyle = `rgb(${v},${v},${Math.min(255, v + 20)})`;
-      c.fillRect(cv.width - W, cv.height - (copy * HELL_ROWS + r + 1) * px, W, px);
-    }
+  const dpr = window.devicePixelRatio || 1, Hc = Math.round(hellHc() * dpr), gap = Math.round(6 * dpr), lineH = 2 * Hc + gap;
+  const w = Math.round((cv.clientWidth || 600) * dpr), h = HELL_LINES * lineH;
+  const paper = (S().waterfall.kbd?.hellDark ?? false) === false;
+  const bg = paper ? '#f4f1e8' : (getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#000');
+  const cw = Hc / 7; // the font is 5×7 doubled in height: a column as wide as a letter pixel is tall
+  const perLine = Math.max(10, Math.floor(w / cw));
+  if (cv.width !== w || cv.height !== h || !hellLine || hellLine.height !== col.length || hellLine.width !== perLine) {
+    cv.width = w; cv.height = h; cv.style.height = `${h / dpr}px`;
+    c.fillStyle = bg; c.fillRect(0, 0, w, h); hellPage.line = 0; hellLineCols = 0;
+    hellLine = hellLine ?? document.createElement('canvas');
+    hellLine.width = perLine; hellLine.height = col.length;
+    const lg = hellLine.getContext('2d')!; lg.fillStyle = bg; lg.fillRect(0, 0, perLine, col.length);
   }
+  const lg = hellLine.getContext('2d')!;
+  if (hellLineCols >= perLine) { // wrap: a new line, the oldest scrolling off the top when the page is full
+    hellLineCols = 0;
+    if (hellPage.line < HELL_LINES - 1) hellPage.line++;
+    else { c.drawImage(cv, 0, -lineH); c.fillStyle = bg; c.fillRect(0, h - lineH, w, lineH); }
+    lg.fillStyle = bg; lg.fillRect(0, 0, perLine, col.length);
+  }
+  const img = lg.createImageData(1, col.length);
+  for (let r = 0; r < col.length; r++) {
+    const v = Math.round(Math.max(0, Math.min(1, col[r])) * 255), o = (col.length - 1 - r) * 4;
+    const k = paper ? 244 - Math.round(v * 0.96) : v;
+    img.data[o] = k; img.data[o + 1] = k; img.data[o + 2] = paper ? Math.max(0, k - 12) : Math.min(255, k + 20); img.data[o + 3] = 255;
+  }
+  lg.putImageData(img, hellLineCols++, 0);
+  // Redraw the line scaled up with smoothing, so columns blend into each other like ink rather than blocks.
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  const y0 = hellPage.line * lineH, n = hellLineCols;
+  c.fillStyle = bg; c.fillRect(0, y0, Math.ceil(n * cw) + 2, 2 * Hc);
+  c.drawImage(hellLine, 0, 0, n, col.length, 0, y0, n * cw, Hc);
+  c.drawImage(hellLine, 0, 0, n, col.length, 0, y0 + Hc, n * cw, Hc);
 }
+function clearHell() { const cv = $('#hellCanvas') as HTMLCanvasElement; cv.width = 0; hellPage.line = 0; hellLineCols = 0; }
 let pskLine = '';
 /**
  * The receive box as a conversation: each transmission of yours is its own block (marked TX and the time), and what
@@ -443,18 +480,22 @@ $('#pskRx').addEventListener('click', (e) => {
 $('#pskAfc').addEventListener('change', () => { if (pskDec && 'afc' in pskDec) pskDec.afc = inp('#pskAfc').checked; });
 /** Feld Hell text size (Small / Medium / Large): the strip is two copies of 14 rows. */
 function applyHellSize() {
-  const px = [2, 3, 4].includes(S().waterfall.kbd?.hellPx ?? 3) ? S().waterfall.kbd?.hellPx ?? 3 : 3;
-  const cv = $('#hellCanvas') as HTMLCanvasElement;
-  cv.height = 2 * HELL_ROWS * px; cv.style.height = `${cv.height}px`; // also clears it
-  ($('#hellSize') as HTMLSelectElement).value = String(px);
+  ($('#hellSize') as HTMLSelectElement).value = String(S().waterfall.kbd?.hellPx ?? 3);
+  ($('#hellDark') as HTMLSelectElement).value = S().waterfall.kbd?.hellDark ? 'dark' : 'paper';
+  clearHell();
 }
 $('#hellSize').addEventListener('change', () => {
   const w = S().waterfall;
   w.kbd = { ...(w.kbd ?? { psk: 'PSK31', shift: 170, baud: 45.45, rev: false, olivia: 'c8/250' }), hellPx: Number(($('#hellSize') as HTMLSelectElement).value) };
   save(S()); applyHellSize();
 });
+$('#hellDark').addEventListener('change', () => {
+  const w = S().waterfall;
+  w.kbd = { ...(w.kbd ?? { psk: 'PSK31', shift: 170, baud: 45.45, rev: false, olivia: 'c8/250' }), hellDark: ($('#hellDark') as HTMLSelectElement).value === 'dark' };
+  save(S()); applyHellSize();
+});
 applyHellSize();
-$('#pskClear').addEventListener('click', () => { $('#pskRx').innerHTML = ''; const cv = $('#hellCanvas') as HTMLCanvasElement; cv.getContext('2d')!.clearRect(0, 0, cv.width, cv.height); });
+$('#pskClear').addEventListener('click', () => { $('#pskRx').innerHTML = ''; clearHell(); });
 setInterval(() => {
   if (!KBD_MODES.includes(wfMode) || !pskDec) return;
   ($('#pskQ') as HTMLElement).style.width = `${Math.round(Math.max(0, pskDec.quality) * 100)}%`;

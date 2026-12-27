@@ -1016,7 +1016,7 @@ button.on .pill { background: #111; color: var(--accent); }
 
 /* ---- Keyboard modes and WSPR on the waterfall strip ---- */
 .hellrx { border-top: 1px solid var(--line); background: var(--bg); padding: 4px 0; }
-.hellrx canvas { display: block; width: 100%; image-rendering: pixelated; }
+.hellrx canvas { display: block; width: 100%; }
 .wsprrx { max-height: 180px; overflow: auto; border-top: 1px solid var(--line); padding: 4px 8px; }
 .wsprstat { margin: 2px 0 4px; }
 .wsprtbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }

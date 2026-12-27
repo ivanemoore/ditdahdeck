@@ -60,7 +60,7 @@ export function encodeHell(text: string, audioHz: number, sampleRate: number, am
   return out;
 }
 
-/** Feld Hell receiver: the tone's level, one value per pixel, handed over a column at a time. */
+/** Feld Hell receiver: the tone's level, `sub` values per pixel (2 = a smoother picture), handed over a column at a time. */
 export class HellDecoder {
   onColumn: ((col: Float32Array) => void) | null = null;
   freq: number;
@@ -70,19 +70,20 @@ export class HellDecoder {
   private i1 = 0; private q1 = 0; private i2 = 0; private q2 = 0;
   private a: number;
   private acc = 0; private nAcc = 0; private t = 0;
-  private col = new Float32Array(HELL_ROWS);
+  private col: Float32Array;
   private row = 0;
   private peak = 1e-6;
   private noise = 1e-9;
-  constructor(freq: number, private rate: number) {
+  constructor(freq: number, private rate: number, private sub = 1) {
     this.freq = freq;
+    this.col = new Float32Array(HELL_ROWS * sub);
     this.a = 1 - Math.exp((-2 * Math.PI * 150) / rate); // ~150 Hz low-pass on I and Q (two poles)
     this.tune();
   }
   setFreq(hz: number) { this.freq = hz; this.tune(); }
   private tune() { const w = (2 * Math.PI * this.freq) / this.rate; this.rc = Math.cos(w); this.rs = Math.sin(w); }
   process(x: Float32Array) {
-    const spp = this.rate / HELL_PIX_RATE, a = this.a;
+    const spp = this.rate / (HELL_PIX_RATE * this.sub), a = this.a, n = HELL_ROWS * this.sub;
     for (let k = 0; k < x.length; k++) {
       const c = this.c * this.rc - this.s * this.rs; this.s = this.s * this.rc + this.c * this.rs; this.c = c;
       this.i1 += (x[k] * this.c - this.i1) * a; this.q1 += (-x[k] * this.s - this.q1) * a;
@@ -97,7 +98,7 @@ export class HellDecoder {
         this.peak = Math.max(v, this.peak * 0.9998, this.noise * 6);
         const lo = this.noise * 1.5;
         this.col[this.row++] = Math.max(0, Math.min(1, (v - lo) / (this.peak - lo)));
-        if (this.row === HELL_ROWS) {
+        if (this.row === n) {
           this.row = 0;
           const g = 1 / Math.hypot(this.c, this.s); this.c *= g; this.s *= g;
           let mx = 0; for (const p of this.col) mx = Math.max(mx, p);

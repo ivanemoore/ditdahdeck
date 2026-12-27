@@ -12,6 +12,8 @@ export interface WfDeps {
   onPick(rfHz: number, audioHz: number): void;
   /** Extra overlay (e.g. the PSK31 receive marker), audio Hz. */
   cursorHz?(): number | null;
+  /** Width (Hz) of the signal the receive cursor decodes: drawn as a bracket on the scale and down the waterfall. */
+  cursorBw?(): number | null;
 }
 
 /**
@@ -60,7 +62,16 @@ export class WaterfallStrip {
     this.view = new WfView(wf);
     this.view.look = lookFrom({});
     // The receive cursor (PSK etc.) leaves a thin trail down the waterfall.
-    this.view.onRow = (g, w) => { const cur = this.deps.cursorHz?.(); if (cur != null) { g.fillStyle = 'rgba(61,220,151,.9)'; g.fillRect(Math.round((cur / this.maxHz) * w), 0, 1, 1); } };
+    this.view.onRow = (g, w) => {
+      const cur = this.deps.cursorHz?.();
+      if (cur == null) return;
+      const bw = this.deps.cursorBw?.();
+      if (bw) { // the bracket's edges, like fldigi's: which signal is being decoded
+        g.fillStyle = 'rgba(255,72,72,.8)';
+        g.fillRect(Math.round(((cur - bw / 2) / this.maxHz) * w), 0, 1, 1);
+        g.fillRect(Math.round(((cur + bw / 2) / this.maxHz) * w), 0, 1, 1);
+      } else { g.fillStyle = 'rgba(61,220,151,.9)'; g.fillRect(Math.round((cur / this.maxHz) * w), 0, 1, 1); }
+    };
     const pick = (e: MouseEvent) => {
       const r = this.wf.getBoundingClientRect();
       const audio = Math.round(((e.clientX - r.left) / r.width) * this.maxHz);
@@ -128,7 +139,16 @@ export class WaterfallStrip {
       c.fillText(m.label, px(m.hz) + 3, h - 2);
     }
     const cur = this.deps.cursorHz?.();
-    if (cur != null) { c.fillStyle = '#3ddc97'; c.fillRect(px(cur) - 1, 0, 3, h); }
+    if (cur != null) {
+      const bw = this.deps.cursorBw?.();
+      if (bw) {
+        // A red bracket under the scale over the decoded signal's width, with the centre marked.
+        const a = px(cur - bw / 2), b = px(cur + bw / 2), t = Math.max(2, Math.round(3 * dpr));
+        c.fillStyle = '#ff4848';
+        c.fillRect(a, h - t, b - a, t); c.fillRect(a, h - 3 * t, t / 1.5, 3 * t); c.fillRect(b - t / 1.5, h - 3 * t, t / 1.5, 3 * t);
+        c.fillStyle = '#3ddc97'; c.fillRect(px(cur) - 1, 0, 2, h - t);
+      } else { c.fillStyle = '#3ddc97'; c.fillRect(px(cur) - 1, 0, 3, h); }
+    }
     // CW: a line where a zero-beat signal sits (the dial frequency).
     if (rig.mode.startsWith('CW') && rig.pitchHz && rig.pitchHz < this.maxHz) { c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(px(rig.pitchHz), 0, 1, h); }
   }
