@@ -30,7 +30,8 @@ The full history is in the git log; this lists what changed for users from 0.50 
 - **Radio audio looks after itself:** it reopens when the sound card comes back or stalls, finds the radio's sound card
   by name when its id changes ("Requested device not found" is gone), and a red **No audio** bar with a **Reopen
   audio** button shows if it stays silent. Listening no longer keeps an output open, the output to the radio pauses
-  between transmissions, and alert sounds stay on the computer's speakers (Settings → Spots & alerts → Play alerts on).
+  between transmissions, and alert sounds stay on the computer's speakers (Settings → Spots & alerts → Play alerts on;
+  a chosen output that's unplugged works like Automatic).
 - **What's new** after an update opens in the app (it works offline), and **Settings → Advanced → Copy diagnostics**
   puts the bug report on the clipboard (passwords, keys and email addresses left out).
 - **FT-710:** CW controls in Rig ▾ in CW mode (keyer, break-in, speed, pitch, break-in delay, monitor and level; also

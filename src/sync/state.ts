@@ -18,6 +18,8 @@ export const DEVICE_KEYS = new Set([
   'bandMemory', 'powerWarnW', 'autoReconnect', 'keepAwake', 'ft8', 'ft8Mode', 'opMode', 'udp', 'companion', 'phone',
   'desktop', 'display', 'layout', 'splits', 'filtersCollapsed', 'settingsTab', 'bandMapZoom', 'backup', 'setupDone',
   'esm', 'sync', 'stats',
+  // Each computer's own sound cards by name, and how fast it reads the radio (Bluetooth on a phone, USB on a Mac).
+  'audioByRig', 'pollRate',
 ]);
 
 /** Other saved lists that are shared, and how two copies combine. */

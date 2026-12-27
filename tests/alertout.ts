@@ -23,8 +23,8 @@ t('the digital modes\' chosen output counts as the radio even with a plain name'
 t('"System default" and a chosen output are kept', () => {
   assert.equal(chooseAlertOutput(mac, ''), undefined);
   assert.equal(chooseAlertOutput(mac, 'codec1'), 'codec1');
-  assert.equal(chooseAlertOutput(mac, 'gone'), undefined);
 });
+t('a chosen output that isn\'t here (unplugged, or from another device) works like Automatic', () => assert.equal(chooseAlertOutput(mac, 'gone'), 'spk'));
 t('only the radio plugged in: nothing better, system default', () => assert.equal(chooseAlertOutput(mac.slice(0, 2), 'auto'), undefined));
 console.log(fails ? `${fails} FAILED` : 'All alert output tests passed');
 process.exit(fails ? 1 : 0);

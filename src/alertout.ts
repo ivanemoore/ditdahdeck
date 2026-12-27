@@ -18,7 +18,8 @@ export function isRadioOutput(d: OutDev, radioId?: string, radioLabel?: string):
  */
 export function chooseAlertOutput(outputs: OutDev[], choice: string | undefined, radioId?: string): string | undefined {
   if (choice === '') return undefined;
-  if (choice && choice !== 'auto') return outputs.some((o) => o.id === choice) ? choice : undefined;
+  // A chosen output that isn't here (unplugged, or the choice came from another device): as Automatic.
+  if (choice && choice !== 'auto' && outputs.some((o) => o.id === choice)) return choice;
   const radio = outputs.find((o) => o.id === radioId);
   const def = outputs.find((o) => o.id === 'default') ?? outputs[0];
   if (!def || !isRadioOutput(def, radioId, radio?.label)) return undefined;

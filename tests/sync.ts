@@ -16,6 +16,10 @@ await t('shared settings leave out radio/device settings and secrets', () => {
   assert.deepEqual(p.uploads, { lotwUser: 'K7STY' });
   assert.deepEqual(secretPaths(S()), { 'uploads.qrzKey': 'secret-1' });
 });
+await t('each computer\'s sound cards and polling rate stay on it', () => {
+  const p = publicSettings(S({ audioByRig: { g90: { in: 'USB Audio Device' } }, pollRate: 'slow' }));
+  assert.ok(!('audioByRig' in p) && !('pollRate' in p));
+});
 await t('a shared setting coming in keeps this device\'s keys', () => {
   assert.deepEqual(withLocalSecrets({ lotwUser: 'N0CALL' }, { qrzKey: 'mine', lotwUser: 'K7STY' }), { lotwUser: 'N0CALL', qrzKey: 'mine' });
 });
