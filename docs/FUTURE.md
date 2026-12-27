@@ -104,11 +104,20 @@ QSOs still land in DitDahDeck's log.
 - **Event and contest progress where you edit them.** In Settings → Events (and the contest list), opening an event to
   edit it shows how it's going: QSOs, points or multipliers so far, bands and modes worked, goal progress, the time
   left, the same figures the Events and Contests pages already work out.
-- **Results when an event or contest ends.** The first time the app opens after an event or contest you took part in
-  has ended, a window shows how you did: QSOs, points or multipliers, bands and modes, countries/states/parks worked,
-  goal reached or not, best hour, compared with last time if there was one. With buttons to save the Cabrillo/ADIF
-  log, see it on the map, and save a picture to share. Shown once per event (kept afterwards with the event, like
-  activation summaries), only if you made QSOs in it.
+- **Event and contest wrap-up when it ends.** The first time the app opens after an event or contest you took part in
+  has ended, a wrap-up window:
+  - **Results:** QSOs, points or multipliers, bands and modes, countries/states/parks worked, goal reached or not,
+    best hour, compared with last time if there was one; see them on the map; save a picture to share.
+  - **The log for it, ready to send:** gathers the QSOs that count (the event's dates, bands, modes and stations) and
+    offers what that event needs: submit it where the event takes logs (an upload or web form where there's a way to
+    do it from the app, otherwise the right file plus a link to the submission page), or download it (Cabrillo for
+    contests, ADIF for most events). Example: the 12 Days of Christmas event needs logs submitted to qualify for the
+    certificate; the wrap-up says so and gets the log there. Each event records what it needs (submit/download, file
+    format, deadline, where), and the wrap-up shows the deadline and whether the log has gone.
+  - **A reminder** if the log hasn't been sent and the deadline is coming up.
+  - **An option to turn it off:** per event ("don't show for this one") and in Settings for all events and contests.
+  Shown once per event, only if you made QSOs in it; kept afterwards with the event (like activation summaries) so the
+  results and the log can be opened again.
 - **SSB / CW / Digital as a three-way switch instead of a menu.** Three short lines stacked like the S / PO / SWR
   meters, each with a radio button on its left; clicking one switches to that screen at once (no drop-down to open).
   Check it fits the top bar at every width (phones keep the bottom tabs or a compact version) and stays reachable by
