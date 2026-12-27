@@ -101,6 +101,13 @@ In the meantime, run WSJT-X 3.2 for JTTY and turn on Settings → Digital → Co
 QSOs still land in DitDahDeck's log.
 
 ## Other ideas
+- **Event and contest progress where you edit them.** In Settings → Events (and the contest list), opening an event to
+  edit it shows how it's going: QSOs, points or multipliers so far, bands and modes worked, goal progress, the time
+  left, the same figures the Events and Contests pages already work out.
+- **SSB / CW / Digital as a three-way switch instead of a menu.** Three short lines stacked like the S / PO / SWR
+  meters, each with a radio button on its left; clicking one switches to that screen at once (no drop-down to open).
+  Check it fits the top bar at every width (phones keep the bottom tabs or a compact version) and stays reachable by
+  keyboard and screen reader.
 - **Transmit watchdog on Android:** the foreground service as the outside watchdog (heartbeat from the page while
   transmitting; if it stops, the service un-keys over USB), like the desktop app's main process does now.
 - **Set the radio's own time-out timer over CAT** where the radio allows it (FT-710/FTDX10 menu, Icom TIME-OUT
