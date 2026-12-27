@@ -330,9 +330,10 @@ function startKbdDecoder(hz: number) {
 function drawHellColumn(col: Float32Array) {
   const cv = $('#hellCanvas') as HTMLCanvasElement, c = cv.getContext('2d')!;
   if (cv.width !== cv.clientWidth && cv.clientWidth > 0) cv.width = cv.clientWidth;
+  if (cv.height !== cv.clientHeight && cv.clientHeight > 0) cv.height = cv.clientHeight;
   // The font is 5×7 doubled in height (14 rows), so a column is as wide as two rows: square letter pixels. Narrower
   // columns squeezed the letters into tall slivers that were hard to read.
-  const px = 3, W = 2 * px;
+  const px = Math.max(2, cv.height / (2 * HELL_ROWS)), W = 2 * px;
   c.drawImage(cv, -W, 0);
   const dark = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#000';
   c.fillStyle = dark; c.fillRect(cv.width - W, 0, W, cv.height);
@@ -345,19 +346,36 @@ function drawHellColumn(col: Float32Array) {
   }
 }
 let pskLine = '';
+/**
+ * The receive box as a conversation: each transmission of yours is its own block (marked TX and the time), and what
+ * comes in after it goes in a new receive block, so the other station's reply starts on its own line instead of
+ * running into your CQ. The box follows new text only while you're at the bottom (scroll up to read back).
+ */
+const utcNow = () => new Date().toISOString().slice(11, 16) + 'z';
 function appendPsk(text: string, mine: boolean) {
   const box = $('#pskRx');
-  if (mine) { box.insertAdjacentHTML('beforeend', `<span class="mine">${esc(text)}</span>`); }
-  else {
+  const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  if (mine) {
+    const t = text.replace(/^\s+|\s+$/g, '');
+    if (t) box.insertAdjacentHTML('beforeend', `<div class="over tx"><span class="ovh">TX ${utcNow()}</span>${esc(t)}</div>`);
+    pskLine = '';
+  } else {
+    let blk = box.lastElementChild as HTMLElement | null;
+    if (!blk || !blk.classList.contains('rxo')) {
+      if (!text.trim()) return; // don't open a block for the line breaks and spaces between transmissions
+      blk = box.appendChild(Object.assign(document.createElement('div'), { className: 'over rxo' }));
+      blk.innerHTML = `<span class="ovh">RX ${utcNow()}</span>`;
+      text = text.replace(/^\s+/, '');
+    }
     pskLine += text;
-    const last = box.lastElementChild as HTMLElement | null;
-    const span = last && last.classList.contains('rx') ? last : box.appendChild(Object.assign(document.createElement('span'), { className: 'rx' }));
+    const last = blk.lastElementChild as HTMLElement | null;
+    const span = last && last.classList.contains('rx') ? last : blk.appendChild(Object.assign(document.createElement('span'), { className: 'rx' }));
     span.textContent += text === '\r' ? '' : text;
     pskRecent = (pskRecent + text).slice(-1500);
     if (/\s$/.test(pskLine)) { linkCalls(span); span.classList.replace('rx', 'rxw'); reportKbdSenders(pskLine); pskLine = ''; }
   }
-  if (box.childNodes.length > 400) box.firstChild?.remove();
-  box.scrollTop = box.scrollHeight;
+  while (box.children.length > 120) box.firstElementChild?.remove();
+  if (atEnd || mine) box.scrollTop = box.scrollHeight;
 }
 /** The last stretch of received text (for the QSO details when a callsign is clicked). */
 let pskRecent = '';
