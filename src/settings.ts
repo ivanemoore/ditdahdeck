@@ -93,7 +93,7 @@ export interface Settings {
     show: boolean; height: number; source: string;
     /** Last mode used on the strip, and the keyboard modes' options. */
     mode?: string;
-    kbd?: { psk: string; shift: number; baud: number; rev: boolean; olivia: string };
+    kbd?: { psk: string; shift: number; baud: number; rev: boolean; olivia: string; /** Feld Hell text size: pixel rows of 2, 3 or 4 px. */ hellPx?: number };
   };
   /** CW decoder under the CW keyboard / waterfall. */
   cwDecode: { on: boolean; afc: boolean; squelch?: number };

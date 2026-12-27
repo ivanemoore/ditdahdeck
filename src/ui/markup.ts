@@ -253,7 +253,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
         <select id="fldModem" class="sm" aria-label="fldigi mode" title="The mode fldigi uses" disabled></select>
         <label class="hint inl" title="DitDahDeck keys the radio while fldigi transmits. Turn this off if fldigi keys the radio itself (its own rig control, or flrig)."><input type="checkbox" id="fldKey" checked /> Key radio</label>
       </span>
-      <span class="wfctl" data-wfm="psk rtty olivia hell fldigi"><label class="hint inl" data-wfm="psk rtty"><input type="checkbox" id="pskAfc" checked /> AFC</label><span class="pill mono" id="pskHz">—</span><span class="qbar" title="Signal quality"><i id="pskQ"></i></span><button class="sm" id="kbdLane" data-wfm="psk rtty olivia hell" title="Move to the clearest spot on the waterfall (no signals there for the last half minute) to call CQ">Find spot</button><button class="sm" id="pskClear">Clear</button></span>
+      <span class="wfctl" data-wfm="psk rtty olivia hell fldigi"><label class="hint inl" data-wfm="psk rtty"><input type="checkbox" id="pskAfc" checked /> AFC</label><span class="pill mono" id="pskHz">—</span><span class="qbar" title="Signal quality"><i id="pskQ"></i></span><button class="sm" id="kbdLane" data-wfm="psk rtty olivia hell" title="Move to the clearest spot on the waterfall (no signals there for the last half minute) to call CQ">Find spot</button><button class="sm" id="pskClear">Clear</button><select id="hellSize" class="sm" data-wfm="hell" title="Size of the Feld Hell text"><option value="2">Small text</option><option value="3">Medium text</option><option value="4">Large text</option></select></span>
       <span class="wfctl" data-wfm="js8">
         <select id="js8Sub" class="sm" aria-label="JS8 speed" title="JS8 speed: Normal is what most stations use"><option value="Normal">Normal (15 s)</option><option value="Fast">Fast (10 s)</option><option value="Turbo">Turbo (6 s)</option><option value="Slow">Slow (30 s)</option></select>
         <label class="hint inl" title="Your transmit offset in the audio passband (click the waterfall to move it)">TX <input id="js8Hz" class="sm secs" inputmode="numeric" value="1000" /> Hz</label>
@@ -279,7 +279,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="noaudiobar" hidden><span></span><button type="button" class="sm" data-reopen-audio="1">Reopen audio</button></div>
     <canvas id="wfCanvas" class="wfcanvas"></canvas>
     <div class="pskrx mono" id="pskRx" data-wfm="psk rtty olivia fldigi"></div>
-    <div class="hellrx" data-wfm="hell"><canvas id="hellCanvas" height="112"></canvas></div>
+    <div class="hellrx" data-wfm="hell"><canvas id="hellCanvas" height="84"></canvas></div>
     <div class="wsprrx" id="wsprRx" data-wfm="wspr"></div>
     <div class="js8rx" data-wfm="js8">
       <div class="js8act"><div class="js8h"><b>Band activity</b><button class="mini" id="js8ClearAct" title="Clear">Clear</button></div><div id="js8Act" class="mono"></div></div>

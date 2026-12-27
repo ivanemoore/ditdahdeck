@@ -249,7 +249,7 @@ $('#wfMode').addEventListener('change', () => {
   wf.drawScale();
 });
 ['#pskBaud', '#rtShift', '#rtBaud', '#rtRev', '#olMode'].forEach((id) => $(id).addEventListener('change', () => {
-  S().waterfall.kbd = { psk: ($('#pskBaud') as HTMLSelectElement).value, shift: Number(($('#rtShift') as HTMLSelectElement).value), baud: Number(($('#rtBaud') as HTMLSelectElement).value), rev: inp('#rtRev').checked, olivia: ($('#olMode') as HTMLSelectElement).value };
+  S().waterfall.kbd = { psk: ($('#pskBaud') as HTMLSelectElement).value, shift: Number(($('#rtShift') as HTMLSelectElement).value), baud: Number(($('#rtBaud') as HTMLSelectElement).value), rev: inp('#rtRev').checked, olivia: ($('#olMode') as HTMLSelectElement).value, hellPx: S().waterfall.kbd?.hellPx };
   save(S());
   if (KBD_MODES.includes(wfMode)) startKbdDecoder(pskDec?.freq ?? 1000);
 }));
@@ -332,7 +332,7 @@ function drawHellColumn(col: Float32Array) {
   if (cv.width !== cv.clientWidth && cv.clientWidth > 0) cv.width = cv.clientWidth;
   // The font is 5×7 doubled in height (14 rows), so a column is as wide as two rows: square letter pixels. Narrower
   // columns squeezed the letters into tall slivers that were hard to read.
-  const px = cv.height / (2 * HELL_ROWS), W = 2 * px; // canvas is 112 px: 4 px rows, 8 px columns
+  const px = cv.height / (2 * HELL_ROWS), W = 2 * px; // rows of px (Small/Medium/Large text: 2, 3, 4), columns twice that
   c.drawImage(cv, -W, 0);
   const dark = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#000';
   c.fillStyle = dark; c.fillRect(cv.width - W, 0, W, cv.height);
@@ -441,6 +441,19 @@ $('#pskRx').addEventListener('click', (e) => {
   if (notes && !inp('#qNotes').value.trim()) inp('#qNotes').value = notes;
 });
 $('#pskAfc').addEventListener('change', () => { if (pskDec && 'afc' in pskDec) pskDec.afc = inp('#pskAfc').checked; });
+/** Feld Hell text size (Small / Medium / Large): the strip is two copies of 14 rows. */
+function applyHellSize() {
+  const px = [2, 3, 4].includes(S().waterfall.kbd?.hellPx ?? 3) ? S().waterfall.kbd?.hellPx ?? 3 : 3;
+  const cv = $('#hellCanvas') as HTMLCanvasElement;
+  cv.height = 2 * HELL_ROWS * px; cv.style.height = `${cv.height}px`; // also clears it
+  ($('#hellSize') as HTMLSelectElement).value = String(px);
+}
+$('#hellSize').addEventListener('change', () => {
+  const w = S().waterfall;
+  w.kbd = { ...(w.kbd ?? { psk: 'PSK31', shift: 170, baud: 45.45, rev: false, olivia: 'c8/250' }), hellPx: Number(($('#hellSize') as HTMLSelectElement).value) };
+  save(S()); applyHellSize();
+});
+applyHellSize();
 $('#pskClear').addEventListener('click', () => { $('#pskRx').innerHTML = ''; const cv = $('#hellCanvas') as HTMLCanvasElement; cv.getContext('2d')!.clearRect(0, 0, cv.width, cv.height); });
 setInterval(() => {
   if (!KBD_MODES.includes(wfMode) || !pskDec) return;
