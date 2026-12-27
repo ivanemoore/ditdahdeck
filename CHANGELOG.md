@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **CW by audio tone sends one clean copy of the message.** With "Local sidetone" on (Settings → Radio → CW keyer), the local sidetone played into the same sound card as the transmit tone (on a phone the USB sound card is the only output), so the radio sent the message twice at once, slightly apart: overlapping tones that nobody could copy. The sidetone is now left off for CW by audio tone; the radio's monitor does that job.
 - **FT-710: BK delay reads and sets correctly.** The radio answers with a step number (04 = 200 ms), which showed as "4 ms" and was written back in the wrong format.
 - **FT-710 (and other Yaesu radios): keyboard CW sends the whole message again.** A second after the radio's keyer started, DitDahDeck sent "TX off" (meant for CW keyed over DTR/RTS), which cut the message off. It also no longer sends a second "TX off" in CW mode, where the radio's keyer or your paddle transmits without PTT.
 - **FT-710 (and other Yaesu radios) and Xiegu G90: polling at the normal rate again.** Since beta.4, with Polling on Normal, DitDahDeck sent the radio hundreds of commands a second instead of about five. That could keep keyboard CW from going out, make the radio's USB audio drop and come back, and make the USB connection drop (the G90 on a phone).

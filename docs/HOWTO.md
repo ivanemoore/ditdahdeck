@@ -147,6 +147,7 @@ In **Settings → Radio**:
   pitch below the frequency you're on, so the signal lands exactly where you're listening, sends, and switches back
   to CW on the same frequency. On the air it's CW (a keyed tone through SSB, J2A, which counts as CW in the US). Turn
   the radio's compressor and speech processor off (CMP on the G90), and use the FT8 audio level (ALC barely moving).
+  DitDahDeck's local sidetone stays off for this (it would go into the radio too): listen with the radio's monitor.
   It's semi break-in: the radio switches for each message, not between characters. A keying cable is still better
   where you can use one. **Test key** sends a 2-second tone.
 - **Ask above (W):** before a digital or CW transmission above this power, DitDahDeck asks first (blank = half

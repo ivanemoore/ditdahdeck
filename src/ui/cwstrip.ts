@@ -57,8 +57,12 @@ async function sendCw(raw: string) {
   const seq = ++cwSeq;
   // Local sidetone (Settings → CW keyer), for when the radio's own sidetone is off.
   const ks = D.keyerS();
-  if (ks.sidetone) void D.sidetone.playText(text, D.st.keySpeedWpm ?? ks.wpm, ks.tone, ks.volume);
   const lineKeyed = D.lineKeying();
+  // Not with CW by audio tone: the sidetone would go to the same sound output (on a phone, the USB sound card is the
+  // only one), so the radio transmitted two copies of the message at once, a little apart. The radio's monitor is the
+  // sidetone then.
+  const toneTx = lineKeyed && D.settings.cwKey.method === 'tone';
+  if (ks.sidetone && !toneTx) void D.sidetone.playText(text, D.st.keySpeedWpm ?? ks.wpm, ks.tone, ks.volume);
   try {
     if (lineKeyed) {
       const k = await D.getKeyer();
