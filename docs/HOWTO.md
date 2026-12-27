@@ -618,7 +618,8 @@ the settings):
   meantime. A station that's busy shows faded, with a dashed outline.
 - **Hunt** picks stations for you: Anyone, DX, Activators, **New references** (activators at a park, summit… you
   haven't worked), New grids, New countries, or **Custom…** (your own
-  lists of calls, countries and grids). With auto-call on it answers the best match each slot.
+  rules and lists of calls, countries and grids; tick **New references** there to mix new parks, summits… with your other
+  rules, including stations you've worked before at another reference). With auto-call on it answers the best match each slot.
 - **Portable and other nonstandard calls** (W1AW/5AR, PJ4/K1ABC, or yours if it has a prefix): a message can carry
   one such call in full and the other only as a short hash, written `<K7STY>`. DitDahDeck sends the same forms WSJT-X
   does (`<W1AW/5AR> K7STY`, `<W1AW/5AR> K7STY R+06`, `W1AW/5AR <K7STY> 73`), with no grid in the first call, and fills

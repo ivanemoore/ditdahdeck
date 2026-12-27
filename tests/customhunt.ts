@@ -22,4 +22,17 @@ ok(m('CQ VK2ABC QF56', { calls: 'VK*' }, -22) === 'call' && m('CQ VK2ABC QF56', 
 const ctx = base({ newGrid: true, calls: 'VK2ABC' });
 const t = pickTarget([{ p: parse('CQ K1ABC FN31'), snr: 5, item: 1 }, { p: parse('CQ VK2ABC QF56'), snr: -15, item: 2 }], 'custom', ctx, new Set());
 ok(t?.item === 2, 'listed callsign beats a stronger new grid');
+// New references (TODO from Dec 2026): an activator at a park you haven't worked, even a station worked before.
+{
+  const acts: Record<string, { sig: string; refs: string[] }> = { W1AW: { sig: 'POTA', refs: ['US-0001'] }, K1ABC: { sig: 'POTA', refs: ['US-4432'] }, N0XYZ: { sig: 'SOTA', refs: ['W7A/CE-001'] } };
+  const newRef = (r: string) => r !== 'US-4432';
+  const rc = (c: Partial<typeof DEFAULT_CUSTOM_HUNT>): HuntCtx => ({ ...base(c), activatorOf: (call) => acts[call], isNewRef: newRef });
+  const rm = (msg: string, c: Partial<typeof DEFAULT_CUSTOM_HUNT>) => customMatch(parse(msg), rc(c), rc(c).custom!);
+  ok(rm('CQ POTA W1AW FN31', { newRefs: true }) === 'newref', 'new reference from a station already worked on this band');
+  ok(rm('CQ POTA K1ABC FN42', { newRefs: true }) === null, 'a park already worked is not a new reference');
+  ok(rm('CQ N0XYZ DM43', { newRefs: true }) === 'newref' && rm('CQ N0XYZ DM43', { newRefs: true, program: 'POTA' }) === null, 'program choice applies');
+  ok(rm('CQ POTA W1AW FN31', {}) === null, 'off unless ticked');
+  const t2 = pickTarget([{ p: parse('CQ DL1ABC JO62'), snr: 10, item: 1 }, { p: parse('CQ POTA W1AW FN31'), snr: -12, item: 2 }], 'custom', rc({ newRefs: true, newGrid: true }), new Set());
+  ok(t2?.item === 2, 'a new reference is answered before a stronger new grid');
+}
 if (failed) { console.log(`${failed} failed`); process.exit(1); } else console.log('All custom hunt tests passed');

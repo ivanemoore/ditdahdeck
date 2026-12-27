@@ -48,6 +48,7 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | Check | How | Caught |
 |---|---|---|
 | The transmit audio lasts the full message at every sample rate (12.6 s FT8, 5 s FT4) | `tests/ft8wave.ts` | Dec 2026: Android played FT8 four times too fast at 48 kHz (3 s, then PTT off) |
+| Custom hunt rules: lists, new DXCC/grids, SNR, worked-on-band, and New references (a station worked before at a new park still counts; a park already worked doesn't; the program choice applies) | `tests/customhunt.ts` | Dec 2026: New references added to Custom… |
 | **Manual:** a complete FT8 and FT4 QSO from the phone and from each computer, logged, uploaded and synced | On the air | Dec 2026 (the 48 kHz bug) |
 
 ## CW

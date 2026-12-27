@@ -112,8 +112,6 @@ wspr.rocks list aren't supported yet:
 - **Stay on the band when switching SSB / CW / Digital.** Each operation remembers its own frequency, but switching
   should keep the band you're on: FT8 on 40 m → SSB → change to 20 m → back to Digital stays on 20 m, on the frequency
   of the digital mode you had (FT8 → 14.074). Same for CW (your CW frequency for that band, or the band's CW segment).
-- **FT8 hunt: a "New references" filter in Custom.** Call stations activating a reference you haven't worked for that
-  program (a park, summit… new to you), even if you've worked the station before.
 - **Type a frequency straight into the display.** Today it's double-click / double-tap or press-and-hold (a number
   pad) or ⌘G, which isn't obvious. Make a single click/tap on the frequency turn it into a text box in place (MHz or
   kHz, Enter tunes, Esc cancels), keeping per-digit tuning (scroll wheel / arrows on a digit) working, and a tooltip

@@ -147,6 +147,7 @@ export const ft8Html = (programs: string[]) => `
       <label><input type="checkbox" id="hcNewCall" /> New callsign (never worked)</label>
       <label><input type="checkbox" id="hcDx" /> DX (outside my country)</label>
       <label><input type="checkbox" id="hcAct" /> Activators <select id="hcProg" class="sm"><option value="">any program</option>${programs.map((p) => `<option>${p}</option>`).join('')}</select></label>
+      <label title="Activators at a park, summit… you haven't worked (NEW PARK, NEW SUMMIT…), even stations you've worked before. Uses the program chosen next to Activators."><input type="checkbox" id="hcNewRefs" /> New references (parks, summits… not worked)</label>
     </div>
     <h3>Lists <span class="hint">(spaces or commas between entries)</span></h3>
     <label>Callsigns <span class="hint">— * is a wildcard: VK*, */P, 3Y0J</span><textarea id="hcCalls" rows="2" class="mono" spellcheck="false" autocapitalize="characters"></textarea></label>
@@ -319,7 +320,7 @@ export function initFt8(deps: Ft8Deps) {
     const h = { ...DEFAULT_CUSTOM_HUNT, ...(S().huntCustom ?? {}) };
     ck('hcNewDxcc').checked = h.newDxcc; ck('hcNewDxccBand').checked = h.newDxccBand; ck('hcNewGrid').checked = h.newGrid;
     ck('hcNewGridBand').checked = h.newGridBand; ck('hcNewCall').checked = h.newCall; ck('hcDx').checked = h.dx;
-    ck('hcAct').checked = h.activators; $<HTMLSelectElement>('hcProg').value = h.program;
+    ck('hcAct').checked = h.activators; ck('hcNewRefs').checked = !!h.newRefs; $<HTMLSelectElement>('hcProg').value = h.program;
     $<HTMLTextAreaElement>('hcCalls').value = h.calls; $<HTMLTextAreaElement>('hcCountries').value = h.countries;
     $<HTMLTextAreaElement>('hcGrids').value = h.grids; ck('hcConts').value = h.continents;
     ck('hcNotB4').checked = h.notWorkedBand; ck('hcSnr').value = h.minSnr === null ? '' : String(h.minSnr);
@@ -332,7 +333,7 @@ export function initFt8(deps: Ft8Deps) {
     S().huntCustom = {
       newDxcc: ck('hcNewDxcc').checked, newDxccBand: ck('hcNewDxccBand').checked, newGrid: ck('hcNewGrid').checked,
       newGridBand: ck('hcNewGridBand').checked, newCall: ck('hcNewCall').checked, dx: ck('hcDx').checked,
-      activators: ck('hcAct').checked, program: $<HTMLSelectElement>('hcProg').value,
+      activators: ck('hcAct').checked, newRefs: ck('hcNewRefs').checked, program: $<HTMLSelectElement>('hcProg').value,
       calls: $<HTMLTextAreaElement>('hcCalls').value.trim(), countries: $<HTMLTextAreaElement>('hcCountries').value.trim(),
       grids: $<HTMLTextAreaElement>('hcGrids').value.trim(), continents: ck('hcConts').value.trim(),
       notWorkedBand: ck('hcNotB4').checked, minSnr: snr === '' || !Number.isFinite(Number(snr)) ? null : Number(snr),

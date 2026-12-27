@@ -19,6 +19,8 @@ export const HUNT_MODES: { id: HuntMode; label: string }[] = [
 export interface CustomHunt {
   newDxcc: boolean; newDxccBand: boolean; newGrid: boolean; newGridBand: boolean; newCall: boolean;
   activators: boolean; program: string; dx: boolean;
+  /** Activators at a reference (park, summit…) you haven't worked, even if you've worked the station before. */
+  newRefs?: boolean;
   calls: string;      // callsigns, * wildcard (VK*, */P)
   countries: string;  // DXCC names or prefixes (Japan, JA, VK)
   grids: string;      // grid squares or fields (FN31, FN, PM9*)
@@ -28,7 +30,7 @@ export interface CustomHunt {
 }
 export const DEFAULT_CUSTOM_HUNT: CustomHunt = {
   newDxcc: true, newDxccBand: false, newGrid: false, newGridBand: false, newCall: false,
-  activators: false, program: '', dx: false, calls: '', countries: '', grids: '', continents: '', notWorkedBand: true, minSnr: null,
+  activators: false, newRefs: false, program: '', dx: false, calls: '', countries: '', grids: '', continents: '', notWorkedBand: true, minSnr: null,
 };
 const words = (t: string) => t.toUpperCase().split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
 const wild = (pat: string) => new RegExp(`^${pat.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`);
@@ -38,6 +40,11 @@ export function customMatch(p: Parsed, ctx: HuntCtx, h: CustomHunt, snr?: number
   if (!p.from) return null;
   const call = p.from.toUpperCase();
   if (h.minSnr !== null && snr !== undefined && snr < h.minSnr) return null;
+  // A new reference counts even from a station you've worked: it's a different park (summit…) this time.
+  if (h.newRefs && ctx.isNewRef) {
+    const a = activation(p, ctx);
+    if (a && (!h.program || a.sig === h.program) && a.refs.some((r) => ctx.isNewRef!(r, a.sig))) return 'newref';
+  }
   if (h.notWorkedBand && ctx.workedCallsBand?.has(call)) return null;
   const d = ctx.dxccOf(call);
   const g4 = p.grid?.slice(0, 4).toUpperCase();
@@ -154,7 +161,7 @@ export function pickTarget<T>(cands: Candidate<T>[], mode: HuntMode, ctx: HuntCt
     const d = ctx.dxccOf(c.p.from!);
     let s = c.snr;
     // Custom hunt: stations named in your lists come first.
-    if (mode === 'custom' && ctx.custom) { const m = customMatch(c.p, ctx, ctx.custom, c.snr); if (m === 'call' || m === 'country' || m === 'grid' || m === 'continent') s += 200; }
+    if (mode === 'custom' && ctx.custom) { const m = customMatch(c.p, ctx, ctx.custom, c.snr); if (m === 'call' || m === 'country' || m === 'grid' || m === 'continent') s += 200; else if (m === 'newref') s += 150; }
     if (d && !ctx.workedDxcc.has(d.dxcc)) s += 100;
     if (c.p.grid && !ctx.workedGrids.has(c.p.grid.slice(0, 4).toUpperCase())) s += 50;
     return s;

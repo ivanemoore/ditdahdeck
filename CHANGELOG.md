@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **FT8 hunting: New references in Custom…** Tick it to answer activators at a park, summit… you haven't worked (any program, or the one chosen next to Activators), alongside your other Custom rules. It counts even for a station you've worked before at another reference, and these are answered ahead of new grids.
 - **Map and logbook in one pane: the logbook's header and filters no longer disappear.** With the logbook below the map and the map's share dragged small, the map (which wouldn't go under 200 px) and the band activity table spilled over the top of the logbook, hiding its menu buttons. The map now stays inside its share.
 
 ## 1.0.0-beta.5
