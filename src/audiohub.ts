@@ -120,12 +120,6 @@ const rateOf = (o: Open) => (o.kind === 'native' ? o.rate : o.ctx.sampleRate);
 export async function useRadioAudio(deviceId: string, tap: SampleTap | null, force = false): Promise<AudioUse> {
   if (opening) await opening.catch(() => undefined);
   if (cur && force && cur.deviceId !== deviceId) await reopen(deviceId);
-  // Open on the default input as a stand-in (the radio's sound card wasn't there yet when FT8 started): when someone
-  // asks for the radio's own card, move everyone over to it, or the CW decoder and waterfall go on hearing the
-  // computer's microphone.
-  else if (cur && deviceId && deviceId !== 'default' && (!cur.deviceId || cur.deviceId === 'default')) {
-    try { await reopen(deviceId); } catch (e) { log?.(`The radio's sound card didn't open (${(e as Error).message}); still on the default input`); }
-  }
   if (!cur) {
     opening = open(deviceId);
     try { cur = await opening; } finally { opening = null; }
