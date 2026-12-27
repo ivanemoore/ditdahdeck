@@ -11,7 +11,7 @@ fixed; new references, Band activity filters, auto Find spot, CW by tone, transm
   under the bottom tabs is already fixed for the next build.
 - **Radios confirmed on real hardware:** the QMX (K7STY's arrives around late January 2027), and at least one Icom,
   Kenwood or Elecraft through the radio report (Rig ▾ → Check controls makes that easy for testers).
-- **Linux radio audio on a real machine** (a Raspberry Pi 4/5 or a PC): CAT works (Ubuntu 26.04 in a VM), but in the VM
+- **Linux radio audio on a real machine:** CAT confirmed on a real Linux laptop with the G90 (Dec 26; needed the dialout group); audio still to try there. Earlier, CAT worked in an Ubuntu 26.04 VM, but in the VM
   transmitting resets the USB sound card. Once confirmed, the "early" warning comes off.
 - **PARC:** Laurent F5PYI's OK, and anything he asks for.
 - **Not yet tried on air:** CW by audio tone on the G90 (heard on RBN? clean, on frequency?); automatic Find spot in a
