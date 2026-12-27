@@ -8,7 +8,7 @@ Check each point against the current Play Console forms before you submit. Googl
 
 DitDahDeck targets Android 17 (API 37), so every foreground service type needs a declaration in Play Console (**App content → Foreground service permissions**). The form asks for a description, what the user loses without it, and a video link.
 
-The app has one service, `RigService`. It runs only after the user turns on **Settings → Phone → Keep running with the screen off** and then connects a radio, starts an activation or starts listening on the Digital screen. While it runs, it shows a notification with **Log**, **Spot me** and **Stop** buttons.
+The app has one service, `RigService`. It runs only after the user turns on **Settings → Display → Phone → Keep running with the screen off** and then connects a radio, starts an activation or starts listening on the Digital screen. While it runs, it shows a notification with **Log**, **Spot me** and **Stop** buttons.
 
 ### connectedDevice (`FOREGROUND_SERVICE_CONNECTED_DEVICE`)
 
@@ -28,7 +28,7 @@ The app adds this type only when `RECORD_AUDIO` is granted (Android 11+). The "m
 
 ### Video shot list (one video can cover both types; about 60 to 90 seconds; unlisted YouTube link)
 
-1. Open DitDahDeck and show **Settings → Phone → Keep running with the screen off** turned on.
+1. Open DitDahDeck and show **Settings → Display → Phone → Keep running with the screen off** turned on.
 2. Plug the radio into the phone by USB and tap **Connect**. Show the frequency updating.
 3. Show the **DitDahDeck** notification appearing.
 4. Turn the screen off, wait a few seconds, and turn the radio's VFO knob.
@@ -38,7 +38,7 @@ The app adds this type only when `RECORD_AUDIO` is granted (Android 11+). The "m
 
 ## 2. Battery optimization (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`)
 
-This permission is restricted on Play, and apps outside Google's list of allowed use cases can be rejected. DitDahDeck asks for it once, on the first background start, and there is also a button in Settings → Phone.
+This permission is restricted on Play, and apps outside Google's list of allowed use cases can be rejected. DitDahDeck asks for it once, on the first background start, and there is also a button in Settings → Display → Phone.
 
 - **For the APK builds** (installed from GitHub releases), keep it as is.
 - **For a Play build, the safer choice:** remove the permission from `AndroidManifest.xml`. `askBatteryExempt()` already falls back to opening Android's battery optimization list (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`), which needs no permission. The user then picks DitDahDeck in the list and chooses "Don't optimize".

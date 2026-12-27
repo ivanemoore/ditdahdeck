@@ -404,7 +404,7 @@ export function initPlanner(d: PlannerDeps) {
     return `<h3>${icon('schedule')} Schedule it ${done ? '<span class="plstate ok">✓ Scheduled</span>' : ''}</h3>
       <div class="plpost">
         <button type="button" class="sm primary" id="plPost" ${!key || over || posting ? 'disabled' : ''}>${posting ? 'Posting…' : done ? 'Post again' : 'Post it'}</button>
-        <span class="hint">${!key ? 'Posting from here needs a Spothole API key (Settings → Spotting). Until then, use the program\'s own site below.'
+        <span class="hint">${!key ? 'Posting from here needs a Spothole API key (Settings → Accounts → Spotting services). Until then, use the program\'s own site below.'
           : over ? 'This one is already over.'
           : fwdText(it)}</span>
       </div>

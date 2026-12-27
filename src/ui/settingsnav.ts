@@ -21,7 +21,8 @@ export const SETTINGS_PAGES: SettingsPage[] = [
 ];
 
 /** Which page each section goes on, by its title, and whether "Reset" is offered for it. */
-export const SECTION_PLACES: { match: RegExp; page: string; title?: string; reset?: boolean }[] = [
+/** `hideOn`: platforms where the section is left out (the desktop app has no phone settings; only it has desktop ones). */
+export const SECTION_PLACES: { match: RegExp; page: string; title?: string; reset?: boolean; hideOn?: string[] }[] = [
   { match: /^My station/, page: 'station' },
   { match: /^What I'm activating/, page: 'station' },
   { match: /^Radio profiles/, page: 'radio' },
@@ -32,7 +33,7 @@ export const SECTION_PLACES: { match: RegExp; page: string; title?: string; rese
   { match: /^CW keyer/, page: 'radio', reset: true },
   { match: /^Tuning and power/, page: 'radio', title: 'Automation', reset: true },
   { match: /^Meters$/, page: 'radio' },
-  { match: /^Phone and radio$/, page: 'radio' },
+  { match: /^Phone and radio$/, page: 'radio', hideOn: ['electron'] },
   { match: /^Voice keyer/, page: 'radio' },
   { match: /^Self-spotting/, page: 'spots', reset: true },
   { match: /^Spot list/, page: 'spots', reset: true },
@@ -58,8 +59,8 @@ export const SECTION_PLACES: { match: RegExp; page: string; title?: string; rese
   { match: /^eQSL/, page: 'accounts' },
   { match: /^LoTW/, page: 'accounts' },
   { match: /^Spotting services/, page: 'accounts' },
-  { match: /^Phone/, page: 'display', reset: true },
-  { match: /^Desktop app/, page: 'display' },
+  { match: /^Phone$/, page: 'display', reset: true, hideOn: ['electron'] },
+  { match: /^Desktop app/, page: 'display', hideOn: ['web', 'android'] },
   { match: /^Display/, page: 'display', reset: true },
   { match: /^Map/, page: 'display', reset: true },
   { match: /^Waterfall strip/, page: 'display', reset: true },
@@ -180,7 +181,7 @@ export function buildSettingsNav(dlg: HTMLDialogElement, opts: { onPage(id: stri
     ...take('phUnkey', 'label'), ...take('phBt', 'label'), ...take('phBtPick'), ...take('phUsb', 'label'),
     ...take('phVol', '.row', true),
   ];
-  add('Phone and radio', phoneRadio, byTitle(/^Meters/)).off = platform === 'electron';
+  add('Phone and radio', phoneRadio, byTitle(/^Meters/));
   const near = take('phNear', 'label');
   secs[0].els.push(...near);
   // "Show Spotted Ham spots" is about what the spot list shows, not about spotting yourself.
@@ -224,7 +225,7 @@ export function buildSettingsNav(dlg: HTMLDialogElement, opts: { onPage(id: stri
     const h3 = s.head ?? document.createElement('h3');
     if (!s.head) h3.textContent = title;
     else if (place?.title) h3.firstChild!.textContent = title + ' ';
-    if (h3.hidden || s.off) sec.hidden = true, sec.dataset.off = '1';
+    if (h3.hidden || s.off || place?.hideOn?.includes(platform)) sec.hidden = true, sec.dataset.off = '1';
     h3.hidden = false;
     h.append(h3);
     const badges = document.createElement('span');

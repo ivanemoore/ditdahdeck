@@ -90,7 +90,7 @@ export interface PostResult { ok: boolean; message: string; upstream: string[]; 
 /** Post a scheduled activation to Spothole (and on to the program's site, where Spothole does that). */
 export async function postAlert(it: ScheduleItem, spotholeKey: string): Promise<PostResult> {
   if (!it.call) return { ok: false, message: 'Set your callsign in Settings first', upstream: [] };
-  if (!spotholeKey) return { ok: false, message: 'Needs a Spothole API key (Settings → Spotting)', upstream: [] };
+  if (!spotholeKey) return { ok: false, message: 'Needs a Spothole API key (Settings → Accounts → Spotting services)', upstream: [] };
   if (it.end.getTime() < Date.now()) return { ok: false, message: 'That activation is already over', upstream: [] };
   const upstream = upstreamFor(await alertForwarding(), it.refs.map((r) => r.sig));
   try {

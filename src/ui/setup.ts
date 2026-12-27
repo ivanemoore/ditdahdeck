@@ -1,5 +1,5 @@
 // First-run setup: callsign and grid, radio, audio devices, then a short "what next". Shown the first time the
-// app opens without a callsign; Settings → Station → "Run setup again" brings it back.
+// app opens without a callsign; "Run setup again" (bottom of Settings) brings it back.
 import { KENWOOD_MODELS } from '../radio/kenwood';
 import { listAudioDevices, guessRadioDevice } from '../ft8/engine';
 import { YAESU_MODELS } from '../radio/yaesu-models';

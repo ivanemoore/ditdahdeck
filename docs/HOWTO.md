@@ -394,7 +394,7 @@ whether you've worked them before.
   activators** for park-to-park).
 - **New references, every program:** a park, summit, bunker, lighthouse, hut… that isn't in your log for that
   program is marked **NEW PARK**, **NEW SUMMIT**, **NEW BUNKER** and so on (hover for the reference). POTA also uses your
-  imported hunted-parks list. With an empty log nothing is marked, since DitDahDeck doesn't know your history yet.
+  imported hunted-parks list (Settings → Logging → Worked references: import the CSV from pota.app). With an empty log nothing is marked, since DitDahDeck doesn't know your history yet.
 - **Alerts** (Settings → Spots & alerts): watch calls and references, new parks, new countries; you get a ★, a
   chime and a notification. Tick **Say it out loud** to hear the call, park, band and mode (with phonetics if you
   like).
@@ -896,6 +896,7 @@ if a file is already there you choose to replace it or keep both.
 - **Hold new QSOs for review** (Settings → Logging → Uploads) stops automatic uploads, so you can tidy the log first and then use **Upload
   pending**, or select QSOs and **Send selected to online logbooks**.
 - QSOs logged without signal wait, and go up when the connection comes back.
+- If some QSOs don't go up when you press **Upload pending** or **Send selected**, a bar stays on screen with how many went and why for each service ("couldn't reach it" means no connection or a blocked network). They stay unsent, so you can try again later.
 - **UDP logging** (Settings → Logging → Logging over UDP) sends each QSO to Ham2K PoLo or another logger as you log it.
 - **Log backups** (Settings → Sync & backup): the computer app saves your log as ADIF files once a day (when it changed)
   and when you press QRT, in Documents/DitDahDeck Backups or a folder you choose (put it in iCloud Drive, OneDrive,

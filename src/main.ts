@@ -2528,7 +2528,7 @@ const desktop = initDesktop({
 });
 window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (settings.theme.id === 'system') applyDisplay(); });
 
-// The Mac checks (radio port, microphone, TQSL): once after setup, and any time from Settings → Display → Mac app.
+// The Mac checks (radio port, microphone, TQSL): once after setup, and any time from Settings → Display → Desktop app.
 async function showMacChecks(force: boolean) {
   if (platform !== 'electron' || (!force && settings.desktop.checked) || !settings.setupDone) return;
   const list = await macChecks();

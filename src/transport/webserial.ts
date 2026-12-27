@@ -52,7 +52,7 @@ export class WebSerialTransport implements Transport {
       throw new Error(serialOpenHelp((e as Error).message));
     }
     // DTR and RTS are held off (some radios and interfaces key the transmitter with them) unless the radio needs one on
-    // ((tr)uSDX: DTR) or Settings → Radio → Serial lines says so.
+    // ((tr)uSDX: DTR) or Settings → Radio → CAT port DTR/RTS says so.
     try { await this.port.setSignals({ dataTerminalReady: !!this.settings.dtr, requestToSend: !!this.settings.rts }); } catch { /* not supported */ }
     this.closing = false;
     void this.readLoop();

@@ -88,7 +88,7 @@ JTTY is the new keyboard-to-keyboard mode in WSJT-X 3.2. It's on hold because:
 - **It needs a full port.** There's no library to use; the modulator and decoder would be written from the
   WSJT-X source once it's final.
 
-In the meantime, run WSJT-X 3.2 for JTTY and turn on Settings → Digital → Companion apps so its
+In the meantime, run WSJT-X 3.2 for JTTY and turn on Settings → Logging → Companion apps so its
 QSOs still land in DitDahDeck's log.
 
 ## Other ideas
