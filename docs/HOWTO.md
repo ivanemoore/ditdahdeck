@@ -893,7 +893,7 @@ if a file is already there you choose to replace it or keep both.
 - **Online logbooks** (Settings → Accounts): QRZ (API key), Club Log, World Radio League (API key and logbook),
   eQSL, and LoTW (signed with TQSL on a computer; exported for TQSL on Android). Badges in the logbook show where
   each QSO has gone (Q, C, W, E, L; green when confirmed).
-- **Hold new QSOs for review** stops automatic uploads, so you can tidy the log first and then use **Upload
+- **Hold new QSOs for review** (Settings → Logging → Uploads) stops automatic uploads, so you can tidy the log first and then use **Upload
   pending**, or select QSOs and **Send selected to online logbooks**.
 - QSOs logged without signal wait, and go up when the connection comes back.
 - **UDP logging** (Settings → Logging → Logging over UDP) sends each QSO to Ham2K PoLo or another logger as you log it.
@@ -975,7 +975,7 @@ stations, dates, goal and alert; **Remove** in that window deletes it. **+ Add e
 - **Battery:** with the FT-710 and the Icom radios, the radio's supply voltage shows next to the clock. Xiegu and QRP Labs
   don't document a way to read it on the G90 and QMX: DitDahDeck asks once when it connects (the G90 the Icom way, the
   QMX by looking through its menu for a voltage reading) and shows it if the radio answers. Set **Low battery below V** in
-  Settings → Display to have it turn red and warn you (it's judged on receive, since voltage dips while
+  Settings → Radio → Meters to have it turn red and warn you (it's judged on receive, since voltage dips while
   transmitting).
 - <a id="maps-without-signal"></a>**Maps without signal:** the map comes from OpenFreeMap (OpenStreetMap data). Places you've looked
   at are kept on the device. To have a park's map before you go, press **Save map for offline** in its schedule, or
@@ -1030,7 +1030,7 @@ On a phone the frequency is at the top and spots are cards. Settings → Display
   tick for each step. Dragging a digit up or down still tunes by that digit.
 - **Press and hold** (or double-tap) the frequency for a **number pad**: type 7.0305 or 7030.5 and tap **Tune**, or tap
   a band to go to it.
-- **Volume keys** can tune the radio one step at a time, or be a hold-to-talk **PTT** (Settings → Display → Phone).
+- **Volume keys** can tune the radio one step at a time, or be a hold-to-talk **PTT** (Settings → Radio → Phone and radio).
   A Bluetooth or wired headset button can turn PTT on and off. Both work only while connected, and the transmit
   timeout still applies.
 - **Pocket lock:** More → **Pocket lock** ignores touches until you press and hold the lock. The radio, decoding and
@@ -1083,7 +1083,7 @@ On a phone the frequency is at the top and spots are cards. Settings → Display
   color of your wallpaper.
 - **Widget:** add DitDahDeck to the home screen to see what you're activating and the QSO count, or the next contest.
 - **Bluetooth:** with a Bluetooth serial (SPP) adapter on the radio's CAT port, pair it in Android's Bluetooth settings,
-  then tick **Connect to the radio over Bluetooth** in Settings → Display → Phone and **Choose the adapter**. Bluetooth
+  then tick **Connect to the radio over Bluetooth** in Settings → Radio → Phone and radio and **Choose the adapter**. Bluetooth
   keyboards work for typing CW.
 - **USB audio:** if Android gives the radio's USB sound card a new ID, DitDahDeck finds it again by name.
 

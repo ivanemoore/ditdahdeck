@@ -1,4 +1,5 @@
 import { icon } from './icons';
+import { platform } from '../platform';
 /**
  * The Settings window's layout: a list of pages down the left (each with its sections under it), a search box,
  * one-line hints with "More", account status, and a "Reset" per section. The settings themselves (fields, filling
@@ -30,6 +31,8 @@ export const SECTION_PLACES: { match: RegExp; page: string; title?: string; rese
   { match: /^Radio tuning/, page: 'radio', reset: true },
   { match: /^CW keyer/, page: 'radio', reset: true },
   { match: /^Tuning and power/, page: 'radio', title: 'Automation', reset: true },
+  { match: /^Meters$/, page: 'radio' },
+  { match: /^Phone and radio$/, page: 'radio' },
   { match: /^Voice keyer/, page: 'radio' },
   { match: /^Self-spotting/, page: 'spots', reset: true },
   { match: /^Spot list/, page: 'spots', reset: true },
@@ -41,6 +44,8 @@ export const SECTION_PLACES: { match: RegExp; page: string; title?: string; rese
   { match: /^JS8$/, page: 'digital' },
   { match: /^Companion apps/, page: 'logging', reset: true },
   { match: /^PSK Reporter/, page: 'digital', reset: true },
+  { match: /^Uploads$/, page: 'logging' },
+  { match: /^Worked references$/, page: 'logging' },
   { match: /^Logging over UDP/, page: 'logging', reset: true },
   { match: /^Sync between/, page: 'sync', title: 'Sync between devices' },
   { match: /^Log backups/, page: 'sync' },
@@ -103,7 +108,7 @@ export function buildSettingsNav(dlg: HTMLDialogElement, opts: { onPage(id: stri
   const okRow = kids.find((k) => k.matches('.row') && !!k.querySelector('button[value=ok]'));
 
   // ---- 1. Cut the flat form into sections: a heading and what follows it ----
-  interface Sec { title: string; els: HTMLElement[]; head?: HTMLElement }
+  interface Sec { title: string; els: HTMLElement[]; head?: HTMLElement; off?: boolean }
   const secs: Sec[] = [{ title: 'My station', els: [] }];
   const details: HTMLElement[] = [];
   for (const el of kids) {
@@ -158,6 +163,26 @@ export function buildSettingsNav(dlg: HTMLDialogElement, opts: { onPage(id: stri
   const spotSec = byTitle(/^Self-spotting/);
   const keyHint = spotSec?.els.find((e) => e.matches('p.hint'));
   if (spotSec && keyHint) spotSec.els.splice(spotSec.els.indexOf(keyHint), 1);
+  // Logging: uploads (the hold applies to every online logbook) and the parks you've hunted or activated.
+  const logUdp = byTitle(/^Logging over UDP/);
+  const hold = take('upHold', 'label', true);
+  const uploads = add('Uploads', hold, logUdp);
+  const refs = [...take('btnHunted'), ...take('btnActivated')];
+  add('Worked references', refs, uploads);
+  // Radio: the meters (PO scale, watts or percent, supply voltage warning) out of Display.
+  const meterRow = document.createElement('div');
+  meterRow.className = 'row';
+  for (const id of ['dPoUnit', 'dPoFull', 'dLowV']) { const l = form.ownerDocument.getElementById(id)?.closest('label'); if (l) meterRow.append(l); }
+  add('Meters', [meterRow], byTitle(/^Tuning and power/) ?? radioSec);
+  // Phone: what's about the radio (Bluetooth, USB, buttons for PTT, un-key in the background) goes to Radio; the
+  // nearby-parks suggestion goes with My station. Display → Phone keeps the app itself (tabs, vibrate, colours…).
+  const phoneRadio = [
+    ...take('phUnkey', 'label'), ...take('phBt', 'label'), ...take('phBtPick'), ...take('phUsb', 'label'),
+    ...take('phVol', '.row', true),
+  ];
+  add('Phone and radio', phoneRadio, byTitle(/^Meters/)).off = platform === 'electron';
+  const near = take('phNear', 'label');
+  secs[0].els.push(...near);
   // "Show Spotted Ham spots" is about what the spot list shows, not about spotting yourself.
   const shFeed = form.ownerDocument.getElementById('sShFeed')?.closest('label');
   const spotList = byTitle(/^Spot list/);
@@ -199,7 +224,7 @@ export function buildSettingsNav(dlg: HTMLDialogElement, opts: { onPage(id: stri
     const h3 = s.head ?? document.createElement('h3');
     if (!s.head) h3.textContent = title;
     else if (place?.title) h3.firstChild!.textContent = title + ' ';
-    if (h3.hidden) sec.hidden = true, sec.dataset.off = '1';
+    if (h3.hidden || s.off) sec.hidden = true, sec.dataset.off = '1';
     h3.hidden = false;
     h.append(h3);
     const badges = document.createElement('span');
