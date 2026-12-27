@@ -20,6 +20,9 @@ export const DEVICE_KEYS = new Set([
   'esm', 'sync', 'stats',
   // Each computer's own sound cards by name, and how fast it reads the radio (Bluetooth on a phone, USB on a Mac).
   'audioByRig', 'pollRate',
+  // The waterfall's sound card is a device id that only means something on this computer (another one's id, or
+  // "default", made the Mac listen to its own microphone).
+  'waterfall',
 ]);
 
 /** Other saved lists that are shared, and how two copies combine. */

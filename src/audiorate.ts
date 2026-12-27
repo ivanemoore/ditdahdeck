@@ -6,6 +6,9 @@ export function setAudioRate(hz: number) { wanted = hz > 0 ? hz : 0; }
 export function audioRate() { return wanted; }
 
 /** Open the radio's audio input at the chosen sample rate (falls back to the device default if that rate isn't possible). */
+/** A computer's or phone's own microphone (not a radio's USB sound card). */
+export const isComputerMic = (label: string) => /microphone|built-?in|internal|webcam|camera|airpods|headset|iphone/i.test(label) && !/usb|codec|digirig|signalink|ic-|ft-|ts-|k[34]|kx|qmx|g90|xiegu|cm1\d\d/i.test(label);
+const micWarned = new Set<string>(); // say it once per session (some people really do listen through the mic)
 export async function openRadioInput(deviceId?: string): Promise<{ stream: MediaStream; ctx: AudioContext }> {
   const audio: MediaTrackConstraints = {
     deviceId: deviceId ? { exact: deviceId } : undefined,
@@ -17,6 +20,7 @@ export async function openRadioInput(deviceId?: string): Promise<{ stream: Media
   if (tr) {
     const st = tr.getSettings();
     audioLog?.('info', `Audio opened: ${tr.label || 'input'} ${st.sampleRate ?? '?'} Hz`);
+    if (isComputerMic(tr.label) && !micWarned.has(tr.label) && micWarned.add(tr.label)) audioLog?.('err', `Listening on ${tr.label}, not the radio's sound card: the waterfall, CW decoder and FT8 will hear the room. Pick the radio's USB audio in Settings → Radio → Audio.`);
     tr.addEventListener('ended', () => audioLog?.('err', `Audio input ended by the system: ${tr.label || 'input'}`));
   }
   const ctx = captureContext(true);
