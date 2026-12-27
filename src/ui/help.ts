@@ -57,7 +57,7 @@ function topSections(mode: 'ssb' | 'cw'): HelpSection[] {
       { ico: tb('P2P 3'), text: 'Other activators on the air you haven\'t worked on that band today: click to show only them.' },
       { ico: tb('Spot me') + tb('Re-spot'), text: '<b>Spot me</b> until this activation has been spotted: it opens the spot window to check the frequency, mode and comment. Then <b>Re-spot</b> spots you again at once (it glows after 10 quiet minutes).' },
       { ico: tb('Summary'), text: 'The activation so far as a picture: QSOs, a map or compass of your contacts, bands and modes.' },
-      { ico: tb('QRT'), text: 'Send a QRT spot and finish the activation (summary, then log files and uploads).' },
+      { ico: tb('QRT'), text: 'End the activation, with a QRT spot if you tick it (then log files, uploads and the summary). It always ends, even with no radio or no QSOs.' },
     ] },
     { id: 'spotsbar', title: 'Spots bar', rows: [
       { ico: tb('All programs ▾'), text: 'Which programs to show: POTA, SOTA, WWFF, LLOTA, HOTA… and DX.' },

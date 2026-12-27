@@ -426,11 +426,13 @@ whether you've worked them before.
 3. Work your hunters: on the Activate page for phone and CW, or on the Digital screen for FT8/FT4.
 4. **Re-spot** when it goes quiet. **P2P** in the activation bar counts other activators you haven't worked on
    that band today; click it to show only them.
-5. **QRT** sends a QRT spot to every program, shows the **activation summary** (QSOs, where your contacts were, bands,
-   modes and time on the air; **Save picture** to share it). **Map** shows the contacts on a world map, zoomed to
-   fit them, with great-circle lines from you; **Compass** shows their bearing and distance. It remembers which you
-   picked. Then it offers to finish the activation (log files and uploads,
-   [section 10](#10-after-the-activation-log-files-and-uploads)). **Summary** shows it any time
+5. **QRT** asks **End the activation?** with **Send a QRT spot** as a tick box (greyed out if nothing is set up to
+   spot it, and asking for the frequency if the radio isn't connected). **End activation** sends the spot if ticked,
+   then always ends the activation, with or without a radio and even with no QSOs; **Keep activating** changes
+   nothing. Then it offers the log files and uploads
+   ([section 10](#10-after-the-activation-log-files-and-uploads)) and, if you made QSOs, the **activation summary**
+   (QSOs, where your contacts were, bands, modes and time on the air; **Save picture** to share it; **Map** shows the
+   contacts on a world map with great-circle lines from you, **Compass** their bearing and distance). **Summary** shows it any time
    during the activation, and Logbook ⋯ → **Activation summaries…** has every activation in your log, worked out from the log so the counts
    always match it. The menu beside the list groups them **by outing** (QSOs without a gap of more than 3 hours, even
    across 00:00 UTC; the default) or **by UTC day** (one per reference per UTC date, how POTA counts).

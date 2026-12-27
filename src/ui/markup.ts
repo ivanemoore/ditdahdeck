@@ -74,7 +74,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="spacer"></div>
     <button class="sm" id="btnRespot" title="Spot yourself again on the current frequency">Re-spot</button>
     <button class="sm" id="btnActSum" title="Summary of this activation so far: QSOs, map, bands and modes, as a picture to share">Summary</button>
-    <button class="sm" id="btnQrt" title="Send a QRT spot and finish the activation">QRT</button>
+    <button class="sm" id="btnQrt" title="End the activation (with a QRT spot if you want one)">QRT</button>
   </div>
 
   <div class="filters">
