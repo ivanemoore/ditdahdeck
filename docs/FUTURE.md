@@ -101,8 +101,13 @@ QSOs still land in DitDahDeck's log.
   - **Log:** the "Add a call" list and the QSO entries, as the Activate page has now.
   - **This activation's logbook** shown at the bottom of the page, as an option: the QSOs of this session only, with
     the usual edit and delete.
-  Check it at phone, tablet and desktop sizes, and keep the field-logging speed (big buttons, one-hand use) the
-  current Activate page has.
+  - **Android phone first:** today the phone's Activate page has too much on one screen, so logging a QSO means
+    scrolling up and down. On the Log tab, everything for the next QSO fits on one screen without scrolling: the
+    call entry, RST sent/received, the Log button and the "Add a call" list, with the activation's status (references,
+    QSO count toward the goal, timer) in a compact header. Setup (programs, references, spotting, QRT) moves to the
+    Nearby tab or a collapsible section; the session logbook sits below and scrolls on its own. The on-screen
+    keyboard must not cover the call entry or the Log button. Try it on a real phone in the field.
+  Check it at phone, tablet and desktop sizes, and keep the field-logging speed (big buttons, one-hand use).
   - **One site, several programs:** show a place once with all its references (Casa Grande Ruins: POTA US-0911 and
     WWFF KFF-0911), so picking it starts a multi-program activation. Programs put the point in different spots:
     Theodore Roosevelt Lake is LLOTA LUS-0297 mid-lake but WWFF KFF-7364 at the NW corner, and Tonto National Forest
