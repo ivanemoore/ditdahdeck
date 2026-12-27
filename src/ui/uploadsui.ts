@@ -130,6 +130,25 @@ function showUploadError(where: string, msg: string) {
   upErrShown[where] = Date.now();
   D.flash(msg, true);
 }
+/** Why the last upload to each service failed (for the summary after "Upload pending" / "Send selected"). */
+const lastFail: Partial<Record<ApiTarget, string>> = {};
+/** "fetch failed" and friends mean the service couldn't be reached at all: say that in plain words. */
+function failText(e: unknown): string {
+  const m = (e as Error)?.message ?? String(e);
+  return /fetch failed|Failed to fetch|NetworkError|ENOTFOUND|EAI_AGAIN|ECONNRE|ETIMEDOUT|timed? ?out|ERR_INTERNET|ERR_NAME|ERR_CONNECTION/i.test(m)
+    ? "couldn't reach it (no connection, or the network blocked it)" : m.replace(/^Error invoking remote method '[^']+': (TypeError: )?/, '');
+}
+/** After a batch with failures: a bar that stays until closed, with the reason per service (a flash went by too fast). */
+function showFailBar(ok: number, failed: number, where: ApiTarget[]) {
+  document.querySelector('#uploadFailBar')?.remove();
+  const why = where.filter((w) => lastFail[w]).map((w) => `${TARGET_NAME[w]}: ${lastFail[w]}`);
+  const bar = document.createElement('div');
+  bar.id = 'uploadFailBar';
+  bar.className = 'updbar';
+  bar.innerHTML = `<span>Online logbooks: ${ok} sent, ${failed} not sent. ${why.map(esc).join(' · ')}. They stay unsent; try again later (Logbook → Upload).</span><button type="button" class="sm">OK</button>`;
+  bar.querySelector('button')!.addEventListener('click', () => bar.remove());
+  document.body.append(bar);
+}
 async function uploadOne(q: Qso, where: ApiTarget): Promise<boolean> {
   const u = D.settings.uploads;
   if (isUploaded(where, q.id)) return true;
@@ -137,8 +156,9 @@ async function uploadOne(q: Qso, where: ApiTarget): Promise<boolean> {
     const r = where === 'qrz' ? await qrzInsert(u.qrzKey, q) : where === 'wrl' ? await wrlInsert(u, q) : where === 'eqsl' ? await eqslInsert(eqCreds(), q) : await clublogInsert(u, q);
     if (r.ok) { markUploaded(where, q.id); return true; }
     D.log('err', `${TARGET_NAME[where]} upload of ${q.call}: ${r.message}`);
+    lastFail[where] = r.message.replace(/^(World Radio League|eQSL|QRZ|Club Log):?\s*/, '');
     showUploadError(where, `${TARGET_NAME[where]}: ${q.call} not uploaded — ${r.message.replace(/^(World Radio League|eQSL):?\s*/, '')}`);
-  } catch (e) { D.log('err', `${TARGET_NAME[where]} upload of ${q.call}: ${(e as Error).message}`); showUploadError(where, `${TARGET_NAME[where]} upload failed: ${(e as Error).message}`); }
+  } catch (e) { D.log('err', `${TARGET_NAME[where]} upload of ${q.call}: ${(e as Error).message}`); lastFail[where] = failText(e); showUploadError(where, `${TARGET_NAME[where]} upload failed: ${failText(e)}`); }
   return false;
 }
 async function autoUpload(q: Qso) {
@@ -161,12 +181,26 @@ async function uploadPending(quiet = false) {
   if (!targets.length) { if (!quiet) D.flash('Add QRZ, Club Log, World Radio League or eQSL details in Settings → Accounts first', true); return; }
   if (platform === 'web') { if (!quiet) D.flash('Uploads need the desktop or Android app', true); return; }
   if (!navigator.onLine) { if (!quiet) D.flash('No internet right now — the QSOs stay pending and go up when you\'re back online', true); return; }
+  const { ok, failed } = await sendBatch(targets, (where) => D.qsos.filter((x) => !isUploaded(where, x.id)));
+  D.renderLog();
+  if (failed && !quiet) showFailBar(ok, failed, targets); // in the background, the once-a-minute error flash is enough
+  else if (!quiet) D.flash(`Uploaded ${ok}`);
+}
+/** Send to each service in turn. A service that can't be reached three times in a row is skipped for the rest of the
+ *  batch (its QSOs count as not sent) instead of waiting out every QSO. */
+async function sendBatch(targets: ApiTarget[], listFor: (w: ApiTarget) => Qso[]) {
   let ok = 0, failed = 0;
   for (const where of targets) {
-    for (const q of D.qsos.filter((x) => !isUploaded(where, x.id))) { if (await uploadOne(q, where)) ok++; else failed++; await new Promise((r) => setTimeout(r, where === 'wrl' ? 1100 : where === 'eqsl' ? 600 : 250)); }
+    delete lastFail[where];
+    const list = listFor(where);
+    let offline = 0;
+    for (let i = 0; i < list.length; i++) {
+      if (await uploadOne(list[i], where)) { ok++; offline = 0; }
+      else { failed++; if (lastFail[where]?.startsWith("couldn't reach") && ++offline >= 3) { failed += list.length - i - 1; break; } }
+      await new Promise((r) => setTimeout(r, where === 'wrl' ? 1100 : where === 'eqsl' ? 600 : 250));
+    }
   }
-  D.renderLog();
-  if (!quiet || failed) D.flash(`Uploaded ${ok}${failed ? `, ${failed} failed (see CAT traffic log)` : ''}`, failed > 0);
+  return { ok, failed };
 }
 $('#btnUploadPending').addEventListener('click', () => openActFiles({ title: 'Upload to online logbooks' }));
 /** Send (or send again) the chosen QSOs to every online logbook that's set up. */
@@ -184,19 +218,17 @@ async function uploadSelected(list: Qso[]) {
   if (!navigator.onLine) { D.flash('No internet right now', true); return; }
   const names = [...targets.map((t) => TARGET_NAME[t]), ...(lotw ? ['LoTW'] : [])].join(', ');
   if (!confirm(`Send ${list.length} QSO${list.length === 1 ? '' : 's'} to ${names}? QSOs already there are sent again (the services ignore exact duplicates).`)) return;
-  let ok = 0, failed = 0;
-  for (const where of targets) {
-    for (const q of list) { if (await uploadOne(q, where)) ok++; else failed++; await new Promise((r) => setTimeout(r, where === 'wrl' ? 1100 : where === 'eqsl' ? 600 : 250)); }
-  }
+  const { ok, failed } = await sendBatch(targets, () => list);
   if (lotw) await lotwUpload(true, list);
   D.renderLog();
-  D.flash(`Sent ${ok}${failed ? `, ${failed} failed (see CAT traffic log)` : ''}${lotw ? ' · LoTW signed with TQSL' : ''}`, failed > 0);
+  if (failed) showFailBar(ok, failed, targets);
+  else D.flash(`Sent ${ok}${lotw ? ' · LoTW signed with TQSL' : ''}`);
 }
 // Activations logged without signal: catch up when the connection comes back (and shortly after start-up).
-const anyAutoUpload = () => { const u = D.settings.uploads; return !u.hold && (u.qrzAuto && u.qrzKey) || (u.clublogAuto && u.clublogApi) || (u.wrlAuto && u.wrlKey) || (u.eqslAuto && u.eqslPassword); };
+const anyAutoUpload = () => { const u = D.settings.uploads; return !u.hold && ((u.qrzAuto && u.qrzKey) || (u.clublogAuto && u.clublogApi) || (u.wrlAuto && u.wrlKey) || (u.eqslAuto && u.eqslPassword)); };
 window.addEventListener('online', () => { setTimeout(() => { if (anyAutoUpload()) void uploadPending(true); }, 5000); });
 setTimeout(() => { if (anyAutoUpload() && navigator.onLine) void uploadPending(true); }, 20_000);
-setInterval(() => { const u = D.settings.uploads; if (!u.hold && (u.qrzAuto && u.qrzKey) || (u.clublogAuto && u.clublogApi) || (u.wrlAuto && u.wrlKey) || (u.eqslAuto && u.eqslPassword)) void uploadPending(true); }, 10 * 60_000);
+setInterval(() => { if (anyAutoUpload() && navigator.onLine) void uploadPending(true); }, 10 * 60_000);
 
 // ---- World Radio League logbooks ----
 $('#btnWrlBooks').addEventListener('click', async () => {
