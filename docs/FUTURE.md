@@ -116,8 +116,11 @@ QSOs still land in DitDahDeck's log.
       in a larger area.
     - Overlaps: show every reference you're inside at your spot (a lake inside a forest: LLOTA + WWFF lake + POTA
       and WWFF forest), so the two-fers and more are obvious.
-    - Matches are suggestions: the user can merge or split them, kept on the device and synced. Never claim a
-      reference is valid at a spot: the program's own rules and the activator decide.
+    - The goal is the best information for an informed choice; the activator is responsible for which references
+      they pick and for being within the boundaries. Matches and "inside" are suggestions (the user can merge or split
+      matches, kept on the device and synced); the app never says a reference is valid at a spot. Show where each
+      piece comes from (program point, boundary source and date) and link the program's page and rules. A short,
+      one-time note in the tab says so, not a warning on every reference.
 - **Plan a trip with several travel days each way.** Today a trip has one day out and one day back. Allow any number
   of legs, each with its own date, start and end (and overnight stop): Phoenix → Albuquerque → Denver over two days,
   and back the same way or another way. Parks and other references along each day's route, the activations planned
