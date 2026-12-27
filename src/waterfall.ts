@@ -14,6 +14,8 @@ export interface WfDeps {
   cursorHz?(): number | null;
   /** Width (Hz) of the signal the receive cursor decodes: drawn as a bracket on the scale and down the waterfall. */
   cursorBw?(): number | null;
+  /** Keep the noise floor near black (keyboard modes, like fldigi); otherwise weak signals keep their full level. */
+  quietNoise?(): boolean;
 }
 
 /**
@@ -180,6 +182,7 @@ export class WaterfallStrip {
     const sorted = Array.from(fl.subarray(Math.max(1, Math.round(100 / binHz)), nBins)).sort((x, y) => x - y);
     const ref = sorted.length ? sorted[Math.floor(sorted.length * 0.9)] : -100;
     if (!this.rowDb || this.rowDb.length !== w) this.rowDb = new Float32Array(w);
+    const quiet = this.deps.quietNoise?.() ?? false;
     for (let x = 0; x < w; x++) {
       const bin = Math.min(this.spec.length - 1, Math.round(((x / w) * this.maxHz) / binHz));
       const db = this.spec[bin];
@@ -187,7 +190,7 @@ export class WaterfallStrip {
       const gap = ref - fl[bin]; // how far this bin's noise is below the passband noise
       const d = gap > 18 ? db - ref : db - fl[bin] - Math.max(0, gap);
       // Soft noise gate: the noise floor's ups and downs (a few dB) stay near black, signals keep their full level.
-      this.rowDb[x] = d < 5 ? (d - 5) * 0.5 - 2 : d - 7;
+      this.rowDb[x] = !quiet ? d : d < 5 ? (d - 5) * 0.5 - 2 : d - 7;
     }
     this.view.push(this.rowDb);
     if (this.drawn++ % 15 === 0) this.drawScale();

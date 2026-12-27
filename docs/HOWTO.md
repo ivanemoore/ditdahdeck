@@ -670,9 +670,11 @@ again to go back.
 | **PSK31 / 63 / 125** | – | Click a trace. It locks on to the centre, and **AFC** keeps it there. |
 | **RTTY** | shift (170 Hz usual), speed (45.45 baud usual), **Rev** | Click between the two tones. Tick **Rev** if you get gibberish. |
 | **Olivia / Contestia** | Olivia or Contestia, tones/bandwidth (Olivia 8/250 usual) | Click the middle of the signal. Text comes out a block at a time, a few seconds behind. Contestia is about twice as fast as Olivia with the same tones and bandwidth, but upper case only. |
-| **Feld Hell** | – | Click the trace. Hell isn't decoded: the text is painted, usually twice, one above the other. Read it there; the menu next to Clear makes the text Small, Medium or Large. |
+| **Feld Hell** | – | Click the trace. Hell isn't decoded: the text is painted, usually twice, one above the other. Read it there; it's painted like a page, line after line, and stays blank while nothing is sent. The menus next to Clear make the text Small, Medium or Large and the page paper-white or dark. |
 | **fldigi…** | fldigi's address, its mode, **Key radio** | Every other fldigi mode (MFSK, DominoEX, THOR, Throb, MT63, the other Hell modes and more) through a running fldigi. See below. |
 | **WSPR** | power, **Start beacon**, **Decode**, **Upload** | **Decode** records every even minute and lists the stations heard (call, grid, power, SNR, distance). Click a call for its page. **Upload** reports them to WSPRnet (needs your callsign and grid; leave it off if WSJT-X is already uploading from this radio). The beacon sends the same messages WSJT-X does: a plain call with a 4-character grid every time; with a 6-character grid (DM43cf) it alternates call + 4-character grid with a short message carrying the full grid; a call with a prefix or suffix (K7STY/P, PJ4/K7STY) alternates the full call with the 6-character grid. Decoding shows all of these; a call shown as `<...>` fills in once that station's other message is heard. |
+
+![RTTY on the Digital screen: a station calling, the reply sent with Answer, and their name and QTH filled in on the Working line](howto/34-keyboard.png)
 
 For the keyboard modes, type in the box and press Enter or **Send**; **CQ**, **Answer**, **Exch** and **73** are
 macros, and **Stop** stops sending. The log bar stays at the bottom of the screen in these modes, since
@@ -680,6 +682,7 @@ they're logged by hand (FT8 and FT4 log themselves). Before sending, the app swi
 the power check runs as it does for FT8. Drag the border under the waterfall to make it taller or shorter. The
 Digital screen remembers the mode you last used.
 
+- **The waterfall** marks the signal being decoded with a red bracket under the scale, as wide as the mode's signal. In these modes the background noise is kept dark, so traces stand out; the palette button beside the waterfall changes the colours and brightness.
 - **Find spot** finds the quietest stretch of the waterfall wide enough for the mode's signal and moves there,
   ready to call CQ.
 - **Band…** lists each mode's usual frequencies (PSK31 14.070, RTTY 14.080, Olivia 14.0715, Feld Hell 14.062,
@@ -687,7 +690,7 @@ Digital screen remembers the mode you last used.
   first.
 - **The received text** is laid out by turns: each transmission of yours is a block marked TX with the time, and what comes back starts a new block marked RX. Scroll up to read back; it only follows new text while you're at the bottom.
 - **Working:** above the text box, the call you're working (the log bar's call box) with their **Name** and **QTH**, filled in from what they send (you can type over them). Your Exch and 73 use the name, and Log saves both with the QSO.
-- **Someone calling you** ("K7STY de KW9D") goes into the log bar's call box by itself when it's empty. The buttons beside the text box: **CQ** calls CQ; **Answer**, **Exch** and **73** are the usual replies to the call in the call box (Exch sends their report, your name and grid); **Send** sends what you typed (same as Enter); **Stop** stops transmitting.
+- **Someone calling you** ("K7STY de KW9D") goes into the log bar's call box by itself when it's empty (if their call came through two ways, "DE KW9D KW9DD", the copy seen most often wins, and a cleaner copy later corrects it). The buttons beside the text box: **CQ** calls CQ; **Answer**, **Exch** and **73** are the usual replies to the call in the call box (Exch sends their report, your name and grid; with the call box empty they ask you to fill it in rather than send); **Send** sends what you typed (same as Enter); **Stop** stops transmitting.
 - **Click a callsign** in the received text to put it in the log bar with the mode and their frequency. If they
   sent a report, name, QTH or grid ("UR RST 579", "NAME IS BOB"), those fill in too.
 - With **PSK Reporter** on (Settings → Digital), stations that identify themselves ("DE K7ABC") are

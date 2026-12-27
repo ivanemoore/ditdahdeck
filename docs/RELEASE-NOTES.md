@@ -1,26 +1,26 @@
-> **Windows** has been used on the air (FT-710: CAT, FT8 receive and transmit). **Linux** is early: CAT control works,
-> but radio audio hasn't been confirmed on a real Linux machine yet. Please tell us how it goes.
+> **Mac, Windows and Linux** have all been used on the air (FT-710 and G90: CAT, FT8 receive and transmit), and so
+> has **Android** (FT8, FT4, RTTY, PSK31, Olivia, JS8, Feld Hell and CW by tone from a phone).
 
-### New in 1.0.0-beta.4
-- **New references for every program:** NEW PARK, NEW SUMMIT, NEW WWFF, NEW BUNKER… in the spot list for references
-  not in your log, and a filter to show only those, for every program.
-- **FT8/FT4 Band activity filters:** only new DXCC, new grids, new on this band, activators or new references; hide
-  worked stations; a **New references** hunt; and automatic **Find spot** that keeps your Tx offset in a clear lane.
-- **CW without a cable on the G90** (and other radios with no CW over CAT): CW by audio tone, keyed with CAT PTT and
-  landing exactly on your listening frequency.
-- **Never stuck transmitting:** time limits on every transmission, a watchdog in the desktop app that releases PTT if
-  the app hangs, and PTT off on every connect. Turn on your radio's own time-out timer too (the guide says how).
-- **Smoother radio control:** PTT, frequency and mode changes go ahead of background reads, and Settings → Radio →
-  Polling sets how often the radio is read.
-- **Rig ▾ → Check controls:** a few minutes to check each control on your radio and send a radio report. Especially
-  useful for radios not yet confirmed on real hardware.
-- **Audio that looks after itself:** each radio remembers its sound card, the audio reopens when it stalls or comes
-  back, and a **No audio** bar shows if it stays silent.
-- **FT-710:** CW controls in Rig ▾, a calibrated power reading, 40 W recommended for data modes.
-  **G90:** Squelch, ATU, CW speed and tone in Rig ▾ (Split and Compressor removed: the G90 ignores them over CAT).
-- **Fixes:** Google Drive sync on the Play Store copy, RTTY gibberish from noise, digital modes moving to their usual
-  frequency, desktop Copy buttons, Linux window and serial port help.
-- **What's new** opens in the app after an update, and **Copy diagnostics** makes bug reports easy.
+### New in 1.0.0-beta.5
+- **Keyboard modes (PSK, RTTY, Olivia, Feld Hell) work more like fldigi:** a **Working** line with their call, name
+  and QTH, filled in from what they send and saved with the QSO; a station calling you goes into the call box by
+  itself; the received text is laid out by turns (TX and RX blocks with the time); a red bracket on the waterfall
+  shows the signal being decoded, and the noise is kept dark.
+- **Feld Hell reads like a page:** wrapped lines, smoothed, on a paper-white or dark background, Small, Medium or
+  Large, and blank between transmissions.
+- **Your name** in Settings → Station, used by the exchange macro ("name Ivan"), {MYNAME} in CW macros and Cabrillo.
+- **Fixes:**
+  - Android FT8/FT4 transmitted only 3 seconds.
+  - Since beta.4, the FT-710 and G90 were polled hundreds of times a second. That cut off keyboard CW, dropped the
+    FT-710's USB audio and dropped the G90's USB on a phone.
+  - FT-710 keyboard CW was cut off after a second, and its BK delay showed as "4 ms".
+  - CW by audio tone was transmitted twice, overlapping.
+  - "?CALL?" was sent by the keyboard macros when the call box was empty.
+  - Desktop network requests timed out where IPv6 is broken (Linux).
+  - The phone map ran under the bottom tabs, and phone controls ran off the screen.
+  - Upload failures now stay on screen with the reason.
+- **Settings tidied:** JS8 on the Digital page, the CAT traffic log under Advanced → Diagnostics, and new sections for
+  Uploads, Worked references, Meters, and Phone and radio.
 
 The full list is at [ditdahdeck.com/changes](https://www.ditdahdeck.com/changes.html).
 
@@ -56,7 +56,7 @@ DitDahDeck says when a newer version is out (turn that off in Settings → Displ
 See the [changelog](https://github.com/ivanemoore/ditdahdeck/blob/main/CHANGELOG.md). Changes since the last release
 are listed below.
 
-### Google Play release notes (beta.4, under 500 characters)
+### Google Play release notes (beta.5, under 500 characters)
 ```
-New: NEW PARK / NEW SUMMIT tags for every program; FT8 Band activity filters (new DXCC, grids, activators, new references) and automatic Find spot; CW by audio tone for radios without CW over CAT; time limits and PTT-off on connect so the radio is never left transmitting; Rig > Check controls; each radio remembers its sound card, with a No audio warning. Fixed: Google Drive sync, RTTY noise, digital mode frequencies.
+New: PSK, RTTY, Olivia and Feld Hell work more like fldigi: a Working line with their call, name and QTH, callers fill the call box, TX/RX blocks, a bracket on the waterfall over the signal, cleaner noise, and Feld Hell as a readable page. Your name in Settings for the exchange. Fixed: FT8/FT4 transmitting only 3 s on Android, a radio polling flood since beta.4, FT-710 keyboard CW cut off, CW by tone sent twice, ?CALL? in macros.
 ```

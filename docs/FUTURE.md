@@ -6,9 +6,11 @@ Things that have been asked for or considered but aren't in DitDahDeck yet, and 
 **1.0.0-beta.4** was released Dec 26 (Windows confirmed on the air; G90 and FT-710 CW confirmed; Android Drive sync
 fixed; new references, Band activity filters, auto Find spot, CW by tone, transmit safety, command priority…).
 
+**1.0.0-beta.5** (Dec 27): Linux and Android confirmed on the air across the digital modes; keyboard modes made more
+like fldigi; fixes for the beta.4 polling flood, Android FT8/FT4 transmit and FT-710 keyboard CW.
+
 **Toward 1.0** (what's still open):
-- **Testers first:** fixes for what beta testers report (Play closed test and GitHub issues). The phone map running
-  under the bottom tabs is already fixed for the next build.
+- **Testers first:** fixes for what beta testers report (Play closed test and GitHub issues).
 - **Radios confirmed on real hardware:** the QMX (K7STY's arrives around late January 2027), and at least one Icom,
   Kenwood or Elecraft through the radio report (Rig ▾ → Check controls makes that easy for testers).
 - **Linux: done** (Dec 26): CAT and FT8 (heard on PSK Reporter) with the G90 on a real Linux laptop; the "early" notice is gone.
