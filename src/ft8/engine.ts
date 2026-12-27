@@ -17,6 +17,16 @@ export const SLOT_MS = 15_000;
 export type DigiMode = 'FT8' | 'FT4';
 const FT8_RATE = 12_000;
 const NATIVE_RATE = 48_000;
+
+/**
+ * The FT8/FT4 transmit waveform at any sample rate. The encoder's symbol length is in samples (1920 FT8 / 576 FT4 at
+ * 12 kHz) and doesn't follow sampleRate, so it's scaled here: otherwise 48 kHz audio played the whole message in a
+ * quarter of the time (Android: 3 s of FT8, then PTT off).
+ */
+export function txWave(L: Pick<Ft8Lib, 'encodeFT8' | 'encodeFT4'>, mode: string, msg: string, rate: number, audioHz: number): Float32Array {
+  const ft4 = mode === 'FT4';
+  return (ft4 ? L.encodeFT4 : L.encodeFT8)(msg, { sampleRate: rate, samplesPerSymbol: Math.round((ft4 ? 576 : 1920) * rate / FT8_RATE), baseFrequency: audioHz });
+}
 // Decoding starts this far into the slot: FT8 signals end at ~13.1 s, FT4 at ~5.5 s.
 const DECODE_AT: Record<DigiMode, number> = { FT8: 13.4, FT4: 5.9 };
 const TX_START_S = 0.5;       // FT8 transmissions start 0.5 s into the slot
@@ -227,10 +237,9 @@ export class Ft8Engine {
   async transmit(msg: string, audioHz: number, slot: number): Promise<boolean> {
     this.haltTx();
     const L = await ft8Lib();
-    const enc = this.mode === 'FT4' ? L.encodeFT4 : L.encodeFT8;
     // Android: at 48 kHz, the USB sound card's own rate (no resampling on the way to the radio).
-    if (await this.useNativeOut()) return this.transmitNative(msg, enc(msg, { sampleRate: NATIVE_RATE, baseFrequency: audioHz }), slot);
-    const wave = enc(msg, { sampleRate: FT8_RATE, baseFrequency: audioHz });
+    if (await this.useNativeOut()) return this.transmitNative(msg, txWave(L, this.mode, msg, NATIVE_RATE, audioHz), slot);
+    const wave = txWave(L, this.mode, msg, FT8_RATE, audioHz);
     const ctx = await this.out();
     const buf = ctx.createBuffer(1, wave.length, FT8_RATE);
     buf.getChannelData(0).set(wave);
