@@ -300,20 +300,51 @@ function syncSatsButton() {
   $('#btnSats').classList.toggle('gone', !b.some((x) => x === '2' || x === '70c'));
 }
 syncSatsButton();
+/** QRT: end the activation, optionally sending a QRT spot first. Ending never depends on the radio or the spot. */
+function askQrt(n: number): Promise<{ spot: boolean; freqKhz?: number } | null> {
+  const canSpot = activeRefs(D.settings).some((a) => routeFor(a.sig, D.settings.spotting).ready);
+  const knowFreq = (D.st.connected && D.st.freqHz > 0) || parseFloat(D.qFreq.value) > 0 || !!lastSpot()?.freqHz;
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog');
+    dlg.id = 'dlgQrt';
+    dlg.innerHTML = `<h2>End the activation?</h2>
+      <p><b>${esc(activationLabel(D.settings))}</b> · ${n} QSO${n === 1 ? '' : 's'} today. Your log is kept.</p>
+      <label class="inl"><input type="checkbox" id="qrtSpot" ${canSpot ? 'checked' : 'disabled'} /> Send a QRT spot${canSpot ? '' : ' (nothing set up to spot this activation)'}</label>
+      <label id="qrtFreqL" ${canSpot && !knowFreq ? '' : 'hidden'}>Frequency for the spot (kHz) <input id="qrtFreq" inputmode="decimal" class="mono" placeholder="e.g. 14285" /></label>
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button type="button" class="sm" data-q="no">Keep activating</button><button type="button" class="sm primary" data-q="yes">End activation</button></div>`;
+    const done = (v: { spot: boolean; freqKhz?: number } | null) => { dlg.close(); dlg.remove(); resolve(v); };
+    dlg.addEventListener('click', (e) => {
+      const k = (e.target as HTMLElement).closest<HTMLElement>('[data-q]')?.dataset.q;
+      if (k === 'no') done(null);
+      if (k === 'yes') {
+        const spot = (dlg.querySelector('#qrtSpot') as HTMLInputElement).checked;
+        const f = parseFloat((dlg.querySelector('#qrtFreq') as HTMLInputElement).value);
+        done({ spot, freqKhz: f > 0 ? f : undefined });
+      }
+    });
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
+    document.body.append(dlg);
+    dlg.showModal();
+  });
+}
 $('#btnQrt').addEventListener('click', async () => {
   const n = activationQsos().length;
   const summary = n ? currentSummary() : null;
-  if (!confirm(`Send a QRT spot for ${activationLabel(D.settings)}? (${n} QSO${n === 1 ? '' : 's'} today)`)) return;
-  await quickSpot(`QRT${n ? ` 73 thanks for ${n} QSOs` : ' 73'}`, true);
-  if (confirm('Finish this activation? This clears what you\'re activating (your log is kept).')) {
-    const refs = new Set(activeRefs(D.settings).map((a) => `${a.sig}|${a.ref.toUpperCase()}`));
-    const today = new Date().toISOString().slice(0, 10);
-    D.settings.activations = []; save(D.settings); renderActStrip(); D.updateQInfo();
-    // Offer this session's log files (and uploads) straight away.
-    const session = activationGroups(D.qsos).filter((g) => g.date === today && refs.has(`${g.sig}|${g.ref}`));
-    if (session.length) D.openActFiles({ preselect: session, title: 'Activation finished — save your logs' });
-    D.uploadsuiUi.backupUi.afterActivation();
+  const ans = await askQrt(n);
+  if (!ans) return;
+  const refs = new Set(activeRefs(D.settings).map((a) => `${a.sig}|${a.ref.toUpperCase()}`));
+  // The QRT spot first (it needs the activation's references); whatever it answers, the activation ends.
+  if (ans.spot) {
+    if (ans.freqKhz && !D.st.connected) D.qFreq.value = String(ans.freqKhz);
+    try { await quickSpot(`QRT${n ? ` 73 thanks for ${n} QSOs` : ' 73'}`); } catch (e) { D.log('err', `QRT spot: ${(e as Error).message}`); }
   }
+  const today = new Date().toISOString().slice(0, 10);
+  D.settings.activations = []; save(D.settings); renderActStrip(); D.updateQInfo();
+  D.flash('Activation ended');
+  // Offer this session's log files (and uploads) straight away.
+  const session = activationGroups(D.qsos).filter((g) => g.date === today && refs.has(`${g.sig}|${g.ref}`));
+  if (session.length) D.openActFiles({ preselect: session, title: 'Activation finished — save your logs' });
+  D.uploadsuiUi.backupUi.afterActivation();
   // The summary card, kept with the log (Logbook ⋯ → Activation summaries shows them again).
   if (summary) actSummary.open(summary);
 });

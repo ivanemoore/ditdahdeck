@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **QRT always ends the activation:** one window asks End activation or Keep activating, with Send a QRT spot as a tick box (and the frequency to spot if the radio isn't connected). The activation ends whatever the spot does, with no radio and with no QSOs; before, it could stay up.
 - **New references for every program:** the spot list marks NEW PARK, NEW SUMMIT, NEW WWFF, NEW BUNKER, NEW
   LIGHTHOUSE… for references not in your log (POTA also uses your hunted-parks list), and Spot Filters' "Show
   references I haven't worked" covers every program. The tags update as soon as you edit a QSO, and show on the

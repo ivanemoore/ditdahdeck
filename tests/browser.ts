@@ -152,6 +152,17 @@ async function main() {
       ok(tx >= 1450 && tx + 50 <= 2485, `clear spot between the signals (${tx} Hz)`);
       await pg.context().close();
     }
+    // ---- QRT ends the activation: no radio, no QSOs, nothing set up to spot ----
+    {
+      const pg = await page({ ...READY, activations: [{ sig: 'Tiles', ref: 'DM43cf' }] });
+      await pg.click('#btnQrt');
+      await pg.waitForSelector('#dlgQrt[open]');
+      ok((await pg.textContent('#dlgQrt'))!.includes('End activation') && (await pg.isDisabled('#qrtSpot')), 'QRT asks End activation / Keep activating (spot box off when nothing can spot)');
+      await pg.click('#dlgQrt [data-q=yes]');
+      await pg.waitForTimeout(800);
+      ok(await pg.evaluate(() => { const e = document.querySelector('#actStrip') as HTMLElement | null; return !e || e.hidden || e.offsetParent === null; }), 'QRT ends the activation without a radio or QSOs');
+      await pg.context().close();
+    }
     // ---- FT8 Hound mode: call above 1000 Hz, R+report where the Fox called, end at RR73 ----
     {
       const pg = await page({ ...READY, ft8Mode: true, ft8: { txHz: 500, hound: true, holdTx: false, power: undefined } });
