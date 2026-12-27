@@ -17,6 +17,7 @@ fixed; new references, Band activity filters, auto Find spot, CW by tone, transm
   real CQ run; Check controls on a real radio; the transmit time limits and the desktop watchdog; the No audio bar on
   a real stall; the Band activity filters and NEW PARK / NEW SUMMIT tags; PSK31 and Feld Hell; Hound mode with a real
   DXpedition.
+- **Confirmed Dec 27:** CW decoder and CW waterfall receiving the FT-710's CW on the G90.
 - **Confirmed Dec 26:** first FT8 QSO from the Android phone (G90, after the 48 kHz transmit fix), auto-logged, uploaded to the online logbooks and synced to the Linux app; TILES log upload from the logbook ("Send ticked tiles to TILES…").
 - **Phone checks:** logging on the phone (FT8 auto-log done Dec 26; a hand-logged QSO still to try), putting QSOs in an activation there, the Heard me tap.
 - **G90 CW by keying cable** (back burner until K7STY has the cable): ring 2 of the Digirig AUDIO jack to the KEY jack
