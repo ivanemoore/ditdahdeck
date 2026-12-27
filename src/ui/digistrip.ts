@@ -344,7 +344,16 @@ const HELL_LINES = 4;
 const hellHc = () => ({ 2: 22, 3: 30, 4: 40 } as Record<number, number>)[S().waterfall.kbd?.hellPx ?? 3] ?? 30; // one copy's height, CSS px
 let hellLine: HTMLCanvasElement | null = null; // the current line, one pixel per column and per sample
 let hellLineCols = 0;
+let hellLastInk = 0;
 function drawHellColumn(col: Float32Array) {
+  // Squelch, like fldigi's: columns of plain noise aren't painted (the page only moves on while there's a signal, plus a
+  // second and a half after it, so the spaces between words stay).
+  let mx = 0; for (const v of col) mx = Math.max(mx, v);
+  const now = performance.now();
+  if (mx >= 0.45) hellLastInk = now; else if (now - hellLastInk > 1500) return;
+  drawHellInk(col);
+}
+function drawHellInk(col: Float32Array) {
   const cv = $('#hellCanvas') as HTMLCanvasElement, c = cv.getContext('2d')!;
   const dpr = window.devicePixelRatio || 1, Hc = Math.round(hellHc() * dpr), gap = Math.round(6 * dpr), lineH = 2 * Hc + gap;
   const w = Math.round((cv.clientWidth || 600) * dpr), h = HELL_LINES * lineH;

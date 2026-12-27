@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Feld Hell and the waterfall are cleaner, closer to fldigi:** band noise no longer paints grey snow across the Feld Hell page (a squelch leaves the paper blank between transmissions, and faint noise is dropped while text stays solid), and the waterfall background is darker so signals stand out. The palette button next to the waterfall still adjusts brightness if you want more of the noise back.
 - **Keyboard modes: a "Working" line with their call, Name and QTH** (like fldigi's Call / Op / QTH). They fill in from what the other station sends ("name Andrew qth Bloomington IL"), you can type over them, your Exch and 73 replies use the name ("tnx Andrew"), and Log saves the name and QTH with the QSO.
 - **Keyboard modes: a station calling you goes into the call box.** When the received text has "K7STY de KW9D", KW9D is put in the log bar (if it's empty), so Answer, Exch and 73 address them and Log is ready.
 - **PSK, RTTY, Olivia and fldigi receive text reads like a conversation:** each of your transmissions is its own block (TX and the time, in your accent colour) and the reply starts in a new block (RX and the time) instead of running into your CQ. Scroll up to read back without being pulled to the bottom. On a phone the waterfall is shorter and the receive box taller, with smaller text, so a whole reply fits.

@@ -73,6 +73,7 @@ export class HellDecoder {
   private col: Float32Array;
   private row = 0;
   private peak = 1e-6;
+  private warm = 0;
   private noise = 1e-9;
   constructor(freq: number, private rate: number, private sub = 1) {
     this.freq = freq;
@@ -93,11 +94,16 @@ export class HellDecoder {
       if (this.t >= spp) {
         this.t -= spp;
         const v = this.acc / this.nAcc; this.acc = 0; this.nAcc = 0;
-        // Track the noise floor and the signal peak, so an empty band stays dark instead of turning to snow.
+        // Track the noise floor and the signal peak, so an empty band stays dark instead of turning to snow. For the
+        // first second the floor follows quickly (it starts from nothing).
+        if (this.warm < HELL_PIX_RATE * this.sub) { this.warm++; this.noise += (Math.min(v, Math.max(this.noise * 3, 1e-6)) - this.noise) * 0.05; this.peak = Math.max(this.peak, this.noise * 6); }
         this.noise += (Math.min(v, Math.max(this.noise * 3, 1e-6)) - this.noise) * (v < this.noise ? 0.01 : 0.002);
         this.peak = Math.max(v, this.peak * 0.9998, this.noise * 6);
-        const lo = this.noise * 1.5;
-        this.col[this.row++] = Math.max(0, Math.min(1, (v - lo) / (this.peak - lo)));
+        // Noise stays white (paper) / black: only what's well above the noise floor shows, with a soft S-curve so
+        // letters come out solid and the speckle around them fades (fldigi's picture is clean the same way).
+        const lo = this.noise * 2.5;
+        const x = Math.max(0, Math.min(1, (v - lo) / Math.max(1e-12, this.peak - lo)));
+        this.col[this.row++] = x * x * (3 - 2 * x);
         if (this.row === n) {
           this.row = 0;
           const g = 1 / Math.hypot(this.c, this.s); this.c *= g; this.s *= g;

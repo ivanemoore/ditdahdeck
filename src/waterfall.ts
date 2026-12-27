@@ -185,7 +185,9 @@ export class WaterfallStrip {
       const db = this.spec[bin];
       if (!Number.isFinite(db)) { this.rowDb[x] = NaN; continue; }
       const gap = ref - fl[bin]; // how far this bin's noise is below the passband noise
-      this.rowDb[x] = gap > 18 ? db - ref : db - fl[bin] - Math.max(0, gap);
+      const d = gap > 18 ? db - ref : db - fl[bin] - Math.max(0, gap);
+      // Soft noise gate: the noise floor's ups and downs (a few dB) stay near black, signals keep their full level.
+      this.rowDb[x] = d < 5 ? (d - 5) * 0.5 - 2 : d - 7;
     }
     this.view.push(this.rowDb);
     if (this.drawn++ % 15 === 0) this.drawScale();
