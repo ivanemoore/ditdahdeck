@@ -3,7 +3,7 @@
 Things that have been asked for or considered but aren't in DitDahDeck yet, and why.
 
 ## Roadmap
-**1.0.0-beta.4: make what's there solid**
+**1.0.0-beta.4: make what's there solid** (released Dec 26; what's still open below carries on toward 1.0)
 - Fixes for what beta.3 testers report (Play closed test and GitHub issues) come first.
 - Radios confirmed on real hardware: the QMX (K7STY's arrives around late January 2027) and at least one Icom, Kenwood or Elecraft radio through the radio report
   form (the FT-710 power reading is done: calibrated against a wattmeter).
