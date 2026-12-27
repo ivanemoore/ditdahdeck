@@ -16,6 +16,7 @@
     "mac:unsigned": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false",
     "android:release": "npm run android:sync && cd android && ./gradlew bundleRelease",
     "test:browser": "tsx tests/browser.ts",
+    "test:layout": "tsx tests/layout.ts",
     "windows": "npm run build && electron-builder --win",
     "linux": "npm run build && electron-builder --linux"
   },

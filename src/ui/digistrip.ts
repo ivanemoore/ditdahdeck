@@ -19,6 +19,7 @@ import { encodeHell, HellDecoder } from '../digi/hell';
 import type { WsprSpot } from '../digi/wsprdec';
 import { nextWsprStart, wattsToDbm, wsprAudio, WSPR_DIALS, WSPR_POWERS, wsprPlan } from '../digi/wspr';
 import { CwDecoder } from '../digi/cwdecode';
+import { CallerWatch, kbdMacros } from '../digi/caller';
 import { PskReporter } from '../net/pskreporter';
 import { httpGetJson, httpRequest } from '../platform';
 import { distanceMiles, gridToLatLon } from '../geo';
@@ -417,7 +418,7 @@ function appendPsk(text: string, mine: boolean) {
     const last = blk.lastElementChild as HTMLElement | null;
     const span = last && last.classList.contains('rx') ? last : blk.appendChild(Object.assign(document.createElement('span'), { className: 'rx' }));
     span.textContent += text === '\r' ? '' : text;
-    pskRecent = (pskRecent + text).slice(-1500); rxTotal += text.length;
+    pskRecent = (pskRecent + text).slice(-1500); callers.add(text);
     if (/\s$/.test(pskLine)) { linkCalls(span); span.classList.replace('rx', 'rxw'); reportKbdSenders(pskLine); noteCaller(); noteDetails(); pskLine = ''; }
   }
   while (box.children.length > 120) box.firstElementChild?.remove();
@@ -428,40 +429,11 @@ function appendPsk(text: string, mine: boolean) {
  * Exch and 73 address them. Only when the box is empty (a call you typed or clicked stays).
  */
 function noteCaller() {
-  const me = S().myCall.toUpperCase();
-  if (!me) return;
-  const esc2 = me.replace(/[/]/g, '\\/');
-  const tail = pskRecent.slice(-160), up = tail.toUpperCase();
-  const CALL = '[A-Z0-9]{1,3}[0-9][A-Z]{1,4}(?:/[A-Z0-9]+)?';
-  const re = new RegExp(`\\b${esc2}(?:\\s+${esc2})*\\s+DE((?:\\s+${CALL}\\b){1,3})`, 'g');
-  const m = [...up.matchAll(re)].pop(); // the latest caller
-  if (!m) return;
-  // "DE W7TY W7RTY": a letter lost in one copy. Take the copy seen most often in the recent text (the last one on a tie).
-  const seen = (c: string) => up.split(/[^A-Z0-9/]+/).filter((w) => w === c).length;
-  const cands = m[1].trim().split(/\s+/).filter((c) => c !== me);
-  if (!cands.length) return;
-  const call = cands.reduce((best, c) => (seen(c) >= seen(best) ? c : best));
-  // Only a call that came in since the last one we used: after Log empties the call box, the same "K7STY de KW9D"
-  // still in the recent text mustn't put KW9D back.
-  const at = rxTotal - tail.length + m.index! + m[0].length;
-  if (at <= callerUsedAt) return;
-  callerUsedAt = at; // seen, whether or not it goes in the box
-  const box = inp('#qCall').value.trim().toUpperCase();
-  // A call you typed or clicked stays. One we filled in is corrected when a cleaner copy of nearly the same call comes.
-  if (box && !(box === callerAuto && box !== call && nearCall(box, call))) return;
-  if (box === call) return;
-  callerAuto = call;
+  const call = callers.next(S().myCall, inp('#qCall').value);
+  if (!call) return;
   inp('#qCall').value = call; qMode.value = kbdLogMode(); D.touchMode(); setRstDefaults(true);
   inp('#qCall').dispatchEvent(new Event('input'));
   flash(`${call} is calling you: in the call box`);
-}
-let callerAuto = '';
-/** Two calls a copying error apart (one or two letters added, lost or changed). */
-function nearCall(a: string, b: string): boolean {
-  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
-  for (let j = 1; j <= b.length; j++) d[0][j] = j;
-  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-  return d[a.length][b.length] <= 2;
 }
 /** While working someone: pick their name, QTH and report out of what they send. */
 function noteDetails() {
@@ -473,7 +445,7 @@ function noteDetails() {
 }
 /** The last stretch of received text (for the QSO details when a callsign is clicked). */
 let pskRecent = '';
-let rxTotal = 0, callerUsedAt = 0;
+const callers = new CallerWatch();
 const kbdReported = new Map<string, number>();
 /**
  * PSK Reporter for the keyboard modes: a station that identifies itself ("DE K7ABC") is reported once every
@@ -567,23 +539,14 @@ setInterval(() => {
 }, 300);
 
 // ---- PSK31 transmit ----
-const PSK_MACROS = () => {
-  const me = S().myCall || 'MYCALL', c = inp('#qCall').value.trim().toUpperCase();
-  const their = inp('#kbdName').value.trim();
-  return [
-    { label: 'CQ', text: `CQ CQ CQ de ${me} ${me} ${me} pse k` },
-    { label: 'Answer', text: `${c} ${c} de ${me} ${me} k` },
-    { label: 'Exch', text: `${c} de ${me} - thanks for the call${their ? ` ${their}` : ''}. ur RST 599 599. name ${(S().myName ?? '').trim().split(/\s+/)[0] || 'op'} qth ${S().myGrid || '?'}. btu ${c} de ${me} k` },
-    { label: '73', text: `${c} tnx fer the qso${their ? ` ${their}` : ''}. 73 de ${me} sk` },
-  ];
-};
+const PSK_MACROS = () => kbdMacros({ myCall: S().myCall, myName: S().myName, myGrid: S().myGrid, call: inp('#qCall').value, theirName: inp('#kbdName').value });
 function renderPskMacros() { $('#pskMacros').innerHTML = PSK_MACROS().map((m, i) => `<button class="sm" data-pskm="${i}">${esc(m.label)}</button>`).join(''); }
 $('#pskMacros').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-pskm]');
   if (!b) return;
   const i = Number(b.dataset.pskm);
   // Answer, Exch and 73 are addressed to someone: without their call they would go out with a placeholder in it.
-  if (i > 0 && !inp('#qCall').value.trim()) { flash('Type their call in the call box first (or click it in the received text)', true); inp('#qCall').focus(); return; }
+  if (PSK_MACROS()[i].needsCall) { flash('Type their call in the call box first (or click it in the received text)', true); inp('#qCall').focus(); return; }
   void pskSend(PSK_MACROS()[i].text);
 });
 /** Play `samples` to the radio. `startAt` (epoch ms, the app's corrected clock): start exactly then, however long the

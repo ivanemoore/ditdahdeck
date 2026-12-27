@@ -17,6 +17,7 @@ You need Node.js 24 or newer.
 ```bash
 npm ci
 npm test            # unit tests (no radio needed)
+npm run build && npm run test:browser && npm run test:layout   # the app in a browser, and layout at every screen size
 npm run dev         # web version at http://localhost:5173
 npm run app         # Mac/Windows/Linux desktop app (Electron)
 npm run android:sync && npm run android:open   # Android Studio project
@@ -26,8 +27,9 @@ Open the app with `?demo` (e.g. http://localhost:5173/?demo) to get a simulated 
 
 ## Pull requests
 - Keep changes focused; one feature or fix per pull request.
-- Run `npm test` and `npm run build` before you push (CI runs both).
+- Run `npm test`, `npm run build`, `npm run test:browser` and `npm run test:layout` before you push (CI runs them all).
 - Add or update a test in `tests/` when you change protocol, logging, spotting or FT8 logic.
+- **Every bug you fix gets a test** on the QA test list ([docs/QA-TESTS.md](docs/QA-TESTS.md)): automated where it can be, manual steps where it needs a radio or a phone, and a note of what it caught.
 - Radio drivers live in `src/radio/` (one file per rig). New rigs are very welcome.
 - By contributing you agree your code is released under the project's GPL-3.0-or-later license.
 

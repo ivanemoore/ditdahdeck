@@ -57,6 +57,7 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+      - run: npm run test:layout
       # The website (ditdahdeck.com) is the site/ folder plus version.json, which the apps read for update notices.
       # The web app itself (dist/) isn't published.
       - run: cp dist/version.json site/

@@ -1,0 +1,89 @@
+# QA test list
+
+Every problem found in DitDahDeck, whether in a code review, by a tester or on the air, gets a test on this list:
+the check that would have caught it. The list grows into a full QA suite, and a problem that's been fixed once
+can't come back unnoticed.
+
+**Adding a test:** when an issue is found, add a row in the right section saying what's checked, how (the
+automated test file, or manual steps when it needs a radio, a phone or your eyes), and what it caught, with the
+month. Automate it whenever possible: a unit test in `tests/` (picked up by `npm test` automatically), a check in
+`tests/browser.ts`, or a scene in `tests/layout.ts`. Write manual steps so someone else could follow them.
+
+## Running the tests
+
+| Command | What it runs | When |
+|---|---|---|
+| `npm test` | Every unit test file in `tests/` | Before every commit (CI runs it on every push) |
+| `npm run build`, then `npm run test:browser` | The app in a real browser: setup, logging, settings, Digital modes, CW keying, Hound, JS8… | Before every push (CI) |
+| `npm run build`, then `npm run test:layout` | Desktop, tablet and phone sizes, with the draggable borders at their extremes: nothing covers a control, and nothing scrolls sideways | Before every push (CI) |
+| The **Manual** rows below | On the bench or on the air | Before a release, and after changing that area |
+
+Set `CHROMIUM_PATH` to use an installed Chrome for the browser tests. `LAYOUT_SHOTS=/some/folder npm run
+test:layout` also saves a screenshot of every layout scene to look over.
+
+## Layout and display
+
+| Check | How | Caught |
+|---|---|---|
+| With the logbook below the map, the map stays inside its share: the logbook's header, filters and column headings are never covered, at any border position | `tests/layout.ts` (map + logbook scenes, map share 15% and 85%, main screen and FT8) | Dec 2026: the map (200 px minimum) and the band activity table spilled over the logbook's menu when the map's share was dragged small |
+| Side by side, the map's band activity table doesn't run under the logbook | `tests/layout.ts` (side-by-side scene) | Dec 2026: found by the layout test itself; same fix |
+| Phone: the map pane never runs under the log bar or the bottom tabs, even with a height dragged on a bigger screen | `tests/layout.ts` (phone, pane dragged to 2000 px) | Dec 2026: the map ran under the tabs after the phone turned |
+| Phone: no row of controls runs off the right edge (the screen never slides sideways into black space) | `tests/layout.ts` (phone FT8, RTTY, WSPR, JS8, CW) | Dec 2026: the WSPR row was wider than the screen |
+| Every Settings heading is on a page, in the right place, and phone-only / desktop-only sections only show where they apply | `tests/settingsplaces.ts` | Dec 2026: JS8 under Advanced, the CAT traffic log inside Display → Map, an empty Desktop app heading on phones |
+| Feld Hell is readable: noise doesn't paint the page, text comes out whole | `tests/hell.ts` (decode accuracy at 8 and 48 kHz). **Manual:** receive Feld Hell next to fldigi and compare the page | Dec 2026: grey snow over the page, text squashed or too big |
+| The keyboard-mode waterfall keeps the noise dark, and the FT8/FT4 waterfall still shows weak traces | **Manual:** compare RTTY and FT8 waterfalls on a busy band | Dec 2026: the noise gate was first applied to FT8 too, hiding weak signals |
+
+## Keyboard modes (PSK, RTTY, Olivia, Feld Hell)
+
+| Check | How | Caught |
+|---|---|---|
+| Answer, Exch and 73 never send a placeholder; with the call box empty they ask for the call | `tests/caller.ts` | Dec 2026: "{CALL}" went out ("?CALL?" in RTTY and Feld Hell) |
+| A station calling you goes in the call box; after Log empties it, the same caller isn't put back | `tests/caller.ts` | Dec 2026 review: the logged caller came straight back |
+| A garbled copy of the caller's call ("DE W7TY W7RTY") doesn't win, and a cleaner copy corrects it | `tests/caller.ts` | Dec 2026 review: W7TY went in the call box (seen while taking a screenshot) |
+| The exchange uses your first name and theirs, calls in capitals | `tests/caller.ts` | Dec 2026: "name op" instead of your name |
+| RTTY decodes from radio audio inside the Digital screen | `tests/browser.ts`, `tests/rtty.ts` | |
+
+## FT8 / FT4
+
+| Check | How | Caught |
+|---|---|---|
+| The transmit audio lasts the full message at every sample rate (12.6 s FT8, 5 s FT4) | `tests/ft8wave.ts` | Dec 2026: Android played FT8 four times too fast at 48 kHz (3 s, then PTT off) |
+| **Manual:** a complete FT8 and FT4 QSO from the phone and from each computer, logged, uploaded and synced | On the air | Dec 2026 (the 48 kHz bug) |
+
+## CW
+
+| Check | How | Caught |
+|---|---|---|
+| Keyboard CW through the radio's own keyer isn't cut off by a TX off while it sends | `tests/browser.ts` ("keyboard CW isn't cut off…", simulated FT-710) | Dec 2026: TX0 a second after KY cut the FT-710's message off |
+| CW by audio tone plays one copy of the message (no local sidetone into the same sound card) | **Manual:** CW by tone with Local sidetone on; listen on a second receiver for one clean signal | Dec 2026: two overlapping copies went out |
+| **Manual:** keyboard CW from each radio, decoded on another radio | On the bench (dummy load) | Dec 2026 |
+
+## Radio control
+
+| Check | How | Caught |
+|---|---|---|
+| Radio options left undefined don't replace the defaults; polling stays under 200 commands a second | `tests/radioopts.ts` | Dec 2026: hundreds of commands a second since beta.4 (CW starved, USB audio and USB dropping) |
+| FT-710 break-in delay is read and set as the radio's step code | `tests/radioopts.ts` | Dec 2026: 200 ms showed as "4 ms" |
+| **Manual:** when something worked in an earlier build, compare against that build's code before blaming the radio, cables or other programs | Process | Dec 2026: a regression was first put down to the antenna and other programs |
+
+## Audio
+
+| Check | How | Caught |
+|---|---|---|
+| **Manual:** start the Mac app with the FT-710's USB audio as the input and watch for 5 minutes: no drop-outs, no "audio reopened" lines in the log | On the bench | Dec 2026: a change to move off the default input made the FT-710's audio drop every 1–2 s (reverted) |
+| A warning appears when listening on a computer's or phone's own microphone | **Manual:** pick the built-in microphone and check the CAT traffic log | Dec 2026 |
+
+## Uploads, network and services
+
+| Check | How | Caught |
+|---|---|---|
+| The PSK Reporter receiver call goes up in capitals | `tests/pskreporter.ts` | Dec 2026 |
+| Upload failures stay on screen with the reason per service; an unreachable service is skipped after 3 tries; "Hold for review" holds every service | **Manual:** turn the network off and Upload pending (to automate: a unit test with a mocked network) | Dec 2026: failures went by in a flash; hold only applied to QRZ |
+| **Manual:** spots, references and uploads on a network with broken IPv6 (desktop) | On a Linux machine | Dec 2026: Node's fetch timed out after 10 s; now Chromium's network stack |
+
+## Platforms
+
+| Check | How | Caught |
+|---|---|---|
+| **Manual:** Linux: CAT, FT8 receive and transmit, uploads, with the user in the dialout group | On the air | Dec 2026 |
+| **Manual:** Android: FT8, FT4, RTTY, PSK31, Olivia, JS8, Feld Hell and CW by tone heard by another station or PSK Reporter | On the air | Dec 2026 |
