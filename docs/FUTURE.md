@@ -103,6 +103,21 @@ QSOs still land in DitDahDeck's log.
     the usual edit and delete.
   Check it at phone, tablet and desktop sizes, and keep the field-logging speed (big buttons, one-hand use) the
   current Activate page has.
+  - **One site, several programs:** show a place once with all its references (Casa Grande Ruins: POTA US-0911 and
+    WWFF KFF-0911), so picking it starts a multi-program activation. Programs put the point in different spots:
+    Theodore Roosevelt Lake is LLOTA LUS-0297 mid-lake but WWFF KFF-7364 at the NW corner, and Tonto National Forest
+    is POTA US-4432 up by Forest Lakes (at or past the forest's edge) though the forest covers a huge area down to
+    Roosevelt Lake and the Phoenix edge, with a WWFF reference too. So:
+    - Match by name (normalized: "National Monument"/"NM", "Ruins", "Lake"…) plus distance, and number where programs
+      share one (US-0911 / KFF-0911).
+    - Large areas (forests, wilderness, lakes, BLM land): use the real boundary where one is freely available
+      (PAD-US / USFS / NPS open data, simplified, kept on the device per region) for "you're inside it" and true
+      distance (to the nearest edge, not the program's single point). Without a boundary, say the point is one spot
+      in a larger area.
+    - Overlaps: show every reference you're inside at your spot (a lake inside a forest: LLOTA + WWFF lake + POTA
+      and WWFF forest), so the two-fers and more are obvious.
+    - Matches are suggestions: the user can merge or split them, kept on the device and synced. Never claim a
+      reference is valid at a spot: the program's own rules and the activator decide.
 - **Plan a trip with several travel days each way.** Today a trip has one day out and one day back. Allow any number
   of legs, each with its own date, start and end (and overnight stop): Phoenix → Albuquerque → Denver over two days,
   and back the same way or another way. Parks and other references along each day's route, the activations planned
