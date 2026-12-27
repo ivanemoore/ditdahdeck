@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Phone: the WSPR, JS8, RTTY and fldigi controls wrap onto a second line** instead of running off the right edge (which let the whole screen slide sideways, showing black space).
 - **Settings: JS8 is on the Digital page** (it had landed under Advanced).
 - **Uploads to online logbooks say what went wrong.** When some QSOs don't go up, a bar stays on screen with the reason for each service ("couldn't reach it" instead of "fetch failed"), and a service that can't be reached is skipped for the rest of the batch instead of trying every QSO. "Hold uploads for review" now also holds the automatic retries for Club Log, World Radio League and eQSL (it only held QRZ's).
 - **Android: FT8 and FT4 transmit the whole message.** On the phone, the transmit audio played four times too fast (3 seconds of FT8, at four times the pitch, so the radio put out little or nothing), then the radio un-keyed. It now lasts the full 12.6 s (FT4: 5 s).

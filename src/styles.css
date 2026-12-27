@@ -624,7 +624,7 @@ i.upb.conf { background: var(--good); color: #04170e; }
 .wfbar { display: flex; align-items: center; gap: 6px; padding: 4px 8px; flex-wrap: wrap; }
 .wfbar .spacer { flex: 1; }
 .wfbar .ell { min-width: 0; flex: 1 1 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wfctl { display: inline-flex; align-items: center; gap: 6px; }
+.wfctl { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; max-width: 100%; } /* wraps on a phone instead of widening the page */
 .wfctl[hidden], .wfstrip [data-wfm][hidden] { display: none !important; }
 .wfscale { width: 100%; height: 22px; display: block; color: var(--dim); cursor: crosshair; background: var(--panel2); }
 .wfcanvas { width: 100%; height: 140px; display: block; cursor: crosshair; background: #080c1e; }
