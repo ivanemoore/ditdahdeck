@@ -92,6 +92,17 @@ In the meantime, run WSJT-X 3.2 for JTTY and turn on Settings → Digital → Co
 QSOs still land in DitDahDeck's log.
 
 ## Other ideas
+- **Restructure the Activate window into tabs.**
+  - **Nearby:** references within range of your GPS position, or of a place you pick on the map, for every program
+    (or the ones you choose), sorted by distance. Each shows its name, program and distance, a link to its official
+    program page, and your history there: activated before or not, how many times, how many QSOs, when last. Pick the
+    ones to activate now (two-fers and more), or schedule them for later (into Schedules / a trip plan). Works
+    offline with the references kept on the device.
+  - **Log:** the "Add a call" list and the QSO entries, as the Activate page has now.
+  - **This activation's logbook** shown at the bottom of the page, as an option: the QSOs of this session only, with
+    the usual edit and delete.
+  Check it at phone, tablet and desktop sizes, and keep the field-logging speed (big buttons, one-hand use) the
+  current Activate page has.
 - **Plan a trip with several travel days each way.** Today a trip has one day out and one day back. Allow any number
   of legs, each with its own date, start and end (and overnight stop): Phoenix → Albuquerque → Denver over two days,
   and back the same way or another way. Parks and other references along each day's route, the activations planned
