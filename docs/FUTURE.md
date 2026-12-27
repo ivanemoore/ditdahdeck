@@ -3,34 +3,25 @@
 Things that have been asked for or considered but aren't in DitDahDeck yet, and why.
 
 ## Roadmap
-**1.0.0-beta.4: make what's there solid** (released Dec 26; what's still open below carries on toward 1.0)
-- Fixes for what beta.3 testers report (Play closed test and GitHub issues) come first.
-- Radios confirmed on real hardware: the QMX (K7STY's arrives around late January 2027) and at least one Icom, Kenwood or Elecraft radio through the radio report
-  form (the FT-710 power reading is done: calibrated against a wattmeter).
-- Windows: done (used on the air with the FT-710, Dec 25). Linux: CAT control works (Ubuntu 26.04 in a UTM VM), but
-  radio audio needs a real Linux machine (a Raspberry Pi 4/5 or a PC): in the VM, transmitting resets the USB sound
-  card (on both the USB 3.0 and 2.0 controllers). Once audio is confirmed there, the "early" warning can come off.
-- PARC: Laurent F5PYI's OK, and anything he asks for.
-- FT-710: CW sent from the CW keyboard heard on PSK Reporter, and the CW Rig controls (Keyer, BK-IN, Speed, Pitch, BK delay,
-  MONI) confirmed (Dec 26).
-- Done for beta.4: Rig ▾ → Check controls (radio report), each radio remembers its sound card, the No audio bar.
-- On-air checks of the beta.3 FT8 changes: portable calls, Hound mode with a real DXpedition, CQ runs.
-- G90: digital modes (FT8, RTTY, JS8, Olivia) and the Rig row (AF, Squelch, ATU, Tune, CW Speed/Tone) confirmed Dec 26.
-  Sending CW from the app waits on a keying cable: the G90 has no CW-text command, and the Digirig's RTS switch goes to
-  PTT with the stock cables (radio keys with no carrier). Needs ring 2 of the Digirig AUDIO jack to the KEY jack tip
-  (Y-splitter), key type Manual, QSK on, CW keying → RTS on the Digirig port. Back burner until K7STY has the cable.
-  Meanwhile: CW by audio tone (no cable) is built (Dec 26), to try on air with the G90.
-- Android Google Drive sync from the Play build: fixed Dec 26 (Play's app signing key added as an Android client in the
-  same Cloud project; the app now also shows Google's real sign-in error).
-- **Not yet tried on air:** the transmit time limits and the desktop watchdog (a stuck transmission, a hung page);
-  CW by audio tone on the G90 (heard on RBN? clean, on frequency?); PSK31 and Feld Hell; Check controls with a real radio; the No audio bar on a real stall
-  (only simulated); automatic Find spot in a real CQ run; the new Band activity filters and NEW PARK / NEW SUMMIT tags.
+**1.0.0-beta.4** was released Dec 26 (Windows confirmed on the air; G90 and FT-710 CW confirmed; Android Drive sync
+fixed; new references, Band activity filters, auto Find spot, CW by tone, transmit safety, command priority…).
+
+**Toward 1.0** (what's still open):
+- **Testers first:** fixes for what beta testers report (Play closed test and GitHub issues). The phone map running
+  under the bottom tabs is already fixed for the next build.
+- **Radios confirmed on real hardware:** the QMX (K7STY's arrives around late January 2027), and at least one Icom,
+  Kenwood or Elecraft through the radio report (Rig ▾ → Check controls makes that easy for testers).
+- **Linux radio audio on a real machine** (a Raspberry Pi 4/5 or a PC): CAT works (Ubuntu 26.04 in a VM), but in the VM
+  transmitting resets the USB sound card. Once confirmed, the "early" warning comes off.
+- **PARC:** Laurent F5PYI's OK, and anything he asks for.
+- **Not yet tried on air:** CW by audio tone on the G90 (heard on RBN? clean, on frequency?); automatic Find spot in a
+  real CQ run; Check controls on a real radio; the transmit time limits and the desktop watchdog; the No audio bar on
+  a real stall; the Band activity filters and NEW PARK / NEW SUMMIT tags; PSK31 and Feld Hell; Hound mode with a real
+  DXpedition.
 - **Phone checks:** logging on the phone, putting QSOs in an activation there, the Heard me tap.
-- Done: the Dec 26 review fixes (new-reference tags refresh on edit; a profile's sound card wins) and the smaller
-  improvements (Check controls from the untested-radio notice, Copy diagnostics, What's new in the app, "hidden by
-  filters" count).
-- **Release prep:** done Dec 26 (changelog tidied into one style, beta.4 release notes and Play text in
-  docs/RELEASE-NOTES.md, guide and Play Store screenshots retaken). Left: the version bump and release build on go.
+- **G90 CW by keying cable** (back burner until K7STY has the cable): ring 2 of the Digirig AUDIO jack to the KEY jack
+  tip (Y-splitter), key type Manual, QSK on, CW sending → RTS on the Digirig port.
+- **The Play closed test requirement:** 12 testers opted in for 14 days in a row.
 
 **What makes it 1.0** rather than another beta: no serious open bugs from testers; the Play closed test requirement
 met (12 testers opted in for 14 days in a row); the main radios confirmed; Linux tried with radio audio (Windows done). The
