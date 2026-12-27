@@ -330,7 +330,9 @@ function startKbdDecoder(hz: number) {
 function drawHellColumn(col: Float32Array) {
   const cv = $('#hellCanvas') as HTMLCanvasElement, c = cv.getContext('2d')!;
   if (cv.width !== cv.clientWidth && cv.clientWidth > 0) cv.width = cv.clientWidth;
-  const px = 3, W = 2;
+  // The font is 5×7 doubled in height (14 rows), so a column is as wide as two rows: square letter pixels. Narrower
+  // columns squeezed the letters into tall slivers that were hard to read.
+  const px = 3, W = 2 * px;
   c.drawImage(cv, -W, 0);
   const dark = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#000';
   c.fillStyle = dark; c.fillRect(cv.width - W, 0, W, cv.height);
