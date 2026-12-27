@@ -640,6 +640,9 @@ i.upb.conf { background: var(--good); color: #04170e; }
 .pskcall { font: inherit; background: transparent; border: 0; padding: 0; color: var(--good); text-decoration: underline; min-height: 0; cursor: pointer; }
 .psktx { display: flex; align-items: center; gap: 6px; padding: 4px 8px 6px; flex-wrap: wrap; }
 .psktx input { min-width: 180px; }
+.kbdwho { padding-bottom: 0; }
+.kbdwho input { min-width: 0; width: 140px; }
+.kbdwho #kbdCall { min-width: 70px; text-align: center; }
 
 /* ---- 0.18: Spot Filters menu, @ log window, Activate screen, map options ---- */
 .menu.sfmenu[hidden] { display: none; }
@@ -2001,4 +2004,6 @@ tr.flashrow td { animation: flashrow 2.4s ease-out; }
 @media (max-width: 760px) {
   .wfstrip.indigi .wfcanvas { max-height: 96px; }
   .wfstrip.indigi .pskrx { min-height: 180px; font-size: 13px; line-height: 1.35; }
+  .kbdwho input { width: 96px; }
+  .kbdwho > .hint:first-child { display: none; }
 }

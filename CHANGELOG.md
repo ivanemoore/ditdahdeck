@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Keyboard modes: a "Working" line with their call, Name and QTH** (like fldigi's Call / Op / QTH). They fill in from what the other station sends ("name Andrew qth Bloomington IL"), you can type over them, your Exch and 73 replies use the name ("tnx Andrew"), and Log saves the name and QTH with the QSO.
 - **Keyboard modes: a station calling you goes into the call box.** When the received text has "K7STY de KW9D", KW9D is put in the log bar (if it's empty), so Answer, Exch and 73 address them and Log is ready.
 - **PSK, RTTY, Olivia and fldigi receive text reads like a conversation:** each of your transmissions is its own block (TX and the time, in your accent colour) and the reply starts in a new block (RX and the time) instead of running into your CQ. Scroll up to read back without being pulled to the bottom. On a phone the waterfall is shorter and the receive box taller, with smaller text, so a whole reply fits.
 - **Feld Hell reads like a page:** text runs left to right and wraps onto new lines (four on screen), smoothed like ink, dark on a light "paper" background (or Dark), in Small, Medium or Large text (menus next to Clear).

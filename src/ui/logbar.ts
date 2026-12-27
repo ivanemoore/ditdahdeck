@@ -24,6 +24,9 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySe
 const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** What this part of the app uses from the rest of main.ts (read when used, so start-up order doesn't matter). */
+/** A keyboard-mode box's value when it's on screen and filled in. */
+const kbdVal = (id: string) => { const el = document.getElementById(id) as HTMLInputElement | null; const v = el && el.offsetParent !== null ? el.value.trim() : ''; return v || undefined; };
+
 export interface LogBarDeps {
   readonly actGoal: () => number;
   readonly activationQsos: (...a: Parameters<ReturnType<typeof initActDash>['activationQsos']>) => ReturnType<ReturnType<typeof initActDash>['activationQsos']>;
@@ -248,8 +251,9 @@ async function logQso() {
   const q: Qso = {
     id: newId(), timeOn, call, freqHz, mode, submode,
     rstSent: D.qSent.value.trim() || rst, rstRcvd: D.qRcvd.value.trim() || rst,
-    name: (callInfo?.call === call ? callInfo.name : undefined) ?? (D.selectedSpot?.call === call ? D.selectedSpot.opName : undefined),
-    qth: callInfo?.call === call ? callInfo.qth : undefined,
+    // A name / QTH they sent on the air (keyboard modes' Name and QTH boxes) beats the callbook's.
+    name: kbdVal('kbdName') ?? (callInfo?.call === call ? callInfo.name : undefined) ?? (D.selectedSpot?.call === call ? D.selectedSpot.opName : undefined),
+    qth: kbdVal('kbdQth') ?? (callInfo?.call === call ? callInfo.qth : undefined),
     state: callInfo?.call === call ? callInfo.state : undefined,
     county: callInfo?.call === call ? callInfo.county : undefined,
     country: callInfo?.call === call ? callInfo.country : undefined,
@@ -264,6 +268,7 @@ async function logQso() {
   if (findDup(q) && !confirm(`${call} is already logged today on this band and mode. Log again?`)) return;
   await commitQso(q);
   [D.qCall, D.qSent, D.qRcvd, D.qRef, D.qNotes].forEach((el) => { el.value = ''; });
+  for (const id of ['kbdName', 'kbdQth']) { const el = document.getElementById(id) as HTMLInputElement | null; if (el) el.value = ''; }
   D.qSig.value = '';
   D.selectedSpot = null;
   callInfo = null;

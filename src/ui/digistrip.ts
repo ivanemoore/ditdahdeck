@@ -408,7 +408,7 @@ function appendPsk(text: string, mine: boolean) {
     const span = last && last.classList.contains('rx') ? last : blk.appendChild(Object.assign(document.createElement('span'), { className: 'rx' }));
     span.textContent += text === '\r' ? '' : text;
     pskRecent = (pskRecent + text).slice(-1500);
-    if (/\s$/.test(pskLine)) { linkCalls(span); span.classList.replace('rx', 'rxw'); reportKbdSenders(pskLine); noteCaller(); pskLine = ''; }
+    if (/\s$/.test(pskLine)) { linkCalls(span); span.classList.replace('rx', 'rxw'); reportKbdSenders(pskLine); noteCaller(); noteDetails(); pskLine = ''; }
   }
   while (box.children.length > 120) box.firstElementChild?.remove();
   if (atEnd || mine) box.scrollTop = box.scrollHeight;
@@ -426,6 +426,14 @@ function noteCaller() {
   inp('#qCall').value = m[1]; qMode.value = kbdLogMode(); D.touchMode(); setRstDefaults(true);
   inp('#qCall').dispatchEvent(new Event('input'));
   flash(`${m[1]} is calling you: in the call box`);
+}
+/** While working someone: pick their name, QTH and report out of what they send. */
+function noteDetails() {
+  const c = inp('#qCall').value.trim().toUpperCase();
+  if (!c) return;
+  const at = pskRecent.toUpperCase().lastIndexOf(`DE ${c}`);
+  const tail = at >= 0 ? pskRecent.slice(Math.max(0, at - 300)) : pskRecent.slice(-300);
+  if (at >= 0 || pskRecent.toUpperCase().includes(c)) fillWho(detailsFrom(tail));
 }
 /** The last stretch of received text (for the QSO details when a callsign is clicked). */
 let pskRecent = '';
@@ -473,10 +481,29 @@ $('#pskRx').addEventListener('click', (e) => {
   // Fill in what they sent: the frequency of their signal, their report for us, name / QTH / grid in the notes.
   if (D.st().connected && pskDec) { qFreq.value = ((D.st().freqHz + pskDec.freq) / 1000).toFixed(1); D.touchFreq(); }
   const d = detailsFrom(pskRecent.slice(Math.max(0, pskRecent.toUpperCase().lastIndexOf(`DE ${b.dataset.call}`) - 200)));
-  if (d.rst) inp('#qRcvd').value = d.rst;
-  const notes = [d.name && `Name ${d.name[0]}${d.name.slice(1).toLowerCase()}`, d.qth && `QTH ${d.qth}`, d.grid && `Grid ${d.grid}`].filter(Boolean).join(', ');
-  if (notes && !inp('#qNotes').value.trim()) inp('#qNotes').value = notes;
+  fillWho(d);
 });
+/** Their name / QTH / report from what they sent, into the Name and QTH boxes and the log bar (only empty boxes). */
+function fillWho(d: { rst?: string; name?: string; qth?: string; grid?: string }) {
+  if (d.rst && !inp('#qRcvd').value.trim()) inp('#qRcvd').value = d.rst;
+  // Fill an empty box, or update one we filled before (a later, cleaner copy wins); never what you typed.
+  const put = (id: string, v: string) => { const el = inp(id); if (!el.value.trim() || el.dataset.auto === el.value) { el.value = v; el.dataset.auto = v; } };
+  if (d.name) put('#kbdName', d.name[0] + d.name.slice(1).toLowerCase());
+  if (d.qth) put('#kbdQth', d.qth);
+  if (d.grid && !inp('#qNotes').value.trim()) inp('#qNotes').value = `Grid ${d.grid}`;
+  renderPskMacros();
+}
+/** The "Working" line: the call in the log bar's call box; a new call clears the old Name and QTH. */
+let whoCall = '';
+function syncWho() {
+  const c = inp('#qCall').value.trim().toUpperCase();
+  if (c !== whoCall) { whoCall = c; for (const id of ['#kbdName', '#kbdQth']) { inp(id).value = ''; delete inp(id).dataset.auto; } }
+  $('#kbdCall').textContent = c || '—';
+  renderPskMacros();
+}
+inp('#qCall').addEventListener('input', syncWho);
+inp('#kbdName').addEventListener('input', () => renderPskMacros());
+setInterval(() => { if (inp('#qCall').value.trim().toUpperCase() !== whoCall) syncWho(); }, 1000); // the call box cleared after Log, or filled by a spot
 $('#pskAfc').addEventListener('change', () => { if (pskDec && 'afc' in pskDec) pskDec.afc = inp('#pskAfc').checked; });
 /** Feld Hell text size (Small / Medium / Large): the strip is two copies of 14 rows. */
 function applyHellSize() {
@@ -505,11 +532,12 @@ setInterval(() => {
 // ---- PSK31 transmit ----
 const PSK_MACROS = () => {
   const me = S().myCall || 'MYCALL', c = inp('#qCall').value.trim().toUpperCase() || '{CALL}';
+  const their = inp('#kbdName').value.trim();
   return [
     { label: 'CQ', text: `CQ CQ CQ de ${me} ${me} ${me} pse k` },
     { label: 'Answer', text: `${c} ${c} de ${me} ${me} k` },
-    { label: 'Exch', text: `${c} de ${me} - thanks for the call. ur RST 599 599. name ${(S().myName ?? '').trim().split(/\s+/)[0] || 'op'} qth ${S().myGrid || '?'}. btu ${c} de ${me} k` },
-    { label: '73', text: `${c} tnx fer the qso. 73 de ${me} sk` },
+    { label: 'Exch', text: `${c} de ${me} - thanks for the call${their ? ` ${their}` : ''}. ur RST 599 599. name ${(S().myName ?? '').trim().split(/\s+/)[0] || 'op'} qth ${S().myGrid || '?'}. btu ${c} de ${me} k` },
+    { label: '73', text: `${c} tnx fer the qso${their ? ` ${their}` : ''}. 73 de ${me} sk` },
   ];
 };
 function renderPskMacros() { $('#pskMacros').innerHTML = PSK_MACROS().map((m, i) => `<button class="sm" data-pskm="${i}">${esc(m.label)}</button>`).join(''); }

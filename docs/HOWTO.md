@@ -686,6 +686,7 @@ Digital screen remembers the mode you last used.
   WSPR 14.0956 and so on) and puts the receiver where signals usually sit. These are customs, not channels: listen
   first.
 - **The received text** is laid out by turns: each transmission of yours is a block marked TX with the time, and what comes back starts a new block marked RX. Scroll up to read back; it only follows new text while you're at the bottom.
+- **Working:** above the text box, the call you're working (the log bar's call box) with their **Name** and **QTH**, filled in from what they send (you can type over them). Your Exch and 73 use the name, and Log saves both with the QSO.
 - **Someone calling you** ("K7STY de KW9D") goes into the log bar's call box by itself when it's empty. The buttons beside the text box: **CQ** calls CQ; **Answer**, **Exch** and **73** are the usual replies to the call in the call box (Exch sends their report, your name and grid); **Send** sends what you typed (same as Enter); **Stop** stops transmitting.
 - **Click a callsign** in the received text to put it in the log bar with the mode and their frequency. If they
   sent a report, name, QTH or grid ("UR RST 579", "NAME IS BOB"), those fill in too.
