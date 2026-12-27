@@ -92,6 +92,10 @@ In the meantime, run WSJT-X 3.2 for JTTY and turn on Settings → Logging → Co
 QSOs still land in DitDahDeck's log.
 
 ## Other ideas
+- **Type a frequency straight into the display.** Today it's double-click / double-tap or press-and-hold (a number
+  pad) or ⌘G, which isn't obvious. Make a single click/tap on the frequency turn it into a text box in place (MHz or
+  kHz, Enter tunes, Esc cancels), keeping per-digit tuning (scroll wheel / arrows on a digit) working, and a tooltip
+  or hint that says so.
 - **Easier moving around the Digital screen** (most of all on the phone). With long Band activity / My activity lists,
   getting from the logbook or map at the bottom back to the top means a lot of scrolling. Ideas: a floating "back to
   top" button that appears once you've scrolled down; a small jump bar (Waterfall · Controls · Band activity · My
