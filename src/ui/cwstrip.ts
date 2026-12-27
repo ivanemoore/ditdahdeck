@@ -37,8 +37,10 @@ export function initCwStrip(D: CwStripDeps) {
 
 let cwSeq = 0;
 /** Once CW has finished (and nothing new was sent), make sure the radio has gone back to receive. */
-function releaseAfterCw(seq: number) {
-  if (D.settings.cwKey.method === 'tone') return;
+/** After CW keyed by DTR/RTS: make sure the radio is back on receive. Not after the radio's own keyer (KM/KY): that
+ *  is still sending when sendCw returns, and a TX0 then cut the message off after its first second. */
+function releaseAfterCw(seq: number, lineKeyed: boolean) {
+  if (!lineKeyed || D.settings.cwKey.method === 'tone') return;
   setTimeout(() => { if (seq === cwSeq) void (D.radio as { endLineKeying?: () => Promise<void> } | null)?.endLineKeying?.(); }, 1200);
 }
 async function sendCw(raw: string) {
@@ -56,14 +58,15 @@ async function sendCw(raw: string) {
   // Local sidetone (Settings → CW keyer), for when the radio's own sidetone is off.
   const ks = D.keyerS();
   if (ks.sidetone) void D.sidetone.playText(text, D.st.keySpeedWpm ?? ks.wpm, ks.tone, ks.volume);
+  const lineKeyed = D.lineKeying();
   try {
-    if (D.lineKeying()) {
+    if (lineKeyed) {
       const k = await D.getKeyer();
       if (D.settings.cwKey.method !== 'tone') await (D.radio as { prepareLineKeying?: () => Promise<void> }).prepareLineKeying?.();
       await k.send(text, D.st.keySpeedWpm ?? D.keyerS().wpm);
     } else if (D.radio.sendCw) await D.radio.sendCw(text);
   } catch (e) { D.log('err', (e as Error).message); D.flash((e as Error).message, true); }
-  finally { releaseAfterCw(seq); }
+  finally { releaseAfterCw(seq, lineKeyed); }
 }
 inp('#cwText').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { void sendCw((e.target as HTMLInputElement).value); (e.target as HTMLInputElement).value = ''; }

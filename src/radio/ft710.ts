@@ -408,6 +408,9 @@ export class Ft710 implements Radio {
 
   // ---------------- Rig panel controls (FT-710 / FTDX10 CAT) ----------------
   private ctl: Record<string, number> = {};
+  /** The radio answers SD (break-in delay) with a step number (00 = 30 ms … 33 = 3000 ms), not milliseconds. */
+  private sdCode = false;
+  private sdDigits = 0;
   controls(): RigControl[] {
     if (!this.model.family710) return this.basicControls();
     const m = this.state.mode;
@@ -484,7 +487,7 @@ export class Ft710 implements Radio {
       await q('BI;', 'BI', n, 'bkin');
       await q('KS;', 'KS', n, 'wpm');
       await q('KP;', 'KP', (b) => 300 + n(b) * 10, 'pitch');
-      await q('SD;', 'SD', n, 'bkdelay');
+      await q('SD;', 'SD', (b) => { this.sdDigits = b.length; this.sdCode = b.length <= 2 || n(b) < 30; return this.sdCode ? sdCodeToMs(n(b)) : n(b); }, 'bkdelay');
       await q('ML0;', 'ML0', (b) => (n(b) ? 1 : 0), 'moni');
       await q('ML1;', 'ML1', n, 'monil');
     }
@@ -536,7 +539,7 @@ export class Ft710 implements Radio {
       rit: () => `CF000${v ? 1 : 0}${this.ctl.xit ? 1 : 0}000;`, xit: () => `CF000${this.ctl.rit ? 1 : 0}${v ? 1 : 0}000;`,
       clar: () => `CF001${sgn(v)}${d(v, 4)};`, clarclr: () => 'RC;',
       keyer: () => `KR${v ? 1 : 0};`, bkin: () => `BI${v ? 1 : 0};`,
-      bkdelay: () => `SD${d(Math.max(30, Math.min(3000, v)), 4)};`,
+      bkdelay: () => (this.sdCode ? `SD${d(sdMsToCode(v), this.sdDigits || 2)};` : `SD${d(Math.max(30, Math.min(3000, v)), 4)};`),
       moni: () => `ML0${d(v ? 1 : 0, 3)};`, monil: () => `ML1${d(Math.max(0, Math.min(100, v)), 3)};`,
     };
     // Speed and pitch go through the usual setters, so DitDahDeck's own CW speed and pitch follow.
@@ -566,4 +569,18 @@ export class Ft710 implements Radio {
   async stopVoice(): Promise<void> { await this.link.send('PB00;'); }
 
   stopCw() { this.cwAbort = true; }
+}
+
+/** Break-in delay steps of the FT-710 / FTDX10 / FTDX101 SD command: 00 = 30 ms, 01 = 50, 02–06 = 100–300 in 50s,
+ *  then 100 ms steps up to 33 = 3000 ms. */
+export function sdCodeToMs(c: number): number {
+  if (c <= 0) return 30;
+  if (c === 1) return 50;
+  if (c <= 6) return 100 + (c - 2) * 50;
+  return Math.min(3000, 300 + (c - 6) * 100);
+}
+export function sdMsToCode(ms: number): number {
+  let best = 0;
+  for (let c = 0; c <= 33; c++) if (Math.abs(sdCodeToMs(c) - ms) < Math.abs(sdCodeToMs(best) - ms)) best = c;
+  return best;
 }

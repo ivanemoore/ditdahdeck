@@ -1,5 +1,5 @@
 // Options passed as undefined keep the driver's defaults (an undefined pollMs once made the poll loop run flat out).
-import { Ft710 } from '../src/radio/ft710';
+import { Ft710, sdCodeToMs, sdMsToCode } from '../src/radio/ft710';
 import { G90, XIEGU_MODELS } from '../src/radio/g90';
 import { SimFt710Transport } from '../src/transport/sim-ft710';
 import { SimG90Transport } from '../src/transport/sim-g90';
@@ -15,6 +15,10 @@ ok(fast.opts.pollMs === 500, 'FT-710 keeps a pollMs that is given');
 const g = new G90(new SimG90Transport(), { model: XIEGU_MODELS.g90, address: undefined, pollMs: undefined }) as unknown as { opts: { pollMs: number; address: number } };
 ok(g.opts.pollMs === 300, `G90 with pollMs undefined polls every 300 ms (got ${g.opts.pollMs})`);
 ok(g.opts.address === 0x70, `G90 with address undefined uses 0x70 (got ${g.opts.address})`);
+
+// FT-710 break-in delay: SD answers a step number (00 = 30 ms … 33 = 3000 ms).
+ok(sdCodeToMs(0) === 30 && sdCodeToMs(1) === 50 && sdCodeToMs(4) === 200 && sdCodeToMs(6) === 300 && sdCodeToMs(33) === 3000, 'break-in delay steps to ms');
+ok(sdMsToCode(200) === 4 && sdMsToCode(3000) === 33 && sdMsToCode(30) === 0, 'break-in delay ms to steps');
 
 // And the real thing: count polls over one second with the radio connected.
 const sim = new SimFt710Transport();

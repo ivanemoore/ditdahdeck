@@ -479,7 +479,8 @@ async function setPtt(on: boolean, maxMs = TX_TIMEOUT_MS) {
   // Make sure it really stopped: if the radio still reports transmitting a moment later (and nothing keyed it again), un-key again.
   if (!on) {
     for (const ms of [1500, 4000]) {
-      setTimeout(() => { if (st.tx && !txTimer && radio) { log('err', 'The radio is still transmitting after un-keying: sending TX off again'); void radio.setPtt(false).catch(() => undefined); } }, ms);
+      // Not in CW: there the radio's own keyer or the operator's paddle transmits without PTT, and TX0 would cut it off.
+      setTimeout(() => { if (st.tx && !txTimer && radio && !st.mode.startsWith('CW')) { log('err', 'The radio is still transmitting after un-keying: sending TX off again'); void radio.setPtt(false).catch(() => undefined); } }, ms);
     }
   }
 }

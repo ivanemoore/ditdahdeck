@@ -117,6 +117,14 @@ async function main() {
       ok(JSON.stringify(await pg.evaluate(() => (globalThis as { __simTunes?: number[] }).__simTunes)) === '[5]', 'band change tunes at the lowest power');
       await pg.waitForTimeout(4500);
       ok((await pg.textContent('#powerVal')) === '100 W', 'power put back after tuning');
+      // Keyboard CW through the radio's keyer: DitDahDeck must not send TX0 while the keyer is still sending.
+      await pg.selectOption('#rigMode', 'CW'); await pg.waitForTimeout(1500);
+      if (!(await pg.isVisible('#cwText'))) { await pg.evaluate(() => (document.getElementById('btnCwToggle') as HTMLButtonElement).click()); await pg.waitForTimeout(500); }
+      await pg.fill('#cwText', 'CQ CQ CQ DE N0XYZ N0XYZ K'); await pg.press('#cwText', 'Enter'); await pg.waitForTimeout(800);
+      if (await pg.isVisible('.pwrdlg')) await pg.click('.pwrdlg button[value=keep]'); // "Transmit at 100 W?"
+      await pg.waitForTimeout(6000);
+      ok(JSON.stringify(await pg.evaluate(() => (globalThis as { __simPlayed?: string[] }).__simPlayed)) === '["CQ CQ CQ DE N0XYZ N0XYZ K"]', 'keyboard CW goes to the radio\'s keyer');
+      ok(!(await pg.evaluate(() => (globalThis as { __simKeyerCut?: number }).__simKeyerCut)), 'keyboard CW isn\'t cut off by a TX0 while the radio\'s keyer sends');
       await pg.click('#btnRigPanel'); await pg.waitForTimeout(800); await pg.click('[data-rc=split]'); await pg.waitForTimeout(600);
       ok(await pg.isVisible('#splitBadge'), 'SPLIT shows when split is on');
       await pg.click('#btnProgToggle');

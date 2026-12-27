@@ -15,6 +15,8 @@ export class SimFt710Transport implements Transport {
   id = '0800'; ftx1 = false; ftxHead: 1 | 2 = 1; ft = 0; rt = 0; xt = 0; clar = 0;
   keyer: Record<string, string> = {};
   played: string[] = [];
+  /** The radio's keyer is sending a memory (KY). */
+  keyerOn = false;
   bkin = false;
   textMemory = true; // false = memory set to MESSAGE in the radio's menu
 
@@ -62,7 +64,9 @@ export class SimFt710Transport implements Transport {
       case 'FB': if (p) { this.fb = +p; return; } return this.reply(`FB${n9(this.fb)};`);
       case 'MD': if (p.length === 2) { this.mode = p[1]; return; } return this.reply(`MD0${this.mode};`);
       case 'IF': return this.reply(`IF${this.ftx1 ? '00001' : '001'}${n9(this.fa)}${this.clar < 0 ? '-' : '+'}${String(Math.abs(this.clar)).padStart(4, '0')}${this.rt}${this.xt}${this.mode}00000;`);
-      case 'TX': if (p) { this.tx = +p; return; } return this.reply(`TX${this.tx};`);
+      case 'TX':
+        if (p) { if (p === '0' && this.keyerOn) { this.keyerOn = false; (globalThis as { __simKeyerCut?: number }).__simKeyerCut = ((globalThis as { __simKeyerCut?: number }).__simKeyerCut ?? 0) + 1; } this.tx = +p; return; }
+        return this.reply(`TX${this.tx};`);
       case 'PC':
         if (this.ftx1) { if (p) { this.pc = parseFloat(p.slice(1)); return; } return this.reply(`PC${this.ftxHead}${this.ftxHead === 1 && this.pc % 1 ? this.pc.toFixed(1) : String(Math.round(this.pc)).padStart(3, '0')};`); }
         if (p) { this.pc = +p; return; } return this.reply(`PC${String(this.pc).padStart(3, '0')};`);
@@ -84,7 +88,15 @@ export class SimFt710Transport implements Transport {
         this.keyer[p[0]] = p.slice(1).replace(/\}$/, ''); return;
       case 'KY': {
         const slot = '6789A'.indexOf(p) + 1;
-        if (slot && this.bkin) this.played.push(this.keyer[String(slot)] ?? '');
+        if (slot && this.bkin) {
+          // The radio's keyer transmits for the length of the message (about 0.4 s a character here); a TX0 meanwhile
+          // cuts it short, as on the real radio.
+          const text = this.keyer[String(slot)] ?? '';
+          this.played.push(text);
+          (globalThis as { __simPlayed?: string[] }).__simPlayed = [...this.played];
+          this.tx = 1; this.keyerOn = true;
+          setTimeout(() => { if (this.keyerOn) { this.keyerOn = false; this.tx = 0; } }, Math.max(1500, text.length * 400));
+        }
         return;
       }
       case 'BI': if (p === '') this.reply(`BI${this.bkin ? 1 : 0};`); else this.bkin = p === '1'; return;
