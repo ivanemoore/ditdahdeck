@@ -467,7 +467,7 @@ const openCabrilloNow = (list: Qso[], preset: import('./cabrilloui').CabrilloPre
   void openCabrilloUi(list, preset);
 };
 const openCabrilloUi = (list: Qso[], preset: import('./cabrilloui').CabrilloPreset) => import('./cabrilloui').then((m) => m.openCabrillo({
-  me: () => ({ call: D.settings.myCall, state: D.settings.myState, grid: D.settings.myGrid }), version: __APP_VERSION__, save: downloadText, flash: D.flash,
+  me: () => ({ call: D.settings.myCall, state: D.settings.myState, grid: D.settings.myGrid, name: D.settings.myName }), version: __APP_VERSION__, save: downloadText, flash: D.flash,
 }, list, preset));
 /** The calendar contest most of these QSOs were made in (at least half of them), with its QSOs. */
 function guessContest(list: Qso[]) {

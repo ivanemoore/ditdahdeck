@@ -133,7 +133,7 @@ function fillSettingsForm() {
     ($('#phBattBtn') as HTMLButtonElement).disabled = !isAndroid();
     $('#phBattState').textContent = isAndroid() ? '' : 'Background running needs the Android app.';
     if (isAndroid()) void batteryExempt().then((ok) => { $('#phBattState').textContent = ok ? 'Android lets DitDahDeck run in the background.' : 'Android may stop DitDahDeck in the background to save battery.'; ($('#phBattBtn') as HTMLButtonElement).hidden = ok; }); }
-  inp('#sCall').value = D.settings.myCall; inp('#sState').value = D.settings.myState; inp('#sGrid').value = D.settings.myGrid;
+  inp('#sCall').value = D.settings.myCall; inp('#sState').value = D.settings.myState; inp('#sGrid').value = D.settings.myGrid; inp('#sMyName').value = D.settings.myName ?? '';
   inp('#sHotaKey').value = D.settings.spotting.hotaKey; inp('#sSpotholeKey').value = D.settings.spotting.spotholeKey;
   inp('#sClusterOn').checked = D.settings.spotting.clusterOn; inp('#sClusterHost').value = D.settings.spotting.clusterHost; inp('#sClusterPort').value = String(D.settings.spotting.clusterPort);
   inp('#sShOn').checked = !!D.settings.spotting.spottedHamOn; inp('#sShKey').value = D.settings.spotting.spottedHamKey ?? ''; inp('#sShFeed').checked = D.settings.spotting.spottedHamFeed !== false;
@@ -335,7 +335,7 @@ function resetSettingsSection(sec: HTMLElement) {
   const fields = [...sec.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input[id], select[id], textarea[id]')];
   const real = D.settings;
   // Fill the form from the defaults (keeping who you are) and note this section's values, then put yours back.
-  D.settings = { ...defaults(), myCall: real.myCall, myGrid: real.myGrid, myState: real.myState, rig: real.rig, activations: real.activations, uploads: real.uploads, spotting: { ...defaults().spotting, ...real.spotting, comment: defaults().spotting.comment, clusterOn: defaults().spotting.clusterOn, spottedHamFeed: defaults().spotting.spottedHamFeed } };
+  D.settings = { ...defaults(), myCall: real.myCall, myGrid: real.myGrid, myState: real.myState, myName: real.myName, rig: real.rig, activations: real.activations, uploads: real.uploads, spotting: { ...defaults().spotting, ...real.spotting, comment: defaults().spotting.comment, clusterOn: defaults().spotting.clusterOn, spottedHamFeed: defaults().spotting.spottedHamFeed } };
   settingsApplying = true;
   try {
     fillSettingsForm();
@@ -374,6 +374,7 @@ function applySettingsForm(final: boolean) {
   D.settings.lookup = lk;
   D.settings.myCall = inp('#sCall').value.trim().toUpperCase();
   D.settings.myState = inp('#sState').value.trim().toUpperCase();
+  D.settings.myName = inp('#sMyName').value.trim();
   D.settings.myGrid = ((g) => g.slice(0, 4).toUpperCase() + g.slice(4).toLowerCase())(inp('#sGrid').value.trim());
   D.settings.spotting = {
     hotaKey: inp('#sHotaKey').value.trim(), spotholeKey: inp('#sSpotholeKey').value.trim(),

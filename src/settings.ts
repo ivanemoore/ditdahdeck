@@ -49,6 +49,8 @@ export const defaultPhone = (): PhoneSettings => ({ keepRunning: true, unkeyOnBa
 export interface Settings {
   myCall: string;
   myState: string;
+  /** The operator's first name, for macros ({MYNAME}) and contest exchanges. */
+  myName?: string;
   park: string;
   baudRate: number;
   /** Radio USB audio sample rate in Hz; 0 = automatic. */
@@ -499,6 +501,7 @@ export function expandMacro(text: string, s: Settings, vars: Record<string, stri
     if (key === 'MYCALL') return s.myCall || 'NOCALL';
     if (key === 'PARK') return s.activations.map((a) => a.ref).join(' ');
     if (key === 'STATE') return s.myState;
+    if (key === 'MYNAME') return (s.myName ?? '').trim().split(/\s+/)[0] ?? '';
     return vars[key] ?? '';
   });
 }

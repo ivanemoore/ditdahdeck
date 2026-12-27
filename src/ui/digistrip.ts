@@ -421,7 +421,7 @@ const PSK_MACROS = () => {
   return [
     { label: 'CQ', text: `CQ CQ CQ de ${me} ${me} ${me} pse k` },
     { label: 'Answer', text: `${c} ${c} de ${me} ${me} k` },
-    { label: 'Exch', text: `${c} de ${me} - thanks for the call. ur RST 599 599. name ${S().myCall ? 'op' : ''} qth ${S().myGrid || '?'}. btu ${c} de ${me} k` },
+    { label: 'Exch', text: `${c} de ${me} - thanks for the call. ur RST 599 599. name ${(S().myName ?? '').trim().split(/\s+/)[0] || 'op'} qth ${S().myGrid || '?'}. btu ${c} de ${me} k` },
     { label: '73', text: `${c} tnx fer the qso. 73 de ${me} sk` },
   ];
 };

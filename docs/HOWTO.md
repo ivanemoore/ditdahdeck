@@ -96,7 +96,7 @@ Accounts, Sync & backup, Display, Advanced), with the open page's sections under
 
 ![Settings, Station tab](howto/03-settings-station.png)
 
-- **My call, State, Grid.** 📍 **GPS** fills in your grid from the device's location. A computer has no GPS chip, so
+- **My call, Name, State, Grid.** Your first name goes into the keyboard-mode exchange ("name Ivan") and CW macros as {MYNAME}, and into contest logs whose exchange is a name. 📍 **GPS** fills in your grid from the device's location. A computer has no GPS chip, so
   location services and Wi-Fi must be on for it to find itself; if there's no fix, you can type a grid or click the map.
   When the park or summit you're activating is in a different grid, a note offers to switch to its grid.
 - **Radio profiles** remember a whole radio setup (radio, port, power, audio devices, TX level…) under a name, such

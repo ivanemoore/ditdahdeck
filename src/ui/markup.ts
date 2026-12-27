@@ -515,6 +515,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <h2 style="margin-top:0">Settings</h2>
     <div class="row">
       <label class="grow">My call <input id="sCall" autocapitalize="characters" /></label>
+      <label style="width:130px" title="Your first name: macros use it as {MYNAME} (keyboard modes, CW), and contest logs where the exchange is a name">Name <input id="sMyName" autocomplete="given-name" /></label>
       <label style="width:80px">State <input id="sState" autocapitalize="characters" /></label>
       <label style="width:110px">Grid <input id="sGrid" placeholder="DM43cf" autocapitalize="characters" maxlength="8" /></label>
       <button type="button" class="sm" id="btnGps" title="Set grid from this device's location">${icon('pin')} GPS</button>
@@ -950,7 +951,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <label>Map style <select id="sMapStyle">${MAP_STYLES.map((m) => `<option value="${m.id}">${m.label}</option>`).join('')}</select></label>
     <label>Custom map tiles URL <input id="sTiles" placeholder="Empty: OpenFreeMap (can be saved for offline use)" /></label>
     <p class="hint">Leave empty for the standard map. A custom raster address like <code>https://tile.example.org/{z}/{x}/{y}.png</code> replaces it; places you view are kept, but areas can't be saved ahead from a custom server.</p>
-    <label>CW macros, one per line as <code>Label | text</code> — {MYCALL} {CALL} {STATE} {PARK}
+    <label>CW macros, one per line as <code>Label | text</code> — {MYCALL} {MYNAME} {CALL} {STATE} {PARK}
       <textarea id="sMacros" rows="5"></textarea>
     </label>
     <details><summary class="hint">CAT traffic</summary><div class="row" style="align-items:center;gap:8px"><label style="display:flex;align-items:center;gap:6px;margin:0" title="The radio is asked for its frequency, meters and so on several times a second. Off: each of those is shown once, so the commands you send stand out"><input type="checkbox" id="conPolls" /> Show repeated polling</label><button type="button" class="sm" id="conCopy">Copy</button><button type="button" class="sm" id="conClear">Clear</button></div><div class="console" id="console"></div></details>

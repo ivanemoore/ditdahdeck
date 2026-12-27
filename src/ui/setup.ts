@@ -64,6 +64,7 @@ export function initSetup(d: SetupDeps) {
       body = `<p>Your callsign and grid go in spots, FT8 messages, log files and uploads.</p>
         <div class="row"><label class="grow">Callsign <input id="suCall" class="mono" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(s.myCall)}" /></label>
         <label style="width:110px">State <input id="suState" maxlength="2" autocapitalize="characters" value="${esc(s.myState)}" /></label></div>
+        <div class="row"><label class="grow">First name (optional, for macros) <input id="suName" autocomplete="given-name" value="${esc(s.myName ?? '')}" /></label></div>
         <div class="row"><label class="grow">Grid square <input id="suGrid" class="mono" maxlength="6" value="${esc(s.myGrid)}" placeholder="DM43" /></label>
         <button type="button" class="sm" id="suGps">${icon('pin')} From my location</button></div>
         <p class="hint" id="suErr"></p>`;
@@ -153,6 +154,7 @@ export function initSetup(d: SetupDeps) {
       if (grid && !GRID_RE.test(grid)) { q('suErr')!.textContent = 'A grid square looks like DM43 or DM43cf.'; return; }
       s.myCall = call;
       s.myState = q<HTMLInputElement>('suState')!.value.trim().toUpperCase();
+      s.myName = q<HTMLInputElement>('suName')?.value.trim() || s.myName;
       if (grid) s.myGrid = grid.slice(0, 4).toUpperCase() + grid.slice(4).toLowerCase();
     } else if (step === 1) {
       const r = dlg.querySelector<HTMLInputElement>('input[name=suRig]:checked');
