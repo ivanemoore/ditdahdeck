@@ -1016,7 +1016,7 @@ button.on .pill { background: #111; color: var(--accent); }
 
 /* ---- Keyboard modes and WSPR on the waterfall strip ---- */
 .hellrx { border-top: 1px solid var(--line); background: var(--bg); padding: 4px 0; }
-.hellrx canvas { display: block; width: 100%; height: 84px; image-rendering: pixelated; }
+.hellrx canvas { display: block; width: 100%; height: 112px; image-rendering: pixelated; }
 .wsprrx { max-height: 180px; overflow: auto; border-top: 1px solid var(--line); padding: 4px 8px; }
 .wsprstat { margin: 2px 0 4px; }
 .wsprtbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
@@ -1031,7 +1031,7 @@ button.on .pill { background: #111; color: var(--accent); }
 .wfstrip.indigi .pskrx { flex: 1 1 0; max-height: none; min-height: 60px; font-size: 14px; }
 .wfstrip.indigi .wsprrx { flex: 1 1 0; max-height: none; }
 .wfstrip.indigi .hellrx { flex: 1 1 0; overflow-y: auto; }
-.wfstrip.indigi .hellrx canvas { height: 126px; }
+.wfstrip.indigi .hellrx canvas { height: 112px; }
 /* JS8: band activity beside the calls heard, the message line under them */
 .js8rx { display: grid; grid-template-columns: minmax(0, 1fr) minmax(170px, 260px); border-top: 1px solid var(--line); max-height: 200px; min-height: 0; overflow: hidden; }
 .psktx input#js8To { min-width: 0; }

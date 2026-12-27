@@ -330,10 +330,9 @@ function startKbdDecoder(hz: number) {
 function drawHellColumn(col: Float32Array) {
   const cv = $('#hellCanvas') as HTMLCanvasElement, c = cv.getContext('2d')!;
   if (cv.width !== cv.clientWidth && cv.clientWidth > 0) cv.width = cv.clientWidth;
-  if (cv.height !== cv.clientHeight && cv.clientHeight > 0) cv.height = cv.clientHeight;
   // The font is 5×7 doubled in height (14 rows), so a column is as wide as two rows: square letter pixels. Narrower
   // columns squeezed the letters into tall slivers that were hard to read.
-  const px = Math.max(2, cv.height / (2 * HELL_ROWS)), W = 2 * px;
+  const px = cv.height / (2 * HELL_ROWS), W = 2 * px; // canvas is 112 px: 4 px rows, 8 px columns
   c.drawImage(cv, -W, 0);
   const dark = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#000';
   c.fillStyle = dark; c.fillRect(cv.width - W, 0, W, cv.height);
@@ -372,10 +371,24 @@ function appendPsk(text: string, mine: boolean) {
     const span = last && last.classList.contains('rx') ? last : blk.appendChild(Object.assign(document.createElement('span'), { className: 'rx' }));
     span.textContent += text === '\r' ? '' : text;
     pskRecent = (pskRecent + text).slice(-1500);
-    if (/\s$/.test(pskLine)) { linkCalls(span); span.classList.replace('rx', 'rxw'); reportKbdSenders(pskLine); pskLine = ''; }
+    if (/\s$/.test(pskLine)) { linkCalls(span); span.classList.replace('rx', 'rxw'); reportKbdSenders(pskLine); noteCaller(); pskLine = ''; }
   }
   while (box.children.length > 120) box.firstElementChild?.remove();
   if (atEnd || mine) box.scrollTop = box.scrollHeight;
+}
+/**
+ * Someone calling you ("K7STY de KW9D", "K7STY K7STY DE KW9D"): put their call in the log bar's call box, so Answer,
+ * Exch and 73 address them. Only when the box is empty (a call you typed or clicked stays).
+ */
+function noteCaller() {
+  const me = S().myCall.toUpperCase();
+  if (!me || inp('#qCall').value.trim()) return;
+  const esc2 = me.replace(/[/]/g, '\\/');
+  const m = new RegExp(`\\b${esc2}(?:\\s+${esc2})*\\s+DE\\s+([A-Z0-9]{1,3}[0-9][A-Z]{1,4}(?:/[A-Z0-9]+)?)\\b`).exec(pskRecent.slice(-160).toUpperCase());
+  if (!m || m[1] === me) return;
+  inp('#qCall').value = m[1]; qMode.value = kbdLogMode(); D.touchMode(); setRstDefaults(true);
+  inp('#qCall').dispatchEvent(new Event('input'));
+  flash(`${m[1]} is calling you: in the call box`);
 }
 /** The last stretch of received text (for the QSO details when a callsign is clicked). */
 let pskRecent = '';
