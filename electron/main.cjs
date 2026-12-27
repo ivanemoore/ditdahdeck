@@ -189,22 +189,33 @@ ipcMain.handle('udp-send', (_e, host, port, data) => new Promise((resolve, rejec
   udp.send(Buffer.from(data), port, host, (err) => (err ? reject(err) : resolve()));
 }));
 
+/**
+ * Web requests from the main process go through Chromium's network stack (Electron's net.fetch), like a browser:
+ * the system's proxy settings and certificates, and a quick fallback to IPv4 when IPv6 doesn't work. Node's own
+ * fetch tried IPv6 first and timed out after 10 s on networks with broken IPv6 (seen on Linux: "Connect Timeout
+ * Error … api.pota.app:443"). Node's fetch stays as the fallback if net.fetch itself fails.
+ */
+async function webFetch(url, opts = {}) {
+  try { return await require('electron').net.fetch(url, { ...opts, bypassCustomProtocolHandlers: true }); }
+  catch (e) { if (e && e.name === 'AbortError') throw e; return fetch(url, opts); }
+}
+
 ipcMain.handle('http-get', async (_e, url) => {
   if (!/^https:\/\//.test(url)) throw new Error('Only https URLs are allowed');
-  const res = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': `DitDahDeck/${app.getVersion()}` } });
+  const res = await webFetch(url, { headers: { Accept: 'application/json', 'User-Agent': `DitDahDeck/${app.getVersion()}` } });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.text();
 });
 
 ipcMain.handle('http-post', async (_e, url, body, headers) => {
   if (!/^https:\/\//.test(url)) throw new Error('Only https URLs are allowed');
-  const res = await fetch(url, { method: 'POST', body, headers: { ...headers, 'User-Agent': `DitDahDeck/${app.getVersion()}` } });
+  const res = await webFetch(url, { method: 'POST', body, headers: { ...headers, 'User-Agent': `DitDahDeck/${app.getVersion()}` } });
   return { status: res.status, text: await res.text() };
 });
 
 ipcMain.handle('http-request', async (_e, method, url, headers, body) => {
   if (!/^https:\/\//.test(url)) throw new Error('Only https URLs are allowed');
-  const res = await fetch(url, { method, body, headers: { 'User-Agent': `DitDahDeck/${app.getVersion()}`, ...headers } });
+  const res = await webFetch(url, { method, body, headers: { 'User-Agent': `DitDahDeck/${app.getVersion()}`, ...headers } });
   return { status: res.status, text: await res.text() };
 });
 
@@ -517,7 +528,7 @@ let accessCache = null;   // { token, email, until }
 const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const emailFromIdToken = (idt) => { try { return JSON.parse(Buffer.from(idt.split('.')[1], 'base64').toString('utf8')).email || ''; } catch { return ''; } };
 async function tokenRequest(params) {
-  const res = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(params).toString() });
+  const res = await webFetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(params).toString() });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(j.error_description || j.error || `Google sign-in failed (${res.status})`);
   return j;
@@ -586,7 +597,7 @@ ipcMain.handle('google-signout', async () => {
   const saved = loadGoogle();
   accessCache = null;
   try { fs.unlinkSync(googleFile()); } catch { /* not there */ }
-  if (saved && saved.refresh) { try { await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(saved.refresh)}`, { method: 'POST' }); } catch { /* offline */ } }
+  if (saved && saved.refresh) { try { await webFetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(saved.refresh)}`, { method: 'POST' }); } catch { /* offline */ } }
 });
 
 // ---- The menu bar. Every item sends an action to the page (the same ones the keyboard shortcuts use elsewhere).

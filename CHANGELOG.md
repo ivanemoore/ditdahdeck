@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Desktop: spots, references and uploads work on networks with broken IPv6.** The app's web requests now go through the same network stack as a browser (system proxy settings, and a quick fallback to IPv4), instead of timing out after 10 seconds (seen on Linux: "Connect Timeout Error … api.pota.app").
 - **Phone: the map no longer runs under the bottom tabs.** A map height dragged on a bigger screen (or before the phone turned) is now limited to what the screen has room for, the map's credits stay visible, and the tabs always sit on top.
 
 ## 1.0.0-beta.4

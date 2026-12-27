@@ -123,7 +123,9 @@ async function buildFromZip(file, progress = () => {}) {
 }
 
 async function download(url, dest, progress) {
-  const r = await fetch(url, { headers: { 'User-Agent': 'DitDahDeck' } });
+  let r;
+  try { r = await require('electron').net.fetch(url, { headers: { 'User-Agent': 'DitDahDeck' } }); } // Chromium's network stack (proxies, IPv4 fallback)
+  catch { r = await fetch(url, { headers: { 'User-Agent': 'DitDahDeck' } }); }
   if (!r.ok || !r.body) throw new Error(`FCC download failed: HTTP ${r.status}`);
   const total = Number(r.headers.get('content-length')) || 0;
   let got = 0, last = 0;
