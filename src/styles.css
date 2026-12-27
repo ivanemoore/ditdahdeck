@@ -89,7 +89,7 @@ select.oob { border-color: var(--bad); color: var(--bad-text); }
 .nomap .body { grid-template-columns: minmax(0, 1fr); }
 .nomap .map-pane { display: none; }
 .spots-pane { overflow: auto; min-height: 0; }
-.map-pane { display: grid; grid-template-rows: minmax(0, 1fr); border-left: 1px solid var(--line); min-height: 0; }
+.map-pane { display: grid; grid-template-rows: minmax(0, 1fr); border-left: 1px solid var(--line); min-height: 0; overflow: hidden; }
 .view-map { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
 .view-log { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; background: var(--panel); }
 .pane-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 10px; border-bottom: 1px solid var(--line); }
@@ -1615,12 +1615,12 @@ dialog.cabdlg { max-width: 820px; padding: 0; }
   html.phonetabs.plog .body { display: flex; flex-direction: column; }
   html.phonetabs.plog .body > .map-pane { flex: 1 1 auto; height: auto !important; max-height: none !important; min-height: 0; display: flex; flex-direction: column; }
   html.phonetabs.plog #logView { flex: 1 1 auto; height: auto !important; max-height: none !important; min-height: 0; }
-  html.phonetabs #phoneTabs { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; background: var(--panel); border-top: 1px solid var(--line);
+  html.phonetabs #phoneTabs { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100; background: var(--panel); border-top: 1px solid var(--line);
     padding: 4px env(safe-area-inset-right) calc(4px + env(safe-area-inset-bottom)) env(safe-area-inset-left); }
   #phoneTabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: transparent; color: var(--dim); font-size: 11px; padding: 6px 0; min-height: 48px; border-radius: 10px; }
   #phoneTabs button svg { width: 22px; height: 22px; }
   #phoneTabs button.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-  html.phonetabs #phoneMore:not([hidden]) { display: block; position: fixed; left: 8px; right: 8px; bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 901;
+  html.phonetabs #phoneMore:not([hidden]) { display: block; position: fixed; left: 8px; right: 8px; bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 1101;
     background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px; box-shadow: 0 -8px 30px rgba(0,0,0,.45); }
   .pmore { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .pmore button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

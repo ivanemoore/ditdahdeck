@@ -709,6 +709,7 @@ applyLayout(D.settings.layout);
 enableEditing(() => D.settings.layout, () => save(D.settings));
 
 // ---- Draggable borders (sizes saved per device) ----
+let splitsResize: ReturnType<typeof setTimeout> | undefined;
 function applySplits() {
   const sh = $('#shell'), sp = D.settings.splits;
   const set = (k: string, v: string | null) => (v === null ? sh.style.removeProperty(k) : sh.style.setProperty(k, v));
@@ -717,10 +718,22 @@ function applySplits() {
   set('--f8a', sp.f8a ? `${sp.f8a}%` : null);
   set('--cwrx-h', sp.cwrx ? `${sp.cwrx}px` : null);
   set('--wf-hm', sp.wfm ? `${sp.wfm}px` : null);
-  set('--pane-h', sp.paneh ? `${sp.paneh}px` : null);
+  // The dragged height of the map/log pane, but never more than the screen leaves for it (a height dragged on a bigger
+  // screen, or before the phone turned, would push the map under the bottom tabs): room is kept for a few spots.
+  let ph = sp.paneh;
+  if (ph && window.matchMedia('(max-width: 760px)').matches) {
+    // From the top of the pane to the log bar and bottom tabs (measured from the window: the body grows with the pane).
+    const h = (sel: string) => (document.querySelector(sel) as HTMLElement | null)?.getBoundingClientRect().height ?? 0;
+    const top = (document.querySelector('.body') as HTMLElement | null)?.getBoundingClientRect().top ?? 0;
+    const room = window.innerHeight - top - h('.logbar') - h('#phoneTabs');
+    if (room > 200) ph = Math.min(ph, room - 150);
+  }
+  set('--pane-h', ph ? `${ph}px` : null);
   sh.classList.toggle('paneh', !!sp.paneh);
 }
+window.addEventListener('resize', () => { clearTimeout(splitsResize); splitsResize = setTimeout(() => { applySplits(); D.mappaneUi.map?.invalidateSize(); }, 150); });
 applySplits();
+setTimeout(() => { applySplits(); D.mappaneUi.map?.invalidateSize(); }, 600); // again once everything is laid out
 const splitSaved = () => { save(D.settings); setTimeout(() => D.mappaneUi.map?.invalidateSize(), 30); };
 {
   const aside = document.querySelector<HTMLElement>('.map-pane')!;

@@ -2,6 +2,9 @@
 
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
+## Next version
+- **Phone: the map no longer runs under the bottom tabs.** A map height dragged on a bigger screen (or before the phone turned) is now limited to what the screen has room for, the map's credits stay visible, and the tabs always sit on top.
+
 ## 1.0.0-beta.4
 - **QRT always ends the activation:** one window asks End activation or Keep activating, with Send a QRT spot as a tick box (and the frequency to spot if the radio isn't connected). The activation ends whatever the spot does, with no radio and with no QSOs; before, it could stay up.
 - **New references for every program:** the spot list marks NEW PARK, NEW SUMMIT, NEW WWFF, NEW BUNKER, NEW
