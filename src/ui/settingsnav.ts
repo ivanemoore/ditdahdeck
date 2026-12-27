@@ -23,7 +23,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
 export const SECTION_PLACES: { match: RegExp; page: string; title?: string; reset?: boolean }[] = [
   { match: /^My station/, page: 'station' },
   { match: /^What I'm activating/, page: 'station' },
-  { match: /^Radio profiles/, page: 'station' },
+  { match: /^Radio profiles/, page: 'radio' },
   { match: /^Radio$/, page: 'radio', title: 'Connection' },
   { match: /^Audio/, page: 'radio', reset: true },
   { match: /^CW keying/, page: 'radio' },
@@ -39,7 +39,7 @@ export const SECTION_PLACES: { match: RegExp; page: string; title?: string; rese
   { match: /^Band activity colours/, page: 'digital' },
   { match: /^PSK, RTTY/, page: 'digital' },
   { match: /^JS8$/, page: 'digital' },
-  { match: /^Companion apps/, page: 'digital', reset: true },
+  { match: /^Companion apps/, page: 'logging', reset: true },
   { match: /^PSK Reporter/, page: 'digital', reset: true },
   { match: /^Logging over UDP/, page: 'logging', reset: true },
   { match: /^Sync between/, page: 'sync', title: 'Sync between devices' },
@@ -105,6 +105,7 @@ export function buildSettingsNav(dlg: HTMLDialogElement, opts: { onPage(id: stri
   // ---- 1. Cut the flat form into sections: a heading and what follows it ----
   interface Sec { title: string; els: HTMLElement[]; head?: HTMLElement }
   const secs: Sec[] = [{ title: 'My station', els: [] }];
+  const details: HTMLElement[] = [];
   for (const el of kids) {
     if (el === about || el === okRow) continue;
     const innerH3 = el.tagName === 'DIV' && el.firstElementChild?.tagName === 'H3' ? el.firstElementChild as HTMLElement : null;
@@ -116,9 +117,12 @@ export function buildSettingsNav(dlg: HTMLDialogElement, opts: { onPage(id: stri
       if (innerH3) el.classList.add('innerhead');
       continue;
     }
-    if (el.tagName === 'DETAILS') { const d = secs.find((s) => s.title === 'Diagnostics'); if (d) { d.els.push(el); continue; } }
+    // The CAT traffic log goes with Diagnostics, which is added to the form after it (so it's placed below).
+    if (el.tagName === 'DETAILS') { details.push(el); continue; }
     secs.at(-1)!.els.push(el);
   }
+  const diag = secs.find((s) => s.title === 'Diagnostics');
+  (diag ?? secs.at(-1)!).els.push(...details);
   const byTitle = (re: RegExp) => secs.find((s) => re.test(s.title));
   const take = (id: string, sel = '.row', withHint = false): HTMLElement[] => {
     const el = form.ownerDocument.getElementById(id)?.closest<HTMLElement>(sel);
@@ -132,9 +136,11 @@ export function buildSettingsNav(dlg: HTMLDialogElement, opts: { onPage(id: stri
     secs.splice(i, 0, s);
     return s;
   };
-  // Radio: profiles go to Station; audio and CW keying get sections of their own.
+  // Radio: audio and CW keying get sections of their own.
   const radioSec = byTitle(/^Radio$/)!;
-  add('Radio profiles', take('sProfName', '.row', true), byTitle(/^What I'm activating/) ?? secs[0]);
+  // Radio: profiles come first on the Radio page (they save the connection, audio and keying below them).
+  const prof = take('sProfName', '.row', true);
+  secs.splice(secs.indexOf(radioSec), 0, { title: 'Radio profiles', els: prof });
   const audio = add('Audio', take('sF8In', '.row', true), radioSec);
   const slot = form.ownerDocument.getElementById('sSlotWrap') as HTMLElement | null;
   const cwRow = take('sCwKey', '.row', true);
@@ -152,6 +158,10 @@ export function buildSettingsNav(dlg: HTMLDialogElement, opts: { onPage(id: stri
   const spotSec = byTitle(/^Self-spotting/);
   const keyHint = spotSec?.els.find((e) => e.matches('p.hint'));
   if (spotSec && keyHint) spotSec.els.splice(spotSec.els.indexOf(keyHint), 1);
+  // "Show Spotted Ham spots" is about what the spot list shows, not about spotting yourself.
+  const shFeed = form.ownerDocument.getElementById('sShFeed')?.closest('label');
+  const spotList = byTitle(/^Spot list/);
+  if (shFeed && spotList) { const row = document.createElement('div'); row.className = 'row'; row.append(shFeed); spotList.els.push(row); }
   // Empty rows left behind are dropped.
   for (const s of secs) s.els = s.els.filter((e) => !(e.matches('.row') && !e.children.length));
   add('Spotting services', keyHint ? [keyRow, keyHint] : [keyRow]);

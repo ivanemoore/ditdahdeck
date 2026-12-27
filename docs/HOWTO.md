@@ -693,7 +693,7 @@ Digital screen remembers the mode you last used.
 
 JS8 is JS8Call's keyboard mode: FT8's kind of signal (8 tones, 15-second cycles, decodes well below the noise)
 carrying chat, heartbeats and directed commands. DitDahDeck has it built in: pick **JS8** in the mode menu. No
-JS8Call needed (if you'd rather run JS8Call, DitDahDeck still logs its contacts: Settings → Digital → Companion apps).
+JS8Call needed (if you'd rather run JS8Call, DitDahDeck still logs its contacts: Settings → Logging → Companion apps).
 
 - **Listening:** at the end of each cycle the decodes appear in **Band activity**, one line per station by its audio
   offset, with SNR and time. A message spread over several frames (cycles) builds up on one line and ends with ♢.
