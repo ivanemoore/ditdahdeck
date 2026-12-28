@@ -146,6 +146,12 @@ wspr.rocks list aren't supported yet:
     reachable from the internet unless you set that up yourself. Keys and passwords stay on the desktop.
   - **How:** a new local connection served by the desktop app (today it only listens for UDP from WSJT-X and JS8Call), or
     through the sync account; the Android app already has most of the screens to reuse.
+  - **Later, over the internet (an extra, off until you turn it on):** watch and control the station from anywhere,
+    not just at home. No ports to open on your router: the desktop and the companion both connect out to a relay
+    (or use a tunnel such as Tailscale), end-to-end encrypted, with the same one-time pairing. Extra care because
+    the radio is unattended: transmitting stays off over the internet unless you allow it separately (watching and
+    Halt always work); if the link drops or lags, transmissions the companion started stop; and remote operation has
+    to follow the operator's licence rules (some countries require a station ID or restrict remote control).
 - **Type a frequency straight into the display.** Today it's double-click / double-tap or press-and-hold (a number
   pad) or ⌘G, which isn't obvious. Make a single click/tap on the frequency turn it into a text box in place (MHz or
   kHz, Enter tunes, Esc cancels), keeping per-digit tuning (scroll wheel / arrows on a digit) working, and a tooltip
