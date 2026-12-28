@@ -124,6 +124,28 @@ wspr.rocks list aren't supported yet:
   SNR limits, and New references. Then what's listed and what gets called line up. Editing the Custom hunt updates
   the list right away. Stations calling you still always show, and the other filters (CQs only, hide worked) can
   still narrow it further.
+- **Desktop: more than one window, across monitors.** Open the logbook, the map, the spot list, the Digital screen
+  (decodes and waterfall), the CW panel or the Activate page in windows of their own, and place them on whichever
+  monitors you have, in any mix (logbook and map on one screen, FT8 and the waterfall on another). Each window
+  remembers its screen, position and size, and the layout comes back next time (falling back to one window when a
+  monitor is missing). All windows share one radio connection, one log and one audio input: one main window owns
+  them, and the others show and control the same state. Today there's one window, with the map/logbook pane and
+  the Spots window beside the Digital screen.
+- **Phone and watch companion: keep an eye on DitDahDeck from another room.** A small app (or a mode of the Android
+  app) that connects to DitDahDeck running on the desktop over the home network and shows what's going on: the
+  frequency, mode and band, transmitting or not, the current FT8 QSO and who's calling you, the last QSOs logged,
+  the session's count, alerts for new DXCC / new references / stations on your watch list, and the No audio bar.
+  Simple controls, on a small scale: Halt / stop transmitting (always there), enable or stop auto-CQ and the hunt,
+  answer a caller, change band, power and the Tx offset. A watch view (Wear OS, and Apple Watch if there's an iPhone
+  app) with the essentials: TX on/off, the current QSO, a tap to halt, and a buzz for an alert or a station calling.
+  To work out first:
+  - **Safety and rules:** you remain the control operator, so anything that transmits from the companion has to be
+    deliberate (the desktop's time limits, power check and watchdog still apply), and losing the connection must never
+    leave the radio transmitting: stop when the companion goes quiet, if it was the one that started it.
+  - **Security:** only on your own network by default, paired once with a code shown on the desktop, nothing
+    reachable from the internet unless you set that up yourself. Keys and passwords stay on the desktop.
+  - **How:** a local connection from the desktop app (it already runs a small local server for companion apps), or
+    through the sync account; the Android app already has most of the screens to reuse.
 - **Type a frequency straight into the display.** Today it's double-click / double-tap or press-and-hold (a number
   pad) or ⌘G, which isn't obvious. Make a single click/tap on the frequency turn it into a text box in place (MHz or
   kHz, Enter tunes, Esc cancels), keeping per-digit tuning (scroll wheel / arrows on a digit) working, and a tooltip
