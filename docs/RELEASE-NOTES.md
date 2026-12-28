@@ -1,26 +1,28 @@
 > **Mac, Windows and Linux** have all been used on the air (FT-710 and G90: CAT, FT8 receive and transmit), and so
 > has **Android** (FT8, FT4, RTTY, PSK31, Olivia, JS8, Feld Hell and CW by tone from a phone).
 
-### New in 1.0.0-beta.5
-- **Keyboard modes (PSK, RTTY, Olivia, Feld Hell) work more like fldigi:** a **Working** line with their call, name
-  and QTH, filled in from what they send and saved with the QSO; a station calling you goes into the call box by
-  itself; the received text is laid out by turns (TX and RX blocks with the time); a red bracket on the waterfall
-  shows the signal being decoded, and the noise is kept dark.
-- **Feld Hell reads like a page:** wrapped lines, smoothed, on a paper-white or dark background, Small, Medium or
-  Large, and blank between transmissions.
-- **Your name** in Settings → Station, used by the exchange macro ("name Ivan"), {MYNAME} in CW macros and Cabrillo.
+### New in 1.0.0-beta.6
+- **FT8 / FT4:**
+  - **Band activity: Keep** how much history (the last 1 to 30 minutes, or 100 to 1000 decodes; 5 minutes to start).
+  - **Match my Custom hunt:** the list shows only what your Custom hunt would answer.
+  - **New references in Hunt → Custom…:** activators at a park or summit you haven't worked, even stations you've worked before.
+  - **Leaving Digital while FT8 is calling CQ, hunting or in a QSO asks first:** stop it, or keep it running in the
+    background with the radio left exactly where it is.
+  - **SSB / CW / Digital keep the band you're on.**
 - **Fixes:**
-  - Android FT8/FT4 transmitted only 3 seconds.
-  - Since beta.4, the FT-710 and G90 were polled hundreds of times a second. That cut off keyboard CW, dropped the
-    FT-710's USB audio and dropped the G90's USB on a phone.
-  - FT-710 keyboard CW was cut off after a second, and its BK delay showed as "4 ms".
-  - CW by audio tone was transmitted twice, overlapping.
-  - "?CALL?" was sent by the keyboard macros when the call box was empty.
-  - Desktop network requests timed out where IPv6 is broken (Linux).
-  - The phone map ran under the bottom tabs, and phone controls ran off the screen.
-  - Upload failures now stay on screen with the reason.
-- **Settings tidied:** JS8 on the Digital page, the CAT traffic log under Advanced → Diagnostics, and new sections for
-  Uploads, Worked references, Meters, and Phone and radio.
+  - **NEW PARK** showed for a park worked through a spot on two programs (PARC + POTA).
+  - **FLRig, rigctld and fldigi** couldn't connect from the desktop app (Mac, Windows and Linux).
+  - **Keyboard shortcuts:** ⌘↓ / ⌘↑ in a text box retuned the radio.
+  - **Windows:** notifications didn't show, the digits used Courier, and the tray icon ignored a left click.
+  - **Windows and Linux:** .adi files didn't open when the app was closed.
+  - **Mac:** the safeStorage warning at start-up is gone.
+- **Phones, tablets and small screens:**
+  - **Phone turned sideways:** the page scrolls, so nothing is out of reach.
+  - **Tablet held upright:** the map and logbook go across the top.
+  - **Small phones and touch screens:** controls fit on a row and buttons are finger-sized.
+  - **Raspberry Pi displays and 1366 × 768 laptops:** the layouts fit.
+- **PARC:** direct PARC spotting and log upload are switched off for now. PARC spots go through Spothole or a DX
+  cluster, and PARC logs are saved for upload on parc-community.com.
 
 The full list is at [ditdahdeck.com/changes](https://www.ditdahdeck.com/changes.html).
 
@@ -56,7 +58,7 @@ DitDahDeck says when a newer version is out (turn that off in Settings → Displ
 See the [changelog](https://github.com/ivanemoore/ditdahdeck/blob/main/CHANGELOG.md). Changes since the last release
 are listed below.
 
-### Google Play release notes (beta.5, under 500 characters)
+### Google Play release notes (beta.6, under 500 characters)
 ```
-New: PSK, RTTY, Olivia and Feld Hell work more like fldigi: a Working line with their call, name and QTH, callers fill the call box, TX/RX blocks, a bracket on the waterfall over the signal, cleaner noise, and Feld Hell as a readable page. Your name in Settings for the exchange. Fixed: FT8/FT4 transmitting only 3 s on Android, a radio polling flood since beta.4, FT-710 keyboard CW cut off, CW by tone sent twice, ?CALL? in macros.
+New: Band activity history limit and a Match my Custom hunt filter; New references in the Custom hunt; leaving Digital while FT8 is busy asks whether to stop it or keep it running; SSB/CW/Digital keep your band. Fixed: NEW PARK on parks worked via PARC+POTA spots; layouts on phones turned sideways, tablets held upright and small phones; bigger touch targets. PARC direct spotting is off for now.
 ```

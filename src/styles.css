@@ -1495,6 +1495,7 @@ html.nighttheme .fq, html.nighttheme .mb, html.nighttheme .sb, html.nighttheme .
 /* Digital filters menu */
 .f8filtmenu { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; width: 280px; }
 .f8filtmenu label { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 13px; }
+.f8filtmenu label.f8custl { justify-content: flex-start; gap: 6px; } /* a tick box: box then words, like the Only show list */
 .sfage { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 13px; padding: 2px 4px; }
 /* Menu text size (Settings → Display → Menus) */
 html.menufs .rigbar .sm, html.menufs .rigbar select, html.menufs .filters .sm, html.menufs .filters select, html.menufs .filters input,

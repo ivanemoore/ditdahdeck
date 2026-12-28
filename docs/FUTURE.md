@@ -9,6 +9,10 @@ fixed; new references, Band activity filters, auto Find spot, CW by tone, transm
 **1.0.0-beta.5** (Dec 27): Linux and Android confirmed on the air across the digital modes; keyboard modes made more
 like fldigi; fixes for the beta.4 polling flood, Android FT8/FT4 transmit and FT-710 keyboard CW.
 
+**1.0.0-beta.6** (Dec 27): reviews from the phone, tablet, Mac, Windows and Linux side; Band activity history and
+Match my Custom hunt; ask before leaving Digital while FT8 is busy; the band kept across SSB / CW / Digital; New
+references in the Custom hunt; desktop TCP (FLRig, rigctld, fldigi) fixed; PARC API switched off for now.
+
 **Toward 1.0** (what's still open):
 - **Testers first:** fixes for what beta testers report (Play closed test and GitHub issues).
 - **Linux: done** (Dec 26): CAT and FT8 (heard on PSK Reporter) with the G90 on a real Linux laptop; the "early" notice is gone.
