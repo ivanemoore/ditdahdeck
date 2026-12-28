@@ -33,7 +33,9 @@ keys. Your log, settings and passwords are never in the project folder (they liv
 2. On GitHub: **Actions → Build DitDahDeck → Run workflow**, tick **Make a draft release**, press **Run workflow**. A version with a `-` in it (a beta) is marked as a
    pre-release.
 3. About 15 minutes later a **draft release** `v1.0.0` appears under **Releases** with the files attached. Edit the
-   notes and press **Publish release** (that creates the `v1.0.0` tag).
+   notes and press **Publish release** (that creates the `v1.0.0` tag). Publishing also posts the notes as a new
+   discussion under **Discussions → Announcements**, linked to the release (untick **Create a discussion for this
+   release** on the draft's edit page to skip it).
 
 Before a release: update `CHANGELOG.md`, check the How-To pictures, run `npm test` and `npm run test:browser`, and
 try the Mac app and the Android APK on real radios.

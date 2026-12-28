@@ -197,6 +197,7 @@ jobs:
           body_path: docs/RELEASE-NOTES.md
           generate_release_notes: true
           files: dist-release/*
+          discussion_category_name: Announcements   # pressing Publish also posts the notes in Discussions → Announcements
 
   pages:
     if: github.ref == 'refs/heads/main'
