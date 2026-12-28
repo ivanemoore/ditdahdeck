@@ -802,7 +802,7 @@ applyTheme(D.settings.theme.id, D.settings.theme.accent);
 const FONTS: Record<string, string> = {
   system: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
   rounded: 'ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif',
-  mono: 'ui-monospace, "SF Mono", "Roboto Mono", Menlo, monospace',
+  mono: 'ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Roboto Mono", "DejaVu Sans Mono", "Liberation Mono", Menlo, monospace',
 };
 let nightNow = false;
 /** The phone's wallpaper colors (Android 12+), read once at start-up. */

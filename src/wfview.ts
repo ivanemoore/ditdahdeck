@@ -167,7 +167,7 @@ export class WfView {
     g.fillRect(0, 0, w, Math.max(1, Math.round(dpr)));
     const t = new Date(slot * this.slots.ms);
     const label = `${String(t.getUTCHours()).padStart(2, '0')}:${String(t.getUTCMinutes()).padStart(2, '0')}:${String(t.getUTCSeconds()).padStart(2, '0')}`;
-    g.font = `${Math.round(10 * dpr)}px ui-monospace, Menlo, monospace`;
+    g.font = `${Math.round(10 * dpr)}px ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Roboto Mono", "DejaVu Sans Mono", "Liberation Mono", Menlo, monospace`;
     g.textBaseline = 'top';
     g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(0,0,0,.6)'; g.strokeText(label, 4 * dpr, 2 * dpr);
     g.fillStyle = 'rgba(255,255,255,.8)'; g.fillText(label, 4 * dpr, 2 * dpr);
@@ -189,7 +189,7 @@ export class WfView {
     if (y0 <= 0 || room < 20 * dpr || y0 > this.hist.height) return;
     const size = Math.round(10 * dpr);
     g.save();
-    g.font = `${size}px ui-monospace, Menlo, monospace`;
+    g.font = `${size}px ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Roboto Mono", "DejaVu Sans Mono", "Liberation Mono", Menlo, monospace`;
     g.textBaseline = 'middle';
     g.lineWidth = 3 * dpr; g.lineJoin = 'round';
     for (const it of items) {

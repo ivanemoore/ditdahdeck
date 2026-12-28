@@ -39,7 +39,7 @@ from the computer app connected to an FT-710 during a POTA activation; the phone
 
 > **Windows** has been used on the air with an FT-710 (Windows 11 on ARM): CAT control, FT8 receive and transmit
 > with PSK Reporter reports. **Linux** has been used on the air with a G90 (a Linux laptop): CAT control, FT8 receive and
-> transmit with PSK Reporter reports. Both are newer than the Mac version, so back up your log and please report how it goes.
+> transmit with PSK Reporter reports. Please report how it goes with your radio and computer.
 
 **Windows** (10 or 11)
 1. Download the installer (`…-windows-x64.exe`, or `…-windows-arm64.exe` for ARM PCs) and run it.
@@ -57,6 +57,12 @@ from the computer app connected to an FT-710 during a POTA activation; the phone
    - **Communications** tab: **Do nothing**, so Windows doesn't turn the radio's audio down.
    - In DitDahDeck pick **Microphone (USB Audio Device)** and **Speakers (USB Audio Device)**, not the "Communications -"
      versions or the computer's own sound card.
+5. **Windows Defender Firewall** may ask whether DitDahDeck may use the network when it starts listening for WSJT-X,
+   JS8Call or other logging programs. Allow it on **Private networks** if those programs run on another computer; for
+   programs on the same PC it doesn't matter (they talk over the computer's own loopback, which the firewall leaves
+   alone).
+6. Spot alerts show as Windows notifications (Settings → System → Notifications lists DitDahDeck once it has sent one).
+   With the menu bar / tray view on, a left click on the tray icon brings DitDahDeck forward; a right click opens its menu.
 
 **Linux** (64-bit PC, or ARM64 such as a Raspberry Pi 4/5 with 64-bit Raspberry Pi OS)
 1. Download the **AppImage** (runs on almost any distribution) or the **.deb** (Ubuntu, Debian, Mint, Pi OS).

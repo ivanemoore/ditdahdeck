@@ -44,7 +44,7 @@ export function drawScaleBase(c: HTMLCanvasElement, o: ScaleOpts): { px: (hz: nu
   const toX = (f: number) => (rf ? px(((f - lo) / (hi - lo)) * o.maxHz) : px(f));
   g.fillStyle = '#7f8e9c';
   for (let f = Math.ceil(rfLo / minor) * minor; f <= rfHi; f += minor) g.fillRect(Math.round(toX(f)), h - Math.round(4 * dpr), Math.max(1, Math.round(dpr)), Math.round(4 * dpr));
-  g.font = `600 ${Math.round(11 * dpr)}px ui-monospace, "SF Mono", Menlo, monospace`;
+  g.font = `600 ${Math.round(11 * dpr)}px ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Roboto Mono", "DejaVu Sans Mono", "Liberation Mono", Menlo, monospace`;
   g.textAlign = 'center'; g.textBaseline = 'top';
   for (let f = Math.ceil(rfLo / major) * major; f <= rfHi; f += major) {
     const x = Math.round(toX(f));

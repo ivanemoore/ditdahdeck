@@ -18,14 +18,17 @@ const handlers: Record<string, (...a: unknown[]) => unknown> = {};
 const sent: unknown[][] = [];
 let enc = true; // the stand-in Keychain is available
 const fetches: string[] = [];
+const ready: (() => void)[] = [];
+let aumid = '';
+const errorBoxes: string[] = [];
 const fake = {
   app: {
     getPath: () => dir, setPath: () => undefined, requestSingleInstanceLock: () => true, on: () => undefined, quit: () => undefined,
-    whenReady: () => new Promise(() => undefined), isPackaged: true, getVersion: () => '0.0.0-test', disableHardwareAcceleration: () => undefined,
+    whenReady: () => ({ then: (f: () => void) => { ready.push(f); return { catch: () => undefined }; } }), isPackaged: true, setAppUserModelId: (id: string) => { aumid = id; }, getVersion: () => '0.0.0-test', disableHardwareAcceleration: () => undefined,
   },
   ipcMain: { handle: (n: string, f: (...a: unknown[]) => unknown) => { handlers[n] = f; }, on: () => undefined, once: () => undefined },
   crashReporter: { start: () => undefined },
-  BrowserWindow: class {}, session: {}, shell: { openExternal: () => undefined, openPath: () => undefined }, dialog: {}, Menu: {}, Tray: class {},
+  BrowserWindow: class {}, session: {}, shell: { openExternal: () => undefined, openPath: () => undefined }, dialog: { showErrorBox: (t: string) => { errorBoxes.push(t); } }, Menu: {}, Tray: class {},
   Notification: { isSupported: () => false }, nativeImage: {}, powerSaveBlocker: {}, powerMonitor: { on: () => undefined }, screen: { getAllDisplays: () => [] },
   net: { fetch: async (url: string) => { fetches.push(url); return new Response(JSON.stringify({ access_token: 'tok', expires_in: 3600, scope: 'drive' }), { status: 200 }); } },
   // Stand-in Keychain: "encrypts" by reversing the bytes after a marker.
@@ -78,6 +81,24 @@ ok(invoked.length > 20 && !missing.length, `every call from the page has a handl
   const b = (await handlers['google-token']({}, false, 'cid', 'sec', 'drive')) as { email: string };
   ok(b.email === 'plain@example.com', 'a sign-in file saved in plain text (no Keychain) still reads');
   ok(fetches.some((u) => u.includes('oauth2.googleapis.com/token')), 'the token request went through the app\'s network stack (mocked)');
+}
+
+// Windows (Dec 2026 review): the notification identity matches the installer's appId, and an .adi double-clicked
+// while the app isn't running (it arrives on the command line) is opened. Loaded again as if on Windows.
+{
+  const appId = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).build.appId;
+  const plat = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  Object.defineProperty(process, 'platform', { value: 'win32' });
+  const argv = process.argv;
+  process.argv = [...argv, join(dir, 'missing-log.adi')];
+  ready.length = 0;
+  delete require.cache[require.resolve('../electron/main.cjs')];
+  require('../electron/main.cjs');
+  process.argv = argv;
+  Object.defineProperty(process, 'platform', plat);
+  ok(aumid === appId, `Windows app identity matches the installer (${aumid} / ${appId})`);
+  ready[0]?.();
+  ok(errorBoxes.some((t) => /open the file/i.test(t)), 'an .adi on the command line at start-up is opened (here: missing, so it says so)');
 }
 
 console.log(fail ? `${fail} FAILED` : 'All main-process tests passed');

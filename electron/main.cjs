@@ -37,6 +37,9 @@ app.on('child-process-gone', (_e, d) => {
 // ---- One copy at a time: a second launch brings the first window forward (two would fight over the radio's port
 // and the WSJT-X UDP ports).
 if (!app.requestSingleInstanceLock()) { app.quit(); }
+// Windows: the app's identity for notifications and the taskbar. It must match the installer's (appId in package.json),
+// or Windows shows no notifications from the app (or files them under "electron.app").
+if (process.platform === 'win32') app.setAppUserModelId('com.ditdahdeck.app');
 app.on('second-instance', (_e, argv) => {
   if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
   const f = argv.find((a) => /\.(adi|adif)$/i.test(a));
@@ -427,6 +430,12 @@ function openAdif(file) {
 let pageReady = false;
 ipcMain.on('page-ready', () => { pageReady = true; for (const f of pendingFiles.splice(0)) win.webContents.send('open-file', f); });
 app.on('open-file', (e, file) => { e.preventDefault(); openAdif(file); });
+// Windows and Linux: an .adi double-clicked while DitDahDeck isn't running comes in on the command line (the Mac uses
+// open-file above, and a second launch goes to second-instance).
+if (process.platform !== 'darwin') {
+  const f = process.argv.slice(1).find((a) => /\.(adi|adif)$/i.test(a) && !a.startsWith('-'));
+  if (f) app.whenReady().then(() => openAdif(f));
+}
 
 // ---- Dock: QSO count badge, and a bounce for alerts.
 // Windows and Linux: a number on the taskbar icon where the desktop supports it, and a flashing taskbar button.
@@ -480,6 +489,8 @@ ipcMain.on('tray', (_e, st) => {
     if (mac) img.setTemplateImage(true);
     tray = new Tray(img.isEmpty() ? nativeImage.createEmpty() : img);
     tray.setToolTip('DitDahDeck');
+    // Windows and Linux: a left click shows the window (the menu is on a right click there); on a Mac a click opens the menu.
+    if (process.platform !== 'darwin') tray.on('click', () => { if (win && !win.isDestroyed()) { win.show(); win.focus(); } });
   }
   if (process.platform === 'darwin') tray.setTitle(st.title || '', { fontType: 'monospacedDigit' });
   else tray.setToolTip(st.title ? `DitDahDeck · ${st.title}` : 'DitDahDeck');

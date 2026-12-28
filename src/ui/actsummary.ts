@@ -61,7 +61,7 @@ export function drawCard(c: HTMLCanvasElement, s: ActSummary, km: boolean, color
   const bg = g.createLinearGradient(0, 0, 0, 630);
   bg.addColorStop(0, '#17212b'); bg.addColorStop(1, '#0c1217');
   g.fillStyle = bg; g.fillRect(0, 0, 1200, 630);
-  const font = (w: number, px: number, mono = false) => `${w} ${px}px ${mono ? 'ui-monospace, "SF Mono", Menlo, monospace' : 'system-ui, -apple-system, "Segoe UI", sans-serif'}`;
+  const font = (w: number, px: number, mono = false) => `${w} ${px}px ${mono ? 'ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Roboto Mono", "DejaVu Sans Mono", "Liberation Mono", Menlo, monospace' : 'system-ui, -apple-system, "Segoe UI", sans-serif'}`;
   // Left: who, where, how many.
   g.fillStyle = colors.accent; g.font = font(700, 26); g.fillText('ACTIVATION', 56, 74);
   g.fillStyle = '#e6edf3'; g.font = font(800, 58, true); g.fillText(s.call || '—', 56, 140);

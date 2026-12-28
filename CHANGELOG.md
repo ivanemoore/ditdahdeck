@@ -3,6 +3,12 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Windows: notifications show.** The app now tells Windows who it is (the same identity as its installer); without that, Windows showed no spot-alert notifications from DitDahDeck, or filed them under "electron.app".
+- **Windows and Linux: double-clicking an .adi file opens it when DitDahDeck isn't running yet** (it only worked when the app was already open).
+- **Windows and Linux: a left click on the tray icon brings DitDahDeck forward** (the menu is on a right click there).
+- **Windows and Linux: proper monospaced digits.** The frequency, the log bar, the band activity and the waterfall scale fell back to Courier New on Windows (the font list named only Mac and Android fonts); they now use Cascadia Mono / Consolas on Windows and DejaVu / Liberation Mono on Linux.
+- **1366 × 768 laptops: the log bar fits on one row** (the Log button wrapped onto a row of its own).
+- **The download page no longer calls Windows and Linux untested:** both have been used on the air.
 - **Desktop: rigctld, FLRig and fldigi connections work.** The desktop app's TCP connections (used for rigctld, FLRig and fldigi's XML-RPC) failed every time with "net is not defined"; they never worked on Mac, Windows or Linux.
 - **Mac (and Windows/Linux): ⌘↓ / ⌘↑ and ⌘] / ⌘[ in a text box no longer retune the radio.** Typing a note, a comment or a macro, ⌘↓ / ⌘↑ moved to the next spot and tuned to it; they now move to the end / start of the text, and the band keys do nothing there.
 - **Mac: no more safeStorage warning at start-up.** The Google sign-in for Drive sync is kept with Electron's newer (asynchronous) Keychain calls; a sign-in saved by an earlier version still works.

@@ -106,6 +106,10 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | Check | How | Caught |
 |---|---|---|
 | Desktop main process: every call from the page has a handler; TCP (rigctld / FLRig / fldigi) opens, sends, receives and closes; the Google sign-in file reads encrypted (async safeStorage) and in plain text | `tests/electronmain.ts` (main.cjs with a stand-in Electron) | Dec 2026 Mac review: tcp-open used `net` without loading it (TCP never worked on the desktop) |
+| Windows: the app identity (notifications) matches the installer's appId; an .adi on the command line at start-up is opened | `tests/electronmain.ts` | Dec 2026 Windows review |
+| Windows laptop screens (1366 × 768, 1920 × 1080 at 150 %): spot table fits, Log on the first row of the log bar | `tests/layout.ts` (Windows scenes) | Dec 2026 Windows review: Log wrapped onto its own row |
+| **Manual:** on Windows: a spot alert shows as a notification; double-clicking an .adi with the app closed imports it; tray left click shows the window; the frequency uses Cascadia Mono / Consolas, not Courier; the firewall prompt (allow on Private) | On Windows | Dec 2026 Windows review |
+| The download page and guide don't call Windows or Linux untested or new | `tests/staleclaims.ts` | Dec 2026: site.js still added "untested ·" to the Windows and Linux buttons |
 | ⌘↓ / ⌘↑ / ⌘] / ⌘[ in a text box stay in the text and don't retune | `tests/browser.ts` | Dec 2026 Mac review |
 | Mac window sizes: small window (1024 × 700) with CW, Split View (735 × 900), MacBook Air full screen | `tests/layout.ts` (Mac scenes; spot table fits beside the map) | Dec 2026 Mac review: map over the band table, Log/Hide under the map |
 | **Manual:** on a Mac: first Listen asks for the microphone; the local network prompt appears for PoLo / rigctld / fldigi on another machine; no safeStorage warning in Terminal at start-up; Drive sync still signed in after updating | On the Mac | Dec 2026 Mac review |
