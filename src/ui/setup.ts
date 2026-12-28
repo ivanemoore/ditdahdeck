@@ -165,7 +165,7 @@ export function initSetup(d: SetupDeps) {
           if (found.civAddr !== undefined) s.civAddr = found.civAddr;
           if (found.port) s.catPort = { mode: 'fixed', key: found.port.key, label: found.port.label };
         }
-        // Start with the recommended power for each mode (Settings → Radio → Tuning and power per mode).
+        // Start with the recommended power for each mode (Settings → Radio → Automation).
         const ra = (s as typeof s & { rigAuto?: RigAutoSettings }).rigAuto ?? defaultRigAuto();
         if (seedPower(ra, info.id)) (s as typeof s & { rigAuto?: RigAutoSettings }).rigAuto = ra;
       }

@@ -573,7 +573,7 @@ export function qsosDuring(e: CalEntry, list: Qso[]): Qso[] {
 }
 
 const utcDay = (t: Date) => t.toISOString().slice(0, 10);
-/** An Event (for Settings → Events) made from a calendar entry with its own stations: just them, just its dates (UTC days). */
+/** An Event (for Settings → Spots & alerts → Events) made from a calendar entry with its own stations: just them, just its dates (UTC days). */
 export function eventFromRun(run: CalEntry): Omit<EventDef, 'id'> | null {
   const c = run.def;
   if (!c?.calls?.length) return null;

@@ -11,7 +11,7 @@ import type { Radio, RadioState } from '../radio/types';
 import { rigInfo, type Settings } from '../settings';
 import { reopen as reopenAudio } from '../audiohub';
 import { Ft8Engine, guessRadioDevice, listAudioDevices, type DigiMode, type Ft8Decode } from './engine';
-import { BAND_ONLY, cqIsForMe, DEFAULT_CUSTOM_HUNT, HUNT_MODES, matches, passesBandFilter, pickTarget, tagsFor, type BandOnly, type HideWorked, type HuntCtx, type HuntMode } from './hunt';
+import { BAND_ONLY, cqIsForMe, DEFAULT_CUSTOM_HUNT, doneToday, HUNT_MODES, matches, passesBandFilter, pickTarget, tagsFor, type BandOnly, type HideWorked, type HuntCtx, type HuntMode } from './hunt';
 import { bindLookMenu, lookFrom, lookMenuHtml, WfView } from '../wfview';
 import { categoryOf, colorCss, colorsWithDefaults, COLOR_CATS } from './colors';
 import { ib, showHelp, tb, type HelpSection } from '../ui/help';
@@ -1135,7 +1135,7 @@ export function initFt8(deps: Ft8Deps) {
   function decorate(el: HTMLElement, p: Parsed, ctx: HuntCtx) {
     const tags = tagsFor(p, ctx);
     const d = p.from ? dxccOf(p.from) : null;
-    const hunting = matches(S().hunt, p, ctx) && cqIsForMe(p, ctx) && !ctx.workedToday(p.from ?? '');
+    const hunting = matches(S().hunt, p, ctx) && cqIsForMe(p, ctx) && !doneToday(p, S().hunt, ctx);
     const has = (k: string) => tags.some((t) => t.kind === k);
     const ends = p.kind === '73' || p.kind === 'RR73' || p.kind === 'RRR';
     const cat = categoryOf({

@@ -1,4 +1,4 @@
-import { customMatch, DEFAULT_CUSTOM_HUNT, pickTarget, type HuntCtx } from '../src/ft8/hunt';
+import { customMatch, DEFAULT_CUSTOM_HUNT, doneToday, pickTarget, type HuntCtx } from '../src/ft8/hunt';
 import { parse } from '../src/ft8/messages';
 let failed = 0;
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) failed++; };
@@ -34,5 +34,12 @@ ok(t?.item === 2, 'listed callsign beats a stronger new grid');
   ok(rm('CQ POTA W1AW FN31', {}) === null, 'off unless ticked');
   const t2 = pickTarget([{ p: parse('CQ DL1ABC JO62'), snr: 10, item: 1 }, { p: parse('CQ POTA W1AW FN31'), snr: -12, item: 2 }], 'custom', rc({ newRefs: true, newGrid: true }), new Set());
   ok(t2?.item === 2, 'a new reference is answered before a stronger new grid');
+  // Found in review (Dec 2026): worked today at one park, then at a new park the same day, the hunt still skipped them.
+  const today = (c: Partial<typeof DEFAULT_CUSTOM_HUNT>): HuntCtx => ({ ...rc(c), workedToday: (call) => call === 'W1AW' || call === 'K1ABC' });
+  ok(!doneToday(parse('CQ POTA W1AW FN31'), 'custom', today({ newRefs: true })), 'worked today, now at a new park: called again (Custom)');
+  ok(!doneToday(parse('CQ POTA W1AW FN31'), 'newrefs', today({})), 'worked today, now at a new park: called again (New references)');
+  ok(doneToday(parse('CQ POTA K1ABC FN42'), 'newrefs', today({})), 'worked today at a park already worked: not again');
+  ok(doneToday(parse('CQ POTA W1AW FN31'), 'activators', today({})), 'other hunts: worked today means done');
+  ok(pickTarget([{ p: parse('CQ POTA W1AW FN31'), snr: -5, item: 1 }], 'custom', today({ newRefs: true }), new Set())?.item === 1, 'pickTarget calls them');
 }
 if (failed) { console.log(`${failed} failed`); process.exit(1); } else console.log('All custom hunt tests passed');

@@ -153,7 +153,7 @@ In **Settings → Radio**:
 - **Ask above (W):** before a digital or CW transmission above this power, DitDahDeck asks first (blank = half
   the radio's maximum). You can lower the power from the prompt.
 - **Profiles** save all of this per radio, so you can switch between the FT-710 at home and the G90 in the field.
-- **Tuning and power per mode:**
+- **Automation** (tuning and power per mode):
   - **Tune the tuner when the band changes** starts the radio's tuner by itself after you change band (FT-710 and
     G90; the QMX has no tuner).
   - **Tune at the lowest power** drops to the radio's minimum (5 W on the FT-710, 1 W on the G90) while it tunes,

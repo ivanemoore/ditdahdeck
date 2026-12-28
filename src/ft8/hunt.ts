@@ -41,10 +41,7 @@ export function customMatch(p: Parsed, ctx: HuntCtx, h: CustomHunt, snr?: number
   const call = p.from.toUpperCase();
   if (h.minSnr !== null && snr !== undefined && snr < h.minSnr) return null;
   // A new reference counts even from a station you've worked: it's a different park (summit…) this time.
-  if (h.newRefs && ctx.isNewRef) {
-    const a = activation(p, ctx);
-    if (a && (!h.program || a.sig === h.program) && a.refs.some((r) => ctx.isNewRef!(r, a.sig))) return 'newref';
-  }
+  if (h.newRefs && atNewRef(p, ctx, h.program)) return 'newref';
   if (h.notWorkedBand && ctx.workedCallsBand?.has(call)) return null;
   const d = ctx.dxccOf(call);
   const g4 = p.grid?.slice(0, 4).toUpperCase();
@@ -142,7 +139,7 @@ export function matches(mode: HuntMode, p: Parsed, ctx: HuntCtx): boolean {
     case 'any': return true;
     case 'dx': return !!d && !!ctx.me && d.dxcc !== ctx.me.dxcc;
     case 'activators': { const a = activation(p, ctx); return !!a && (!ctx.program || a.sig === ctx.program); }
-    case 'newrefs': { const a = activation(p, ctx); return !!a && (!ctx.program || a.sig === ctx.program) && !!ctx.isNewRef && a.refs.some((r) => ctx.isNewRef!(r, a.sig)); }
+    case 'newrefs': return atNewRef(p, ctx, ctx.program);
     case 'grids': return !!p.grid && !ctx.workedGrids.has(p.grid.slice(0, 4).toUpperCase());
     case 'countries': return !!d && !ctx.workedDxcc.has(d.dxcc);
     case 'custom': return !!ctx.custom && customMatch(p, ctx, ctx.custom) !== null;
@@ -150,11 +147,27 @@ export function matches(mode: HuntMode, p: Parsed, ctx: HuntCtx): boolean {
   }
 }
 
+/** At a reference you haven't worked (any program, or the hunt's). */
+function atNewRef(p: Parsed, ctx: HuntCtx, program: string): boolean {
+  const a = activation(p, ctx);
+  return !!a && !!ctx.isNewRef && (!program || a.sig === program) && a.refs.some((r) => ctx.isNewRef!(r, a.sig));
+}
+/**
+ * Already worked today on this band, so not to be called again: unless the hunt is for new references and they're
+ * at one now (an activator who has moved on to a second park counts again, as it does for the award).
+ */
+export function doneToday(p: Parsed, mode: HuntMode, ctx: HuntCtx): boolean {
+  if (!p.from || !ctx.workedToday(p.from)) return false;
+  if (mode === 'newrefs' && atNewRef(p, ctx, ctx.program)) return false;
+  if (mode === 'custom' && ctx.custom?.newRefs && atNewRef(p, ctx, ctx.custom.program)) return false;
+  return true;
+}
+
 export interface Candidate<T> { p: Parsed; snr: number; item: T }
 
 /** Best CQ to answer: matches the hunt, is for me, not worked today, not recently given up on. */
 export function pickTarget<T>(cands: Candidate<T>[], mode: HuntMode, ctx: HuntCtx, skip: Set<string>): Candidate<T> | null {
-  const ok = cands.filter((c) => matches(mode, c.p, ctx) && cqIsForMe(c.p, ctx) && !ctx.workedToday(c.p.from!) && !skip.has(c.p.from!)
+  const ok = cands.filter((c) => matches(mode, c.p, ctx) && cqIsForMe(c.p, ctx) && !doneToday(c.p, mode, ctx) && !skip.has(c.p.from!)
     && (mode !== 'custom' || !ctx.custom || customMatch(c.p, ctx, ctx.custom, c.snr) !== null));
   if (!ok.length) return null;
   const score = (c: Candidate<T>) => {

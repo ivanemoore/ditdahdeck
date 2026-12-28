@@ -160,7 +160,7 @@ wspr.rocks list aren't supported yet:
   of legs, each with its own date, start and end (and overnight stop): Phoenix → Albuquerque → Denver over two days,
   and back the same way or another way. Parks and other references along each day's route, the activations planned
   for each day, and the schedules and offline map areas for every leg, as the single-day trip does now.
-- **Event and contest progress where you edit them.** In Settings → Events (and the contest list), opening an event to
+- **Event and contest progress where you edit them.** In Settings → Spots & alerts → Events (and the contest list), opening an event to
   edit it shows how it's going: QSOs, points or multipliers so far, bands and modes worked, goal progress, the time
   left, the same figures the Events and Contests pages already work out.
 - **Event and contest wrap-up when it ends.** The first time the app opens after an event or contest you took part in

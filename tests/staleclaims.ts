@@ -1,0 +1,28 @@
+// Claims that were true once and aren't any more must not come back in the guide, docs, website or app.
+// When a review finds an outdated statement, add a pattern here (with when and why). See docs/QA-TESTS.md.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+let failed = 0;
+const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) failed++; };
+const root = new URL('..', import.meta.url).pathname;
+
+const STALE: { re: RegExp; why: string }[] = [
+  // Dec 2026: Linux used on the air (G90: CAT, FT8 receive and transmit). The download page still said otherwise.
+  { re: /radio audio (?:not yet|hasn't been) confirmed/i, why: 'Linux radio audio has been confirmed (Dec 2026)' },
+  { re: /Linux is early/i, why: 'Linux has been used on the air (Dec 2026)' },
+  // Dec 2026: the Settings window has pages; these old places moved.
+  { re: /Settings → Spotting\b/, why: 'spotting keys are under Settings → Accounts → Spotting services' },
+  { re: /Settings → Display → Mac app/, why: 'the section is Settings → Display → Desktop app' },
+];
+
+const files: string[] = ['README.md', 'docs/HOWTO.md', 'docs/PLAY-STORE.md', 'docs/RELEASE-NOTES.md'];
+const walk = (dir: string) => { for (const f of readdirSync(join(root, dir))) { const p = `${dir}/${f}`; if (statSync(join(root, p)).isDirectory()) walk(p); else if (/\.(ts|html|cjs)$/.test(f)) files.push(p); } };
+walk('src'); walk('website/pages'); walk('electron');
+for (const s of STALE) {
+  const hits: string[] = [];
+  for (const f of files) readFileSync(join(root, f), 'utf8').split('\n').forEach((l, i) => { if (s.re.test(l)) hits.push(`${f}:${i + 1}`); });
+  ok(!hits.length, `${s.why}${hits.length ? `: still said in ${hits.join(', ')}` : ''}`);
+}
+console.log(failed ? `\n${failed} FAILED` : '\nNo outdated claims');
+process.exit(failed ? 1 : 0);

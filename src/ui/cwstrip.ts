@@ -55,7 +55,7 @@ async function sendCw(raw: string) {
   D.cwLog.scrollLeft = D.cwLog.scrollWidth;
   if (!D.st.mode.startsWith('CW')) D.log('err', 'Radio is not in CW mode; the keyer will not transmit.');
   const seq = ++cwSeq;
-  // Local sidetone (Settings → CW keyer), for when the radio's own sidetone is off.
+  // Local sidetone (Settings → Radio → CW keyer), for when the radio's own sidetone is off.
   const ks = D.keyerS();
   const lineKeyed = D.lineKeying();
   // Not with CW by audio tone: the sidetone would go to the same sound output (on a phone, the USB sound card is the

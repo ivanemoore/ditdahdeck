@@ -1,4 +1,4 @@
-// Playing audio to the radio for transmitting: the radio's USB sound card output (Settings → Audio to radio), at the
+// Playing audio to the radio for transmitting: the radio's USB sound card output (Settings → Radio → Audio, "Audio to radio"), at the
 // TX level. On Android with the radio's USB sound card, Android's own audio straight to it (nativeaudio.ts).
 import { nativeAudio, playNative, usbAudioInfo } from './nativeaudio';
 

@@ -313,7 +313,7 @@ function labelRigBand() {
   const rb = rigBand();
   if (o) o.textContent = `Rig's${rb ? ` (${rb.name}m)` : ''}`;
 }
-/** Max distance (Settings → Spot list): spots farther away are hidden; 0 = no limit; spots with no location show. */
+/** Max distance (Settings → Spots & alerts → Spot list): spots farther away are hidden; 0 = no limit; spots with no location show. */
 function withinDist(sp: Spot): boolean {
   const max = D.settings.spots.maxDist ?? 0;
   if (!max) return true;

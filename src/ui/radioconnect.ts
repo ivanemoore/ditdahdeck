@@ -239,7 +239,7 @@ $('#btnConnect').addEventListener('click', async () => {
 /** Port chosen during this connect attempt (saved once the radio answers). */
 let portChosen: { key: string; label: string; auto: boolean } | null = null;
 let portAskNow = false;
-/** Resolves with the port list instead of connecting (Settings → Find ports on the Mac app). */
+/** Resolves with the port list instead of connecting (Settings → Radio → Find ports, in the desktop app). */
 let portListOnly: ((ports: { key: string; label: string }[]) => void) | null = null;
 /** Electron, Find my radio: the next port list is wanted whole, or the next request should get this port. */
 type ElectronPort = { portId: string; portName: string; displayName?: string; vendorId?: string; productId?: string };

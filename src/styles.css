@@ -1886,7 +1886,7 @@ tr.flashrow td { animation: flashrow 2.4s ease-out; }
 #avLock { display: none; }
 @media (max-width: 700px) { #avLock { display: inline-flex; } }
 @media (pointer: coarse) { #avLock { display: inline-flex; } }
-/* Settings → Events: one line per event; click to edit in a window. */
+/* Settings → Spots & alerts → Events: one line per event; click to edit in a window. */
 .evlist { display: flex; flex-direction: column; gap: 4px; }
 .evitem { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); cursor: pointer; }
 .evitem:hover, .evitem:focus-visible { border-color: var(--accent, #f5a524); outline: none; }

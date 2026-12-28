@@ -29,9 +29,18 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | Side by side, the map's band activity table doesn't run under the logbook | `tests/layout.ts` (side-by-side scene) | Dec 2026: found by the layout test itself; same fix |
 | Phone: the map pane never runs under the log bar or the bottom tabs, even with a height dragged on a bigger screen | `tests/layout.ts` (phone, pane dragged to 2000 px) | Dec 2026: the map ran under the tabs after the phone turned |
 | Phone: no row of controls runs off the right edge (the screen never slides sideways into black space) | `tests/layout.ts` (phone FT8, RTTY, WSPR, JS8, CW) | Dec 2026: the WSPR row was wider than the screen |
+| Every "Settings → Page → Section" in the guide, docs, website and the app's messages exists, with the section on that page | `tests/settingspaths.ts` | Dec 2026 review: "Settings → Radio → Waterfall strip" (on Display), "Settings → Events" and "Settings → Spot list" (under Spots & alerts), "Tuning and power per mode" (shown as Automation) |
 | Every Settings heading is on a page, in the right place, and phone-only / desktop-only sections only show where they apply | `tests/settingsplaces.ts` | Dec 2026: JS8 under Advanced, the CAT traffic log inside Display → Map, an empty Desktop app heading on phones |
 | Feld Hell is readable: noise doesn't paint the page, text comes out whole | `tests/hell.ts` (decode accuracy at 8 and 48 kHz). **Manual:** receive Feld Hell next to fldigi and compare the page | Dec 2026: grey snow over the page, text squashed or too big |
 | The keyboard-mode waterfall keeps the noise dark, and the FT8/FT4 waterfall still shows weak traces | **Manual:** compare RTTY and FT8 waterfalls on a busy band | Dec 2026: the noise gate was first applied to FT8 too, hiding weak signals |
+
+## Documentation and website
+
+| Check | How | Caught |
+|---|---|---|
+| Statements that have gone out of date don't come back (each one found is added as a pattern) | `tests/staleclaims.ts` | Dec 2026 review: the download page still said Linux radio audio wasn't confirmed |
+| Settings paths in the guide, docs, website and app point somewhere real | `tests/settingspaths.ts` | Dec 2026 review (see Layout and display) |
+| **Manual:** before a release, open the website's download page and the guide, and check that what they say about each platform and radio matches what's been confirmed | By eye | Dec 2026 |
 
 ## Keyboard modes (PSK, RTTY, Olivia, Feld Hell)
 
@@ -48,6 +57,7 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | Check | How | Caught |
 |---|---|---|
 | The transmit audio lasts the full message at every sample rate (12.6 s FT8, 5 s FT4) | `tests/ft8wave.ts` | Dec 2026: Android played FT8 four times too fast at 48 kHz (3 s, then PTT off) |
+| Hunting new references: an activator worked earlier today who is now at a new park is called again; at a park already worked, not | `tests/customhunt.ts` | Dec 2026 review: being worked today on the band ruled them out |
 | Custom hunt rules: lists, new DXCC/grids, SNR, worked-on-band, and New references (a station worked before at a new park still counts; a park already worked doesn't; the program choice applies) | `tests/customhunt.ts` | Dec 2026: New references added to Custom… |
 | **Manual:** a complete FT8 and FT4 QSO from the phone and from each computer, logged, uploaded and synced | On the air | Dec 2026 (the 48 kHz bug) |
 

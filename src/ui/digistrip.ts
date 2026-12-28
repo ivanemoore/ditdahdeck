@@ -170,7 +170,7 @@ async function showWaterfall(show: boolean) {
       // Receivers chosen before the audio was open: start them now, at the real sample rate.
       if (KBD_MODES.includes(wfMode)) startKbdDecoder(pskDec?.freq ?? 1000);
       if (wfMode === 'wspr' && inp('#wsprDec').checked) startWsprRx();
-    } catch (e) { $('#wfInfo').textContent = `No audio: ${(e as Error).message}. Pick the radio's audio in Settings → Radio → Waterfall strip.`; }
+    } catch (e) { $('#wfInfo').textContent = `No audio: ${(e as Error).message}. Pick the radio's audio in Settings → Radio → Audio.`; }
   }
   if (!show && wf.running && !wsprTimer && !pskTx) { stopWsprRx(); wf.stop(); pskDec = null; }
   applyWaterfallSettings();
@@ -426,7 +426,7 @@ function appendPsk(text: string, mine: boolean) {
 }
 /**
  * Someone calling you ("K7STY de KW9D", "K7STY K7STY DE KW9D"): put their call in the log bar's call box, so Answer,
- * Exch and 73 address them. Only when the box is empty (a call you typed or clicked stays).
+ * Exch and 73 address them. Only into an empty box, or to correct a call put there this way (src/digi/caller.ts).
  */
 function noteCaller() {
   const call = callers.next(S().myCall, inp('#qCall').value);
