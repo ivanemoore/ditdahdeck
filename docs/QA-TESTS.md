@@ -42,7 +42,7 @@ test:layout` also saves a screenshot of every layout scene to look over.
 
 | Check | How | Caught |
 |---|---|---|
-| Statements that have gone out of date don't come back (each one found is added as a pattern) | `tests/staleclaims.ts` | Dec 2026 review: the download page still said Linux radio audio wasn't confirmed |
+| Statements that have gone out of date don't come back (each one found is added as a pattern) | `tests/staleclaims.ts` | Dec 2026 review: the download page still said Linux radio audio wasn't confirmed; the README still said Windows hadn't been run |
 | Settings paths in the guide, docs, website and app point somewhere real | `tests/settingspaths.ts` | Dec 2026 review (see Layout and display) |
 | **Manual:** before a release, open the website's download page and the guide, and check that what they say about each platform and radio matches what's been confirmed | By eye | Dec 2026 |
 

@@ -136,34 +136,34 @@ logbook and uploads, with screenshots. Quick question? See the **[FAQ](docs/FAQ.
 
 The [How-To guide](docs/HOWTO.md#3-set-up-your-radio) has the details.
 
+## Confirmed on the air
+- **Radios:** the FT-710 and the G90.
+- **Computers:** the Mac app; Windows 11 with the FT-710 and Linux with the G90 (CAT, FT8 receive and transmit).
+- **Android with the G90:** FT8 and FT4 QSOs (the FT8 one logged, uploaded and synced by itself), RTTY and PSK31 heard on
+  PSK Reporter, a JS8 heartbeat answered, and CW by audio tone.
+- **FLRig** from the desktop app: CAT control, JS8 and RTTY (needs a version newer than 1.0.0-beta.5).
+- **Also:** keyboard CW on the FT-710, Feld Hell from the Mac, and log uploads to Tiles on the Air.
+
 ## Not yet confirmed on real hardware
+- Every radio other than the FT-710 and the G90. Their drivers were written from the makers' CAT documentation, Hamlib or
+  FlexRadio's API and tested against simulators. Using one?
+  [Send a radio report](https://github.com/ivanemoore/ditdahdeck/issues/new?template=radio_report.yml).
+- Hamlib rigctld (tested against a simulator).
 - Find my radio (tested against simulated radios and a simulated serial port).
-- The Yaesus other than the FT-710 and the Xiegus other than the G90 (written from Hamlib's backends and tested against
-  simulators).
-- The FlexRadio driver (written from FlexRadio's API as FlexLib uses it, tested against a simulator).
-- The Icom CI-V driver, rigctld and FLRig (written from the CI-V reference, Hamlib's rigctld protocol and FLRig's
-  XML-RPC methods, and tested against simulators).
-- The (tr)uSDX (written from DL2MAN's CAT description and tested against a simulator).
-- The G90 power and S-meter scales, and the QMX in general (written from QRP Labs' CAT manual and tested
-  against a simulator).
-- FT-710 meter calibration and some Rig ▾ panel commands (taken from the FTDX10 CAT manual, the same family).
-- JS8 on the air (a port of JS8Call's encoder, decoder and message format, tested against generated signals and
-  its own encoder; not yet against JS8Call itself).
-- PSK, RTTY, Olivia, Contestia, Feld Hell and WSPR (send and decode) on the air, and the fldigi bridge against a real fldigi: they're tested against generated signals
-  with noise, not yet against real stations. WSPR decoding is a little less sensitive than WSJT-X (about −25 dB
-  against −28 dB).
-- PSK Reporter, WSPRnet and Spotted Ham uploads, and the QRZ / Club Log / World Radio League / eQSL / LoTW
-  uploads against the live services (tested against recorded API formats).
-- The supply voltage on the G90 and QMX (undocumented: tried on connect, shown only if the radio answers) and the FT-710's (meter 8, scaled the way Hamlib does) and the shared audio input on Android.
+- The G90 power and S-meter scales, the FT-710 meter calibration, and some Rig ▾ panel commands on the FT-710 (taken from
+  the FTDX10 CAT manual, the same family).
+- Olivia over the air (decoded between two radios on the bench), and Contestia, WSPR and the fldigi bridge (tested against
+  generated signals with noise). WSPR decoding is a little less sensitive than WSJT-X (about −25 dB against −28 dB).
+- WSPRnet and Spotted Ham uploads, and downloads from QRZ, LoTW and Club Log, against the live services.
+- The supply voltage on the G90 and QMX (undocumented: tried on connect, shown only if the radio answers) and the FT-710's
+  (meter 8, scaled the way Hamlib does).
 - The computer app's backup folders and diagnostics Save dialog, and reconnecting after a USB drop on a computer
   (tested on Android before).
-- **Windows** hasn't been run yet (it builds; please report how it goes). **Linux** has been started and checked
-  without a radio.
-- Uploads to Tiles on the Air, and downloads from QRZ, LoTW and Club Log, against the live services.
 - Satellite pass times and Doppler figures (checked against SGP4 test cases, not yet worked on the air).
-- Android: some phones drop the radio's USB connection while its audio is streaming, and the FT-710 gives almost no
-  power when Android sends FT8 audio through its built-in USB sound card (receive works; use an interface such as a
-  Digirig on the DATA jack). See [Troubleshooting](docs/HOWTO.md#15-troubleshooting).
+
+**Known limits on Android:** some phones drop the radio's USB connection while its audio is streaming, and the FT-710
+gives almost no power when Android sends FT8 audio through its built-in USB sound card (receive works; use an interface
+such as a Digirig on the DATA jack). See [Troubleshooting](docs/HOWTO.md#15-troubleshooting).
 
 ## Future features
 FT2 and JTTY are on hold for now; [docs/FUTURE.md](docs/FUTURE.md) explains why and lists other ideas.

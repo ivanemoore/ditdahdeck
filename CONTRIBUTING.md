@@ -50,5 +50,5 @@ DitDahDeck talks to POTA, HOTA, Spothole, QRZ, Club Log, World Radio League, eQS
 own keys. Please respect each service's API rules and rate limits in any change.
 
 ## The website
-[ditdahdeck.com](https://www.ditdahdeck.com) is built from `website/` (pages, styles) and `docs/HOWTO.md` (the
-guide). `npm run site` builds it into `site/`; open `site/index.html` to look at it. A push to `main` publishes it.
+[ditdahdeck.com](https://www.ditdahdeck.com) is built from `website/` (pages, styles), `docs/HOWTO.md` (the
+guide) and `docs/FAQ.md`. `npm run site` builds it into `site/`; open `site/index.html` to look at it. A push to `main` publishes it.

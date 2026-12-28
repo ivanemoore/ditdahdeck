@@ -1,6 +1,7 @@
 // Builds the website (ditdahdeck.com) into site/. Runs at the end of `npm run build`; `npm run site` runs it alone.
 //   website/pages/*.html   the pages: a <!-- title / description --> comment, then the page's content
 //   website/style.css, website/site.js
+//   docs/FAQ.md            becomes faq.html
 //   docs/HOWTO.md          becomes guide.html, docs/privacy.md becomes privacy.html, CHANGELOG.md becomes
 //                          changes.html (the app's "What's new" links), so they never fall behind
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -14,7 +15,7 @@ const REPO = 'https://github.com/ivanemoore/ditdahdeck';
 const ANALYTICS = 'G-THWHR3F6GB';
 const SITE = 'https://www.ditdahdeck.com/';
 const address = (name) => SITE + (name === 'index' ? '' : `${name}.html`);
-const NAV = [['how-it-works', 'How it works'], ['download', 'Download'], ['guide', 'Guide'], ['stats', 'Numbers'], ['support', 'Get help'], ['contribute', 'Contribute']];
+const NAV = [['how-it-works', 'How it works'], ['download', 'Download'], ['guide', 'Guide'], ['faq', 'FAQ'], ['stats', 'Numbers'], ['support', 'Get help'], ['contribute', 'Contribute']];
 
 /** The same heading ids GitHub makes, so links between sections work in both places. */
 const slug = (s) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s/g, '-');
@@ -125,6 +126,18 @@ const g = markdown(howto);
 const toc = g.heads.filter((h) => h.depth === 2).map((h) => `<li><a href="#${h.id}">${h.text.replace(/^\d+\.\s*/, '')}</a></li>`).join('');
 page('guide', 'DitDahDeck guide', 'How to set up and use DitDahDeck: radios, spots, activating, FT8, CW, the logbook and uploads.',
   `<div class="guide"><aside><details class="toc" open><summary>Contents</summary><ol>${toc}</ol></details></aside><article>${g.html}</article></div>`, true);
+
+// The FAQ, with its sections in the menu at the side. Links to other files in the repository go to their page here, or
+// to GitHub.
+const faq = markdown(read('docs/FAQ.md')
+  .replace(/\*\*On this page:\*\*[\s\S]*?\n\n/, '')
+  .replaceAll(`](${SITE}`, '](').replaceAll(`](${SITE.slice(0, -1)})`, '](./)')
+  .replace(/\]\(HOWTO\.md/g, '](guide.html').replace(/\]\(privacy\.md/g, '](privacy.html')
+  .replace(/\]\(\.\.\//g, `](${REPO}/blob/main/`).replace(/\]\(([A-Z-]+\.md)/g, `](${REPO}/blob/main/docs/$1`)
+  .replace("this repository's\n[releases]", "the project's\n[releases on GitHub]"));
+const faqToc = faq.heads.filter((h) => h.depth === 2).map((h) => `<li><a href="#${h.id}">${h.text}</a></li>`).join('');
+page('faq', 'DitDahDeck FAQ', 'Common questions about DitDahDeck: which radios work, installing, FT8 and CW, backups, sync and privacy.',
+  `<div class="guide"><aside><details class="toc" open><summary>Contents</summary><ul>${faqToc}</ul></details></aside><article>${faq.html}</article></div>`, true);
 
 // What's new: the changelog, newest first, with each version's heading as an anchor (#next-version, #100-beta3 …).
 page('changes', 'What\'s new in DitDahDeck', 'What changed in each version of DitDahDeck.', `<article>${markdown(read('CHANGELOG.md').replace(/^The full history is in the git log.*$/m, 'What changed for users in each version. The full history is in the git log.')).html}</article>`);

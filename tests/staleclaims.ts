@@ -13,12 +13,15 @@ const STALE: { re: RegExp; why: string }[] = [
   { re: /Linux is early/i, why: 'Linux has been used on the air (Dec 2026)' },
   // Dec 2026: the download page still marked Windows and Linux "untested" (a label added by website/site.js) and "new".
   { re: /untested ·|Windows and Linux are new/i, why: 'Windows and Linux have both been used on the air (Dec 2026)' },
+  // Dec 2026: the README's "not yet confirmed" list still named things that had since been used on the air.
+  { re: /\*\*Windows\*\* hasn't been run yet|started and checked\s*$/i, why: 'Windows and Linux have both been used on the air (Dec 2026)' },
+  { re: /^- JS8 on the air|^- PSK, RTTY, Olivia/, why: 'JS8, RTTY, PSK31 and Feld Hell have been used on the air (Dec 2026)' },
   // Dec 2026: the Settings window has pages; these old places moved.
   { re: /Settings → Spotting\b/, why: 'spotting keys are under Settings → Accounts → Spotting services' },
   { re: /Settings → Display → Mac app/, why: 'the section is Settings → Display → Desktop app' },
 ];
 
-const files: string[] = ['README.md', 'docs/HOWTO.md', 'docs/PLAY-STORE.md', 'docs/RELEASE-NOTES.md'];
+const files: string[] = ['README.md', 'docs/FAQ.md', 'docs/HOWTO.md', 'docs/PLAY-STORE.md', 'docs/RELEASE-NOTES.md'];
 const walk = (dir: string) => { for (const f of readdirSync(join(root, dir))) { const p = `${dir}/${f}`; if (statSync(join(root, p)).isDirectory()) walk(p); else if (/\.(ts|html|cjs)$/.test(f)) files.push(p); } };
 walk('src'); walk('website/pages'); walk('electron'); files.push('website/site.js');
 for (const s of STALE) {
