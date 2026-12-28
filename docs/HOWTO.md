@@ -442,7 +442,7 @@ whether you've worked them before.
    hunting from home. Every QSO you log carries them.
 2. Pick a frequency and press **Spot me** in the activation bar. The first time, it opens the spot window to check the
    frequency, mode and comment; after that the button is **Re-spot** and spots again at once. POTA spots go straight to pota.app, HOTA to
-   cqhota.app, PARC to parc-community.com (with your own PARC API key), and Tiles to tilesontheair.com (with your Tiles spot PIN from the Tiles Profile page; QRT clears your
+   cqhota.app, and Tiles to tilesontheair.com (with your Tiles spot PIN from the Tiles Profile page; QRT clears your
    Tiles spots); the other programs go through Spothole (it needs a Spothole API key) or, without one, a DX cluster.
    The keys go in Settings → Accounts → Spotting services. With a Spotted Ham API key (get it at spottedham.com →
    API Keys, and tick it on in Settings → Spots & alerts → Self-spotting), every Spot me also goes to Spotted Ham. Self-spots made without signal are sent when you're back online.
@@ -914,11 +914,8 @@ if a file is already there you choose to replace it or keep both.
 - One file per reference per UTC day, in each program's own format: POTA ADIF (`CALL@PARK-YYYYMMDD.adi`), SOTA
   CSV, WWFF ADIF, and ADIF for HOTA, LLOTA, WWBOTA and the others. Upload them on each program's website
   (pota.app → My Logs → Upload, and so on): most programs don't take logs from apps.
-- **PARC Community** logs go straight from here: tick the PARC activations and press **Upload ticked PARC logs**.
-  This needs your own PARC API key (PARC issues personal keys by email; see parc-community.com/developers) in
-  Settings → Accounts → Spotting services, and your consent, given once while signed in to PARC on the authorization
-  page for your key. The log's callsign must be your PARC account's. Without a key, save the file and upload it on
-  parc-community.com.
+- **PARC Community** logs: save the PARC file and upload it on parc-community.com (sending them straight from
+  DitDahDeck is switched off for now).
 - **Tiles on the Air** takes activations straight from the app. Add your Tiles API key (tilesontheair.com → Profile)
   in Settings → Accounts → Tiles on the Air, tick the tile activations and press **Send ticked tiles to Tiles…**.
   For each one, fill in distance, elevation gain and carried weight if you walked, biked or paddled in (leave them

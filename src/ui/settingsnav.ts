@@ -1,3 +1,4 @@
+import { PARC_API_ENABLED } from '../net/parc';
 import { icon } from './icons';
 import { platform } from '../platform';
 /**
@@ -85,7 +86,6 @@ export const ACCOUNTS: { name: string; section: string; any: string[][] }[] = [
   { name: 'Spotted Ham', section: 'spotting-services', any: [['sShKey']] },
   { name: 'GMA (spotting)', section: 'spotting-services', any: [['sGmaPw']] },
   { name: 'Tiles (spotting)', section: 'spotting-services', any: [['sTilesPin']] },
-  { name: 'PARC', section: 'spotting-services', any: [['sParcKey']] },
 ];
 
 export const slug = (s: string) => s.toLowerCase().replace(/\(.*?\)/g, (m) => m).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -160,6 +160,8 @@ export function buildSettingsNav(dlg: HTMLDialogElement, opts: { onPage(id: stri
   for (const id of ['sSpotholeKey', 'sHotaKey', 'sShKey', 'sGmaPw', 'sTilesPin', 'sParcKey']) {
     const l = form.ownerDocument.getElementById(id)?.closest('label');
     if (l) keyRow.append(l);
+    // PARC's API is switched off for now (src/net/parc.ts): its key box stays out of sight.
+    if (l && id === 'sParcKey' && !PARC_API_ENABLED) l.classList.add('gone');
   }
   const spotSec = byTitle(/^Self-spotting/);
   const keyHint = spotSec?.els.find((e) => e.matches('p.hint'));

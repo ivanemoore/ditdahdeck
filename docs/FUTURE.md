@@ -11,24 +11,30 @@ like fldigi; fixes for the beta.4 polling flood, Android FT8/FT4 transmit and FT
 
 **Toward 1.0** (what's still open):
 - **Testers first:** fixes for what beta testers report (Play closed test and GitHub issues).
-- **Radios confirmed on real hardware:** the QMX (K7STY's arrives around late January 2027), and at least one Icom,
-  Kenwood or Elecraft through the radio report (Rig ▾ → Check controls makes that easy for testers).
 - **Linux: done** (Dec 26): CAT and FT8 (heard on PSK Reporter) with the G90 on a real Linux laptop; the "early" notice is gone.
-- **PARC:** Laurent F5PYI's OK, and anything he asks for.
+- **PARC: done for 1.0** (Dec 27): the PARC API (key, direct spots and log upload) is switched off and its key hidden in Settings until PARC (Laurent F5PYI) is happy with it; PARC spots go through Spothole or a DX cluster, and PARC logs are uploaded on PARC's site.
+- **Open bug:** the waterfall sometimes listens to the Mac's microphone at start-up instead of the radio's USB audio.
 - **Not yet tried on air:** automatic Find spot in a
   real CQ run; Check controls on a real radio; the transmit time limits and the desktop watchdog; the No audio bar on
   a real stall; the Band activity filters and NEW PARK / NEW SUMMIT tags; Hound mode with a real
   DXpedition.
 - **Confirmed Dec 27:** FLRig from the desktop app after the TCP fix: CAT control, a JS8 heartbeat and RTTY through FLRig (RTTY heard on PSK Reporter); on the Mac, no safeStorage warning at start-up and Drive sync still signed in after the update to the newer Keychain calls; Feld Hell sent from the Mac through the FT-710 (and from the phone, seen on the Mac); an FT4 QSO from the Android phone (G90; the 48 kHz FT4 transmit fix); RTTY from the phone heard on PSK Reporter (N2EPE, New York, +12 dB); JS8 from the phone (heartbeat heard and replied to); PSK31 from the phone heard on PSK Reporter (WE9V-2, Wisconsin, -4 dB); Olivia from the phone decoded by the FT-710 + Mac on the bench (a couple of characters wrong at that very strong local signal); CW decoder and CW waterfall receiving the FT-710's CW on the G90; CW by audio tone on the G90 (from the phone, with the local sidetone off) decoded by the FT-710 and heard on the air (PSK Reporter: N5RZ's skimmer in Texas, +10 dB on 14.109); keyboard CW on the FT-710 after the fixes.
 - **Confirmed Dec 26:** first FT8 QSO from the Android phone (G90, after the 48 kHz transmit fix), auto-logged, uploaded to the online logbooks and synced to the Linux app; TILES log upload from the logbook ("Send ticked tiles to TILES…").
-- **Phone checks:** logging on the phone (FT8 auto-log done Dec 26; a hand-logged QSO still to try), putting QSOs in an activation there, the Heard me tap.
+- **Phone checks: done** (Dec 27): hand-logged QSOs, putting QSOs into an existing activation, and the Heard me tap.
 - **G90 CW by keying cable** (back burner until K7STY has the cable): ring 2 of the Digirig AUDIO jack to the KEY jack
   tip (Y-splitter), key type Manual, QSK on, CW sending → RTS on the Digirig port.
-- **The Play closed test requirement:** 12 testers opted in for 14 days in a row.
 
-**What makes it 1.0** rather than another beta: no serious open bugs from testers; the Play closed test requirement
-met (12 testers opted in for 14 days in a row); the main radios confirmed (Windows and Linux done). The
-unsigned Mac app doesn't hold up 1.0 (no Apple Developer ID yet); the download page keeps explaining how to open it.
+**What makes it 1.0** rather than another beta: no serious open bugs (from testers or our own testing), and the
+beta.6 fixes checked on real hardware. Not needed for 1.0 (Dec 27): the Google Play closed test (12 testers for 14
+days), confirming more radios (the QMX, an Icom, Kenwood or Elecraft) and the PARC API; those come in later releases.
+The unsigned Mac app doesn't hold up 1.0 either (no Apple Developer ID yet); the download page keeps explaining how to
+open it.
+
+**After 1.0**
+- Google Play: the closed test (12 testers opted in for 14 days in a row), then the Play Store listing.
+- Radios confirmed on real hardware: the QMX (K7STY's arrives around late January 2027), and at least one Icom,
+  Kenwood or Elecraft through the radio report (Rig ▾ → Check controls makes that easy for testers).
+- PARC's API back on (spots and log upload with a personal key) once PARC agrees.
 
 **After 1.0: bigger features**
 - Visual how-tos (guided tours), once the screens are settled, FT8 first.

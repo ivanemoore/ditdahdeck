@@ -46,6 +46,12 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | Settings paths in the guide, docs, website and app point somewhere real | `tests/settingspaths.ts` | Dec 2026 review (see Layout and display) |
 | **Manual:** before a release, open the website's download page and the guide, and check that what they say about each platform and radio matches what's been confirmed | By eye | Dec 2026 |
 
+## PARC
+
+| Check | How | Caught |
+|---|---|---|
+| While PARC's API is switched off: the key is hidden in Settings, isn't used for spots, and PARC logs are saved for upload on PARC's site | `tests/parc.ts`, `tests/browser.ts` | Dec 2026: switched off until PARC agrees |
+
 ## Keyboard modes (PSK, RTTY, Olivia, Feld Hell)
 
 | Check | How | Caught |

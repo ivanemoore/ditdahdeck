@@ -113,7 +113,7 @@ export function activationFile(g: ActGroup, myCall: string, version: string): Ac
     case 'GMA':
       return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'cqgma.org → Log upload (ADIF)' };
     case 'PARC':
-      return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'send to PARC below, or parc-community.com → upload log' };
+      return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'parc-community.com → upload log' };
     case 'Tiles':
       return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'send to Tiles below, or tilesontheair.com → New Activation' };
     case 'LLOTA':

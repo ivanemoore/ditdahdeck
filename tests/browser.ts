@@ -102,6 +102,7 @@ async function main() {
       ok(st2.activations.length === 1 && st2.activations[0].ref === 'US-4432', '…and it became the activation set now');
       await pg.click('#btnSettings'); await pg.click('.snav [data-page=sync]');
       ok(await pg.isVisible('.ssearch') && (await pg.$$('.snav .spage')).length === 9, 'Settings: search and 9 pages');
+      ok(await pg.evaluate(() => !!document.getElementById('sParcKey')?.closest('label')?.classList.contains('gone')), 'the PARC API key is hidden while PARC\'s API is switched off');
       ok(await pg.isVisible('#syncOn') && await pg.isVisible('#cfgExport'), 'sync and settings file on the Sync & backup page');
       ok(await pg.isVisible('#bkNow'), 'backup settings present');
       const dl = pg.waitForEvent('download'); await pg.click('#bkNow');

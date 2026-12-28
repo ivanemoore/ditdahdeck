@@ -9,8 +9,15 @@ import { forRef, type ActGroup } from '../actfiles';
 import { multipart } from './tiles';
 
 export const PARC_API = 'https://parc-community.com/api/public-api/v1';
-/** The key to use: the user's own, typed in Settings. */
-export const parcKey = (userKey?: string) => (userKey ?? '').trim();
+/**
+ * PARC's API (spotting and log upload with a personal key) is switched off for now: the key's box is hidden in
+ * Settings, spots for PARC go the usual way (Spothole or a DX cluster) and PARC logs are uploaded on PARC's own site.
+ * Waiting on PARC (F5PYI) before other operators use it through DitDahDeck. A key typed in earlier is kept, unused.
+ * Set to true to turn it back on.
+ */
+export const PARC_API_ENABLED = false;
+/** The key to use: the user's own, typed in Settings ('' while the API is switched off). */
+export const parcKey = (userKey?: string) => (PARC_API_ENABLED ? (userKey ?? '').trim() : '');
 export const parcReady = (userKey?: string) => !!parcKey(userKey);
 
 /** PARC park references look like FR-ARA-0001 (country-region-number). PARC also takes POTA and WWFF refs. */

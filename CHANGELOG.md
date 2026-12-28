@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **PARC: spots and logs the usual way for now.** The PARC API key is hidden in Settings and isn't used: PARC spots go through Spothole or a DX cluster like the other programs, and PARC logs are saved for upload on parc-community.com. (Direct PARC spotting and log upload come back in a later version.)
 - **Building it yourself:** packaging (electron-builder) without building the app first now stops with a clear message instead of making an app whose window stays blank ("ERR_FILE_NOT_FOUND … dist/index.html").
 - **Linux: opening an .adi from the file manager works.** Linux desktops pass the file as a file:// address, which DitDahDeck didn't understand ("Couldn't open the file"); it's turned into the file's path now (names with spaces included). The guide says how to open .adi files on Linux (Open With → DitDahDeck, or drag onto the window).
 - **Short screens (up to 640 px tall, such as a 1024 × 600 display on a Raspberry Pi):** the spot list and Band activity keep a usable height (they shrank to a row or two under the CW panel or the FT8 controls); the page scrolls a little instead. The Raspberry Pi 7" display (800 × 480) works like a phone turned sideways (each area gets the full screen and the page scrolls).

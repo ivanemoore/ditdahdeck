@@ -2,7 +2,7 @@
 // ticked PARC logs. Moved out of main.ts; main.ts passes in what it shares.
 import type { ActGroup } from '../actfiles';
 import type { Settings } from '../settings';
-import { parcKey, parcReady, uploadParcLog } from '../net/parc';
+import { PARC_API_ENABLED, parcKey, parcReady, uploadParcLog } from '../net/parc';
 
 export interface ActUploadDeps {
   settings: () => Settings;
@@ -95,6 +95,11 @@ export function initActUploads(d: ActUploadDeps) {
     const ticked = tickedGroups().filter((g) => g.sig === 'PARC');
     const sent = d.settings().uploads.parcSent ?? {};
     const done = ticked.filter((g) => groupKey(g) in sent).length;
+    if (!PARC_API_ENABLED) {
+      $('#potaParcNote').textContent = 'Uploading to PARC from DitDahDeck isn\'t available yet: save the PARC files above and upload them at parc-community.com.';
+      ($('#btnPotaParc') as HTMLElement).hidden = true;
+      return;
+    }
     $('#potaParcNote').textContent = !ready ? 'Add your PARC API key in Settings → Accounts → Spotting services (PARC issues personal keys: parc-community.com/developers), or save the file and upload it on parc-community.com.'
       : !ticked.length ? 'Tick the PARC activations to upload.'
       : `${ticked.length} PARC log${ticked.length === 1 ? '' : 's'} ticked${done ? `, ${done} already uploaded` : ''}.`;

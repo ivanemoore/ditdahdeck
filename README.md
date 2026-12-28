@@ -67,7 +67,7 @@ logbook and uploads, with screenshots.
   current activation, program, reference, band, mode), duplicate finding, per-row editing, multi-select actions (including putting contacts in an activation afterwards),
   distance, and the QSOs drawn on the map beside it. Click a callsign for its page: callbook details, beam
   heading, their local time and every contact you've had with them.
-- **Activating:** set what you're activating (n-fers welcome), self-spot (POTA, HOTA, PARC (with your PARC key) and Tiles directly, the
+- **Activating:** set what you're activating (n-fers welcome), self-spot (POTA, HOTA and Tiles directly, the
   others through Spothole or a DX cluster, and also to Spotted Ham with its API key), Re-spot and QRT, a full-screen
   **Activate** page for pile-ups, **Schedules** (your planned activations for any program: where you'll set up from
   the reference, GPS or a grid, sun times, the bands likely open through your time slot, satellite passes,
@@ -76,7 +76,7 @@ logbook and uploads, with screenshots.
   Active trips listed in Schedules, and export to Google Maps or GPX), a
   **P2P** count of other activators on the air, an **activation summary** card
   after QRT (QSOs, a map of your contacts, bands, modes, time on the air) to save as a picture, and activation log
-  files in each program's own format (PARC and Tiles on the Air logs are sent straight from the app).
+  files in each program's own format (Tiles on the Air logs are sent straight from the app).
 - **FT8 / FT4:** built-in decoder and transmitter, auto-sequencing, Hound mode for DXpeditions, CQ with the program word (CQ POTA),
   hunting with auto-call (including activators at references you haven't worked), Band activity filters (new DXCC,
   new grids, new on this band, activators, new references, hide worked), a Waiting list so everyone who calls gets worked, automatic logging, a power
@@ -159,7 +159,7 @@ The [How-To guide](docs/HOWTO.md#3-set-up-your-radio) has the details.
   (tested on Android before).
 - **Windows** hasn't been run yet (it builds; please report how it goes). **Linux** has been started and checked
   without a radio.
-- Uploads to PARC and Tiles on the Air, and downloads from QRZ, LoTW and Club Log, against the live services.
+- Uploads to Tiles on the Air, and downloads from QRZ, LoTW and Club Log, against the live services.
 - Satellite pass times and Doppler figures (checked against SGP4 test cases, not yet worked on the air).
 - Android: some phones drop the radio's USB connection while its audio is streaming, and the FT-710 gives almost no
   power when Android sends FT8 audio through its built-in USB sound card (receive works; use an interface such as a
