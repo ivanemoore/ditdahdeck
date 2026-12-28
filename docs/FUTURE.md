@@ -152,6 +152,13 @@ wspr.rocks list aren't supported yet:
     the radio is unattended: transmitting stays off over the internet unless you allow it separately (watching and
     Halt always work); if the link drops or lags, transmissions the companion started stop; and remote operation has
     to follow the operator's licence rules (some countries require a station ID or restrict remote control).
+- **Leaving Digital while CQ or a hunt is running: ask first.** Switching from Digital to SSB or CW with auto-CQ,
+  a Hunt or an FT8 QSO under way asks: **Stop it** (halt CQ / the hunt, finish nothing more, then switch as today:
+  the new mode's frequency and power) or **Keep it running** (FT8 carries on in the background on the same
+  frequency and power: the switch changes the screen only, not the radio's frequency, mode or power). While it keeps
+  running, the SSB/CW screen shows that it is (with Halt), and any transmission from it still follows the time limits
+  and the power check. Needs working out: what SSB/CW tuning or PTT does while FT8 is still transmitting in the
+  background (most likely: tuning away or keying PTT stops it, after asking).
 - **Type a frequency straight into the display.** Today it's double-click / double-tap or press-and-hold (a number
   pad) or ⌘G, which isn't obvious. Make a single click/tap on the frequency turn it into a text box in place (MHz or
   kHz, Enter tunes, Esc cancels), keeping per-digit tuning (scroll wheel / arrows on a digit) working, and a tooltip
