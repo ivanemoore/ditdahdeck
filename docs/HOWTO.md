@@ -1026,7 +1026,10 @@ stations, dates, goal and alert; **Remove** in that window deletes it. **+ Add e
   offline works in all of them.
 
   <img src="howto/24-save-offline.png" alt="Save map for offline" width="420" />
-- **Parks and summits near you** and the **offline callsign database** are in Settings → Advanced.
+- **Parks and summits near you** and the **offline callsign database** are in Settings → Advanced. **Download US
+  database (FCC)** fetches the FCC's weekly license file (about 170 MB; Wi-Fi is best on a phone) and builds it on
+  the computer or phone in a few minutes; **Save database file** / **Import database file…** move a built one between
+  devices.
 - **Second backup copy** (computer app, Settings → Sync & backup → Log backups): pick a folder in iCloud Drive (or
   OneDrive, Google Drive, Dropbox) and every backup is written there too.
 - **USB drops:** with **Reconnect by itself if the USB connection drops** on (Settings → Radio, on by default), the

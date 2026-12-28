@@ -28,6 +28,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(RigDevicePlugin.class);
         registerPlugin(RigBtPlugin.class);
         registerPlugin(RigAudioPlugin.class);
+        registerPlugin(RigFccPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Back: the app closes its top window or goes back a screen first; only then does it leave (to the background).

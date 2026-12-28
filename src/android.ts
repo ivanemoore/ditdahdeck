@@ -112,6 +112,27 @@ export async function openUrl(url: string) {
   if (isAndroid()) { try { await dev().openUrl({ url }); return; } catch { /* fall through */ } }
   window.open(url, '_blank', 'noopener');
 }
+/**
+ * The offline US callsign database built on the phone (RigFccPlugin.java, like electron/fcc.cjs on the desktop):
+ * downloads the FCC file, builds it, and returns the gzipped "CALL|Name|City|ST|ZIP" lines.
+ */
+export async function buildFccAndroid(onProgress: (msg: string) => void): Promise<Uint8Array> {
+  const p = capPlugin('RigFcc');
+  const sub = await p.addListener('progress', (ev: { msg: string }) => onProgress(ev.msg)).catch(() => null);
+  try {
+    const { bytes } = (await p.build()) as { count: number; bytes: number };
+    const out = new Uint8Array(bytes);
+    const step = 4 << 20;
+    for (let off = 0; off < bytes; off += step) {
+      const { data } = (await p.read({ offset: off, length: step })) as { data: string };
+      out.set(unb64(data), off);
+    }
+    return out;
+  } finally {
+    void sub?.remove();
+    void p.done().catch(() => undefined);
+  }
+}
 /** Which app installed DitDahDeck ("com.android.vending" is Google Play); "" off Android or if it can't tell. */
 export async function installSource(): Promise<string> {
   if (!isAndroid()) return '';

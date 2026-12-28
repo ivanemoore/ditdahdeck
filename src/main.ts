@@ -2185,21 +2185,23 @@ async function renderOfflineNote() {
   $('#ocNote').textContent = m ? `${m.count.toLocaleString()} US callsigns stored (${m.source}, ${m.date}).` : 'No offline callsign database yet.';
   const d = await scpDate();
   $('#scpNote').textContent = scpSize() ? `${scpSize().toLocaleString()} calls${d ? ` (${d})` : ''}` : '';
-  ($('#btnOcFcc') as HTMLElement).hidden = platform !== 'electron';
+  ($('#btnOcFcc') as HTMLElement).hidden = platform !== 'electron' && platform !== 'android';
 }
 void loadScp();
 $('#btnOcFcc').addEventListener('click', async () => {
-  const fn = window.ditdahdeckNative?.buildFcc;
-  if (!fn) { flash('Building the FCC database needs the desktop app', true); return; }
-  if (!confirm('Download the FCC amateur license file (about 170 MB) and build the offline callsign database? This takes a few minutes.')) return;
+  const desktop = window.ditdahdeckNative?.buildFcc;
+  if (!desktop && platform !== 'android') { flash('Building the FCC database needs the desktop or Android app', true); return; }
+  if (!confirm(`Download the FCC amateur license file (about 170 MB) and build the offline callsign database? This takes a few minutes${platform === 'android' ? '; Wi-Fi is best, and keep DitDahDeck open until it finishes' : ''}.`)) return;
   ($('#btnOcFcc') as HTMLButtonElement).disabled = true;
-  window.ditdahdeckNative?.onFccProgress?.((m) => { $('#ocNote').textContent = m; });
+  const note = (m: string) => { $('#ocNote').textContent = m; };
   try {
-    const r = await fn();
-    $('#ocNote').textContent = 'Saving…';
-    const n = await importOfflineText(await gunzipText(r.gz), 'FCC', (m) => { $('#ocNote').textContent = m; });
+    let gz: Uint8Array;
+    if (desktop) { window.ditdahdeckNative?.onFccProgress?.(note); gz = (await desktop()).gz; }
+    else gz = await (await import('./android')).buildFccAndroid(note);
+    note('Saving…');
+    const n = await importOfflineText(await gunzipText(gz), 'FCC', note);
     flash(`Offline database ready: ${n.toLocaleString()} US callsigns`);
-  } catch (e) { $('#ocNote').textContent = `FCC download failed: ${(e as Error).message}`; }
+  } catch (e) { note(`FCC download failed: ${(e as Error).message}`); }
   finally { ($('#btnOcFcc') as HTMLButtonElement).disabled = false; void renderOfflineNote(); }
 });
 $('#btnOcImport').addEventListener('click', () => inp('#fOc').click());

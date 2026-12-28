@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Android: Download US database (FCC).** The offline callsign database can now be built on the phone (Settings → Advanced → Offline callsigns), the same as the desktop app: it downloads the FCC's weekly license file (about 170 MB) and builds the database in a few minutes. Before, the button only showed in the desktop app, and a phone needed a database file saved on a computer.
 - **Android: a new version installed from Google Play opens the Play Store.** On a copy installed from Google Play, the "newer version is out" bar's button is now **Update in Play Store** and opens DitDahDeck's Play listing. Before, it went to the GitHub download, whose .apk can't install over a Play copy. A copy installed from the website's .apk still gets the download page.
 
 ## 1.0.0-beta.6
