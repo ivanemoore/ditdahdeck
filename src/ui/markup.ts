@@ -294,8 +294,8 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="psktx kbdwho" data-wfm="psk rtty olivia hell fldigi">
       <span class="hint">Working</span>
       <span class="pill mono" id="kbdCall" title="The station in the log bar's call box: the replies (Answer, Exch, 73) go to them">—</span>
-      <label class="hint inl">Name <input id="kbdName" class="sm" autocomplete="off" title="Their name: used in your replies (&quot;tnx Andrew&quot;) and saved with the QSO" /></label>
-      <label class="hint inl">QTH <input id="kbdQth" class="sm" autocomplete="off" title="Where they are: saved with the QSO" /></label>
+      <label class="hint inl"><span class="lbl">Name</span> <input id="kbdName" class="sm" autocomplete="off" placeholder="their name" aria-label="Their name" title="Their name: used in your replies (&quot;tnx Andrew&quot;) and saved with the QSO" /></label>
+      <label class="hint inl"><span class="lbl">QTH</span> <input id="kbdQth" class="sm" autocomplete="off" placeholder="QTH" aria-label="Their QTH" title="Where they are: saved with the QSO" /></label>
     </div>
     <div class="psktx" data-wfm="psk rtty olivia hell fldigi">
       <input id="pskText" class="grow" placeholder="Type text, Enter to send" autocomplete="off" />

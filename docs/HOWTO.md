@@ -1030,8 +1030,13 @@ On a phone the frequency is at the top and spots are cards. Settings → Display
 - **Swipe a spot** right to tune to it, left to hide it. **Pull the spot list down** to refresh it.
 - **Back** closes the window or menu that's open, then goes back a screen (Activate or Digital to the spots). From
   the main screen it puts DitDahDeck in the background rather than closing it.
-- Turned sideways, a phone shows more of the screen (the tabs move back to the toolbar).
+- Turned sideways, a phone shows more of the screen (the tabs move back to the toolbar). The screen is too short for
+  everything at once, so it scrolls: the spot list, the Digital screen or Activate each get a screen's height, with
+  the radio bar above and the log bar below.
 - An opened-up **foldable** or a small tablet shows the spots and the map side by side.
+- A **tablet held upright** puts the map (and the logbook, when it's shown beside the map) across the top, with the
+  spot list or the Digital screen underneath at full width.
+- On touch screens the small buttons (edit, delete, log, hide, the frequency arrows) are finger-sized.
 - **Connect** sits at the start of the frequency row; once connected it shrinks to a power button.
 
 **Tuning on a touch screen**

@@ -21,6 +21,8 @@ interface Scene {
   steps?: string[];
   /** Clicks on these if their text matches (e.g. the logbook's Below / Right button). */
   place?: 'below' | 'right';
+  /** Page script returning a list of problems specific to this scene (empty = fine). */
+  expect?: string;
 }
 
 const digi = (mode: string) => `{ const s = document.getElementById('opMode'); s.value = 'digi'; s.dispatchEvent(new Event('change')); }
@@ -31,6 +33,11 @@ const mainMapAndLog = `{ const m = document.getElementById('btnMap'); if (m && !
   ;setTimeout(() => { const l = document.getElementById('btnLogbook'); if (l && !document.querySelector('.map-pane.dual')) l.click(); }, 300)`;
 
 const DESK = { width: 1400, height: 860 }, LAPTOP = { width: 1260, height: 640 }, TABLET = { width: 820, height: 1100 }, PHONE = { width: 412, height: 860 };
+const SMALLPHONE = { width: 360, height: 740 }, PHONELAND = { width: 915, height: 412 }, TABPORT = { width: 800, height: 1280 }, TABLAND = { width: 1280, height: 800 };
+const tab = (t: string) => `document.querySelector('#phoneTabs [data-tab=${t}]')?.click()`;
+// Found in the Android review (Dec 2026):
+const ONE_ROW = (sel: string, max: number) => `(() => { const e = document.querySelector('${sel}'); return e && e.offsetParent && e.getBoundingClientRect().height > ${max} ? ['${sel} wraps onto more than one row (' + Math.round(e.getBoundingClientRect().height) + ' px)'] : []; })()`;
+const PANE_ACROSS_TOP = `(() => { const e = document.querySelector('.map-pane'); if (!e || !e.offsetParent) return ['no map pane']; const r = e.getBoundingClientRect(); return r.width < innerWidth * 0.9 ? ['the map pane is a ' + Math.round(r.width) + ' px strip, not across the top'] : []; })()`;
 const SCENES: Scene[] = [
   { name: 'desktop main screen', viewport: DESK },
   { name: 'desktop main, map + logbook below', viewport: DESK, steps: [mainMapAndLog], place: 'below' },
@@ -56,7 +63,40 @@ const SCENES: Scene[] = [
   { name: 'phone WSPR', viewport: PHONE, mobile: true, steps: [digi('WSPR')] },
   { name: 'phone JS8', viewport: PHONE, mobile: true, steps: [digi('JS8')] },
   { name: 'phone CW', viewport: PHONE, mobile: true, steps: [op('cw')] },
+  { name: 'small phone FT8', viewport: SMALLPHONE, mobile: true, steps: [digi('FT8')], expect: ONE_ROW('.f8head', 64) },
+  { name: 'small phone RTTY', viewport: SMALLPHONE, mobile: true, steps: [digi('RTTY')], expect: ONE_ROW('.kbdwho', 60) },
+  { name: 'small phone Activate', viewport: SMALLPHONE, mobile: true, steps: [tab('activate')] },
+  { name: 'small phone logbook', viewport: SMALLPHONE, mobile: true, steps: [tab('log')] },
+  { name: 'phone landscape main screen', viewport: PHONELAND, mobile: true },
+  { name: 'phone landscape FT8', viewport: PHONELAND, mobile: true, steps: [digi('FT8')] },
+  { name: 'phone landscape RTTY', viewport: PHONELAND, mobile: true, steps: [digi('RTTY')] },
+  { name: 'phone landscape CW', viewport: PHONELAND, mobile: true, steps: [op('cw')] },
+  { name: 'phone landscape Activate', viewport: PHONELAND, mobile: true, steps: ["document.getElementById('btnAct')?.click()"] },
+  { name: 'tablet portrait, map + logbook', viewport: TABPORT, mobile: true, settings: { pane: 'map', logView: { together: true, dualLog: true, place: 'right' } }, expect: PANE_ACROSS_TOP },
+  { name: 'tablet portrait FT8 with the map', viewport: TABPORT, mobile: true, steps: [digi('FT8'), mapAndLog] },
+  { name: 'tablet landscape main screen', viewport: TABLAND, mobile: true },
+  { name: 'tablet landscape FT8', viewport: TABLAND, mobile: true, steps: [digi('FT8')] },
 ];
+
+/** Controls off the edge of the window that no scrolling can bring into view (phone landscape, Dec 2026). */
+const REACH = `(() => {
+  const out = [], w = innerWidth, h = innerHeight, docScroll = document.scrollingElement.scrollHeight > h + 1;
+  for (const el of document.querySelectorAll('button, input:not([type=hidden]), select')) {
+    if (!el.offsetParent || el.closest('[hidden], dialog:not([open]), .leaflet-container')) continue;
+    const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
+    if (r.right <= w + 2 && r.left >= -2 && r.bottom <= h + 2 && r.top >= -2) continue;
+    let sc = false;
+    for (let p = el.parentElement; p; p = p.parentElement) { const s = getComputedStyle(p); if ((/(auto|scroll)/.test(s.overflowY) && p.scrollHeight > p.clientHeight + 1) || (/(auto|scroll)/.test(s.overflowX) && p.scrollWidth > p.clientWidth + 1 && !p.classList.contains('rigbar'))) { sc = true; break; } }
+    if (!sc && !docScroll) out.push((el.id ? '#' + el.id : el.tagName.toLowerCase()) + ' at ' + Math.round(r.left) + ',' + Math.round(r.top));
+  }
+  // The rig bar's controls are always fully on screen (its hidden scroll bar left PTT and the clock out of reach).
+  for (const el of document.querySelectorAll('.rigbar > *')) {
+    if (!el.offsetParent) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width && (r.right > w + 1 || r.left < -1)) out.push('rig bar: ' + (el.id || el.className) + ' runs off the edge (' + Math.round(r.left) + '–' + Math.round(r.right) + ')');
+  }
+  return out.slice(0, 8);
+})()`;
 
 /**
  * In the page: every visible button, box and menu whose middle is inside the window (and not clipped away by a
@@ -138,8 +178,21 @@ async function main() {
       }
       await pg.evaluate("document.querySelectorAll('dialog[open]').forEach((d) => d.close())");
       await pg.waitForTimeout(1200);
-      const covered = (await pg.evaluate(COVERED)) as string[];
+      // A control under the phone's bottom tabs is fine if the page scrolls it clear: check again scrolled to the bottom,
+      // and report only what is still covered there (or was covered and can't move).
+      const atTop = (await pg.evaluate(COVERED)) as string[];
+      await pg.evaluate("document.querySelectorAll('*').forEach((e) => { if (e.scrollHeight > e.clientHeight + 1) e.scrollTop = e.scrollHeight; })");
+      await pg.waitForTimeout(200);
+      const atBottom = (await pg.evaluate(COVERED)) as string[];
+      const what = (x: string) => x.split(' is under ')[0];
+      const bottomSet = new Set(atBottom.map(what));
+      const movable = (await pg.evaluate("[...document.querySelectorAll('*')].some((e) => e.scrollHeight > e.clientHeight + 1 && e.scrollTop > 0)")) as boolean;
+      const covered = [...atBottom, ...atTop.filter((x) => !movable && !bottomSet.has(what(x)))];
+      await pg.evaluate("document.querySelectorAll('*').forEach((e) => { e.scrollTop = 0; })");
       ok(!covered.length, `${sc.name}: nothing covers the controls${covered.length ? `\n      ${covered.slice(0, 8).join('\n      ')}` : ''}`);
+      const reach = (await pg.evaluate(REACH)) as string[];
+      ok(!reach.length, `${sc.name}: every control can be reached${reach.length ? `\n      ${reach.join('\n      ')}` : ''}`);
+      if (sc.expect) { const ex = (await pg.evaluate(sc.expect)) as string[]; ok(!ex.length, `${sc.name}: layout as designed${ex.length ? `\n      ${ex.join('\n      ')}` : ''}`); }
       const side = (await pg.evaluate(SIDEWAYS)) as string[];
       ok(!side.length, `${sc.name}: no sideways scrolling${side.length ? `\n      ${side.join('\n      ')}` : ''}`);
       if (process.env.LAYOUT_SHOTS) await pg.screenshot({ path: `${process.env.LAYOUT_SHOTS}/${sc.name.replace(/[^a-z0-9]+/gi, '-')}.png` });
