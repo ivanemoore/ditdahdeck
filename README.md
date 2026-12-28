@@ -142,7 +142,8 @@ The [How-To guide](docs/HOWTO.md#3-set-up-your-radio) has the details.
 - **Android with the G90:** FT8 and FT4 QSOs (the FT8 one logged, uploaded and synced by itself), RTTY and PSK31 heard on
   PSK Reporter, a JS8 heartbeat answered, and CW by audio tone.
 - **FLRig** from the desktop app: CAT control, JS8 and RTTY (needs a version newer than 1.0.0-beta.5).
-- **Also:** keyboard CW on the FT-710, Feld Hell from the Mac, and log uploads to Tiles on the Air.
+- **Log uploads:** QRZ, LoTW, World Radio League, eQSL and Tiles on the Air.
+- **Also:** keyboard CW on the FT-710, and Feld Hell from the Mac.
 
 ## Not yet confirmed on real hardware
 - Every radio other than the FT-710 and the G90. Their drivers were written from the makers' CAT documentation, Hamlib or
@@ -154,7 +155,7 @@ The [How-To guide](docs/HOWTO.md#3-set-up-your-radio) has the details.
   the FTDX10 CAT manual, the same family).
 - Olivia over the air (decoded between two radios on the bench), and Contestia, WSPR and the fldigi bridge (tested against
   generated signals with noise). WSPR decoding is a little less sensitive than WSJT-X (about −25 dB against −28 dB).
-- WSPRnet and Spotted Ham uploads, and downloads from QRZ, LoTW and Club Log, against the live services.
+- Club Log, WSPRnet and Spotted Ham uploads, and downloads from QRZ, LoTW and Club Log, against the live services.
 - The supply voltage on the G90 and QMX (undocumented: tried on connect, shown only if the radio answers) and the FT-710's
   (meter 8, scaled the way Hamlib does).
 - The computer app's backup folders and diagnostics Save dialog, and reconnecting after a USB drop on a computer
