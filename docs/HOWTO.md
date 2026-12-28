@@ -75,9 +75,12 @@ from the computer app connected to an FT-710 during a POTA activation; the phone
 3. Plug the radio in with a USB-C OTG cable. When Android asks which app should handle the device, pick
    DitDahDeck and allow USB access.
 
-> If Android says **"App not installed"** with no reason, an older copy signed with a different key is in the
-> way. Export your log first (Logbook ⋯ → Export ADIF), uninstall the old app, install the new one, then import
-> the file.
+> **Google Play or the `.apk`: pick one and stay with it.** Google signs the Play version with its own key, and the
+> `.apk` from the website is signed with ours, so Android won't install one over the other: each updates only over
+> itself (Play updates install over a Play copy by themselves; each new `.apk` installs over the last `.apk`).
+> Switching from one to the other means uninstalling first. If Android says **"App not installed"** (or Play says it
+> can't install), that's what's in the way: export your log first (Logbook ⋯ → Export ADIF; with Drive sync on, your
+> log and settings also come back by themselves), uninstall the old app, install the new one, then import the file.
 
 ## 2. Set up your station
 
@@ -181,12 +184,20 @@ radio's mode and frequency change by themselves:
 - **CW**: the spot list filtered to CW, with the CW decoder and keyboard at the bottom; the radio in CW-R on 160, 80
   and 40 m (where the radio has it) or CW above, in the CW part of the band (where you last used CW there, or the usual
   spot such as 14.030). The band menu stays in CW.
-- **Digital**: the Digital screen, the spot filter set to its mode alone (FT8; changing to FT4 changes it to FT4), with the radio tuned to the selected mode's frequency on the band you last used it
-  on (FT8 on 20 m → 14.074) in its data mode (DATA-U on the FT-710, U-D on the G90 — that needs G90 firmware 1.8 or
+- **Digital**: the Digital screen, the spot filter set to its mode alone (FT8; changing to FT4 changes it to FT4), with the radio tuned to the selected mode's frequency on the band the radio is on
+  (FT8 on 20 m → 14.074; off the bands, the band you last used Digital on) in its data mode (DATA-U on the FT-710, U-D on the G90 — that needs G90 firmware 1.8 or
   later, otherwise plain USB). Its mode menu (FT8, RTTY…) and band menu take the place of the rig bar's band and mode
   menus. Picking Digital, or a band, again tunes the radio there again, in case it has moved.
 
-The moves to the CW and phone parts of the band, and CW-R on the low bands, can be turned off in Settings → Radio.
+**Leaving Digital while FT8/FT4 is busy** (calling CQ, hunting or in a QSO) asks first: **Stop it and switch**,
+**Keep it running** or **Stay on Digital**. Kept running, it carries on in the background and the radio stays exactly
+where it was (frequency, data mode and power): only the screen changes, and a bar says it's still running, with
+**Halt** and **Back to Digital**. Tuning away, pressing PTT (or the headset / volume-key PTT), sending CW or playing a
+voice memory stops it first, so it never transmits on the wrong frequency or over you. The first PTT press only stops
+it; press again to talk.
+
+Switching keeps the band you're on: FT8 on 40 m → SSB → change to 20 m → Digital is FT8 on 20 m (14.074), and CW
+goes to your CW frequency on that band. The moves to the CW and phone parts of the band, and CW-R on the low bands, can be turned off in Settings → Radio.
 Clicking a spot can switch too (see Spots).
 
 **Clicking a spot** takes you to the right place for its mode: a phone spot closes the CW panel and the Digital
@@ -646,7 +657,10 @@ the settings):
   at the bottom and ?.
 - **Filters** choose what Band activity (and the roster) lists: **Show** all decodes, CQs only, or CQs and 73s; **Only
   show** any of New DXCC, New grids, New on this band, Activators and New references (tick several to see any of
-  them); and **Hide worked** (worked on any band, or on this band). The button lights up with the number of filters
+  them); **Hide worked** (worked on any band, or on this band); **Match my Custom hunt** (only what Hunt →
+  Custom… would answer, so the list and what gets called line up; editing the Custom hunt updates the list); and
+  **Keep** (how much history: the last 1, 2, 5, 15 or 30 minutes, or the last 100 to 1000 decodes; 5 minutes to
+  start; older decodes drop off the top, but not while you're scrolled up reading them). The button lights up with the number of filters
   on, and hovering it says what's showing. Next to Band activity's title, "14 last slot · 9 hidden by filters" says
   how many the filters are hiding, so a filtered band doesn't look dead. Stations calling you always show.
 - **Roster** turns Band activity into a call roster like GridTracker's: one line per station instead of every

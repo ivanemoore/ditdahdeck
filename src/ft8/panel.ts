@@ -11,7 +11,7 @@ import type { Radio, RadioState } from '../radio/types';
 import { rigInfo, type Settings } from '../settings';
 import { reopen as reopenAudio } from '../audiohub';
 import { Ft8Engine, guessRadioDevice, listAudioDevices, type DigiMode, type Ft8Decode } from './engine';
-import { BAND_ONLY, cqIsForMe, DEFAULT_CUSTOM_HUNT, doneToday, HUNT_MODES, matches, passesBandFilter, pickTarget, tagsFor, type BandOnly, type HideWorked, type HuntCtx, type HuntMode } from './hunt';
+import { BAND_KEEP, BAND_ONLY, bandTrim, cqIsForMe, DEFAULT_BAND_KEEP, customMatch, DEFAULT_CUSTOM_HUNT, doneToday, HUNT_MODES, matches, passesBandFilter, pickTarget, tagsFor, type BandOnly, type HideWorked, type HuntCtx, type HuntMode } from './hunt';
 import { bindLookMenu, lookFrom, lookMenuHtml, WfView } from '../wfview';
 import { categoryOf, colorCss, colorsWithDefaults, COLOR_CATS } from './colors';
 import { ib, showHelp, tb, type HelpSection } from '../ui/help';
@@ -122,6 +122,8 @@ export const ft8Html = (programs: string[]) => `
             <label>Show <select id="f8Show" class="sm" aria-label="Show" title="Which decodes to list (stations calling you always show)"><option value="all">All decodes</option><option value="cq">CQs only</option><option value="cq73">CQs and 73s</option></select></label>
             <div class="f8only"><span class="hint">Only show (any of these):</span>${BAND_ONLY.map((o) => `<label title="${o.title}"><input type="checkbox" data-bonly="${o.id}" /> ${o.label}</label>`).join('')}</div>
             <label>Hide worked <select id="f8HideWkd" class="sm" aria-label="Hide worked" title="Hide stations already in your log"><option value="off">No</option><option value="any">Worked on any band</option><option value="band">Worked on this band</option></select></label>
+            <label class="f8custl" title="Only the decodes your Custom hunt (Hunt → Custom…) would answer: its rules, lists and limits, so the list and what gets called line up"><input type="checkbox" id="f8BandCustom" /> Match my Custom hunt</label>
+            <label>Keep <select id="f8Keep" class="sm" aria-label="Keep" title="How much Band activity to keep: older decodes drop off the top (not while you're scrolled up reading them)">${BAND_KEEP.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
             <label id="f8RosterExpL" hidden>Roster keeps stations for <select id="f8RosterExp" class="sm" aria-label="Keep stations" title="Drop a station from the roster when it hasn't been heard for this long">${[2, 5, 10, 15, 30].map((m) => `<option value="${m}">${m} min</option>`).join('')}</select></label>
             <p class="hint">Stations calling you always show.</p>
           </div></div><button class="mini icob" id="f8RosterTgl" title="Call roster: one line per station heard (call, grid, country, state, signal, how long ago, whether they heard you), instead of every decode" aria-label="Call roster">${icon('roster')}</button><button class="mini icob" id="f8ClrBand" title="Clear band activity" aria-label="Clear band activity">${icon('trash')}</button><button class="mini icob" id="f8FollowBand" title="Stay at the bottom: keep showing the newest decodes" aria-label="Stay at the bottom" aria-pressed="false">${icon('follow')}</button><button class="mini icob" id="f8Key" title="Help: what every button, label and colour means" aria-label="Help">${icon('help')}</button></div>
@@ -339,6 +341,7 @@ export function initFt8(deps: Ft8Deps) {
       notWorkedBand: ck('hcNotB4').checked, minSnr: snr === '' || !Number.isFinite(Number(snr)) ? null : Number(snr),
     };
     ctxCache = null;
+    if (S().bandCustom) refilter(); // Band activity follows the Custom hunt when it's set to match it
     void setHunt('custom');
   });
   /** Choosing a Hunt mode starts hunting (answers the best matching CQ each slot); Off stops picking new
@@ -365,7 +368,8 @@ export function initFt8(deps: Ft8Deps) {
     const parts = [v === 'cq' ? 'CQs only' : v === 'cq73' ? 'CQs and 73s' : 'all decodes'];
     if (only.length) parts.push(`only ${only.map((o) => BAND_ONLY.find((b) => b.id === o)?.label.toLowerCase()).join(' or ')}`);
     if (hide !== 'off') parts.push(hide === 'band' ? 'hiding worked on this band' : 'hiding worked');
-    const n = (v !== 'all' ? 1 : 0) + only.length + (hide !== 'off' ? 1 : 0);
+    if (S().bandCustom) parts.push('matching the Custom hunt');
+    const n = (v !== 'all' ? 1 : 0) + only.length + (hide !== 'off' ? 1 : 0) + (S().bandCustom ? 1 : 0);
     $('f8FiltBtn').classList.toggle('on', n > 0);
     $('f8FiltBtn').innerHTML = `${icon('filter')}${n ? `<b class="fn">${n}</b>` : ''}`;
     $('f8FiltBtn').title = `Filters: showing ${parts.join(', ')}`;
@@ -376,8 +380,16 @@ export function initFt8(deps: Ft8Deps) {
   for (const el of document.querySelectorAll<HTMLInputElement>('#f8FiltMenu [data-bonly]')) el.checked = (S().bandOnly ?? []).includes(el.dataset.bonly as BandOnly);
   $<HTMLSelectElement>('f8HideWkd').value = S().bandHideWkd ?? 'off';
   const refilter = () => { deps.save(); syncFiltBtn(); const ctx = huntCtx(); document.querySelectorAll<HTMLElement>('#f8List .f8row').forEach((el) => decorate(el, parse(el.dataset.msg ?? '', me().call), ctx)); renderRoster(); bandCount(); };
+  $<HTMLSelectElement>('f8Keep').value = S().bandKeep ?? DEFAULT_BAND_KEEP;
+  $<HTMLInputElement>('f8BandCustom').checked = !!S().bandCustom;
   $('f8FiltMenu').addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement;
+    if (t.id === 'f8Keep') { S().bandKeep = t.value; deps.save(); trimBand(); return; }
+    if (t.id === 'f8BandCustom') {
+      S().bandCustom = t.checked;
+      if (t.checked && !S().huntCustom) deps.flash('Set up the Custom hunt first (Hunt → Custom…): until then it uses the default rules (new DXCC)');
+      refilter(); return;
+    }
     if (t.dataset.bonly) { S().bandOnly = [...document.querySelectorAll<HTMLInputElement>('#f8FiltMenu [data-bonly]')].filter((x) => x.checked).map((x) => x.dataset.bonly as BandOnly); refilter(); }
     else if (t.id === 'f8HideWkd') { S().bandHideWkd = t.value as HideWorked; refilter(); }
   });
@@ -951,6 +963,7 @@ export function initFt8(deps: Ft8Deps) {
     const list = $('f8List');
     const g = document.createElement('div');
     g.className = 'f8grp';
+    g.dataset.slot = String(slot);
     g.innerHTML = `<div class="f8hdr">${hhmmss(slot)} · ${parsed.length} decode${parsed.length === 1 ? '' : 's'} · ${engine.isEven(slot) ? '1st' : '2nd'}</div>`;
     const my = ctx.myCall;
     for (const { d, p } of parsed) {
@@ -978,8 +991,20 @@ export function initFt8(deps: Ft8Deps) {
       }
       g.append(el);
     }
-    appendStick(list, g, 60);
+    appendStick(list, g, 4000); // trimBand() keeps it to the chosen history; this is only a backstop
+    trimBand();
   }
+  /** Drop Band activity older than the chosen history (Filters → Keep), unless you're scrolled up reading it. */
+  function trimBand() {
+    const list = $('f8List');
+    const reading = !following(list) && list.scrollHeight - list.scrollTop - list.clientHeight > 40;
+    if (reading) return;
+    const groups = [...list.querySelectorAll<HTMLElement>(':scope > .f8grp')];
+    const drop = bandTrim(groups.map((g) => ({ slot: Number(g.dataset.slot), n: g.querySelectorAll('.f8row').length })), S().bandKeep ?? DEFAULT_BAND_KEEP, engine.now());
+    for (let i = 0; i < drop; i++) groups[i].remove();
+    if (drop) bandCount();
+  }
+  setInterval(trimBand, 15_000);
 
   /** "14 last slot · 9 hidden by filters": so a filtered band doesn't look dead. */
   function bandCount() {
@@ -1089,7 +1114,7 @@ export function initFt8(deps: Ft8Deps) {
         { ico: tb('Call ▾'), text: '<b>Right away</b> calls the next station whatever they\'re doing; <b>when they\'re free</b> waits for their CQ, RR73 or 73.' },
       ] },
       { id: 'band', title: 'Band activity buttons', rows: [
-        { ico: ib('filter'), text: 'Filters: all decodes, CQs only, or CQs and 73s; only new DXCC, new grids, new on this band, activators or new references (any of them); hide worked stations. Stations calling you always show. The number says how many filters are on.' },
+        { ico: ib('filter'), text: 'Filters: all decodes, CQs only, or CQs and 73s; only new DXCC, new grids, new on this band, activators or new references (any of them); hide worked stations; <b>Match my Custom hunt</b> (only what Hunt → Custom… would answer); <b>Keep</b> how much history (the last 5 minutes to start, or a number of decodes). Stations calling you always show. The number says how many filters are on.' },
         { ico: ib('roster'), text: 'Call roster: one line per station (call, grid, country, state, signal, how long ago, heard you) instead of every decode. Click a heading to sort.' },
         { ico: ib('trash'), text: 'Clear the list.' },
         { ico: ib('follow'), text: 'Stay at the bottom: keep showing the newest lines (lit when on). Click again to stop and scroll back freely.' },
@@ -1143,7 +1168,10 @@ export function initFt8(deps: Ft8Deps) {
       newdxcc: has('newdxcc'), newdxccband: has('newdxccband'), newgrid: has('newgrid'), newgridband: has('newgridband'),
       newcall: has('newcall'), wkdband: has('wkdband'), wkd: has('wkd'),
     }, rowColors());
-    const shown = p.to === ctx.myCall || passesBandFilter(tags, S().bandOnly ?? [], S().bandHideWkd ?? 'off');
+    const custom = S().bandCustom ? { ...DEFAULT_CUSTOM_HUNT, ...(S().huntCustom ?? {}) } : null;
+    const snr = Number(el.dataset.snr);
+    const shown = p.to === ctx.myCall || (passesBandFilter(tags, S().bandOnly ?? [], S().bandHideWkd ?? 'off')
+      && (!custom || customMatch(p, ctx, custom, Number.isFinite(snr) ? snr : undefined) !== null));
     el.className = ['f8row', p.kind === 'CQ' ? 'cq' : '', ends ? 'ends' : '', p.to === ctx.myCall ? 'tome' : '',
       has('worked') ? 'wkd' : '', hunting ? 'hunt' : '', cat ? `c-${cat}` : 'c-none', shown ? '' : 'fhide'].filter(Boolean).join(' ');
     const meta = el.querySelector('.meta');
@@ -1485,6 +1513,18 @@ export function initFt8(deps: Ft8Deps) {
       else if (engine.running) stop();
     },
     get running() { return engine.running; },
+    /** What FT8/FT4 is doing that would carry on if you left the Digital screen (null: nothing). */
+    busy(): string | null {
+      if (other) return null; // keyboard and beacon modes run from the Digital screen's own strip
+      const inQso = qso.stage !== 'idle' && qso.stage !== 'done' && qso.stage !== 'cq';
+      if (txEnabled && inQso && qso.partner) return `in a QSO with ${qso.partner}`;
+      if (qso.cqMode && txEnabled) return 'calling CQ';
+      if (S().hunt !== 'off') return `hunting (${HUNT_MODES.find((m) => m.id === S().hunt)?.label.replace('…', '') ?? S().hunt})`;
+      if (transmitting) return 'transmitting';
+      return null;
+    },
+    /** Halt: stop transmitting, CQ and hunting. */
+    halt() { halt(); },
     /** The keyboard or beacon mode in use instead of FT8/FT4 ('' = FT8/FT4). */
     get other() { return other; },
     /** Work this station next (picked on the map): answers it the next time it's heard calling CQ or ending a QSO. */

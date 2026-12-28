@@ -355,6 +355,10 @@ export interface Ft8Settings {
   /** Band activity "Only show" (any of) and "Hide worked" filters. */
   bandOnly?: ('newdxcc' | 'newgrid' | 'newband' | 'act' | 'newref')[];
   bandHideWkd?: 'off' | 'any' | 'band';
+  /** How much Band activity to keep: 't5' = the last 5 minutes, 'l500' = the last 500 decodes (default 't5'). */
+  bandKeep?: string;
+  /** Band activity shows only what the Custom hunt would answer (plus stations calling you). */
+  bandCustom?: boolean;
   /** Automatic Find spot: minutes between checks (0 = off). */
   autoLaneMin?: number;
   roster?: boolean;       // Band activity as a call roster (one line per station)

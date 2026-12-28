@@ -109,21 +109,6 @@ wspr.rocks list aren't supported yet:
   and `safeStorage.decryptString` are deprecated: use `isAsyncEncryptionAvailable` / `decryptStringAsync` (and the
   async encrypt) for the passwords and keys kept on the computer, keeping existing saved values readable. (The
   `IOBluetoothDeviceInquiry` line on the Mac is macOS logging from the Bluetooth scan, not an error.)
-- **Stay on the band when switching SSB / CW / Digital.** Each operation remembers its own frequency, but switching
-  should keep the band you're on: FT8 on 40 m → SSB → change to 20 m → back to Digital stays on 20 m, on the frequency
-  of the digital mode you had (FT8 → 14.074). Same for CW (your CW frequency for that band, or the band's CW segment).
-- **FT8/FT4: how much Band activity history to keep.** A setting (Settings → Digital → FT8 and FT4, and in the Band
-  activity filter menu) to limit the list by **time** (1, 2, 5, 15 or 30 minutes) or by **lines** (decodes: 100, 250,
-  500, 1000). Today it keeps the last 60 slots (15 minutes of FT8, 7.5 of FT4). Suggested default: **5 minutes**:
-  2 minutes is only 8 FT8 cycles, so a station heard a few cycles ago would already be gone when you scroll up to call
-  it, while 5 minutes keeps the list short and still covers a typical wait for a busy station. Time works the same
-  for FT8 and FT4; lines suit a crowded band where a few minutes is hundreds of decodes. Older entries drop off the
-  top (not while you're scrolled up reading them), and Clear still empties it.
-- **FT8/FT4: show Band activity through the Custom hunt.** An option in the Band activity filter menu ("Match my
-  Custom hunt") that shows only the decodes the Custom… hunt would answer: the same rules, lists, worked-on-band and
-  SNR limits, and New references. Then what's listed and what gets called line up. Editing the Custom hunt updates
-  the list right away. Stations calling you still always show, and the other filters (CQs only, hide worked) can
-  still narrow it further.
 - **Desktop: more than one window, across monitors.** Open the logbook, the map, the spot list, the Digital screen
   (decodes and waterfall), the CW panel or the Activate page in windows of their own, and place them on whichever
   monitors you have, in any mix (logbook and map on one screen, FT8 and the waterfall on another). Each window
@@ -152,13 +137,6 @@ wspr.rocks list aren't supported yet:
     the radio is unattended: transmitting stays off over the internet unless you allow it separately (watching and
     Halt always work); if the link drops or lags, transmissions the companion started stop; and remote operation has
     to follow the operator's licence rules (some countries require a station ID or restrict remote control).
-- **Leaving Digital while CQ or a hunt is running: ask first.** Switching from Digital to SSB or CW with auto-CQ,
-  a Hunt or an FT8 QSO under way asks: **Stop it** (halt CQ / the hunt, finish nothing more, then switch as today:
-  the new mode's frequency and power) or **Keep it running** (FT8 carries on in the background on the same
-  frequency and power: the switch changes the screen only, not the radio's frequency, mode or power). While it keeps
-  running, the SSB/CW screen shows that it is (with Halt), and any transmission from it still follows the time limits
-  and the power check. Needs working out: what SSB/CW tuning or PTT does while FT8 is still transmitting in the
-  background (most likely: tuning away or keying PTT stops it, after asking).
 - **Type a frequency straight into the display.** Today it's double-click / double-tap or press-and-hold (a number
   pad) or ⌘G, which isn't obvious. Make a single click/tap on the frequency turn it into a text box in place (MHz or
   kHz, Enter tunes, Esc cancels), keeping per-digit tuning (scroll wheel / arrows on a digit) working, and a tooltip

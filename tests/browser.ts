@@ -145,6 +145,40 @@ async function main() {
       ok(await pg.isVisible('#dlgSettings'), 'Settings opens');
       await pg.context().close();
     }
+    // ---- FT8: Band activity matching the Custom hunt, and history kept by time (Dec 2026) ----
+    {
+      const hunt = { newDxcc: false, newDxccBand: false, newGrid: false, newGridBand: false, newCall: false, activators: false, program: '', dx: false, calls: 'JA*', countries: '', grids: '', continents: '', notWorkedBand: false, minSnr: null };
+      const pg = await page({ ...READY, ft8Mode: true, ft8: { bandCustom: true, huntCustom: hunt, bandKeep: 't5' } });
+      await pg.click('#btnDemo'); await pg.waitForTimeout(2500);
+      const slot = await pg.evaluate(() => Math.floor(Date.now() / 15000) * 15000);
+      const feed = (s: number, d: unknown) => pg.evaluate(([a, b]) => (window as unknown as { __ft8feed: (s: number, d: unknown) => void }).__ft8feed(a as number, b), [s, d] as const);
+      await feed(slot - 10 * 60_000, [{ msg: 'CQ W9OLD EN52', freq: 900, snr: -5, dt: 0.1 }]);
+      await feed(slot, [{ msg: 'CQ W1AB FN31', freq: 400, snr: -10, dt: 0.1 }, { msg: 'CQ JA1ABC PM95', freq: 1200, snr: -15, dt: 0.1 }, { msg: 'K7STY N0XYZ DM79', freq: 1500, snr: -12, dt: 0.1 }]);
+      await pg.waitForTimeout(1500);
+      const shown = await pg.evaluate(() => [...document.querySelectorAll<HTMLElement>('#f8List .f8row:not(.fhide)')].map((e) => e.dataset.msg));
+      ok(shown.includes('CQ JA1ABC PM95') && !shown.includes('CQ W1AB FN31'), `Band activity matches the Custom hunt (${shown.join(' | ')})`);
+      ok(shown.includes('K7STY N0XYZ DM79'), 'a station calling you still shows');
+      ok(!(await pg.evaluate(() => !!document.querySelector('#f8List .f8row[data-msg="CQ W9OLD EN52"]'))), 'decodes older than 5 minutes are dropped');
+      await pg.context().close();
+    }
+    // ---- Leaving Digital while hunting: asks; "Keep it running" leaves the radio alone (Dec 2026) ----
+    {
+      const pg = await page({ ...READY, ft8Mode: true, ft8: { hunt: 'any', autoCall: true } });
+      await pg.click('#btnDemo'); await pg.waitForTimeout(3000);
+      const freqNow = () => pg.evaluate(() => document.querySelector('.freq')!.textContent!.replace(/[^0-9]/g, '').replace(/^0+/, ''));
+      const before = await freqNow(), modeBefore = await pg.inputValue('#rigMode').catch(() => '');
+      await pg.selectOption('#opMode', 'ssb'); await pg.waitForTimeout(600);
+      ok(await pg.isVisible('dialog.pwrdlg button[value=keep]'), 'switching to SSB while hunting asks first');
+      await pg.click('dialog.pwrdlg button[value=keep]'); await pg.waitForTimeout(1200);
+      ok(await pg.isVisible('#bgDigiBar') && !(await pg.isVisible('#ft8View')), 'kept running: SSB screen, with the "still running" bar');
+      ok((await freqNow()) === before && (await pg.inputValue('#rigMode').catch(() => '')) === modeBefore, `kept running: frequency and mode unchanged (${before} ${modeBefore})`);
+      await pg.click('#bgDigiBar [data-halt]'); await pg.waitForTimeout(500);
+      ok(!(await pg.isVisible('#bgDigiBar')), 'Halt stops it and the bar goes');
+      await pg.selectOption('#opMode', 'digi'); await pg.waitForTimeout(1200);
+      await pg.selectOption('#opMode', 'cw'); await pg.waitForTimeout(800);
+      ok(!(await pg.isVisible('dialog.pwrdlg')) && await pg.isVisible('#cwStrip'), 'nothing running: switches without asking');
+      await pg.context().close();
+    }
     // ---- FT8: roster and clear spot ----
     {
       const pg = await page({ ...READY, ft8Mode: true, ft8: { txHz: 800 } });
@@ -267,6 +301,11 @@ async function main() {
       ok(await pg.evaluate(() => document.querySelector('.filters')!.nextElementSibling === document.querySelector('main.body') && document.querySelector('main.body')!.firstElementChild!.classList.contains('spots-pane')), 'filters and spot list back on the main screen');
       await pg.selectOption('#opMode', 'cw'); await pg.waitForTimeout(800);
       ok(await pg.isVisible('#cwStrip') && (await pg.inputValue('#rigMode')).startsWith('CW'), 'CW: CW panel open and the radio in CW');
+      // Stay on the band (Dec 2026): Digital on 20 m → CW → 40 m → Digital is FT8 on 40 m, not back to 20 m.
+      await pg.selectOption('#rigBand', '40'); await pg.waitForTimeout(800);
+      await pg.selectOption('#opMode', 'digi'); await pg.waitForTimeout(1500);
+      const fr = await pg.evaluate(() => document.querySelector('.freq')!.textContent!.replace(/[^0-9]/g, '').replace(/^0+/, ''));
+      ok(fr.startsWith('7074'), `Digital after changing band in CW stays on the new band (${fr})`);
       await pg.context().close();
     }
     // ---- Find my radio: a fake serial port that answers like an FT-991A, only at 4800 baud ----

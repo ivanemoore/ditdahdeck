@@ -60,6 +60,11 @@ test:layout` also saves a screenshot of every layout scene to look over.
 
 | Check | How | Caught |
 |---|---|---|
+| Changing band on SSB/CW, then Digital, stays on the new band | `tests/browser.ts` ("Digital after changing band in CW…") | Dec 2026: went back to the band Digital was last used on |
+| Leaving Digital while hunting asks; Keep it running leaves frequency and mode alone; Halt stops it; nothing running switches without asking | `tests/browser.ts` ("switching to SSB while hunting asks first"…) | Dec 2026: the switch retuned the radio under a running CQ/hunt |
+| **Manual:** keep FT8 running in the background, then tune away / press PTT / send CW: each stops FT8 first | On the bench (dummy load) | Dec 2026 |
+| Band activity Match my Custom hunt shows only what the hunt would answer, and stations calling you | `tests/browser.ts` | Dec 2026 (new) |
+| Band activity history by time or decodes; the newest slot always stays | `tests/bandkeep.ts`, `tests/browser.ts` ("older than 5 minutes are dropped") | Dec 2026 (new) |
 | The transmit audio lasts the full message at every sample rate (12.6 s FT8, 5 s FT4) | `tests/ft8wave.ts` | Dec 2026: Android played FT8 four times too fast at 48 kHz (3 s, then PTT off) |
 | Hunting new references: an activator worked earlier today who is now at a new park is called again; at a park already worked, not | `tests/customhunt.ts` | Dec 2026 review: being worked today on the band ruled them out |
 | Custom hunt rules: lists, new DXCC/grids, SNR, worked-on-band, and New references (a station worked before at a new park still counts; a park already worked doesn't; the program choice applies) | `tests/customhunt.ts` | Dec 2026: New references added to Custom… |

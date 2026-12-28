@@ -484,7 +484,8 @@ async function setPtt(on: boolean, maxMs = TX_TIMEOUT_MS) {
     }
   }
 }
-$('#btnPtt').addEventListener('click', () => void setPtt(!st.tx));
+// PTT with FT8/FT4 still running in the background: the first press stops it (so the two don't key over each other).
+$('#btnPtt').addEventListener('click', () => { if (bgDigi) { haltBgDigiForTx(); return; } void setPtt(!st.tx); });
 // The transmit watchdog restarted the page (it stopped answering while transmitting): say so, and reconnect so PTT is
 // sent off (connecting always un-keys). RTS/DTR PTT already dropped when the old page let go of the port.
 void window.ditdahdeckNative?.txResetTaken?.().then((r) => {
@@ -513,6 +514,7 @@ const cwLog = $('#cwlog');
 // cwstrip: src/ui/cwstrip.ts
 type cwstripUiT = ReturnType<typeof initCwStrip>;
 const cwstripUi: cwstripUiT = initCwStrip({
+  beforeTx: () => haltBgDigiForTx(),
   get cwLog() { return cwLog; },
   get flash() { return flash; },
   get getKeyer() { return getKeyer; },
@@ -557,8 +559,80 @@ function syncOpModeUi() {
  * - CW: the spots filtered to CW, the CW decoder and keyboard at the bottom; the radio to CW or CW-R in the CW part.
  * - Digital: the Digital screen, the radio to the selected mode's frequency (picking Digital again tunes it again).
  */
-async function setOpMode(m: OpMode) {
+/**
+ * Leaving the Digital screen while FT8/FT4 is calling CQ, hunting or in a QSO: ask whether to stop it, or keep it
+ * running (then the switch changes the screen only: the radio's frequency, mode and power stay as they are).
+ */
+function askLeaveDigital(doing: string, to: string): Promise<'stop' | 'keep' | 'cancel'> {
+  return new Promise((resolve) => {
+    const d = document.createElement('dialog');
+    d.className = 'pwrdlg';
+    d.innerHTML = `<h2 style="margin-top:0">${esc(mappaneUi.digiMode())} is ${esc(doing)}</h2>
+      <p>Stop it before switching to ${to}, or keep it running? Kept running, it carries on in the background and the
+      radio stays where it is (frequency, data mode and power): only the screen changes.</p>
+      <div class="row" style="justify-content:flex-end;gap:8px;flex-wrap:wrap">
+        <button value="cancel" class="sm">Stay on Digital</button>
+        <button value="keep" class="sm">Keep it running</button>
+        <button value="stop" class="sm primary">Stop it and switch</button>
+      </div>`;
+    document.body.append(d);
+    d.addEventListener('click', (e) => {
+      const v = (e.target as HTMLElement).closest<HTMLButtonElement>('button')?.value as 'stop' | 'keep' | 'cancel' | undefined;
+      if (!v) return;
+      d.close(); d.remove(); resolve(v);
+    });
+    d.addEventListener('cancel', () => { d.remove(); resolve('cancel'); });
+    d.showModal();
+  });
+}
+/** FT8/FT4 left running in the background on SSB/CW: a bar that says so, with Halt; it stops by itself if the radio is
+ *  tuned away or keyed for something else (that transmission would go out on the wrong frequency or over the voice). */
+let bgDigi: { hz: number; timer: ReturnType<typeof setInterval> } | null = null;
+function startBgDigi(doing: string) {
+  stopBgDigi(false);
+  const bar = document.createElement('div');
+  bar.id = 'bgDigiBar'; bar.className = 'updbar';
+  bar.innerHTML = `<span><b>${esc(mappaneUi.digiMode())}</b> is still ${esc(doing)} in the background on ${(st.freqHz / 1e6).toFixed(3)} MHz.
+    Tuning away or keying the radio stops it.</span><button type="button" class="sm" data-back>Back to Digital</button><button type="button" class="sm primary" data-halt>Halt</button>`;
+  bar.querySelector('[data-halt]')!.addEventListener('click', () => { ft8.halt(); stopBgDigi(false); flash(`${mappaneUi.digiMode()} stopped`); });
+  bar.querySelector('[data-back]')!.addEventListener('click', () => { stopBgDigi(false); void setOpMode('digi', true); });
+  document.body.append(bar);
+  const hz = st.freqHz;
+  bgDigi = { hz, timer: setInterval(() => {
+    if (!ft8.busy()) { stopBgDigi(false); return; }
+    if (st.connected && Math.abs(st.freqHz - hz) > 500) { ft8.halt(); stopBgDigi(false); flash(`Tuned away: ${mappaneUi.digiMode()} stopped`, true); }
+  }, 1000) };
+}
+function stopBgDigi(halt: boolean) {
+  if (halt && bgDigi) ft8.halt();
+  if (bgDigi) clearInterval(bgDigi.timer);
+  bgDigi = null;
+  document.getElementById('bgDigiBar')?.remove();
+}
+/** Before something else keys the radio (PTT, CW): stop a background FT8/FT4 first. */
+function haltBgDigiForTx() { if (bgDigi) { stopBgDigi(true); flash(`${mappaneUi.digiMode()} stopped (the radio is needed here)`); } }
+
+async function setOpMode(m: OpMode, keepRadio = false) {
   const prev = curOpMode();
+  if (prev === 'digi' && m !== 'digi' && !keepRadio) {
+    const doing = ft8.busy();
+    if (doing) {
+      const a = await askLeaveDigital(doing, m === 'cw' ? 'CW' : 'SSB');
+      if (a === 'cancel') { syncOpModeUi(); ($('#opMode') as HTMLSelectElement).value = 'digi'; return; }
+      if (a === 'stop') ft8.halt();
+      else {
+        // Keep it running: switch the screen only, leaving the radio's frequency, mode and power alone.
+        settings.spots.modes = [m === 'cw' ? 'CW' : 'SSB'];
+        setFt8Mode(false, false);
+        cwstripUi.cwManual = m === 'cw';
+        updateCwStrip();
+        syncOpModeUi(); save(settings); renderSfMenu(); renderSpots();
+        startBgDigi(doing);
+        return;
+      }
+    }
+  }
+  if (m === 'digi') stopBgDigi(false);
   if (m !== 'digi') settings.spots.modes = [m === 'cw' ? 'CW' : 'SSB'];
   if (m === 'digi') {
     if (cwstripUi.cwManual) { cwstripUi.cwManual = false; updateCwStrip(); }
@@ -938,11 +1012,15 @@ function modeForScreen(digital: boolean) {
   if (!radio || !st.connected || st.tx) return;
   const r = radio;
   if (digital) {
-    // To the selected mode's frequency (FT8 on 20 m → 14.074) on the band the Digital screen was last used on,
-    // through the Digital band menu, which also sets the data mode and, for keyboard modes, the receive offset.
-    const bandName = bandOf(settings.ft8.lastFreqHz ?? 0)?.name ?? bandOf(st.freqHz)?.name;
+    // To the selected mode's frequency (FT8 on 20 m → 14.074) on the band the radio is on now, so SSB on 20 m →
+    // Digital stays on 20 m (it used to go back to the band the Digital screen was last used on). Off the amateur
+    // bands, or on one without that mode, the Digital screen's last band. Through the Digital band menu, which also
+    // sets the data mode and, for keyboard modes, the receive offset.
     const sel = $('#f8Band') as HTMLSelectElement;
-    if (bandName && [...sel.options].some((o) => o.value === bandName)) {
+    const offered = (b?: string) => !!b && [...sel.options].some((o) => o.value === b);
+    const now = bandOf(st.freqHz)?.name, last = bandOf(settings.ft8.lastFreqHz ?? 0)?.name;
+    const bandName = offered(now) ? now : last;
+    if (bandName && offered(bandName)) {
       digiRestoringUntil = Date.now() + 3000;
       sel.value = bandName;
       sel.dispatchEvent(new Event('change'));
@@ -2430,7 +2508,7 @@ phone = initPhone({
   },
   flash, log,
   tune: (dir) => void tuneBy(dir * step),
-  ptt: (on) => { if (st.connected) void setPtt(on); },
+  ptt: (on) => { if (!st.connected) return; if (on && bgDigi) { haltBgDigiForTx(); return; } void setPtt(on); }, // headset / volume-key PTT
   connected: () => !!st.connected,
   // Plugged in: connect, unless DitDahDeck is already reconnecting to it.
   connectUsb: () => { if (!st.connected && !radioconnectUi.reconnecting && !settings.phone.useBluetooth) void connectRadio(false); },

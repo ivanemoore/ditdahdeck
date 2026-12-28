@@ -209,3 +209,16 @@ export function passesBandFilter(tags: Tag[], only: BandOnly[], hide: HideWorked
     }
   });
 }
+
+/** Band activity history choices: by time (minutes) or by lines (decodes). */
+export const BAND_KEEP: [string, string][] = [['t1', 'the last minute'], ['t2', 'the last 2 minutes'], ['t5', 'the last 5 minutes'], ['t15', 'the last 15 minutes'], ['t30', 'the last 30 minutes'],
+  ['l100', 'the last 100 decodes'], ['l250', 'the last 250 decodes'], ['l500', 'the last 500 decodes'], ['l1000', 'the last 1000 decodes']];
+export const DEFAULT_BAND_KEEP = 't5';
+/** Which slot groups to drop (oldest first) to keep `keep` (see BAND_KEEP). Groups: their slot start (ms) and decode count, oldest first. */
+export function bandTrim(groups: { slot: number; n: number }[], keep: string, now: number): number {
+  const v = Number(keep.slice(1)) || 5;
+  let drop = 0;
+  if (keep.startsWith('l')) { let total = groups.reduce((a, g) => a + g.n, 0); while (drop < groups.length - 1 && total > v) total -= groups[drop++].n; }
+  else { while (drop < groups.length - 1 && now - groups[drop].slot > v * 60_000) drop++; }
+  return drop;
+}

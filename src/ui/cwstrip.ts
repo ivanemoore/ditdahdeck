@@ -13,6 +13,8 @@ const inp = (sel: string) => $(sel) as HTMLInputElement;
 
 /** What this part of the app uses from the rest of main.ts (read when used, so start-up order doesn't matter). */
 export interface CwStripDeps {
+  /** Before CW keys the radio: stop anything else using it (FT8 left running in the background). */
+  readonly beforeTx?: () => void;
   readonly cwLog: HTMLElement;
   readonly flash: (msg: string, bad?: boolean) => void;
   readonly getKeyer: () => Promise<Keyer>;
@@ -45,6 +47,7 @@ function releaseAfterCw(seq: number, lineKeyed: boolean) {
 }
 async function sendCw(raw: string) {
   if (!(D.radio?.sendCw || D.lineKeying()) || !D.radio || !D.st.connected || !raw.trim()) return;
+  D.beforeTx?.();
   if (!(await D.powerOk('CW'))) return;
   const text = expandMacro(raw, D.settings, { CALL: D.qCall.value.trim().toUpperCase() });
   if (D.cwLog.querySelector('.hint')) D.cwLog.innerHTML = '';
@@ -185,6 +188,7 @@ function renderVk() {
 async function vkPlay(n: number): Promise<number | null> {
   if (!D.radio || !D.st.connected) { D.flash('Connect the radio first', true); return null; }
   if (vkSource() === 'dvs') { await D.radio.playVoice!(n).catch((e) => D.log('err', e.message)); return null; }
+  D.beforeTx?.();
   const blob = await loadClip(n);
   if (!blob) { D.flash(`Nothing recorded in voice slot ${n} — press ● Rec, then ${n}`, true); return null; }
   await D.setPtt(true);

@@ -87,3 +87,15 @@ USB host access needs no permission entry. Android asks per device, and the `USB
 - **Store listing:** short description (80 characters), full description, at least 2 phone screenshots (the How-to pictures in `docs/howto` are a start), 512×512 icon, 1024×500 feature graphic.
 - **Testing track:** new personal developer accounts must run a closed test with at least 12 testers for 14 days before production. A radio club is a good source of testers.
 - **License:** GPL-3.0. Publish the source link in the description to meet the license.
+
+## Updates install over each other only within one channel
+Play App Signing signs what Play delivers with Google's app signing key; the `.apk` on GitHub (and test builds from
+the workflow) are signed with our upload key. Android only installs an update signed with the same key as what's
+installed, so a Play copy and a GitHub copy can't replace each other (Dec 2026: beta.5 from Play wouldn't install over
+a GitHub test build until it was uninstalled). Within a channel it just works: every Play release installs over the
+last Play one, every GitHub `.apk` over the last `.apk` (versionCode always goes up: it comes from package.json).
+
+To test new builds on a phone that has the Play version, send them through Play too: upload the `.aab` to the
+**Internal testing** track (available to listed testers within minutes, installs over the Play copy). Not
+**Internal app sharing**: Google re-signs those with a different key again. The workflow could upload to Internal
+testing by itself with a Play service account (a JSON key as a repository secret); not set up yet.
