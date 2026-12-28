@@ -9,6 +9,19 @@ export const CHANGES_URL = 'https://www.ditdahdeck.com/changes.html';
 /** What's new, at that version's heading (the site makes "1.0.0-beta.3" into #100-beta3). */
 export const changesUrl = (version: string) => `${CHANGES_URL}#${version.toLowerCase().replace(/[^a-z0-9_-]/g, '')}`;
 
+/** DitDahDeck's Google Play listing: the Play Store app first, the web page if there's no Play Store. */
+export const PLAY_ID = 'com.ditdahdeck.app';
+export const PLAY_APP_URL = `market://details?id=${PLAY_ID}`;
+export const PLAY_WEB_URL = `https://play.google.com/store/apps/details?id=${PLAY_ID}`;
+/** The installer Google Play reports itself as. */
+export const PLAY_INSTALLER = 'com.android.vending';
+/**
+ * Where "Get it" should go. A copy installed from Google Play updates only through Play (an .apk is signed with a
+ * different key and won't install over it, and Play's rules don't allow a Play app to point at other downloads);
+ * an .apk from the website, and the desktop apps, get the download page.
+ */
+export const updateFrom = (android: boolean, installer: string): 'play' | 'web' => (android && installer === PLAY_INSTALLER ? 'play' : 'web');
+
 export interface VersionInfo { version: string; date?: string; notes?: string; url?: string }
 
 /** -1, 0 or 1, comparing versions the semver way: numbers numerically ("0.50.10" > "0.50.9"), and a beta comes

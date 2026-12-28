@@ -1,6 +1,6 @@
 // "A newer version is out": a bar with Get it / Later / Skip, and the Check for Updates menu item.
-import { openUrl } from '../android';
-import { changesUrl, checkForUpdate, compareVersions, latestVersion, RELEASES_URL } from '../update';
+import { installSource, isAndroid, openPlay, openUrl } from '../android';
+import { changesUrl, checkForUpdate, compareVersions, latestVersion, PLAY_APP_URL, PLAY_WEB_URL, RELEASES_URL, updateFrom } from '../update';
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -18,13 +18,15 @@ export async function checkUpdates(manual: boolean, d: UpdateDeps) {
   }
   const v = await checkForUpdate(d.version, dismissed);
   if (!v || document.getElementById('updBar')) return;
+  const from = updateFrom(isAndroid(), await installSource());
+  if (document.getElementById('updBar')) return;
   const bar = document.createElement('div');
   bar.id = 'updBar'; bar.className = 'updbar';
-  bar.innerHTML = `<span>DitDahDeck ${esc(v.version)} is out (you have ${esc(d.version)}).</span><button type="button" class="sm primary" data-u="get">Get it</button><button type="button" class="sm" data-u="new">What's new</button><button type="button" class="sm" data-u="later">Later</button><button type="button" class="sm" data-u="skip">Skip this version</button>`;
+  bar.innerHTML = `<span>DitDahDeck ${esc(v.version)} is out (you have ${esc(d.version)}).</span><button type="button" class="sm primary" data-u="get">${from === 'play' ? 'Update in Play Store' : 'Get it'}</button><button type="button" class="sm" data-u="new">What's new</button><button type="button" class="sm" data-u="later">Later</button><button type="button" class="sm" data-u="skip">Skip this version</button>`;
   bar.addEventListener('click', (e) => {
     const k = (e.target as HTMLElement).closest<HTMLElement>('[data-u]')?.dataset.u;
     if (!k) return;
-    if (k === 'get') void openUrl(v.url || RELEASES_URL);
+    if (k === 'get') void (from === 'play' ? openPlay(PLAY_APP_URL, PLAY_WEB_URL) : openUrl(v.url || RELEASES_URL));
     if (k === 'new') { void openUrl(changesUrl(v.version)); return; }
     if (k === 'skip') { try { localStorage.setItem('dd.updDismissed', v.version); } catch { /* storage off */ } }
     bar.remove();

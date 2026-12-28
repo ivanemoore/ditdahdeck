@@ -2,6 +2,9 @@
 
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
+## Next version
+- **Android: a new version installed from Google Play opens the Play Store.** On a copy installed from Google Play, the "newer version is out" bar's button is now **Update in Play Store** and opens DitDahDeck's Play listing. Before, it went to the GitHub download, whose .apk can't install over a Play copy. A copy installed from the website's .apk still gets the download page.
+
 ## 1.0.0-beta.6
 - **FT8 hunting: New references in Custom…** Tick it to answer activators at a park, summit… you haven't worked (any program, or the one chosen next to Activators), alongside your other Custom rules. It counts even for a station you've worked before at another reference, and these are answered ahead of new grids. With either New references hunt, an activator you worked earlier today who has moved on to a park you haven't worked is called again (before, being worked today on the band ruled them out).
 - **Band activity: Match my Custom hunt.** A filter that shows only the decodes the Custom hunt would answer (its rules, lists, worked-on-band and signal limits, new references), so the list and what gets called line up. Stations calling you always show.

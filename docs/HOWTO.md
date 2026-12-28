@@ -1115,7 +1115,8 @@ On a phone the frequency is at the top and spots are cards. Settings → Display
   Android's Google backup copies them to your Google account. On a new or reset phone, DitDahDeck offers to put the
   log back. Settings → Sync & backup → Log backups shows the last backup and has **Save a copy to Drive…**.
 - **New versions:** DitDahDeck says when a newer version is out, with a button to get it (turn this off in
-  Settings → Display → Phone). After an update, **What's new** lists the changes since the version you had, in the
+  Settings → Display → Phone). On Android, a copy installed from Google Play gets **Update in Play Store**, which
+  opens DitDahDeck in the Play Store; a copy installed from the website's .apk gets the download page. After an update, **What's new** lists the changes since the version you had, in the
   app (it works offline), with the full changelog a tap away.
 - **Wallpaper colors:** on Android 12 and newer, **Use the phone's wallpaper colors** gives DitDahDeck the accent
   color of your wallpaper.

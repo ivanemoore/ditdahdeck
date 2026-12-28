@@ -126,3 +126,5 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | **Manual:** on a Mac: first Listen asks for the microphone; the local network prompt appears for PoLo / rigctld / fldigi on another machine; no safeStorage warning in Terminal at start-up; Drive sync still signed in after updating | On the Mac (safeStorage and Drive sync passed Dec 27) | Dec 2026 Mac review |
 | **Manual:** Linux: CAT, FT8 receive and transmit, uploads, with the user in the dialout group | On the air | Dec 2026 |
 | **Manual:** Android: FT8, FT4, RTTY, PSK31, Olivia, JS8, Feld Hell and CW by tone heard by another station or PSK Reporter | On the air | Dec 2026 |
+| Android: the update bar sends a Google Play copy to the Play Store, an .apk copy and the desktop to the download page | `tests/updatefrom.ts` | Dec 2026: Get it sent Play users to the GitHub .apk |
+| **Manual:** Android from Play: when a newer version is out, Update in Play Store opens DitDahDeck in the Play Store app | On the phone | Dec 2026 |

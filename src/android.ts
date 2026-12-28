@@ -112,6 +112,16 @@ export async function openUrl(url: string) {
   if (isAndroid()) { try { await dev().openUrl({ url }); return; } catch { /* fall through */ } }
   window.open(url, '_blank', 'noopener');
 }
+/** Which app installed DitDahDeck ("com.android.vending" is Google Play); "" off Android or if it can't tell. */
+export async function installSource(): Promise<string> {
+  if (!isAndroid()) return '';
+  try { return ((await dev().installSource()) as { installer?: string }).installer ?? ''; } catch { return ''; }
+}
+/** Opens a Play Store listing in the Play Store app, or on the web if there's no Play Store app. */
+export async function openPlay(appUrl: string, webUrl: string) {
+  if (isAndroid()) { try { await dev().openUrl({ url: appUrl }); return; } catch { /* no Play Store app */ } }
+  await openUrl(webUrl);
+}
 export interface SystemColors { accent?: string; accent2?: string; accentAlt?: string; tertiary?: string; bg?: string; panel?: string; line?: string; text?: string; dim?: string }
 /** Android 12+ wallpaper colors ("Material You"); empty elsewhere. */
 export async function systemColors(): Promise<SystemColors> {

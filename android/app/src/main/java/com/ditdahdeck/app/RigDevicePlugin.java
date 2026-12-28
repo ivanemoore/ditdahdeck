@@ -551,6 +551,20 @@ public class RigDevicePlugin extends Plugin {
             call.resolve();
         } catch (Exception e) { call.reject("Couldn't open the link"); }
     }
+    /** Which app installed DitDahDeck ("com.android.vending" for Google Play; "" or a file manager for an .apk). */
+    @PluginMethod
+    public void installSource(PluginCall call) {
+        JSObject r = new JSObject();
+        String src = null;
+        try {
+            PackageManager pm = getContext().getPackageManager();
+            String pkg = getContext().getPackageName();
+            if (Build.VERSION.SDK_INT >= 30) src = pm.getInstallSourceInfo(pkg).getInstallingPackageName();
+            else src = pm.getInstallerPackageName(pkg);
+        } catch (Exception e) { /* unknown: treated as not from Play */ }
+        r.put("installer", src == null ? "" : src);
+        call.resolve(r);
+    }
     /** Android 12+ wallpaper ("Material You") colors, as #rrggbb. */
     @PluginMethod
     public void systemColors(PluginCall call) {
