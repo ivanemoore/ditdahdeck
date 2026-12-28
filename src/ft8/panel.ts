@@ -1307,7 +1307,9 @@ export function initFt8(deps: Ft8Deps) {
       if (!auto) mineNote(`Can't call ${p.from}: FT8 can't carry two portable or nonstandard calls (yours and theirs) in one message`);
       return;
     }
+    const run = qso.cqMode && qso.stage !== 'idle'; // clicking a caller during a CQ run: back to CQ after it
     qso = answer(p, d.snr, d.freq, deps.settings().myCall);
+    qso.cqMode = run;
     qsoStart = d.slot;
     txEven = !engine.isEven(d.slot);
     $<HTMLSelectElement>('f8Even').value = txEven ? '1' : '0';

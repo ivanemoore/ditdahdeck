@@ -66,5 +66,13 @@ q = answer(parse('K7STY N0XYZ EM12'), -9, 700, 'K7STY');
 ok(q.stage === 'report' && txMessage(q, me) === 'N0XYZ K7STY -09', 'clicking a station calling me with a grid → send report');
 q = answer(parse('W1AW N0XYZ EM12'), -9, 700, 'K7STY');
 ok(q.stage === 'call' && txMessage(q, me) === 'N0XYZ K7STY DM43', 'clicking a station working someone else → call it');
+// Answering a station that called us (while hunting, or from the line of callers) must not turn on a CQ run:
+// cqMode would make the app call CQ when the QSO ends (Dec 2026: Hunt Custom started calling CQ after W4DOU).
+for (const m of ['K7STY N0XYZ EM12', 'K7STY N0XYZ R-09', 'K7STY N0XYZ -05']) {
+  q = answer(parse(m), -9, 700, 'K7STY');
+  ok(!q.cqMode, `answering "${m}" doesn't start a CQ run`);
+  while (q.stage !== 'done' && q.stage !== 'idle') { q = onDecode(q, parse('K7STY N0XYZ RR73'), -9, 700, 'K7STY'); q = afterTx(q, 5); }
+  ok(!q.cqMode, `…and after the QSO ends there's no CQ to go back to ("${m}")`);
+}
 console.log(failed ? `\n${failed} FAILED` : '\nAll FT8 sequencer tests passed');
 (globalThis as any).process.exit(failed ? 1 : 0);

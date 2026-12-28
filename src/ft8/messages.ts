@@ -149,9 +149,10 @@ export function answer(p: Parsed, snr: number, freq: number, myCall = ''): Qso {
   q.partner = p.from; q.partnerGrid = p.grid; q.sentSnr = snr; q.rxFreq = freq; q.stage = 'call';
   // If they were already calling us, pick up where they are, like WSJT-X does.
   if (myCall && p.to === myCall.toUpperCase()) {
-    if (p.kind === 'GRID' || p.kind === 'CALLS') { q.stage = 'report'; q.cqMode = true; }
+    // Not cqMode: that means "go back to CQ when this QSO ends", which only a CQ run should do (the caller keeps it).
+    if (p.kind === 'GRID' || p.kind === 'CALLS') q.stage = 'report';
     else if (p.kind === 'REPORT') { q.rcvdReport = p.report; q.stage = 'rreport'; }
-    else if (p.kind === 'RREPORT') { q.rcvdReport = p.report; q.stage = 'rr73'; q.cqMode = true; q.logReady = true; }
+    else if (p.kind === 'RREPORT') { q.rcvdReport = p.report; q.stage = 'rr73'; q.logReady = true; }
   } else if (p.kind === 'REPORT' && !myCall) { q.rcvdReport = p.report; q.stage = 'rreport'; }
   return q;
 }

@@ -130,3 +130,4 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | **Manual:** Android from Play: when a newer version is out, Update in Play Store opens DitDahDeck in the Play Store app | On the phone | Dec 2026 |
 | Android FCC database builder gives the same lines as the desktop one; the button shows on Android | `tests/fccandroid.ts` (javac) | Dec 2026: Download US database (FCC) missing on Android |
 | **Manual:** Android: Download US database (FCC) finishes, and a US call looks up offline in airplane mode | On the phone | Dec 2026 |
+| FT8: answering a station that called you (hunting, or from the line of callers) doesn't start a CQ run when the QSO ends | `tests/ft8seq.ts` | Dec 2026: Hunt Custom started calling CQ after working W4DOU, who had called K7STY |
