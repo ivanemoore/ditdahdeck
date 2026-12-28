@@ -119,6 +119,11 @@ wspr.rocks list aren't supported yet:
   it, while 5 minutes keeps the list short and still covers a typical wait for a busy station. Time works the same
   for FT8 and FT4; lines suit a crowded band where a few minutes is hundreds of decodes. Older entries drop off the
   top (not while you're scrolled up reading them), and Clear still empties it.
+- **FT8/FT4: show Band activity through the Custom hunt.** An option in the Band activity filter menu ("Match my
+  Custom hunt") that shows only the decodes the Custom… hunt would answer: the same rules, lists, worked-on-band and
+  SNR limits, and New references. Then what's listed and what gets called line up. Editing the Custom hunt updates
+  the list right away. Stations calling you still always show, and the other filters (CQs only, hide worked) can
+  still narrow it further.
 - **Type a frequency straight into the display.** Today it's double-click / double-tap or press-and-hold (a number
   pad) or ⌘G, which isn't obvious. Make a single click/tap on the frequency turn it into a text box in place (MHz or
   kHz, Enter tunes, Esc cancels), keeping per-digit tuning (scroll wheel / arrows on a digit) working, and a tooltip
