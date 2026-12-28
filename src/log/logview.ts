@@ -1,3 +1,4 @@
+import { theirActs } from '../refs/newref';
 // Logbook helpers: filtering, duplicates, day groups, distance and program roles. No DOM here.
 import { bandOf } from '../bands';
 import { distanceMiles, gridToLatLon } from '../geo';
@@ -62,7 +63,8 @@ const split = (s?: string) => (s ?? '').split(',').map((x) => x.trim()).filter(B
 /** My activation references (only ones with a reference). */
 export const myActsOf = (q: Qso) => (q.myActs?.length ? q.myActs.filter((a) => a.sig && a.ref?.trim()) : split(q.myRef).map((ref) => ({ sig: q.mySig ?? '', ref })).filter((a) => a.sig));
 /** Their references (only when the program is known). */
-export const theirActsOf = (q: Qso) => (q.theirSig ? split(q.theirRef).map((ref) => ({ sig: q.theirSig!, ref })) : []);
+/** Their programs and references, each reference with its own program (refs/newref.ts). */
+export const theirActsOf = (q: Qso) => (q.theirSig || q.theirActs?.length ? theirActs(q) : []);
 /** Programs in the log (theirs and mine), for the filter list. */
 export function programsIn(list: Qso[]): string[] {
   const s = new Set<string>();

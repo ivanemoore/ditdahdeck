@@ -52,12 +52,20 @@ export function adifToQso(r: Record<string, string>): Qso | null {
   const potaRef = r.POTA_REF || (r.SIG?.toUpperCase() === 'POTA' ? r.SIG_INFO : '');
   const theirSig = potaRef ? 'POTA' : r.SOTA_REF ? 'SOTA' : r.WWFF_REF ? 'WWFF' : r.SIG || undefined;
   const theirRef = potaRef || r.SOTA_REF || r.WWFF_REF || r.SIG_INFO || undefined;
+  // Several programs in one QSO (POTA_REF plus SIG=PARC, say): keep each reference with its program.
+  const acts: { sig: string; ref: string }[] = [];
+  const addActs = (sig: string, refs?: string) => { for (const x of (refs ?? '').split(',')) { const ref = x.trim().toUpperCase(); if (ref && !acts.some((a) => a.sig === sig && a.ref === ref)) acts.push({ sig, ref }); } };
+  addActs('POTA', potaRef);
+  addActs('SOTA', r.SOTA_REF);
+  addActs('WWFF', r.WWFF_REF);
+  if (r.SIG && r.SIG.toUpperCase() !== 'POTA') addActs(r.SIG, r.SIG_INFO);
+  const theirActs = new Set(acts.map((a) => a.sig)).size > 1 ? acts : undefined;
   return {
     id: `adif-${call}-${d}${t}-${freqHz}`, timeOn, call, freqHz, mode, submode: mode === 'SSB' ? sub || undefined : undefined,
     rstSent: r.RST_SENT ?? '', rstRcvd: r.RST_RCVD ?? '',
     name: r.NAME || undefined, qth: r.QTH || undefined, state: r.STATE || undefined, county: r.CNTY?.split(',').pop() || undefined,
     country: r.COUNTRY || undefined, grid: r.GRIDSQUARE || undefined,
-    theirSig, theirRef: theirRef?.toUpperCase(),
+    theirSig, theirRef: theirRef?.toUpperCase(), theirActs,
     myCall: r.STATION_CALLSIGN || r.OPERATOR || '', myGrid: r.MY_GRIDSQUARE || undefined,
     mySig: r.MY_POTA_REF ? 'POTA' : r.MY_SIG || undefined, myRef: r.MY_POTA_REF || r.MY_SIG_INFO || undefined,
     comment: r.COMMENT || undefined,

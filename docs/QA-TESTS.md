@@ -66,6 +66,7 @@ test:layout` also saves a screenshot of every layout scene to look over.
 
 | Check | How | Caught |
 |---|---|---|
+| A QSO with a station on several programs (PARC + POTA) counts each reference for its own program: no NEW PARK for a park worked that way; ADIF carries POTA_REF and SIG; reading it back keeps both | `tests/theiracts.ts` | Dec 2026 (K7STY): KG5EHL logged as PARC US-MS-2539,US-2539 still showed NEW PARK for US-2539 |
 | Changing band on SSB/CW, then Digital, stays on the new band | `tests/browser.ts` ("Digital after changing band in CW…") | Dec 2026: went back to the band Digital was last used on |
 | Leaving Digital while hunting asks; Keep it running leaves frequency and mode alone; Halt stops it; nothing running switches without asking | `tests/browser.ts` ("switching to SSB while hunting asks first"…) | Dec 2026: the switch retuned the radio under a running CQ/hunt |
 | **Manual:** keep FT8 running in the background, then tune away / press PTT / send CW: each stops FT8 first | On the bench (dummy load) | Dec 2026 |

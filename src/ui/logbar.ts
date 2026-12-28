@@ -2,6 +2,7 @@ import { activeRefs, activationLabel, type Settings } from '../settings';
 import { bearing, distanceMiles, gridToLatLon } from '../geo';
 import { fmtDist } from '../units';
 import { bandOf } from '../bands';
+import { spotActs } from '../refs/newref';
 import { baseCall, lookupCall, type CallInfo, type Provider } from '../lookup/callbook';
 import { lookupOffline } from '../callsigns';
 import { adifMode, defaultRst, newId, saveLog, type Qso } from '../log/qso';
@@ -222,7 +223,7 @@ async function logFt8(c: Ft8Contact): Promise<Qso | null> {
     rstSent: c.rstSent, rstRcvd: c.rstRcvd,
     name: info?.name ?? sp?.opName, qth: info?.qth, state: info?.state, county: info?.county, country: info?.country ?? c.country,
     grid: c.grid ?? info?.grid, lat: c.grid ? undefined : info?.lat, lon: c.grid ? undefined : info?.lon,
-    theirSig: sp?.sig, theirRef: sp?.refs.map((r) => r.id).join(',') || undefined,
+    theirSig: sp?.sig, theirRef: sp?.refs.map((r) => r.id).join(',') || undefined, theirActs: sp?.refs.length ? spotActs(sp) : undefined,
     mySig: activeRefs(D.settings)[0]?.sig, myRef: activationLabel(D.settings) || undefined,
     myActs: activeRefs(D.settings).length ? activeRefs(D.settings).map((a) => ({ ...a })) : undefined,
     myCall: D.settings.myCall, myGrid: D.settings.myGrid || undefined, powerW: D.st.powerW ?? undefined,
@@ -260,6 +261,8 @@ async function logQso() {
     grid: callInfo?.call === call ? callInfo.grid : undefined,
     lat: callInfo?.call === call ? callInfo.lat : undefined, lon: callInfo?.call === call ? callInfo.lon : undefined,
     theirSig: D.qSig.value || undefined, theirRef: D.qRef.value.trim().toUpperCase() || undefined,
+    // From a spot on several programs (PARC and POTA): each reference keeps its own program, unless it was edited.
+    theirActs: D.selectedSpot?.call === call && D.selectedSpot.refs.length > 1 && D.selectedSpot.refs.map((r) => r.id.toUpperCase()).join(',') === D.qRef.value.trim().toUpperCase() ? spotActs(D.selectedSpot) : undefined,
     mySig: activeRefs(D.settings)[0]?.sig, myRef: activationLabel(D.settings) || undefined,
     myActs: activeRefs(D.settings).length ? activeRefs(D.settings).map((a) => ({ ...a })) : undefined,
     myCall: D.settings.myCall, myGrid: D.settings.myGrid || undefined, powerW: D.st.powerW ?? undefined,

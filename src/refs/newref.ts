@@ -10,17 +10,46 @@ const NOUN: Record<string, string> = { POTA: 'PARK', SOTA: 'SUMMIT', WWFF: 'WWFF
 /** "NEW PARK", "NEW SUMMIT", "NEW BUNKER"… for the program's tag. */
 export const newRefLabel = (sig: string) => `NEW ${NOUN[sig] ?? sig.toUpperCase()}`;
 
-export interface RefQso { theirSig?: string; theirRef?: string }
+export interface RefQso { theirSig?: string; theirRef?: string; theirActs?: { sig: string; ref: string }[] }
+
+/** Reference formats that tell programs apart (programs not listed, like LLOTA, share POTA's and are left alone). */
+const FORMATS: [string, RegExp][] = [
+  ['PARC', /^[A-Z]{2}-[A-Z]{2,3}-\d{4}$/],
+  ['WWFF', /^[A-Z0-9]{1,4}FF-\d{4}$/],
+  ['HOTA', /^HOTA-\d+$/],
+  ['SOTA', /^[A-Z0-9]{1,4}\/[A-Z]{2}-\d{3}$/],
+  ['POTA', /^[A-Z0-9]{1,4}-\d{4,5}$/],
+];
+const OWN = new Map(FORMATS);
+/**
+ * Which program each logged reference belongs to. A QSO from a spot on several programs (PARC and POTA) was logged
+ * with one program and every reference ("PARC US-MS-2539,US-2539"): a reference that doesn't fit that program's
+ * format but fits another's (US-2539 is a POTA park) is that other program's. Programs with no format of their own
+ * keep all their references.
+ */
+export function theirActs(q: RefQso): { sig: string; ref: string }[] {
+  if (q.theirActs?.length) return q.theirActs.map((a) => ({ sig: a.sig, ref: a.ref.trim().toUpperCase() }));
+  if (!q.theirRef) return [];
+  const sig = q.theirSig || 'POTA';
+  return q.theirRef.split(',').map((r) => r.trim().toUpperCase()).filter(Boolean).map((ref) => {
+    const own = OWN.get(sig);
+    if (!own || own.test(ref) && !(sig === 'POTA' && FORMATS.slice(0, 3).some(([, re]) => re.test(ref)))) return { sig, ref };
+    const other = FORMATS.find(([, re]) => re.test(ref));
+    return { sig: other ? other[0] : sig, ref };
+  });
+}
+/** The programs and references of a spot, each reference with its own program (for the log). */
+export const spotActs = (sp: { sig: string; refs: { id: string; sig?: string }[] }) => sp.refs.map((r) => ({ sig: r.sig ?? sp.sig, ref: r.id.toUpperCase() }));
 
 /** References in the log, per program. POTA also takes logged references with no program set (older logs). */
 export function workedRefs(qsos: RefQso[]): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
   for (const q of qsos) {
-    if (!q.theirRef) continue;
-    const sig = q.theirSig || 'POTA';
-    let set = out.get(sig);
-    if (!set) out.set(sig, (set = new Set()));
-    for (const r of q.theirRef.split(',')) { const id = r.trim().toUpperCase(); if (id) set.add(id); }
+    for (const a of theirActs(q)) {
+      let set = out.get(a.sig);
+      if (!set) out.set(a.sig, (set = new Set()));
+      set.add(a.ref);
+    }
   }
   return out;
 }

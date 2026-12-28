@@ -1,3 +1,4 @@
+import { theirActs } from '../refs/newref';
 // QSO model, ADIF output and a small local log (kept as a backup on the device).
 import { bandOf } from '../bands';
 import { idbGet, idbPut } from '../store';
@@ -20,6 +21,8 @@ export interface Qso {
   grid?: string;
   theirSig?: string;    // POTA, SOTA, WWFF, ...
   theirRef?: string;    // e.g. US-1234 (comma separated for n-fers)
+  /** Each of their references with its own program, when they were on several (a spot on PARC and POTA). */
+  theirActs?: { sig: string; ref: string }[];
   mySig?: string;
   myRef?: string;       // comma-separated list of all my references (for counting/display)
   myActs?: { sig: string; ref: string }[];  // every program/reference activated (n-fers, POTA+HOTA, ...)
@@ -93,6 +96,20 @@ export function toAdifRecord(q: Qso): string {
     if (sig === 'WWFF') out += f(my ? 'MY_WWFF_REF' : 'WWFF_REF', ref);
     return out;
   };
+  // Their references: SIG / SIG_INFO for the program logged, with only its own references, and POTA_REF, SOTA_REF and
+  // WWFF_REF for those programs' references (also when they came with another program: PARC and POTA, say).
+  const theirFields = (x: Qso) => {
+    const acts = theirActs(x);
+    if (!acts.length) return '';
+    const refsOf = (sig: string) => acts.filter((a) => a.sig === sig).map((a) => a.ref);
+    const main = x.theirSig || acts[0].sig;
+    const own = refsOf(main);
+    let out = f('SIG', main) + f('SIG_INFO', (own.length ? own : acts.map((a) => a.ref)).join(','));
+    if (refsOf('POTA').length) out += f('POTA_REF', refsOf('POTA').join(','));
+    if (refsOf('SOTA').length) out += f('SOTA_REF', refsOf('SOTA')[0]);
+    if (refsOf('WWFF').length) out += f('WWFF_REF', refsOf('WWFF')[0]);
+    return out;
+  };
   return (
     f('CALL', q.call) + f('QSO_DATE', date) + f('TIME_ON', time) +
     f('FREQ', (q.freqHz / 1e6).toFixed(6)) + f('BAND', band ? `${band.name}m` : '') +
@@ -100,7 +117,7 @@ export function toAdifRecord(q: Qso): string {
     f('RST_SENT', q.rstSent) + f('RST_RCVD', q.rstRcvd) +
     f('NAME', q.name) + f('QTH', q.qth) + f('STATE', q.state) + f('CNTY', q.county && q.state ? `${q.state},${q.county}` : undefined) +
     f('COUNTRY', q.country) + f('GRIDSQUARE', q.grid) +
-    sigField(q.theirSig, q.theirRef) + myFields(q) +
+    theirFields(q) + myFields(q) +
     f('STATION_CALLSIGN', q.myCall) + f('OPERATOR', q.myCall) + f('MY_GRIDSQUARE', q.myGrid) +
     f('TX_PWR', q.powerW) + f('SRX_STRING', q.srx) + f('STX_STRING', q.stx) + f('CONTEST_ID', q.contestId) + f('COMMENT', q.comment) + '<EOR>'
   );

@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **NEW PARK no longer shows for a park you've worked through another program's spot.** A station on PARC and POTA at once was logged as "PARC US-MS-2539,US-2539", so US-2539 didn't count as a worked POTA park and kept its NEW PARK tag. Each reference now counts for its own program (existing log entries included: a reference that fits another program's format, like a POTA park under PARC, counts for that program). New QSOs from such spots keep each reference's program, and ADIF exports carry POTA_REF for the POTA park as well as SIG / SIG_INFO for the other program.
 - **PARC: spots and logs the usual way for now.** The PARC API key is hidden in Settings and isn't used: PARC spots go through Spothole or a DX cluster like the other programs, and PARC logs are saved for upload on parc-community.com. (Direct PARC spotting and log upload come back in a later version.)
 - **Building it yourself:** packaging (electron-builder) without building the app first now stops with a clear message instead of making an app whose window stays blank ("ERR_FILE_NOT_FOUND … dist/index.html").
 - **Linux: opening an .adi from the file manager works.** Linux desktops pass the file as a file:// address, which DitDahDeck didn't understand ("Couldn't open the file"); it's turned into the file's path now (names with spaces included). The guide says how to open .adi files on Linux (Open With → DitDahDeck, or drag onto the window).

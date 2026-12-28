@@ -66,7 +66,7 @@ import { clearTileCache, tileCacheStats } from './maptiles';
 import { renderSavedAreas } from './ui/offlineui';
 import { forgetAllAreas } from './offlinemaps';
 import { initDigiStrip, radioAudioDevice } from './ui/digistrip';
-import { isNewRef, newRefLabel, newRefsOf, workedRefs, type NewRefCtx } from './refs/newref';
+import { isNewRef, newRefLabel, newRefsOf, spotActs, theirActs, workedRefs, type NewRefCtx } from './refs/newref';
 import { openControlCheck } from './ui/controlcheck';
 import { toneTxBusy } from './cwtone';
 import { hubState, onAudioHealth, reopen as reopenRadioAudio, setHubLog, useRadioAudio, type AudioUse } from './audiohub';
@@ -839,7 +839,7 @@ function huntedParks(): Set<string> {
   const all = allQsos();
   if (huntedCache && huntedCache.n === all.length + importedParks.length) return huntedCache.set;
   const set = new Set(importedParks);
-  for (const q of all) if (q.theirRef && (q.theirSig === 'POTA' || !q.theirSig)) for (const r of q.theirRef.split(',')) set.add(r.trim().toUpperCase());
+  for (const q of all) for (const a of theirActs(q)) if (a.sig === 'POTA') set.add(a.ref); // also POTA parks logged with another program (a PARC + POTA spot)
   huntedCache = { n: all.length + importedParks.length, set };
   return set;
 }
@@ -1888,6 +1888,7 @@ async function onCompanionPacket(port: number, data: Uint8Array) {
   const full: Qso = {
     ...q, id: newId(), myCall: q.myCall || settings.myCall, myGrid: q.myGrid || settings.myGrid || undefined,
     theirSig: q.theirSig ?? sp?.sig, theirRef: q.theirRef ?? (sp?.refs.map((r) => r.id).join(',') || undefined),
+    theirActs: q.theirActs ?? (!q.theirRef && sp?.refs.length ? spotActs(sp) : undefined),
     mySig: q.mySig ?? activeRefs(settings)[0]?.sig, myRef: q.myRef ?? (activationLabel(settings) || undefined),
     myActs: q.myActs ?? (activeRefs(settings).length ? activeRefs(settings).map((a) => ({ ...a })) : undefined),
     powerW: q.powerW ?? st.powerW ?? undefined,
