@@ -144,7 +144,7 @@ wspr.rocks list aren't supported yet:
     leave the radio transmitting: stop when the companion goes quiet, if it was the one that started it.
   - **Security:** only on your own network by default, paired once with a code shown on the desktop, nothing
     reachable from the internet unless you set that up yourself. Keys and passwords stay on the desktop.
-  - **How:** a local connection from the desktop app (it already runs a small local server for companion apps), or
+  - **How:** a new local connection served by the desktop app (today it only listens for UDP from WSJT-X and JS8Call), or
     through the sync account; the Android app already has most of the screens to reuse.
 - **Type a frequency straight into the display.** Today it's double-click / double-tap or press-and-hold (a number
   pad) or ⌘G, which isn't obvious. Make a single click/tap on the frequency turn it into a text box in place (MHz or
