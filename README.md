@@ -15,7 +15,7 @@ This exists because I wanted something that worked for me with the things I want
 Expect it to have issues here and there.
 
 **New here? Read the [How-To guide](docs/HOWTO.md)**: it walks through setup, hunting, activating, FT8, the
-logbook and uploads, with screenshots.
+logbook and uploads, with screenshots. Quick question? See the **[FAQ](docs/FAQ.md)**.
 
 <p align="center"><img src="docs/howto/05-digital.png" alt="DitDahDeck on the Digital (FT8) screen during a POTA activation" width="900"></p>
 
