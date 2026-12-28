@@ -105,10 +105,6 @@ wspr.rocks list aren't supported yet:
 - **WSPR-15** (15-minute cycles) is old and hardly used now; FST4W-900 replaced it. Not planned unless asked for.
 
 ## Other ideas
-- **Desktop: move to Electron's async safeStorage.** Electron warns at start-up that `safeStorage.isEncryptionAvailable`
-  and `safeStorage.decryptString` are deprecated: use `isAsyncEncryptionAvailable` / `decryptStringAsync` (and the
-  async encrypt) for the passwords and keys kept on the computer, keeping existing saved values readable. (The
-  `IOBluetoothDeviceInquiry` line on the Mac is macOS logging from the Bluetooth scan, not an error.)
 - **Desktop: more than one window, across monitors.** Open the logbook, the map, the spot list, the Digital screen
   (decodes and waterfall), the CW panel or the Activate page in windows of their own, and place them on whichever
   monitors you have, in any mix (logbook and map on one screen, FT8 and the waterfall on another). Each window

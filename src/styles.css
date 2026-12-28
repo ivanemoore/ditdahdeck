@@ -194,6 +194,7 @@ dialog h3 { font-size: 13px; color: var(--accent); margin: 16px 0 2px; }
   .pwr input { width: 70px; }
   .spots td.wide { width: auto; }
   .spots th:nth-child(8), .spots td:nth-child(8) { display: none; }
+  .spots td, .spots th { padding-left: 5px; padding-right: 5px; } /* the Log and Hide buttons fit beside the map (they sat under it at 1024 px) */
 }
 
 /* ---------- Phone ---------- */
@@ -2019,11 +2020,12 @@ tr.flashrow td { animation: flashrow 2.4s ease-out; }
   .kbdwho #kbdCall { min-width: 64px; flex: none; }
 }
 
-/* Map and logbook in one pane: the map stays inside its share. Its 200 px minimum (and the activity table under it)
+/* The map stays inside its pane (with the logbook, inside its share). Its 200 px minimum (and the activity table under it)
    used to spill over the logbook's header and filters when the map's share was dragged small. */
-.map-pane.dual > .view-map { overflow: hidden; grid-template-rows: minmax(60px, 1fr) minmax(0, auto); }
-.map-pane.dual > .view-map #map { min-height: 0; }
-.map-pane.dual > .view-map > .activity { overflow: hidden; }
+.map-pane > .view-map { overflow: hidden; grid-template-rows: minmax(min(120px, 100%), 1fr) minmax(0, auto); }
+.map-pane > .view-map #map { min-height: 0; }
+.map-pane > .view-map > .activity { overflow: hidden; }
+/* (The same on its own: in a short window, e.g. 1024 × 700 with the CW panel open, the map ran over the band table.) */
 
 /* Landscape phone (wide but short, e.g. 915 × 412): the desktop layout doesn't fit in the height, so the page
    scrolls as a whole instead of squeezing the spot list to one row and pushing the log bar, the Band activity

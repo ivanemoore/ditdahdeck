@@ -3,6 +3,11 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Desktop: rigctld, FLRig and fldigi connections work.** The desktop app's TCP connections (used for rigctld, FLRig and fldigi's XML-RPC) failed every time with "net is not defined"; they never worked on Mac, Windows or Linux.
+- **Mac (and Windows/Linux): ⌘↓ / ⌘↑ and ⌘] / ⌘[ in a text box no longer retune the radio.** Typing a note, a comment or a macro, ⌘↓ / ⌘↑ moved to the next spot and tuned to it; they now move to the end / start of the text, and the band keys do nothing there.
+- **Mac: no more safeStorage warning at start-up.** The Google sign-in for Drive sync is kept with Electron's newer (asynchronous) Keychain calls; a sign-in saved by an earlier version still works.
+- **Mac: a local-network message** for macOS's permission prompt, used when DitDahDeck talks to PoLo, WSJT-X, rigctld, FLRig or fldigi on your network.
+- **Small windows (around 1024 × 700):** the map no longer runs over the band table under it (in CW especially), and the spot list's Log and Hide buttons fit beside the map instead of sitting under it.
 - **SSB / CW / Digital keep the band you're on.** FT8 on 40 m → SSB → change to 20 m → Digital is now FT8 on 20 m (14.074); before, Digital went back to the band it was last used on.
 - **Leaving Digital while FT8/FT4 is busy asks first.** Calling CQ, hunting or in a QSO, switching to SSB or CW asks: Stop it and switch, Keep it running, or Stay on Digital. Kept running, it carries on in the background with the radio's frequency, data mode and power left alone (only the screen changes), and a bar shows it's running, with Halt and Back to Digital. Tuning away, PTT, CW or a voice memory stops it first. Before, the switch retuned the radio and changed its mode under a running CQ or hunt.
 - **Band activity: Match my Custom hunt.** A filter that shows only the decodes the Custom hunt would answer (its rules, lists, worked-on-band and signal limits, new references), so the list and what gets called line up. Stations calling you always show.

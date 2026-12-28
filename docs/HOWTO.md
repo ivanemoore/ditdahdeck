@@ -32,6 +32,10 @@ from the computer app connected to an FT-710 during a POTA activation; the phone
 2. Open it and drag DitDahDeck to Applications.
 3. The first time you open it, macOS refuses (the app isn't signed with an Apple Developer ID yet). Go to
    **System Settings → Privacy & Security** and press **Open Anyway**. You only do this once per version.
+4. The first time DitDahDeck listens to the radio, macOS asks whether it may use the **microphone** (that's the
+   radio's USB audio): allow it. If you said no, turn it on in System Settings → Privacy & Security → Microphone.
+   The first time it talks to a logging program or rig-control server on your network (PoLo, rigctld, FLRig, fldigi),
+   macOS may ask about the **local network**: allow it too. The FT-710 and G90 need no driver on a current macOS.
 
 > **Windows** has been used on the air with an FT-710 (Windows 11 on ARM): CAT control, FT8 receive and transmit
 > with PSK Reporter reports. **Linux** has been used on the air with a G90 (a Linux laptop): CAT control, FT8 receive and
@@ -1132,7 +1136,7 @@ and the activation count flashes on the taskbar instead of the Dock.
 | ⌘. | **Stop transmitting** (PTT off, FT8, CW and voice stopped) |
 | ⌘G | Type a frequency |
 | ⌘] / ⌘[ | Band up / down |
-| ⌘↓ / ⌘↑ | Next / previous spot (tunes to it) |
+| ⌘↓ / ⌘↑ | Next / previous spot (tunes to it). In a text box they stay in the text (to its end / start), and ⌘] / ⌘[ do nothing there, so typing never retunes the radio |
 | ⌘F | Find a call or reference |
 | ⌘1 … ⌘7 | Spots, Map, Logbook, Calendar, Waterfall, Activate, Digital |
 | ⌘I / ⌘E / ⌘⇧E | Import ADIF / export ADIF / export Cabrillo |

@@ -78,6 +78,16 @@ async function main() {
       ok((await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.log.v1') ?? '[]').length)) === 1, 'logging a QSO saves it');
       await pg.click('#btnLogbook'); await pg.waitForTimeout(400);
       ok((await pg.textContent('#logView'))!.includes('W1AW'), 'the QSO shows in the logbook');
+      // Mac review (Dec 2026): ⌘↓ / ⌘↑ (Ctrl in the browser) in a text box move in the text; they mustn't change spot or band.
+      {
+        const fr = () => pg.evaluate(() => document.querySelector('.freq')!.textContent);
+        const f0 = await fr();
+        await pg.fill('#qNotes', 'tnx fer call'); await pg.evaluate(() => (document.getElementById('qNotes') as HTMLInputElement).setSelectionRange(0, 0));
+        await pg.press('#qNotes', 'Control+ArrowDown'); await pg.press('#qNotes', 'Control+BracketRight'); await pg.waitForTimeout(500);
+        const pos = await pg.evaluate(() => (document.getElementById('qNotes') as HTMLInputElement).selectionStart);
+        ok(pos === 12 && (await fr()) === f0, `next-spot / band keys in a text box stay in the text (caret ${pos}, frequency unchanged)`);
+        await pg.fill('#qNotes', '');
+      }
       // Contacts made before the activation was set up: select them and put them in one.
       await pg.fill('#qCall', 'K1ABC'); await pg.click('#btnLog'); await pg.waitForTimeout(300);
       await pg.check('#logSelAll'); await pg.waitForTimeout(200);

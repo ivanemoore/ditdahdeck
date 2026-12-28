@@ -69,7 +69,8 @@
       "extendInfo": {
         "NSMicrophoneUsageDescription": "DitDahDeck listens to your radio's audio for FT8 and CW decoding.",
         "NSLocationUsageDescription": "DitDahDeck can set your grid square from your current location.",
-        "NSLocationWhenInUseUsageDescription": "DitDahDeck can set your grid square from your current location."
+        "NSLocationWhenInUseUsageDescription": "DitDahDeck can set your grid square from your current location.",
+        "NSLocalNetworkUsageDescription": "DitDahDeck talks to logging programs (WSJT-X, JS8Call, PoLo), rig-control servers (rigctld, FLRig, fldigi) and network radios on your local network."
       },
       "gatekeeperAssess": false,
       "entitlements": "build/entitlements.mac.plist",

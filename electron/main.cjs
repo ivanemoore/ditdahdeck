@@ -3,6 +3,7 @@ const { app, BrowserWindow, ipcMain, session, shell, dialog, Menu, Tray, Notific
 const path = require('path');
 const fs = require('fs');
 const dgram = require('dgram');
+const net = require('net'); // TCP for rigctld, FLRig and fldigi (tcp-open below); it was missing, so those failed on every computer
 
 // ---- Data folder: "DitDahDeck" (it was "RigDeck"). The first time, copy the old folder across; the old one stays
 // as it was, as a backup. Lock files and caches aren't copied.
@@ -142,7 +143,6 @@ ipcMain.on('serial-port-chosen', (_e, portId) => {
 
 /** Short telnet session with a DX cluster: log in with the callsign, send the lines, return the text that came back. */
 ipcMain.handle('cluster-telnet', (_e, host, port, login, lines) => new Promise((resolve, reject) => {
-  const net = require('net');
   const so = net.createConnection({ host: String(host), port: Number(port) || 23 });
   let out = '', step = 0, timer = null;
   const done = () => { clearTimeout(timer); try { so.write('bye\r\n'); } catch { /* closed */ } setTimeout(() => so.destroy(), 300); resolve(out); };
@@ -513,16 +513,25 @@ ipcMain.handle('open-path', (_e, which) => {
 // back to, and PKCE). The refresh token is kept encrypted with the Mac's Keychain (Electron safeStorage).
 const { safeStorage } = require('electron');
 const googleFile = () => path.join(app.getPath('userData'), 'google-signin.bin');
-function loadGoogle() {
+// Electron's asynchronous safeStorage (the synchronous calls are deprecated and warned about at start-up). Files saved
+// by earlier versions with encryptString still decrypt; one saved in plain text (no Keychain) still reads.
+async function loadGoogle() {
+  let raw;
+  try { raw = fs.readFileSync(googleFile()); } catch { return null; }
   try {
-    const raw = fs.readFileSync(googleFile());
-    const text = safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(raw) : raw.toString('utf8');
-    return JSON.parse(text);
-  } catch { return null; }
+    if (await safeStorage.isAsyncEncryptionAvailable()) {
+      const r = await safeStorage.decryptStringAsync(raw);
+      const o = JSON.parse(r.result);
+      if (r.shouldReEncrypt) await saveGoogle(o).catch(() => undefined); // the key was rotated: save it again
+      return o;
+    }
+  } catch { /* not encrypted (saved without the Keychain), or unreadable: try plain text */ }
+  try { return JSON.parse(raw.toString('utf8')); } catch { return null; }
 }
-function saveGoogle(o) {
+async function saveGoogle(o) {
   const text = JSON.stringify(o);
-  fs.writeFileSync(googleFile(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text) : Buffer.from(text, 'utf8'), { mode: 0o600 });
+  const data = (await safeStorage.isAsyncEncryptionAvailable()) ? await safeStorage.encryptStringAsync(text) : Buffer.from(text, 'utf8');
+  fs.writeFileSync(googleFile(), data, { mode: 0o600 });
 }
 let accessCache = null;   // { token, email, until }
 const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -553,7 +562,7 @@ function browserSignIn(clientId, clientSecret, scope) {
         if (!hasScope(j, scope)) throw new Error(NO_DRIVE);
         if (!j.refresh_token) throw new Error('Google didn\'t give DitDahDeck lasting access; try again.');
         const email = emailFromIdToken(j.id_token || '');
-        saveGoogle({ refresh: j.refresh_token, email, clientId });
+        await saveGoogle({ refresh: j.refresh_token, email, clientId });
         accessCache = { token: j.access_token, email, until: Date.now() + (j.expires_in - 60) * 1000 };
         page('Signed in. You can close this tab and go back to DitDahDeck.');
         done(null, { token: j.access_token, email });
@@ -579,7 +588,7 @@ function browserSignIn(clientId, clientSecret, scope) {
 ipcMain.handle('google-token', async (_e, interactive, clientId, clientSecret, scope) => {
   if (!clientId) throw new Error('Sync isn\'t set up in this build of DitDahDeck yet.');
   if (accessCache && accessCache.until > Date.now()) return { token: accessCache.token, email: accessCache.email };
-  const saved = loadGoogle();
+  const saved = await loadGoogle();
   if (saved && saved.refresh && saved.clientId === clientId) {
     let noDrive = false;   // signed in earlier without Drive access: ask again (Sync now) rather than reuse it
     try {
@@ -594,7 +603,7 @@ ipcMain.handle('google-token', async (_e, interactive, clientId, clientSecret, s
   return browserSignIn(clientId, clientSecret, scope);
 });
 ipcMain.handle('google-signout', async () => {
-  const saved = loadGoogle();
+  const saved = await loadGoogle();
   accessCache = null;
   try { fs.unlinkSync(googleFile()); } catch { /* not there */ }
   if (saved && saved.refresh) { try { await webFetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(saved.refresh)}`, { method: 'POST' }); } catch { /* offline */ } }

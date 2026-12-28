@@ -2517,6 +2517,19 @@ phone = initPhone({
 $('#phBattBtn').addEventListener('click', () => { void askBatteryExempt(); setTimeout(fillSettingsForm, 4000); });
 
 // ---------- Desktop: menu bar, shortcuts, Dock, notifications, quit safety (src/desktop.ts) ----------
+/** The keyboard is in a text box (where ⌘↑ / ⌘↓ / ⌘[ / ⌘] are the text's own keys). */
+function inText(): boolean {
+  const t = document.activeElement as HTMLElement | null;
+  if (!t) return false;
+  if (t instanceof HTMLInputElement) return !['checkbox', 'radio', 'range', 'button', 'submit', 'color', 'file'].includes(t.type);
+  return !!t.closest('textarea, [contenteditable]');
+}
+/** ⌘↓ / ⌘↑ in a text box: to the end / start of its text (what the key would have done without the menu). */
+function textEnd(end: boolean): boolean {
+  const t = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
+  if (t && typeof t.setSelectionRange === 'function') { const n = end ? t.value.length : 0; try { t.setSelectionRange(n, n); } catch { /* not a text type */ } }
+  return true;
+}
 /** Next or previous spot in the list as shown, tuning to it. */
 function stepSpot(dir: number): boolean {
   const rows = [...document.querySelectorAll<HTMLElement>('#spotRows tr[data-spot]')];
@@ -2578,10 +2591,12 @@ const desktop = initDesktop({
       case 'log': return click('btnLog');
       case 'spotme': return click('btnSpotMe');
       case 'keypad': openKeypad(); return !!st.connected;
-      case 'band-up': return stepBand(1);
-      case 'band-down': return stepBand(-1);
-      case 'next-spot': return stepSpot(1);
-      case 'prev-spot': return stepSpot(-1);
+      // In a text box these keys belong to the text (⌘↑ / ⌘↓ move to the start / end): they mustn't retune the radio
+      // while you type a macro, a note or a comment.
+      case 'band-up': return inText() ? true : stepBand(1);
+      case 'band-down': return inText() ? true : stepBand(-1);
+      case 'next-spot': return inText() ? textEnd(true) : stepSpot(1);
+      case 'prev-spot': return inText() ? textEnd(false) : stepSpot(-1);
       case 'view-spots': return showView('spots');
       case 'view-map': return showView('map');
       case 'view-log': return showView('log');

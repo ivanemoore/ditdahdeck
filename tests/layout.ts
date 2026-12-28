@@ -37,6 +37,7 @@ const SMALLPHONE = { width: 360, height: 740 }, PHONELAND = { width: 915, height
 const tab = (t: string) => `document.querySelector('#phoneTabs [data-tab=${t}]')?.click()`;
 // Found in the Android review (Dec 2026):
 const ONE_ROW = (sel: string, max: number) => `(() => { const e = document.querySelector('${sel}'); return e && e.offsetParent && e.getBoundingClientRect().height > ${max} ? ['${sel} wraps onto more than one row (' + Math.round(e.getBoundingClientRect().height) + ' px)'] : []; })()`;
+const SPOTS_FIT = `(() => { const t = document.querySelector('table.spots'), p = document.querySelector('.spots-pane'); if (!t || !t.offsetParent) return []; const tw = t.getBoundingClientRect().width, pw = p.clientWidth; return tw > pw + 2 ? ['the spot table is ' + Math.round(tw) + ' px in a ' + pw + ' px pane: Log and Hide sit out of view'] : []; })()`;
 const PANE_ACROSS_TOP = `(() => { const e = document.querySelector('.map-pane'); if (!e || !e.offsetParent) return ['no map pane']; const r = e.getBoundingClientRect(); return r.width < innerWidth * 0.9 ? ['the map pane is a ' + Math.round(r.width) + ' px strip, not across the top'] : []; })()`;
 const SCENES: Scene[] = [
   { name: 'desktop main screen', viewport: DESK },
@@ -76,6 +77,12 @@ const SCENES: Scene[] = [
   { name: 'tablet portrait FT8 with the map', viewport: TABPORT, mobile: true, steps: [digi('FT8'), mapAndLog] },
   { name: 'tablet landscape main screen', viewport: TABLAND, mobile: true },
   { name: 'tablet landscape FT8', viewport: TABLAND, mobile: true, steps: [digi('FT8')] },
+  // The Mac (Dec 2026 review): a small window, Split View (half the screen) and a MacBook Air full screen.
+  { name: 'Mac small window CW (1024 × 700)', viewport: { width: 1024, height: 700 }, steps: [op('cw')], expect: SPOTS_FIT },
+  { name: 'Mac small window main screen (1024 × 700)', viewport: { width: 1024, height: 700 }, expect: SPOTS_FIT },
+  { name: 'Mac Split View (735 × 900)', viewport: { width: 735, height: 900 } },
+  { name: 'Mac Split View FT8 (735 × 900)', viewport: { width: 735, height: 900 }, steps: [digi('FT8')] },
+  { name: 'MacBook Air full screen, FT8 with map + logbook (1470 × 920)', viewport: { width: 1470, height: 920 }, steps: [digi('FT8'), mapAndLog], place: 'below' },
 ];
 
 /** Controls off the edge of the window that no scrolling can bring into view (phone landscape, Dec 2026). */
