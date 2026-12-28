@@ -116,6 +116,6 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | **Manual:** on Linux (Ubuntu/GNOME and one other desktop): Open With → DitDahDeck imports an .adi; the tray icon with AppIndicator; the dialout check; FT8 transmit audio on PipeWire | On Linux | Dec 2026 Linux review |
 | ⌘↓ / ⌘↑ / ⌘] / ⌘[ in a text box stay in the text and don't retune | `tests/browser.ts` | Dec 2026 Mac review |
 | Mac window sizes: small window (1024 × 700) with CW, Split View (735 × 900), MacBook Air full screen | `tests/layout.ts` (Mac scenes; spot table fits beside the map) | Dec 2026 Mac review: map over the band table, Log/Hide under the map |
-| **Manual:** on a Mac: first Listen asks for the microphone; the local network prompt appears for PoLo / rigctld / fldigi on another machine; no safeStorage warning in Terminal at start-up; Drive sync still signed in after updating | On the Mac | Dec 2026 Mac review |
+| **Manual:** on a Mac: first Listen asks for the microphone; the local network prompt appears for PoLo / rigctld / fldigi on another machine; no safeStorage warning in Terminal at start-up; Drive sync still signed in after updating | On the Mac (safeStorage and Drive sync passed Dec 27) | Dec 2026 Mac review |
 | **Manual:** Linux: CAT, FT8 receive and transmit, uploads, with the user in the dialout group | On the air | Dec 2026 |
 | **Manual:** Android: FT8, FT4, RTTY, PSK31, Olivia, JS8, Feld Hell and CW by tone heard by another station or PSK Reporter | On the air | Dec 2026 |
