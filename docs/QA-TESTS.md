@@ -105,6 +105,7 @@ test:layout` also saves a screenshot of every layout scene to look over.
 
 | Check | How | Caught |
 |---|---|---|
+| Packaging refuses to run without a built dist/ (or one from another version) | `scripts/check-dist.cjs` (electron-builder beforePack) | Dec 2026: a local Linux build had a blank window (dist/index.html not in the package) |
 | Desktop main process: every call from the page has a handler; TCP (rigctld / FLRig / fldigi) opens, sends, receives and closes; the Google sign-in file reads encrypted (async safeStorage) and in plain text | `tests/electronmain.ts` (main.cjs with a stand-in Electron) | Dec 2026 Mac review: tcp-open used `net` without loading it (TCP never worked on the desktop) |
 | Windows: the app identity (notifications) matches the installer's appId; an .adi on the command line at start-up is opened | `tests/electronmain.ts` | Dec 2026 Windows review |
 | Windows laptop screens (1366 × 768, 1920 × 1080 at 150 %): spot table fits, Log on the first row of the log bar | `tests/layout.ts` (Windows scenes) | Dec 2026 Windows review: Log wrapped onto its own row |

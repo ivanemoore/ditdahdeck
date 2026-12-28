@@ -23,6 +23,18 @@ npm run app         # Mac/Windows/Linux desktop app (Electron)
 npm run android:sync && npm run android:open   # Android Studio project
 ```
 
+To build an installable package on your own computer, build the web app first, then package it (`npm run linux`,
+`npm run mac` and `npm run windows` do both). For just the computer you're on, e.g. a 64-bit Linux PC:
+
+```bash
+git pull && npm ci
+npm run build && npx electron-builder --linux deb --x64
+sudo apt install ./release/DitDahDeck-*-linux-amd64.deb
+```
+
+Packaging without `npm run build` first stops with "dist/index.html is missing" (before, it made an app with a blank
+window).
+
 Open the app with `?demo` (e.g. http://localhost:5173/?demo) to get a simulated radio for testing.
 
 ## Pull requests
