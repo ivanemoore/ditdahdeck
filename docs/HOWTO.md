@@ -75,7 +75,10 @@ from the computer app connected to an FT-710 during a POTA activation; the phone
 4. Started from the applications menu it uses X11 (through XWayland on Wayland desktops), which works in more places.
    From a terminal, if the window doesn't appear (seen in virtual machines), start it with
    `ditdahdeck --ozone-platform=x11 --disable-gpu`. Don't start it with `sudo`.
-5. Radio audio: if the radio's sound card shows as **Digital Stereo (IEC958)**, switch its profile to **Analog Stereo
+5. The menu bar / tray view (Settings → Display → Desktop app) needs a system tray: KDE, Cinnamon, MATE and Xfce have
+   one; on GNOME (Ubuntu's default) install or turn on the **AppIndicator** extension (Ubuntu includes it as "Ubuntu
+   AppIndicators"), or the icon won't appear.
+6. Radio audio: if the radio's sound card shows as **Digital Stereo (IEC958)**, switch its profile to **Analog Stereo
    Duplex** (Volume Control / `pavucontrol` → Configuration), then pick **USB Audio Device Analog Stereo** and its input
    in Settings → Radio; check in Ubuntu's Sound settings that neither is muted.
 
@@ -1152,9 +1155,10 @@ and the activation count flashes on the taskbar instead of the Dock.
 
 The same shortcuts work with Ctrl in a browser. F1–F8 still send the CW macros.
 
-**Opening logs.** Drag an `.adi` file onto the window, or double-click it (in Finder, File Explorer or your Linux file
-manager, once you've picked DitDahDeck to open `.adi` files), and it's imported. On a Mac you can also drop it on the
-DitDahDeck icon in the Dock.
+**Opening logs.** Drag an `.adi` file onto the window, or double-click it (in Finder or File Explorer), and it's
+imported, whether DitDahDeck is open or not. On a Mac you can also drop it on the DitDahDeck icon in the Dock. On
+Linux, file managers don't know `.adi` files as logs, so use **Open With → DitDahDeck** (Other Application, if it isn't
+listed) or drag the file onto the window.
 
 **While you operate**
 - The window title shows the frequency, mode and activation, and the Dock icon (Mac) or taskbar icon (some Linux

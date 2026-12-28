@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Linux: opening an .adi from the file manager works.** Linux desktops pass the file as a file:// address, which DitDahDeck didn't understand ("Couldn't open the file"); it's turned into the file's path now (names with spaces included). The guide says how to open .adi files on Linux (Open With → DitDahDeck, or drag onto the window).
+- **Short screens (up to 640 px tall, such as a 1024 × 600 display on a Raspberry Pi):** the spot list and Band activity keep a usable height (they shrank to a row or two under the CW panel or the FT8 controls); the page scrolls a little instead. The Raspberry Pi 7" display (800 × 480) works like a phone turned sideways (each area gets the full screen and the page scrolls).
+- **Guide: Linux tray.** The menu bar / tray view needs a system tray: on GNOME, the AppIndicator extension.
 - **Windows: notifications show.** The app now tells Windows who it is (the same identity as its installer); without that, Windows showed no spot-alert notifications from DitDahDeck, or filed them under "electron.app".
 - **Windows and Linux: double-clicking an .adi file opens it when DitDahDeck isn't running yet** (it only worked when the app was already open).
 - **Windows and Linux: a left click on the tray icon brings DitDahDeck forward** (the menu is on a right click there).

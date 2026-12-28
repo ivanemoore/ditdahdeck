@@ -21,6 +21,7 @@ const fetches: string[] = [];
 const ready: (() => void)[] = [];
 let aumid = '';
 const errorBoxes: string[] = [];
+const errorText: string[] = [];
 const fake = {
   app: {
     getPath: () => dir, setPath: () => undefined, requestSingleInstanceLock: () => true, on: () => undefined, quit: () => undefined,
@@ -28,7 +29,7 @@ const fake = {
   },
   ipcMain: { handle: (n: string, f: (...a: unknown[]) => unknown) => { handlers[n] = f; }, on: () => undefined, once: () => undefined },
   crashReporter: { start: () => undefined },
-  BrowserWindow: class {}, session: {}, shell: { openExternal: () => undefined, openPath: () => undefined }, dialog: { showErrorBox: (t: string) => { errorBoxes.push(t); } }, Menu: {}, Tray: class {},
+  BrowserWindow: class {}, session: {}, shell: { openExternal: () => undefined, openPath: () => undefined }, dialog: { showErrorBox: (t: string, m: string) => { errorBoxes.push(t); errorText.push(m); } }, Menu: {}, Tray: class {},
   Notification: { isSupported: () => false }, nativeImage: {}, powerSaveBlocker: {}, powerMonitor: { on: () => undefined }, screen: { getAllDisplays: () => [] },
   net: { fetch: async (url: string) => { fetches.push(url); return new Response(JSON.stringify({ access_token: 'tok', expires_in: 3600, scope: 'drive' }), { status: 200 }); } },
   // Stand-in Keychain: "encrypts" by reversing the bytes after a marker.
@@ -90,7 +91,8 @@ ok(invoked.length > 20 && !missing.length, `every call from the page has a handl
   const plat = Object.getOwnPropertyDescriptor(process, 'platform')!;
   Object.defineProperty(process, 'platform', { value: 'win32' });
   const argv = process.argv;
-  process.argv = [...argv, join(dir, 'missing-log.adi')];
+  // As a Linux desktop passes it (%U): a file:// address, with a space in the name.
+  process.argv = [...argv, '--no-sandbox', 'file://' + join(dir, 'missing%20log.adi')];
   ready.length = 0;
   delete require.cache[require.resolve('../electron/main.cjs')];
   require('../electron/main.cjs');
@@ -99,6 +101,7 @@ ok(invoked.length > 20 && !missing.length, `every call from the page has a handl
   ok(aumid === appId, `Windows app identity matches the installer (${aumid} / ${appId})`);
   ready[0]?.();
   ok(errorBoxes.some((t) => /open the file/i.test(t)), 'an .adi on the command line at start-up is opened (here: missing, so it says so)');
+  ok(errorText.some((m) => m.includes('missing log.adi')), `a file:// address (Linux desktops) is turned into the file's path (${errorText.join(' | ').slice(0, 120)})`);
 }
 
 console.log(fail ? `${fail} FAILED` : 'All main-process tests passed');

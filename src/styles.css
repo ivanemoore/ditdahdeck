@@ -2063,3 +2063,12 @@ tr.flashrow td { animation: flashrow 2.4s ease-out; }
   .ft8.withpane > .f8head { grid-row: 1; grid-column: 1; }
   .map-pane .activity { display: none; }
 }
+
+/* Short screens (up to 640 px tall, e.g. a 1024 × 600 display on a Raspberry Pi or a netbook): the spot list and the
+   Band activity lists keep a usable height instead of shrinking to a row or two under the CW panel or the FT8
+   controls; the page scrolls a little instead. */
+@media (max-height: 640px) and (min-width: 701px) {
+  .app { overflow-y: auto; overscroll-behavior: contain; }
+  .app > .body { min-height: 260px; }
+  .app.ft8mode > .ft8 { min-height: 680px; }
+}

@@ -40,9 +40,16 @@ if (!app.requestSingleInstanceLock()) { app.quit(); }
 // Windows: the app's identity for notifications and the taskbar. It must match the installer's (appId in package.json),
 // or Windows shows no notifications from the app (or files them under "electron.app").
 if (process.platform === 'win32') app.setAppUserModelId('com.ditdahdeck.app');
+/** An ADIF file named on the command line: a path, or (from a Linux desktop's "%U") a file:// address. */
+function adifArg(argv) {
+  const a = argv.find((x) => /\.(adi|adif)$/i.test(x) && !x.startsWith('-'));
+  if (!a) return '';
+  if (!/^file:\/\//i.test(a)) return a;
+  try { return require('url').fileURLToPath(a); } catch { return ''; }
+}
 app.on('second-instance', (_e, argv) => {
   if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
-  const f = argv.find((a) => /\.(adi|adif)$/i.test(a));
+  const f = adifArg(argv.slice(1));
   if (f) openAdif(f);
 });
 
@@ -433,7 +440,7 @@ app.on('open-file', (e, file) => { e.preventDefault(); openAdif(file); });
 // Windows and Linux: an .adi double-clicked while DitDahDeck isn't running comes in on the command line (the Mac uses
 // open-file above, and a second launch goes to second-instance).
 if (process.platform !== 'darwin') {
-  const f = process.argv.slice(1).find((a) => /\.(adi|adif)$/i.test(a) && !a.startsWith('-'));
+  const f = adifArg(process.argv.slice(1));
   if (f) app.whenReady().then(() => openAdif(f));
 }
 

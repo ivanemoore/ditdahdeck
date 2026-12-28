@@ -37,6 +37,8 @@ const SMALLPHONE = { width: 360, height: 740 }, PHONELAND = { width: 915, height
 const tab = (t: string) => `document.querySelector('#phoneTabs [data-tab=${t}]')?.click()`;
 // Found in the Android review (Dec 2026):
 const ONE_ROW = (sel: string, max: number) => `(() => { const e = document.querySelector('${sel}'); return e && e.offsetParent && e.getBoundingClientRect().height > ${max} ? ['${sel} wraps onto more than one row (' + Math.round(e.getBoundingClientRect().height) + ' px)'] : []; })()`;
+const SPOTS_ROOM = `(() => { const p = document.querySelector('.spots-pane'); if (!p || !p.offsetParent) return []; const h = p.getBoundingClientRect().height; return h < 200 ? ['the spot list is only ' + Math.round(h) + ' px tall'] : []; })()`;
+const BAND_ROOM = `(() => { const l = document.getElementById('f8List'); if (!l || !l.offsetParent) return []; const h = l.getBoundingClientRect().height; return h < 150 ? ['Band activity is only ' + Math.round(h) + ' px tall'] : []; })()`;
 const LOG_ONE_ROW = `(() => { const b = document.getElementById('btnLog'), c = document.getElementById('qCall'); if (!b || !b.offsetParent) return []; return Math.abs(b.getBoundingClientRect().top - c.getBoundingClientRect().top) > 12 ? ['the Log button wrapped onto a second row of the log bar'] : []; })()`;
 const SPOTS_FIT = `(() => { const t = document.querySelector('table.spots'), p = document.querySelector('.spots-pane'); if (!t || !t.offsetParent) return []; const tw = t.getBoundingClientRect().width, pw = p.clientWidth; return tw > pw + 2 ? ['the spot table is ' + Math.round(tw) + ' px in a ' + pw + ' px pane: Log and Hide sit out of view'] : []; })()`;
 const PANE_ACROSS_TOP = `(() => { const e = document.querySelector('.map-pane'); if (!e || !e.offsetParent) return ['no map pane']; const r = e.getBoundingClientRect(); return r.width < innerWidth * 0.9 ? ['the map pane is a ' + Math.round(r.width) + ' px strip, not across the top'] : []; })()`;
@@ -89,6 +91,14 @@ const SCENES: Scene[] = [
   { name: 'Windows 1366 × 768 laptop, CW', viewport: { width: 1366, height: 680 }, steps: [op('cw')], expect: SPOTS_FIT },
   { name: 'Windows 1920 × 1080 at 150 % (1280 × 672), Activate', viewport: { width: 1280, height: 672 }, steps: ["document.getElementById('btnAct')?.click()"] },
   { name: 'Windows 1920 × 1080 at 150 % (1280 × 672), RTTY', viewport: { width: 1280, height: 672 }, steps: [digi('RTTY')] },
+  // Linux (Dec 2026 review): the Raspberry Pi touch displays hams mount in a station (800 × 480 and 1024 × 600).
+  { name: 'Raspberry Pi 7" display (800 × 480), main screen', viewport: { width: 800, height: 480 }, mobile: true },
+  { name: 'Raspberry Pi 7" display (800 × 480), FT8', viewport: { width: 800, height: 480 }, mobile: true, steps: [digi('FT8')] },
+  { name: 'Raspberry Pi 7" display (800 × 480), CW', viewport: { width: 800, height: 480 }, mobile: true, steps: [op('cw')] },
+  { name: '1024 × 600 display, main screen', viewport: { width: 1024, height: 600 } },
+  { name: '1024 × 600 display, FT8', viewport: { width: 1024, height: 600 }, steps: [digi('FT8')], expect: BAND_ROOM },
+  { name: '1024 × 600 display, CW', viewport: { width: 1024, height: 600 }, steps: [op('cw')], expect: SPOTS_ROOM },
+  { name: '1024 × 600 display, Activate', viewport: { width: 1024, height: 600 }, steps: ["document.getElementById('btnAct')?.click()"] },
   { name: 'MacBook Air full screen, FT8 with map + logbook (1470 × 920)', viewport: { width: 1470, height: 920 }, steps: [digi('FT8'), mapAndLog], place: 'below' },
 ];
 
