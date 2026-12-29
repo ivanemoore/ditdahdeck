@@ -63,6 +63,8 @@ await t('the workflow runs on a published release and passes the secrets', () =>
   assert.match(w, /release:\n\s+types: \[published\]/);
   for (const k of ['BLOGGER_CLIENT_ID', 'BLOGGER_CLIENT_SECRET', 'BLOGGER_REFRESH_TOKEN', 'BLOGGER_BLOG_ID']) assert.match(w, new RegExp(`${k}: \\$\\{\\{ secrets\\.${k} \\}\\}`));
   assert.match(w, /permissions:\n\s+contents: read/);
+  // The repository uses SHA-256 commit IDs: checkout@v4 can't fetch them (the first run failed that way).
+  for (const f of ['blog.yml', 'build.yml']) for (const m of readFileSync(`.github/workflows/${f}`, 'utf8').matchAll(/actions\/checkout@v(\d+)/g)) assert.ok(Number(m[1]) >= 6, `${f}: checkout@v${m[1]}`);
 });
 
 if (fails) { console.log(`${fails} failed`); process.exit(1); }
