@@ -124,6 +124,36 @@ wspr.rocks list aren't supported yet:
 - **WSPR-15** (15-minute cycles) is old and hardly used now; FST4W-900 replaced it. Not planned unless asked for.
 
 ## Other ideas
+- **Focused modes, for phones and tablets.** Pick a job and the screen shows only what that job needs: no map, the
+  logbook hidden or cut down to the last few QSOs, bigger controls. Leaving it puts your normal layout back exactly as
+  it was (it's a separate layout, not a change to yours). Chosen from one button; remembered per device. First set:
+  - **SSB activation / CW activation:** the Activate screen — calls worked, QSO entry, Spot me, the frequency (and on
+    CW the keyer and macros).
+  - **SSB hunting / CW hunting:** the spot list with the filters set to that mode only, the frequency and the log bar
+    to log a QSO; tap a spot to tune.
+  Later, maybe FT8 (Band activity + the QSO line + TX). Check each one on a small phone, a phone turned sideways and a
+  tablet held upright, with the layout test.
+- **Only show the digital modes the active radio can use.** The mode menu on the Digital screen lists every mode;
+  hide (or grey out, with the reason) those the radio set up in Settings → Radio can't do: no audio path at all (a
+  radio with no USB sound card or interface picked), receive-only radios, a radio that can't hold a long carrier at
+  the power set for WSPR / JS8 (warn rather than hide). Needs a short list per radio of what it can do; a "show all
+  anyway" choice for setups DitDahDeck can't see (an external interface).
+- **SSTV.** Receive and send slow-scan TV pictures from the radio audio (Robot 36 / 72, Martin 1 / 2, Scottie 1 / 2,
+  PD 90 / 120, with the VIS code read automatically), on the Digital screen like the keyboard modes: the picture
+  builds as it's received, saved to a gallery with the time and frequency; send a photo or a picture with your call
+  and grid on it. The usual frequencies (14.230, 7.171, 3.845…) as presets. All built in; no other program needed.
+- **APRS and packet.** APRS: 1200-baud AFSK on VHF (144.390 in North America) and 300-baud on HF, built in or through
+  Direwolf / a KISS TNC (TCP or serial): positions on the map, messages, your own beacon (position, comment, symbol)
+  with a smart-beaconing option, and the APRS-IS internet feed (read only unless you give your passcode). Packet:
+  connecting to a BBS or node through the same modem. Beacons transmit by themselves, so off unless turned on.
+- **VarAC.** VarAC is the chat program that runs over the VARA modem (Windows; VARA is shareware). DitDahDeck could
+  show and log VarAC QSOs (VarAC can send them as ADIF over UDP, as WSJT-X does), put its stations on the map and
+  keep the radio's frequency in step. Running VARA itself isn't possible outside Windows; on a Mac or Linux it means
+  VARA under Wine or on another computer on the network.
+- **Winlink.** Email over radio: through **Pat** (open source; runs on Mac, Linux, Windows and the Raspberry Pi) with
+  VARA HF / FM, packet or ARDOP, started and watched from DitDahDeck — the inbox, writing a message, finding the
+  nearest gateways (RMS list) on the map, the radio tuned to the gateway picked. Winlink needs an account (your call
+  and a password, kept on the device).
 - **JS8 Band activity: order by frequency or by time.** Today it's sorted by audio offset (low to high), each offset
   showing its last three messages, as JS8Call does, so the times jump around reading down. Add a choice in the Band
   activity header, remembered: **By frequency** (as now) or **By time** (every message in the order heard, newest at
