@@ -3,6 +3,11 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **DitDahDeck comes back as you left it.** The logbook's filters and date range, the spot list's band, search and sort, and where the map was are now kept (on this device, as they change) and come back when DitDahDeck starts, along with the layout and window it already kept. Settings → Display → **Reset layout** puts it all back to the start.
+- **Adding the logbook beside the map (or the map beside the logbook) keeps the pane's width.** It used to widen it to 55% and save that over the width you'd set.
+- **FT8: a station you're calling that answers someone else is left to finish.** With "when they're free" (Settings → Digital → Work everyone who calls), DitDahDeck stops calling, shows **Waiting for …**, and calls again after their 73 / RR73 or next CQ (giving up after 3 minutes). Before, it kept calling over their QSO. "Right away" keeps calling, as WSJT-X does.
+- **The station you're working shows on the map even without a grid** (portable and special-event calls such as W1AW/4FL can't send one): from a spot, the callbook (plain calls) or the US state in a W1AW/4FL-style suffix.
+- **Menus stay on screen in a short window.** The Band activity filter menu (and the Spot Filters, program and propagation pop-ups) ran off the bottom; they now open above the button or scroll.
 - **The radio audio no longer listens to the computer's microphone by itself.** With no input chosen (or the chosen one missing), DitDahDeck used the system's default input, which on a Mac is often the built-in microphone: the waterfall showed the room, and the diagnostics listed "Audio input ended by the system: MacBook Air Microphone". It now uses the radio's USB sound card if it's there; if only the microphone is, nothing is heard until the radio's card appears, and then it switches by itself. A microphone you pick in Settings → Radio → Audio is still used.
 - **The activation you're on, set as "TILES" by Put in an activation, is put right as "Tiles"** when DitDahDeck starts (beta.7 fixed the QSOs but not the activation itself), so self-spots and uploads to Tiles on the Air match it.
 

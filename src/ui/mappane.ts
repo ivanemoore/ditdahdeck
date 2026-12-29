@@ -1,3 +1,6 @@
+import { cachedCallInfo } from '../lookup/callbook';
+import { callbookPlace, stateSuffixLatLon } from '../calllocation';
+import { viewGet, viewSet } from '../viewstate';
 import L from 'leaflet';
 import { addBasemap, setMapStyle, type Basemap } from '../basemap';
 import { save, activationLabel, QSO_COLORS, type Settings } from '../settings';
@@ -10,7 +13,6 @@ import { nightPolygon } from '../solar';
 import { gridBounds } from '../awards';
 import { unitMetres } from '../units';
 import { type Pane } from './markup';
-import { applyLayout } from '../layout';
 import { renderBandMap } from '../bandmap';
 import { type Qso } from '../log/qso';
 import { type initFt8 } from '../ft8/panel';
@@ -67,7 +69,11 @@ setMapStyle((D.settings as Settings & { mapStyle?: MapStyle }).mapStyle ?? 'dark
 const customTiles = () => ((D.settings as Settings & { tileUrl?: string }).tileUrl ?? '').trim();
 function ensureMap() {
   if (map || !D.showMap()) return;
-  map = L.map('map', { worldCopyJump: true, zoomControl: true, attributionControl: true }).setView([30, -40], 2);
+  // Where the map was last time (viewstate.ts), else the whole world.
+  const was = viewGet<{ lat?: number; lon?: number; z?: number }>('map', {});
+  const ok = typeof was.lat === 'number' && typeof was.lon === 'number' && typeof was.z === 'number' && Math.abs(was.lat) <= 85 && was.z >= 1 && was.z <= 18;
+  map = L.map('map', { worldCopyJump: true, zoomControl: true, attributionControl: true }).setView(ok ? [was.lat!, was.lon!] : [30, -40], ok ? was.z! : 2);
+  map.on('moveend', () => { if (!map) return; const c = map.getCenter().wrap(); viewSet('map', { lat: +c.lat.toFixed(4), lon: +c.lng.toFixed(4), z: map.getZoom() }); });
   // A marker's tooltip is drawn inside the map's panes, under the buttons over the map (Heard me, zoom). While one is
   // open, any of those buttons it overlaps steps back under it.
   const overMap = () => [...document.querySelectorAll<HTMLElement>('.view-map .heardbox, #map .leaflet-top')];
@@ -159,7 +165,13 @@ function drawQsoTarget() {
   targetLayer?.remove(); targetLayer = null;
   if (!map || !qsoTarget) return;
   const sp = D.spotOf(qsoTarget.call);
-  const ll: [number, number] | null = qsoTarget.grid ? gridToLatLon(qsoTarget.grid) : sp?.lat !== undefined && sp?.lon !== undefined ? [sp.lat, sp.lon] : null;
+  // No grid in their messages (a portable or special-event call can't send one): the spot, then the callbook (for a plain
+  // call), then a US state named in the suffix (W1AW/4FL).
+  const info = callbookPlace(qsoTarget.call) ? cachedCallInfo(qsoTarget.call) : null;
+  const ll: [number, number] | null = qsoTarget.grid ? gridToLatLon(qsoTarget.grid)
+    : sp?.lat !== undefined && sp?.lon !== undefined ? [sp.lat, sp.lon]
+    : info?.grid ? gridToLatLon(info.grid) : info?.lat !== undefined && info?.lon !== undefined ? [info.lat, info.lon]
+    : stateSuffixLatLon(qsoTarget.call);
   if (!ll) return;
   targetLayer = L.layerGroup();
   const home = D.myLatLon();
@@ -331,9 +343,10 @@ function setPane(p: Pane) {
   let next: Pane = cur === p ? 'none' : p;
   if (lv.together) {
     // Map and Logbook can share the side pane: each button shows or hides its own half.
-    if (p === 'log' && cur === 'map') { lv.dualLog = !lv.dualLog; next = 'map'; if (lv.dualLog && D.settings.layout.paneWidth < 48) { D.settings.layout.paneWidth = 55; applyLayout(D.settings.layout); } }
+    // Adding the other half keeps the pane the width you set (it used to widen to 55% and save that over yours).
+    if (p === 'log' && cur === 'map') { lv.dualLog = !lv.dualLog; next = 'map'; }
     else if (p === 'map' && cur === 'map' && lv.dualLog) { lv.dualLog = false; next = 'log'; }
-    else if (p === 'map' && cur === 'log') { lv.dualLog = true; next = 'map'; if (D.settings.layout.paneWidth < 48) { D.settings.layout.paneWidth = 55; applyLayout(D.settings.layout); } }
+    else if (p === 'map' && cur === 'log') { lv.dualLog = true; next = 'map'; }
     else if (p === 'log') lv.dualLog = false;
   }
   (D.settings as Settings & { pane?: Pane }).pane = next;

@@ -1,3 +1,4 @@
+import { viewReset } from '../viewstate';
 import { batteryExempt, isAndroid, systemColors, type SystemColors } from '../android';
 import { rememberRigAudio } from '../audiorig';
 import { canSendUdp, platform } from '../platform';
@@ -697,10 +698,23 @@ $('#btnEditLayout').addEventListener('click', () => { dlg.close('ok'); setTimeou
 inp('#lyWidth').addEventListener('input', () => { D.settings.layout.paneWidth = Number(inp('#lyWidth').value); lyChanged(); });
 inp('#lyWf').addEventListener('input', () => { D.settings.layout.wfHeight = Number(inp('#lyWf').value); lyChanged(); });
 inp('#lySwap').addEventListener('change', () => { D.settings.layout.ft8Swap = inp('#lySwap').checked; lyChanged(); });
-$('#lyReset').addEventListener('click', () => {
-  if (!confirm('Put the layout back to the original?')) return;
+/** Layout, filters, sort and map view back to the start (viewstate.ts holds the filters and map). */
+function resetView() {
   document.querySelectorAll<HTMLElement>('[data-lid]').forEach((el) => { el.style.order = ''; });
-  D.settings.layout = defaultLayout(); lyChanged(); enterLayoutEdit();
+  D.settings.layout = defaultLayout(); lyChanged();
+  viewReset();
+  // And on screen now: the logbook filters, the spot band and search, the map.
+  (document.getElementById('lfClear') as HTMLButtonElement | null)?.click();
+  for (const id of ['fBand', 'fCall']) { const el = document.getElementById(id) as HTMLInputElement | null; if (el && el.value) { el.value = ''; el.dispatchEvent(new Event(id === 'fBand' ? 'change' : 'input')); } }
+  D.mappaneUi.map?.setView([30, -40], 2);
+}
+$('#lyReset').addEventListener('click', () => {
+  if (!confirm('Put the layout back to the original? The logbook filters, the spot list\'s sort and search and the map\'s position go back to the start too.')) return;
+  resetView(); enterLayoutEdit();
+});
+$('#btnResetView').addEventListener('click', () => {
+  if (!confirm('Put the layout back to the original? The logbook filters, the spot list\'s sort and search and the map\'s position go back to the start too.')) return;
+  resetView(); D.flash('Layout, filters and map reset');
 });
 $('#lyDone').addEventListener('click', exitLayoutEdit);
 $('#lyMove').addEventListener('click', () => $('#layoutBar').classList.toggle('top'));

@@ -927,6 +927,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label style="width:190px">Logbook goes <select id="dLogPlace"><option value="right">to the right of the map</option><option value="below">below the map</option></select></label>
     </div>
     <div class="row"><button type="button" class="sm" id="btnEditLayout">Edit layout…</button><span class="hint">Move sections, rig-bar controls and toolbar buttons; hide what you don't use; put the side pane left or right.</span></div>
+    <div class="row"><button type="button" class="sm" id="btnResetView">Reset layout</button><span class="hint">DitDahDeck comes back as you left it: the layout, the logbook's filters, the spot list's sort and search, where the map was. This puts all of that back to the start.</span></div>
     <p class="hint">Changes preview live; Cancel puts them back.</p>
     <h3>Map</h3>
     <div class="row">

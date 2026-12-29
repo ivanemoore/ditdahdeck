@@ -12,7 +12,7 @@ import { rigInfo, type Settings } from '../settings';
 import { reopen as reopenAudio } from '../audiohub';
 import { Ft8Engine, guessRadioDevice, listAudioDevices, type DigiMode, type Ft8Decode } from './engine';
 import { BAND_KEEP, BAND_ONLY, bandTrim, cqIsForMe, DEFAULT_BAND_KEEP, customMatch, DEFAULT_CUSTOM_HUNT, doneToday, HUNT_MODES, matches, passesBandFilter, pickTarget, tagsFor, type BandOnly, type HideWorked, type HuntCtx, type HuntMode } from './hunt';
-import { bindLookMenu, lookFrom, lookMenuHtml, WfView } from '../wfview';
+import { bindLookMenu, lookFrom, lookMenuHtml, placeMenu, WfView } from '../wfview';
 import { categoryOf, colorCss, colorsWithDefaults, COLOR_CATS } from './colors';
 import { ib, showHelp, tb, type HelpSection } from '../ui/help';
 import { afterTx, answer, callCq, fmtReport, isStdCall, newQso, onDecode, parse, txMessage, type Parsed, type Qso as SeqQso } from './messages';
@@ -610,6 +610,10 @@ export function initFt8(deps: Ft8Deps) {
   let silentSince = 0;
   let hadAudio = false, lastReopen = 0, reopens = 0; // reopening an input that went silent
   let lastTxAt = 0;
+  /** The station we're calling is in a QSO with someone else: hold off until it's done (see the decode handler). */
+  let partnerBusy: { call: string; with: string; since: number } | null = null;
+  const PARTNER_WAIT_MS = 180_000;
+  const waitingOnPartner = () => !!partnerBusy && qso.stage === 'call' && partnerBusy.call === qso.partner;
 
   // ---------------- TX control ----------------
   function halt(stopAuto = true) {
@@ -650,10 +654,9 @@ export function initFt8(deps: Ft8Deps) {
     const m = $('f8FiltMenu');
     m.hidden = !m.hidden;
     if (m.hidden) return;
-    // Menus are fixed to the window: put it under the button, kept on screen.
-    const r = $('f8FiltBtn').getBoundingClientRect();
-    m.style.top = `${r.bottom + 4}px`;
-    m.style.left = `${Math.max(6, Math.min(r.right - 240, window.innerWidth - 250))}px`;
+    // Menus are fixed to the window: under the button, or above it, and scrolling when it fits neither way (it ran off
+    // the bottom of a short window).
+    placeMenu(m, $('f8FiltBtn').getBoundingClientRect(), m.offsetWidth || 304);
   });
   document.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('#f8FiltMenu, #f8FiltBtn')) $('f8FiltMenu').hidden = true; });
   // Following: also jump back down now and then (after scrolling up to read, or when the list was hidden).
@@ -750,6 +753,18 @@ export function initFt8(deps: Ft8Deps) {
         mineNote('Hound: stopped calling after 2 minutes. Press Enable TX to keep calling.');
         renderQso(); return;
       }
+    }
+    if (waitingOnPartner()) {
+      if (Date.now() - partnerBusy!.since > PARTNER_WAIT_MS) {
+        const c = partnerBusy!.call;
+        gaveUp.set(c, Date.now());
+        mineNote(`${c} stayed busy with ${partnerBusy!.with} for 3 minutes — gave up`);
+        partnerBusy = null;
+        qso = { ...qso, stage: 'done', note: 'Busy — gave up' };
+        txEnabled = false;
+        renderQso();
+      }
+      return; // not this slot: they're still working someone else
     }
     if (qso.cqMode && qso.stage === 'done' && !houndOn()) { qso = callCq(); qsoStart = 0; } // a CQ run goes back to CQ
     const msg = txMessage(qso, me());
@@ -868,6 +883,19 @@ export function initFt8(deps: Ft8Deps) {
       }
     }
 
+    // Calling a station that turns out to be working someone else: wait for their 73 / RR73 or next CQ instead of
+    // calling over their QSO (unless "Work everyone who calls" is set to "right away"). A message to us still counts.
+    if (qso.stage === 'call' && qso.partner && S().queueWhen !== 'now' && !houndOn()) {
+      for (const { p } of parsed) {
+        if (p.from !== qso.partner || p.to === my) continue;
+        if (p.kind === 'CQ' || p.kind === '73' || p.kind === 'RR73') {
+          if (partnerBusy) { mineNote(`${qso.partner} is free${p.kind === 'CQ' ? ' (calling CQ)' : ''}: calling again`); partnerBusy = null; }
+        } else if (p.to && p.to !== '...') {
+          if (!partnerBusy || partnerBusy.call !== qso.partner) mineNote(`${qso.partner} is working ${p.to}: waiting for their 73 or CQ before calling again`);
+          partnerBusy = { call: qso.partner, with: p.to, since: partnerBusy?.call === qso.partner ? partnerBusy.since : Date.now() };
+        }
+      }
+    }
     // Drive the sequence with messages addressed to us.
     const prev = qso;
     for (const { d, p: p0 } of parsed) {
@@ -1308,6 +1336,7 @@ export function initFt8(deps: Ft8Deps) {
       return;
     }
     const run = qso.cqMode && qso.stage !== 'idle'; // clicking a caller during a CQ run: back to CQ after it
+    partnerBusy = null;
     qso = answer(p, d.snr, d.freq, deps.settings().myCall);
     qso.cqMode = run;
     qsoStart = d.slot;
@@ -1352,6 +1381,7 @@ export function initFt8(deps: Ft8Deps) {
     else if (q.stage === 'idle' && houndOn()) html = `<span class="hint"><b class="houndtag">Hound mode</b> Click the DXpedition's CQ to call it (untick Hound for normal FT8).${huntTxt}</span>`;
     else if (q.stage === 'idle') html = `<span class="hint">Click a station to call it, or press CQ.${huntTxt}</span>`;
     else if (q.stage === 'done') html = `${q.partner ? `Done with <b>${esc(q.partner)}</b>` : 'Done'}${q.logged ? ' · logged' : ''}${q.note ? ` · ${esc(q.note)}` : ''}<span class="hint">${huntTxt}</span>`;
+    else if (waitingOnPartner()) html = `Waiting for <b>${esc(q.partner ?? '')}</b>: working ${esc(partnerBusy!.with)}, calling again after their 73 or CQ${txEnabled ? '' : ' <span class="hint">— TX off</span>'}`;
     else html = `${q.cqMode && !q.partner ? 'Calling CQ' : `QSO with <b>${esc(q.partner ?? '')}</b>${q.partnerGrid ? ` ${esc(q.partnerGrid)}` : ''}`}`
       + `${q.rcvdReport !== undefined ? ` · rcvd ${fmtReport(q.rcvdReport)}` : ''} · next: <code>${esc(next ?? '')}</code>`
       + `${q.repeats ? ` <span class="hint">(${q.repeats + 1}${q.stage === 'cq' ? '' : `/${S().maxRepeats}`})</span>` : ''}${txEnabled ? '' : ' <span class="hint">— TX off</span>'}`;

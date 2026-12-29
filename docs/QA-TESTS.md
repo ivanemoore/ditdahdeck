@@ -138,3 +138,7 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | With no input chosen, the radio audio uses the radio's sound card, never the computer's microphone by itself; switches when the card appears | `tests/micfallback.ts` | Dec 2026 diagnostics: "Audio input ended by the system: MacBook Air Microphone" (the waterfall heard the room at start-up) |
 | **Manual:** on the Mac, start with the radio off, then turn it on: nothing heard until then, then the radio's audio without touching Settings | On the Mac | Dec 2026 |
 | The activation saved as TILES loads as Tiles | `tests/programspell.ts` | Dec 2026 diagnostics: activations still TILES DM43CF after beta.7 |
+| The logbook filters, spot sort / band / search and the map's place come back after a restart; Reset layout clears them; adding the logbook beside the map keeps the pane width | `tests/browser.ts` | Dec 2026 (K7STY): layout and filters lost on quitting; the pane widened to 55% when the logbook was added |
+| FT8: a station you're calling that answers someone else: wait for its 73 / CQ, then call again | `tests/browser.ts` | Dec 2026 (K7STY): kept calling W1AW/4FL over its QSO with 4Z9XX |
+| The station you're working is placed on the map without a grid (spot, callbook, W1AW/4FL state suffix) | `tests/calllocation.ts` | Dec 2026 (K7STY): hunting W1AW/4FL showed nothing on the map |
+| Menus stay inside a short window (open above, or scroll) | `tests/browser.ts` (1366 × 600) | Dec 2026 (K7STY): the Band activity filter menu ran off the bottom |

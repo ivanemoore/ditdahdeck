@@ -14,6 +14,8 @@ import { icon } from './icons';
 import { type Mode, type Radio, type RadioState } from '../radio/types';
 import { type Qso } from '../log/qso';
 import { type initFt8 } from '../ft8/panel';
+import { viewGet, viewSet } from '../viewstate';
+import { placeMenu } from '../wfview';
 import type L from 'leaflet';
 import { type initDigiStrip } from './digistrip';
 
@@ -78,7 +80,12 @@ export function initSpotsTable(D: SpotsTableDeps) {
 // Spots
 // ======================================================================
 type SortKey = 'age' | 'freq' | 'call' | 'dist' | 'sig';
-let sort: { key: SortKey; dir: 1 | -1 } = { key: 'age', dir: 1 };
+const SORT_KEYS: SortKey[] = ['age', 'freq', 'call', 'dist', 'sig'];
+// The sort, band and search come back as you left them (viewstate.ts).
+let sort: { key: SortKey; dir: 1 | -1 } = (() => {
+  const v = viewGet<{ key?: string; dir?: number }>('spotSort', {});
+  return SORT_KEYS.includes(v.key as SortKey) ? { key: v.key as SortKey, dir: v.dir === -1 ? -1 : 1 } : { key: 'age', dir: 1 };
+})();
 const ageText = (ms: number) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)}m` : `${Math.round(s / 3600)}h`; };
 const spotDist = (sp: Spot) => {
   const home = D.myLatLon();
@@ -209,10 +216,7 @@ function toggleSfMenu(btn: HTMLElement) {
   m.hidden = !m.hidden;
   if (!m.hidden) {
     renderSfMenu();
-    const r = btn.getBoundingClientRect();
-    m.style.top = `${r.bottom + 4}px`;
-    m.style.left = `${Math.max(6, Math.min(r.left, window.innerWidth - 300))}px`;
-    m.style.maxHeight = `${Math.max(200, window.innerHeight - r.bottom - 16)}px`;
+    placeMenu(m, btn.getBoundingClientRect(), m.offsetWidth || 300); // below or above the button, scrolling if it fits neither
   }
 }
 $('#btnSf').addEventListener('click', (e) => { e.stopPropagation(); toggleSfMenu($('#btnSf')); });
@@ -231,7 +235,7 @@ $('#sfMenu').addEventListener('click', (e) => {
   const h = D.settings.spots.hide;
   if (k === 'reset') {
     D.settings.spots = { ...D.settings.spots, sigs: [], modes: [], maxAgeMin: 10, hideQrt: true, hide: defaultHide() };
-    ($('#fBand') as HTMLSelectElement).value = ''; inp('#fCall').value = ''; D.hiddenCalls.clear();
+    ($('#fBand') as HTMLSelectElement).value = ''; inp('#fCall').value = ''; D.hiddenCalls.clear(); viewSet('spotBand', ''); viewSet('spotFind', '');
     save(D.settings); renderSfMenu(); renderSpots(); void refreshSpots(); return;
   }
   if (k === 'allmodes') D.settings.spots.modes = [];
@@ -267,9 +271,8 @@ $('#btnProgToggle').addEventListener('click', (e) => {
   const m = $('#sigChips') as HTMLElement;
   m.hidden = !m.hidden;
   if (!m.hidden) { // fixed position so a scrolling filter row can't clip it
-    const r = $('#btnProgToggle').getBoundingClientRect();
-    m.style.top = `${r.bottom + 4}px`;
-    m.style.left = `${Math.max(6, Math.min(r.left, window.innerWidth - 200))}px`;
+    placeMenu(m, $('#btnProgToggle').getBoundingClientRect(), m.offsetWidth || 200);
+    m.style.overflowY = 'auto';
   }
 });
 document.addEventListener('click', (e) => {
@@ -288,14 +291,17 @@ $('#sigChips').addEventListener('click', (e) => {
   // DX, DTMBA and JCC come from cluster spots: fetch those too when they're picked.
   if (v === 'DX' || COMMENT_PROGRAMS.includes(v)) void refreshSpots();
 });
-$('#fBand').addEventListener('change', () => renderSpots());
+{ const b = viewGet('spotBand', ''); const fb = $('#fBand') as HTMLSelectElement; fb.value = b; if (fb.value !== b) fb.value = ''; }
+inp('#fCall').value = viewGet('spotFind', '');
+$('#fBand').addEventListener('change', () => { viewSet('spotBand', ($('#fBand') as HTMLSelectElement).value); renderSpots(); });
 // The age select lives in the Spot Filters menu, which is redrawn: listen on the menu.
 $('#sfMenu').addEventListener('change', (e) => { const t = e.target as HTMLSelectElement; if (t.id !== 'fAge') return; D.settings.spots.maxAgeMin = Number(t.value); save(D.settings); renderSpots(); renderSfMenu(); });
-inp('#fCall').addEventListener('input', () => renderSpots());
+inp('#fCall').addEventListener('input', () => { viewSet('spotFind', inp('#fCall').value); renderSpots(); });
 $('#btnSpRefresh').addEventListener('click', () => void refreshSpots());
 document.querySelectorAll<HTMLElement>('[data-sort]').forEach((th) => th.addEventListener('click', () => {
   const k = th.dataset.sort as SortKey;
   sort = sort.key === k ? { key: k, dir: (sort.dir * -1) as 1 | -1 } : { key: k, dir: 1 };
+  viewSet('spotSort', sort.key === 'age' && sort.dir === 1 ? '' : sort);
   renderSpots();
 }));
 

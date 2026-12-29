@@ -1,3 +1,4 @@
+import { keepFields, takeWanted } from '../viewstate';
 import L from 'leaflet';
 import { openCallCard as openCallCardUi } from './callcard';
 import { isEqslConfirmed, isLotwConfirmed } from '../net/confirm';
@@ -109,6 +110,8 @@ const logFilter = (): LogFilter => ({
   ...(($('#lfWhen') as HTMLSelectElement).value === 'act' ? { act: activeRefs(D.settings) } : {}),
   ...dateRange(($('#lfWhen') as HTMLSelectElement).value, new Date(), inp('#lfFrom').value, inp('#lfTo').value),
 });
+// The filters come back as you left them (viewstate.ts); "Filters (n)" and ✕ show they're on.
+const storeLogFilters = keepFields($('.logfilt'), 'logFilters');
 /** Imported QSOs (from ADIF files), by id. */
 let histIds = new Set<string>();
 const isImportedQso = (q: Qso) => histIds.has(q.id);
@@ -156,9 +159,9 @@ function renderLogFilters() {
   const ms = $('#lfMode') as HTMLSelectElement, mcur = ms.value;
   const modes = [...new Set(src.map((q) => q.mode))].sort();
   const mhtml = '<option value="">All modes</option>' + modes.map((m) => `<option>${esc(m)}</option>`).join('');
-  if (ms.dataset.h !== mhtml) { ms.innerHTML = mhtml; ms.dataset.h = mhtml; ms.value = modes.includes(mcur) ? mcur : ''; }
+  if (ms.dataset.h !== mhtml) { ms.innerHTML = mhtml; ms.dataset.h = mhtml; ms.value = takeWanted(ms, modes.includes(mcur) ? mcur : ''); }
   const html = '<option value="">All programs</option>' + progs.map((x) => `<option>${esc(x)}</option>`).join('');
-  if (sel.dataset.h !== html) { sel.innerHTML = html; sel.dataset.h = html; sel.value = progs.includes(cur) ? cur : ''; }
+  if (sel.dataset.h !== html) { sel.innerHTML = html; sel.dataset.h = html; sel.value = takeWanted(sel, progs.includes(cur) ? cur : ''); }
   { const lbl = activationLabel(D.settings);
     $('#lfWhenAct').textContent = lbl ? `Current activation (${lbl}, today)` : 'Current activation (none set)'; }
   ($('#lfRole') as HTMLElement).hidden = !sel.value && !inp('#lfRef').value.trim();
@@ -177,7 +180,7 @@ function renderLog() {
   renderLogFilters();
   const list = filteredLog();
   const total = D.qsos.length + D.history.qsos.length;
-  const filtered = list.length !== total;
+  const filtered = list.length !== total || logFiltersOn() > 0; // a filter that matches everything still shows ✕
   ($('#lfClear') as HTMLElement).hidden = !filtered || !!logDupes;
   $('#lfDupes').classList.toggle('on', !!logDupes);
   updateLogFiltBtn();
@@ -320,9 +323,12 @@ $('#lfWhen').addEventListener('change', () => {
   logLimit = 400; renderLog();
 });
 // In a narrow logbook pane the filters fold away behind "Filters ▾ (n)", so the list gets the room.
+function logFiltersOn() {
+  return [...document.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.logfilt select, .logfilt input')]
+    .filter((e) => !e.hidden && e.value && e.value !== '' && (e as HTMLInputElement).type !== 'file').length + (logDupes ? 1 : 0);
+}
 function updateLogFiltBtn() {
-  const n = [...document.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.logfilt select, .logfilt input')]
-    .filter((e) => !e.hidden && e.value && e.value !== '').length + (logDupes ? 1 : 0);
+  const n = logFiltersOn();
   const open = $('#logView').classList.contains('filtopen');
   $('#btnLogFilt').textContent = `Filters${n ? ` (${n})` : ''} ${open ? '▴' : '▾'}`;
   $('#btnLogFilt').classList.toggle('fset', n > 0);
@@ -334,6 +340,7 @@ $('#lfClear').addEventListener('click', () => {
   ['#lfSig', '#lfRole', '#lfSrc', '#lfBand', '#lfMode', '#lfWhen'].forEach((id) => { ($(id) as HTMLSelectElement).value = ''; });
   inp('#lfRef').value = ''; inp('#lfText').value = ''; inp('#lfFrom').value = ''; inp('#lfTo').value = '';
   ($('#lfFrom') as HTMLElement).hidden = true; ($('#lfTo') as HTMLElement).hidden = true;
+  storeLogFilters(); updateLogFiltBtn();
   renderLog();
 });
 function toggleDupes(on = !logDupes) {

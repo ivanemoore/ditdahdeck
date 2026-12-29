@@ -1,5 +1,6 @@
 // Propagation at a glance: a small pill with the solar flux and K-index (and how the radio's band is doing right
 // now, day or night where you are), opening a panel with the band conditions. Refreshed every 30 minutes.
+import { placeMenu } from '../wfview';
 import { icon } from './icons';
 import { estimateBands, groupOf, parseHamqsl, sunElevation, type Cond, type Propagation } from '../solar';
 
@@ -74,10 +75,8 @@ export function initProp(pill: HTMLElement, d: PropDeps) {
     e.stopPropagation();
     if (!pop.hidden) { pop.hidden = true; return; }
     renderPop();
-    const r = pill.getBoundingClientRect();
-    pop.style.top = `${r.bottom + 6}px`;
-    pop.style.left = `${Math.max(8, Math.min(window.innerWidth - 300, r.left))}px`;
     pop.hidden = false;
+    placeMenu(pop, pill.getBoundingClientRect(), 300); // kept on screen, scrolling in a short window
   });
   document.addEventListener('click', (e) => { if (!pop.hidden && !pop.contains(e.target as Node)) pop.hidden = true; });
   void refresh();

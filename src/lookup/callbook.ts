@@ -171,6 +171,12 @@ export function baseCall(call: string): string {
   return parts.reduce((a, b) => (b.length > a.length && /\d/.test(b) && /[A-Z]/.test(b) ? b : a), parts[0]);
 }
 
+/** What the callbook said about a call, if it's been looked up lately (no network). */
+export function cachedCallInfo(call: string): CallInfo | null {
+  const hit = cache[baseCall(call)];
+  return hit && Date.now() - hit.t < TTL ? hit.info : null;
+}
+
 export async function lookupCall(call: string, primary: Provider, fallback: Provider, creds: Creds, useCache = true): Promise<LookupResult> {
   const base = baseCall(call);
   if (!/^[A-Z0-9]{3,}$/.test(base) || !/\d/.test(base)) return { ok: false, error: 'Not a callsign' };

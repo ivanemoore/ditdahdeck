@@ -22,7 +22,8 @@ import { cachedRef, nearbyRefs } from './spots/refs';
 import { isIcom, isNetRig, type OpMode } from './settings';
 import { activeRefs, activationLabel, defaultPtt, defaultSerialLines, lineStates, methodLine } from './settings';
 import { setAudioRate, setAudioLog } from './audiorate';
-import { baseCall, lookupCall, type Provider } from './lookup/callbook';
+import { baseCall, cachedCallInfo, lookupCall, type Provider } from './lookup/callbook';
+import { callbookPlace } from './calllocation';
 import { initFt8 } from './ft8/panel';
 import { listAudioDevices } from './ft8/engine';
 import { CVD_COLORS } from './themes';
@@ -1433,7 +1434,14 @@ const ft8 = initFt8({
   onOtherTune: (hz) => { if (strip.KBD_MODES.includes(strip.wfMode)) strip.startKbdDecoder(hz); },
   programs: PROGRAMS,
   onPalette: () => strip.syncWfLook(),
-  onTarget: (t) => { mappaneUi.qsoTarget = t; drawQsoTarget(); },
+  onTarget: (t) => {
+    mappaneUi.qsoTarget = t; drawQsoTarget();
+    // No grid to place them by: ask the callbook (once; cached) and draw again with its answer.
+    if (t && !t.grid && callbookPlace(t.call) && !cachedCallInfo(t.call) && settings.lookup.primary !== 'none') {
+      void lookupCall(t.call, settings.lookup.primary as Provider, settings.lookup.fallback as Provider, logbarUi.lkCreds())
+        .then(() => { if (mappaneUi.qsoTarget?.call === t.call) drawQsoTarget(); }).catch(() => undefined);
+    }
+  },
   onDecoded: (list, mode, slot) => {
     if (settings.udp.sendDecodes) {
       const tms = slot % 86_400_000;

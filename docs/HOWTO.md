@@ -358,6 +358,10 @@ From the top:
   waterfall: click a signal to tune to it); the operating screens: Digital, Activate, CW and Voice when they apply;
   the Calendar and **Sats** (with a 2 m / 70 cm radio); and **☀︎** (Sunlight mode) and Settings. Settings → Display → **Edit layout…**
   can move or hide any of them, dividers included.
+- **Comes back as you left it:** the window, the layout, the logbook's filters and date range, the spot list's band,
+  search and sort, and where the map was are kept as you change them (on this device only, not synced) and come
+  back when DitDahDeck starts. Settings → Display → **Reset layout** puts all of that back to the start. A filtered
+  logbook says so ("3 of 1,945 shown", **Filters (n)**, and ✕ to clear).
 - **Help:** **?** on the main screen, the Activate page and the Digital screen shows what every button and icon
   does there (SSB, CW or Digital).
 - **Menu text size:** Settings → Display → **Menus** sets the size of the text in the bars at the top of each
@@ -640,6 +644,9 @@ the settings):
   default) calls the next station even if they're in a QSO with someone else. **When they're free** waits until
   they call you, call CQ, end their other QSO (RR73 / 73) or go quiet for a minute, and works anyone free in the
   meantime. A station that's busy shows faded, with a dashed outline.
+  **When they're free** also covers a station you're calling (from Hunt or a click) that answers someone else: DitDahDeck
+  stops calling (the QSO line says **Waiting for …**), calls again after their 73 / RR73 or next CQ, and gives up
+  after 3 minutes. **Right away** keeps calling, as WSJT-X does.
 - **Hunt** picks stations for you: Anyone, DX, Activators, **New references** (activators at a park, summit… you
   haven't worked), New grids, New countries, or **Custom…** (your own
   rules and lists of calls, countries and grids; tick **New references** there to mix new parks, summits… with your other

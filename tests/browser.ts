@@ -205,6 +205,36 @@ async function main() {
       ok(tx >= 1450 && tx + 50 <= 2485, `clear spot between the signals (${tx} Hz)`);
       await pg.context().close();
     }
+    // ---- Comes back as you left it: logbook filters, spot sort and search, the map; adding the logbook keeps the width ----
+    {
+      const pg = await page({ ...READY, ft8Mode: false, pane: 'map', layout: { order: {}, hidden: [], paneSide: 'right', paneWidth: 36, ft8Swap: false, wfHeight: 120 }, logView: { cols: ['time', 'call'], together: true, dualLog: false, dupBandMode: false, place: 'beside' } });
+      await pg.click('#btnLogbook'); await pg.waitForTimeout(300);
+      const lw = await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')!).layout.paneWidth);
+      ok(lw === 36, `adding the logbook beside the map keeps the pane width (36%, now ${lw}%)`);
+      await pg.evaluate(() => {
+        for (const [id, v, ev] of [['lfBand', '20', 'change'], ['lfText', 'N0XYZ', 'input'], ['fCall', 'W7', 'input']]) {
+          const e = document.getElementById(id) as HTMLInputElement; e.value = v; e.dispatchEvent(new Event(ev, { bubbles: true }));
+        }
+        (document.querySelector('[data-sort=call]') as HTMLElement).click();
+      });
+      await pg.click('#map .leaflet-control-zoom-in'); await pg.waitForTimeout(900);
+      const before = await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.view.v1') ?? '{}'));
+      await pg.reload(); await pg.waitForTimeout(1500);
+      ok(await pg.inputValue('#lfBand') === '20' && await pg.inputValue('#lfText') === 'N0XYZ', 'the logbook filters come back after a restart');
+      ok(await pg.inputValue('#fCall') === 'W7' && before.spotSort?.key === 'call', 'the spot search and sort come back');
+      const after = await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.view.v1') ?? '{}'));
+      ok(before.map?.z === 3 && after.map?.z === 3, `the map comes back where it was (zoom ${before.map?.z} → ${after.map?.z})`);
+      await pg.click('#btnLogbook'); await pg.waitForTimeout(400); // the test puts the starting settings back on each load
+      const shows = await pg.evaluate(() => ({ x: !(document.getElementById('lfClear') as HTMLElement).hidden, n: document.getElementById('btnLogFilt')?.textContent ?? '' }));
+      ok(shows.x && /Filters \(2\)/.test(shows.n), `a filtered logbook says so: ✕ to clear, "${shows.n.trim()}" when the filters are folded away`);
+      await pg.click('#btnSettings'); await pg.waitForTimeout(300);
+      await pg.evaluate(() => document.querySelectorAll<HTMLButtonElement>('.snav button').forEach((b) => { if (/Display/.test(b.textContent ?? '')) b.click(); }));
+      pg.once('dialog', (d) => void d.accept());
+      await pg.click('#btnResetView'); await pg.waitForTimeout(600);
+      ok(await pg.inputValue('#lfBand') === '' && await pg.inputValue('#fCall') === '', 'Reset layout clears the filters and search');
+      await pg.context().close();
+    }
+
     // ---- QRT ends the activation: no radio, no QSOs, nothing set up to spot ----
     {
       const pg = await page({ ...READY, activations: [{ sig: 'Tiles', ref: 'DM43cf' }] });
@@ -248,6 +278,38 @@ async function main() {
       ok(after === before + 1, `the Hound QSO is logged at RR73 (log ${before} → ${after})`);
       await pg.click('#f8Cq');
       ok((await pg.textContent('#flash').catch(() => ''))!.includes('Hound') || !(await pg.evaluate(() => document.querySelector('#f8Cq')!.classList.contains('cqon'))), 'CQ is refused in Hound mode');
+      await pg.context().close();
+    }
+    // ---- Menus stay on screen in a short window (Dec 2026: the Band activity filter menu ran off the bottom) ----
+    {
+      const pg = await page({ ...READY, ft8Mode: true });
+      await pg.setViewportSize({ width: 1366, height: 600 }); await pg.waitForTimeout(400);
+      await pg.evaluate(() => (document.getElementById('f8FiltBtn') as HTMLElement).scrollIntoView({ block: 'end' }));
+      await pg.click('#f8FiltBtn'); await pg.waitForTimeout(300);
+      const m = await pg.evaluate(() => { const r = document.getElementById('f8FiltMenu')!.getBoundingClientRect(); const el = document.getElementById('f8FiltMenu')!; return { top: r.top, bottom: r.bottom, vh: innerHeight, scrolls: el.scrollHeight > el.clientHeight + 1, overflow: getComputedStyle(el).overflowY }; });
+      ok(m.top >= 0 && m.bottom <= m.vh && (!m.scrolls || m.overflow === 'auto'), `the Band activity filter menu fits a 600 px window (${Math.round(m.top)}–${Math.round(m.bottom)} of ${m.vh}${m.scrolls ? ', scrolls' : ''})`);
+      await pg.context().close();
+    }
+    // ---- FT8: the station you're calling answers someone else → wait for their 73 / CQ, then call again ----
+    {
+      const pg = await page({ ...READY, ft8Mode: true, ft8: { txHz: 1500, holdTx: true, queueWhen: 'free', power: undefined } });
+      await pg.click('#btnDemo'); await pg.waitForTimeout(2500);
+      const feed = async (decs: { msg: string; freq: number }[]) => {
+        const slot = await pg.evaluate(() => Math.floor(Date.now() / 15000) * 15000);
+        await pg.evaluate(([s, d]) => (window as unknown as { __ft8feed: (s: number, d: unknown) => void }).__ft8feed(s as number, d), [slot, decs.map((x) => ({ ...x, snr: -9, dt: 0.1 }))] as const);
+        await pg.waitForTimeout(600);
+      };
+      await feed([{ msg: 'CQ N0XYZ EM12', freq: 800 }]);
+      await pg.evaluate(() => (document.querySelector('#f8List .f8row[data-msg="CQ N0XYZ EM12"]') as HTMLElement).click());
+      await pg.waitForTimeout(600);
+      await pg.evaluate(() => (document.querySelector('dialog[open] .primary, dialog[open] button[value="ok"]') as HTMLElement | null)?.click());
+      await feed([{ msg: 'W1ABC N0XYZ -05', freq: 800 }]);
+      // While a transmission already under way finishes, the line shows "TX …"; then it says it's waiting.
+      await pg.waitForFunction(() => /Waiting for N0XYZ/.test(document.querySelector('#f8Qso')?.textContent ?? ''), undefined, { timeout: 17_000 }).catch(() => undefined);
+      ok(/Waiting for N0XYZ: working W1ABC/.test((await pg.textContent('#f8Qso')) ?? ''), `calling a station that answers someone else waits (${((await pg.textContent('#f8Qso')) ?? '').trim().slice(0, 70)})`);
+      ok(/N0XYZ is working W1ABC/.test((await pg.textContent('#f8Mine')) ?? ''), 'My activity says why it stopped calling');
+      await feed([{ msg: 'W1ABC N0XYZ RR73', freq: 800 }]);
+      ok(/N0XYZ is free: calling again/.test((await pg.textContent('#f8Mine')) ?? '') && !/Waiting for/.test((await pg.textContent('#f8Qso')) ?? ''), 'their RR73 ends the wait: calling again');
       await pg.context().close();
     }
     // ---- JS8: a generated cycle through the app's decoder worker ----
