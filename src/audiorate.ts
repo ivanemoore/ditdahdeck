@@ -7,6 +7,15 @@ export function audioRate() { return wanted; }
 
 /** Open the radio's audio input at the chosen sample rate (falls back to the device default if that rate isn't possible). */
 /** A computer's or phone's own microphone (not a radio's USB sound card). */
+/**
+ * DitDahDeck is quitting or reloading: the system ends every input then, and that's not "the sound card went away"
+ * (Dec 2026: quitting left "Audio input ended by the system" and "Radio audio went away" in the error list, shown
+ * on the next start). Inputs ending are reported half a second later, and not at all once this is set.
+ */
+export let appClosing = false;
+if (typeof window !== 'undefined') for (const ev of ['beforeunload', 'pagehide']) window.addEventListener?.(ev, () => { appClosing = true; });
+/** Run `f` a moment after an input ended, unless DitDahDeck is closing (or closes meanwhile). */
+export function afterInputEnded(f: () => void) { if (appClosing) return; setTimeout(() => { if (!appClosing) f(); }, 500); }
 export const isComputerMic = (label: string) => /microphone|built-?in|internal|webcam|camera|airpods|headset|iphone/i.test(label) && !/usb|codec|digirig|signalink|ic-|ft-|ts-|k[34]|kx|qmx|g90|xiegu|cm1\d\d/i.test(label);
 const micWarned = new Set<string>(); // say it once per session (some people really do listen through the mic)
 /** `quiet`: the default input, opened to find the radio's (audiohub.ts says what it ends up doing with a microphone). */
@@ -22,7 +31,7 @@ export async function openRadioInput(deviceId?: string, quiet = false): Promise<
     const st = tr.getSettings();
     audioLog?.('info', `Audio opened: ${tr.label || 'input'} ${st.sampleRate ?? '?'} Hz`);
     if (!quiet && isComputerMic(tr.label) && !micWarned.has(tr.label) && micWarned.add(tr.label)) audioLog?.('err', `Listening on ${tr.label}, not the radio's sound card: the waterfall, CW decoder and FT8 will hear the room. Pick the radio's USB audio in Settings → Radio → Audio.`);
-    if (!quiet || !isComputerMic(tr.label)) tr.addEventListener('ended', () => audioLog?.('err', `Audio input ended by the system: ${tr.label || 'input'}`));
+    if (!quiet || !isComputerMic(tr.label)) tr.addEventListener('ended', () => afterInputEnded(() => audioLog?.('err', `Audio input ended by the system: ${tr.label || 'input'}`)));
   }
   const ctx = captureContext(true);
   try {

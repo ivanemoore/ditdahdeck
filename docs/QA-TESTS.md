@@ -142,3 +142,4 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | FT8: a station you're calling that answers someone else: wait for its 73 / CQ, then call again | `tests/browser.ts` | Dec 2026 (K7STY): kept calling W1AW/4FL over its QSO with 4Z9XX |
 | The station you're working is placed on the map without a grid (spot, callbook, W1AW/4FL state suffix) | `tests/calllocation.ts` | Dec 2026 (K7STY): hunting W1AW/4FL showed nothing on the map |
 | Menus stay inside a short window (open above, or scroll) | `tests/browser.ts` (1366 × 600) | Dec 2026 (K7STY): the Band activity filter menu ran off the bottom |
+| Quitting leaves no audio errors; a rejected Yaesu command is named; repeated notes fold into one line | `tests/quitnoise.ts` | Dec 2026 diagnostics: 2 errors after quit + relaunch; "Radio rejected command" without the command; 120 lines of "No answer to IF;" |

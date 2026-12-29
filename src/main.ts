@@ -199,9 +199,21 @@ function log(dir: string, text: string) {
       if (hidingReply) return;
     } else if (hidingReply) return; // the echo and the answer to a hidden poll
   }
+  const stamp = `${new Date().toISOString().slice(11, 19)} ${dir === 'tx' ? '→' : dir === 'rx' ? '←' : '•'} `;
+  // The same note again and again (a radio that stops answering: "No answer to IF;" twice a second) is one line with a
+  // count, so the log keeps what came before it.
+  const last = consoleEl.lastElementChild as HTMLElement | null;
+  if (dir !== 'tx' && dir !== 'rx' && last?.dataset.msg === text && last.className === dir) {
+    const n = Number(last.dataset.n ?? '1') + 1;
+    last.dataset.n = String(n);
+    last.textContent = `${stamp}${text} (×${n}, since ${last.dataset.first})`;
+    if (dir === 'err') noteError('app', text);
+    return;
+  }
   const line = document.createElement('div');
   line.className = dir;
-  line.textContent = `${new Date().toISOString().slice(11, 19)} ${dir === 'tx' ? '→' : dir === 'rx' ? '←' : '•'} ${text}`;
+  line.dataset.msg = text; line.dataset.first = stamp.slice(0, 8);
+  line.textContent = `${stamp}${text}`;
   consoleEl.append(line);
   while (consoleEl.childElementCount > 500) consoleEl.firstElementChild!.remove();
   if (dir === 'err') { flash(text, true); noteError('app', text); }

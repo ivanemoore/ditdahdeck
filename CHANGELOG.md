@@ -3,6 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Quitting no longer leaves errors behind.** Closing DitDahDeck ended the radio audio, which was logged as "Audio input ended by the system" and "Radio audio went away" and shown in the error list on the next start.
+- **Clearer diagnostics.** A command the radio rejects is named ("Radio rejected PC;" rather than "Radio rejected command"); the same note over and over (a radio that stops answering for a minute: "No answer to IF;" twice a second) is one line with a count; a failed audio reopen says why; and the audio isn't reopened over and over while the radio's sound card is unplugged (it's reopened when it comes back).
 - **DitDahDeck comes back as you left it.** The logbook's filters and date range, the spot list's band, search and sort, and where the map was are now kept (on this device, as they change) and come back when DitDahDeck starts, along with the layout and window it already kept. Settings → Display → **Reset layout** puts it all back to the start.
 - **Adding the logbook beside the map (or the map beside the logbook) keeps the pane's width.** It used to widen it to 55% and save that over the width you'd set.
 - **FT8: a station you're calling that answers someone else is left to finish.** With "when they're free" (Settings → Digital → Work everyone who calls), DitDahDeck stops calling, shows **Waiting for …**, and calls again after their 73 / RR73 or next CQ (giving up after 3 minutes). Before, it kept calling over their QSO. "Right away" keeps calling, as WSJT-X does.

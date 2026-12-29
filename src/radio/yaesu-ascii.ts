@@ -5,6 +5,8 @@ import { CmdQueue } from './cmdqueue';
 
 type Pending = {
   prefix: string;
+  /** The command it answers (named when the radio rejects it with "?;"). */
+  cmd: string;
   resolve: (answer: string) => void;
   reject: (err: Error) => void;
   timer: ReturnType<typeof setTimeout>;
@@ -39,7 +41,7 @@ export class YaesuAsciiLink {
     this.onLog?.('rx', msg);
     const p = this.pending;
     if (msg === '?;') {
-      if (p) { this.pending = null; clearTimeout(p.timer); p.reject(new Error('Radio rejected command')); }
+      if (p) { this.pending = null; clearTimeout(p.timer); p.reject(new Error(`Radio rejected ${p.cmd}`)); }
       return;
     }
     this.onAnswer?.(msg);
@@ -72,7 +74,7 @@ export class YaesuAsciiLink {
             if (this.pending?.timer === timer) this.pending = null;
             reject(new Error(`No answer to ${cmd}`));
           }, this.timeoutMs);
-          this.pending = { prefix, resolve, reject, timer };
+          this.pending = { prefix, resolve, reject, timer, cmd };
           this.onLog?.('tx', cmd);
           this.t.write(this.enc.encode(cmd)).catch((e) => {
             clearTimeout(timer);

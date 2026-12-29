@@ -3,7 +3,7 @@
 // stream for the radio's interface to keep up with.
 // On Android with the radio's USB sound card, audio comes through Android's own audio system (nativeaudio.ts):
 // Web Audio there also keeps a sound output running to the radio, and the FT-710 dropped off USB with that.
-import { isComputerMic, openRadioInput } from './audiorate';
+import { afterInputEnded, isComputerMic, openRadioInput } from './audiorate';
 import { JsAnalyser, type AnalyserLike } from './analyser';
 import { audioNote, nativeAudio, startNativeCapture, usbAudioInfo, type NativeCapture } from './nativeaudio';
 
@@ -119,7 +119,7 @@ async function openWeb(deviceId: string): Promise<WebOpen> {
   startWatchdog();
   const o: WebOpen = { kind: 'web', deviceId, ctx: a.ctx, stream: a.stream, source, gate, micHeld, proc, taps, users: 0, lastCall: Date.now(), lastSound: Date.now(), hadSound: false };
   const tr = a.stream.getAudioTracks()[0];
-  tr?.addEventListener('ended', () => { if (cur === o && !o.micHeld) comeBack(tr.label); });
+  tr?.addEventListener('ended', () => afterInputEnded(() => { if (cur === o && !o.micHeld) comeBack(tr.label); }));
   if (micHeld) waitForRadioInput(o, label);
   return o;
 }
@@ -246,7 +246,7 @@ function comeBack(label: string) {
       const ins = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
       const hit = ins.find((d) => d.label === name) ?? ins.find((d) => d.label.replace(/^(default|communications)\s*-\s*/i, '') === name);
       if (hit) { stop(); infoLog?.(`Radio audio is back: ${hit.label}`); await reopen(hit.deviceId); }
-    } catch (e) { log?.(`Reopening the radio audio failed: ${(e as Error).message}`); }
+    } catch (e) { log?.(`Reopening the radio audio failed: ${errText(e)}`); }
     busy = false;
   };
   const onChange = () => void tryNow();
@@ -284,7 +284,7 @@ function startWatchdog() {
   watchdog = setInterval(() => {
     const o = cur;
     if (!o) { setSilent(false, null); clearInterval(watchdog!); watchdog = null; return; }
-    if (o.kind !== 'web' || o.users === 0 || opening) return;
+    if (o.kind !== 'web' || o.users === 0 || opening || watching || radioWatch) return; // gone / waiting: comeBack or waitForRadioInput reopens it
     const now = Date.now();
     if (now < txUntil) { o.lastSound = now; return; }
     const quiet = now - o.lastSound;
@@ -295,13 +295,17 @@ function startWatchdog() {
     stallReopens.push(now);
     log?.('Radio audio went silent: opening it again');
     o.hadSound = false;
-    void reopen(o.deviceId).catch((e) => log?.(`Reopening the radio audio failed: ${(e as Error).message}`));
+    void reopen(o.deviceId).catch((e) => log?.(`Reopening the radio audio failed: ${errText(e)}`));
   }, 2000);
 }
 
 export function onReopen(f: () => void) { reopenListeners.add(f); return () => reopenListeners.delete(f); }
 
 /** For diagnostics: is the input open, on what, and how many users. */
+/** An error as words, never empty (a device that went away rejects with an empty message). */
+export const errText = (e: unknown) => (e as Error)?.message || (e as Error)?.name || String(e) || 'unknown error';
+/** The radio's sound card went away (unplugged, the radio off): it's reopened by itself when it comes back. */
+export const radioAudioGone = () => !!watching;
 export function hubState() {
   return cur ? { open: true, native: cur.kind === 'native', deviceId: cur.deviceId, rate: rateOf(cur), users: cur.users, taps: cur.taps.size } : { open: false };
 }
