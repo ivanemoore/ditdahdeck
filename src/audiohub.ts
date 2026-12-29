@@ -3,7 +3,7 @@
 // stream for the radio's interface to keep up with.
 // On Android with the radio's USB sound card, audio comes through Android's own audio system (nativeaudio.ts):
 // Web Audio there also keeps a sound output running to the radio, and the FT-710 dropped off USB with that.
-import { openRadioInput } from './audiorate';
+import { isComputerMic, openRadioInput } from './audiorate';
 import { JsAnalyser, type AnalyserLike } from './analyser';
 import { audioNote, nativeAudio, startNativeCapture, usbAudioInfo, type NativeCapture } from './nativeaudio';
 
@@ -29,6 +29,10 @@ interface WebOpen extends Base {
   ctx: AudioContext;
   stream: MediaStream;
   source: MediaStreamAudioSourceNode;
+  /** Between the input and everything listening: silent while only a computer's own microphone is open. */
+  gate: GainNode;
+  /** No input was chosen and the default is the computer's microphone: nothing hears it until the radio's comes. */
+  micHeld: boolean;
   proc: ScriptProcessorNode;
   /** Watchdog: when audio last arrived, when it last had any sound in it, and whether it ever did. */
   lastCall: number; lastSound: number; hadSound: boolean;
@@ -73,12 +77,36 @@ async function openNative(deviceId: string): Promise<NativeOpen> {
   return o;
 }
 
+/** A radio's USB sound card (or interface) among the inputs, not a computer's own microphone. */
+export const RADIO_INPUT = /usb|codec|digirig|signalink|pnp sound|c-media|qmx|ic-\d|ft-?\d|ts-\d|xiegu|g90|cm1\d\d/i;
+export function radioInputOf(inputs: { deviceId: string; label: string }[]): { deviceId: string; label: string } | undefined {
+  return inputs.find((d) => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications' && RADIO_INPUT.test(d.label) && !isComputerMic(d.label));
+}
+const audioInputs = async () => (await navigator.mediaDevices.enumerateDevices().catch(() => [] as MediaDeviceInfo[])).filter((d) => d.kind === 'audioinput');
+
 async function openWeb(deviceId: string): Promise<WebOpen> {
-  const a = await openRadioInput(deviceId || undefined);
+  // No input chosen: the radio's sound card if there is one, rather than whatever the system's default is (on a Mac
+  // often the built-in microphone, so the waterfall showed the room).
+  if (!deviceId) { const r = radioInputOf(await audioInputs()); if (r) deviceId = r.deviceId; }
+  let a = await openRadioInput(deviceId || undefined, !deviceId);
+  let micHeld = false;
+  const label = a.stream.getAudioTracks()[0]?.label ?? '';
+  if (!deviceId && isComputerMic(label)) {
+    // The names can only be read once an input is open: look again now.
+    const r = radioInputOf(await audioInputs());
+    if (r) {
+      a.stream.getTracks().forEach((t) => t.stop()); void a.ctx.close().catch(() => undefined);
+      deviceId = r.deviceId;
+      a = await openRadioInput(deviceId);
+    } else micHeld = true;
+  }
   const source = a.ctx.createMediaStreamSource(a.stream);
+  const gate = a.ctx.createGain();
+  gate.gain.value = micHeld ? 0 : 1;
   const proc = a.ctx.createScriptProcessor(2048, 1, 1);
   const taps = new Set<SampleTap>();
   proc.onaudioprocess = (e) => {
+    if (o.micHeld) { o.lastCall = Date.now(); return; }
     const d = e.inputBuffer.getChannelData(0), r = a.ctx.sampleRate;
     o.lastCall = Date.now();
     for (let i = 0; i < d.length; i += 16) if (Math.abs(d[i]) > 1e-7) { o.lastSound = o.lastCall; o.hadSound = true; break; }
@@ -86,13 +114,41 @@ async function openWeb(deviceId: string): Promise<WebOpen> {
   };
   const mute = a.ctx.createGain();
   mute.gain.value = 0;
-  source.connect(proc).connect(mute).connect(a.ctx.destination);
+  source.connect(gate).connect(proc).connect(mute).connect(a.ctx.destination);
   if (a.ctx.state === 'suspended') await a.ctx.resume();
   startWatchdog();
-  const o: WebOpen = { kind: 'web', deviceId, ctx: a.ctx, stream: a.stream, source, proc, taps, users: 0, lastCall: Date.now(), lastSound: Date.now(), hadSound: false };
+  const o: WebOpen = { kind: 'web', deviceId, ctx: a.ctx, stream: a.stream, source, gate, micHeld, proc, taps, users: 0, lastCall: Date.now(), lastSound: Date.now(), hadSound: false };
   const tr = a.stream.getAudioTracks()[0];
-  tr?.addEventListener('ended', () => { if (cur === o) comeBack(tr.label); });
+  tr?.addEventListener('ended', () => { if (cur === o && !o.micHeld) comeBack(tr.label); });
+  if (micHeld) waitForRadioInput(o, label);
   return o;
+}
+
+/**
+ * Only the computer's microphone is there (the radio off or unplugged): listen to nothing, and switch to the radio's
+ * sound card as soon as it appears (on each device change and every 5 s).
+ */
+let radioWatch: (() => void) | null = null;
+function waitForRadioInput(o: WebOpen, micLabel: string) {
+  radioWatch?.();
+  audioNote(`Not listening on ${micLabel}: waiting for the radio's sound card`);
+  log?.(`The radio's sound card isn't connected, so nothing is listening yet (not ${micLabel}). It starts by itself when the radio's USB audio appears, or pick an input in Settings → Radio → Audio.`);
+  let busy = false;
+  const tryNow = async () => {
+    if (cur !== o) { stop(); return; }
+    if (busy) return;
+    busy = true;
+    try {
+      const r = radioInputOf(await audioInputs());
+      if (r) { stop(); infoLog?.(`Radio audio found: listening on ${r.label}`); await reopen(r.deviceId); }
+    } catch (e) { log?.(`Opening the radio audio failed: ${(e as Error).message}`); }
+    busy = false;
+  };
+  const onChange = () => void tryNow();
+  const timer = setInterval(onChange, 5000);
+  navigator.mediaDevices.addEventListener?.('devicechange', onChange);
+  const stop = () => { clearInterval(timer); navigator.mediaDevices.removeEventListener?.('devicechange', onChange); if (radioWatch === stop) radioWatch = null; };
+  radioWatch = stop;
 }
 
 async function open(deviceId: string): Promise<Open> {
@@ -144,7 +200,7 @@ export async function useRadioAudio(deviceId: string, tap: SampleTap | null, for
       const a = c.ctx.createAnalyser();
       a.fftSize = fftSize;
       a.smoothingTimeConstant = smoothing;
-      c.source.connect(a);
+      c.gate.connect(a);
       return a as unknown as AnalyserLike;
     },
     release() {

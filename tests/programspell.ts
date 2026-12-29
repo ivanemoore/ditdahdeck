@@ -2,12 +2,15 @@
 // activation, an imported ADIF file, or a log saved before the fix. Dec 2026: Put in an activation → a new one →
 // Tiles saved "TILES", and those QSOs didn't show under Tiles on the Air in Upload to online logbooks.
 import assert from 'node:assert/strict';
+const mem = new Map<string, string>();
+(globalThis as Record<string, unknown>).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => mem.set(k, v), removeItem: (k: string) => mem.delete(k) };
 import { canonRef, canonSig, PROGRAMS } from '../src/programs';
 import { actsOf, assignActivation, cleanActs } from '../src/log/assignact';
 import { actsOf as fileActs, activationGroups } from '../src/actfiles';
 import { adifToQso } from '../src/log/adif';
 import { checkQsos } from '../src/storecheck';
 import type { Qso } from '../src/log/qso';
+import { load as loadSettings } from '../src/settings';
 
 let fails = 0;
 const t = (n: string, f: () => void) => { try { f(); console.log('PASS ', n); } catch (e) { fails++; console.log('FAIL ', n, (e as Error).message); } };
@@ -49,5 +52,9 @@ t('an imported ADIF file with MY_SIG / SIG in capitals', () => {
   assert.equal(q.theirSig, 'WWBOTA');
 });
 
+t('the activation you\'re on, saved as TILES DM43CF, loads as Tiles DM43cf (self-spots to Tiles match on it)', () => {
+  mem.set('ditdahdeck.settings.v1', JSON.stringify({ myCall: 'N0XYZ', activations: [{ sig: 'TILES', ref: 'DM43CF' }, { sig: 'pota', ref: 'us-4432' }] }));
+  assert.deepEqual(loadSettings().activations, [{ sig: 'Tiles', ref: 'DM43cf' }, { sig: 'POTA', ref: 'US-4432' }]);
+});
 if (fails) { console.log(`${fails} failed`); process.exit(1); }
 console.log('All program-spelling checks passed');

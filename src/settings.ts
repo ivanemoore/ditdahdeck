@@ -4,6 +4,7 @@ import { defaultUploads, type UploadSettings } from './net/uploads';
 import { defaultAlerts, type AlertSettings } from './alerts';
 import { defaultHide, type HideOpts } from './spots/hide';
 import type { EventDef } from './events';
+import { canonRef, canonSig } from './programs';
 // Small persisted settings store (per device, per browser).
 /** The computer apps (Mac; Windows and Linux later). */
 export interface DesktopSettings {
@@ -468,6 +469,8 @@ export function load(): Settings {
       if (!Array.isArray(out.events)) out.events = [];
       if (!Array.isArray(out.activations)) out.activations = [];
       out.activations = out.activations.filter((x) => x && typeof x.sig === 'string' && typeof x.ref === 'string');
+      // "TILES" (from Put in an activation before Dec 2026) is "Tiles": spotting to Tiles and the uploads match on it.
+      out.activations = out.activations.map((x) => ({ ...x, sig: canonSig(x.sig), ref: x.sig.trim() ? canonRef(x.sig, x.ref) : x.ref }));
       if (out.goals && !Array.isArray(out.goals)) out.goals = [];
       if (typeof out.myCall !== 'string') out.myCall = '';
       if (typeof out.myGrid !== 'string') out.myGrid = '';

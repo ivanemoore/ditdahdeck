@@ -2,6 +2,10 @@
 
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
+## Next version
+- **The radio audio no longer listens to the computer's microphone by itself.** With no input chosen (or the chosen one missing), DitDahDeck used the system's default input, which on a Mac is often the built-in microphone: the waterfall showed the room, and the diagnostics listed "Audio input ended by the system: MacBook Air Microphone". It now uses the radio's USB sound card if it's there; if only the microphone is, nothing is heard until the radio's card appears, and then it switches by itself. A microphone you pick in Settings → Radio → Audio is still used.
+- **The activation you're on, set as "TILES" by Put in an activation, is put right as "Tiles"** when DitDahDeck starts (beta.7 fixed the QSOs but not the activation itself), so self-spots and uploads to Tiles on the Air match it.
+
 ## 1.0.0-beta.7
 - **Android: Download US database (FCC).** The offline callsign database can now be built on the phone (Settings → Advanced → Offline callsigns), the same as the desktop app: it downloads the FCC's weekly license file (about 170 MB) and builds the database in a few minutes. Before, the button only showed in the desktop app, and a phone needed a database file saved on a computer.
 - **Android: a new version installed from Google Play opens the Play Store.** On a copy installed from Google Play, the "newer version is out" bar's button is now **Update in Play Store** and opens DitDahDeck's Play listing. Before, it went to the GitHub download, whose .apk can't install over a Play copy. A copy installed from the website's .apk still gets the download page.

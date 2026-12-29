@@ -21,7 +21,8 @@ Tiles upload; update notices wait for the published release.
 - **Testers first:** fixes for what beta testers report (Play closed test and GitHub issues).
 - **Linux: done** (Dec 26): CAT and FT8 (heard on PSK Reporter) with the G90 on a real Linux laptop; the "early" notice is gone.
 - **PARC: done for 1.0** (Dec 27): the PARC API (key, direct spots and log upload) is switched off and its key hidden in Settings until PARC (Laurent F5PYI) is happy with it; PARC spots go through Spothole or a DX cluster, and PARC logs are uploaded on PARC's site.
-- **Open bug:** the waterfall sometimes listens to the Mac's microphone at start-up instead of the radio's USB audio.
+- **Fixed after beta.7, to confirm on the Mac:** the waterfall sometimes listened to the Mac's microphone at start-up
+  instead of the radio's USB audio (it now never falls back to a computer's microphone by itself).
 - **Not yet tried on air:** automatic Find spot in a
   real CQ run; Check controls on a real radio; the transmit time limits and the desktop watchdog; the No audio bar on
   a real stall; the Band activity filters and NEW PARK / NEW SUMMIT tags; Hound mode with a real

@@ -9,7 +9,8 @@ export function audioRate() { return wanted; }
 /** A computer's or phone's own microphone (not a radio's USB sound card). */
 export const isComputerMic = (label: string) => /microphone|built-?in|internal|webcam|camera|airpods|headset|iphone/i.test(label) && !/usb|codec|digirig|signalink|ic-|ft-|ts-|k[34]|kx|qmx|g90|xiegu|cm1\d\d/i.test(label);
 const micWarned = new Set<string>(); // say it once per session (some people really do listen through the mic)
-export async function openRadioInput(deviceId?: string): Promise<{ stream: MediaStream; ctx: AudioContext }> {
+/** `quiet`: the default input, opened to find the radio's (audiohub.ts says what it ends up doing with a microphone). */
+export async function openRadioInput(deviceId?: string, quiet = false): Promise<{ stream: MediaStream; ctx: AudioContext }> {
   const audio: MediaTrackConstraints = {
     deviceId: deviceId ? { exact: deviceId } : undefined,
     echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1,
@@ -20,8 +21,8 @@ export async function openRadioInput(deviceId?: string): Promise<{ stream: Media
   if (tr) {
     const st = tr.getSettings();
     audioLog?.('info', `Audio opened: ${tr.label || 'input'} ${st.sampleRate ?? '?'} Hz`);
-    if (isComputerMic(tr.label) && !micWarned.has(tr.label) && micWarned.add(tr.label)) audioLog?.('err', `Listening on ${tr.label}, not the radio's sound card: the waterfall, CW decoder and FT8 will hear the room. Pick the radio's USB audio in Settings → Radio → Audio.`);
-    tr.addEventListener('ended', () => audioLog?.('err', `Audio input ended by the system: ${tr.label || 'input'}`));
+    if (!quiet && isComputerMic(tr.label) && !micWarned.has(tr.label) && micWarned.add(tr.label)) audioLog?.('err', `Listening on ${tr.label}, not the radio's sound card: the waterfall, CW decoder and FT8 will hear the room. Pick the radio's USB audio in Settings → Radio → Audio.`);
+    if (!quiet || !isComputerMic(tr.label)) tr.addEventListener('ended', () => audioLog?.('err', `Audio input ended by the system: ${tr.label || 'input'}`));
   }
   const ctx = captureContext(true);
   try {

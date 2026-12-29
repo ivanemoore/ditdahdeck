@@ -135,3 +135,6 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | Program names spelled one way (Tiles, not TILES) from Put in an activation, ADIF import and old saved logs; such QSOs show in the Tiles upload | `tests/programspell.ts` | Dec 2026: Put in an activation → Tiles saved TILES, so the QSOs couldn't be sent to Tiles on the Air |
 | The update notice (version.json) follows published releases, not a version bump or a draft; publishing redeploys the site | `tests/sitedeploy.ts` | Dec 2026 review: bumping the version on main announced it before the download was out |
 | Outdated statements: FCC database desktop-only, the repository private | `tests/staleclaims.ts` | Dec 2026 review |
+| With no input chosen, the radio audio uses the radio's sound card, never the computer's microphone by itself; switches when the card appears | `tests/micfallback.ts` | Dec 2026 diagnostics: "Audio input ended by the system: MacBook Air Microphone" (the waterfall heard the room at start-up) |
+| **Manual:** on the Mac, start with the radio off, then turn it on: nothing heard until then, then the radio's audio without touching Settings | On the Mac | Dec 2026 |
+| The activation saved as TILES loads as Tiles | `tests/programspell.ts` | Dec 2026 diagnostics: activations still TILES DM43CF after beta.7 |
