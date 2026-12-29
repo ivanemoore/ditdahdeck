@@ -13,6 +13,10 @@ like fldigi; fixes for the beta.4 polling flood, Android FT8/FT4 transmit and FT
 Match my Custom hunt; ask before leaving Digital while FT8 is busy; the band kept across SSB / CW / Digital; New
 references in the Custom hunt; desktop TCP (FLRig, rigctld, fldigi) fixed; PARC API switched off for now.
 
+**1.0.0-beta.7** (Dec 28): the offline US callsign database built on Android; Play copies update from the Play
+Store; a hunt no longer turns into calling CQ after a station calls you; Put in an activation → Tiles works with the
+Tiles upload; update notices wait for the published release.
+
 **Toward 1.0** (what's still open):
 - **Testers first:** fixes for what beta testers report (Play closed test and GitHub issues).
 - **Linux: done** (Dec 26): CAT and FT8 (heard on PSK Reporter) with the G90 on a real Linux laptop; the "early" notice is gone.
