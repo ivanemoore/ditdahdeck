@@ -124,6 +124,9 @@ wspr.rocks list aren't supported yet:
 - **WSPR-15** (15-minute cycles) is old and hardly used now; FST4W-900 replaced it. Not planned unless asked for.
 
 ## Other ideas
+- **Settings → Diagnostics: separate the USB sound card part from the reports.** On Android, the Check / Set to full
+  buttons for the radio's USB sound card sit right on top of Copy diagnostics / Save diagnostics report, so they read
+  as one group. Add a space or a separator line between the two.
 - **Focused modes, for phones and tablets.** Pick a job and the screen shows only what that job needs: no map, the
   logbook hidden or cut down to the last few QSOs, bigger controls. Leaving it puts your normal layout back exactly as
   it was (it's a separate layout, not a change to yours). Chosen from one button; remembered per device. First set:
