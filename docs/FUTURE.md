@@ -120,6 +120,23 @@ wspr.rocks list aren't supported yet:
 - **WSPR-15** (15-minute cycles) is old and hardly used now; FST4W-900 replaced it. Not planned unless asked for.
 
 ## Other ideas
+- **Download confirmations on a schedule (eQSL and LoTW).** Today **Download confirmations** is a button: it fetches
+  only what's new since the last check (eQSL's inbox, LoTW's report). Add an option for each, off at first, to do it
+  by itself, once a day: when DitDahDeck starts if the last check was more than a day ago, and once a day while it
+  stays open. Quietly, with a note in the log when something new is confirmed; a failed check (sign-in, site down)
+  says so once and tries again the next day, not over and over (both sites block clients that hammer them). The
+  phone too, but not over mobile data unless allowed.
+- **Upload QSOs to HamQTH's logbook.** HamQTH does take QSOs one at a time, not only whole-log uploads: its API v2
+  has `/api/v2/log/qso` (add with POST, change with PUT, delete with DELETE; login with the HamQTH account already used
+  for lookups), and the older `qso_realtime.php` does the same. The log upload (`/api/v2/log/uploads`) replaces the
+  whole log, so it's only for a first upload of everything. Add it beside QRZ, World Radio League, eQSL and LoTW:
+  auto-upload as you log, the pending count and Upload pending now, a mark on uploaded QSOs, and changes and deletes
+  sent on. HamQTH asks apps that use its data to say so where users can see it. Not for batches of thousands of QSOs.
+- **Log to Wavelog** (and Cloudlog, which it grew from). Wavelog runs on your own server or a hosted one, so the
+  settings are its address, an API key (read+write) and the station location (station profile ID; Wavelog can list
+  them). QSOs go to its `api/qso` as ADIF as you log them, with Wavelog checking duplicates; the pending count and
+  Upload pending now as for the other logbooks. Later: its newer API v2 (tokens, per-resource rights, change and
+  delete), sending the radio's frequency and mode to its live view (`api/radio`), and reading QSOs back.
 - **Desktop: more than one window, across monitors.** Open the logbook, the map, the spot list, the Digital screen
   (decodes and waterfall), the CW panel or the Activate page in windows of their own, and place them on whichever
   monitors you have, in any mix (logbook and map on one screen, FT8 and the waterfall on another). Each window
