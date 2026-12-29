@@ -2,11 +2,12 @@
 // under the wrong one). The activation is the QSO's MY_ fields: mySig/myRef (the first program and every reference)
 // and myActs (each program and reference, for n-fers).
 import type { Qso } from './qso';
+import { canonRef, canonSig } from '../programs';
 
 export interface Act { sig: string; ref: string }
 
 /** The activation a QSO belongs to, as a list (empty if none). */
-export const actsOf = (q: Qso): Act[] => (q.myActs?.length ? q.myActs : q.mySig && q.myRef ? q.myRef.split(/,\s*/).map((ref) => ({ sig: q.mySig!, ref: ref.trim() })) : []);
+export const actsOf = (q: Qso): Act[] => (q.myActs?.length ? q.myActs : q.mySig && q.myRef ? q.myRef.split(/,\s*/).map((ref) => ({ sig: q.mySig!, ref: ref.trim() })) : []).map((a) => ({ ...a, sig: canonSig(a.sig) }));
 /** "POTA US-4432, US-4433 + SOTA W7A/MN-001". */
 export function actsLabel(acts: Act[]): string {
   const by = new Map<string, string[]>();
@@ -35,7 +36,7 @@ export function pastActivations(qsos: Qso[], limit = 30): PastActivation[] {
 export function cleanActs(acts: Act[]): Act[] {
   const out: Act[] = [];
   for (const a of acts) {
-    const sig = a.sig.trim().toUpperCase(), ref = a.ref.trim().toUpperCase();
+    const sig = canonSig(a.sig), ref = canonRef(sig, a.ref); // "Tiles", not "TILES": the uploads match on it
     if (!sig || !ref || out.some((x) => x.sig === sig && x.ref === ref)) continue;
     out.push({ sig, ref });
   }

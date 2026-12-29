@@ -1,6 +1,7 @@
 // Activation log files for each programme, in the format each one asks for.
 import { adifHeader, toAdifRecord, type Qso } from './log/qso';
 import { bandOf } from './bands';
+import { canonSig } from './programs';
 
 export interface ActGroup { sig: string; ref: string; date: string; qsos: Qso[] }
 
@@ -9,8 +10,9 @@ export const ACT_GOALS: Record<string, number> = { POTA: 10, SOTA: 4, WWFF: 44, 
 
 /** The references a QSO was logged under. */
 export function actsOf(q: Qso): { sig: string; ref: string }[] {
-  if (q.myActs?.length) return q.myActs;
-  if (q.mySig && q.myRef) return q.myRef.split(',').map((r) => ({ sig: q.mySig!, ref: r.trim() })).filter((a) => a.ref);
+  // Program names in their usual spelling: a QSO saved as "TILES" still lands in the Tiles uploads.
+  if (q.myActs?.length) return q.myActs.map((a) => ({ ...a, sig: canonSig(a.sig) }));
+  if (q.mySig && q.myRef) return q.myRef.split(',').map((r) => ({ sig: canonSig(q.mySig!), ref: r.trim() })).filter((a) => a.ref);
   return [];
 }
 

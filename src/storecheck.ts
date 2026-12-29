@@ -2,6 +2,7 @@
 // (a missing id, a frequency saved as text), and anything unreadable is copied aside before it could be
 // overwritten, so nothing is lost silently.
 import type { Qso } from './log/qso';
+import { canonSig } from './programs';
 
 export interface CheckReport { repaired: number; dropped: number; notes: string[] }
 
@@ -26,6 +27,9 @@ export function checkQsos(raw: unknown): { qsos: Qso[]; bad: unknown[]; repaired
       q.freqHz = Number.isFinite(n) ? n : 0; fixed = true;
     }
     for (const k of ['mode', 'rstSent', 'rstRcvd', 'myCall'] as const) if (!isStr(q[k])) { q[k] = q[k] == null ? '' : String(q[k]); fixed = true; }
+    // Program names saved in another case ("TILES" from Put in an activation, before Dec 2026): the usual spelling.
+    for (const k of ['mySig', 'theirSig'] as const) if (isStr(q[k]) && canonSig(q[k]) !== q[k]) q[k] = canonSig(q[k]);
+    for (const k of ['myActs', 'theirActs'] as const) if (Array.isArray(q[k])) q[k] = (q[k] as { sig: string }[]).map((a) => (a && isStr(a.sig) ? { ...a, sig: canonSig(a.sig) } : a));
     ids.add(q.id as string);
     if (fixed) repaired++;
     out.push(q as unknown as Qso);

@@ -132,3 +132,4 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | **Manual:** Android: Download US database (FCC) finishes, and a US call looks up offline in airplane mode | On the phone | Dec 2026 |
 | FT8: answering a station that called you (hunting, or from the line of callers) doesn't start a CQ run when the QSO ends | `tests/ft8seq.ts` | Dec 2026: Hunt Custom started calling CQ after working W4DOU, who had called K7STY |
 | Release notes → Blogger: nothing without the secrets, a draft by default, no repeat posts, secrets never logged | `tests/blogger.ts` | Dec 2026 (new) |
+| Program names spelled one way (Tiles, not TILES) from Put in an activation, ADIF import and old saved logs; such QSOs show in the Tiles upload | `tests/programspell.ts` | Dec 2026: Put in an activation → Tiles saved TILES, so the QSOs couldn't be sent to Tiles on the Air |

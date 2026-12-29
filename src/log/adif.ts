@@ -1,6 +1,7 @@
 // ADIF reader: turns a logbook export (PoLo, WSJT-X, LoTW, QRZ, Log4OM…) into QSO records.
 import { BANDS } from '../bands';
 import type { Qso } from './qso';
+import { canonSig } from '../programs';
 
 /** Parse ADIF text into field maps, one per record. Handles headers, any case, and data-type suffixes. */
 export function parseAdif(text: string): Record<string, string>[] {
@@ -50,7 +51,7 @@ export function adifToQso(r: Record<string, string>): Qso | null {
   const sub = (r.SUBMODE ?? '').toUpperCase();
   if ((mode === 'MFSK' || mode === 'PSK') && sub) mode = sub;
   const potaRef = r.POTA_REF || (r.SIG?.toUpperCase() === 'POTA' ? r.SIG_INFO : '');
-  const theirSig = potaRef ? 'POTA' : r.SOTA_REF ? 'SOTA' : r.WWFF_REF ? 'WWFF' : r.SIG || undefined;
+  const theirSig = potaRef ? 'POTA' : r.SOTA_REF ? 'SOTA' : r.WWFF_REF ? 'WWFF' : (r.SIG ? canonSig(r.SIG) : undefined);
   const theirRef = potaRef || r.SOTA_REF || r.WWFF_REF || r.SIG_INFO || undefined;
   // Several programs in one QSO (POTA_REF plus SIG=PARC, say): keep each reference with its program.
   const acts: { sig: string; ref: string }[] = [];
@@ -58,7 +59,7 @@ export function adifToQso(r: Record<string, string>): Qso | null {
   addActs('POTA', potaRef);
   addActs('SOTA', r.SOTA_REF);
   addActs('WWFF', r.WWFF_REF);
-  if (r.SIG && r.SIG.toUpperCase() !== 'POTA') addActs(r.SIG, r.SIG_INFO);
+  if (r.SIG && r.SIG.toUpperCase() !== 'POTA') addActs(canonSig(r.SIG), r.SIG_INFO);
   const theirActs = new Set(acts.map((a) => a.sig)).size > 1 ? acts : undefined;
   return {
     id: `adif-${call}-${d}${t}-${freqHz}`, timeOn, call, freqHz, mode, submode: mode === 'SSB' ? sub || undefined : undefined,
@@ -67,7 +68,7 @@ export function adifToQso(r: Record<string, string>): Qso | null {
     country: r.COUNTRY || undefined, grid: r.GRIDSQUARE || undefined,
     theirSig, theirRef: theirRef?.toUpperCase(), theirActs,
     myCall: r.STATION_CALLSIGN || r.OPERATOR || '', myGrid: r.MY_GRIDSQUARE || undefined,
-    mySig: r.MY_POTA_REF ? 'POTA' : r.MY_SIG || undefined, myRef: r.MY_POTA_REF || r.MY_SIG_INFO || undefined,
+    mySig: r.MY_POTA_REF ? 'POTA' : r.MY_SIG ? canonSig(r.MY_SIG) : undefined, myRef: r.MY_POTA_REF || r.MY_SIG_INFO || undefined,
     comment: r.COMMENT || undefined,
     srx: r.SRX_STRING || r.SRX || undefined, stx: r.STX_STRING || r.STX || undefined, contestId: r.CONTEST_ID || undefined,
     powerW: Number(r.TX_PWR) > 0 ? Number(r.TX_PWR) : undefined,

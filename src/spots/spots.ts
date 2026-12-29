@@ -3,8 +3,8 @@
 // Extra sources (e.g. HOTA) plug in through SpotSource.
 import { httpGetJson } from '../platform';
 
-/** Program names as Spothole uses them (Tiles on the Air is "Tiles"). */
-export const PROGRAMS = ['POTA', 'SOTA', 'WWFF', 'WWBOTA', 'LLOTA', 'HOTA', 'GMA', 'HEMA', 'Tiles', 'PARC', 'DTMBA', 'JCC', 'DFCF', 'IIA', 'DXpedition', 'QRP', 'Satellite', 'Contest'];
+import { PROGRAMS } from '../programs';
+export { PROGRAMS };
 /**
  * Programs with no spotting site of their own: their spots are DX cluster spots that name them in the comment
  * ("DTMBA I-1616 RM", "JCC 1001"), picked out by commentPrograms().
