@@ -39,6 +39,8 @@ When the app first opens it asks whether it may send a short report once a day. 
   screen", "CW practice", "FT8"),
 - which services are set up, as yes or no only (for example "QRZ logbook", "Sync"), never their keys or passwords,
 - roughly how many QSOs you logged: none, 1–9, 10–49 or 50 and over.
+- how many QSOs you logged in each mode on that device since the last report (FT8 12, SSB 3…): numbers only, no
+  calls, times, frequencies or anything else from the QSOs.
 
 It never sends your callsign, grid or location, frequencies, the calls you worked, your log, or any key or password.
 The report goes to a small server run by the developer on Cloudflare

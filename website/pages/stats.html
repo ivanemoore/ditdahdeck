@@ -26,12 +26,13 @@
   <div><h3>Radios</h3><div data-chart="rigs" class="hbars"></div></div>
   <div><h3>Features used</h3><div data-chart="features" class="hbars"></div></div>
   <div><h3>Modes logged</h3><div data-chart="modes" class="hbars"></div></div>
+  <div><h3>QSOs by mode</h3><div data-chart="qsomodes" class="hbars"></div></div>
   <div><h3>Services set up</h3><div data-chart="setup" class="hbars"></div></div>
   <div><h3>Countries</h3><div data-chart="countries" class="hbars"></div></div>
   <div><h3>App versions</h3><div data-chart="versions" class="hbars"></div></div>
   <div><h3>QSOs logged in a day</h3><div data-chart="qsos" class="hbars"></div></div>
 </div>
-<p class="dim">Each bar counts <strong>installs</strong>, not QSOs: how many of the installs used in the last 30 days had each one (Modes logged: installs that logged at least one QSO in that mode). Countries with fewer than 5 installs are counted under “other”.</p>
+<p class="dim">Each bar counts <strong>installs</strong>: how many of the installs used in the last 30 days had each one (Modes logged: installs that logged at least one QSO in that mode). <strong>QSOs by mode</strong> is the exception: the number of QSOs logged in each mode in the last 30 days, all installs together (counted from version 1.0.0-beta.8 on, where they were logged, so a QSO synced to another device isn't counted twice). Countries with fewer than 5 installs are counted under “other”.</p>
 </section>
 </div>
 
@@ -40,7 +41,7 @@
 <p><strong>Downloads</strong> are GitHub's count of each release file, so they include people who downloaded twice or
 never installed. <strong>Use</strong> comes from installs whose owners said yes, when the app first opened, to an
 anonymous report once a day: the app version, Mac or Android, the radio model, which features and modes were used,
-which services are set up (yes or no) and roughly how many QSOs. Never a callsign, grid, frequency, password or log.
+which services are set up (yes or no), roughly how many QSOs, and how many QSOs were logged in each mode. Never a callsign, grid, frequency, password or log.
 People who said no aren't counted, so real use is higher than shown.</p>
 <p>The details are in the <a href="{{REPO}}/blob/main/docs/privacy.md">privacy policy</a>, and the code that
 receives the reports is in <a href="{{REPO}}/tree/main/server/stats">server/stats</a>.</p>

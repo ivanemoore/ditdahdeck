@@ -15,6 +15,9 @@ const QSOS = ['0', '1-9', '10-49', '50+'];
 
 const day = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 const daysAgo = (n, t = Date.now()) => day(t - n * 86_400_000);
+/** QSOs by mode: known-looking mode names only, whole numbers, at most 30 modes and 10,000 QSOs each. */
+const modeCounts = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {})
+  .filter(([k, n]) => NAME.test(k) && Number.isInteger(n) && n > 0).slice(0, 30).map(([k, n]) => [k, Math.min(n, 10_000)]));
 const names = (a, max = 60) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === 'string' && NAME.test(x)))].slice(0, max).sort() : []);
 
 /** Check and tidy a report. Returns null for anything that doesn't look like one. */
@@ -27,7 +30,7 @@ export function clean(b) {
     form: FORMS.includes(b.form) ? b.form : 'desktop',
     app: typeof b.app === 'string' && /^\d+\.\d+\.\d+(-[a-z]+\.\d+)?$/.test(b.app) ? b.app : 'unknown',
     rig: typeof b.rig === 'string' && NAME.test(b.rig) ? b.rig : 'none',
-    data: { features: names(b.features), modes: names(b.modes, 30), setup: names(b.setup, 30), qsos: QSOS.includes(b.qsos) ? b.qsos : '0' },
+    data: { features: names(b.features), modes: names(b.modes, 30), setup: names(b.setup, 30), qsos: QSOS.includes(b.qsos) ? b.qsos : '0', qsoModes: modeCounts(b.qsoModes) },
   };
 }
 
@@ -49,6 +52,9 @@ export async function record(db, r, country, salt, t = Date.now()) {
     data = {
       features: names([...o.features, ...data.features]), modes: names([...o.modes, ...data.modes], 30), setup: data.setup,
       qsos: rank(data.qsos) > rank(o.qsos) ? data.qsos : o.qsos,
+      // Each report counts the QSOs since the one before, so a second report the same day adds to the first.
+      qsoModes: Object.fromEntries([...new Set([...Object.keys(o.qsoModes ?? {}), ...Object.keys(data.qsoModes ?? {})])]
+        .map((k) => [k, (o.qsoModes?.[k] ?? 0) + (data.qsoModes?.[k] ?? 0)])),
     };
   }
   await db.prepare(`INSERT INTO pings (day, uid, platform, form, app, rig, country, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -95,6 +101,9 @@ export async function summary(db, t = Date.now()) {
     modes: grouped(await countJson(db, 'modes', d30), 1),
     setup: grouped(await countJson(db, 'setup', d30), 1),
     qsos: await countBy(db, "json_extract(data, '$.qsos')", d30),
+    // QSOs logged in each mode in the last 30 days, all installs together (from beta.8 on).
+    qsoModes: Object.fromEntries((await db.prepare(
+      `SELECT j.key AS k, SUM(j.value) AS n FROM pings p, json_each(p.data, '$.qsoModes') j WHERE p.day >= ? GROUP BY j.key ORDER BY n DESC`).bind(d30).all()).results.map((x) => [x.k, x.n])),
   };
 }
 

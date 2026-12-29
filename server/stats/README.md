@@ -7,7 +7,8 @@ A small Cloudflare Worker that collects DitDahDeck's anonymous daily reports and
 
 - One row per install per UTC day: a hash of the app's random install id, Mac/Windows/Linux/Android/web,
   desktop/phone/tablet, app version, radio model, country (from Cloudflare, two letters), the features and modes
-  used that day, which services are set up (yes/no only, never keys), and a QSO count bracket (0, 1–9, 10–49, 50+).
+  used that day, which services are set up (yes/no only, never keys), a QSO count bracket (0, 1–9, 10–49, 50+), and the number of QSOs logged in each mode (FT8 12, SSB 3…; numbers
+  only).
 - Rows older than 90 days are deleted each night. What's kept after that is the number of installs per day and the
   first day each install was seen.
 - No IP addresses, callsigns, grids, names or log contents. The install id is hashed with a secret salt before it's

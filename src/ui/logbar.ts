@@ -1,3 +1,4 @@
+import { noteQso } from '../usage';
 import { activeRefs, activationLabel, type Settings } from '../settings';
 import { bearing, distanceMiles, gridToLatLon } from '../geo';
 import { fmtDist } from '../units';
@@ -196,6 +197,7 @@ async function commitQso(q: Qso) {
   const before = D.activationQsos().length;
   D.qsos.push(q);
   saveLog(D.qsos);
+  noteQso(q); // the anonymous daily report counts QSOs by mode, if it's on (usage.ts)
   D.phone?.buzz('log');
   { // Activation valid: tell the phone (a buzz and a notification when the screen's off).
     const goal = D.actGoal(), n = D.activationQsos().length;

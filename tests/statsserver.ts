@@ -67,6 +67,18 @@ await t('daily job keeps the counts and deletes old pings', async () => {
   assert.equal(s.allTime, 2, 'all-time count survives');
   assert.deepEqual(s.daily.map((d: { day: string }) => d.day), ['2026-12-23']);
 });
+await t('QSOs by mode: checked, added up across reports and installs, shown as totals', async () => {
+  const c = clean(rep(1, { qsoModes: { ft8: 12, ssb: 3, '<b>': 5, cw: -2, fm: 1.5, js8: 99999 } }));
+  assert.deepEqual(c.data.qsoModes, { ft8: 12, ssb: 3, js8: 10000 }, 'bad names and numbers dropped, capped at 10,000');
+  assert.deepEqual(clean(rep(1)).data.qsoModes, {}, 'older apps send none');
+  const db = d1();
+  await record(db, clean(rep(1, { qsoModes: { ft8: 12, ssb: 3 } })), 'US', 's', NOW);
+  await record(db, clean(rep(1, { qsoModes: { ft8: 5, cw: 2 } })), 'US', 's', NOW + 1000); // a second report the same day
+  await record(db, clean(rep(2, { qsoModes: { ft8: 1 } })), 'US', 's', NOW - 3 * DAY);
+  await record(db, clean(rep(3, { qsoModes: { ft8: 100 } })), 'US', 's', NOW - 40 * DAY); // older than 30 days
+  const s = await summary(db, NOW);
+  assert.deepEqual(s.qsoModes, { ft8: 18, ssb: 3, cw: 2 });
+});
 await t('grouping helper', () => assert.deepEqual(grouped({ US: 9, GB: 2, XX: 4 }), { US: 9, other: 6 }));
 await t('HTTP: ping and summary with CORS', async () => {
   const db = d1();

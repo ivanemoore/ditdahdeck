@@ -8,7 +8,7 @@ export interface UsageSettings { asked: boolean; on: boolean; id: string; lastDa
 export const defaultUsage = (): UsageSettings => ({ asked: false, on: false, id: '' });
 
 const KEY = 'ditdahdeck.usage.v1';
-interface Used { features: string[]; since: number }
+interface Used { features: string[]; since: number; /** QSOs logged on this device since the last report, by mode. */ modeQsos?: Record<string, number> }
 const read = (): Used => { try { const u = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (u && Array.isArray(u.features)) return u; } catch { /* ignore */ } return { features: [], since: Date.now() }; };
 const write = (u: Used) => { try { localStorage.setItem(KEY, JSON.stringify(u)); } catch { /* ignore */ } };
 
@@ -57,6 +57,16 @@ const modeOf = (q: Qso) => {
   if (m.startsWith('hell')) return 'hell';
   return MODES.includes(m) ? m : 'digital';
 };
+/**
+ * Count a QSO logged on this device (not ones synced from another device or imported: those are counted where they
+ * were logged). Only the mode and a number go in the report.
+ */
+export function noteQso(q: Qso) {
+  const u = read();
+  const m = modeOf(q);
+  u.modeQsos = { ...(u.modeQsos ?? {}), [m]: Math.min(100_000, (u.modeQsos?.[m] ?? 0) + 1) };
+  write(u);
+}
 const bracket = (n: number) => (n === 0 ? '0' : n < 10 ? '1-9' : n < 50 ? '10-49' : '50+');
 
 export function platformName(platform: string, ua = typeof navigator === 'undefined' ? '' : navigator.userAgent): string {
@@ -97,6 +107,7 @@ export function report(s: Settings & { stats?: UsageSettings }, qsos: Qso[], pla
   return {
     v: 1, id: s.stats?.id ?? '', app: version, platform: platformName(platform), form: formOf(platform), rig: s.rig,
     features: [...used.features].sort(), modes: [...new Set(recent.map(modeOf))].sort(), setup: setupOf(s), qsos: bracket(recent.length),
+    qsoModes: { ...(used.modeQsos ?? {}) },
   };
 }
 

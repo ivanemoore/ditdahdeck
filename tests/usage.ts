@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 const store = new Map<string, string>();
 (globalThis as { localStorage: unknown }).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) };
-const { formOf, newId, noteFeature, platformName, report, sendIfDue, setupOf } = await import('../src/usage');
+const { formOf, newId, noteFeature, noteQso, platformName, report, sendIfDue, setupOf } = await import('../src/usage');
 const { defaults } = await import('../src/settings');
 import type { Qso } from '../src/log/qso';
 
@@ -31,7 +31,7 @@ await t('the report has nothing personal in it', () => {
   assert.equal(r.qsos, '1-9'); assert.equal(r.rig, 'g90'); assert.equal(r.platform, 'android');
   const text = JSON.stringify(r);
   for (const bad of ['K7STY', 'DM43', 'N0CALL', '14074', 'SECRET', 'TK"']) assert.ok(!text.includes(bad), `no ${bad}`);
-  assert.deepEqual(Object.keys(r).sort(), ['app', 'features', 'form', 'id', 'modes', 'platform', 'qsos', 'rig', 'setup', 'v']);
+  assert.deepEqual(Object.keys(r).sort(), ['app', 'features', 'form', 'id', 'modes', 'platform', 'qsoModes', 'qsos', 'rig', 'setup', 'v']);
 });
 await t('sent once a day, only when on, and the used list starts over', async () => {
   const sent: unknown[] = [];
@@ -49,6 +49,18 @@ await t('sent once a day, only when on, and the used list starts over', async ()
   const s2 = { ...s, stats: { ...s.stats, lastDay: undefined } };
   assert.equal(await sendIfDue(s2, [], 'electron', '1', failing, () => {}, now, 'https://x'), false);
   assert.equal(s2.stats.lastDay, undefined, 'a failed send is tried again');
+});
+
+await t('QSOs by mode: counted as they\'re logged on this device, numbers only, and cleared after each report', async () => {
+  const s3 = { ...s, stats: { ...s.stats, lastDay: undefined } };
+  for (const x of [q('FT8'), q('FT8'), q('MFSK', 'FT4'), q('USB'), q('LSB'), q('CW'), q('OLIVIA')]) noteQso(x);
+  const r = report(s3, [], 'electron', '1');
+  assert.deepEqual(r.qsoModes, { ft8: 2, ft4: 1, ssb: 2, cw: 1, olivia: 1 });
+  assert.ok(!JSON.stringify(r).includes('N0CALL') && !JSON.stringify(r).includes('14074'), 'no calls or frequencies');
+  // Synced or imported QSOs aren't counted here: report() only reads the counter, not the log it's given.
+  assert.deepEqual(report(s3, [q('FT8'), q('FT8')], 'electron', '1').qsoModes, { ft8: 2, ft4: 1, ssb: 2, cw: 1, olivia: 1 });
+  assert.equal(await sendIfDue(s3, [], 'electron', '1', async () => ({ status: 200 }), () => {}, Date.now(), 'https://x'), true);
+  assert.deepEqual(report(s3, [], 'electron', '1').qsoModes, {}, 'cleared after sending');
 });
 
 console.log(fails ? `${fails} FAILED` : 'All usage report tests passed');

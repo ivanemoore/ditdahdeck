@@ -103,7 +103,7 @@ const STATS_URL = 'https://ditdahdeck-stats.ditdahdeck-stats.workers.dev';
     ssb: 'SSB', cw: 'CW', ft8: 'FT8', ft4: 'FT4', fm: 'FM', am: 'AM', rtty: 'RTTY', psk: 'PSK', olivia: 'Olivia', hell: 'Feld Hell', js8: 'JS8', wspr: 'WSPR',
     sync: 'Sync between devices', qrz: 'QRZ logbook', clublog: 'Club Log', wrl: 'World Radio League', eqsl: 'eQSL', lotw: 'LoTW', tiles: 'Tiles on the Air',
     spothole: 'Spothole', hota: 'HOTA', parc: 'PARC', spottedham: 'Spotted Ham', 'dx-cluster': 'DX cluster', 'psk-reporter': 'PSK Reporter', 'udp-log': 'UDP logging',
-    'wsjtx-companion': 'WSJT-X / JS8Call', desktop: 'Computer', phone: 'Phone', tablet: 'Tablet',
+    'wsjtx-companion': 'WSJT-X / JS8Call', desktop: 'Computer', phone: 'Phone', tablet: 'Tablet', digital: 'Other digital',
   };
   const nice = (k) => NAMES[k] ?? (k.startsWith('lookup-') ? `Lookups: ${k.slice(7)}` : k);
   const list = (o, named = true) => Object.entries(o ?? {}).sort((a, b) => (a[0] === 'other') - (b[0] === 'other') || b[1] - a[1]).map(([k, n]) => [named ? nice(k) : k, [n]]);
@@ -113,6 +113,8 @@ const STATS_URL = 'https://ditdahdeck-stats.ditdahdeck-stats.workers.dev';
   hbars('features', list(s.features), { of });
   hbars('modes', list(s.modes), { of });
   hbars('setup', list(s.setup), { of });
+  // QSOs, not installs: a count per mode with no percentage of installs.
+  hbars('qsomodes', list(s.qsoModes), { tip: (label, v) => `${label}: ${v[0].toLocaleString()} QSO${v[0] === 1 ? '' : 's'} in the last 30 days` });
   hbars('versions', list(s.versions, false), { of });
   let dn; try { dn = new Intl.DisplayNames(undefined, { type: 'region' }); } catch { dn = null; }
   hbars('countries', list(s.countries, false).map(([k, v]) => [k === 'other' ? 'Other' : dn?.of(k) ?? k, v]), { of });
