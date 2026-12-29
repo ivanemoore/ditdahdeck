@@ -151,8 +151,8 @@ The [How-To guide](docs/HOWTO.md#3-set-up-your-radio) has the details.
   [Send a radio report](https://github.com/ivanemoore/ditdahdeck/issues/new?template=radio_report.yml).
 - Hamlib rigctld (tested against a simulator).
 - Find my radio (tested against simulated radios and a simulated serial port).
-- The G90 power and S-meter scales, the FT-710 meter calibration, and some Rig ▾ panel commands on the FT-710 (taken from
-  the FTDX10 CAT manual, the same family).
+- The G90 power and S-meter scales, the FT-710 meter calibration, and the FT-710's Contour and Auto notch controls (the
+  rest of its Rig ▾ panel passed Check controls, Dec 2026).
 - Olivia over the air (decoded between two radios on the bench), and Contestia, WSPR and the fldigi bridge (tested against
   generated signals with noise). WSPR decoding is a little less sensitive than WSJT-X (about −25 dB against −28 dB).
 - Club Log, WSPRnet and Spotted Ham uploads, and downloads from QRZ, LoTW and Club Log, against the live services.
