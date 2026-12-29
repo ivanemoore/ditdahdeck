@@ -120,6 +120,21 @@ wspr.rocks list aren't supported yet:
 - **WSPR-15** (15-minute cycles) is old and hardly used now; FST4W-900 replaced it. Not planned unless asked for.
 
 ## Other ideas
+- **Come back exactly as you left it.** Quitting and starting again should bring back the whole layout and every
+  filter. Much of it already comes back: the window's size and place (maximized, full screen), the screen you were
+  on, the pane (map or logbook) and its side and width, the split sizes, the waterfall height, the spot filters and
+  the map's layers, the Band activity filters and the Settings page. Still lost on quitting, to add:
+  - **Logbook:** the search box, the program / band / mode filters and the date range (with a clear "Filtered" note and
+    one-tap Clear, so a filtered logbook isn't mistaken for missing QSOs).
+  - **Spots table:** the sort column and direction, and its search.
+  - **Map:** where it was centred and the zoom (unless it's set to follow you or the activation).
+  - **Windows and panels:** the Spots window open or not, collapsed sections, which tab was open in dialogs that
+    have tabs.
+  - **Scroll positions** of the long lists (logbook, Band activity), where that helps.
+  Saved as they change (not only on quitting, since a crash, a forced quit or Android closing the app in the
+  background never gets to "quit"), per device rather than through sync, and a **Reset layout** in Settings → Display
+  to go back to the defaults. Check that a monitor or window size that's gone, or a much smaller phone screen, still
+  gives a usable layout.
 - **Download confirmations on a schedule (eQSL and LoTW).** Today **Download confirmations** is a button: it fetches
   only what's new since the last check (eQSL's inbox, LoTW's report). Add an option for each, off at first, to do it
   by itself, once a day: when DitDahDeck starts if the last check was more than a day ago, and once a day while it
