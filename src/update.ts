@@ -1,5 +1,5 @@
-// Update notices: compare this version with the one published with the web build (version.json on the Pages site).
-// The repository is private, so the app can't ask GitHub for releases itself; CI writes version.json next to the app.
+// Update notices: compare this version with version.json on the website, which CI writes from the newest published
+// release (build.yml), so a draft release or a version bump on main doesn't announce anything yet.
 
 export const VERSION_URL = 'https://www.ditdahdeck.com/version.json';
 /** Where "Get it" goes: the website's download page (it finds the newest release, beta or not). */

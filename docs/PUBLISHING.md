@@ -6,14 +6,13 @@ Step by step: the GitHub repository, releases with the Mac and Android apps, and
 
 ## 1. The repository
 
-The project lives at **github.com/ivanemoore/ditdahdeck** (private for now). The working copy on the Mac is
+The project lives at **github.com/ivanemoore/ditdahdeck** (public, GPL-3.0). The working copy on the Mac is
 `~/ditdahdeck`; bring it up to date with `git pull`.
 
 - Every push to `main` runs the tests and builds the web version only. To build the apps, go to Actions →
   **Build DitDahDeck** → **Run workflow**, tick Android and/or Mac (about 15 minutes); the run's **Artifacts** hold
   the Android APK/AAB and the Mac DMGs. Releases ("Make a draft release") always build both. App builds only run
-  when asked for or for a release: on a private repository Mac minutes count 10× against the GitHub Pro allowance
-  (once the repository is public, Actions minutes are free). Mac test builds are usually made locally instead
+  when asked for or for a release (they take a while). Mac test builds are usually made locally instead
   (`npm run build`, then `npm run app` or `npm run mac:unsigned`).
 - When you're ready to make it public: **Settings → General → Danger Zone → Change visibility → Public**.
 - **The website:** every push to `main` also publishes [ditdahdeck.com](https://www.ditdahdeck.com) through GitHub

@@ -133,7 +133,6 @@ let myDxccNo: number | null | undefined;
 let dxccReady = false;
 function hideCtx(): HideCtx {
   const ix = hideIndex();
-  let hpCache: Set<string> | null = null;
   if (D.settings.spots.hide.dxOnly && (myDxccNo === undefined || (myDxccNo === null && D.settings.myCall && dxccReady))) {
     myDxccNo = null;
     const first = !dxccReady;

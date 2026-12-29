@@ -19,9 +19,13 @@ const STALE: { re: RegExp; why: string }[] = [
   // Dec 2026: the Settings window has pages; these old places moved.
   { re: /Settings → Spotting\b/, why: 'spotting keys are under Settings → Accounts → Spotting services' },
   { re: /Settings → Display → Mac app/, why: 'the section is Settings → Display → Desktop app' },
+  // Dec 2026: the FCC database can be built on Android too; the Offline callsigns hint still said desktop only.
+  { re: /built in the desktop app|FCC[^.]*desktop only/i, why: 'the FCC database is built on Android as well as the desktop (Dec 2026)' },
+  // Dec 2026: the repository is public; update.ts still said it was private.
+  { re: /repository is private|private for now|private repo/i, why: 'the repository is public (GPL-3.0)' },
 ];
 
-const files: string[] = ['README.md', 'docs/FAQ.md', 'docs/HOWTO.md', 'docs/PLAY-STORE.md', 'docs/RELEASE-NOTES.md'];
+const files: string[] = ['README.md', 'docs/FAQ.md', 'docs/HOWTO.md', 'docs/PLAY-STORE.md', 'docs/RELEASE-NOTES.md', 'docs/PUBLISHING.md', 'docs/SYNC-SETUP.md', 'CONTRIBUTING.md', '.github/workflows/build.yml'];
 const walk = (dir: string) => { for (const f of readdirSync(join(root, dir))) { const p = `${dir}/${f}`; if (statSync(join(root, p)).isDirectory()) walk(p); else if (/\.(ts|html|cjs)$/.test(f)) files.push(p); } };
 walk('src'); walk('website/pages'); walk('electron'); files.push('website/site.js');
 for (const s of STALE) {

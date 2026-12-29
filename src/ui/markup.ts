@@ -579,7 +579,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button type="button" class="sm" id="btnScp">Download check-partial list (SCP)</button>
       <span class="hint" id="scpNote"></span>
     </div>
-    <p class="hint">The US database comes from the FCC's weekly license file (about 170 MB to download, built in the desktop app; it becomes a ~10 MB file). To use it on your phone, press "Save database file" on the computer, copy the file over and "Import" it on the phone. Offline lookups are used when the online lookup can't be reached. The check-partial list (supercheckpartial.com) has ~50,000 active contest and DX calls worldwide.</p>
+    <p class="hint">The US database comes from the FCC's weekly license file (about 170 MB to download, built on this device in a few minutes; it becomes a ~10 MB file). To skip the download on another device, press "Save database file" here, copy the file over and "Import" it there. Offline lookups are used when the online lookup can't be reached. The check-partial list (supercheckpartial.com) has ~50,000 active contest and DX calls worldwide.</p>
     <h3>Logging over UDP (WSJT-X protocol, e.g. Ham2K PoLo)</h3>
     <div class="row">
       <label><span><input type="checkbox" id="sUdpOn" /> Send logged QSOs</span></label>

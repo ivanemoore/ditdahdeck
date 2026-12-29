@@ -87,15 +87,6 @@ export function toAdifRecord(q: Qso): string {
   const date = t.toISOString().slice(0, 10).replace(/-/g, '');
   const time = t.toISOString().slice(11, 19).replace(/:/g, '');
   const band = bandOf(q.freqHz);
-  const sigField = (sig?: string, ref?: string, my = false) => {
-    if (!sig || !ref) return '';
-    const p = my ? 'MY_' : '';
-    let out = f(`${p}SIG`, sig) + f(`${p}SIG_INFO`, ref);
-    if (sig === 'POTA') out += f(`${p}POTA_REF`, ref);
-    if (sig === 'SOTA') out += f(my ? 'MY_SOTA_REF' : 'SOTA_REF', ref);
-    if (sig === 'WWFF') out += f(my ? 'MY_WWFF_REF' : 'WWFF_REF', ref);
-    return out;
-  };
   // Their references: SIG / SIG_INFO for the program logged, with only its own references, and POTA_REF, SOTA_REF and
   // WWFF_REF for those programs' references (also when they came with another program: PARC and POTA, say).
   const theirFields = (x: Qso) => {

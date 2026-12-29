@@ -28,7 +28,7 @@ import { listAudioDevices } from './ft8/engine';
 import { CVD_COLORS } from './themes';
 import { isUploaded } from './net/uploads';
 import { entriesBetween, splitSeriesEvents } from './calendar';
-import { askBatteryExempt, isAndroid, keepingRunning, openUrl, vibrate } from './android';
+import { askBatteryExempt, buildFccAndroid, isAndroid, keepingRunning, openUrl, vibrate } from './android';
 import { initStartupNotices } from './ui/startnotices';
 import { initEventsEditor } from './ui/eventseditor';
 import { crashNotice, desktopNotify, initDesktop, macChecks, showChecks } from './desktop';
@@ -2197,7 +2197,7 @@ $('#btnOcFcc').addEventListener('click', async () => {
   try {
     let gz: Uint8Array;
     if (desktop) { window.ditdahdeckNative?.onFccProgress?.(note); gz = (await desktop()).gz; }
-    else gz = await (await import('./android')).buildFccAndroid(note);
+    else gz = await buildFccAndroid(note);
     note('Saving…');
     const n = await importOfflineText(await gunzipText(gz), 'FCC', note);
     flash(`Offline database ready: ${n.toLocaleString()} US callsigns`);

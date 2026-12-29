@@ -15,9 +15,8 @@ below are the current ones.)
 ## 2. What users see when they sign in
 Open **Google Auth Platform** (left menu, or search "OAuth consent").
 1. **Branding:** App name `DitDahDeck`, user support email (yours), developer contact email (yours). Optional: the
-   logo (`build/icon.png`), home page and privacy policy links. Those two links must be public pages, so they can't
-   point into the private repository: use GitHub Pages or leave them empty for now. They're only required if you
-   ever ask Google to verify the app.
+   logo (`build/icon.png`), home page (`https://www.ditdahdeck.com`) and privacy policy
+   (`https://www.ditdahdeck.com/privacy.html`). They're only required if you ever ask Google to verify the app.
 2. **Audience:** User type **External**. Then press **Publish app** so the status is **In production**. (While it's
    in "Testing", only people you add by email can sign in, and their sign-in expires every 7 days.)
 3. **Data access → Add or remove scopes:** tick
