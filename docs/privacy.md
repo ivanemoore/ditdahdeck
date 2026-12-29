@@ -89,6 +89,12 @@ where no analytics cookies are set. Advertising features are off. If your browse
 signal, Google Analytics isn't loaded at all; an ad blocker or
 [Google's opt-out add-on](https://tools.google.com/dlpage/gaoptout) stops it too.
 
+## Release announcements
+When a new version is published, the project's own build on GitHub posts the release notes to the developer's blog
+(k7sty.com) through Google's Blogger API, using the developer's own Google sign-in. It reads and writes nothing
+else, and it never touches your Google account or your data: the app's Google Drive sync is separate and is described
+above.
+
 ## Children
 DitDahDeck is a tool for licensed amateur radio operators and is not directed at children.
 
