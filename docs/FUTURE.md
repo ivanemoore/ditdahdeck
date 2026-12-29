@@ -131,6 +131,11 @@ wspr.rocks list aren't supported yet:
   - **Windows and panels:** the Spots window open or not, collapsed sections, which tab was open in dialogs that
     have tabs.
   - **Scroll positions** of the long lists (logbook, Band activity), where that helps.
+  - **Adding the map or the logbook beside the other mustn't change the pane's width.** Today, with only the map or
+    only the logbook showing, turning on the other widens the pane to 55% of the window if it was under 48%
+    (`src/ui/mappane.ts`), and that wider width is saved over yours, so it stays wide after you turn the second one
+    off again. Keep the width you set: split it between the two as it is, and leave any widening to you (drag the
+    edge).
   Saved as they change (not only on quitting, since a crash, a forced quit or Android closing the app in the
   background never gets to "quit"), per device rather than through sync, and a **Reset layout** in Settings → Display
   to go back to the defaults. Check that a monitor or window size that's gone, or a much smaller phone screen, still
