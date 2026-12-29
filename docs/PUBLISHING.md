@@ -164,3 +164,28 @@ When electron-builder releases a version that depends on those versions itself, 
   backup and can be deleted). Window position: `window.json`; crash reports (never uploaded): `Crashpad/`.
 - **Android:** the app's own storage. Android's Google backup copies only the log backups (`files/backups`).
 - The log and settings are stored under `ditdahdeck.*` names (they were `rigdeck.*`; moved automatically).
+
+## Release notes on the blog (Blogger)
+Publishing a release also runs `.github/workflows/blog.yml`, which posts the notes to the blog at k7sty.com
+(`scripts/post-blogger.mjs`). It saves a **draft** in Blogger to look over and publish; set the repository variable
+`BLOGGER_PUBLISH` to `true` (Settings → Secrets and variables → Actions → Variables) to post straight away. It skips a
+release that already has a post with the same title, and does nothing until these four repository secrets are set
+(Settings → Secrets and variables → Actions → Secrets):
+
+| Secret | Where it comes from |
+|---|---|
+| `BLOGGER_CLIENT_ID`, `BLOGGER_CLIENT_SECRET` | Google Cloud project "DitDahDeck Blog" → Clients → the Web application client |
+| `BLOGGER_REFRESH_TOKEN` | OAuth Playground (below) |
+| `BLOGGER_BLOG_ID` | the long number in the Blogger dashboard's address, `blogger.com/blog/posts/<id>` |
+
+One-time Google setup: in console.cloud.google.com, a project with **Blogger API v3** enabled; the consent screen
+(Google Auth Platform) set to **External** and **In production** (Branding: home page `https://www.ditdahdeck.com`,
+privacy policy `https://www.ditdahdeck.com/privacy.html`, authorized domain `ditdahdeck.com`); a **Web application**
+OAuth client with the redirect URI `https://developers.google.com/oauthplayground`. Then at
+developers.google.com/oauthplayground: ⚙️ → **Use your own OAuth credentials** (the client ID and secret), scope
+`https://www.googleapis.com/auth/blogger` → **Authorize APIs** → sign in with the blog's account (past the "unverified
+app" warning) → **Exchange authorization code for tokens** → copy the refresh token.
+
+To try it on a release that's already out: Actions → **Blog post** → Run workflow, with the tag. If the token leaks,
+remove "DitDahDeck Blog" at myaccount.google.com/permissions and get a new one.
+
