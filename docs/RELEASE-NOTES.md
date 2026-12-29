@@ -1,7 +1,7 @@
 > **Mac, Windows and Linux** have all been used on the air (FT-710 and G90: CAT, FT8 receive and transmit), and so
 > has **Android** (FT8, FT4, RTTY, PSK31, Olivia, JS8, Feld Hell and CW by tone from a phone).
 
-### New in 1.0.0-beta.7
+### New in 1.0.0-beta.8
 - **Android: Download US database (FCC)** (Settings → Advanced → Offline callsigns) now works on the phone too. It
   downloads the FCC's weekly license file (about 170 MB, so Wi-Fi is best) and builds the database in a few minutes.
 - **Android from Google Play:** when a newer version is out, the bar's button is **Update in Play Store**.
