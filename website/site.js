@@ -62,7 +62,8 @@ const STATS_URL = 'https://ditdahdeck-stats.ditdahdeck-stats.workers.dev';
     const max = Math.max(...rows.map(([, v]) => v.reduce((a, b) => a + b, 0)), 1);
     box.innerHTML = rows.map(([label, v]) => {
       const tot = v.reduce((a, b) => a + b, 0);
-      const title = opts.tip ? opts.tip(label, v) : `${esc(label)}: ${tot.toLocaleString()}`;
+      // These bars count installs, not QSOs or uses: say so where it's read ("FT8: 7" was taken for 7 QSOs).
+      const title = opts.tip ? opts.tip(label, v) : `${esc(label)}: ${tot.toLocaleString()}${opts.of ? ` of ${opts.of.toLocaleString()} install${opts.of === 1 ? '' : 's'}` : ''}`;
       return `<span class="lbl" title="${esc(label)}">${esc(label)}</span>
         <span class="track" data-tip="${esc(title)}">${v.map((x, i) => x ? `<i style="width:${(x / max) * 100}%;background:var(--s${i + 1})"></i>` : '').join('')}</span>
         <span class="val">${tot.toLocaleString()}${opts.of ? ` <small>(${Math.round((tot / opts.of) * 100)}%)</small>` : ''}</span>`;
