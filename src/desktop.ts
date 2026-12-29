@@ -1,6 +1,7 @@
 // Desktop integration: the Mac app's menu bar, Dock, notifications, menu bar mini view, quit/sleep safety and
 // first-run checks (electron/main.cjs is the other half), plus keyboard shortcuts, dropping ADIF files on the window,
 // and the About and Keyboard Shortcuts windows, which every version has.
+import { markAppClosing } from './audiorate';
 import { platform } from './platform';
 
 export interface DesktopDeps {
@@ -120,7 +121,8 @@ export function initDesktop(d: DesktopDeps) {
   if (!nat) return { about, shortcuts, update: () => {} };
 
   // ---- Quit, close and sleep: stop transmitting first ----
-  nat.onUnkey?.(async () => { await d.unkeyAll(); });
+  // 'quit': the radio and audio are about to close, and that's not "connection lost" (tests/quitnoise.ts).
+  nat.onUnkey?.(async (why) => { if (why === 'quit') markAppClosing(); await d.unkeyAll(); });
   nat.onMenu?.((a) => {
     if (a === 'about') about();
     else if (a === 'shortcuts') shortcuts();

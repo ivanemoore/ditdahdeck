@@ -21,5 +21,8 @@ const src = (await import('node:fs')).readFileSync('src/radio/yaesu-ascii.ts', '
 assert.match(src, /new Error\(`Radio rejected \$\{p\.cmd\}`\)/, 'a rejected command is named');
 const main = (await import('node:fs')).readFileSync('src/main.ts', 'utf8');
 assert.match(main, /\(×\$\{n\}, since/, 'the same note over and over is one line with a count');
+const desk = (await import('node:fs')).readFileSync('src/desktop.ts', 'utf8');
+assert.match(desk, /if \(why === 'quit'\) markAppClosing\(\)/, 'the desktop app marks quitting before the radio closes');
+assert.match(main, /if \(dir === 'err' && appClosing\) dir = 'info'/, 'nothing logged while quitting counts as an error (radio connection lost, radio disconnected)');
 console.log('PASS  quitting leaves no errors; rejected commands are named; repeats are folded');
 process.exit(0);

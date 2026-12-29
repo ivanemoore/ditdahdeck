@@ -21,7 +21,7 @@ import { queueFailed, routeFor, sendSelfSpots, type SelfSpot, type SpotResult } 
 import { cachedRef, nearbyRefs } from './spots/refs';
 import { isIcom, isNetRig, type OpMode } from './settings';
 import { activeRefs, activationLabel, defaultPtt, defaultSerialLines, lineStates, methodLine } from './settings';
-import { setAudioRate, setAudioLog } from './audiorate';
+import { appClosing, setAudioRate, setAudioLog } from './audiorate';
 import { baseCall, cachedCallInfo, lookupCall, type Provider } from './lookup/callbook';
 import { callbookPlace } from './calllocation';
 import { initFt8 } from './ft8/panel';
@@ -190,6 +190,7 @@ const isPollRequest = (text: string) => /^FE FE [0-9A-F]{2} E0 [0-9A-F]{2}( [0-9
 const polledAt = new Map<string, number>();
 let hidingReply = false;
 function log(dir: string, text: string) {
+  if (dir === 'err' && appClosing) dir = 'info'; // quitting closes the radio and audio: not errors
   const showPolls = ($('#conPolls') as HTMLInputElement | null)?.checked;
   if (!showPolls && (dir === 'tx' || dir === 'rx')) {
     if (dir === 'tx') {

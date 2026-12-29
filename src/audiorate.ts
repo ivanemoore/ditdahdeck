@@ -14,6 +14,8 @@ export function audioRate() { return wanted; }
  */
 export let appClosing = false;
 if (typeof window !== 'undefined') for (const ev of ['beforeunload', 'pagehide']) window.addEventListener?.(ev, () => { appClosing = true; });
+/** The desktop app is about to quit (it asks the page to stop transmitting first): from now on, nothing is an error. */
+export function markAppClosing() { appClosing = true; }
 /** Run `f` a moment after an input ended, unless DitDahDeck is closing (or closes meanwhile). */
 export function afterInputEnded(f: () => void) { if (appClosing) return; setTimeout(() => { if (!appClosing) f(); }, 500); }
 export const isComputerMic = (label: string) => /microphone|built-?in|internal|webcam|camera|airpods|headset|iphone/i.test(label) && !/usb|codec|digirig|signalink|ic-|ft-|ts-|k[34]|kx|qmx|g90|xiegu|cm1\d\d/i.test(label);
