@@ -124,6 +124,10 @@ wspr.rocks list aren't supported yet:
 - **WSPR-15** (15-minute cycles) is old and hardly used now; FST4W-900 replaced it. Not planned unless asked for.
 
 ## Other ideas
+- **JS8 Band activity: order by frequency or by time.** Today it's sorted by audio offset (low to high), each offset
+  showing its last three messages, as JS8Call does, so the times jump around reading down. Add a choice in the Band
+  activity header, remembered: **By frequency** (as now) or **By time** (every message in the order heard, newest at
+  the bottom like a chat, with the offset still shown and the follow / stay-at-the-bottom button as on the FT8 lists).
 - **FT8: while waiting for a busy station, work the next one in line.** Today, when the station you're calling
   answers someone else, DitDahDeck waits (up to 3 minutes) for its 73 / RR73 or next CQ, and the Waiting line sits
   idle meanwhile. Instead: if anyone else is in the line and free, work them now, and put the busy station back in
