@@ -280,6 +280,28 @@ async function main() {
       ok((await pg.textContent('#flash').catch(() => ''))!.includes('Hound') || !(await pg.evaluate(() => document.querySelector('#f8Cq')!.classList.contains('cqon'))), 'CQ is refused in Hound mode');
       await pg.context().close();
     }
+    // ---- Download US database (FCC): says it started, and a failure stays on screen (Dec 2026, Android) ----
+    {
+      const pg = await page({ ...READY });
+      // As a string: esbuild would name the functions (__name), which the page doesn't have.
+      await pg.evaluate(`(() => {
+        const box = {};
+        window.ditdahdeckNative = { buildFcc: () => new Promise((_r, j) => { box.j = j; }), onFccProgress: () => undefined };
+        window.__fccBox = box;
+        document.getElementById('btnOcFcc').hidden = false;
+      })()`);
+      pg.once('dialog', (d) => void d.accept());
+      await pg.evaluate(() => (document.getElementById('btnOcFcc') as HTMLElement).click());
+      await pg.waitForTimeout(200);
+      const during = await pg.evaluate(() => ({ note: document.getElementById('ocNote')?.textContent ?? '', btn: document.getElementById('btnOcFcc')?.textContent ?? '' }));
+      ok(/Connecting to the FCC/.test(during.note) && /Downloading/.test(during.btn), `the FCC download says it has started ("${during.note.slice(0, 40)}", "${during.btn}")`);
+      await pg.evaluate("window.__fccBox.j(new Error('FCC download failed: HTTP 403'))");
+      await pg.waitForTimeout(400);
+      const after = await pg.evaluate(() => document.getElementById('ocNote')?.textContent ?? '');
+      ok(/FCC download failed: .*HTTP 403/.test(after), `a failed FCC download keeps its reason on screen ("${after.slice(0, 60)}")`);
+      await pg.context().close();
+    }
+
     // ---- Menus stay on screen in a short window (Dec 2026: the Band activity filter menu ran off the bottom) ----
     {
       const pg = await page({ ...READY, ft8Mode: true });

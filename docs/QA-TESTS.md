@@ -148,3 +148,4 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | **Manual:** power the radio off and on while connected: it reconnects by itself, the error list shows the outage once | On the Mac | Dec 2026 (passed: reconnected) |
 | JS8 heartbeat acknowledgement: JS8Call's wording in one frame, off unless set, heartbeats only (not CQs or your own), once per station in 10 minutes | `tests/js8.ts` | Dec 2026 (K7STY): heartbeats were never answered |
 | **Manual:** with Acknowledge heartbeats on, a heartbeat heard gets "<call> HEARTBEAT SNR …" at the next cycle (seen by them, or on PSK Reporter / JS8Call) | On the air | Dec 2026 |
+| Download US database (FCC): progress from the start, and a failure's reason kept on screen and in the diagnostics | `tests/browser.ts` | Dec 2026 (K7STY, Android): OK, then nothing — the failure was overwritten by "No offline callsign database yet" |

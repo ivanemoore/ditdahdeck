@@ -118,6 +118,7 @@ export async function openUrl(url: string) {
  */
 export async function buildFccAndroid(onProgress: (msg: string) => void): Promise<Uint8Array> {
   const p = capPlugin('RigFcc');
+  if (!p) throw new Error('RigFcc is not implemented in this version');
   const sub = await p.addListener('progress', (ev: { msg: string }) => onProgress(ev.msg)).catch(() => null);
   try {
     const { bytes } = (await p.build()) as { count: number; bytes: number };

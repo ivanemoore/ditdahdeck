@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **Download US database (FCC) says what it's doing.** It shows "Connecting to the FCC…" and its progress straight away, the button reads **Downloading…**, and if it fails the reason stays on screen and in the diagnostics. Before, a failure was replaced at once by "No offline callsign database yet", so it looked as if nothing had happened (seen on Android).
 - **JS8: acknowledge heartbeats.** Settings → Digital → JS8 → **Acknowledge heartbeats** (off unless you turn it on) answers another station's @HB HEARTBEAT with the SNR you heard it at ("K9AHO HEARTBEAT SNR -17"), as JS8Call does: once per station in 10 minutes, never while you're sending.
 - **Turning the radio off and on is quieter.** The audio is opened again once when the radio comes back, not three times by three different watchdogs, and "opening it again" is a note rather than an error. The same error over and over ("No answer to IF;" while the radio is off) is kept once a minute in the error list.
 - **Numbers page: QSOs by mode.** A new chart shows how many QSOs were logged in each mode (SSB, CW, FT8, FT4, RTTY, PSK, Olivia, JS8…) in the last 30 days, across everyone who sends the anonymous daily report. The report now includes how many QSOs were logged in each mode on that device since the last report (numbers only); QSOs synced from another device or imported aren't counted again.

@@ -70,7 +70,7 @@ import { initDigiStrip, radioAudioDevice } from './ui/digistrip';
 import { isNewRef, newRefLabel, newRefsOf, spotActs, theirActs, workedRefs, type NewRefCtx } from './refs/newref';
 import { openControlCheck } from './ui/controlcheck';
 import { toneTxBusy } from './cwtone';
-import { hubState, onAudioHealth, reopen as reopenRadioAudio, setHubLog, useRadioAudio, type AudioUse } from './audiohub';
+import { errText, hubState, onAudioHealth, reopen as reopenRadioAudio, setHubLog, useRadioAudio, type AudioUse } from './audiohub';
 import { audioNotes, chooseUsbSoundCard, setNativeAudioLog, usbAudioInfo, usbSoundCards, usbSoundCardVolume } from './nativeaudio';
 import { appHtml, RIG_MODES, type Pane } from './ui/markup';
 import { initSetup } from './ui/setup';
@@ -2213,8 +2213,12 @@ $('#btnOcFcc').addEventListener('click', async () => {
   const desktop = window.ditdahdeckNative?.buildFcc;
   if (!desktop && platform !== 'android') { flash('Building the FCC database needs the desktop or Android app', true); return; }
   if (!confirm(`Download the FCC amateur license file (about 170 MB) and build the offline callsign database? This takes a few minutes${platform === 'android' ? '; Wi-Fi is best, and keep DitDahDeck open until it finishes' : ''}.`)) return;
-  ($('#btnOcFcc') as HTMLButtonElement).disabled = true;
+  const btn = $('#btnOcFcc') as HTMLButtonElement;
+  btn.disabled = true; btn.textContent = 'Downloading…';
+  // Say what's happening straight away: the first progress note only comes once a few MB have arrived.
   const note = (m: string) => { $('#ocNote').textContent = m; };
+  note('Connecting to the FCC… (this takes a few minutes; the progress shows here)');
+  let ok = false;
   try {
     let gz: Uint8Array;
     if (desktop) { window.ditdahdeckNative?.onFccProgress?.(note); gz = (await desktop()).gz; }
@@ -2222,8 +2226,19 @@ $('#btnOcFcc').addEventListener('click', async () => {
     note('Saving…');
     const n = await importOfflineText(await gunzipText(gz), 'FCC', note);
     flash(`Offline database ready: ${n.toLocaleString()} US callsigns`);
-  } catch (e) { note(`FCC download failed: ${(e as Error).message}`); }
-  finally { ($('#btnOcFcc') as HTMLButtonElement).disabled = false; void renderOfflineNote(); }
+    ok = true;
+  } catch (e) {
+    // Keep the reason on screen (it used to be replaced at once by "No offline callsign database yet"), and in the
+    // diagnostics.
+    const why = errText(e).replace(/^FCC download failed:\s*/i, '');
+    const msg = /not implemented|RigFcc/i.test(why) ? 'this version of DitDahDeck can\'t build it on the phone: update it, or import a database file saved on a computer' : why;
+    note(`FCC download failed: ${msg}`);
+    log('err', `FCC download failed: ${why}`);
+    flash(`FCC download failed: ${msg}`, true);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Download US database (FCC)';
+    if (ok) void renderOfflineNote();
+  }
 });
 $('#btnOcImport').addEventListener('click', () => inp('#fOc').click());
 inp('#fOc').addEventListener('change', async (e) => {
