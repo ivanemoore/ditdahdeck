@@ -144,3 +144,5 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | Menus stay inside a short window (open above, or scroll) | `tests/browser.ts` (1366 × 600) | Dec 2026 (K7STY): the Band activity filter menu ran off the bottom |
 | Quitting leaves no audio errors; a rejected Yaesu command is named; repeated notes fold into one line | `tests/quitnoise.ts` | Dec 2026 diagnostics: 2 errors after quit + relaunch; "Radio rejected command" without the command; 120 lines of "No answer to IF;" |
 | QSOs by mode in the usage report: counted where logged (not synced or imported copies), numbers only, cleared after each report; the server checks, adds up and totals them over 30 days | `tests/usage.ts`, `tests/statsserver.ts` | Dec 2026 (new) |
+| Radio off and on: one reopen when the audio comes back; the same error kept once a minute | `tests/quitnoise.ts` | Dec 2026 diagnostics (K7STY powered the FT-710 off and on): 3 reopens, 3 × "No answer to IF;" in the errors |
+| **Manual:** power the radio off and on while connected: it reconnects by itself, the error list shows the outage once | On the Mac | Dec 2026 (passed: reconnected) |

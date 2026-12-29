@@ -220,6 +220,7 @@ export async function reopen(deviceId?: string): Promise<void> {
   const old = cur;
   // Android has one native recorder: let go of the old recording before starting the new one.
   if (old.kind === 'native') close(old);
+  lastReopenAt = Date.now();
   const next = await open(deviceId ?? old.deviceId);
   next.users = old.users;
   for (const t of old.taps) next.taps.add(t);
@@ -285,6 +286,7 @@ function startWatchdog() {
     const o = cur;
     if (!o) { setSilent(false, null); clearInterval(watchdog!); watchdog = null; return; }
     if (o.kind !== 'web' || o.users === 0 || opening || watching || radioWatch) return; // gone / waiting: comeBack or waitForRadioInput reopens it
+    if (Date.now() - lastReopenAt < 10_000) return; // just reopened (it came back, or another watchdog did it)
     const now = Date.now();
     if (now < txUntil) { o.lastSound = now; return; }
     const quiet = now - o.lastSound;
@@ -293,7 +295,7 @@ function startWatchdog() {
     stallReopens = stallReopens.filter((t) => now - t < 300_000);
     if (stallReopens.length >= 3) return;
     stallReopens.push(now);
-    log?.('Radio audio went silent: opening it again');
+    (infoLog ?? log)?.('Radio audio went silent: opening it again'); // a recovery step, not an error
     o.hadSound = false;
     void reopen(o.deviceId).catch((e) => log?.(`Reopening the radio audio failed: ${errText(e)}`));
   }, 2000);
@@ -306,6 +308,9 @@ export function onReopen(f: () => void) { reopenListeners.add(f); return () => r
 export const errText = (e: unknown) => (e as Error)?.message || (e as Error)?.name || String(e) || 'unknown error';
 /** The radio's sound card went away (unplugged, the radio off): it's reopened by itself when it comes back. */
 export const radioAudioGone = () => !!watching;
+/** When the input was last reopened (by anyone): the silence watchdogs leave a fresh input alone for a moment. */
+let lastReopenAt = 0;
+export const sinceReopenMs = () => Date.now() - lastReopenAt;
 export function hubState() {
   return cur ? { open: true, native: cur.kind === 'native', deviceId: cur.deviceId, rate: rateOf(cur), users: cur.users, taps: cur.taps.size } : { open: false };
 }

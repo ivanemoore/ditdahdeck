@@ -24,5 +24,14 @@ assert.match(main, /\(×\$\{n\}, since/, 'the same note over and over is one lin
 const desk = (await import('node:fs')).readFileSync('src/desktop.ts', 'utf8');
 assert.match(desk, /if \(why === 'quit'\) markAppClosing\(\)/, 'the desktop app marks quitting before the radio closes');
 assert.match(main, /if \(dir === 'err' && appClosing\) dir = 'info'/, 'nothing logged while quitting counts as an error (radio connection lost, radio disconnected)');
+// A radio switched off: the same error between other notes is kept once a minute, not every time (Dec 2026: three
+// "No answer to IF;" in the error list for one power-off).
+const store = new Map<string, string>();
+(globalThis as Record<string, unknown>).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) };
+const diag = await import('../src/diag');
+for (const m of ['No answer to IF;', 'Audio input ended', 'No answer to IF;', 'Radio audio went away', 'No answer to IF;']) diag.noteError('app', m);
+assert.equal(diag.loadErrors().filter((e: { msg: string }) => e.msg === 'No answer to IF;').length, 1, 'one "No answer to IF;" for the burst');
+const hub = (await import('node:fs')).readFileSync('src/audiohub.ts', 'utf8');
+assert.match(hub, /lastReopenAt < 10_000\) return/, 'a just-reopened input is left alone by the silence watchdog');
 console.log('PASS  quitting leaves no errors; rejected commands are named; repeats are folded');
 process.exit(0);

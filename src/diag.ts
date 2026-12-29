@@ -13,8 +13,8 @@ export function loadErrors(): ErrEntry[] {
 export function noteError(where: string, msg: string, stack?: string) {
   try {
     const list = loadErrors();
-    const last = list[list.length - 1];
-    if (last && last.msg === msg && last.where === where && Date.now() - Date.parse(last.t) < 5000) return; // a burst of the same
+    // A burst of the same (a radio switched off: "No answer to IF;" between audio notes) is kept once a minute.
+    if (list.slice(-6).some((e) => e.msg === msg && e.where === where && Date.now() - Date.parse(e.t) < 60_000)) return;
     list.push({ t: new Date().toISOString(), where, msg: String(msg).slice(0, 500), stack: stack?.split('\n').slice(0, 8).join('\n') });
     localStorage.setItem(KEY, JSON.stringify(list.slice(-MAX)));
   } catch { /* storage full or unavailable: nothing to do */ }

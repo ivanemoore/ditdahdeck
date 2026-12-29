@@ -9,7 +9,7 @@ import { dxccOf, loadDxcc } from '../dxcc';
 import type { Qso as LogQso } from '../log/qso';
 import type { Radio, RadioState } from '../radio/types';
 import { rigInfo, type Settings } from '../settings';
-import { errText, radioAudioGone, reopen as reopenAudio } from '../audiohub';
+import { errText, onReopen as onAudioReopen, radioAudioGone, reopen as reopenAudio, sinceReopenMs } from '../audiohub';
 import { Ft8Engine, guessRadioDevice, listAudioDevices, type DigiMode, type Ft8Decode } from './engine';
 import { BAND_KEEP, BAND_ONLY, bandTrim, cqIsForMe, DEFAULT_BAND_KEEP, customMatch, DEFAULT_CUSTOM_HUNT, doneToday, HUNT_MODES, matches, passesBandFilter, pickTarget, tagsFor, type BandOnly, type HideWorked, type HuntCtx, type HuntMode } from './hunt';
 import { bindLookMenu, lookFrom, lookMenuHtml, placeMenu, WfView } from '../wfview';
@@ -608,6 +608,8 @@ export function initFt8(deps: Ft8Deps) {
   }
   /** When the input has been silent this long, say so (and how to fix it). */
   let silentSince = 0;
+  // The input was opened again (it came back after the radio was off, or a watchdog did it): start counting afresh.
+  onAudioReopen(() => { silentSince = 0; });
   let hadAudio = false, lastReopen = 0, reopens = 0; // reopening an input that went silent
   let lastTxAt = 0;
   /** The station we're calling is in a QSO with someone else: hold off until it's done (see the decode handler). */
@@ -1501,7 +1503,7 @@ export function initFt8(deps: Ft8Deps) {
       }
       // The input had audio and then went silent (seen after a transmission in a Windows VM: the sound card stopped
       // delivering). Open it again, a few times, before leaving it to the user.
-      if (hadAudio && !radioAudioGone() && Date.now() - silentSince > 6000 && Date.now() - lastReopen > 30_000 && reopens < 3) {
+      if (hadAudio && !radioAudioGone() && sinceReopenMs() > 10_000 && Date.now() - silentSince > 6000 && Date.now() - lastReopen > 30_000 && reopens < 3) {
         lastReopen = Date.now(); reopens++;
         deps.log('info', `No audio for 6 s from ${inputLabel || 'the input'}: opening it again (${reopens} of 3)`);
         void reopenAudio().catch((err) => deps.log('err', `Reopening the audio failed: ${errText(err)}`));
