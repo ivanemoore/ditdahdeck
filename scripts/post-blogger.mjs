@@ -1,4 +1,4 @@
-// Posts a release's notes to the developer's Blogger blog (k7sty.com). Run by .github/workflows/blog.yml when a
+// Posts a release's notes to the developer's Blogger blog (k7sty.com). Run by .github/workflows/after-release.yml when a
 // release is published. Needs four repository secrets (docs/PUBLISHING.md): BLOGGER_CLIENT_ID, BLOGGER_CLIENT_SECRET,
 // BLOGGER_REFRESH_TOKEN, BLOGGER_BLOG_ID. Without them it says so and does nothing. Saves a Blogger draft unless
 // BLOGGER_PUBLISH is "true". Skips a release that already has a post (live or draft) with the same title.

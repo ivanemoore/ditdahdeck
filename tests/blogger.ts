@@ -59,12 +59,15 @@ await t('secrets never appear in what it logs', () => {
   for (const s of ['csecret', 'rtoken', 'atoken']) assert.ok(!logs.join('\n').includes(s), s);
 });
 await t('the workflow runs on a published release and passes the secrets', () => {
-  const w = readFileSync('.github/workflows/blog.yml', 'utf8');
+  const w = readFileSync('.github/workflows/after-release.yml', 'utf8');
   assert.match(w, /release:\n\s+types: \[published\]/);
+  // Publishing a draft made by the build doesn't start workflows (beta.7: no discussion, no blog draft): hourly catch-up.
+  assert.match(w, /schedule:\n\s+- cron:/);
+  assert.match(w, /discussion_category_name=Announcements/);
   for (const k of ['BLOGGER_CLIENT_ID', 'BLOGGER_CLIENT_SECRET', 'BLOGGER_REFRESH_TOKEN', 'BLOGGER_BLOG_ID']) assert.match(w, new RegExp(`${k}: \\$\\{\\{ secrets\\.${k} \\}\\}`));
-  assert.match(w, /permissions:\n\s+contents: read/);
+  assert.match(w, /discussions: write/);
   // The repository uses SHA-256 commit IDs: checkout@v4 can't fetch them (the first run failed that way).
-  for (const f of ['blog.yml', 'build.yml']) for (const m of readFileSync(`.github/workflows/${f}`, 'utf8').matchAll(/actions\/checkout@v(\d+)/g)) assert.ok(Number(m[1]) >= 6, `${f}: checkout@v${m[1]}`);
+  for (const f of ['after-release.yml', 'build.yml']) for (const m of readFileSync(`.github/workflows/${f}`, 'utf8').matchAll(/actions\/checkout@v(\d+)/g)) assert.ok(Number(m[1]) >= 6, `${f}: checkout@v${m[1]}`);
 });
 
 if (fails) { console.log(`${fails} failed`); process.exit(1); }

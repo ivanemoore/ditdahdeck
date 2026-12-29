@@ -1,0 +1,77 @@
+# After a release is published: the Announcements discussion, the Blogger draft and the website's update notice.
+# A draft release made by the build (GITHUB_TOKEN) doesn't start workflows when it's published, so this also runs
+# every hour and catches up: for a release published in the last day that has no discussion yet, it does all three
+# (once the discussion exists, the hourly run leaves it alone, so a deleted blog draft doesn't come back). Run it by
+# hand (Actions → After a release → Run workflow) to do it straight away, optionally for a given tag.
+name: After a release
+on:
+  release:
+    types: [published]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (e.g. v1.0.0-beta.7); empty for the newest published release
+        required: false
+permissions:
+  contents: write     # link a discussion to the release
+  discussions: write  # create it in Announcements
+  actions: write      # redeploy the website
+concurrency: { group: after-release, cancel-in-progress: false }
+jobs:
+  after:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Which release
+        id: rel
+        env: { TAG: '${{ inputs.tag || github.event.release.tag_name }}' }
+        run: |
+          if [ -n "$TAG" ]; then gh api "repos/$REPO/releases/tags/$TAG" > rel.json
+          else gh api "repos/$REPO/releases?per_page=20" --jq '[.[] | select(.draft | not)][0]' > rel.json; fi
+          echo "id=$(jq -r .id rel.json)" >> "$GITHUB_OUTPUT"
+          echo "tag=$(jq -r .tag_name rel.json)" >> "$GITHUB_OUTPUT"
+          echo "discussion=$(jq -r '.discussion_url // ""' rel.json)" >> "$GITHUB_OUTPUT"
+          jq '{tag_name, draft, published_at, discussion_url}' rel.json
+          # The hourly run: only a release published in the last day that hasn't been announced yet.
+          go=true
+          if [ "${{ github.event_name }}" = schedule ]; then
+            age=$(( $(date +%s) - $(date -d "$(jq -r '.published_at // "1970-01-01T00:00:00Z"' rel.json)" +%s) ))
+            if [ -n "$(jq -r '.discussion_url // ""' rel.json)" ] || [ "$age" -gt 86400 ]; then go=false; fi
+          fi
+          [ "$(jq -r .draft rel.json)" = true ] && go=false
+          echo "go=$go" >> "$GITHUB_OUTPUT"; echo "go=$go"
+      - name: Announcements discussion
+        if: steps.rel.outputs.go == 'true' && steps.rel.outputs.discussion == ''
+        run: |
+          gh api -X PATCH "repos/$REPO/releases/${{ steps.rel.outputs.id }}" -f discussion_category_name=Announcements --jq '"Discussion " + (.discussion_url // "not created")'
+      - name: Website update notice
+        if: steps.rel.outputs.go == 'true'
+        env: { TAG: '${{ steps.rel.outputs.tag }}' }
+        run: |
+          live=$(curl -fsS "https://www.ditdahdeck.com/version.json?t=$(date +%s)" | jq -r .version || echo "")
+          if [ "v$live" != "$TAG" ]; then
+            echo "Website says $live; redeploying for $TAG"
+            gh workflow run build.yml -R "$REPO" --ref main -f android=false -f mac=false -f windows=false -f linux=false -f release=false
+          else echo "Website already says $live"; fi
+      - uses: actions/setup-node@v4
+        if: steps.rel.outputs.go == 'true'
+        with: { node-version: 24, cache: npm }
+      - if: steps.rel.outputs.go == 'true'
+        run: npm ci --ignore-scripts
+      - name: Blogger draft
+        if: steps.rel.outputs.go == 'true'
+        env:
+          BLOGGER_CLIENT_ID: ${{ secrets.BLOGGER_CLIENT_ID }}
+          BLOGGER_CLIENT_SECRET: ${{ secrets.BLOGGER_CLIENT_SECRET }}
+          BLOGGER_REFRESH_TOKEN: ${{ secrets.BLOGGER_REFRESH_TOKEN }}
+          BLOGGER_BLOG_ID: ${{ secrets.BLOGGER_BLOG_ID }}
+          BLOGGER_PUBLISH: ${{ vars.BLOGGER_PUBLISH }}
+        run: |
+          export RELEASE_TAG=$(jq -r .tag_name rel.json) RELEASE_URL=$(jq -r .html_url rel.json)
+          export RELEASE_BODY="$(jq -r .body rel.json)"
+          node scripts/post-blogger.mjs

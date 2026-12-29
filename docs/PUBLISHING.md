@@ -165,7 +165,7 @@ When electron-builder releases a version that depends on those versions itself, 
 - The log and settings are stored under `ditdahdeck.*` names (they were `rigdeck.*`; moved automatically).
 
 ## Release notes on the blog (Blogger)
-Publishing a release also runs `.github/workflows/blog.yml`, which posts the notes to the blog at k7sty.com
+Publishing a release also runs `.github/workflows/after-release.yml`, which posts the notes to the blog at k7sty.com
 (`scripts/post-blogger.mjs`). It saves a **draft** in Blogger to look over and publish; set the repository variable
 `BLOGGER_PUBLISH` to `true` (Settings → Secrets and variables → Actions → Variables) to post straight away. It skips a
 release that already has a post with the same title, and does nothing until these four repository secrets are set
@@ -185,6 +185,9 @@ developers.google.com/oauthplayground: ⚙️ → **Use your own OAuth credentia
 `https://www.googleapis.com/auth/blogger` → **Authorize APIs** → sign in with the blog's account (past the "unverified
 app" warning) → **Exchange authorization code for tokens** → copy the refresh token.
 
-To try it on a release that's already out: Actions → **Blog post** → Run workflow, with the tag. If the token leaks,
+A draft release made by the build doesn't start workflows when it's published, so that workflow also runs every hour:
+a release published in the last day with no Announcements discussion yet gets its discussion, its blog draft and the
+website's update notice then (within the hour). To do it straight away, or for a release that's already out:
+Actions → **After a release** → Run workflow (the tag, or empty for the newest). If the token leaks,
 remove "DitDahDeck Blog" at myaccount.google.com/permissions and get a new one.
 

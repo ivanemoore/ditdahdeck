@@ -60,7 +60,7 @@ jobs:
       # The website (ditdahdeck.com) is the site/ folder plus version.json, which the apps read for update notices.
       # The web app itself (dist/) isn't published. version.json names the newest *published* release, like the
       # download page, so a version bump on main (or a draft release) doesn't tell everyone to update yet; publishing
-      # a release redeploys the site (.github/workflows/site.yml).
+      # a release redeploys the site (.github/workflows/after-release.yml).
       - name: version.json from the newest published release
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
