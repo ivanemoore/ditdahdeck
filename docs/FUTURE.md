@@ -275,8 +275,8 @@ wspr.rocks list aren't supported yet:
   option you choose (Settings → Sync & backup, off unless turned on), since they take space in your Google Drive app
   folder; with it off they stay on the device they were added to, and an alert set to a sound another device doesn't
   have falls back to a built-in one.
-- **More JS8.** JS8 is built in (receive, send, automatic replies, two speeds). Still JS8Call-only: stored messages
-  and relays, and the heartbeat network.
+- **More JS8.** JS8 is built in (receive, send, automatic replies, heartbeat acknowledgements, two speeds). Still
+  JS8Call-only: stored messages and relays, and heartbeats sent on a timer.
 - **FlexRadio meters and DAX.** The S-meter and power meter come over the radio's VITA-49 UDP stream, and DAX audio
   over the network would let a Flex work without SmartSDR's DAX; neither is done yet.
 

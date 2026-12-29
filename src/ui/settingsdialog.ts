@@ -230,7 +230,7 @@ function fillSettingsForm() {
     }).catch(() => undefined);
     sel.value = want === '' ? '' : 'auto'; }
   $('#huntedNote').textContent = `${D.huntedParks().size} parks known as hunted${D.importedParks.length ? ` (${D.importedParks.length} imported)` : ''}`;
-  { const j = D.settings.ft8.js8; inp('#sJs8Auto').checked = !!j?.autoReply; inp('#sJs8Info').value = j?.info ?? ''; ($('#sJs8Also') as HTMLSelectElement).value = j?.also ?? ''; }
+  { const j = D.settings.ft8.js8; inp('#sJs8Auto').checked = !!j?.autoReply; inp('#sJs8HbAck').checked = !!j?.hbAck; inp('#sJs8Info').value = j?.info ?? ''; ($('#sJs8Also') as HTMLSelectElement).value = j?.also ?? ''; }
   inp('#pskUp').checked = D.settings.psk.upload; inp('#pskAnt').value = D.settings.psk.antenna;
   $('#pskNote').textContent = canSendUdp() ? `Uploads every 5 minutes while FT8/FT4 is decoding.${D.psk.sent ? ` ${D.psk.sent} reports sent this session.` : ''}${D.psk.lastError ? ` Last error: ${D.psk.lastError}` : ''}` : 'Needs the desktop or Android app (a browser can\'t send UDP).';
   ($('#sVkSrc') as HTMLSelectElement).value = D.settings.vk.source;
@@ -483,7 +483,7 @@ function applySettingsForm(final: boolean) {
   D.pickAlertOutput?.();
   if (D.settings.alerts.notify && 'Notification' in window && Notification.permission === 'default') void Notification.requestPermission();
   D.settings.psk = { upload: inp('#pskUp').checked, antenna: inp('#pskAnt').value.trim() };
-  { const j = (D.settings.ft8.js8 ??= { submode: 'Normal', txHz: 1000 }); j.autoReply = inp('#sJs8Auto').checked; j.info = inp('#sJs8Info').value.trim().toUpperCase().slice(0, 60); j.also = ($('#sJs8Also') as HTMLSelectElement).value as NonNullable<typeof j.also>; D.onJs8Settings?.(); }
+  { const j = (D.settings.ft8.js8 ??= { submode: 'Normal', txHz: 1000 }); j.autoReply = inp('#sJs8Auto').checked; j.hbAck = inp('#sJs8HbAck').checked; j.info = inp('#sJs8Info').value.trim().toUpperCase().slice(0, 60); j.also = ($('#sJs8Also') as HTMLSelectElement).value as NonNullable<typeof j.also>; D.onJs8Settings?.(); }
   D.settings.vk = { ...D.settings.vk, source: ($('#sVkSrc') as HTMLSelectElement).value as Settings['vk']['source'],
     labels: inp('#sVkLabels').value.split(',').map((x) => x.trim()).slice(0, 5), level: Number(inp('#sVkLevel').value) || 0.5 };
   D.renderVk();

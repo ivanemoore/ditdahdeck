@@ -173,5 +173,20 @@ await t('frames and tones match JS8Call exactly', () => {
   assert.equal(js8Encode(3, 'tYuMzoX+++++', COSTAS.original).join(''), '4256130636300710160051117152307551524256130674270267562417777777777377404256130');
 });
 
+await t('Heartbeat acknowledgement: JS8Call\'s wording, sent as one directed frame with the SNR', async () => {
+  (globalThis as Record<string, unknown>).document ??= undefined;
+  const { js8HeartbeatAck, HB_ACK_GAP_MS } = await import('../src/ui/js8ui');
+  const text = js8HeartbeatAck('K9AHO', -17);
+  assert.equal(text, 'K9AHO HEARTBEAT SNR -17');
+  const f = frames(text);
+  assert.equal(f.length, 1, 'one frame');
+  assert.equal(said(f), 'K7STY: K9AHO HEARTBEAT SNR -17 ');
+  assert.equal(said(frames(js8HeartbeatAck('KE5UBJ', 2))), 'K7STY: KE5UBJ HEARTBEAT SNR +02 ');
+  assert.ok(HB_ACK_GAP_MS >= 10 * 60_000, 'once per station in 10 minutes');
+  const ui = (await import('node:fs')).readFileSync('src/ui/js8ui.ts', 'utf8');
+  assert.match(ui, /if \(!cfg\(\)\.hbAck \|\| !active\) return;/, 'off unless turned on');
+  assert.match(ui, /t\.isHeartbeat && !t\.isCq && from && from !== me/, 'heartbeats only (not CQs), and never your own');
+});
+
 console.log(fails ? `${fails} FAILED` : 'All JS8 tests passed');
 process.exit(fails ? 1 : 0);

@@ -259,7 +259,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
         <label class="hint inl" title="Your transmit offset in the audio passband (click the waterfall to move it)">TX <input id="js8Hz" class="sm secs" inputmode="numeric" value="1000" /> Hz</label>
         <button class="sm" id="js8Cq" title="Call CQ (your call and grid to @ALLCALL)">CQ</button>
         <button class="sm" id="js8Hb" title="Send a heartbeat (your call and grid), so others see you're on">HB</button>
-        <span class="pill mono" id="js8Clock" title="Seconds left in this JS8 cycle">—</span><span class="pill" id="js8Auto" hidden title="Answers SNR?, GRID? and INFO? sent to you automatically (Settings → Digital → JS8)">Auto-reply</span>
+        <span class="pill mono" id="js8Clock" title="Seconds left in this JS8 cycle">—</span><span class="pill" id="js8Auto" hidden title="Answers SNR?, GRID? and INFO? sent to you, and acknowledges heartbeats, as set in Settings → Digital → JS8">Auto-reply</span>
       </span>
       <span class="wfctl" data-wfm="wspr">
         <select id="wsprPwr" class="sm" aria-label="Reported power"></select>
@@ -718,10 +718,11 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <h3>JS8</h3>
     <div class="row">
       <label><span><input type="checkbox" id="sJs8Auto" /> Answer SNR?, GRID? and INFO? automatically</span></label>
+      <label><span><input type="checkbox" id="sJs8HbAck" /> Acknowledge heartbeats (HEARTBEAT SNR)</span></label>
       <label style="width:190px">Also decode <select id="sJs8Also"><option value="">Nothing else</option><option value="Normal">Normal</option><option value="Fast">Fast</option><option value="Turbo">Turbo</option><option value="Slow">Slow</option></select></label>
     </div>
     <div class="row"><label class="grow">INFO reply <input id="sJs8Info" maxlength="60" placeholder="e.g. FT-710 50W EFHW, DitDahDeck" /></label></div>
-    <p class="hint">JS8 stations expect SNR? and GRID? to be answered by the program, as JS8Call does. With this on, DitDahDeck answers a question sent to your call at the next free cycle (once per station and question every 2 minutes, never while you're sending). INFO? is answered only when there's an INFO reply. "Also decode" listens to a second speed at the same time (more work for the computer or phone); you send on the speed picked on the Digital screen.</p>
+    <p class="hint">JS8 stations expect SNR? and GRID? to be answered by the program, as JS8Call does. <b>Acknowledge heartbeats</b> answers another station's @HB HEARTBEAT with the SNR you heard it at ("K9AHO HEARTBEAT SNR -17"), as JS8Call's heartbeat network does: once per station in 10 minutes, never while you're sending; it's a transmission, so leave it off unless you're at the radio or allowed to operate unattended. With this on, DitDahDeck answers a question sent to your call at the next free cycle (once per station and question every 2 minutes, never while you're sending). INFO? is answered only when there's an INFO reply. "Also decode" listens to a second speed at the same time (more work for the computer or phone); you send on the speed picked on the Digital screen.</p>
     <h3>Companion apps (JS8Call, WSJT-X / JTTY)</h3>
     <div class="row">
       <label><span><input type="checkbox" id="cpOn" /> Log what they log</span></label>

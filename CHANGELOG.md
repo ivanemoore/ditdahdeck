@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Next version
+- **JS8: acknowledge heartbeats.** Settings → Digital → JS8 → **Acknowledge heartbeats** (off unless you turn it on) answers another station's @HB HEARTBEAT with the SNR you heard it at ("K9AHO HEARTBEAT SNR -17"), as JS8Call does: once per station in 10 minutes, never while you're sending.
 - **Turning the radio off and on is quieter.** The audio is opened again once when the radio comes back, not three times by three different watchdogs, and "opening it again" is a note rather than an error. The same error over and over ("No answer to IF;" while the radio is off) is kept once a minute in the error list.
 - **Numbers page: QSOs by mode.** A new chart shows how many QSOs were logged in each mode (SSB, CW, FT8, FT4, RTTY, PSK, Olivia, JS8…) in the last 30 days, across everyone who sends the anonymous daily report. The report now includes how many QSOs were logged in each mode on that device since the last report (numbers only); QSOs synced from another device or imported aren't counted again.
 - **Quitting no longer leaves errors behind.** Closing DitDahDeck closed the radio and its audio, which was logged as "Radio connection lost", "Radio disconnected", "Audio input ended by the system" and "Radio audio went away" and shown in the error list on the next start.

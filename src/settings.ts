@@ -320,7 +320,7 @@ export interface Ft8Settings {
   lastFreqHz?: number;
   other?: string;       // Digital screen in a keyboard/beacon mode (PSK31, RTTY, OLIVIA, HELL, FLDIGI, JS8, WSPR); '' = FT8/FT4
   /** Built-in JS8: speed and transmit offset. */
-  js8?: { submode: 'Normal' | 'Fast' | 'Turbo' | 'Slow'; txHz: number; autoReply?: boolean; info?: string; also?: '' | 'Normal' | 'Fast' | 'Turbo' | 'Slow' };
+  js8?: { submode: 'Normal' | 'Fast' | 'Turbo' | 'Slow'; txHz: number; autoReply?: boolean; /** Acknowledge heartbeats (HEARTBEAT SNR), as JS8Call can; off by default. */ hbAck?: boolean; info?: string; also?: '' | 'Normal' | 'Fast' | 'Turbo' | 'Slow' };
   input: string;        // audio input deviceId ('' = default)
   /** The input's name, to find it again if its id changes (Android, replugged USB). */
   inputLabel?: string;

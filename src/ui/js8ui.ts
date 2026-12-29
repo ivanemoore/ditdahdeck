@@ -48,6 +48,11 @@ export function js8AutoReply(cmd: string, from: string, o: { snr: number; grid: 
   }
 }
 
+/** How a heartbeat is acknowledged (JS8Call's wording): their call, HEARTBEAT SNR and the SNR they were heard at. */
+export const js8HeartbeatAck = (from: string, snr: number) => `${from} HEARTBEAT SNR ${formatSnr(snr)}`;
+/** One acknowledgement per station in this long (heartbeats come every 10 minutes or more). */
+export const HB_ACK_GAP_MS = 10 * 60_000;
+
 export function initJs8Ui(D: Js8Deps) {
   const S = D.settings;
   const cfg = () => (S().ft8.js8 ??= { submode: 'Normal', txHz: 1000 });
@@ -171,6 +176,8 @@ export function initJs8Ui(D: Js8Deps) {
         D.flash(`JS8 from ${from}: ${cur.text.slice(0, 80)}`);
         if (cur.cmd && r.sub === cfg().submode) maybeAutoReply(from, cur.cmd, d.snr);
       }
+      // A heartbeat (not a CQ) from someone else: acknowledge it with the SNR heard, as JS8Call's heartbeat network does.
+      if (t.isHeartbeat && !t.isCq && from && from !== me && r.sub === cfg().submode) maybeAckHeartbeat(from, d.snr);
     }
   }
 
@@ -188,6 +195,21 @@ export function initJs8Ui(D: Js8Deps) {
     void send(text, { directed: false, auto: true });
   }
 
+  /**
+   * Heartbeat acknowledgements (Settings → Digital → JS8, off unless turned on): "<them> HEARTBEAT SNR -12" at the next
+   * free cycle, once per station in 10 minutes, never while sending or with something queued to send.
+   */
+  const hbAcked = new Map<string, number>();
+  function maybeAckHeartbeat(from: string, snr: number) {
+    if (!cfg().hbAck || !active) return;
+    if (!D.radio() || !D.st().connected || txPlaying || txTimer || queue.length) return;
+    if ((hbAcked.get(from) ?? 0) > now() - HB_ACK_GAP_MS) return;
+    hbAcked.set(from, now());
+    const text = js8HeartbeatAck(from, snr);
+    D.log('info', `JS8 heartbeat acknowledged: ${text}`);
+    void send(text, { directed: false, auto: true });
+  }
+
   function render() {
     if (!active) return;
     const cutoff = now() - 15 * 60_000;
@@ -200,7 +222,7 @@ export function initJs8Ui(D: Js8Deps) {
     const calls = [...heard.values()].filter((h) => h.t > now() - 60 * 60_000).sort((x, y) => y.t - x.t).slice(0, 150);
     const to = inp('#js8To').value.trim().toUpperCase();
     $('#js8Calls').innerHTML = calls.map((h) => `<div class="js8call${h.call === to ? ' sel' : ''}" data-call="${esc(h.call)}" title="Click: send to ${esc(h.call)}; double-click: call details${h.sub !== main ? ` (heard on JS8 ${h.sub})` : ''}"><b>${esc(h.call)}${h.sub !== main ? ` <i class="js8sub">${h.sub[0]}</i>` : ''}</b><span>${esc(h.grid ?? '')}</span><span>${h.snr > 0 ? '+' : ''}${h.snr}</span><span>${hhmm(h.t)}</span></div>`).join('') || '<p class="hint" style="padding:4px 8px">—</p>';
-    $('#js8Auto').hidden = !cfg().autoReply;
+    $('#js8Auto').hidden = !cfg().autoReply && !cfg().hbAck;
     const toMeCalls = new Set(acts.flatMap((a) => a.lines.filter((l) => l.toMe && l.from).map((l) => l.from!)));
     D.showHeard?.(calls.filter((h) => h.grid).map((h) => ({ call: h.call, grid: h.grid!, snr: h.snr, toMe: toMeCalls.has(h.call) })), (c) => pick(c));
   }

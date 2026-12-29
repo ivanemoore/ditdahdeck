@@ -146,3 +146,5 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | QSOs by mode in the usage report: counted where logged (not synced or imported copies), numbers only, cleared after each report; the server checks, adds up and totals them over 30 days | `tests/usage.ts`, `tests/statsserver.ts` | Dec 2026 (new) |
 | Radio off and on: one reopen when the audio comes back; the same error kept once a minute | `tests/quitnoise.ts` | Dec 2026 diagnostics (K7STY powered the FT-710 off and on): 3 reopens, 3 × "No answer to IF;" in the errors |
 | **Manual:** power the radio off and on while connected: it reconnects by itself, the error list shows the outage once | On the Mac | Dec 2026 (passed: reconnected) |
+| JS8 heartbeat acknowledgement: JS8Call's wording in one frame, off unless set, heartbeats only (not CQs or your own), once per station in 10 minutes | `tests/js8.ts` | Dec 2026 (K7STY): heartbeats were never answered |
+| **Manual:** with Acknowledge heartbeats on, a heartbeat heard gets "<call> HEARTBEAT SNR …" at the next cycle (seen by them, or on PSK Reporter / JS8Call) | On the air | Dec 2026 |

@@ -755,10 +755,16 @@ JS8Call needed (if you'd rather run JS8Call, DitDahDeck still logs its contacts:
   to be answered by the program, as JS8Call does. DitDahDeck then answers a question sent to your call at the next
   free cycle (once per station and question in 2 minutes, never while you're sending); `INFO?` gets the **INFO reply**
   you type there. **Auto-reply** shows in the JS8 bar while it's on. The power check still runs.
+- **Heartbeat acknowledgements** (Settings → Digital → JS8 → **Acknowledge heartbeats**, off unless you turn it on):
+  another station's `@HB HEARTBEAT` is answered with the SNR you heard it at (`K9AHO HEARTBEAT SNR -17`), as JS8Call's
+  heartbeat network does, so it knows you hear it. Once per station in 10 minutes, never while you're sending; CQs
+  aren't acknowledged. It transmits by itself, so leave it off unless you're at the radio (or allowed to operate
+  unattended).
 - **Two speeds at once:** Settings → Digital → JS8 → **Also decode** listens to a second speed (Fast, say) as well;
   its lines are tagged with the speed. You send on the speed picked on the Digital screen.
 - **PSK Reporter:** with reporting on (Settings → Digital), the stations you decode are reported as JS8.
-- Not built in: JS8Call's message storage and relays, and its heartbeat network. Those need JS8Call.
+- Not built in: JS8Call's message storage and relays, and the rest of its heartbeat network (automatic heartbeats on a
+  timer). Those need JS8Call.
 
 ![JS8 on the Digital screen: band activity, calls heard and an automatic SNR reply](howto/32-js8.png)
 
