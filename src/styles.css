@@ -688,6 +688,17 @@ td.acts .mini + .mini { margin-left: 2px; }
 .qfrow .st { flex: 0 1 72px; } .qfrow .gr { flex: 0 1 100px; }
 .qform input.rst { text-align: center; }
 .qfinfo { min-height: 18px; }
+/* Their programs: one row per program, its references comma-separated */
+.qfrow.qfacts { display: grid; gap: 6px; align-items: stretch; }
+.qfactrow { display: flex; gap: 8px; align-items: flex-end; min-width: 0; }
+.qfactrow label { flex: 1 1 110px; margin: 0; min-width: 0; }
+.qfactrow label.grow { flex: 3 1 200px; }
+.qfactrow .qfactrm { flex: 0 0 auto; height: 34px; }
+.qfactadd { justify-self: start; font-size: 12px; padding: 3px 10px; }
+.qfonair { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 4px; padding: 5px 8px; border-radius: 8px;
+  background: color-mix(in srgb, var(--act-hl, var(--accent)) 12%, transparent); border: 1px solid color-mix(in srgb, var(--act-hl, var(--accent)) 35%, transparent); color: var(--text); }
+.qfonair .qfusespot { padding: 3px 12px; }
+.qfspotok { color: var(--good, #3ddc84); font-weight: 600; }
 .qfnotes { margin: 0; }
 .actmode .body, .actmode .logbar, .actmode .filters, .actmode .ft8, .actmode .wbstrip, .actmode .wfstrip { display: none !important; }
 .actview { display: flex; flex-direction: column; min-height: 0; flex: 1; background: var(--panel); }

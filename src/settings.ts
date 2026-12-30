@@ -282,6 +282,9 @@ export interface RigProfile {
   manualRig?: import('./radio/manual').ManualRigSettings;
   netRig?: NetRig;
   civAddr?: number;
+  /** Logged TX power when the radio's can't be read, and the power to ask about before CW/digital (W; 0 = none). Per radio. */
+  defaultPowerW?: number;
+  powerWarnW?: number;
 }
 export const RIG_MODELS: { id: RigModel; label: string; baud: number; stopBits: 1 | 2; dataMode: 'DATA-U' | 'USB'; bands?: string[] }[] = [
   { id: 'ft710', label: 'Yaesu FT-710', baud: 38400, stopBits: 2, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },

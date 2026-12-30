@@ -69,7 +69,7 @@ export function initSetup(d: SetupDeps) {
         <button type="button" class="sm" id="suGps">${icon('pin')} From my location</button></div>
         <p class="hint" id="suErr"></p>`;
     } else if (step === 1) {
-      body = `<p>Which radio? You can add more later (Settings → Radio → profiles).</p>
+      body = `<p>Which radio? You can add more later (Settings → Radio → Radio profile).</p>
         ${d.findRadio ? '<div class="row findrow"><button type="button" class="sm" id="suFind">Find my radio</button><label class="hint inl" title="Only if you have one: they act on any 5 bytes they receive, so looking for them is a small risk for other radios"><input type="checkbox" id="suFind817" /> FT-817/857/897</label><p class="hint grow" id="suFindNote">Plug in and turn on the radio, then let DitDahDeck work it out.</p></div>' : ''}
         <div class="setupradios">${RIG_MODELS_SORTED.map((r) => `<label><input type="radio" name="suRig" value="${r.id}" ${s.rig === r.id ? 'checked' : ''}/> ${esc(r.label)}</label>`).join('')}</div>
         <p class="hint" id="suRigNote">${esc(RADIO_NOTES[s.rig])}</p>`;

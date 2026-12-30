@@ -12,6 +12,10 @@ The full history is in the git log; this lists what changed for users from 0.50 
 - **Activate in colour, with a readable highlight.** The selected tab, the call you're working and the headings use the new **Activate highlight** (Settings → Display; ↺ follows the accent), and text on it is black or white, whichever reads: white on a light blue accent was hard to read.
 - **Default TX power** (Settings → Radio): logged when the radio's power can't be read (no CAT, a radio that doesn't report it, or not connected). Activate's TX power shows the radio's power, or this.
 - **Android: Download US database (FCC) no longer stops with "offset is out of bounds".** Every 4 MB piece of the built database was read from the start, so the second one didn't fit; each is now read from its own place.
+- **Activate: "On the air" from the spots.** When the call you're working is spotted activating something, its references show under the call, and **Use spot** puts them in the QSO (the Log window does it too).
+- **Several programs in one QSO.** Their programs are rows now: one per program, references comma-separated, + Program to add another (a POTA + WWFF two-fer). Each reference is logged with its own program (ADIF POTA_REF, WWFF_REF, SIG/SIG_INFO).
+- **Default TX power and Ask above (W) are per radio profile**, and kept with the profile in use when you change them.
+- **Switch radio profiles inside Settings** (Settings → Radio → Radio profile); Settings stays open and shows that radio's settings.
 
 ## 1.0.0
 The first full release. Since 1.0.0-beta.9:

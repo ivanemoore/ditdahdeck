@@ -601,9 +601,10 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <p class="hint" id="udpNote"></p>
     <h3>Radio</h3>
     <div class="row">
-      <label class="grow">Profile <span class="profrow"><input id="sProfName" placeholder="e.g. Home FT-710" maxlength="15" title="Up to 15 characters (it shows next to Connect)" /><button type="button" class="sm" id="btnProfSave">Save</button><button type="button" class="sm" id="btnProfDel">Delete</button></span></label>
+      <label id="sProfPickL" hidden>Radio profile <select id="sProfPick" title="Switch to another saved radio; its settings show below"></select></label>
+      <label class="grow">Save as <span class="profrow"><input id="sProfName" placeholder="e.g. Home FT-710" maxlength="15" title="Up to 15 characters (it shows next to Connect)" /><button type="button" class="sm" id="btnProfSave">Save</button><button type="button" class="sm" id="btnProfDel">Delete</button></span></label>
     </div>
-    <p class="hint">A profile remembers the radio, CAT port and its settings, power, audio devices, TX level, CQ program and voice keyer source. Switch profiles from the menu next to Connect.</p>
+    <p class="hint">A profile remembers the radio, CAT port and its settings, power, audio devices, TX level, CQ program and voice keyer source. Switch profiles here or from the menu next to Connect.</p>
     <div class="row findrow">
       <button type="button" class="sm" id="sFind" title="Ask each serial port which radio is there (read-only questions; nothing transmits)">Find my radio</button>
       <label class="hint inl" title="The FT-817, 818, 857 and 897 have no ID command and act on any 5 bytes they receive, so looking for them is a small risk for other radios: tick this only if you have one."><input type="checkbox" id="sFind817" /> FT-817/857/897</label>

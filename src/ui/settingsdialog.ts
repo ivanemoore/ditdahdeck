@@ -49,6 +49,8 @@ const inp = (sel: string) => $(sel) as HTMLInputElement;
 
 /** What this part of the app uses from the rest of main.ts (read when used, so start-up order doesn't matter). */
 export interface SettingsDialogDeps {
+  /** Switch to a saved radio profile (from Settings → Radio). */
+  readonly applyProfile: (name: string) => Promise<void>;
   /** Re-choose the output alert sounds play on. */
   readonly pickAlertOutput?: () => void;
   /** Redraw Heard me with the colours just chosen. */
@@ -308,6 +310,14 @@ dlg.querySelector('form')!.addEventListener('change', (e) => {
   settingsApplyT = setTimeout(() => { applySettingsForm(false); D.settingsNav?.saved(); }, 350);
 });
 dlg.addEventListener('close', () => { clearTimeout(settingsApplyT); applySettingsForm(true); });
+// Switch radio profiles without leaving Settings: keep what's been changed so far, switch, then show the new radio's settings.
+$('#sProfPick').addEventListener('change', async (e) => {
+  const name = (e.target as HTMLSelectElement).value;
+  if (!name || name === D.settings.activeProfile) return;
+  clearTimeout(settingsApplyT); applySettingsForm(false);
+  await D.applyProfile(name);
+  fillSettingsForm(); updateRigNote();
+});
 /** The CW keyer form: show only what applies (mode for a paddle, the MIDI device for MIDI). */
 function syncKeyerForm() {
   const type = ($('#ckType') as HTMLSelectElement).value, midi = ($('#ckInput') as HTMLSelectElement).value === 'midi';
@@ -498,6 +508,9 @@ function applySettingsForm(final: boolean) {
   D.settings.baudRate = Number(($('#sBaud') as HTMLSelectElement).value);
   { const w = Number(inp('#sPwrDefault').value); D.settings.defaultPowerW = Number.isFinite(w) && w > 0 ? Math.round(w * 10) / 10 : undefined; }
   { const w = Number(inp('#sPwrWarn').value); const nw = Number.isFinite(w) && w > 0 ? Math.round(w) : 0; if (nw !== (D.settings.powerWarnW ?? 0)) { D.settings.powerWarnW = nw; D.spotstableUi.powerAckW = 0; } }
+  // Both powers belong to the radio: kept in its profile as they're changed.
+  { const ap = D.settings.profiles.find((p) => p.name === D.settings.activeProfile);
+    if (ap) { ap.defaultPowerW = D.settings.defaultPowerW ?? 0; ap.powerWarnW = D.settings.powerWarnW ?? 0; } }
   { const pl = ($('#dLogPlace') as HTMLSelectElement).value === 'below' ? 'below' : 'right';
     if (pl !== (D.settings.logView.place ?? 'right')) { D.settings.logView.place = pl; $('#btnLogPlace').innerHTML = pl === 'below' ? `${icon('right')} Right` : `${icon('below')} Below`; queueMicrotask(D.applyPane); } }
   if (inp('#dTogether').checked !== D.settings.logView.together) {

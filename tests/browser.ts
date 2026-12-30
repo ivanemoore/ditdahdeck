@@ -405,6 +405,46 @@ async function main() {
       ok(await pg.inputValue('#avForm [data-f=power]') === '50', `radio connected: the radio's power (${await pg.inputValue('#avForm [data-f=power]')})`);
       await pg.context().close();
     }
+    // ---- Activate: the call is spotted activating something → Use spot fills their programs; several programs ----
+    {
+      const pg = await page({ ...READY, activations: [{ sig: 'POTA', ref: 'US-4432' }] });
+      await pg.evaluate(`window.__setSpots([{ id: 't1', call: 'N0XYZ', freqHz: 14062000, mode: 'CW', sig: 'POTA', sigs: ['POTA', 'WWFF'], time: Date.now(), source: 'test',
+        refs: [{ id: 'US-0001', name: 'Test Park', sig: 'POTA' }, { id: 'US-0002', sig: 'POTA' }, { id: 'KFF-0001', sig: 'WWFF' }] }])`);
+      await pg.evaluate("document.getElementById('btnAct').click()"); await pg.waitForTimeout(600);
+      await pg.fill('#avAdd', 'N0XYZ'); await pg.press('#avAdd', 'Enter'); await pg.waitForTimeout(700);
+      ok(/On the air: POTA US-0001 Test Park/.test(await pg.textContent('#avForm [data-info]') ?? ''), `the spot is offered (${(await pg.textContent('#avForm [data-info]'))?.trim()})`);
+      await pg.click('#avForm [data-usespot]'); await pg.waitForTimeout(300);
+      const rows = async () => pg.evaluate("[...document.querySelectorAll('#avForm .qfactrow')].map((r) => r.querySelector('select').value + ' ' + r.querySelector('input').value).join(' | ')");
+      ok(await rows() === 'POTA US-0001, US-0002 | WWFF KFF-0001', `Use spot: one row per program (${await rows()})`);
+      ok(/in this QSO/.test(await pg.textContent('#avForm [data-info]') ?? ''), 'the offer turns into ✓ in this QSO');
+      // Add a third program by hand, then remove it.
+      await pg.click('#avForm [data-actadd]'); await pg.waitForTimeout(200);
+      ok(await pg.locator('#avForm .qfactrow').count() === 3, '+ Program adds a row');
+      await pg.click('#avForm [data-actrm="2"]'); await pg.waitForTimeout(200);
+      ok(await pg.locator('#avForm .qfactrow').count() === 2, '✕ removes it');
+      await pg.click('#avLog'); await pg.waitForTimeout(800);
+      ok(/US-0001,US-0002,KFF-0001/.test(await pg.textContent('#avRecent') ?? ''), `logged with every reference (${(await pg.textContent('#avRecent'))?.replace(/\s+/g, ' ').slice(0, 160)})`);
+      // Opening the logged QSO again shows the two programs as two rows.
+      await pg.click('#avList .avitem.logged'); await pg.waitForTimeout(500);
+      ok(await rows() === 'POTA US-0001, US-0002 | WWFF KFF-0001', `the logged QSO keeps one row per program (${await rows()})`);
+      await pg.context().close();
+    }
+    // ---- Radio profiles: switch inside Settings; Default TX power and Ask above are per profile ----
+    {
+      const prof = (name: string, rig: string, d: number, w: number) => ({ name, rig, baudRate: 38400, stopBits: 2, cwSlot: 1, ft8Input: '', ft8Output: '', ft8Level: 0.5, cqMod: '', vkSource: 'auto', defaultPowerW: d, powerWarnW: w });
+      const pg = await page({ ...READY, rig: 'ft710', activeProfile: 'Home', defaultPowerW: 100, powerWarnW: 50, profiles: [prof('Home', 'ft710', 100, 50), prof('QMX', 'qmx', 5, 0)] });
+      await pg.click('#btnSettings'); await pg.click('.snav [data-page=radio]'); await pg.waitForTimeout(300);
+      ok(await pg.isVisible('#sProfPick') && await pg.inputValue('#sProfPick') === 'Home', 'Settings → Radio shows the profile in use');
+      await pg.selectOption('#sProfPick', 'QMX'); await pg.waitForTimeout(600);
+      ok(await pg.isVisible('#dlgSettings') && await pg.inputValue('#sPwrDefault') === '5' && await pg.inputValue('#sPwrWarn') === '', `switching in Settings stays open and shows QMX's powers (${await pg.inputValue('#sPwrDefault')}/${await pg.inputValue('#sPwrWarn')})`);
+      ok(await pg.inputValue('#sRig') === 'qmx' && await pg.inputValue('#profSel') === 'QMX', `the radio and the bar's profile menu follow (${await pg.inputValue('#sRig')})`);
+      await pg.fill('#sPwrDefault', '4'); await pg.waitForTimeout(600);
+      await pg.selectOption('#sProfPick', 'Home'); await pg.waitForTimeout(600);
+      ok(await pg.inputValue('#sPwrDefault') === '100' && await pg.inputValue('#sPwrWarn') === '50', `Home's powers come back (${await pg.inputValue('#sPwrDefault')}/${await pg.inputValue('#sPwrWarn')})`);
+      await pg.selectOption('#sProfPick', 'QMX'); await pg.waitForTimeout(600);
+      ok(await pg.inputValue('#sPwrDefault') === '4', `a change to QMX's default power stayed with QMX (${await pg.inputValue('#sPwrDefault')})`);
+      await pg.context().close();
+    }
     // ---- Band lists for your region: a Region 1 grid leaves 1.25 m out of the band picker ----
     {
       const pg = await page({ ...READY, myGrid: 'IO91wm' });

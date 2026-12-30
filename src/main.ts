@@ -42,7 +42,7 @@ import { playSound, setSoundOutput, type SoundId } from './sounds';
 import { chooseAlertOutput } from './alertout';
 import { type KeyLine, type KeyPort } from './cwkey';
 import { CwDecoder } from './digi/cwdecode';
-import { QsoForm, type QsoFields, type QsoFormDeps } from './ui/qsoform';
+import { QsoForm, actsToFields, theirFromFields, theirToFields, type QsoFields, type QsoFormDeps } from './ui/qsoform';
 import { ActivateView } from './activate';
 import { checkPartial, clearOffline, exportOfflineText, gunzipText, gzipText, importOfflineText, loadScp, lookupOffline, offlineMeta, parseScp, saveScp, scpDate, scpSize } from './callsigns';
 import { udpListen, watchAndroidUsb } from './platform';
@@ -1556,6 +1556,7 @@ function askActivation(program: string, word: string): Promise<'set' | 'plain' |
 // settingsdialog: src/ui/settingsdialog.ts
 type settingsdialogUiT = ReturnType<typeof initSettingsDialog>;
 const settingsdialogUi: settingsdialogUiT = initSettingsDialog({
+  applyProfile: (name) => applyProfile(name),
   pickAlertOutput: () => void pickAlertOutput(),
   restyleHeard: () => restyleHeard(),
   get HUNTED_KEY() { return HUNTED_KEY; },
@@ -1793,13 +1794,18 @@ function currentProfile(name: string): RigProfile {
     powerW: st.connected && st.powerW !== null ? st.powerW : undefined, ft8Input: settings.ft8.input, ft8Output: settings.ft8.output,
     ft8Level: settings.ft8.level, cqMod: settings.ft8.cqMod, vkSource: settings.vk.source, catPort: { ...settings.catPort },
     manualRig: settings.rig === 'manual' && settings.manualRig ? { ...settings.manualRig } : undefined,
-    netRig: isNetRig(settings.rig) && settings.netRig ? { ...settings.netRig } : undefined, civAddr: isIcom(settings.rig) || isXiegu(settings.rig) ? settings.civAddr : undefined };
+    netRig: isNetRig(settings.rig) && settings.netRig ? { ...settings.netRig } : undefined, civAddr: isIcom(settings.rig) || isXiegu(settings.rig) ? settings.civAddr : undefined,
+    defaultPowerW: settings.defaultPowerW ?? 0, powerWarnW: settings.powerWarnW ?? 0 };
 }
 function renderProfiles() {
   const sel = $('#profSel') as HTMLSelectElement;
   sel.hidden = !settings.profiles.length;
   // Names are kept to 15 characters; older, longer ones are shortened here so the bar stays tidy.
   const short = (n: string) => (n.length > 15 ? `${n.slice(0, 14)}…` : n);
+  // The same list in Settings → Radio.
+  const pick = $('#sProfPick') as HTMLSelectElement;
+  ($('#sProfPickL') as HTMLElement).hidden = !settings.profiles.length;
+  pick.innerHTML = `${settings.profiles.some((p) => p.name === settings.activeProfile) ? '' : '<option value="">—</option>'}${settings.profiles.map((p) => `<option value="${esc(p.name)}" ${p.name === settings.activeProfile ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}`;
   sel.innerHTML = `<option value="">Profile…</option>${settings.profiles.map((p) => `<option value="${esc(p.name)}" title="${esc(p.name)}" ${p.name === settings.activeProfile ? 'selected' : ''}>${esc(short(p.name))}</option>`).join('')}`;
 }
 async function applyProfile(name: string) {
@@ -1816,6 +1822,9 @@ async function applyProfile(name: string) {
   settings.ft8 = { ...settings.ft8, input: p.ft8Input, output: p.ft8Output, level: p.ft8Level, cqMod: p.cqMod };
   settings.vk = { ...settings.vk, source: p.vkSource };
   if (p.catPort) settings.catPort = { ...p.catPort };
+  // Profiles saved before these were per radio keep the current values.
+  if (p.defaultPowerW !== undefined) settings.defaultPowerW = p.defaultPowerW > 0 ? p.defaultPowerW : undefined;
+  if (p.powerWarnW !== undefined && p.powerWarnW !== (settings.powerWarnW ?? 0)) { settings.powerWarnW = p.powerWarnW; spotstableUi.powerAckW = 0; }
   save(settings);
   ft8.applySettings();
   renderProfiles();
@@ -1844,6 +1853,8 @@ $('#btnProfSave').addEventListener('click', () => {
   p.cwKey = readCwKey();
   p.ptt = readPtt(); p.serialLines = radioconnectUi.readLines();
   p.vkSource = ($('#sVkSrc') as HTMLSelectElement).value as RigProfile['vkSource'];
+  { const w = Number(inp('#sPwrDefault').value); p.defaultPowerW = Number.isFinite(w) && w > 0 ? Math.round(w * 10) / 10 : 0; }
+  { const w = Number(inp('#sPwrWarn').value); p.powerWarnW = Number.isFinite(w) && w > 0 ? Math.round(w) : 0; }
   settings.profiles = [...settings.profiles.filter((x) => x.name !== name), p];
   settings.activeProfile = name;
   save(settings); renderProfiles();
@@ -2004,6 +2015,13 @@ const formDeps = (): QsoFormDeps => ({
     return `Worked ${prior.length}× (last ${prior[prior.length - 1].timeOn.slice(0, 10)}${prior.some((q) => q.timeOn.slice(0, 10) === today) ? ', today' : ''})`;
   },
   suggest: callSuggestions,
+  onAir: (call) => {
+    // The same operator spotted as K7ABC/P (or logged as K7ABC/P and spotted plain) counts.
+    const base = (c: string) => c.split('/').reduce((a, b) => (b.length > a.length ? b : a), '');
+    const sp = logbarUi.spotOf(call) ?? spots.find((x) => x.sig !== 'DX' && x.refs.length && base(x.call) === base(call));
+    if (!sp?.refs.length) return null;
+    return { acts: sp.refs.map((r) => ({ sig: r.sig ?? sp.sig, ref: r.id, name: r.name })), freqKhz: (sp.freqHz / 1000).toFixed(1), mode: sp.mode || undefined };
+  },
 });
 /** The power to log: the radio's reading when it gives one, otherwise Settings → Radio → Default TX power. */
 function txPowerW(): number | undefined {
@@ -2039,7 +2057,7 @@ function qsoFromFields(f: QsoFields, base?: Qso): Qso | null {
     timeOn, call, freqHz, mode,
     submode: mode === 'SSB' ? (freqHz < 10e6 && !(freqHz >= 5.33e6 && freqHz <= 5.41e6) ? 'LSB' : 'USB') : undefined,
     rstSent: f.rstSent || rst, rstRcvd: f.rstRcvd || rst,
-    theirSig: f.sig || undefined, theirRef: f.ref.toUpperCase() || undefined,
+    ...theirFromFields(f),
     name: f.name || undefined, qth: f.qth || undefined, state: f.state.toUpperCase() || undefined, grid: f.grid || undefined,
     comment: f.notes || undefined,
     ...(f.power.trim() ? { powerW: Number(f.power.replace(',', '.')) > 0 ? Number(f.power.replace(',', '.')) : undefined } : {}),
@@ -2047,7 +2065,7 @@ function qsoFromFields(f: QsoFields, base?: Qso): Qso | null {
 }
 const qsoToFields = (q: Qso): Partial<QsoFields> => ({
   call: q.call, date: q.timeOn.slice(0, 10), time: q.timeOn.slice(11, 16).replace(':', ''), freqKhz: (q.freqHz / 1000).toFixed(1),
-  mode: q.mode, rstSent: q.rstSent, rstRcvd: q.rstRcvd, sig: q.theirSig ?? '', ref: q.theirRef ?? '',
+  mode: q.mode, rstSent: q.rstSent, rstRcvd: q.rstRcvd, ...theirToFields(q),
   name: q.name ?? '', qth: q.qth ?? '', state: q.state ?? '', grid: q.grid ?? '', notes: q.comment ?? '',
   power: q.powerW != null ? String(q.powerW) : '',
 });
@@ -2123,7 +2141,7 @@ function openLogWindow(sp: Spot | null) {
     Object.assign(init, {
       call: sp.call, freqKhz: (sp.freqHz / 1000).toFixed(1),
       mode: m === 'CW' ? 'CW' : LOG_MODES.includes(modeKey(sp.mode)) ? modeKey(sp.mode) : modeKey(sp.mode) === 'PSK' ? 'PSK31' : m === 'AM' ? 'AM' : m === 'FM' ? 'FM' : m === 'DATA-U' ? 'FT8' : 'SSB',
-      sig: SIGS.includes(sp.sig) ? sp.sig : '', ref: sp.refs.map((r) => r.id).join(','),
+      ...(sp.sig !== 'DX' && sp.refs.length ? actsToFields(spotActs(sp)) : {}),
       name: sp.opName ?? '', qth: sp.location ?? '',
       notes: sp.refs[0]?.name ? sp.refs[0].name : '',
     });
@@ -2456,6 +2474,8 @@ setTimeout(() => setup.maybeFirstRun(), 400);
 }
 
 if (new URLSearchParams(location.search).has('demo')) (window as unknown as { __audioHub?: unknown }).__audioHub = hubState;
+// Tests put made-up spots in the list (they never reach a spot service).
+if (new URLSearchParams(location.search).has('demo')) (window as unknown as { __setSpots?: unknown }).__setSpots = (list: Spot[]) => { spots = list; renderSpots(); };
 
 // ---- Offline maps: saved areas, kept tiles and clear (Settings → Advanced → Offline (field) use) ----
 {

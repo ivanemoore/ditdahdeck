@@ -130,8 +130,11 @@ Accounts, Sync & backup, Display, Advanced), with the open page's sections under
   transmitting; once you say go ahead, it doesn't ask again about the same thing until DitDahDeck restarts. Not set:
   only the band edges are checked. The check uses the dial frequency and the passband on the sideband side (2.8 kHz),
   so stay a few kHz inside a segment edge.
-- **Radio profiles** remember a whole radio setup (radio, port, power, audio devices, TX level…) under a name, such
-  as "Home FT-710" or "Park QMX". What you're activating is set on the Activate page, not here.
+- **Radio profiles** remember a whole radio setup (radio, port, power, audio devices, TX level, **Default TX power**
+  and **Ask above (W)**…) under a name, such as "Home FT-710" or "Park QMX": type a name in **Save as** and press
+  **Save**. Switch with **Radio profile** at the top of Settings → Radio (Settings stays open and shows that radio's
+  settings) or with the menu next to Connect. A change to either power is kept with the profile in use. What you're
+  activating is set on the Activate page, not here.
 
 **Display** has text sizes, the font, miles or kilometres, the map options, and **Map and Logbook together**
 (see [section 9](#9-the-logbook)).
@@ -597,7 +600,12 @@ each), and:
 - **Colours:** the selected tab, the call you're working and the headings use the **Activate highlight** (Settings →
   Display; ↺ follows your accent). Text on it is black or white, whichever is easier to read on that colour.
 - **TX power** in the QSO form is the radio's power when it reports it; otherwise **Default TX power** from
-  Settings → Radio (for radios without CAT, or that don't report power, such as the QMX).
+  Settings → Radio (for radios without CAT, or that don't report power, such as the QMX; it's kept per radio profile).
+- **Their programs:** one row per program, with its references separated by commas (**POTA** US-1234, US-5678).
+  **+ Program** adds a row for a two-fer across programs (POTA and WWFF, say); ✕ removes one.
+- **On the air:** when the call you're working is in the spot list activating something, the line under the call
+  shows what (each reference, its name, the frequency and mode) with **Use spot**, which puts their programs and
+  references into the QSO. It then reads **✓ in this QSO**.
 - Type the calls you hear into the box on the left (space or Enter between them); they line up underneath.
 - Click one (or **Next**, the ▶| icon under the list) to work it. Fill in the reports and press **Log** or Enter.
   It's ticked off and the next one comes up. **Skip** marks one that faded, **Delete** removes it. The broom
