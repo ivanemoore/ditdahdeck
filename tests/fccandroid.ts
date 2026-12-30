@@ -42,11 +42,16 @@ writeFileSync(zipPath, zip({
 const src = join(dir, 'src'), pkg = join(src, 'com/ditdahdeck/app');
 mkdirSync(pkg, { recursive: true });
 writeFileSync(join(pkg, 'RigFccPlugin.java'), readFileSync('android/app/src/main/java/com/ditdahdeck/app/RigFccPlugin.java', 'utf8').replace('private int buildFromZip', 'int buildFromZip'));
+// Reading the built file in pieces: the offset comes from JavaScript as an Integer (Capacitor's getLong ignored it, so
+// every piece was the first one and the second failed with "offset is out of bounds", Dec 2026).
+writeFileSync(join(pkg, 'R.java'), 'package com.ditdahdeck.app; public class R { public static void main(String[] a) throws Exception { java.nio.file.Files.write(new java.io.File(a[0], "fcc-callsigns.txt.gz").toPath(), "0123456789".getBytes()); RigFccPlugin p = new RigFccPlugin(); com.getcapacitor.PluginCall c = new com.getcapacitor.PluginCall(); c.data.put("offset", Integer.valueOf(4)); c.data.put("length", Integer.valueOf(3)); p.read(c); System.out.println(new String(java.util.Base64.getDecoder().decode((String) c.result.get("data")))); } }');
 writeFileSync(join(pkg, 'T.java'), 'package com.ditdahdeck.app; public class T { public static void main(String[] a) throws Exception { System.out.println(new RigFccPlugin().buildFromZip(new java.io.File(a[0]), new java.io.File(a[1]))); } }');
 const java = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? java(p) : p.endsWith('.java') ? [p] : []; });
 execFileSync('javac', ['-nowarn', '-d', join(dir, 'out'), ...java('tests/fixtures/javastubs'), ...java(src)], { stdio: ['ignore', 'ignore', 'inherit'] });
 const outGz = join(dir, 'out.gz');
 const count = Number(execFileSync('java', ['-cp', join(dir, 'out'), 'com.ditdahdeck.app.T', zipPath, outGz], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim());
+const piece = execFileSync('java', [`-Dcachedir=${dir}`, '-cp', join(dir, 'out'), 'com.ditdahdeck.app.R', dir], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim();
+assert.equal(piece, '456', 'read() uses the offset JavaScript sends (an Integer)');
 const javaLines = gunzipSync(readFileSync(outGz)).toString('utf8').trim().split('\n').sort();
 const nodeLines = [...(await require('../electron/fcc.cjs').buildFromZip(zipPath) as Map<string, string>).values()].sort();
 
@@ -57,4 +62,4 @@ assert.match(readFileSync('android/app/src/main/java/com/ditdahdeck/app/MainActi
 assert.match(readFileSync('src/main.ts', 'utf8'), /platform !== 'electron' && platform !== 'android'/);
 // Android adds Accept-Encoding by itself; without an Accept-Language too, the FCC's server answers HTTP 403.
 assert.match(readFileSync('android/app/src/main/java/com/ditdahdeck/app/RigFccPlugin.java', 'utf8'), /setRequestProperty\("Accept-Language", "[^"]+"\)/);
-console.log('PASS  Android FCC builder matches the desktop one');
+console.log('PASS  Android FCC builder matches the desktop one, and reads the built file in pieces at the right offsets');

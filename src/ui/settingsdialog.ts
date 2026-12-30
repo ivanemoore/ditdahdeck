@@ -1,4 +1,5 @@
 import { regionOfGrid } from '../region';
+import { inkFor } from '../colors';
 import { viewReset } from '../viewstate';
 import { batteryExempt, isAndroid, systemColors, type SystemColors } from '../android';
 import { rememberRigAudio } from '../audiorig';
@@ -165,6 +166,8 @@ function fillSettingsForm() {
   ($('#dTheme') as HTMLSelectElement).value = D.settings.theme.id;
   inp('#dAccent').value = D.settings.theme.accent || (getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#f5a524');
   accentTouched = !!D.settings.theme.accent;
+  inp('#dActColor').value = D.settings.display.actColor || actHighlight().color;
+  actTouched = !!D.settings.display.actColor;
   $('#gridHint').hidden = true;
   updateGridHint();
   ($('#lkPrimary') as HTMLSelectElement).value = D.settings.lookup.primary;
@@ -276,6 +279,7 @@ function fillSettingsForm() {
   ($('#sBaud') as HTMLSelectElement).value = String(D.settings.baudRate);
   ($('#sARate') as HTMLSelectElement).value = String(D.settings.audioRate || 0);
   inp('#sPwrWarn').value = D.settings.powerWarnW ? String(D.settings.powerWarnW) : '';
+  inp('#sPwrDefault').value = D.settings.defaultPowerW ? String(D.settings.defaultPowerW) : '';
   ($('#sStop') as HTMLSelectElement).value = String(D.settings.stopBits);
   ($('#sPoll') as HTMLSelectElement).value = D.settings.pollRate ?? 'normal';
   updateRigNote(); // after baud and stop bits: the G90's are fixed
@@ -492,6 +496,7 @@ function applySettingsForm(final: boolean) {
   D.renderVk();
   if (oldIn !== radioAudioDevice(D.settings)) void D.strip.restartRadioAudio(radioAudioDevice(D.settings));
   D.settings.baudRate = Number(($('#sBaud') as HTMLSelectElement).value);
+  { const w = Number(inp('#sPwrDefault').value); D.settings.defaultPowerW = Number.isFinite(w) && w > 0 ? Math.round(w * 10) / 10 : undefined; }
   { const w = Number(inp('#sPwrWarn').value); const nw = Number.isFinite(w) && w > 0 ? Math.round(w) : 0; if (nw !== (D.settings.powerWarnW ?? 0)) { D.settings.powerWarnW = nw; D.spotstableUi.powerAckW = 0; } }
   { const pl = ($('#dLogPlace') as HTMLSelectElement).value === 'below' ? 'below' : 'right';
     if (pl !== (D.settings.logView.place ?? 'right')) { D.settings.logView.place = pl; $('#btnLogPlace').innerHTML = pl === 'below' ? `${icon('right')} Right` : `${icon('below')} Below`; queueMicrotask(D.applyPane); } }
@@ -852,6 +857,17 @@ function syncNightForm() {
   ($('#dNightWrap') as HTMLElement).hidden = !on; ($('#dNightDimWrap') as HTMLElement).hidden = !on;
   $('#dNightDimV').textContent = `${inp('#dNightDim').value || 0}%`;
 }
+/** The Activate page's highlight colour (or the accent), and the text colour that reads on it. */
+function actHighlight(chosen = D.settings.display.actColor ?? ''): { color: string; ink: string } {
+  const color = /^#[0-9a-f]{6}$/i.test(chosen) ? chosen : (getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#f5a524');
+  return { color, ink: inkFor(color) };
+}
+function applyActColor(chosen: string) {
+  const { color, ink } = actHighlight(chosen);
+  const r = document.documentElement.style;
+  r.setProperty('--act-hl', chosen ? color : 'var(--accent)');
+  r.setProperty('--act-ink', ink);
+}
 function applyDisplay(d = D.settings.display) {
   const r = document.documentElement.style;
   // Field mode: everything a quarter bigger and higher contrast (styles.css .fieldmode), for sunlight.
@@ -876,6 +892,7 @@ function applyDisplay(d = D.settings.display) {
   document.documentElement.classList.toggle('nighttheme', themeId === 'night');
   if (d.field && !nightNow) applyFieldColors(themeId);
   applyCvdColors(d.cvd, themeId);
+  applyActColor(d.actColor ?? '');
   // Program colours on the map, band map and badges follow too.
   Object.assign(D.SIG_COLORS, D.SIG_COLORS_BASE, d.cvd && d.cvd !== 'off' ? CVD_COLORS[d.cvd].sigs : {});
   D.mappaneUi.mapLayersDirty = true;
@@ -892,7 +909,12 @@ const readDisplay = (): Settings['display'] => ({
   lowVolts: Number(inp('#dLowV').value) || 0,
   cvd: ($('#dCvd') as HTMLSelectElement).value as 'off' | 'rg' | 'by',
   autoNight: inp('#dAutoNight').checked, nightTheme: ($('#dNightTheme') as HTMLSelectElement).value, nightDim: Number(inp('#dNightDim').value) || 0,
+  actColor: actTouched ? inp('#dActColor').value : '',
 });
+// Activate highlight: live preview while picking; ↺ goes back to following the accent.
+let actTouched = false;
+inp('#dActColor').addEventListener('input', () => { actTouched = true; applyActColor(inp('#dActColor').value); });
+$('#dActColorReset').addEventListener('click', () => { actTouched = false; applyActColor(''); inp('#dActColor').value = actHighlight().color; });
 $('#btnField').addEventListener('click', () => { D.settings.display.field = !D.settings.display.field; save(D.settings); applyDisplay(); });
 /** PO meter text: watts (measured if the radio reports it, else meter × full scale) or percent. */
 function poText(frac: number): string {
@@ -1131,3 +1153,4 @@ function bindRegion() {
   regionBound = true;
   document.getElementById('sGrid')?.addEventListener('input', autoRegionLabel);
 }
+

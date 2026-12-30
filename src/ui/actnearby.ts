@@ -68,10 +68,20 @@ export function nearbyHtml(list: NearbyRef[], hist: Map<string, RefHistory>, cur
       <span class="nrefdist">${r.sig === 'Tiles' ? 'here' : esc(fmtDist(r.distM))}</span>
       <span class="nrefmeta">${hx}${r.likely ? ' · ✓ likely here' : ''}${r.note ? ` · ${esc(r.note)}` : ''}${page ? ` · <a href="${esc(page)}" target="_blank" rel="noopener">${esc(pageLabel)}</a>` : ''}</span>
       <span class="nrefbtns" style="grid-column:1 / -1">
-        ${on ? '<span class="hint">Activating now</span>' : `<button type="button" class="sm primary" data-nact="activate" title="Activate this one (instead of what's set now)">Activate</button>
-        ${current.size ? '<button type="button" class="sm" data-nact="add" title="Add it to what you\'re activating (a two-fer)">Add (n-fer)</button>' : ''}`}
+        ${on ? '<span class="nrefon">✓ Activating</span><button type="button" class="sm" data-nact="remove" title="Stop activating this one (the others stay)">Remove</button>'
+    : current.size ? `<button type="button" class="sm primary" data-nact="add" title="Add it to what you're activating (an n-fer)">+ Add</button>
+        <button type="button" class="sm" data-nact="activate" title="Activate only this one (instead of what's set now)">Only this</button>`
+    : '<button type="button" class="sm primary" data-nact="activate" title="Activate this one">Activate</button>'}
         <button type="button" class="sm" data-nact="plan" title="Plan it for later in Schedules">Plan…</button>
       </span>
     </div>`;
   }).join('');
+}
+
+/** What you're activating now, at the top of Nearby, each with ✕; or how to start. */
+export function nearbyCurrentHtml(acts: { sig: string; ref: string }[], nameOf: (sig: string, ref: string) => string, colors: Record<string, string>): string {
+  const list = acts.filter((a) => a.ref);
+  if (!list.length) return '<b>Activating now:</b> <span class="hint">nothing yet. Activate one below, then + Add more for an n-fer.</span>';
+  return `<b>Activating now:</b> ${acts.map((a, i) => (a.ref ? `<span class="nchip"><span class="sb" style="--c:${colors[a.sig] ?? '#8b9bab'}">${esc(a.sig)}</span> <b class="mono">${esc(a.ref)}</b>${nameOf(a.sig, a.ref) ? ` <span class="hint">${esc(nameOf(a.sig, a.ref))}</span>` : ''}<button type="button" class="mini" data-nrm="${i}" aria-label="Stop activating ${esc(a.ref)}" title="Stop activating this one">✕</button></span>` : '')).join('')}
+    <button type="button" class="sm" data-ngolog title="Back to the Log tab">Log ›</button>`;
 }

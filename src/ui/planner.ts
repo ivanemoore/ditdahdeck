@@ -527,13 +527,23 @@ export function initPlanner(d: PlannerDeps) {
   }
   dlg.querySelectorAll('[data-plmode]').forEach((c) => c.addEventListener('change', render));
 
+  /** Shown inside a panel (Activate's tab) instead of as a window: there it stays open; Close goes back (onLeave). */
+  let embedHost: HTMLElement | null = null;
+  let onLeave: (() => void) | null = null;
+  dlg.addEventListener('close', () => { if (embedHost) onLeave?.(); });
+  const showDlg = () => {
+    if (embedHost) { if (dlg.parentElement !== embedHost) embedHost.replaceChildren(dlg); if (!dlg.open) dlg.show(); }
+    else if (!dlg.open) dlg.showModal();
+  };
   return {
+    /** Show it in `host` from now on (Activate's tab); `leave` is called when it's closed there. */
+    embed(host: HTMLElement, leave: () => void) { embedHost = host; onLeave = leave; dlg.classList.add('embedded'); },
     open(ref?: string, at?: [number, number], sigName = 'POTA') {
       setupAt = at ?? null;
       const now = new Date(); now.setMinutes(0, 0, 0); now.setHours(now.getHours() + 1);
       if (!$<HTMLInputElement>('plDate').value) { $<HTMLInputElement>('plDate').value = localIso(now); $<HTMLInputElement>('plTime').value = hm(now); }
       fillSaved();
-      dlg.showModal();
+      showDlg();
       void refreshPosted();
       void alertForwarding().then(() => { if (park) render(); });
       if (ref) {

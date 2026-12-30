@@ -228,7 +228,7 @@ async function logFt8(c: Ft8Contact): Promise<Qso | null> {
     theirSig: sp?.sig, theirRef: sp?.refs.map((r) => r.id).join(',') || undefined, theirActs: sp?.refs.length ? spotActs(sp) : undefined,
     mySig: activeRefs(D.settings)[0]?.sig, myRef: activationLabel(D.settings) || undefined,
     myActs: activeRefs(D.settings).length ? activeRefs(D.settings).map((a) => ({ ...a })) : undefined,
-    myCall: D.settings.myCall, myGrid: D.settings.myGrid || undefined, powerW: D.st.powerW ?? undefined,
+    myCall: D.settings.myCall, myGrid: D.settings.myGrid || undefined, powerW: (D.st.connected && D.st.powerW != null && D.st.powerW > 0 ? D.st.powerW : D.settings.defaultPowerW) || undefined,
     comment: D.settings.ft8.logCommentOn !== false ? (D.settings.ft8.logComment ?? 'DitDahDeck FT8').trim() || undefined : undefined,
   };
   // The sequencer can see the same exchange twice (e.g. the partner repeats after our RR73): log once.
@@ -267,7 +267,7 @@ async function logQso() {
     theirActs: D.selectedSpot?.call === call && D.selectedSpot.refs.length > 1 && D.selectedSpot.refs.map((r) => r.id.toUpperCase()).join(',') === D.qRef.value.trim().toUpperCase() ? spotActs(D.selectedSpot) : undefined,
     mySig: activeRefs(D.settings)[0]?.sig, myRef: activationLabel(D.settings) || undefined,
     myActs: activeRefs(D.settings).length ? activeRefs(D.settings).map((a) => ({ ...a })) : undefined,
-    myCall: D.settings.myCall, myGrid: D.settings.myGrid || undefined, powerW: D.st.powerW ?? undefined,
+    myCall: D.settings.myCall, myGrid: D.settings.myGrid || undefined, powerW: (D.st.connected && D.st.powerW != null && D.st.powerW > 0 ? D.st.powerW : D.settings.defaultPowerW) || undefined,
     comment: D.qNotes.value.trim() || undefined,
   };
   if (findDup(q) && !confirm(`${call} is already logged today on this band and mode. Log again?`)) return;

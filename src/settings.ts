@@ -59,6 +59,8 @@ export interface Settings {
   audioRate: number;
   /** Ask before transmitting digital or CW above this power (W); 0 = half the radio's maximum. */
   powerWarnW?: number;
+  /** TX power (W) saved with QSOs when the radio's can't be read; unset = leave it out. */
+  defaultPowerW?: number;
   stopBits: 1 | 2;
   cwSlot: 1 | 2 | 3 | 4 | 5;
   macros: { label: string; text: string }[];
@@ -83,7 +85,8 @@ export interface Settings {
     /** Colour-blind friendly colours: red-green (deuteranopia, protanopia) or blue-yellow (tritanopia). */ cvd?: 'off' | 'rg' | 'by';
     /** Switch theme from dusk to dawn where you are. */ autoNight?: boolean;
     /** The theme used after dark (default Dusk), and how much to darken the screen then (0–70 %). */ nightTheme?: string; nightDim?: number;
-    /** Warn when the radio's supply voltage drops below this (V); 0 = off. */ lowVolts?: number };
+    /** Warn when the radio's supply voltage drops below this (V); 0 = off. */ lowVolts?: number;
+    /** The Activate page's highlight colour (#rrggbb); empty = the theme's accent. Text on it is black or white, whichever reads. */ actColor?: string };
   filtersCollapsed: boolean;
   lookup: { primary: string; fallback: string; qrzUser: string; qrzPass: string; hamqthUser: string; hamqthPass: string; hamqthKey: string };
   udp: { enabled: boolean; host: string; port: number; clientId: string; sendStatus: boolean; sendDecodes?: boolean };

@@ -120,6 +120,10 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | Band pickers leave out bands that aren't amateur bands in your region (1.25 m in Region 1) | `tests/privileges.ts`; browser test (Region 1 grid) | Dec 2026 review |
 | **Manual:** Heard me on, switch the pane to the band map (or the phone to another tab) for 3+ minutes: no PSK Reporter / RBN requests in the network log; back to the map: it refreshes at once | DevTools network log | Dec 2026 review: it polled every minute with the map hidden |
 | The waterfall strip's bar stays on one line in RTTY/PSK/JS8 at 1400 px (the − + ◎ and look buttons don't wrap) | **Manual / screenshot** (`tests/shots.ts` renders JS8) | Dec 2026 review: RTTY's hint pushed them onto a second line |
+| Nearby: + Add keeps you on Nearby and lists what's set; ✕ takes one off; Schedules and Trips open inside their tabs; no "What can I activate here?" on Log | browser test | Dec 2026: asked for |
+| The selected Activate tab's text is black or white on the highlight (readable on a light accent) | browser test; `tests/inkcolors.ts` | Dec 2026: white on light blue was hard to read |
+| Default TX power fills Activate's TX power with no radio; the radio's reading wins when connected | browser test | Dec 2026: asked for |
+| Android FCC: the built file is read in pieces at the offsets JavaScript sends (an Integer, which Capacitor's getLong ignores) | `tests/fccandroid.ts` (javac) | Dec 2026: "offset is out of bounds" on the phone |
 | SSB / CW / Digital switch: shows where you are, one click switches, arrow keys move it; the menu still works | browser test | Dec 2026: asked for |
 | Activate tabs: opens on Log; Nearby lists references around the grid with the current one marked; Add (n-fer) adds it and goes back to Log; the tab comes back | browser test; `tests/actnearby.ts` (program links, history, buttons) | Dec 2026: asked for |
 | **Manual:** Activate on a 390–412 px phone: call, reports and Log fit on the first screen with the calls waiting just below; More fields unfolds the rest | `tests/shots.ts` renders it | Dec 2026: asked for |

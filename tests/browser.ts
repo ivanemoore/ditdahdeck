@@ -373,14 +373,36 @@ async function main() {
       ok(await pg.isVisible('#avBody') && !(await pg.isVisible('#avNear')), 'Activate opens on the Log tab');
       await pg.click('#avTabNear'); await pg.waitForTimeout(1500);
       const near = (await pg.textContent('#avNearList')) ?? '';
-      ok(/Flatiron/.test(near) && /Lost Dutchman/.test(near) && /Activating now/.test(near), `Nearby lists what's around (by the grid at first), the current one marked (${near.slice(0, 80)})`);
+      ok(/Flatiron/.test(near) && /Lost Dutchman/.test(near) && /✓ Activating/.test(near), `Nearby lists what's around (by the grid at first), the current one marked (${near.slice(0, 80)})`);
       await pg.click('#avNearList .nref:has-text("Flatiron") [data-nact=add]'); await pg.waitForTimeout(600);
       const acts = await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')!).activations.map((a: { ref: string }) => a.ref).join('+'));
-      ok(acts === 'US-4432+W7A/MN-001' && await pg.isVisible('#avBody'), `Add (n-fer) adds it and goes back to Log (${acts})`);
+      const curTxt = (await pg.textContent('#avNearCur')) ?? '';
+      ok(acts === 'US-4432+W7A/MN-001' && await pg.isVisible('#avNear') && /US-4432/.test(curTxt) && /W7A\/MN-001/.test(curTxt), `+ Add adds it, stays on Nearby and lists both (${acts})`);
+      await pg.click('#avNearCur [data-nrm="0"]'); await pg.waitForTimeout(400);
+      const acts2 = await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')!).activations.map((a: { ref: string }) => a.ref).join('+'));
+      ok(acts2 === 'W7A/MN-001', `✕ takes one off (${acts2})`);
+      // Selected tab: readable text on the highlight, whatever colour it is.
+      const ink = await pg.evaluate(() => getComputedStyle(document.getElementById('avTabNear')!).color);
+      ok(ink === 'rgb(13, 18, 23)' || ink === 'rgb(255, 255, 255)', `the selected tab's text is black or white (${ink})`);
+      await pg.click('#avTabPlan'); await pg.waitForTimeout(1500);
+      ok(await pg.evaluate(() => { const d = document.querySelector('#avPlanHost > dialog') as HTMLDialogElement | null; return !!d && d.open && getComputedStyle(d).position === 'static'; }), 'Schedules opens inside its tab (not a window)');
+      await pg.click('#avTabTrip'); await pg.waitForTimeout(1500);
+      ok(await pg.evaluate(() => { const d = document.querySelector('#avTripHost > dialog') as HTMLDialogElement | null; return !!d && d.open && (document.getElementById('avTripHost') as HTMLElement).getBoundingClientRect().height > 300; }), 'Trips opens inside its tab');
+      await pg.click('#avTabLog'); await pg.waitForTimeout(300);
+      ok(!(await pg.isVisible('#btnNearMe')), '"What can I activate here?" is gone from the Log tab (Nearby does it)');
       await pg.reload(); await pg.waitForTimeout(1500);
       await pg.click('#btnDemo').catch(() => undefined); await pg.waitForTimeout(800);
       await pg.evaluate("document.getElementById('btnAct').click()"); await pg.waitForTimeout(600);
       ok(await pg.isVisible('#avBody'), 'the tab you were on comes back (Log)');
+      await pg.context().close();
+    }
+    // ---- Default TX power: used when the radio's can't be read; the radio's reading wins ----
+    {
+      const pg = await page({ ...READY, defaultPowerW: 10, activations: [{ sig: 'POTA', ref: 'US-4432' }] });
+      await pg.evaluate("document.getElementById('btnAct').click()"); await pg.waitForTimeout(800);
+      ok(await pg.inputValue('#avForm [data-f=power]') === '10', `no radio: Activate's TX power is the default (${await pg.inputValue('#avForm [data-f=power]')})`);
+      await pg.click('#btnDemo').catch(() => undefined); await pg.waitForTimeout(7000);
+      ok(await pg.inputValue('#avForm [data-f=power]') === '50', `radio connected: the radio's power (${await pg.inputValue('#avForm [data-f=power]')})`);
       await pg.context().close();
     }
     // ---- Band lists for your region: a Region 1 grid leaves 1.25 m out of the band picker ----

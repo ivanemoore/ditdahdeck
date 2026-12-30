@@ -7,6 +7,12 @@ The full history is in the git log; this lists what changed for users from 0.50 
 - **Activate has two tabs: Log and Nearby.** Nearby lists the parks, summits and other references within about 10 km (around your grid, or your GPS position), nearest first, with a link to the program's page and your history at each (activated how many times, how many QSOs, when last, or not yet); **Activate**, **Add (n-fer)** or **Plan…** from the list. The tab you were on comes back.
 - **Activate on a phone: logging fits on one screen.** The QSO you're logging comes first (call, reports, report buttons, Log), with the calls waiting right under it; frequency, mode, power, time, reference, name and notes fold under **More fields ▾**.
 
+- **Activate: Schedules and Trips are tabs** beside Log and Nearby (they were windows opened from icons at the top).
+- **Nearby: activate several at once.** Activate, then + Add more (or Only this, or Remove); you stay on Nearby, and **Activating now** at the top lists what's set, each with ✕. The "What can I activate here?" button is gone from the Log tab (Nearby does it).
+- **Activate in colour, with a readable highlight.** The selected tab, the call you're working and the headings use the new **Activate highlight** (Settings → Display; ↺ follows the accent), and text on it is black or white, whichever reads: white on a light blue accent was hard to read.
+- **Default TX power** (Settings → Radio): logged when the radio's power can't be read (no CAT, a radio that doesn't report it, or not connected). Activate's TX power shows the radio's power, or this.
+- **Android: Download US database (FCC) no longer stops with "offset is out of bounds".** Every 4 MB piece of the built database was read from the start, so the second one didn't fit; each is now read from its own place.
+
 ## 1.0.0
 The first full release. Since 1.0.0-beta.9:
 - **Asks before transmitting outside your privileges.** Settings → Station → **Licence** (US Technician, General or Amateur Extra, or Not set). Before PTT, CQ, Enable TX, CW or a beacon, DitDahDeck checks you're inside the band in your IARU region and, with a class set, inside that class's CW, data or phone segments; if not, it says why and asks first (once per thing per session). Saying no doesn't transmit.

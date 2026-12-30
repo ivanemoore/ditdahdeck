@@ -32,6 +32,11 @@ export interface ActivateDeps {
   isDupe: (call: string) => boolean;
 }
 
+export type AvTab = 'log' | 'near' | 'plan' | 'trip';
+const AV_TABS: AvTab[] = ['log', 'near', 'plan', 'trip'];
+const asTab = (v: string | undefined): AvTab => (AV_TABS.includes(v as AvTab) ? (v as AvTab) : 'log');
+const TAB_BTN: Record<AvTab, string> = { log: 'avTabLog', near: 'avTabNear', plan: 'avTabPlan', trip: 'avTabTrip' };
+const TAB_PANEL: Record<AvTab, string> = { log: 'avBody', near: 'avNear', plan: 'avPlanHost', trip: 'avTripHost' };
 const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const KEY = 'ditdahdeck.activateQueue.v1';
 const CALL_RE = /^[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,4}[A-Z](\/[A-Z0-9]{1,4})?$|^[A-Z0-9]{1,4}\/[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,4}[A-Z](\/[A-Z0-9]{1,4})?$/;
@@ -48,8 +53,6 @@ export const activateHtml = () => `
     <span class="hint ell" id="avDetail"></span>
     <div class="spacer"></div>
     <button class="sm icob avx" id="avHelp" title="Help: what every button does" aria-label="Help">${icon('help')}</button>
-    <button class="sm icob" id="avPlan" title="Schedules: your planned activations (sun times, likely bands, frequencies, and scheduling them with the program)" aria-label="Schedules">${icon('schedule')}</button>
-    <button class="sm icob avx" id="avTrip" title="Trips: references you could activate along the way and at the destination" aria-label="Trips">${icon('route')}</button>
     <button class="sm icob" id="avSpot" title="Spot me: spot yourself on the current frequency" aria-label="Spot me">${icon('spotme')}</button>
     <button class="sm icob avx" id="avBack" title="Spots: back to the spots" aria-label="Spots">${icon('spots')}</button>
     <button class="sm icob avx" id="avReturn" title="Return to the screen you were on before Activate" aria-label="Return">${icon('ret')}</button>
@@ -58,13 +61,18 @@ export const activateHtml = () => `
   <div class="avtabs" role="tablist" aria-label="Activate">
     <button type="button" role="tab" class="avtab" id="avTabLog" data-avtab="log" aria-selected="true" aria-controls="avBody">Log</button>
     <button type="button" role="tab" class="avtab" id="avTabNear" data-avtab="near" aria-selected="false" aria-controls="avNear">Nearby</button>
+    <button type="button" role="tab" class="avtab" id="avTabPlan" data-avtab="plan" aria-selected="false" aria-controls="avPlanHost" title="Schedules: your planned activations (sun times, likely bands, frequencies, and scheduling them with the program)">${icon('schedule')} Schedules</button>
+    <button type="button" role="tab" class="avtab" id="avTabTrip" data-avtab="trip" aria-selected="false" aria-controls="avTripHost" title="Trips: references you could activate along the way and at the destination">${icon('route')} Trips</button>
   </div>
+  <div class="avpanel" id="avPlanHost" role="tabpanel" aria-labelledby="avTabPlan" hidden><p class="hint">Loading…</p></div>
+  <div class="avpanel" id="avTripHost" role="tabpanel" aria-labelledby="avTabTrip" hidden><p class="hint">Loading…</p></div>
   <div class="avnear" id="avNear" role="tabpanel" aria-labelledby="avTabNear" hidden>
     <div class="avnearbar">
       <button type="button" class="sm" id="avNearGps" title="Use this device's location (GPS)">${icon('pin')} Use my location</button>
       <button type="button" class="sm" id="avNearGrid" title="Look around the middle of your grid (Settings → Station)">Near my grid</button>
       <span class="hint" id="avNearWhere"></span>
     </div>
+    <div class="avnearcur" id="avNearCur" aria-live="polite"></div>
     <div class="avnearlist" id="avNearList"><p class="hint">Parks, summits and other references within about 10 km, nearest first, with your history at each. Use your location, or your grid where there's no GPS.</p></div>
   </div>
   <div class="avbody" id="avBody" role="tabpanel" aria-labelledby="avTabLog">
@@ -140,14 +148,14 @@ export class ActivateView {
     // Tabs: Log (the pile-up) and Nearby (what you could activate around you). Kept per device.
     this.$('avTabLog').parentElement!.addEventListener('click', (e) => {
       const t = (e.target as HTMLElement).closest<HTMLElement>('[data-avtab]');
-      if (t) this.showTab(t.dataset.avtab === 'near' ? 'near' : 'log');
+      if (t) this.showTab(asTab(t.dataset.avtab));
     });
     this.$('avTabLog').parentElement!.addEventListener('keydown', (e) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      const next = this.tab === 'log' ? 'near' : 'log';
-      this.showTab(next); this.$(next === 'log' ? 'avTabLog' : 'avTabNear').focus();
+      const i = AV_TABS.indexOf(this.tab), next = AV_TABS[(i + (e.key === 'ArrowRight' ? 1 : AV_TABS.length - 1)) % AV_TABS.length];
+      this.showTab(next); this.$(TAB_BTN[next]).focus();
     });
-    this.showTab(viewGet<string>('actTab', 'log') === 'near' ? 'near' : 'log', false);
+    this.showTab(asTab(viewGet<string>('actTab', 'log')), false);
     // On a phone the QSO form shows the call and reports; the rest folds under More fields.
     this.$('avMoreFields').addEventListener('click', () => {
       const w = this.$('avMoreFields').closest('.avwork')!;
@@ -158,19 +166,19 @@ export class ActivateView {
     this.$('avForm').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); void this.logCurrent(); } });
   }
 
-  tab: 'log' | 'near' = 'log';
-  /** Called when the Nearby tab is shown (to look things up the first time). */
-  onNearby: (() => void) | null = null;
-  showTab(t: 'log' | 'near', remember = true) {
+  tab: AvTab = 'log';
+  /** Called when a tab is shown (Nearby looks things up; Schedules and Trips load into their panels). */
+  onTab: ((t: AvTab) => void) | null = null;
+  showTab(t: AvTab, remember = true) {
     this.tab = t;
-    (this.$('avBody') as HTMLElement).hidden = t !== 'log';
-    (this.$('avNear') as HTMLElement).hidden = t !== 'near';
+    for (const [k, id] of Object.entries(TAB_PANEL)) (this.$(id) as HTMLElement).hidden = k !== t;
     for (const b of this.$('avTabLog').parentElement!.querySelectorAll<HTMLElement>('[data-avtab]')) {
       const on = b.dataset.avtab === t;
       b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; b.classList.toggle('on', on);
     }
+    this.$('actView').dataset.tab = t;
     if (remember) viewSet('actTab', t);
-    if (t === 'near') this.onNearby?.();
+    this.onTab?.(t);
   }
 
   private item(id: string) { return this.queue.find((h) => h.id === id); }

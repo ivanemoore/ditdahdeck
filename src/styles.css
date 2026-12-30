@@ -703,10 +703,41 @@ td.acts .mini + .mini { margin-left: 2px; }
 .avbody > .avlog .avlogtbl { max-height: none; flex: 1 1 auto; min-height: 60px; }
 /* Activate's tabs: Log and Nearby. */
 .avtabs { display: flex; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--line); }
-.avtab { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 6px 14px; color: var(--dim); font-weight: 600; min-height: 34px; }
-.avtab.on { color: var(--text); border-bottom-color: var(--accent); }
+.avtab { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 8px 8px 0 0; padding: 6px 14px; color: var(--dim); font-weight: 600; min-height: 34px; white-space: nowrap; }
+.avtabs { overflow-x: auto; scrollbar-width: none; }
+.avtab.on, button.avtab.on { background: var(--act-hl, var(--accent)); color: var(--act-ink, #111); border-color: var(--act-hl, var(--accent)); border-radius: 8px 8px 0 0; }
+.avtab:not(.on):hover { background: color-mix(in srgb, var(--act-hl, var(--accent)) 14%, transparent); color: var(--text); }
+.avtab svg { width: 14px; height: 14px; vertical-align: -2px; }
 .avtab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .avmorefields { display: none; }
+/* Activate in colour: the highlight (Settings → Display → Activate highlight) on the header, the call you're working,
+   the headings and what you're activating; text on it is black or white, whichever reads. */
+.actview { --act-tint: color-mix(in srgb, var(--act-hl, var(--accent)) 14%, var(--panel)); --act-line: color-mix(in srgb, var(--act-hl, var(--accent)) 55%, var(--panel)); }
+.avhead { background: linear-gradient(90deg, var(--act-tint), var(--panel) 70%); }
+.avtitle { color: var(--act-hl, var(--accent)); }
+.avtabs { background: color-mix(in srgb, var(--act-hl, var(--accent)) 6%, var(--panel)); }
+.avworkhead { border-left: 4px solid var(--act-hl, var(--accent)); padding-left: 8px; }
+.avitem.cur { border-color: var(--act-hl, var(--accent)); box-shadow: 0 0 0 1px var(--act-hl, var(--accent)) inset; background: var(--act-tint); }
+.avsetup h3, .avloghead b { color: var(--act-hl, var(--accent)); }
+.avbody > .avlog .avlogtbl { border-color: var(--act-line); }
+.nref.cur { border-color: var(--act-hl, var(--accent)); background: var(--act-tint); }
+.nrefon { color: var(--good); font-weight: 600; align-self: center; }
+.avnearcur { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 8px 10px; border-radius: 8px; background: var(--act-tint); border: 1px solid var(--act-line); }
+.avnearcur > b:first-child { color: var(--act-hl, var(--accent)); }
+.nchip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 6px; border-radius: 6px; background: var(--panel2); border: 1px solid var(--line); }
+.avnearcur [data-ngolog] { margin-left: auto; }
+/* "What can I activate here?" is the Nearby tab now. */
+#avSetup #btnNearMe { display: none; }
+/* Schedules and Trips as Activate's tabs: their windows shown in the panel, not over the page. */
+.avpanel { flex: 1; min-height: 0; overflow: auto; }
+.avpanel[hidden] { display: none !important; }
+.avpanel > dialog.embedded[open] { position: static; display: block; width: auto; max-width: none; height: auto; max-height: none; margin: 0; padding: 10px 12px; border: 0; border-radius: 0; box-shadow: none; background: transparent; inset: auto; }
+.avpanel > dialog.embedded .sumhead button[value=close], .avpanel > dialog.embedded > form > .sumhead > button[value=close] { display: none; }
+.avpanel > dialog.embedded .sumhead h2 { display: none; }
+#avTripHost { display: flex; flex-direction: column; }
+#avTripHost[hidden] { display: none !important; }
+#avTripHost > #dlgTrip.embedded[open] { flex: 1; min-height: 560px; display: flex; flex-direction: column; }
+#avTripHost > #dlgTrip.embedded > form { flex: 1; height: auto; }
 .avnear { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
 .avnear[hidden] { display: none !important; }
 .avnearbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

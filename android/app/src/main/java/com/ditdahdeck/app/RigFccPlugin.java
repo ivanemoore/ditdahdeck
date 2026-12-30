@@ -69,7 +69,9 @@ public class RigFccPlugin extends Plugin {
     /** A piece of the built file, base64 (offset, length in bytes). */
     @PluginMethod
     public void read(PluginCall call) {
-        long off = call.getLong("offset", 0L);
+        // Not call.getLong: Capacitor's getLong only accepts a Long, and a JavaScript number under 2^31 arrives as an
+        // Integer, so every offset read as 0 and the second 4 MB piece failed ("offset is out of bounds", Dec 2026).
+        long off = call.getData().optLong("offset", 0L);
         int len = call.getInt("length", 4 << 20);
         try (RandomAccessFile f = new RandomAccessFile(outFile(), "r")) {
             long left = f.length() - off;

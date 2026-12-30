@@ -989,7 +989,17 @@ export function initTripPlanner(d: TripDeps) {
     dlg.querySelector<HTMLElement>('[data-tptab="plan"]')?.click();
   });
 
+  /** Shown inside a panel (Activate's tab) instead of as a window: there it stays open; Close goes back (onLeave). */
+  let embedHost: HTMLElement | null = null;
+  let onLeave: (() => void) | null = null;
+  dlg.addEventListener('close', () => { if (embedHost) onLeave?.(); });
+  const showDlg = () => {
+    if (embedHost) { if (dlg.parentElement !== embedHost) embedHost.replaceChildren(dlg); if (!dlg.open) dlg.show(); }
+    else if (!dlg.open) dlg.showModal();
+  };
   return {
+    /** Show it in `host` from now on (Activate's tab); `leave` is called when it's closed there. */
+    embed(host: HTMLElement, leave: () => void) { embedHost = host; onLeave = leave; dlg.classList.add('embedded'); },
     open(id?: string) {
       if (!$<HTMLInputElement>('tpDate').value) {
         const n = new Date(); n.setDate(n.getDate() + 1); $<HTMLInputElement>('tpDate').value = isoDay(n);
@@ -997,7 +1007,7 @@ export function initTripPlanner(d: TripDeps) {
       }
       $('tpUnit').textContent = `${d.km() ? 'km' : 'miles'} of the road`;
       fillSaved(); syncLegUi();
-      dlg.showModal();
+      showDlg();
       setTimeout(ensureMap, 50);
       if (id && id !== tripId && loadTrips().some((t) => t.id === id)) setTimeout(() => { const sel = $<HTMLSelectElement>('tpSaved'); sel.value = id; sel.dispatchEvent(new Event('change')); }, 80);
     },

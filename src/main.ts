@@ -1948,7 +1948,7 @@ async function onCompanionPacket(port: number, data: Uint8Array) {
     theirActs: q.theirActs ?? (!q.theirRef && sp?.refs.length ? spotActs(sp) : undefined),
     mySig: q.mySig ?? activeRefs(settings)[0]?.sig, myRef: q.myRef ?? (activationLabel(settings) || undefined),
     myActs: q.myActs ?? (activeRefs(settings).length ? activeRefs(settings).map((a) => ({ ...a })) : undefined),
-    powerW: q.powerW ?? st.powerW ?? undefined,
+    powerW: q.powerW ?? txPowerW(),
   };
   const dup = logbarUi.findDup(full);
   if (dup && Math.abs(Date.parse(dup.timeOn) - Date.parse(full.timeOn)) < 10 * 60_000) return;
@@ -2005,13 +2005,18 @@ const formDeps = (): QsoFormDeps => ({
   },
   suggest: callSuggestions,
 });
+/** The power to log: the radio's reading when it gives one, otherwise Settings → Radio → Default TX power. */
+function txPowerW(): number | undefined {
+  if (st.connected && st.powerW != null && st.powerW > 0) return st.powerW;
+  return settings.defaultPowerW && settings.defaultPowerW > 0 ? settings.defaultPowerW : undefined;
+}
 const rigFields = (): Partial<QsoFields> => {
   const now = new Date();
   return {
     // The radio's frequency and mode, or (no radio) the band and mode picked in the rig bar, or the log bar's.
     freqKhz: st.freqHz ? (st.freqHz / 1000).toFixed(1) : qFreq.value,
     mode: st.freqHz && st.mode ? (adifMode(st.mode).mode === 'SSB' ? 'SSB' : adifMode(st.mode).mode) : qMode.value,
-    power: st.connected && st.powerW != null ? String(Math.round(st.powerW * 10) / 10) : '',
+    power: txPowerW() != null ? String(Math.round(txPowerW()! * 10) / 10) : '',
     date: now.toISOString().slice(0, 10), time: now.toISOString().slice(11, 16).replace(':', ''),
   };
 };
@@ -2029,7 +2034,7 @@ function qsoFromFields(f: QsoFields, base?: Qso): Qso | null {
     ...(base ?? {
       id: newId(), mySig: activeRefs(settings)[0]?.sig, myRef: activationLabel(settings) || undefined,
       myActs: activeRefs(settings).length ? activeRefs(settings).map((a) => ({ ...a })) : undefined,
-      myCall: settings.myCall, myGrid: settings.myGrid || undefined, powerW: st.powerW ?? undefined,
+      myCall: settings.myCall, myGrid: settings.myGrid || undefined, powerW: txPowerW(),
     }),
     timeOn, call, freqHz, mode,
     submode: mode === 'SSB' ? (freqHz < 10e6 && !(freqHz >= 5.33e6 && freqHz <= 5.41e6) ? 'LSB' : 'USB') : undefined,
@@ -2737,7 +2742,7 @@ async function suggestNearby() {
     if (!found.length || activeRefs(settings).length) { box.remove(); return; }
     box.innerHTML = `<b>Near you</b>${found.map((r) => `<span class="nb"><span class="sb" style="--c:${SIG_COLORS[r.sig] ?? '#8b9bab'}">${esc(r.sig)}</span> ${esc(r.ref)} ${esc(r.name)} <span class="hint">${settingsdialogUi.fmtNear(r.distM)}${r.likely ? ' · likely here' : ''}</span></span>`).join('')}
       <button type="button" class="sm" id="avNearPick">${icon('pin')} Choose…</button> <button type="button" class="sm icob" id="avNearX" aria-label="Dismiss" title="Dismiss">${icon('x')}</button>`;
-    box.querySelector('#avNearPick')?.addEventListener('click', () => { box?.remove(); ($('#btnNearMe') as HTMLButtonElement).click(); });
+    box.querySelector('#avNearPick')?.addEventListener('click', () => { box?.remove(); actView.showTab('near'); });
     box.querySelector('#avNearX')?.addEventListener('click', () => box?.remove());
   } catch { box.remove(); }
 }

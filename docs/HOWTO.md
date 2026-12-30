@@ -459,9 +459,9 @@ whether you've worked them before.
 ## 6. Activating
 
 1. Open the **Activate** page and, under **What I'm activating**, add every reference you're at (a POTA two-fer,
-   POTA + LLOTA + WWFF, and so on), or use **📍 What can I activate here?**, which finds the parks, summits,
-   lighthouses and other references near you and ticks the ones you're clearly at. Leave it empty when you're
-   hunting from home. Every QSO you log carries them.
+   POTA + LLOTA + WWFF, and so on), or use the **Nearby** tab, which lists the parks, summits, lighthouses and other
+   references near you: **Activate** one, then **+ Add** the others; what you're activating is listed at the top of
+   the tab, each with ✕. Leave it empty when you're hunting from home. Every QSO you log carries them.
 2. Pick a frequency and press **Spot me** in the activation bar. The first time, it opens the spot window to check the
    frequency, mode and comment; after that the button is **Re-spot** and spots again at once. POTA spots go straight to pota.app, HOTA to
    cqhota.app, and Tiles to tilesontheair.com (with your Tiles spot PIN from the Tiles Profile page; QRT clears your
@@ -484,7 +484,7 @@ whether you've worked them before.
    always match it. The menu beside the list groups them **by outing** (QSOs without a gap of more than 3 hours, even
    across 00:00 UTC; the default) or **by UTC day** (one per reference per UTC date, how POTA counts).
 
-**Schedules:** **Schedules** (the calendar icon at the top of the Activate page) lists your planned activations, coming up
+**Schedules:** the **Schedules** tab on the Activate page lists your planned activations, coming up
 first, then past ones. ✓ means it's scheduled, ○ means not yet, and ✕ deletes one. Activations from an **Active** trip
 are in the list too, marked with the trip's name.
 
@@ -519,7 +519,7 @@ are in the list too, marked with the trip's name.
 - **A trip's activation:** its references and times come from the trip, so change those in Trips (**Open the trip**).
   The frequencies, modes, comment, grid and posting you set here are kept when the trip changes.
 
-**Planning a trip:** **Trips** (the route icon at the top of the Activate page). Type where you're
+**Planning a trip:** the **Trips** tab on the Activate page. Type where you're
 going (a town, an address, a grid square or coordinates); From is your home grid unless you type somewhere else.
 **Round trip** (on by default) adds the way back, with its own date and time. Pick how far off the road you're
 willing to go and which programs, then **Find references**: the driving route (from OpenStreetMap) is drawn and
@@ -587,16 +587,22 @@ each), and:
 
 ![The Activate page](howto/06-activate.png)
 
-- Two tabs: **Log** (below) and **Nearby**: the parks, summits and other references within about 10 km, nearest
-  first (around the middle of your grid at first; **Use my location** for GPS). Each shows its program's page, and your
-  history there (activated how many times, how many QSOs, when last) or "Not activated by you yet". **Activate** makes
-  it what you're activating, **Add (n-fer)** adds it to what's set, and **Plan…** opens it in Schedules. The tab you
-  were on comes back next time.
+- Four tabs: **Log** (below), **Nearby**, **Schedules** and **Trips** (both described above). **Nearby** lists the
+  parks, summits and other references within about 10 km, nearest first (around the middle of your grid at first;
+  **Use my location** for GPS). Each shows its program's page, and your history there (activated how many times, how
+  many QSOs, when last) or "Not activated by you yet". **Activate** starts with one; then **+ Add** adds more (an
+  n-fer), **Only this** swaps to just that one, **Remove** takes one off, and **Plan…** opens it in Schedules. You stay
+  on Nearby to pick several; **Activating now** at the top lists them, each with ✕, and **Log ›** goes back. The tab
+  you were on comes back next time.
+- **Colours:** the selected tab, the call you're working and the headings use the **Activate highlight** (Settings →
+  Display; ↺ follows your accent). Text on it is black or white, whichever is easier to read on that colour.
+- **TX power** in the QSO form is the radio's power when it reports it; otherwise **Default TX power** from
+  Settings → Radio (for radios without CAT, or that don't report power, such as the QMX).
 - Type the calls you hear into the box on the left (space or Enter between them); they line up underneath.
 - Click one (or **Next**, the ▶| icon under the list) to work it. Fill in the reports and press **Log** or Enter.
   It's ticked off and the next one comes up. **Skip** marks one that faded, **Delete** removes it. The broom
   clears the logged and skipped calls; the trash can empties the list.
-- The icons at the top right: **?** help, Schedules (calendar), Trips (route), **Spot me** (pin with waves), back
+- The icons at the top right: **?** help, **Spot me** (pin with waves), back
   to the Spots, and **Return** (back to the screen you opened Activate from, such as the Digital screen). Point at
   one for its name. The Activate button in the toolbar also returns you there. On a phone, Schedules, Spot me and the
   **Pocket lock** stay at the top and the others are under **⋯**.

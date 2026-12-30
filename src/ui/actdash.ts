@@ -18,8 +18,8 @@ import { saveOffline, type OfflineDeps } from './offlineui';
 import { isAndroid } from '../android';
 import { pruneAreas } from '../offlinemaps';
 import { type initPlanner } from './planner';
-import { nearbyRefs, type NearbyRef } from '../spots/refs';
-import { nearbyHtml, refHistory } from './actnearby';
+import { cachedRef, nearbyRefs, type NearbyRef } from '../spots/refs';
+import { nearbyCurrentHtml, nearbyHtml, refHistory } from './actnearby';
 import L from 'leaflet';
 import { type initTripPlanner } from './tripplanner';
 import { cwHelp, showHelp, ssbHelp } from './help';
@@ -248,7 +248,7 @@ const plannerDeps: Parameters<typeof initPlanner>[0] = {
   myCall: () => D.settings.myCall, postedAlerts: (call) => postedAlerts(call), openUrl: (url) => { window.open(url, '_blank', 'noopener'); },
   spotholeKey: () => D.settings.spotting.spotholeKey,
   locate: () => D.settingsdialogUi.getLocation(),
-  openTrip: (id) => void tripPlanner().then((t) => t.open(id)),
+  openTrip: (id) => showTrips(id),
   nearby: (lat, lon, programs) => nearbyRefs(lat, lon, programs),
   tileUrl: D.mappaneUi.customTiles,
   radioBands: () => D.radioBandList() ?? myBands().map((b) => b.name),
@@ -283,20 +283,28 @@ const tripDeps: Parameters<typeof initTripPlanner>[0] = {
   saveFile: (name, text) => void D.downloadText(name, text),
   saveOffline: (name, places, until) => saveOffline(offlineDeps, name, places.map(([lat, lon]) => ({ lat, lon })), until),
   openUrl: (url) => { window.open(url, '_blank', 'noopener'); },
-  openPlanner: (sig, ref, at) => void planner().then((p) => p.open(ref, at, sig)),
+  openPlanner: (sig, ref, at) => showSchedules(ref, at, sig),
 };
 let plannerP: Promise<ReturnType<typeof initPlanner>> | null = null, tripP: Promise<ReturnType<typeof initTripPlanner>> | null = null;
-const planner = () => (plannerP ??= import('./planner').then((m) => m.initPlanner(plannerDeps)));
-const tripPlanner = () => (tripP ??= import('./tripplanner').then((m) => m.initTripPlanner(tripDeps)));
-$('#avTrip').addEventListener('click', () => void tripPlanner().then((t) => t.open()));
-const openSchedules = () => { const r = activeRefs(D.settings)[0]; void planner().then((p) => p.open(r?.ref, undefined, r?.sig)); };
-$('#avPlan').addEventListener('click', openSchedules);
+// Schedules and Trips are Activate's tabs: they load the first time, then live in their panels (Close goes back to Log).
+const planner = () => (plannerP ??= import('./planner').then((m) => { const p = m.initPlanner(plannerDeps); p.embed($('#avPlanHost'), () => D.actView.showTab('log')); return p; }));
+const tripPlanner = () => (tripP ??= import('./tripplanner').then((m) => { const t = m.initTripPlanner(tripDeps); t.embed($('#avTripHost'), () => D.actView.showTab('log')); return t; }));
+/** Open Activate on a tab (from another screen too). */
+function toActTab(t: 'plan' | 'trip') {
+  if (!$('#shell').classList.contains('actmode')) $('#btnAct').click();
+  if (D.actView.tab !== t) { skipTabOpen = true; D.actView.showTab(t); skipTabOpen = false; }
+}
+let skipTabOpen = false;
+function showSchedules(ref?: string, at?: [number, number], sig?: string) { toActTab('plan'); void planner().then((p) => p.open(ref, at, sig)); }
+function showTrips(id?: string) { toActTab('trip'); void tripPlanner().then((t) => t.open(id)); }
+const openSchedules = () => { const r = activeRefs(D.settings)[0]; showSchedules(r?.ref, undefined, r?.sig); };
 // ---- Activate → Nearby (actnearby.ts) ----
 let nearList: NearbyRef[] = [];
 let nearAsked = false;
 function renderNearby() {
   const cur = new Set(D.settings.activations.filter((a) => a.ref).map((a) => `${a.sig}|${a.ref.toUpperCase()}`));
-  $('#avNearList').innerHTML = nearbyHtml(nearList, refHistory(D.qsos, D.importedActivated), cur, D.settingsdialogUi.fmtNear, D.SIG_COLORS);
+  $('#avNearCur').innerHTML = nearbyCurrentHtml(D.settings.activations, (sig: string, ref: string) => cachedRef(sig, ref)?.name ?? nearList.find((n) => n.sig === sig && n.ref.toUpperCase() === ref.toUpperCase())?.name ?? '', D.SIG_COLORS);
+  if (nearList.length || nearAsked) $('#avNearList').innerHTML = nearbyHtml(nearList, refHistory(D.qsos, D.importedActivated), cur, D.settingsdialogUi.fmtNear, D.SIG_COLORS);
 }
 async function lookNear(how: 'gps' | 'grid') {
   const where = $('#avNearWhere');
@@ -325,17 +333,39 @@ $('#avNearList').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-nact]');
   const r = b && nearList[Number(b.closest<HTMLElement>('[data-ni]')?.dataset.ni)];
   if (!b || !r) return;
-  if (b.dataset.nact === 'plan') { void planner().then((p) => p.open(r.ref, undefined, r.sig)); return; }
-  const acts = b.dataset.nact === 'add' ? [...D.settings.activations.filter((a) => a.ref), { sig: r.sig, ref: r.ref }] : [{ sig: r.sig, ref: r.ref }];
-  plannerDeps.startActivation(acts);
-  renderNearby();
-  D.actView.showTab('log');
+  if (b.dataset.nact === 'plan') { showSchedules(r.ref, undefined, r.sig); return; }
+  const now = D.settings.activations.filter((a) => a.ref);
+  const same = (a: { sig: string; ref: string }) => a.sig === r.sig && a.ref.toUpperCase() === r.ref.toUpperCase();
+  const acts = b.dataset.nact === 'add' ? [...now, { sig: r.sig, ref: r.ref }] : b.dataset.nact === 'remove' ? now.filter((a) => !same(a)) : [{ sig: r.sig, ref: r.ref }];
+  setActs(acts);
 });
+// What you're activating, at the top of Nearby: ✕ takes one off; Log › goes back to logging.
+$('#avNearCur').addEventListener('click', (e) => {
+  const t = e.target as HTMLElement;
+  if (t.closest('[data-ngolog]')) { D.actView.showTab('log'); return; }
+  const x = t.closest<HTMLElement>('[data-nrm]');
+  if (x) setActs(D.settings.activations.filter((a, i) => a.ref && String(i) !== x.dataset.nrm));
+});
+/** Set what you're activating (from Nearby: you stay there, to add more). */
+function setActs(acts: { sig: string; ref: string }[]) {
+  if (acts.length) plannerDeps.startActivation(acts);
+  else {
+    D.settings.activations = []; save(D.settings);
+    D.renderActRows(D.settings.activations); D.actView.render(); renderActStrip(); D.renderSpots();
+    D.flash('Not activating anything (hunting)');
+  }
+  renderNearby();
+}
 // The first time Nearby opens, look around the grid (no location prompt until asked).
 // (After start-up: the Activate view is made after this part.)
 setTimeout(() => {
-  D.actView.onNearby = () => { if (!nearAsked) { nearAsked = true; void lookNear('grid'); } else renderNearby(); };
-  if (D.actView.tab === 'near') D.actView.onNearby();
+  D.actView.onTab = (t) => {
+    if (t === 'near') { renderNearby(); if (!nearAsked) { nearAsked = true; void lookNear('grid'); } }
+    // A tab picked by hand: show what's there (the current activation in Schedules, the last trip in Trips).
+    if (t === 'plan' && !skipTabOpen) openSchedules();
+    if (t === 'trip' && !skipTabOpen) showTrips();
+  };
+  if (D.actView.tab !== 'log' && $('#shell').classList.contains('actmode')) D.actView.onTab(D.actView.tab);
 }, 0);
 $('#avHelp').addEventListener('click', () => showHelp(D.curOpMode() === 'cw' ? 'CW' : 'SSB', D.curOpMode() === 'cw' ? cwHelp() : ssbHelp(), 'activate'));
 // The satellites window (and the orbit maths) loads the first time it's opened.
