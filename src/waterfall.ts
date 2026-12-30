@@ -103,6 +103,9 @@ export class WaterfallStrip {
       } else { g.fillStyle = 'rgba(61,220,151,.9)'; g.fillRect(Math.round(this.frac(cur) * w), 0, 1, 1); }
     };
     const pick = (e: MouseEvent) => {
+      // Work out the view first: before the first frame is drawn (audio still opening) it's still the default one,
+      // and a click in the middle would land on 1500 Hz rather than on the centred frequency shown a moment later.
+      this.reframe();
       const audio = Math.round(this.hzAt(e.clientX));
       if (audio < 0 || audio > this.maxHz) return; // the dark part beyond the audio
       const rig = this.deps.rig();

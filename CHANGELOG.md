@@ -12,6 +12,7 @@ The first full release. Since 1.0.0-beta.9:
 - **Quieter polling on Kenwood, QMX and truSDX radios too:** like the FT-710, one missed or rejected status question is a note; an error only after three in a row.
 - **Waterfall scale labels no longer run into each other** at the edges (seen on a phone with the waterfall centred on JS8).
 - **The Digital screen's band menu shows the whole frequency** ("20m · 14.074", not "20m · 14.0"), and on a 390–430 px phone the Digital screen's icons fit on one row.
+- **A click on the waterfall straight after switching mode lands where it shows.** Before the waterfall had drawn its first line, a click used the uncentred view (the middle was 1500 Hz rather than the centred frequency), so an RTTY or PSK receiver could jump to the wrong place.
 - **Android: Download US database (FCC) no longer fails with "HTTP 403".** The FCC's server refused the request because of a header Android leaves out. DitDahDeck now sends it.
 
 ## 1.0.0-beta.9
