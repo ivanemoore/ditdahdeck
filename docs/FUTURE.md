@@ -124,6 +124,25 @@ wspr.rocks list aren't supported yet:
 - **WSPR-15** (15-minute cycles) is old and hardly used now; FST4W-900 replaced it. Not planned unless asked for.
 
 ## Other ideas
+- **Show your privileges on the band map and frequency display** (proposed Dec 30). Shade the parts of the band
+  you can use for the current mode (CW, data or phone) from privileges.ts, and mark the band edges, on the band map
+  and beside the frequency, so you see you're out of bounds before pressing PTT.
+- **Frequency memories** (proposed Dec 30). Named frequencies recalled with one tap (your usual 40 m CW spot, a net,
+  a repeater), per band and mode, in the rig bar or a ★ menu; synced between devices with the settings.
+- **Record QSO audio** (proposed Dec 30). Optionally keep the received and sent audio of each SSB / CW QSO with its
+  log entry (a short compressed clip from the shared radio audio), to confirm a contact or review a pile-up; play it
+  from the logbook, and keep only the last N days or a size limit.
+- **Station details in each QSO** (proposed Dec 30). Your rig, antenna and power saved with each logged QSO and
+  written to ADIF (MY_RIG, MY_ANTENNA, TX_PWR), set per radio profile or per activation (e.g. "HRD25 Vertical" at
+  home, "EFHW" portable); the power from the radio when it can be read.
+- **Clock check** (proposed Dec 30). Compare this device's clock with a time server (or an HTTPS Date header) when
+  DitDahDeck starts and before FT8/FT4/JS8 transmit, and warn if it's off by more than about a second, with how to
+  fix it on that system. DT shows the offset once decodes come in; this catches a wrong clock before the first one.
+- **Lightning nearby warning for portable operating** (proposed Dec 30). During an activation, alert when lightning is
+  reported within a set distance of your grid (a public strike feed, if one allows apps to use it), with the
+  distance and direction; off unless turned on. Check the feed's terms first.
+- **What's new after an update** (proposed Dec 30). The first time a new version opens, a short list of what changed
+  (from the release notes), with a link to the full notes; dismiss once, and find it again under Help.
 - **Dim spots outside your privileges** (follows the privilege check): with a licence class set, spots you couldn't
   answer (a General looking at a CW spot on 14.020, a Technician at 20 m FT8) shown faded with the reason on hover,
   and an option in Spot Filters to hide them.
