@@ -1,6 +1,10 @@
 import { defineConfig } from 'vite';
 import { readFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+// Which code a build is (the commit and when it was built), for the diagnostics: local builds keep the release's version.
+const commit = (() => { try { return execSync('git rev-parse --short=10 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return ''; } })();
+const build = `${commit || 'unknown'} built ${new Date().toISOString().slice(0, 16).replace('T', ' ')}Z`;
 // Relative base so the same build works on GitHub Pages (sub-path), Electron (file://) and Capacitor.
 // ft8ts starts its decoder workers with new URL('./ft8ts-worker.mjs', import.meta.url): keep it out of
 // dependency pre-bundling so that URL still resolves, and emit workers as ES modules.
@@ -14,7 +18,7 @@ const versionFile = {
 export default defineConfig({
   base: './',
   plugins: [versionFile],
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: { __APP_VERSION__: JSON.stringify(pkg.version), __APP_BUILD__: JSON.stringify(build) },
   optimizeDeps: { exclude: ['@e04/ft8ts'] },
   worker: { format: 'es' },
   build: { target: 'es2022', chunkSizeWarningLimit: 1000 }, // the DXCC data chunk (~770 kB) loads on demand

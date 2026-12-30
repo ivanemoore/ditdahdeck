@@ -2395,7 +2395,7 @@ setTimeout(() => setup.maybeFirstRun(), 400);
       audio.outputs.push(`[Android: USB sound card in ${u.usbIn ? 'yes' : 'no'}, out ${u.usbOut ? 'yes' : 'no'}${u.name ? ` (${u.name})` : ''}; radio audio ${h.open ? (h.native ? 'through Android' : 'through the web engine') : 'not open'}]`);
     }
     const text = diagReport({
-      version: __APP_VERSION__, platform, userAgent: navigator.userAgent, settings, radio: { ...st, rig: settings.rig },
+      version: __APP_VERSION__, build: typeof __APP_BUILD__ === 'string' ? __APP_BUILD__ : undefined, platform, userAgent: navigator.userAgent, settings, radio: { ...st, rig: settings.rig },
       audio, catLog: [...consoleEl.children].map((x) => x.textContent ?? ''), qsoCount: qsos.length, importedCount: history.qsos.length,
     });
     return text;

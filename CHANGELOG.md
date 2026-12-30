@@ -8,6 +8,7 @@ The full history is in the git log; this lists what changed for users from 0.50 
 - **WSPR: click the waterfall to pick where you transmit, and see the WSPR window.** WSPR signals are all 1400–1600 Hz above the dial (7.0386 MHz on 40 m → 7.0400–7.0402 MHz), so the waterfall now starts zoomed in on that 200 Hz, centred on your transmit offset, with the whole window marked like the RTTY bracket (light blue on the scale, its edges drawn down the waterfall). A click sets the transmit offset (kept inside 1400–1600 Hz); before, clicks did nothing. Each waterfall mode now keeps its own zoom.
 - **One waterfall look button on JS8 (and the other modes in the Digital screen).** There were two that did the same thing; the one by the waterfall stays.
 - **One "Radio rejected TX;" isn't an error.** The FT-710 answers "?;" to a status question that arrives while it's still changing frequency, power or mode (seen when the WSPR beacon set 5 W and its frequency). A single one is now a note in the CAT log; it's an error only when three polls in a row fail (a radio that's really stopped answering), and then about once a minute rather than twice a second.
+- **Diagnostics name the exact build** ("Version 1.0.0-beta.8 (cf4fda1… built 2026-12-30 04:37Z)"), since a build from the latest code keeps the last release's version number.
 - **Starting with the radio off isn't an error.** "The radio's sound card isn't connected…" is now a note, not an error in the diagnostics; it still starts listening by itself when the radio's audio appears.
 
 ## 1.0.0-beta.8

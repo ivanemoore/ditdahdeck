@@ -45,14 +45,14 @@ export function redact<T>(v: T): T {
 }
 
 export interface DiagInput {
-  version: string; platform: string; userAgent: string;
+  version: string; build?: string; platform: string; userAgent: string;
   settings: unknown; radio: unknown; audio: { inputs: string[]; outputs: string[]; notes?: string[] };
   catLog: string[]; qsoCount: number; importedCount: number;
 }
 export function diagReport(d: DiagInput, errors = loadErrors()): string {
   const out = [
     `DitDahDeck diagnostics — ${new Date().toISOString()}`,
-    `Version ${d.version} · ${d.platform} · ${d.userAgent}`,
+    `Version ${d.version}${d.build ? ` (${d.build})` : ''} · ${d.platform} · ${d.userAgent}`,
     `Log: ${d.qsoCount} QSOs, ${d.importedCount} imported`,
     ...(setAsideKeys().length ? [`Unreadable data kept aside (localStorage keys): ${setAsideKeys().join(', ')}`] : []),
     '',

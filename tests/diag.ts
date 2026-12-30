@@ -14,3 +14,9 @@ const rep = diagReport({ version: '0.28.0', platform: 'electron', userAgent: 'UA
 ok(rep.includes('boom') && rep.includes('USB Audio CODEC') && rep.includes('FA;') && !rep.includes('hunter2'), 'report contents');
 console.log(fail ? `${fail} FAILED` : 'All diagnostics tests passed');
 process.exit(fail ? 1 : 0);
+// Which build: local builds keep the release's version number, so the commit and build time are in the report too.
+{
+  const r = diagReport({ version: '1.0.0-beta.8', build: 'abc1234567 built 2026-12-30 04:30Z', platform: 'electron', userAgent: 'UA', settings: {}, radio: {}, audio: { inputs: [], outputs: [] }, catLog: [], qsoCount: 0, importedCount: 0 }, []);
+  if (!r.includes('Version 1.0.0-beta.8 (abc1234567 built 2026-12-30 04:30Z) · electron')) throw new Error('build missing from diagnostics');
+  console.log('PASS  diagnostics name the build (commit and time)');
+}
