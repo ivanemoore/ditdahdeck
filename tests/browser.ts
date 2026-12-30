@@ -481,6 +481,33 @@ async function main() {
       ok((await opt('PSK31')).off && /one tone/.test((await opt('PSK31')).title) && !(await opt('RTTY')).off, 'QMX: PSK greyed out in the Digital mode menu, RTTY not');
       await pg.context().close();
     }
+    // ---- More than one logbook; program info; FT8 waterfall zoom ----
+    {
+      const pg = await page({ ...READY, logbooks: [{ id: 'lb1', name: 'Park day', basis: 'day', date: '2026-12-30' }], activeBook: 'lb1' });
+      await pg.click('#btnDemo'); await pg.waitForTimeout(1200);
+      await pg.fill('#qCall', 'N0XYZ'); await pg.click('#btnLog'); await pg.waitForTimeout(400);
+      const saved = await pg.evaluate("JSON.parse(localStorage.getItem('ditdahdeck.log.v1') ?? '[]')") as { call: string; book?: string; myRig?: string }[];
+      ok(saved[0]?.book === 'lb1', `a new QSO goes into the logbook being logged into (${saved[0]?.book})`);
+      ok(!!saved[0]?.myRig, `and carries the rig (MY_RIG ${saved[0]?.myRig})`);
+      await pg.click('#btnLogbook'); await pg.waitForTimeout(400);
+      ok((await pg.textContent('#logList'))!.includes('N0XYZ'), 'it shows in that logbook');
+      await pg.selectOption('#lbView', ''); await pg.waitForTimeout(300);
+      ok(!(await pg.textContent('#logList'))!.includes('N0XYZ'), 'not in the main logbook');
+      await pg.selectOption('#lbView', '@all'); await pg.waitForTimeout(300);
+      ok((await pg.textContent('#logList'))!.includes('N0XYZ'), 'All logbooks shows it');
+      await pg.check('#logSelAll'); await pg.waitForTimeout(200);
+      await pg.evaluate("document.querySelector('#btnSelBook').click()"); await pg.waitForTimeout(200);
+      await pg.selectOption('dialog.lbdlg .lbTo', ''); await pg.click('dialog.lbdlg button[value=ok]'); await pg.waitForTimeout(400);
+      const moved = await pg.evaluate("JSON.parse(localStorage.getItem('ditdahdeck.log.v1') ?? '[]')") as { book?: string }[];
+      ok(moved.every((q) => !q.book), 'Move selected to logbook → Main logbook');
+      // Program information from the Activate page's ⓘ.
+      await pg.evaluate("document.getElementById('btnAct').click()"); await pg.waitForTimeout(500);
+      await pg.evaluate("document.getElementById('btnAddAct').click()"); await pg.waitForTimeout(300);
+      await pg.click('#actRows .actpi'); await pg.waitForTimeout(200);
+      ok(await pg.isVisible('#dlgProgInfo') && /Parks on the Air|Summits/.test(await pg.textContent('#dlgProgInfo') ?? ''), 'ⓘ opens the program information window');
+      await pg.click('#dlgProgInfo [data-close]');
+      await pg.context().close();
+    }
     // ---- Band lists for your region: a Region 1 grid leaves 1.25 m out of the band picker ----
     {
       const pg = await page({ ...READY, myGrid: 'IO91wm' });

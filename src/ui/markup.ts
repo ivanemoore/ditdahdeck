@@ -157,6 +157,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
               <button type="button" id="btnSelLogger" data-needsel>Send selected to the logger (UDP)</button>
               <button type="button" id="btnSelAct" data-needsel title="Put the selected QSOs in an activation: the one set now, one from your log, or a new one (for contacts made before you set it up)">Put selected in an activation…</button>
               <button type="button" id="btnSelUpload" data-needsel>Send selected to online logbooks</button>
+              <button type="button" id="btnSelBook" data-needsel title="Move the selected QSOs to another logbook (or a new one)">Move selected to logbook…</button>
               <button type="button" id="btnSelExport" data-needsel>Export selected as ADIF</button>
               <button type="button" id="btnSelCabrillo" data-needsel title="A Cabrillo log (the format contest sponsors ask for) of the selected QSOs">Export selected as Cabrillo (contest log)…</button>
               <button type="button" id="btnSelDelete" data-needsel class="danger">Delete selected</button>
@@ -184,6 +185,11 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
             </div>
           </div>
           <input type="file" id="fImport" accept=".adi,.adif,.ADI,.ADIF,.txt,text/plain" multiple hidden />
+        </div>
+        <div class="lbbar">
+          <label title="New QSOs go into this logbook (every logbook counts for stats, worked-before and awards)">Logging into <select id="lbActive" class="sm"></select></label>
+          <label title="Which logbook the list shows">Showing <select id="lbView" class="sm"></select></label>
+          <button type="button" class="sm" id="btnLbManage" title="Rename or delete logbooks, or make a new one">Logbooks…</button>
         </div>
         <div class="logfilt">
           <select id="lfWhen" class="sm" aria-label="When"><option value="">All dates</option><option value="act" id="lfWhenAct">Current activation</option><option value="today">Today (UTC)</option><option value="yesterday">Yesterday</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="year">This year</option><option value="lastyear">Last year</option><option value="custom">Dates…</option></select>

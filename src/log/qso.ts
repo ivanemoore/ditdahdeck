@@ -32,6 +32,8 @@ export interface Qso {
   /** Your rig and antenna for this QSO (ADIF MY_RIG, MY_ANTENNA). */
   myRig?: string;
   myAntenna?: string;
+  /** The logbook it's in (log/logbooks.ts); unset = the main logbook. */
+  book?: string;
   comment?: string;
   /** Contest exchange: serial number (or exchange) received and sent, and the contest (ADIF SRX/STX, CONTEST_ID). */
   srx?: string;

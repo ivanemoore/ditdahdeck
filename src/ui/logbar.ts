@@ -193,6 +193,8 @@ const findDup = (q: Qso) => D.qsos.find((x) => x.call === q.call && x.mode === q
   && x.timeOn.slice(0, 10) === q.timeOn.slice(0, 10) && (x.theirRef ?? '') === (q.theirRef ?? ''));
 async function commitQso(q: Qso) {
   backfillDistance([q], D.settings.myGrid);
+  // Into the active logbook (if it still exists).
+  if (q.book === undefined && D.settings.activeBook && (D.settings.logbooks ?? []).some((b) => b.id === D.settings.activeBook)) q.book = D.settings.activeBook;
   { const st = stationFor(D.settings); if (q.myRig === undefined && st.myRig) q.myRig = st.myRig; if (q.myAntenna === undefined && st.myAntenna) q.myAntenna = st.myAntenna; }
   D.remember(`Logged ${q.call}`, false, D.settings.udp.enabled || (!D.settings.uploads.hold && (D.settings.uploads.qrzAuto || D.settings.uploads.clublogAuto || D.settings.uploads.wrlAuto || D.settings.uploads.eqslAuto || D.settings.uploads.lotwAuto)) ? 'If it already went to your logger or an online logbook, remove it there too.' : undefined);
   const before = D.activationQsos().length;

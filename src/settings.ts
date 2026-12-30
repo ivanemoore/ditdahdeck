@@ -99,6 +99,11 @@ export interface Settings {
     /** How often spots are fetched (s); default 60. */ refreshSec?: number;
     /** Hide spots farther than this (in the units picked: mi or km); 0 = no limit. */ maxDist?: number };
   events: EventDef[];
+  /** Logbooks besides the main one, and the one new QSOs go into ('' or unset = the main logbook). */
+  logbooks?: import('./log/logbooks').LogbookDef[];
+  activeBook?: string;
+  /** Offer a logbook when an activation starts, even before you've made any logbooks. */
+  offerActBooks?: boolean;
   /** The wrap-up window after an event or contest you made QSOs in (unset = on). */
   wrapups?: boolean;
   /** How often the radio is read: fast 200 ms, normal (the radio's default), slow 500 ms, very slow 1 s. */

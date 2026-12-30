@@ -63,6 +63,7 @@ import { loadHuntedRefs } from './refs/huntedrefs';
 import { wireProgInfo } from './proginfo';
 import { initWrapup } from './ui/wrapup';
 import { initDigiNav } from './ui/diginav';
+import { bookId, findActivationBook, suggestName } from './log/logbooks';
 wireProgInfo();
 import { clockFixHint, clockIsOff, describeOffset, measureClock, type ClockResult } from './clock';
 import { gridToLatLon, latLonToGrid } from './geo';
@@ -2380,6 +2381,40 @@ function applyActEdits() {
   save(settings);
   actView.render();
   renderSpots();
+}
+// Starting an activation offers a logbook for it (log/logbooks.ts), once per activation and day.
+{
+  let lastKey = '';
+  const offered = new Set<string>();
+  setInterval(() => {
+    const acts = activeRefs(settings).filter((a) => a.ref);
+    const today = new Date().toISOString().slice(0, 10);
+    const key = acts.length ? `${today}|${acts.map((a) => `${a.sig} ${a.ref}`).join(',')}` : '';
+    if (key === lastKey) return;
+    lastKey = key;
+    const wants = settings.offerActBooks ?? (settings.logbooks ?? []).length > 0; // on once you use logbooks, unless turned off
+    if (!key || offered.has(key) || !wants) return;
+    offered.add(key);
+    const a = acts[0];
+    const have = findActivationBook(settings.logbooks, today, a.sig, a.ref);
+    if (have) { if (settings.activeBook !== have.id) flash(`There's a logbook for this activation (${have.name}): pick it in the logbook's "Logging into"`); return; }
+    document.querySelector('.actbookbar')?.remove();
+    const bar = document.createElement('div');
+    bar.className = 'updbar actbookbar';
+    const name = suggestName({ basis: 'activation', date: today, sig: a.sig, ref: a.ref });
+    bar.innerHTML = `<span>Make a logbook for this activation (${esc(name)}) and log into it?</span><button type="button" class="sm primary" data-k="yes">Make it</button><button type="button" class="sm" data-k="no">No</button>`;
+    bar.addEventListener('click', (e) => {
+      const k = (e.target as HTMLElement).closest<HTMLElement>('[data-k]')?.dataset.k;
+      if (!k) return;
+      bar.remove();
+      if (k !== 'yes') return;
+      const nb = { id: bookId(), name, basis: 'activation' as const, date: today, sig: a.sig, ref: a.ref };
+      settings.logbooks = [...(settings.logbooks ?? []), nb]; settings.activeBook = nb.id; save(settings); renderLog();
+      flash(`Logging into ${name}`);
+    });
+    document.body.append(bar);
+    setTimeout(() => bar.remove(), 60_000);
+  }, 3000);
 }
 let actEditTimer: ReturnType<typeof setTimeout> | undefined;
 placeActEditor();

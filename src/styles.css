@@ -2228,3 +2228,11 @@ dialog.proginfo { max-width: 560px; }
 .diginav.down .digitop { display: inline-block; }
 @media (min-width: 701px) { .diginav { display: none; } }
 @media (max-width: 700px) { #ft8View .f8list { max-height: 55vh; } }
+
+/* Logbooks: which one QSOs go into and which the list shows */
+.lbbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 4px 8px; font-size: 12px; color: var(--dim); border-bottom: 1px solid var(--line); }
+.lbbar label { display: flex; align-items: center; gap: 4px; margin: 0; }
+.lbbar select { max-width: 220px; }
+.lbbar.one label:nth-child(2) { display: none; }
+.lblist { display: grid; gap: 4px; margin: 8px 0; }
+.lbrow { align-items: center; }
