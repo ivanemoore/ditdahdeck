@@ -5,7 +5,7 @@
 
 <div class="stats" data-stats>
 <div class="tiles">
-  <div class="tile"><b data-k="downloads">–</b><span>downloads</span></div>
+  <div class="tile"><b data-k="downloads">–</b><span>downloads from GitHub</span></div>
   <div class="tile"><b data-k="month">–</b><span>used in the last 30 days</span></div>
   <div class="tile"><b data-k="week">–</b><span>used in the last 7 days</span></div>
   <div class="tile"><b data-k="day">–</b><span>used today (UTC)</span></div>
@@ -16,6 +16,7 @@
 <h2>Downloads by release</h2>
 <div class="legend"><span><i style="background:var(--s1)"></i>Mac</span><span><i style="background:var(--s2)"></i>Android</span><span><i style="background:var(--s3)"></i>Windows</span><span><i style="background:var(--s4)"></i>Linux</span></div>
 <div data-chart="downloads" class="hbars"></div>
+<p class="dim">Downloads straight from GitHub (where the Download page's links go) only. Installs and updates from Google Play aren't included.</p>
 </section>
 
 <section data-usage hidden>
@@ -39,7 +40,7 @@
 <section class="text">
 <h2>How this is counted</h2>
 <p><strong>Downloads</strong> are GitHub's count of each release file, so they include people who downloaded twice or
-never installed. <strong>Use</strong> comes from installs whose owners said yes, when the app first opened, to an
+never installed, and leave out installs from Google Play. <strong>Use</strong> comes from installs whose owners said yes, when the app first opened, to an
 anonymous report once a day: the app version, Mac or Android, the radio model, which features and modes were used,
 which services are set up (yes or no), roughly how many QSOs, and how many QSOs were logged in each mode. Never a callsign, grid, frequency, password or log.
 People who said no aren't counted, so real use is higher than shown.</p>

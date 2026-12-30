@@ -1,12 +1,12 @@
 // Runs every unit test file in tests/ (each in its own process, like before), so a new test can't be forgotten.
-// Skipped: browser.ts and layout.ts (need a browser; npm run test:browser, npm run test:layout) and cwbench.ts (a benchmark, not a test).
+// Skipped: browser.ts and layout.ts (need a browser; npm run test:browser, npm run test:layout), cwbench.ts (a benchmark, not a test) and shots.ts (makes screenshots).
 import { readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dir = dirname(fileURLToPath(import.meta.url));
-const SKIP = new Set(['all.ts', 'browser.ts', 'layout.ts', 'cwbench.ts']);
+const SKIP = new Set(['all.ts', 'browser.ts', 'layout.ts', 'cwbench.ts', 'shots.ts']);
 // run.ts first (the main suite), then the rest alphabetically.
 const files = readdirSync(dir).filter((f) => f.endsWith('.ts') && !SKIP.has(f)).sort((a, b) => (a === 'run.ts' ? -1 : b === 'run.ts' ? 1 : a.localeCompare(b)));
 const failed: string[] = [];

@@ -388,7 +388,9 @@ From the top:
   or the SFI pill), and a band × continent activity grid underneath for the radio's bands (untick **Band activity
   table** in Settings → Display → Map to give the map that room). **Heard me** on the map shows who has reported
   hearing you lately (PSK Reporter receivers and RBN skimmers), with a line to each; hover the button for how many
-  and the farthest; pick their colours and thin,
+  and the farthest. It stays on (and keeps its time window) across a restart, and pauses while the map is hidden.
+  With not-worked grids turned on, a small **?** by Heard me means they're hidden at this zoom (too many to draw):
+  zoom in to see them. Pick Heard me's colours and thin,
   bold or no lines in Settings → Display → Map if they're hard to see on your map style. The colours of your logged
   QSOs on the map (and of the ones selected in the logbook) are set there too. On the Digital screen in
   JS8, stations heard with a grid show on the map too (orange if they called you; click one to answer it).
@@ -611,8 +613,9 @@ top left picks FT8 or FT4 (described first) or one of the [other digital modes](
 
 ![The Digital screen](howto/05-digital.png)
 
-**The waterfall's look** (the palette button at the top, and the same button on the Waterfall strip; the two share
-the settings):
+**The waterfall's look** (the palette button above the waterfall; the Waterfall strip has the same one, and the two
+share the settings; in JS8 and the keyboard modes, where the strip is the Digital screen's waterfall, there's just the
+one beside it):
 - **Layout:** waterfall only; **spectrum + waterfall** (a live signal trace with a dB grid above the waterfall, like
   Icom radios); **filled spectrum + peak hold** (the trace filled in, with a faint line holding recent peaks, handy
   for catching signals between FT8 slots); or **spectrum only**.

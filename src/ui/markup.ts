@@ -527,8 +527,10 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label style="width:80px">State <input id="sState" autocapitalize="characters" /></label>
       <label style="width:110px">Grid <input id="sGrid" placeholder="DM43cf" autocapitalize="characters" maxlength="8" /></label>
       <button type="button" class="sm" id="btnGps" title="Set grid from this device's location">${icon('pin')} GPS</button>
-      <label style="width:150px" title="IARU region: decides the band edges, the CW and phone segments and the usual digital frequencies (e.g. PSK and RTTY on 40 m). Auto works it out from your grid.">Region <select id="sRegion"><option value="0">Auto</option><option value="1">1 · Europe, Africa</option><option value="2">2 · the Americas</option><option value="3">3 · Asia, Pacific</option></select></label>
-      <label style="width:170px" title="Before transmitting, DitDahDeck checks you're inside the band in your region and, with a US licence class, inside that class's CW, data and phone segments. Outside them it asks first.">Licence <select id="sLicence"><option value="">Not set (band edges)</option><option value="tech">US Technician</option><option value="general">US General</option><option value="extra">US Amateur Extra</option></select></label>
+    </div>
+    <div class="row">
+      <label style="width:190px" title="IARU region: decides the band edges, the CW and phone segments and the usual digital frequencies (e.g. PSK and RTTY on 40 m). Auto works it out from your grid.">Region <select id="sRegion"><option value="0">Auto</option><option value="1">1 · Europe, Africa</option><option value="2">2 · the Americas</option><option value="3">3 · Asia, Pacific</option></select></label>
+      <label style="width:190px" title="Before transmitting, DitDahDeck checks you're inside the band in your region and, with a US licence class, inside that class's CW, data and phone segments. Outside them it asks first.">Licence <select id="sLicence"><option value="">Not set (band edges)</option><option value="tech">US Technician</option><option value="general">US General</option><option value="extra">US Amateur Extra</option></select></label>
     </div>
     <div id="gridHint" class="gridhint" hidden></div>
     <h3>Self-spotting</h3>

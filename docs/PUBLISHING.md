@@ -116,6 +116,7 @@ and run `npm run android:release`.
    - app icon 512×512 PNG (export `public/icon.svg`)
    - feature graphic 1024×500 PNG (can be made from `docs/logo.svg`)
    - at least 2 phone screenshots; tablet screenshots help (DitDahDeck works well on tablets)
+     (`npx vite build && CHROMIUM_PATH=… npx tsx tests/shots.ts docs/howto` remakes the JS8 ones; move phone-4-js8.png to docs/store/screenshots)
 5. **App content** (answers in `docs/store/play-listing.md`): privacy policy URL, ads (none), data safety,
    content rating questionnaire, target audience (18+), news app (no), government app (no).
 6. **Privacy policy URL:** publish `docs/privacy.md` at https://ditdahdeck.com/privacy (or link the GitHub

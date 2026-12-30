@@ -19,6 +19,8 @@ The full history is in the git log; this lists what changed for users from 0.50 
 - **WSPR on 60 m moved to 5.3647 MHz** (from 5.2872, which is outside the US 60 m channels and the worldwide 5351.5–5366.5 kHz band; 5.3647 is where 60 m WSPR is now, and the US has that band since February 2026).
 - **The map's "Zoom in to see not-worked grids" note is a small ? by Heard me.** Hover or tap it for the note; it shows only while the grids are hidden because there are too many to draw.
 - **Heard me comes back after a restart.** If the map's Heard me was on when you quit, it's on again when DitDahDeck starts, with the same time window (1–60 minutes). Kept on this device with the layout; Reset layout clears it.
+- **Tidier screens:** the RTTY / PSK bar above the waterfall no longer wraps the − + ◎ and look buttons onto a second line; the band menu in the rig bar keeps its whole "20m · 14.074" while transmitting too; Settings → Station puts Region and Licence on a row of their own, and the GPS button lines up with the boxes beside it.
+- **The stats page says where the download counts come from:** GitHub's release files only (Google Play installs aren't included).
 - **Quieter polling on Kenwood, QMX and truSDX radios too:** like the FT-710, one missed or rejected status question is a note; an error only after three in a row.
 - **Waterfall scale labels no longer run into each other** at the edges (seen on a phone with the waterfall centred on JS8).
 - **The Digital screen's band menu shows the whole frequency** ("20m · 14.074", not "20m · 14.0"), and on a 390–430 px phone the Digital screen's icons fit on one row.

@@ -44,7 +44,9 @@ logbook and uploads, with screenshots. Quick question? See the **[FAQ](docs/FAQ.
 - **Rig control:** frequency, band, mode, VFO A/B, power, tuner, PTT (with a 3-minute safety release), live
   S/PO/SWR meters, a SPLIT indicator, and a **Rig ▾** panel with the radio's filters, noise reduction, notch, split
   and RIT/XIT. Profiles remember a radio's port, power and audio settings. Optional tuning on band change (at the
-  lowest power, then the power goes back) and a power setting per mode for each radio.
+  lowest power, then the power goes back) and a power setting per mode for each radio. Band plans and digital
+  frequencies for your IARU region, and a check before transmitting outside your band (and, with a US licence class
+  set, outside your privileges).
 - **Spots:** POTA, SOTA, WWFF, HOTA, WWBOTA, LLOTA, Tiles on the Air, PARC, GMA, HEMA, DTMBA, JCC, DFCF, IIA and more through
   [Spothole](https://spothole.app), plus DX cluster/RBN and [Spotted Ham](https://www.spottedham.com/). Duplicate spots from different sources are merged.
   Click a spot to tune the radio and fill in the log bar (and **↩ Back** to return where you were). Filters (including
@@ -103,7 +105,7 @@ logbook and uploads, with screenshots. Quick question? See the **[FAQ](docs/FAQ.
   voltage with a low-battery warning (FT-710 and Icom; the G90 and QMX when their firmware offers it), and ☀︎ Sunlight mode (bigger text, higher contrast for outdoors).
 - **Getting started and help:** a first-run setup (callsign, grid, radio, audio) and a diagnostics report for bug
   reports (Settings → Advanced), with passwords and keys taken out.
-- **Also:** a waterfall strip, JS8Call/WSJT-X companion logging, statistics (programs,
+- **Also:** a waterfall strip (zoom, kept centred on your frequency), JS8Call/WSJT-X companion logging, statistics (programs,
   states by band and mode, DXCC, grids, events such as 12 Days of Christmas), a calendar of contests and
   operating events (exchange, bands, sign-up and logging for each), special-event tracking, offline callsign database, and miles or kilometres.
 
