@@ -1,6 +1,7 @@
 // Settings → Spots & alerts → Events: a compact list (icon, name, dates, progress, On), and a window to edit one
 // event's stations, dates and goal. Changes are saved like the rest of Settings.
-import { EVENT_TEMPLATES, isActive, newEvent, progress, type EventDef } from '../events';
+import { EVENT_TEMPLATES, eventClock, eventQsos, isActive, newEvent, progress, type EventDef } from '../events';
+import { timeLeft, wrapLines, wrapStats } from '../wrapup';
 import type { Qso } from '../log/qso';
 import type { Settings } from '../settings';
 
@@ -11,6 +12,8 @@ export interface EventsEditorDeps {
   /** After an event is removed: redraw the spots (their event badges). */
   changed: () => void;
   flash: (msg: string, bad?: boolean) => void;
+  /** DXCC entity of a call, when known (for the countries worked). */
+  countryOf?: (call: string) => number | null;
 }
 const $ = (sel: string) => document.querySelector(sel) as HTMLElement;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
@@ -47,6 +50,16 @@ export function initEventsEditor(d: EventsEditorDeps) {
     }).join('') : '<p class="hint">No events yet. Pick one below and add the station list from its announcement.</p>';
   }
   const readEvents = (): EventDef[] => list.map((e) => ({ ...e }));
+  /** How it's going: goal, time left, and the figures for your QSOs with its stations (as the wrap-up shows them). */
+  function progressBlock(e: EventDef, pr: ReturnType<typeof progress>, all: Qso[]): string {
+    const clock = eventClock(e);
+    const when = clock.phase === 'on' ? `On now: ${timeLeft(clock.ms)} left` : clock.phase === 'before' ? `Starts in ${timeLeft(clock.ms)}` : 'Over';
+    const goal = pr.total ? `${pr.count} of ${pr.total}${pr.done ? ' ✓ goal reached' : ` (${pr.needed} to go)`}` : `${pr.count} worked`;
+    const mine = eventQsos(e, all);
+    return `<div class="evprogress"><b>How it's going</b> <span class="hint">${esc(when)}</span>
+      <div class="evbar" role="progressbar" aria-valuemin="0" aria-valuemax="${pr.total || 1}" aria-valuenow="${pr.count}"><i style="width:${pr.total ? Math.min(100, Math.round(pr.count / pr.total * 100)) : 0}%"></i></div>
+      <p class="hint">Goal: ${esc(goal)}${mine.length ? `<br>${wrapLines(wrapStats(mine, d.countryOf)).map(esc).join('<br>')}` : ''}</p></div>`;
+  }
 
   function edit(i: number, isNew = false) {
     const e = list[i];
@@ -68,6 +81,7 @@ export function initEventsEditor(d: EventsEditorDeps) {
       <label>Stations <textarea class="evcalls" rows="4" placeholder="Comma or line separated. * matches anything (W1AW/*). List a call twice if it needs two contacts." autocapitalize="characters">${esc(e.calls.join(', '))}</textarea></label>
       <label>Bonus stations <input class="evbonus" placeholder="Optional" autocapitalize="characters" value="${esc((e.bonus ?? []).join(', '))}" /></label>
       <p class="hint">${pr.count} of ${pr.total || '?'} worked${pr.bonus.size ? ` + ${pr.bonus.size} bonus` : ''}${pr.done ? ' — <b class="ok">complete!</b>' : ''}${pr.worked.size || pr.bonus.size ? `: ${[...pr.worked.keys(), ...pr.bonus.keys()].slice(0, 30).map(esc).join(' ')}` : ''}${e.note ? `<br>${esc(e.note)}` : ''}</p>
+      ${progressBlock(e, pr, all)}
       <div class="row"><button type="button" class="sm evdel">Remove</button><span class="grow"></span>
         <button value="cancel">Cancel</button><button value="ok" class="primary">${isNew ? 'Add' : 'Save'}</button></div></form>`;
     document.body.append(dlg);

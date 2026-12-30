@@ -1,6 +1,7 @@
 // Calendar window: contests and operating events by month, week, day, the next few days, or as a list. Click one
 // for what it is, its exchange, bands, modes, sign-up and logging, and a link to the official rules.
 import { CAL_DEFS, contestQsos, entriesBetween, eventFromRun, inMyEvents, qsosDuring, seriesProgress, type CalEntry, type CalKind, type CalMode } from '../calendar';
+import { wrapLines, wrapStats } from '../wrapup';
 import { EVENT_TEMPLATES, progress, progressLabel, type EventDef } from '../events';
 import type { Qso } from '../log/qso';
 import { icon } from './icons';
@@ -23,6 +24,8 @@ export interface CalendarDeps {
   mutedChanged: () => void;
   /** Open the Cabrillo log window for these QSOs. */
   cabrillo: (list: Qso[], e: CalEntry) => void;
+  /** The wrap-up window for a finished run you took part in. */
+  wrapup?: (e: CalEntry) => void;
   flash: (msg: string, warn?: boolean) => void;
 }
 
@@ -224,6 +227,8 @@ export function initCalendar(d: CalendarDeps) {
           sec('Scoring', c.scoring), sec('Do I need to register?', c.register), sec('What to log', c.log), sec('Sending in your log', c.submit),
           c.cabrillo ? sec('Cabrillo contest name', c.cabrillo) : '', sec('Tips', c.tips)].join('') : ''}
         ${made.length ? `<div class="cdsec"><h3>Your QSOs during it</h3><p>${made.length} QSO${made.length === 1 ? '' : 's'} in your log between its start and end${c?.cabrillo ? `, ${counted.length} in its modes` : ''}.</p>
+          <p class="hint">${wrapLines(wrapStats(c?.cabrillo ? counted : made)).slice(1).map(esc).join('<br>')}</p>
+          ${e.end.getTime() <= nowMs && d.wrapup ? '<button type="button" class="sm" id="cdWrap">Wrap-up…</button>' : ''}
           ${c?.cabrillo && counted.length ? `<button type="button" class="sm primary" id="cdCab" title="Make the Cabrillo log to upload to the sponsor">Cabrillo log… (${counted.length} QSO${counted.length === 1 ? '' : 's'})</button>` : ''}</div>` : ''}
         ${c ? '<p class="hint">Summary written from the sponsor\'s rules. Rules change from year to year: check the official rules before you operate.</p>' : ''}
       </div></form>`;
@@ -245,6 +250,7 @@ export function initCalendar(d: CalendarDeps) {
       savePrefs(); render(); d.mutedChanged();
     });
     det.querySelector('#cdCab')?.addEventListener('click', () => d.cabrillo(counted, e));
+    det.querySelector('#cdWrap')?.addEventListener('click', () => { det.close(); d.wrapup?.(e); });
     det.querySelector('#cdOpenEv')?.addEventListener('click', () => { det.close(); dlg.close(); d.openEvents(); });
     det.querySelector('#cdWatch')?.addEventListener('click', () => {
       const n = d.watchCalls(unwatched);

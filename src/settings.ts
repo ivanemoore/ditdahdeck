@@ -99,6 +99,8 @@ export interface Settings {
     /** How often spots are fetched (s); default 60. */ refreshSec?: number;
     /** Hide spots farther than this (in the units picked: mi or km); 0 = no limit. */ maxDist?: number };
   events: EventDef[];
+  /** The wrap-up window after an event or contest you made QSOs in (unset = on). */
+  wrapups?: boolean;
   /** How often the radio is read: fast 200 ms, normal (the radio's default), slow 500 ms, very slow 1 s. */
   pollRate?: 'fast' | 'normal' | 'slow' | 'vslow';
   /** Each radio's own sound card, by device name (audiorig.ts). */

@@ -918,6 +918,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <select id="evTemplate" class="sm">${EVENT_TEMPLATES.map((t, i) => `<option value="${i}">${t.emoji} ${esc(t.name)}</option>`).join('')}</select>
       <button type="button" class="sm" id="btnEvAdd">+ Add event</button>
     </div>
+    <label class="inl" title="After an event or contest you made QSOs in has ended: how it went, a picture to share, and its log ready to send"><input type="checkbox" id="evWrap" /> Show a wrap-up when an event or contest I took part in ends</label>
     <h3>Waterfall strip</h3>
     <div class="row">
       <label class="grow" hidden>Audio from radio <select id="wfIn"><option value="">Same as FT8</option></select></label>

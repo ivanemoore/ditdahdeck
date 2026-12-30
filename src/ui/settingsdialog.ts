@@ -206,6 +206,7 @@ function fillSettingsForm() {
   ($('#btnLotwUp') as HTMLElement).hidden = platform !== 'electron';
   $('#lotwNote').textContent = D.lotwStatus();
   D.renderEvents(D.settings.events.map((e) => ({ ...e, calls: [...e.calls] })));
+  inp('#evWrap').checked = D.settings.wrapups !== false;
   ($('#wfH') as HTMLSelectElement).value = String(D.settings.waterfall.height);
   void D.renderOfflineNote(); D.renderActivatedNote();
   D.renderPortSelect();
@@ -435,6 +436,7 @@ function applySettingsForm(final: boolean) {
     ham365Call: inp('#upH365Call').value.trim().toUpperCase() || undefined, ham365Code: inp('#upH365Code').value.trim() || undefined, ham365Auto: inp('#upH365Auto').checked || undefined,
     confAuto: { lotw: inp('#upConfLotw').checked, eqsl: inp('#upConfEqsl').checked, mobile: inp('#upConfMobile').checked } };
   D.settings.events = D.readEvents();
+  D.settings.wrapups = inp('#evWrap').checked ? undefined : false;
   const qsoColsWas = `${D.settings.mapOpts.qsoColor}|${D.settings.mapOpts.qsoSelColor}`;
   D.settings.mapOpts = { spots: inp('#moSpots').checked, spotModes: ($('#moModes') as HTMLSelectElement).value as Settings['mapOpts']['spotModes'], labels: inp('#moLabels').checked, greyline: inp('#moGrey').checked,
     grids: ($('#moGrids') as HTMLSelectElement).value as Settings['mapOpts']['grids'], qsos: ($('#moQsos') as HTMLSelectElement).value as Settings['mapOpts']['qsos'], range: Number(($('#moRange') as HTMLSelectElement).value) || 0, activity: inp('#moAct').checked,

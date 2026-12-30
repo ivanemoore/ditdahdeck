@@ -59,6 +59,7 @@ import { dxccOf, loadDxcc } from './dxcc';
 import { httpDate, httpGetJson, httpRequest, udpSend } from './platform';
 import { digiModeNotes, type DigiMenuMode } from './radio/abilities';
 import { wireProgInfo } from './proginfo';
+import { initWrapup } from './ui/wrapup';
 wireProgInfo();
 import { clockFixHint, clockIsOff, describeOffset, measureClock, type ClockResult } from './clock';
 import { gridToLatLon, latLonToGrid } from './geo';
@@ -597,6 +598,15 @@ function applyDigiModeLimits() {
 // Checked just before the menu opens, so it always matches the radio set up now.
 for (const ev of ['pointerdown', 'focus', 'keydown']) document.getElementById('f8Mode')?.addEventListener(ev, applyDigiModeLimits);
 setTimeout(applyDigiModeLimits, 0);
+// ---- Event and contest wrap-ups (src/ui/wrapup.ts) ----
+const wrapupUi = initWrapup({
+  qsos: () => allQsos(), events: () => settings.events, enabled: () => settings.wrapups !== false,
+  countryOf: (c) => dxccOf(c)?.dxcc ?? null,
+  cabrillo: (list, e) => logbookpaneUi.openCabrilloNow(list, { title: `${e.name} ${e.start.getUTCFullYear()}`, contest: e.def?.cabrillo ?? '', ...e.def?.cab }),
+  saveAdif: (list, name) => void saveAdif(list, name), flash,
+});
+// After start-up (the logs are loaded and the first-run window, if any, has had its turn).
+setTimeout(() => { if (settings.setupDone && !document.querySelector('dialog[open]')) wrapupUi.check(); }, 15_000);
 // ---- Clock check: warn when this device's clock is more than a second off (FT8, FT4, JS8 and WSPR need it right) ----
 let clockRes: ClockResult | null = null;
 let clockBusy = false;
@@ -1078,7 +1088,7 @@ function checkAlerts() {
 }
 
 // ---- Events editor (Settings → Spots & alerts → Events; src/ui/eventseditor.ts) ----
-const { renderEvents, readEvents } = initEventsEditor({ settings: () => settings, save: () => save(settings), allQsos: () => allQsos(), changed: () => renderSpots(), flash });
+const { renderEvents, readEvents } = initEventsEditor({ settings: () => settings, save: () => save(settings), allQsos: () => allQsos(), changed: () => renderSpots(), flash, countryOf: (c) => dxccOf(c)?.dxcc ?? null });
 
 // ---- Settings: the form is built flat; buildSettingsNav (at the end of start-up) arranges it into pages ----
 /** Where late parts of the Settings form go before it's arranged (they're sorted into pages by their headings). */
@@ -1382,6 +1392,7 @@ function updateQInfo(...a: Parameters<logbarUiT['updateQInfo']>): ReturnType<log
 // logbookpane: src/ui/logbookpane.ts
 type logbookpaneUiT = ReturnType<typeof initLogbookPane>;
 const logbookpaneUi: logbookpaneUiT = initLogbookPane({
+  openWrapup: (e) => wrapupUi.open(e),
   get SIG_COLORS() { return SIG_COLORS; },
   get actView() { return actView; },
   get allQsos() { return allQsos; },

@@ -31,6 +31,8 @@ const inp = (sel: string) => $(sel) as HTMLInputElement;
 
 /** What this part of the app uses from the rest of main.ts (read when used, so start-up order doesn't matter). */
 export interface LogbookPaneDeps {
+  /** The wrap-up window for a finished event or contest (from the Calendar). */
+  readonly openWrapup?: (e: import('../calendar').CalEntry) => void;
   readonly SIG_COLORS: Record<string, string>;
   readonly actView: ActivateView;
   readonly allQsos: () => Qso[];
@@ -536,6 +538,7 @@ $('#btnCal').addEventListener('click', async () => {
     openEvents: () => D.openSettings('spots', 'events'),
     mutedChanged: updateCalLive,
     cabrillo: (list, e) => openCabrilloNow(list, { title: `${e.name} ${e.start.getUTCFullYear()}`, contest: e.def?.cabrillo ?? '', ...e.def?.cab }),
+    wrapup: (e) => D.openWrapup?.(e),
     flash: D.flash,
   }));
   (await calWinP).open();
@@ -613,6 +616,7 @@ $('#btnClearLog').addEventListener('click', () => {
 });
 
   return {
+    openCabrilloNow,
     downloadText,
     get filteredLog() { return filteredLog; },
     logRowAction,

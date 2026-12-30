@@ -2214,3 +2214,8 @@ dialog.proginfo { max-width: 560px; }
 [data-proginfo].sb { cursor: help; }
 .actpi { width: 26px; padding: 0; }
 @media (max-width: 520px) { .pi-row { grid-template-columns: 1fr; gap: 2px; } }
+
+/* Event progress (Settings → Spots & alerts → Events, editing one) */
+.evprogress { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.evbar { height: 6px; border-radius: 3px; background: var(--line); margin: 6px 0 2px; overflow: hidden; }
+.evbar i { display: block; height: 100%; background: var(--good); }

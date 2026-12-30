@@ -114,3 +114,14 @@ export function stillNeeds(pr: EventProgress, call: string): boolean {
 }
 /** "3/12 +1" */
 export const progressLabel = (pr: EventProgress) => `${pr.count}/${pr.total || '?'}${pr.bonus.size ? ` +${pr.bonus.size}` : ''}`;
+
+/** Your QSOs with an event's stations (main or bonus) inside its dates. */
+export function eventQsos(e: EventDef, qsos: Qso[]): Qso[] {
+  const pats = [...e.calls, ...(e.bonus ?? [])];
+  return qsos.filter((q) => { const d = q.timeOn.slice(0, 10); return d >= e.start && d <= e.end && pats.some((p) => glob(p, q.call.toUpperCase())); });
+}
+/** Time until an event ends (UTC end of its last day), or until it starts; 0 when it's over. */
+export function eventClock(e: EventDef, now = Date.now()): { phase: 'before' | 'on' | 'over'; ms: number } {
+  const s = Date.parse(`${e.start}T00:00:00Z`), en = Date.parse(`${e.end}T00:00:00Z`) + 86_400_000;
+  return now < s ? { phase: 'before', ms: s - now } : now < en ? { phase: 'on', ms: en - now } : { phase: 'over', ms: 0 };
+}
