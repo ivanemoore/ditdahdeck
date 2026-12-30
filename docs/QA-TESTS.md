@@ -116,6 +116,7 @@ test:layout` also saves a screenshot of every layout scene to look over.
 
 | Check | How | Caught |
 |---|---|---|
+| A single rejected poll ("Radio rejected TX;") is a note; three in a row is an error, then about once a minute | `tests/pollfail.ts` | Dec 2026: one TX; rejected while the FT-710 changed power/frequency for WSPR showed as an error |
 | Android plugin listeners work whether Capacitor's addListener returns the handle or a Promise; nothing chains `.catch` onto addListener | `tests/pluginlisten.ts` | Dec 2026: Android FCC download failed with "addListener(...).catch is not a function" |
 | Packaging refuses to run without a built dist/ (or one from another version) | `scripts/check-dist.cjs` (electron-builder beforePack) | Dec 2026: a local Linux build had a blank window (dist/index.html not in the package) |
 | Desktop main process: every call from the page has a handler; TCP (rigctld / FLRig / fldigi) opens, sends, receives and closes; the Google sign-in file reads encrypted (async safeStorage) and in plain text | `tests/electronmain.ts` (main.cjs with a stand-in Electron) | Dec 2026 Mac review: tcp-open used `net` without loading it (TCP never worked on the desktop); FLRig confirmed on the air Dec 27 |

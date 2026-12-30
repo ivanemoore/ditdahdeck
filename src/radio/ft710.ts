@@ -74,6 +74,16 @@ export interface Ft710Options {
   model?: YaesuModel;
 }
 
+/**
+ * How a failed poll is logged. The FT-710 answers "?;" to a query that arrives while it's still acting on a command
+ * (a new frequency, power or mode, or going into transmit), so one failure on its own is a note; it's an error once
+ * three polls in a row have failed (a radio that's really stopped answering), then again once a minute or so; the
+ * rest stay in the CAT log as notes (counted there).
+ */
+export function pollFailLevel(failsInARow: number): 'info' | 'err' {
+  return failsInARow === 3 || (failsInARow > 3 && failsInARow % 120 === 0) ? 'err' : 'info';
+}
+
 export class Ft710 implements Radio {
   readonly caps: RadioCapabilities;
   readonly model: YaesuModel;
@@ -249,8 +259,9 @@ export class Ft710 implements Radio {
             if (this.model.split === 'ft') await this.link.query('FT;', 'FT'); else await this.link.query('ST;', 'ST');
           }
           if (this.pollCount % 25 === 0) await this.link.query('KS;');
+          this.pollFails = 0;
         } catch (e) {
-          if (this.polling) this.onLog?.('err', (e as Error).message);
+          if (this.polling) { this.onLog?.(pollFailLevel(++this.pollFails), (e as Error).message); }
         }
       }
       const wait = Math.max(20, this.opts.pollMs - (performance.now() - t0));
@@ -258,6 +269,8 @@ export class Ft710 implements Radio {
     }
   }
 
+  /** Polls in a row that failed (a rejected or unanswered query). */
+  private pollFails = 0;
   /** Avoid a poll answer overwriting the UI right after the user changes something. */
   private hold(ms = 250) { this.holdPollUntil = performance.now() + ms; }
 
