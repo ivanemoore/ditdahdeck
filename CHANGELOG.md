@@ -2,7 +2,16 @@
 
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
-## Unreleased
+## 1.0.0
+The first full release. Since 1.0.0-beta.9:
+- **Asks before transmitting outside your privileges.** Settings → Station → **Licence** (US Technician, General or Amateur Extra, or Not set). Before PTT, CQ, Enable TX, CW or a beacon, DitDahDeck checks you're inside the band in your IARU region and, with a class set, inside that class's CW, data or phone segments; if not, it says why and asks first (once per thing per session). Saying no doesn't transmit.
+- **Band pickers follow your region:** 1.25 m is left out of the band menus that tune the radio outside the Americas, where it isn't an amateur band (spots and the log still know it).
+- **Heard me pauses while the map is hidden.** With Heard me left on, it no longer asks PSK Reporter and the RBN every minute while the map isn't showing (another pane, or the phone on another tab); it catches up as soon as the map shows again.
+- **Tidier screens:** the RTTY / PSK bar above the waterfall no longer wraps the − + ◎ and look buttons onto a second line; the band menu in the rig bar keeps its whole "20m · 14.074" while transmitting too; Settings → Station puts Region and Licence on a row of their own, and the GPS button lines up with the boxes beside it.
+- **The stats page says where the download counts come from:** GitHub's release files only (Google Play installs aren't included).
+- **Quieter polling on Kenwood, QMX and truSDX radios too:** like the FT-710, one missed or rejected status question is a note; an error only after three in a row.
+- **Waterfall scale labels no longer run into each other** at the edges (seen on a phone with the waterfall centred on JS8).
+- **The Digital screen's band menu shows the whole frequency** ("20m · 14.074", not "20m · 14.0"), and on a 390–430 px phone the Digital screen's icons fit on one row.
 - **Android: Download US database (FCC) no longer fails with "HTTP 403".** The FCC's server refused the request because of a header Android leaves out. DitDahDeck now sends it.
 
 ## 1.0.0-beta.9
@@ -11,19 +20,11 @@ The full history is in the git log; this lists what changed for users from 0.50 
 - **WSPR: click the waterfall to pick where you transmit, and see the WSPR window.** WSPR signals are all 1400–1600 Hz above the dial (7.0386 MHz on 40 m → 7.0400–7.0402 MHz), so the waterfall now starts zoomed in on that 200 Hz, centred on your transmit offset, with the whole window marked like the RTTY bracket (light blue on the scale, its edges drawn down the waterfall). A click sets the transmit offset (kept inside 1400–1600 Hz); before, clicks did nothing. Each waterfall mode now keeps its own zoom.
 - **One waterfall look button on JS8 (and the other modes in the Digital screen).** There were two that did the same thing; the one by the waterfall stays.
 - **One "Radio rejected TX;" isn't an error.** The FT-710 answers "?;" to a status question that arrives while it's still changing frequency, power or mode (seen when the WSPR beacon set 5 W and its frequency). A single one is now a note in the CAT log; it's an error only when three polls in a row fail (a radio that's really stopped answering), and then about once a minute rather than twice a second.
-- **Asks before transmitting outside your privileges.** Settings → Station → **Licence** (US Technician, General or Amateur Extra, or Not set). Before PTT, CQ, Enable TX, CW or a beacon, DitDahDeck checks you're inside the band in your IARU region and, with a class set, inside that class's CW, data or phone segments; if not, it says why and asks first (once per thing per session). Saying no doesn't transmit.
-- **Band pickers follow your region:** 1.25 m is left out of the band menus that tune the radio outside the Americas, where it isn't an amateur band (spots and the log still know it).
-- **Heard me pauses while the map is hidden.** With Heard me left on, it no longer asks PSK Reporter and the RBN every minute while the map isn't showing (another pane, or the phone on another tab); it catches up as soon as the map shows again.
 - **FT8: while a station you're calling is busy, the next one in line is worked.** With "when they're free", if the station you're calling answers someone else and another station is waiting in the line and free, DitDahDeck works that one now and puts the busy station back at the front of the line, marked busy; it's called again once it's free (73 / RR73 / CQ) and nothing else is going on. My activity says so ("N0XYZ is busy with W1ABC: working N0ABC meanwhile, back to N0XYZ after"). The 3-minute give-up still counts from when it first went busy. With nobody else waiting, it waits as before.
 - **Digital frequencies follow your IARU region.** Settings → Region (Auto from your grid, or 1, 2 or 3) sets where each band starts, the CW and phone segments, and the digital modes' usual frequencies: in Regions 1 and 3, PSK, RTTY, Olivia and Hell on 40 m go to the narrow-band part of the band (PSK 7.040, RTTY 7.043, Olivia 7.0385) instead of 7.070–7.080 (phone outside the Americas), RTTY on 80 m to 3.590, and FT4 on 80 m to 3.568 in Region 3 (as WSJT-X has it). FT8, FT4, JS8 and WSPR are otherwise the same worldwide.
 - **WSPR on 60 m moved to 5.3647 MHz** (from 5.2872, which is outside the US 60 m channels and the worldwide 5351.5–5366.5 kHz band; 5.3647 is where 60 m WSPR is now, and the US has that band since February 2026).
 - **The map's "Zoom in to see not-worked grids" note is a small ? by Heard me.** Hover or tap it for the note; it shows only while the grids are hidden because there are too many to draw.
 - **Heard me comes back after a restart.** If the map's Heard me was on when you quit, it's on again when DitDahDeck starts, with the same time window (1–60 minutes). Kept on this device with the layout; Reset layout clears it.
-- **Tidier screens:** the RTTY / PSK bar above the waterfall no longer wraps the − + ◎ and look buttons onto a second line; the band menu in the rig bar keeps its whole "20m · 14.074" while transmitting too; Settings → Station puts Region and Licence on a row of their own, and the GPS button lines up with the boxes beside it.
-- **The stats page says where the download counts come from:** GitHub's release files only (Google Play installs aren't included).
-- **Quieter polling on Kenwood, QMX and truSDX radios too:** like the FT-710, one missed or rejected status question is a note; an error only after three in a row.
-- **Waterfall scale labels no longer run into each other** at the edges (seen on a phone with the waterfall centred on JS8).
-- **The Digital screen's band menu shows the whole frequency** ("20m · 14.074", not "20m · 14.0"), and on a 390–430 px phone the Digital screen's icons fit on one row.
 - **Diagnostics name the exact build** ("Version 1.0.0-beta.8 (cf4fda1… built 2026-12-30 04:37Z)"), since a build from the latest code keeps the last release's version number.
 - **Starting with the radio off isn't an error.** "The radio's sound card isn't connected…" is now a note, not an error in the diagnostics; it still starts listening by itself when the radio's audio appears.
 

@@ -17,7 +17,14 @@ references in the Custom hunt; desktop TCP (FLRig, rigctld, fldigi) fixed; PARC 
 Store; a hunt no longer turns into calling CQ after a station calls you; Put in an activation → Tiles works with the
 Tiles upload; update notices wait for the published release.
 
-**Toward 1.0** (what's still open):
+**1.0.0-beta.8 and beta.9** (Dec 29): the FCC database on Android fixed, the waterfall centred on your frequency with
+zoom, WSPR click-to-set, IARU region band plans, FT8 working the next one in line while a station is busy, quieter
+diagnostics.
+
+**1.0.0** (Dec 30): the first full release: the transmit privilege check (licence class), band menus by region, the
+FCC download's HTTP 403 fixed.
+
+**Toward 1.0** (what was open; the rest carries on after 1.0):
 - **Testers first:** fixes for what beta testers report (Play closed test and GitHub issues).
 - **Linux: done** (Dec 26): CAT and FT8 (heard on PSK Reporter) with the G90 on a real Linux laptop; the "early" notice is gone.
 - **PARC: done for 1.0** (Dec 27): the PARC API (key, direct spots and log upload) is switched off and its key hidden in Settings until PARC (Laurent F5PYI) is happy with it; PARC spots go through Spothole or a DX cluster, and PARC logs are uploaded on PARC's site.
