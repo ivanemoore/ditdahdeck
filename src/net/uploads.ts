@@ -3,6 +3,8 @@
 import { httpRequest } from '../platform';
 import { adifHeader, adifModeOf, toAdifRecord, type Qso } from '../log/qso';
 import { bandOf } from '../bands';
+import { parseAdif } from '../log/adif';
+const parseAdifRecord = (rec: string): Record<string, string> => (parseAdif(`<EOH>\n${rec}`)[0] ?? {}) as Record<string, string>;
 
 export interface UploadSettings {
   qrzKey: string; qrzAuto: boolean;
@@ -17,6 +19,14 @@ export interface UploadSettings {
   parcSent?: Record<string, number>;
   /** Hold new QSOs for review: nothing goes to the online logbooks until you upload. */
   hold?: boolean;
+  /** HamQTH logbook (the HamQTH login or API key from Callsign lookups); the log's callsign if not the login's. */
+  hamqthLog?: boolean; hamqthAuto?: boolean; hamqthCall?: string;
+  /** Wavelog / Cloudlog: the site's address, a read+write API key and the station location (station profile id). */
+  wavelogUrl?: string; wavelogKey?: string; wavelogStation?: string; wavelogStationName?: string; wavelogAuto?: boolean;
+  /** Ham365 (= HRDLOG.net): the callsign and the upload code HRDLOG emails you. */
+  ham365Call?: string; ham365Code?: string; ham365Auto?: boolean;
+  /** Download confirmations by itself once a day (each on unless turned off); on the phone, also over mobile data. */
+  confAuto?: { lotw?: boolean; eqsl?: boolean; mobile?: boolean };
 }
 export const defaultUploads = (): UploadSettings => ({
   qrzKey: '', qrzAuto: false, clublogEmail: '', clublogPassword: '', clublogCall: '', clublogApi: '', clublogAuto: false,
@@ -45,6 +55,69 @@ export async function clublogInsert(s: UploadSettings, q: Qso): Promise<UploadRe
     form({ email: s.clublogEmail, password: s.clublogPassword, callsign: s.clublogCall || q.myCall, api: s.clublogApi, adif: adifHeader() + toAdifRecord(q) }));
   if (r.status === 200) return /dupe/i.test(r.text) ? { ok: true, dupe: true, message: 'Already in Club Log' } : { ok: true, message: 'Uploaded' };
   return { ok: false, message: `HTTP ${r.status}: ${r.text.slice(0, 120)}` };
+}
+
+// ---------------- HamQTH logbook (API v2: POST /api/v2/log/qso, JSON with lower-case ADIF field names) ----------------
+/** A QSO as HamQTH's lower-case ADIF fields (the same fields as our ADIF record). */
+export function hamqthQso(q: Qso, logCall = ''): Record<string, string> {
+  const rec = parseAdifRecord(toAdifRecord(q));
+  const o: Record<string, string> = {};
+  for (const [k, v] of Object.entries(rec)) if (v) o[k.toLowerCase()] = v;
+  if (o.mode === 'SSB') delete o.submode; // HamQTH keeps USB/LSB as SSB
+  if (logCall) o.callsign = logCall.toUpperCase();
+  return o;
+}
+export async function hamqthInsert(bearer: string, q: Qso, logCall = ''): Promise<UploadResult & { auth?: boolean }> {
+  const r = await httpRequest('POST', 'https://www.hamqth.com/api/v2/log/qso', { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${bearer}` },
+    JSON.stringify({ qso: hamqthQso(q, logCall) }));
+  if (r.status === 201 || r.status === 200) return { ok: true, message: 'Uploaded to HamQTH' };
+  if (r.status === 409) return { ok: true, dupe: true, message: 'Already in HamQTH' };
+  let why = r.text.slice(0, 160);
+  try { const j = JSON.parse(r.text); why = j.error?.message ?? j.message ?? j.error ?? why; } catch { /* not JSON */ }
+  if (r.status === 401) return { ok: false, auth: true, message: 'HamQTH refused the login or API key' };
+  if (r.status === 403) return { ok: false, message: `HamQTH: you don't manage the log of ${logCall || 'that callsign'}` };
+  return { ok: false, message: `HamQTH ${r.status}: ${why}` };
+}
+
+// ---------------- Wavelog / Cloudlog (api/qso with the ADIF record) ----------------
+/** The site's address as typed (with or without index.php, a trailing slash) → its API base. */
+export function wavelogBase(url: string): string {
+  let u = url.trim().replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(u)) u = `https://${u}`;
+  u = u.replace(/\/index\.php$/i, '').replace(/\/api$/i, '');
+  return `${u}/index.php/api`;
+}
+export async function wavelogInsert(s: UploadSettings, q: Qso): Promise<UploadResult> {
+  if (!/^https:/i.test(wavelogBase(s.wavelogUrl ?? ''))) return { ok: false, message: 'Wavelog: use an https:// address' };
+  const r = await httpRequest('POST', `${wavelogBase(s.wavelogUrl ?? '')}/qso`, { 'Content-Type': 'application/json', Accept: 'application/json' },
+    JSON.stringify({ key: s.wavelogKey, station_profile_id: s.wavelogStation, type: 'adif', string: toAdifRecord(q) }));
+  let j: Record<string, any> = {};
+  try { j = JSON.parse(r.text); } catch { /* not JSON */ }
+  const why = String(j.reason ?? j.message ?? (Array.isArray(j.messages) ? j.messages.join(' ') : '') ?? '') || r.text.slice(0, 160);
+  if ((r.status === 200 || r.status === 201) && j.status !== 'failed' && j.status !== 'abort') return { ok: true, message: 'Uploaded to Wavelog' };
+  if (/dupe|duplicate/i.test(why)) return { ok: true, dupe: true, message: 'Already in Wavelog' };
+  if (r.status === 401 || /missing api key|invalid api key|key.*(invalid|wrong)/i.test(why)) return { ok: false, message: 'Wavelog refused the API key (it needs read+write)' };
+  return { ok: false, message: `Wavelog ${r.status}: ${why}` };
+}
+/** The account's station locations (api/station_info/<key>). */
+export async function wavelogStations(url: string, key: string): Promise<{ id: string; name: string; call: string; active: boolean }[]> {
+  const r = await httpRequest('GET', `${wavelogBase(url)}/station_info/${encodeURIComponent(key)}`, { Accept: 'application/json' });
+  if (r.status !== 200) throw new Error(r.status === 401 ? 'Wavelog refused the API key' : `Wavelog HTTP ${r.status}`);
+  const list = JSON.parse(r.text) as Record<string, any>[];
+  if (!Array.isArray(list)) throw new Error('Wavelog sent an unexpected reply');
+  return list.map((x) => ({ id: String(x.station_id), name: String(x.station_profile_name ?? `Station ${x.station_id}`), call: String(x.station_callsign ?? ''), active: String(x.station_active) === '1' }));
+}
+
+// ---------------- Ham365 / HRDLOG.net (one database; robot.hrdlog.net/newentry.aspx with the upload code) ----------------
+export async function ham365Insert(s: UploadSettings, q: Qso): Promise<UploadResult> {
+  const r = await httpRequest('POST', 'https://robot.hrdlog.net/newentry.aspx', FORM,
+    form({ Callsign: (s.ham365Call || q.myCall).toUpperCase(), Code: s.ham365Code ?? '', App: 'DitDahDeck', ADIFData: toAdifRecord(q) }));
+  const t = r.text;
+  if (/<insert>\s*1\s*<\/insert>/i.test(t)) return { ok: true, message: 'Uploaded to Ham365' };
+  const err = t.match(/<error>([\s\S]*?)<\/error>/i)?.[1]?.trim() ?? (r.status !== 200 ? `HTTP ${r.status}` : t.replace(/<[^>]+>/g, ' ').trim().slice(0, 160));
+  if (/already|duplicate|dupe/i.test(err)) return { ok: true, dupe: true, message: 'Already in Ham365' };
+  if (/code|password|unknown user|not registered|invalid/i.test(err)) return { ok: false, message: `Ham365 refused the callsign or upload code (${err})` };
+  return { ok: false, message: `Ham365: ${err || 'upload failed'}` };
 }
 
 // ---------------- World Radio League (api.worldradioleague.com/v1) ----------------
@@ -210,8 +283,8 @@ export function confirmKey(call: string, band: string, mode: string, date: strin
 
 // Which QSOs have gone where (by QSO id), kept on this device.
 const KEY = 'ditdahdeck.uploads.v1';
-type Done = { qrz: string[]; clublog: string[]; wrl: string[]; lotw: string[]; eqsl: string[] };
-const empty = (): Done => ({ qrz: [], clublog: [], wrl: [], lotw: [], eqsl: [] });
+type Done = { qrz: string[]; clublog: string[]; wrl: string[]; lotw: string[]; eqsl: string[]; hamqth: string[]; wavelog: string[]; ham365: string[] };
+const empty = (): Done => ({ qrz: [], clublog: [], wrl: [], lotw: [], eqsl: [], hamqth: [], wavelog: [], ham365: [] });
 const read = (): Done => { try { return { ...empty(), ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return empty(); } };
 export type UploadTarget = keyof Done;
 export function isUploaded(where: keyof Done, id: string) { return read()[where].includes(id); }

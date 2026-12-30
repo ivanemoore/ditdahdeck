@@ -72,6 +72,7 @@ export function adifToQso(r: Record<string, string>): Qso | null {
     comment: r.COMMENT || undefined,
     srx: r.SRX_STRING || r.SRX || undefined, stx: r.STX_STRING || r.STX || undefined, contestId: r.CONTEST_ID || undefined,
     powerW: Number(r.TX_PWR) > 0 ? Number(r.TX_PWR) : undefined,
+    myRig: r.MY_RIG || undefined, myAntenna: r.MY_ANTENNA || undefined,
     dxcc: r.DXCC ? Number(r.DXCC) : undefined,
   };
 }

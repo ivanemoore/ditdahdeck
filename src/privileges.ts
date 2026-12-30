@@ -75,3 +75,34 @@ export function privilegeProblem(licence: Licence | undefined | '', dialHz: numb
     ? `${mhz(dialHz)} MHz is outside ${who}'s ${KIND_NAME[kind]} privileges on ${band.name} m${where}.`
     : `${who} has no ${KIND_NAME[kind]} privileges on ${band.name} m.`;
 }
+
+/**
+ * Could you answer this spot? Why not (the same reason as for transmitting there), or null. The spot's mode gives the
+ * kind (CW, phone or data) and the sideband: LSB below 10 MHz for phone, USB for data. Unknown modes aren't judged.
+ */
+export function spotPrivilegeProblem(licence: Licence | undefined | '', sp: { freqHz: number; mode: string }): string | null {
+  const m = (sp.mode || '').toUpperCase();
+  if (!m || m === 'OTHER') return null;
+  const phone = ['SSB', 'USB', 'LSB', 'AM', 'FM', 'PHONE', 'DV'].includes(m);
+  const kind: TxKind = m === 'CW' ? 'cw' : phone ? 'phone' : 'data';
+  const radioMode = kind === 'cw' ? 'CW' : m === 'AM' ? 'AM' : m === 'FM' ? 'FM' : m === 'LSB' || (phone && m !== 'USB' && sp.freqHz < 10e6 && !(sp.freqHz >= 5.33e6 && sp.freqHz <= 5.41e6)) ? 'LSB' : 'USB';
+  return privilegeProblem(licence, sp.freqHz, radioMode, kind);
+}
+
+/**
+ * Where on this band you may transmit this kind of signal (Hz), for the band map: your licence class's segments, or
+ * with no class set, the whole band in your region. Plus the band's edges in your region.
+ */
+export function privilegeRanges(licence: Licence | undefined | '', bandName: string, kind: TxKind): { edges: [number, number] | null; ok: [number, number][] } {
+  const a = allocation(bandName);
+  if (!a) return { edges: null, ok: [] };
+  if (!licence || !US[licence]) return { edges: [a.lo, a.hi], ok: [[a.lo, a.hi]] };
+  const c = kind === 'cw' ? 'c' : kind === 'data' ? 'd' : 'p';
+  const ok = (US[licence][bandName] ?? []).filter((s) => s[2].includes(c)).map(([lo, hi]) => [Math.max(k(lo), a.lo), Math.min(k(hi), a.hi)] as [number, number]).filter(([lo, hi]) => hi > lo);
+  // Neighbouring segments that both allow it read as one.
+  const merged: [number, number][] = [];
+  for (const r of ok.sort((x, y) => x[0] - y[0])) { const last = merged.at(-1); if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]); else merged.push([...r]); }
+  return { edges: [a.lo, a.hi], ok: merged };
+}
+export const KIND_LABEL: Record<TxKind, string> = { cw: 'CW', data: 'data', phone: 'phone' };
+export const licenceName = (l: Licence) => CLASS_NAME[l];

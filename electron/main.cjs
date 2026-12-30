@@ -226,7 +226,8 @@ ipcMain.handle('http-post', async (_e, url, body, headers) => {
 ipcMain.handle('http-request', async (_e, method, url, headers, body) => {
   if (!/^https:\/\//.test(url)) throw new Error('Only https URLs are allowed');
   const res = await webFetch(url, { method, body, headers: { 'User-Agent': `DitDahDeck/${app.getVersion()}`, ...headers } });
-  return { status: res.status, text: await res.text() };
+  // The Date header too: the clock check uses it.
+  return { status: res.status, text: await res.text(), date: res.headers.get('date') || undefined };
 });
 
 // LoTW: sign + upload with the TQSL command line (TQSL must be installed and have a station location set up).

@@ -25,6 +25,8 @@ const inp = (sel: string) => $(sel) as HTMLInputElement;
 
 /** What this part of the app uses from the rest of main.ts (read when used, so start-up order doesn't matter). */
 export interface MapPaneDeps {
+  /** Your privileges on a band for the mode you're in (band map shading). */
+  readonly privFor?: (band: string) => { ok: [number, number][]; edges: [number, number] | null; label: string };
   readonly SIG_COLORS: Record<string, string>;
   readonly allQsos: () => Qso[];
   readonly filteredLog: () => Qso[];
@@ -395,6 +397,7 @@ function renderBand() {
     tags: D.spotTags, worked: (sp) => workedToday.has(sp.call),
     onTune: (hz) => { if (D.radio && D.st.connected) void D.radio.setFrequency(hz).catch((e) => D.log('err', e.message)); },
     onSpot: (sp) => void D.tuneToSpot(sp),
+    priv: D.privFor?.(band.name),
   });
 }
 ($('#bmBand') as HTMLSelectElement).addEventListener('change', () => renderBand());

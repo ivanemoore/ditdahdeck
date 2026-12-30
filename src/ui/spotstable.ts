@@ -15,6 +15,7 @@ import { type Mode, type Radio, type RadioState } from '../radio/types';
 import { type Qso } from '../log/qso';
 import { type initFt8 } from '../ft8/panel';
 import { viewGet, viewSet } from '../viewstate';
+import { spotPrivilegeProblem } from '../privileges';
 import { placeMenu } from '../wfview';
 import type L from 'leaflet';
 import { type initDigiStrip } from './digistrip';
@@ -198,6 +199,7 @@ function renderSfMenu() {
       <div class="menusub">${scopes.map(([k, l]) => `<label><input type="radio" name="hideScope" value="${k}" ${h.workedScope === k ? 'checked' : ''}/> ${l}</label>`).join('')}</div>
       ${item('refs', 'Worked parks / references', h.refs, 'Hide spots whose park/summit/reference you have already worked (POTA uses your hunted list too)')}
       ${item('grids', 'Worked grids', h.grids, 'Hide spots in grid squares you have already worked (spots with a known location)')}
+      ${item('privHide', `Spots outside my privileges${D.settings.licence ? '' : ' <span class="dim">(set your licence in Settings → Station)</span>'}`, !!D.settings.spots.privHide, 'Leave out spots you couldn\'t answer (your licence class\'s privileges, or your region\'s band edges). Otherwise they\'re shown faded, with the reason on hover.')}
       ${item('rigBands', `Bands the ${esc(rigInfo(D.settings.rig).label)} doesn't have`, D.settings.spots.rigBandsOnly !== false, 'Hide spots on bands your radio can\'t work (for example 6 m and 2 m on the G90)')}
     </div>
     <div class="sfsec"><div class="sfh">Only Show</div>
@@ -239,6 +241,7 @@ $('#sfMenu').addEventListener('click', (e) => {
     save(D.settings); renderSfMenu(); renderSpots(); void refreshSpots(); return;
   }
   if (k === 'allmodes') D.settings.spots.modes = [];
+  else if (k === 'privHide') { D.settings.spots.privHide = !D.settings.spots.privHide; save(D.settings); renderSfMenu(); renderSpots(); return; }
   else if (k === 'rigBands') { D.settings.spots.rigBandsOnly = D.settings.spots.rigBandsOnly === false; save(D.settings); renderSfMenu(); renderSpots(); return; }
   else if (k === 'dx') { D.settings.spots.includeDx = !D.settings.spots.includeDx; save(D.settings); renderSfMenu(); renderSpots(); void refreshSpots(); return; }
   else if (k === 'none') { h.worked = h.refs = h.grids = h.dxOnly = h.eventsOnly = h.watchOnly = h.newParks = h.p2pOnly = false; D.settings.spots.modes = []; }
@@ -358,6 +361,7 @@ function emptySpotsText(): string {
   if (n({ ...o, maxAgeMin: 100_000 })) why.push(`age (last ${o.maxAgeMin} min)`);
   if (radioBandList() && n(o, false)) why.push(`bands the ${rigInfo(D.settings.rig).label} doesn't have`);
   if (o.hideQrt && n({ ...o, hideQrt: false })) why.push('hiding QRT');
+  if (D.settings.spots.privHide && D.spots.some((sp) => privWhy(sp))) why.push('hiding spots outside your privileges');
   if (!why.length && n(o)) why.push(inp('#fCall').value.trim() ? 'the search box' : 'Spot Filters → Hide / Only show');
   if (!why.length && o.sigs.size && !n({ ...o, sigs: new Set(), band: null, modes: new Set(), maxAgeMin: 100_000 })) why.push('the filters together');
   return `${D.spots.length} spots, none shown${why.length ? `: ${why.join(', ')} ${why.length === 1 ? 'hides' : 'hide'} them` : ''}. Change the filters above, or use Spot Filters → Reset.`;
@@ -412,6 +416,8 @@ async function powerOk(kind: 'digital' | 'CW'): Promise<boolean> {
 /** Merged spots as last shown, by id (a merged line carries every program and reference). */
 const shownSpots = new Map<string, Spot>();
 const spotById = (id?: string) => (id ? shownSpots.get(id) ?? D.spots.find((x) => x.id === id) : undefined);
+/** Why you couldn't answer this spot (outside your licence class's privileges or your region's band), or ''. */
+function privWhy(sp: Spot): string { return spotPrivilegeProblem(D.settings.licence, sp) ?? ''; }
 function visibleSpots(): Spot[] {
   const fb = ($('#fBand') as HTMLSelectElement).value;
   const band = fb === '@rig' ? rigBand()?.name ?? null : fb || null;
@@ -419,6 +425,7 @@ function visibleSpots(): Spot[] {
   for (const sp of list) shownSpots.set(sp.id, sp);
   if (shownSpots.size > 3000) { shownSpots.clear(); for (const sp of list) shownSpots.set(sp.id, sp); }
   list = applyHide(list, D.settings.spots.hide, hideCtx());
+  if (D.settings.spots.privHide) list = list.filter((s) => !privWhy(s));
   const q = inp('#fCall').value.trim().toUpperCase();
   if (q) list = list.filter((s) => s.call.includes(q) || s.refs.some((r) => r.id.toUpperCase().includes(q)));
   const key = (s: Spot): number | string => {
@@ -455,12 +462,15 @@ function renderSpots() {
     const d = spotDist(sp);
     const onFreq = D.st.connected && Math.abs(D.st.freqHz - sp.freqHz) < 600;
     const cls = [onFreq ? 'tuned' : '', worked.has(sp.call) ? 'worked' : '', D.selectedSpot?.id === sp.id ? 'sel' : '',
-      myRefActive && sp.sig !== 'DX' ? 'p2p' : '', isFresh(sp) ? 'fresh' : '', isHot(sp) ? 'hot' : ''].join(' ');
-    return { sp, ref, name, d, cls };
+      myRefActive && sp.sig !== 'DX' ? 'p2p' : '', isFresh(sp) ? 'fresh' : '', isHot(sp) ? 'hot' : ''];
+    // Outside your privileges: faded, with the reason on hover (Spot Filters → Hide can leave them out).
+    const why = privWhy(sp);
+    if (why) cls.push('nopriv');
+    return { sp, ref, name, d, cls: cls.join(' '), why };
   };
   const rows = list.slice(0, 300).map(rowHtml);
-  $('#spotRows').innerHTML = rows.map(({ sp, ref, name, d, cls }) => `
-    <tr class="${cls}" data-spot="${esc(sp.id)}"${sp.merged ? ` title="${sp.merged} spots merged from ${esc((sp.sources ?? []).join(', '))}"` : ''}>
+  $('#spotRows').innerHTML = rows.map(({ sp, ref, name, d, cls, why }) => `
+    <tr class="${cls}" data-spot="${esc(sp.id)}"${sp.merged || why ? ` title="${[why && `Outside your privileges: ${why}`, sp.merged ? `${sp.merged} spots merged from ${(sp.sources ?? []).join(', ')}` : ''].filter(Boolean).map((x) => esc(x)).join('\n')}"` : ''}>
       <td class="mono dim">${ageText(sp.time)}${sp.merged ? `<sup class="mrg" ${isHot(sp) ? 'title="Spotted by several people in the last few minutes"' : ''}>×${sp.merged}</sup>` : ''}${isFresh(sp) ? '<sup class="newtag" title="Just appeared">new</sup>' : ''}</td>
       <td class="mono call">${mark(sp)}${esc(sp.call)}</td>
       <td class="mono fq" style="--bc:${bandColor(sp.freqHz)}">${(sp.freqHz / 1000).toFixed(1)}</td>

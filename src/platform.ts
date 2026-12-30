@@ -11,7 +11,7 @@ interface ElectronBridge {
   udpSend(host: string, port: number, data: Uint8Array): Promise<void>;
   httpGet(url: string): Promise<string>;
   httpPost(url: string, body: string, headers: Record<string, string>): Promise<{ status: number; text: string }>;
-  httpRequest(method: string, url: string, headers: Record<string, string>, body?: string): Promise<{ status: number; text: string }>;
+  httpRequest(method: string, url: string, headers: Record<string, string>, body?: string): Promise<{ status: number; text: string; date?: string }>;
   onSerialPortList(cb: (ports: { portId: string; portName: string; displayName?: string; vendorId?: string; productId?: string }[]) => void): void;
   chooseSerialPort(portId: string): void;
   tqslSign?(adif: string, opts: { location: string; path: string; call?: string; interactive?: boolean }): Promise<{ code: number; out: string; found: boolean }>;
@@ -85,6 +85,20 @@ export async function httpRequest(method: 'GET' | 'POST' | 'PUT' | 'PATCH', url:
   }
   const r = await fetch(url, { method, headers, body });
   return { status: r.status, text: await r.text() };
+}
+
+/**
+ * The Date header of a GET to this URL (for the clock check), or null where it can't be read: a browser hides it from
+ * pages on other sites, so only the Mac/Windows/Linux and Android apps can check.
+ */
+export async function httpDate(url: string): Promise<string | null> {
+  if (platform === 'electron') return (await window.ditdahdeckNative!.httpRequest('GET', url, { 'Cache-Control': 'no-cache' })).date ?? null;
+  if (platform === 'android') {
+    const res = await capPlugin('CapacitorHttp').request({ method: 'GET', url, headers: { 'User-Agent': USER_AGENT, 'Cache-Control': 'no-cache' }, responseType: 'text' });
+    const h = (res.headers ?? {}) as Record<string, string>;
+    return Object.entries(h).find(([k]) => k.toLowerCase() === 'date')?.[1] ?? null;
+  }
+  return null;
 }
 
 /** POST JSON. Resolves to status + body text; throws only on network failure. */

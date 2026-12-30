@@ -29,6 +29,9 @@ export interface Qso {
   myCall: string;
   myGrid?: string;
   powerW?: number;
+  /** Your rig and antenna for this QSO (ADIF MY_RIG, MY_ANTENNA). */
+  myRig?: string;
+  myAntenna?: string;
   comment?: string;
   /** Contest exchange: serial number (or exchange) received and sent, and the contest (ADIF SRX/STX, CONTEST_ID). */
   srx?: string;
@@ -110,7 +113,7 @@ export function toAdifRecord(q: Qso): string {
     f('COUNTRY', q.country) + f('GRIDSQUARE', q.grid) +
     theirFields(q) + myFields(q) +
     f('STATION_CALLSIGN', q.myCall) + f('OPERATOR', q.myCall) + f('MY_GRIDSQUARE', q.myGrid) +
-    f('TX_PWR', q.powerW) + f('SRX_STRING', q.srx) + f('STX_STRING', q.stx) + f('CONTEST_ID', q.contestId) + f('COMMENT', q.comment) + '<EOR>'
+    f('TX_PWR', q.powerW) + f('MY_RIG', q.myRig) + f('MY_ANTENNA', q.myAntenna) + f('SRX_STRING', q.srx) + f('STX_STRING', q.stx) + f('CONTEST_ID', q.contestId) + f('COMMENT', q.comment) + '<EOR>'
   );
 }
 

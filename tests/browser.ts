@@ -454,6 +454,33 @@ async function main() {
       ok(await pg.inputValue('#sPwrDefault') === '4', `a change to QMX's default power stayed with QMX (${await pg.inputValue('#sPwrDefault')})`);
       await pg.context().close();
     }
+    // ---- Dec 30 batch: type a frequency in place; privileges beside the frequency and on spots; modes per radio ----
+    {
+      const pg = await page({ ...READY, licence: 'general', spots: { sigs: [], includeDx: true, currentBandOnly: false, modes: [], maxAgeMin: 60, hideQrt: true, hide: { worked: false, workedScope: 'bandToday', refs: false, grids: false, dxOnly: false, eventsOnly: false, watchOnly: false }, refreshSec: 60, maxDist: 0, rigBandsOnly: false } });
+      await pg.click('#btnDemo'); await pg.waitForTimeout(2500);
+      await pg.click('#freq'); await pg.waitForTimeout(200);
+      ok(await pg.isVisible('.freqedit'), 'clicking the frequency opens a box to type one');
+      await pg.fill('.freqedit', '14010'); await pg.press('.freqedit', 'Enter'); await pg.waitForTimeout(1500);
+      const fq = (await pg.textContent('#freq'))!.replace(/\D/g, '');
+      ok(/^0?14010/.test(fq), `typed 14010 kHz tunes there (${fq})`);
+      ok(await pg.isVisible('#privMark'), `outside a General's phone/data privileges: marked beside the frequency (${await pg.getAttribute('#privMark', 'title')})`);
+      await pg.click('#freq'); await pg.fill('.freqedit', '14.074'); await pg.press('.freqedit', 'Escape'); await pg.waitForTimeout(600);
+      ok(!(await pg.isVisible('.freqedit')) && /^0?14010/.test((await pg.textContent('#freq'))!.replace(/\D/g, '')), 'Esc leaves the frequency as it was');
+      // Spots outside your privileges: faded with the reason; Spot Filters → Hide leaves them out.
+      await pg.evaluate(`window.__setSpots([{ id: 'p1', call: 'N0CW', freqHz: 14020000, mode: 'CW', sig: 'DX', sigs: ['DX'], refs: [], time: Date.now(), source: 'test', comment: '' },
+        { id: 'p2', call: 'N0FT', freqHz: 14074000, mode: 'FT8', sig: 'DX', sigs: ['DX'], refs: [], time: Date.now(), source: 'test', comment: '' }])`);
+      await pg.waitForTimeout(400);
+      ok(await pg.locator('#spotRows tr.nopriv').count() === 1 && /General/.test(await pg.getAttribute('#spotRows tr.nopriv', 'title') ?? ''), 'a CW spot on 14.020 is faded for a General, with the reason');
+      await pg.click('#btnSf'); await pg.click('#sfMenu [data-sf=privHide]'); await pg.waitForTimeout(300);
+      ok(await pg.locator('#spotRows tr[data-spot]').count() === 1, 'Hide → Spots outside my privileges leaves it out');
+      await pg.context().close();
+    }
+    {
+      const pg = await page({ ...READY, rig: 'qmx' });
+      const opt = async (v: string) => pg.evaluate(`(() => { const s = document.getElementById('f8Mode'); s.dispatchEvent(new Event('focus')); const o = [...s.options].find((x) => x.value === '${v}'); return { off: o.disabled, title: o.title }; })()`) as Promise<{ off: boolean; title: string }>;
+      ok((await opt('PSK31')).off && /one tone/.test((await opt('PSK31')).title) && !(await opt('RTTY')).off, 'QMX: PSK greyed out in the Digital mode menu, RTTY not');
+      await pg.context().close();
+    }
     // ---- Band lists for your region: a Region 1 grid leaves 1.25 m out of the band picker ----
     {
       const pg = await page({ ...READY, myGrid: 'IO91wm' });
@@ -508,6 +535,11 @@ async function main() {
       let auto = false;
       for (let i = 0; i < 10 && !auto; i++) { await pg.waitForTimeout(300); auto = /\(auto\) K7STY: G4ABC SNR [+-]\d\d/.test((await pg.textContent('#js8Act'))!); }
       ok(auto && await pg.isVisible('#js8Auto'), 'JS8: SNR? to me is answered automatically (when turned on)');
+      // By time: every message in the order heard (the auto-reply after the message it answers), remembered.
+      await pg.selectOption('#js8Order', 'time'); await pg.waitForTimeout(200);
+      const order = await pg.evaluate("[...document.querySelectorAll('#js8Act .js8line .t')].map((e) => e.textContent)");
+      const iq = (order as string[]).findIndex((t) => t.includes('G4ABC: K7STY SNR?')), ia = (order as string[]).findIndex((t) => /\(auto\)/.test(t));
+      ok(iq >= 0 && ia > iq, `JS8 Band activity by time: oldest first (${JSON.stringify(order)})`);
       await pg.click('#js8Stop');
       await pg.click('#js8Calls [data-call="G4ABC"]');
       ok(await pg.inputValue('#js8To') === 'G4ABC' && await pg.inputValue('#qCall') === 'G4ABC', 'JS8: clicking a call heard picks it to send to and logs it');

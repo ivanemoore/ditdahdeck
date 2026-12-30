@@ -83,6 +83,20 @@ export function qrzExtras(cs: string): Partial<CallInfo> {
 // ---------- HamQTH (API v2) ----------
 let hqToken = '';
 let hqTokenExp = 0;
+/** A HamQTH API v2 bearer: the API key, or a login token from the callsign and password (cached until it expires). */
+export async function hamqthBearer(c: Pick<Creds, 'hamqthKey' | 'hamqthUser' | 'hamqthPass'>, fresh = false): Promise<string> {
+  if (c.hamqthKey.trim()) return c.hamqthKey.trim();
+  if (!c.hamqthUser || !c.hamqthPass) throw new Error('Set your HamQTH login (or API key) in Settings → Accounts → Callsign lookups');
+  if (fresh) hqToken = '';
+  if (!hqToken || Date.now() > hqTokenExp) {
+    const r = await httpRequest('POST', 'https://www.hamqth.com/api/v2/login', { 'Content-Type': 'application/json', Accept: 'application/json' },
+      JSON.stringify({ callsign: c.hamqthUser, password: c.hamqthPass }));
+    if (r.status !== 200) throw new Error(r.status === 401 ? 'HamQTH: wrong callsign or password' : `HamQTH login: HTTP ${r.status}`);
+    const j = JSON.parse(r.text);
+    hqToken = j.token; hqTokenExp = Date.now() + (Number(j.expiresIn) || 3600) * 1000 - 60_000;
+  }
+  return hqToken;
+}
 async function hamqth(call: string, c: Creds, retry = true): Promise<LookupResult> {
   let auth = c.hamqthKey.trim();
   if (!auth) {

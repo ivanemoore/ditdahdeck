@@ -61,6 +61,11 @@ export interface Settings {
   powerWarnW?: number;
   /** TX power (W) saved with QSOs when the radio's can't be read; unset = leave it out. */
   defaultPowerW?: number;
+  /** Station details saved with each QSO (ADIF MY_RIG / MY_ANTENNA); the rig defaults to the radio model. */
+  myRig?: string;
+  myAntenna?: string;
+  /** The antenna while activating, if not the one above (set on the Activate page). */
+  activationAntenna?: string;
   stopBits: 1 | 2;
   cwSlot: 1 | 2 | 3 | 4 | 5;
   macros: { label: string; text: string }[];
@@ -90,7 +95,7 @@ export interface Settings {
   filtersCollapsed: boolean;
   lookup: { primary: string; fallback: string; qrzUser: string; qrzPass: string; hamqthUser: string; hamqthPass: string; hamqthKey: string };
   udp: { enabled: boolean; host: string; port: number; clientId: string; sendStatus: boolean; sendDecodes?: boolean };
-  spots: { sigs: string[]; includeDx: boolean; /** Hide spots on bands the radio doesn't have (missing = on). */ rigBandsOnly?: boolean; currentBandOnly: boolean; modes: string[]; maxAgeMin: number; hideQrt: boolean; hide: HideOpts;
+  spots: { sigs: string[]; includeDx: boolean; /** Hide spots on bands the radio doesn't have (missing = on). */ rigBandsOnly?: boolean; /** Hide spots you couldn't answer (outside your privileges); otherwise they're dimmed. */ privHide?: boolean; currentBandOnly: boolean; modes: string[]; maxAgeMin: number; hideQrt: boolean; hide: HideOpts;
     /** How often spots are fetched (s); default 60. */ refreshSec?: number;
     /** Hide spots farther than this (in the units picked: mi or km); 0 = no limit. */ maxDist?: number };
   events: EventDef[];
@@ -285,6 +290,9 @@ export interface RigProfile {
   /** Logged TX power when the radio's can't be read, and the power to ask about before CW/digital (W; 0 = none). Per radio. */
   defaultPowerW?: number;
   powerWarnW?: number;
+  /** Station details saved with each QSO (MY_RIG, MY_ANTENNA). */
+  myRig?: string;
+  myAntenna?: string;
 }
 export const RIG_MODELS: { id: RigModel; label: string; baud: number; stopBits: 1 | 2; dataMode: 'DATA-U' | 'USB'; bands?: string[] }[] = [
   { id: 'ft710', label: 'Yaesu FT-710', baud: 38400, stopBits: 2, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
@@ -325,6 +333,8 @@ export const RIG_MODELS: { id: RigModel; label: string; baud: number; stopBits: 
 export const rigInfo = (id: RigModel) => RIG_MODELS.find((r) => r.id === id) ?? RIG_MODELS[0];
 
 export interface Ft8Settings {
+  /** List every digital mode, even those the radio set up can't use (an interface DitDahDeck can't see). */
+  allModes?: boolean;
   /** The spots shown beside the Digital screen. */
   spotsWin?: boolean;
   /** Where the radio was the last time the Digital screen was used: going back there returns to it. */
@@ -552,3 +562,10 @@ export type OpMode = 'ssb' | 'cw' | 'digi';
 
 /** Settings → Radio → Polling: how often the radio is read, ms (undefined: the radio's own default, 200–300 ms). */
 export const pollMsFor = (rate: string | undefined): number | undefined => (rate === 'fast' ? 200 : rate === 'slow' ? 500 : rate === 'vslow' ? 1000 : undefined);
+
+/** Your rig and antenna for a QSO being logged (Settings → Radio; the Activate page's antenna while activating). */
+export function stationFor(s: Settings): { myRig?: string; myAntenna?: string } {
+  const rig = s.myRig || (s.rig !== 'manual' ? rigInfo(s.rig).label : s.manualRig?.name) || undefined;
+  const ant = (activeRefs(s).length && s.activationAntenna) || s.myAntenna || undefined;
+  return { myRig: rig, myAntenna: ant };
+}

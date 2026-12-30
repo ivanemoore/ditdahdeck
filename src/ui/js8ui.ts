@@ -8,6 +8,7 @@ import type { PskReporter } from '../net/pskreporter';
 import type { Radio, RadioState } from '../radio/types';
 import { save as saveSettings, type Settings } from '../settings';
 import type { WaterfallStrip } from '../waterfall';
+import { viewGet, viewSet } from '../viewstate';
 
 type SubName = 'Normal' | 'Fast' | 'Turbo' | 'Slow';
 
@@ -215,10 +216,17 @@ export function initJs8Ui(D: Js8Deps) {
     const cutoff = now() - 15 * 60_000;
     for (let i = acts.length - 1; i >= 0; i--) { acts[i].lines = acts[i].lines.filter((l) => l.t > cutoff || l.tx); if (!acts[i].lines.length) acts.splice(i, 1); }
     const main = cfg().submode;
-    const rows = acts.slice().sort((x, y) => x.freq - y.freq).flatMap((a) => a.lines.slice(-3).map((l) => ({ a, l })));
-    $('#js8Act').innerHTML = rows.length
+    const byTime = viewGet<string>('js8Order', 'freq') === 'time';
+    const rows = byTime
+      ? acts.flatMap((a) => a.lines.map((l) => ({ a, l }))).sort((x, y) => x.l.t - y.l.t)
+      : acts.slice().sort((x, y) => x.freq - y.freq).flatMap((a) => a.lines.slice(-3).map((l) => ({ a, l })));
+    const box = $('#js8Act');
+    // By time reads like a chat: stay at the bottom unless scrolled up to read.
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
+    box.innerHTML = rows.length
       ? rows.map(({ a, l }) => `<div class="js8line${l.toMe ? ' me' : ''}${l.tx ? ' tx' : ''}${l.low ? ' low' : ''}" data-from="${esc(l.from ?? '')}" data-hz="${Math.round(a.freq)}"><span class="d">${Math.round(a.freq)}</span><span class="d">${l.snr === null ? 'TX' : `${l.snr > 0 ? '+' : ''}${l.snr}`}</span><span class="d">${hhmm(l.t)}</span><span class="t">${a.sub !== main ? `<i class="js8sub">${a.sub}</i> ` : ''}${esc(l.text)}</span></div>`).join('')
       : `<p class="hint" style="padding:4px 8px">${D.wf.running ? `Listening on JS8 ${listening().join(' and ')}. Decodes appear at the end of each ${sub().txSeconds}-second cycle.` : 'No radio audio yet: pick it in Settings → Radio.'}</p>`;
+    if (byTime && atBottom) box.scrollTop = box.scrollHeight;
     const calls = [...heard.values()].filter((h) => h.t > now() - 60 * 60_000).sort((x, y) => y.t - x.t).slice(0, 150);
     const to = inp('#js8To').value.trim().toUpperCase();
     $('#js8Calls').innerHTML = calls.map((h) => `<div class="js8call${h.call === to ? ' sel' : ''}" data-call="${esc(h.call)}" title="Click: send to ${esc(h.call)}; double-click: call details${h.sub !== main ? ` (heard on JS8 ${h.sub})` : ''}"><b>${esc(h.call)}${h.sub !== main ? ` <i class="js8sub">${h.sub[0]}</i>` : ''}</b><span>${esc(h.grid ?? '')}</span><span>${h.snr > 0 ? '+' : ''}${h.snr}</span><span>${hhmm(h.t)}</span></div>`).join('') || '<p class="hint" style="padding:4px 8px">—</p>';
@@ -241,6 +249,8 @@ export function initJs8Ui(D: Js8Deps) {
   $('#js8Calls').addEventListener('dblclick', (e) => { const c = (e.target as HTMLElement).closest<HTMLElement>('[data-call]')?.dataset.call; if (c) D.openCallCard(c); });
   $('#js8Act').addEventListener('click', (e) => { const c = (e.target as HTMLElement).closest<HTMLElement>('[data-from]')?.dataset.from; if (c) pick(c); });
   $('#js8ClearAct').addEventListener('click', () => { acts.length = 0; render(); });
+  { const o = $('#js8Order') as HTMLSelectElement; o.value = viewGet<string>('js8Order', 'freq');
+    o.addEventListener('change', () => { viewSet('js8Order', o.value); const b = $('#js8Act'); render(); if (o.value === 'time') b.scrollTop = b.scrollHeight; }); }
 
   /** Put the contact with the station in To into the log bar: call, mode, their frequency, reports both ways. */
   function logIt() {

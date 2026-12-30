@@ -10,7 +10,8 @@ import { eqslConf, isEqslConfirmed, isLotwConfirmed, lotwConf, pullEqsl, pullLot
 import { platform, tqslLocations, tqslSign } from '../platform';
 import { desktopOsName } from '../desktop';
 import { initSyncUi } from './syncui';
-import { clublogInsert, eqslInsert, isUploaded, lotwAdif, markUploaded, qrzInsert, tqslOk, TQSL_CODES, wrlCheck, wrlInsert, wrlLogbooks, type UploadTarget } from '../net/uploads';
+import { clublogInsert, eqslInsert, ham365Insert, hamqthInsert, isUploaded, lotwAdif, markUploaded, qrzInsert, tqslOk, TQSL_CODES, wavelogInsert, wavelogStations, wrlCheck, wrlInsert, wrlLogbooks, type UploadSettings, type UploadTarget } from '../net/uploads';
+import { hamqthBearer } from '../lookup/callbook';
 import { activationFile, activationGroups, ACT_GOALS as FILE_GOALS, type ActGroup } from '../actfiles';
 import { initActUploads, groupKey } from './actuploads';
 import { cachedRef } from '../spots/refs';
@@ -120,8 +121,27 @@ initSyncUi({
   beforeRestart: async () => { await D.unkeyAll(); saveLog(D.qsos); },
 });
 
-type ApiTarget = 'qrz' | 'clublog' | 'wrl' | 'eqsl';
-const TARGET_NAME: Record<UploadTarget, string> = { qrz: 'QRZ', clublog: 'Club Log', wrl: 'World Radio League', lotw: 'LoTW', eqsl: 'eQSL' };
+type ApiTarget = 'qrz' | 'clublog' | 'wrl' | 'eqsl' | 'hamqth' | 'wavelog' | 'ham365';
+const TARGET_NAME: Record<UploadTarget, string> = { qrz: 'QRZ', clublog: 'Club Log', wrl: 'World Radio League', lotw: 'LoTW', eqsl: 'eQSL', hamqth: 'HamQTH', wavelog: 'Wavelog', ham365: 'Ham365' };
+const hqCreds = () => D.settings.lookup;
+/** Each online logbook that has what it needs, and whether it's set to take each QSO as it's logged. */
+function apiTargets(u: UploadSettings): { t: ApiTarget; auto: boolean }[] {
+  const hq = hqCreds();
+  return ([
+    u.qrzKey && { t: 'qrz', auto: u.qrzAuto },
+    u.clublogEmail && u.clublogApi && { t: 'clublog', auto: u.clublogAuto },
+    u.wrlKey && { t: 'wrl', auto: u.wrlAuto },
+    u.eqslPassword && { t: 'eqsl', auto: u.eqslAuto },
+    (hq.hamqthKey || (hq.hamqthUser && hq.hamqthPass)) && u.hamqthLog && { t: 'hamqth', auto: !!u.hamqthAuto },
+    u.wavelogUrl && u.wavelogKey && u.wavelogStation && { t: 'wavelog', auto: !!u.wavelogAuto },
+    u.ham365Code && { t: 'ham365', auto: !!u.ham365Auto },
+  ] as ({ t: ApiTarget; auto: boolean } | false | '' | undefined)[]).filter((x): x is { t: ApiTarget; auto: boolean } => !!x);
+}
+async function hamqthSend(q: Qso) {
+  let r = await hamqthInsert(await hamqthBearer(hqCreds()), q, D.settings.uploads.hamqthCall);
+  if (r.auth && !hqCreds().hamqthKey) r = await hamqthInsert(await hamqthBearer(hqCreds(), true), q, D.settings.uploads.hamqthCall); // the login token ran out
+  return r;
+}
 const eqCreds = () => ({ user: D.settings.uploads.eqslUser || D.settings.myCall, password: D.settings.uploads.eqslPassword, nickname: D.settings.uploads.eqslNickname });
 /** Upload failures are shown (once a minute per service) instead of only going to the CAT log. */
 const upErrShown: Record<string, number> = {};
@@ -153,32 +173,24 @@ async function uploadOne(q: Qso, where: ApiTarget): Promise<boolean> {
   const u = D.settings.uploads;
   if (isUploaded(where, q.id)) return true;
   try {
-    const r = where === 'qrz' ? await qrzInsert(u.qrzKey, q) : where === 'wrl' ? await wrlInsert(u, q) : where === 'eqsl' ? await eqslInsert(eqCreds(), q) : await clublogInsert(u, q);
+    const r = where === 'qrz' ? await qrzInsert(u.qrzKey, q) : where === 'wrl' ? await wrlInsert(u, q) : where === 'eqsl' ? await eqslInsert(eqCreds(), q)
+      : where === 'hamqth' ? await hamqthSend(q) : where === 'wavelog' ? await wavelogInsert(u, q) : where === 'ham365' ? await ham365Insert(u, q) : await clublogInsert(u, q);
     if (r.ok) { markUploaded(where, q.id); return true; }
     D.log('err', `${TARGET_NAME[where]} upload of ${q.call}: ${r.message}`);
-    lastFail[where] = r.message.replace(/^(World Radio League|eQSL|QRZ|Club Log):?\s*/, '');
-    showUploadError(where, `${TARGET_NAME[where]}: ${q.call} not uploaded — ${r.message.replace(/^(World Radio League|eQSL):?\s*/, '')}`);
+    lastFail[where] = r.message.replace(/^(World Radio League|eQSL|QRZ|Club Log|HamQTH|Wavelog|Ham365):?\s*/, '');
+    showUploadError(where, `${TARGET_NAME[where]}: ${q.call} not uploaded — ${r.message.replace(/^(World Radio League|eQSL|HamQTH|Wavelog|Ham365):?\s*/, '')}`);
   } catch (e) { D.log('err', `${TARGET_NAME[where]} upload of ${q.call}: ${(e as Error).message}`); lastFail[where] = failText(e); showUploadError(where, `${TARGET_NAME[where]} upload failed: ${failText(e)}`); }
   return false;
 }
 async function autoUpload(q: Qso) {
   if (D.settings.uploads.hold) return; // held for review: sent with "Upload pending" or "Send selected"
   if (platform === 'web' || !navigator.onLine) return; // offline: stays pending, uploaded when back online
-  const u = D.settings.uploads;
-  if (u.qrzAuto && u.qrzKey) await uploadOne(q, 'qrz');
-  if (u.clublogAuto && u.clublogEmail && u.clublogApi) await uploadOne(q, 'clublog');
-  if (u.wrlAuto && u.wrlKey) await uploadOne(q, 'wrl');
-  if (u.eqslAuto && u.eqslPassword) await uploadOne(q, 'eqsl');
+  for (const x of apiTargets(D.settings.uploads)) if (x.auto) await uploadOne(q, x.t);
   D.renderLog();
 }
 async function uploadPending(quiet = false) {
-  const u = D.settings.uploads;
-  const targets: ApiTarget[] = [];
-  if (u.qrzKey) targets.push('qrz');
-  if (u.clublogEmail && u.clublogApi) targets.push('clublog');
-  if (u.wrlKey) targets.push('wrl');
-  if (u.eqslPassword) targets.push('eqsl');
-  if (!targets.length) { if (!quiet) D.flash('Add QRZ, Club Log, World Radio League or eQSL details in Settings → Accounts first', true); return; }
+  const targets: ApiTarget[] = apiTargets(D.settings.uploads).map((x) => x.t);
+  if (!targets.length) { if (!quiet) D.flash('Set up an online logbook in Settings → Accounts first (QRZ, Club Log, World Radio League, eQSL, HamQTH, Wavelog or Ham365)', true); return; }
   if (platform === 'web') { if (!quiet) D.flash('Uploads need the desktop or Android app', true); return; }
   if (!navigator.onLine) { if (!quiet) D.flash('No internet right now — the QSOs stay pending and go up when you\'re back online', true); return; }
   const { ok, failed } = await sendBatch(targets, (where) => D.qsos.filter((x) => !isUploaded(where, x.id)));
@@ -197,7 +209,7 @@ async function sendBatch(targets: ApiTarget[], listFor: (w: ApiTarget) => Qso[])
     for (let i = 0; i < list.length; i++) {
       if (await uploadOne(list[i], where)) { ok++; offline = 0; }
       else { failed++; if (lastFail[where]?.startsWith("couldn't reach") && ++offline >= 3) { failed += list.length - i - 1; break; } }
-      await new Promise((r) => setTimeout(r, where === 'wrl' ? 1100 : where === 'eqsl' ? 600 : 250));
+      await new Promise((r) => setTimeout(r, where === 'wrl' ? 1100 : where === 'eqsl' || where === 'hamqth' || where === 'ham365' ? 600 : 250));
     }
   }
   return { ok, failed };
@@ -207,11 +219,7 @@ $('#btnUploadPending').addEventListener('click', () => openActFiles({ title: 'Up
 async function uploadSelected(list: Qso[]) {
   if (!list.length) return;
   const u = D.settings.uploads;
-  const targets: ApiTarget[] = [];
-  if (u.qrzKey) targets.push('qrz');
-  if (u.clublogEmail && u.clublogApi) targets.push('clublog');
-  if (u.wrlKey) targets.push('wrl');
-  if (u.eqslPassword) targets.push('eqsl');
+  const targets: ApiTarget[] = apiTargets(u).map((x) => x.t);
   const lotw = platform === 'electron' && !!u.lotwLocation;
   if (!targets.length && !lotw) { D.flash('Add QRZ, Club Log, World Radio League, eQSL or LoTW details in Settings → Accounts first', true); return; }
   if (platform === 'web') { D.flash('Uploads need the desktop or Android app', true); return; }
@@ -225,11 +233,28 @@ async function uploadSelected(list: Qso[]) {
   else D.flash(`Sent ${ok}${lotw ? ' · LoTW signed with TQSL' : ''}`);
 }
 // Activations logged without signal: catch up when the connection comes back (and shortly after start-up).
-const anyAutoUpload = () => { const u = D.settings.uploads; return !u.hold && ((u.qrzAuto && u.qrzKey) || (u.clublogAuto && u.clublogApi) || (u.wrlAuto && u.wrlKey) || (u.eqslAuto && u.eqslPassword)); };
+const anyAutoUpload = () => !D.settings.uploads.hold && apiTargets(D.settings.uploads).some((x) => x.auto);
 window.addEventListener('online', () => { setTimeout(() => { if (anyAutoUpload()) void uploadPending(true); }, 5000); });
 setTimeout(() => { if (anyAutoUpload() && navigator.onLine) void uploadPending(true); }, 20_000);
 setInterval(() => { if (anyAutoUpload() && navigator.onLine) void uploadPending(true); }, 10 * 60_000);
 
+// ---- Wavelog station locations ----
+$('#btnWlStations').addEventListener('click', async () => {
+  const url = inp('#upWlUrl').value.trim(), key = inp('#upWlKey').value.trim();
+  const note = $('#wlNote');
+  if (!url || !key) { note.textContent = 'Fill in the address and API key first.'; return; }
+  if (platform === 'web') { note.textContent = 'Needs the desktop or Android app.'; return; }
+  note.textContent = 'Loading…';
+  try {
+    const list = await wavelogStations(url, key);
+    const sel = $('#upWlStation') as HTMLSelectElement;
+    const keep = sel.value;
+    sel.innerHTML = list.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}${x.call ? ` (${esc(x.call)})` : ''}${x.active ? ' ✓' : ''}</option>`).join('') || '<option value="">No station locations</option>';
+    sel.value = list.some((x) => x.id === keep) ? keep : list.find((x) => x.active)?.id ?? list[0]?.id ?? '';
+    note.textContent = `${list.length} station location${list.length === 1 ? '' : 's'} (✓ = the active one)`;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  } catch (e) { note.textContent = failText(e); }
+});
 // ---- World Radio League logbooks ----
 $('#btnWrlBooks').addEventListener('click', async () => {
   const key = inp('#upWrlKey').value.trim();
@@ -326,22 +351,46 @@ $('#btnLotwConf').addEventListener('click', async () => {
   } catch (e) { $('#lotwNote').textContent = (e as Error).message; }
 });
 /** Check LoTW and eQSL for new confirmations with the saved accounts (apps only). */
-async function checkConfirmations(quiet: boolean): Promise<string> {
+/**
+ * Download confirmations: LoTW and eQSL, only what's new. `only` limits it to the services due (the daily check).
+ * The time of each attempt is kept per service on this device, so a failure waits a day before trying again
+ * (both sites block clients that keep retrying).
+ */
+async function checkConfirmations(quiet: boolean, only?: ('lotw' | 'eqsl')[]): Promise<string> {
   if (platform === 'web') return 'Checking confirmations needs the desktop or Android app.';
   const u = D.settings.uploads;
   const out: string[] = [];
+  const failed: string[] = [];
   let total = 0;
-  if (u.lotwUser && u.lotwPassword) { try { const n = await pullLotw(u.lotwUser, u.lotwPassword); D.renderLog(); total += n; out.push(`LoTW: ${n} new`); } catch (e) { out.push(`LoTW: ${(e as Error).message}`); } }
-  if (u.eqslPassword && (u.eqslUser || D.settings.myCall)) { try { const n = await pullEqsl({ user: u.eqslUser || D.settings.myCall, password: u.eqslPassword, nickname: u.eqslNickname }); D.renderLog(); total += n; out.push(`eQSL: ${n} new`); } catch (e) { out.push(`eQSL: ${(e as Error).message}`); } }
+  const want = (k: 'lotw' | 'eqsl') => !only || only.includes(k);
+  const tried = (k: 'lotw' | 'eqsl', err?: string) => { try { localStorage.setItem(`ditdahdeck.confCheck.${k}`, JSON.stringify({ at: Date.now(), err: err ?? '' })); } catch { /* full */ } };
+  if (want('lotw') && u.lotwUser && u.lotwPassword) {
+    try { const n = await pullLotw(u.lotwUser, u.lotwPassword); D.renderLog(); total += n; out.push(`LoTW: ${n} new`); tried('lotw'); } catch (e) { const m = failText(e); out.push(`LoTW: ${m}`); failed.push(`LoTW: ${m}`); tried('lotw', m); }
+  }
+  if (want('eqsl') && u.eqslPassword && (u.eqslUser || D.settings.myCall)) {
+    try { const n = await pullEqsl({ user: u.eqslUser || D.settings.myCall, password: u.eqslPassword, nickname: u.eqslNickname }); D.renderLog(); total += n; out.push(`eQSL: ${n} new`); tried('eqsl'); } catch (e) { const m = failText(e); out.push(`eQSL: ${m}`); failed.push(`eQSL: ${m}`); tried('eqsl', m); }
+  }
   if (!out.length) return 'Set up LoTW or eQSL in Settings → Accounts to check confirmations.';
-  try { localStorage.setItem('ditdahdeck.confCheck.v1', String(Date.now())); } catch { /* full */ }
+  if (total) D.log('info', `Confirmations: ${out.join(' · ')}`);
   if (!quiet || total) D.flash(`${total} new confirmation${total === 1 ? '' : 's'} (${out.join(' · ')})`);
+  else if (failed.length) D.flash(`Couldn't download confirmations (${failed.join(' · ')}). Trying again tomorrow.`, true); // once, then a day's wait
   return out.join(' · ');
 }
-// Every 6 hours (and a minute after start if it's been that long), when an account is set up.
-const confDue = () => Date.now() - Number(localStorage.getItem('ditdahdeck.confCheck.v1') || 0) > 6 * 3600_000;
-setTimeout(() => { if (confDue() && navigator.onLine) void checkConfirmations(true); }, 60_000);
-setInterval(() => { if (confDue() && navigator.onLine) void checkConfirmations(true); }, 30 * 60_000);
+/** The daily check: each service that's set up, turned on, and last tried more than a day ago (on Android, Wi-Fi only unless allowed). */
+function confDue(): ('lotw' | 'eqsl')[] {
+  const u = D.settings.uploads, a = u.confAuto ?? {};
+  if (platform === 'web' || !navigator.onLine) return [];
+  const net = (navigator as Navigator & { connection?: { type?: string } }).connection?.type;
+  if (platform === 'android' && !a.mobile && net === 'cellular') return [];
+  const last = (k: string) => { try { return Number(JSON.parse(localStorage.getItem(`ditdahdeck.confCheck.${k}`) ?? '{}').at) || Number(localStorage.getItem('ditdahdeck.confCheck.v1') || 0); } catch { return 0; } };
+  const out: ('lotw' | 'eqsl')[] = [];
+  if (a.lotw !== false && u.lotwUser && u.lotwPassword && Date.now() - last('lotw') > 86_400_000) out.push('lotw');
+  if (a.eqsl !== false && u.eqslPassword && Date.now() - last('eqsl') > 86_400_000) out.push('eqsl');
+  return out;
+}
+const confTick = () => { const due = confDue(); if (due.length) void checkConfirmations(true, due); };
+setTimeout(confTick, 60_000);
+setInterval(confTick, 30 * 60_000);
 setInterval(() => { if (platform === 'electron' && !D.settings.uploads.hold && D.settings.uploads.lotwAuto && D.settings.uploads.lotwLocation) void lotwUpload(true); }, 30 * 60_000);
 
 // Activation log files (every programme) + online-logbook catch-up
@@ -388,14 +437,11 @@ function renderUploadNote() {
   const u = D.settings.uploads;
   const parts: string[] = [];
   const pend = (w: UploadTarget) => D.qsos.filter((q) => !isUploaded(w, q.id)).length;
-  if (u.qrzKey) parts.push(`QRZ ${pend('qrz')}`);
-  if (u.clublogEmail && u.clublogApi) parts.push(`Club Log ${pend('clublog')}`);
-  if (u.wrlKey) parts.push(`World Radio League ${pend('wrl')}`);
-  if (u.eqslPassword) parts.push(`eQSL ${pend('eqsl')}`);
+  for (const x of apiTargets(u)) parts.push(`${TARGET_NAME[x.t]} ${pend(x.t)}`);
   if (platform === 'electron' && u.lotwLocation) parts.push(`LoTW ${pend('lotw')}`);
   $('#potaUpNote').textContent = parts.length
     ? `QSOs not yet uploaded: ${parts.join(' · ')}. QSOs logged without internet stay here until they're uploaded${navigator.onLine ? '.' : ' — you look offline right now.'}`
-    : 'No online logbooks set up (Settings → Accounts: QRZ, Club Log, World Radio League, eQSL, LoTW).';
+    : 'No online logbooks set up (Settings → Accounts: QRZ, Club Log, World Radio League, eQSL, HamQTH, Wavelog, Ham365, LoTW).';
   ($('#btnPotaUpload') as HTMLButtonElement).disabled = !parts.length;
 }
 function openActFiles(opts: { preselect?: ActGroup[]; title?: string } = {}) {
@@ -481,7 +527,7 @@ const qslNeed = initQslNeed({
   qsos: D.allQsos, confirmed: (q) => isLotwConfirmed(q) || isEqslConfirmed(q),
   dxccName: (q) => dxccOf(q.call)?.name ?? (q.dxcc ? `DXCC ${q.dxcc}` : null),
   loadDxcc, exportAdif: (list, name) => void D.saveAdif(list, name),
-  uploadedTo: (q) => (['qrz', 'clublog', 'wrl', 'eqsl', 'lotw'] as UploadTarget[]).filter((t) => isUploaded(t, q.id)).map((t) => ({ qrz: 'QRZ', clublog: 'Club Log', wrl: 'WRL', eqsl: 'eQSL', lotw: 'LoTW' } as Record<string, string>)[t] ?? t),
+  uploadedTo: (q) => (['qrz', 'clublog', 'wrl', 'eqsl', 'lotw', 'hamqth', 'wavelog', 'ham365'] as UploadTarget[]).filter((t) => isUploaded(t, q.id)).map((t) => ({ qrz: 'QRZ', clublog: 'Club Log', wrl: 'WRL', eqsl: 'eQSL', lotw: 'LoTW', hamqth: 'HamQTH', wavelog: 'Wavelog', ham365: 'Ham365' } as Record<string, string>)[t] ?? t),
   checkNow: () => checkConfirmations(false),
 });
 $('#btnQslNeed').addEventListener('click', () => void qslNeed.open());

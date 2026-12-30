@@ -186,6 +186,11 @@ function fillSettingsForm() {
   inp('#upQrzKey').value = u.qrzKey; inp('#upQrzAuto').checked = u.qrzAuto;
   inp('#upClEmail').value = u.clublogEmail; inp('#upClPass').value = u.clublogPassword; inp('#upClCall').value = u.clublogCall;
   inp('#upClApi').value = u.clublogApi; inp('#upClAuto').checked = u.clublogAuto;
+  inp('#upConfLotw').checked = u.confAuto?.lotw !== false; inp('#upConfEqsl').checked = u.confAuto?.eqsl !== false; inp('#upConfMobile').checked = !!u.confAuto?.mobile;
+  inp('#upHqLog').checked = !!u.hamqthLog; inp('#upHqCall').value = u.hamqthCall ?? ''; inp('#upHqAuto').checked = !!u.hamqthAuto;
+  inp('#upWlUrl').value = u.wavelogUrl ?? ''; inp('#upWlKey').value = u.wavelogKey ?? ''; inp('#upWlAuto').checked = !!u.wavelogAuto;
+  { const s = $('#upWlStation') as HTMLSelectElement; if (u.wavelogStation && ![...s.options].some((o) => o.value === u.wavelogStation)) s.add(new Option(u.wavelogStationName || `Station ${u.wavelogStation}`, u.wavelogStation)); s.value = u.wavelogStation ?? ''; }
+  inp('#upH365Call').value = u.ham365Call ?? ''; inp('#upH365Code').value = u.ham365Code ?? ''; inp('#upH365Auto').checked = !!u.ham365Auto;
   inp('#upWrlKey').value = u.wrlKey; inp('#upWrlAuto').checked = u.wrlAuto; inp('#upTilesKey').value = u.tilesKey ?? '';
   ($('#upWrlBook') as HTMLSelectElement).innerHTML = `<option value="">Default logbook</option>${u.wrlLogbook ? `<option value="${esc(u.wrlLogbook)}">${esc(u.wrlLogbookName || u.wrlLogbook)}</option>` : ''}`;
   ($('#upWrlBook') as HTMLSelectElement).value = u.wrlLogbook;
@@ -245,6 +250,7 @@ function fillSettingsForm() {
   const sets = offlineRefSets();
   $('#offRefsNote').textContent = sets.length ? `Saved: ${sets.map((x) => `${x.count} refs near ${latLonToGrid(x.lat, x.lon).slice(0, 4)} (${x.at.slice(0, 10)})`).join('; ')}` : 'Nothing saved yet.';
   ($('#sF8Depth') as HTMLSelectElement).value = String(D.settings.ft8.depth);
+  inp('#sAllModes').checked = !!D.settings.ft8.allModes;
   inp('#sF8Rep').value = String(D.settings.ft8.maxRepeats);
   inp('#sF8Skip').value = String(D.settings.ft8.skipMin ?? 30);
   inp('#sF8Queue').checked = D.settings.ft8.queueCallers !== false;
@@ -282,6 +288,7 @@ function fillSettingsForm() {
   ($('#sARate') as HTMLSelectElement).value = String(D.settings.audioRate || 0);
   inp('#sPwrWarn').value = D.settings.powerWarnW ? String(D.settings.powerWarnW) : '';
   inp('#sPwrDefault').value = D.settings.defaultPowerW ? String(D.settings.defaultPowerW) : '';
+  inp('#sMyRig').value = D.settings.myRig ?? ''; inp('#sMyAnt').value = D.settings.myAntenna ?? '';
   ($('#sStop') as HTMLSelectElement).value = String(D.settings.stopBits);
   ($('#sPoll') as HTMLSelectElement).value = D.settings.pollRate ?? 'normal';
   updateRigNote(); // after baud and stop bits: the G90's are fixed
@@ -421,7 +428,12 @@ function applySettingsForm(final: boolean) {
     lotwCall: inp('#upLotwCall').value.trim().toUpperCase(), lotwKeyPassword: '',
     lotwLocation: inp('#upLotwLoc').value.trim(), lotwTqslPath: inp('#upLotwPath').value.trim(), lotwAuto: inp('#upLotwAuto').checked, hold: inp('#upHold').checked,
     lotwUser: inp('#upLotwUser').value.trim().toUpperCase(), lotwPassword: inp('#upLotwPass').value,
-    tilesKey: inp('#upTilesKey').value.trim(), tilesSent: D.settings.uploads.tilesSent, parcSent: D.settings.uploads.parcSent };
+    tilesKey: inp('#upTilesKey').value.trim(), tilesSent: D.settings.uploads.tilesSent, parcSent: D.settings.uploads.parcSent,
+    hamqthLog: inp('#upHqLog').checked || undefined, hamqthCall: inp('#upHqCall').value.trim().toUpperCase() || undefined, hamqthAuto: inp('#upHqAuto').checked || undefined,
+    wavelogUrl: inp('#upWlUrl').value.trim() || undefined, wavelogKey: inp('#upWlKey').value.trim() || undefined, wavelogAuto: inp('#upWlAuto').checked || undefined,
+    wavelogStation: ($('#upWlStation') as HTMLSelectElement).value || undefined, wavelogStationName: ($('#upWlStation') as HTMLSelectElement).selectedOptions[0]?.textContent || undefined,
+    ham365Call: inp('#upH365Call').value.trim().toUpperCase() || undefined, ham365Code: inp('#upH365Code').value.trim() || undefined, ham365Auto: inp('#upH365Auto').checked || undefined,
+    confAuto: { lotw: inp('#upConfLotw').checked, eqsl: inp('#upConfEqsl').checked, mobile: inp('#upConfMobile').checked } };
   D.settings.events = D.readEvents();
   const qsoColsWas = `${D.settings.mapOpts.qsoColor}|${D.settings.mapOpts.qsoSelColor}`;
   D.settings.mapOpts = { spots: inp('#moSpots').checked, spotModes: ($('#moModes') as HTMLSelectElement).value as Settings['mapOpts']['spotModes'], labels: inp('#moLabels').checked, greyline: inp('#moGrey').checked,
@@ -467,6 +479,7 @@ function applySettingsForm(final: boolean) {
     skipMin: Math.max(1, Math.min(720, Number(inp('#sF8Skip').value) || 30)),
     colors: readColorTable(),
     queueCallers: inp('#sF8Queue').checked,
+    allModes: inp('#sAllModes').checked || undefined,
     queueWhen: ($('#sF8QWhen') as HTMLSelectElement).value === 'free' ? 'free' : 'now',
     logCommentOn: inp('#sF8CmtOn').checked,
     logComment: inp('#sF8Cmt').value.trim(),
@@ -508,9 +521,10 @@ function applySettingsForm(final: boolean) {
   D.settings.baudRate = Number(($('#sBaud') as HTMLSelectElement).value);
   { const w = Number(inp('#sPwrDefault').value); D.settings.defaultPowerW = Number.isFinite(w) && w > 0 ? Math.round(w * 10) / 10 : undefined; }
   { const w = Number(inp('#sPwrWarn').value); const nw = Number.isFinite(w) && w > 0 ? Math.round(w) : 0; if (nw !== (D.settings.powerWarnW ?? 0)) { D.settings.powerWarnW = nw; D.spotstableUi.powerAckW = 0; } }
-  // Both powers belong to the radio: kept in its profile as they're changed.
+  D.settings.myRig = inp('#sMyRig').value.trim() || undefined; D.settings.myAntenna = inp('#sMyAnt').value.trim() || undefined;
+  // Both powers, the rig and the antenna belong to the radio: kept in its profile as they're changed.
   { const ap = D.settings.profiles.find((p) => p.name === D.settings.activeProfile);
-    if (ap) { ap.defaultPowerW = D.settings.defaultPowerW ?? 0; ap.powerWarnW = D.settings.powerWarnW ?? 0; } }
+    if (ap) { ap.defaultPowerW = D.settings.defaultPowerW ?? 0; ap.powerWarnW = D.settings.powerWarnW ?? 0; ap.myRig = D.settings.myRig ?? ''; ap.myAntenna = D.settings.myAntenna ?? ''; } }
   { const pl = ($('#dLogPlace') as HTMLSelectElement).value === 'below' ? 'below' : 'right';
     if (pl !== (D.settings.logView.place ?? 'right')) { D.settings.logView.place = pl; $('#btnLogPlace').innerHTML = pl === 'below' ? `${icon('right')} Right` : `${icon('below')} Below`; queueMicrotask(D.applyPane); } }
   if (inp('#dTogether').checked !== D.settings.logView.together) {

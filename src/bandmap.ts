@@ -11,6 +11,8 @@ export interface BandMapOpts {
   worked: (sp: Spot) => boolean;
   onTune: (hz: number) => void;
   onSpot: (sp: Spot) => void;
+  /** Where you may transmit now (your privileges for the current mode), and the band's edges in your region. */
+  priv?: { ok: [number, number][]; edges: [number, number] | null; label: string };
 }
 
 const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -45,6 +47,18 @@ export function renderBandMap(el: HTMLElement, o: BandMapOpts) {
     ticks.push(`<div class="bm-tick" style="top:${y(f * 1000)}px"><span>${f % 1000 === 0 ? (f / 1000).toFixed(0) + ' MHz' : f.toLocaleString()}</span></div>`);
   }
   const segs = (PLAN[o.band.name] ?? []).map(([a, b, k]) => `<div class="bm-seg ${k}" style="top:${y(a * 1000)}px;height:${(b - a) * o.pxPerKhz}px" title="${k === 'cw' ? 'CW' : 'Digital'}"></div>`).join('');
+  // Your privileges for the mode you're in: a green bar where you may transmit, the rest of the band shaded; band edges marked.
+  let privHtml = '';
+  if (o.priv) {
+    const p = o.priv;
+    privHtml = p.ok.map(([a, b]) => `<div class="bm-priv" style="top:${y(Math.max(a, lo))}px;height:${(Math.min(b, hi) - Math.max(a, lo)) / 1000 * o.pxPerKhz}px" title="${esc(`You may transmit ${p.label} here: ${(a / 1e6).toFixed(3)}–${(b / 1e6).toFixed(3)} MHz`)}"></div>`).join('');
+    let at = lo;
+    for (const [a, b] of [...p.ok, [hi, hi] as [number, number]]) {
+      if (a > at) privHtml += `<div class="bm-nopriv" style="top:${y(at)}px;height:${(Math.min(a, hi) - at) / 1000 * o.pxPerKhz}px" title="${esc(`Outside your ${p.label} privileges`)}"></div>`;
+      at = Math.max(at, b);
+    }
+    if (p.edges) for (const e of p.edges) if (e >= lo && e <= hi) privHtml += `<div class="bm-edge" style="top:${y(e)}px" title="Band edge in your region: ${(e / 1e6).toFixed(3)} MHz"></div>`;
+  }
   // Labels: sorted by frequency, pushed down to avoid overlaps, with a leader line to the true frequency.
   const inBand = o.spots.filter((s) => s.freqHz >= lo && s.freqHz <= hi).sort((a, b) => a.freqHz - b.freqHz);
   let nextFree = -Infinity;
@@ -61,7 +75,7 @@ export function renderBandMap(el: HTMLElement, o: BandMapOpts) {
   const vfo = o.vfoHz && o.vfoHz >= lo && o.vfoHz <= hi
     ? `<div class="bm-vfo" style="top:${y(o.vfoHz)}px"><span>${(o.vfoHz / 1000).toFixed(1)}</span></div>` : '';
   const prevScroll = el.scrollTop;
-  el.innerHTML = `<div class="bm-inner" style="height:${Math.max(height, nextFree + 10)}px">${segs}${ticks.join('')}${labels}${vfo}<div class="bm-hit"></div></div>`;
+  el.innerHTML = `<div class="bm-inner" style="height:${Math.max(height, nextFree + 10)}px">${privHtml}${segs}${ticks.join('')}${labels}${vfo}<div class="bm-hit"></div></div>`;
   el.scrollTop = prevScroll;
   // Keep the VFO in view unless the operator scrolled in the last 20 s.
   if (o.vfoHz && vfo && Date.now() - userScrolledAt > 20_000 && Math.abs(o.vfoHz - lastAutoVfo) > 200) {

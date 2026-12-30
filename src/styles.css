@@ -1136,6 +1136,8 @@ button.on .pill { background: #111; color: var(--accent); }
 .js8rx .js8calls { border-left: 1px solid var(--line); }
 .js8h { display: flex; align-items: center; gap: 8px; padding: 3px 8px; font-size: 12px; color: var(--dim); border-bottom: 1px solid var(--line); }
 .js8h .mini { margin-left: auto; font-size: 11px; width: auto; padding: 0 6px; }
+.js8h select.mini + .mini { margin-left: 0; }
+.js8h select.mini { height: 20px; }
 #js8Act, #js8Calls { overflow: auto; flex: 1 1 0; min-height: 0; }
 .js8line { display: grid; grid-template-columns: 4.2em 3.4em 3.2em minmax(0, 1fr); gap: 6px; padding: 2px 8px; font-size: 13px; cursor: pointer; border-bottom: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
 .js8line:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
@@ -2179,3 +2181,24 @@ tr.flashrow td { animation: flashrow 2.4s ease-out; }
   .app > .body { min-height: 260px; }
   .app.ft8mode > .ft8 { min-height: 680px; }
 }
+
+/* Settings → Advanced → Diagnostics: the phone's USB sound card tools stand apart from the bug-report buttons */
+.diagusb { padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--line, #2a333d); }
+
+/* Spots you couldn't answer (outside your privileges): faded */
+#spotRows tr.nopriv { opacity: .42; }
+#spotRows tr.nopriv:hover { opacity: .8; }
+/* The antenna while activating, on the Activate page's "What I'm activating" */
+.actant { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); margin: 0; flex: 1 1 200px; }
+.actant input { flex: 1; min-width: 0; height: 28px; }
+/* Typing a frequency into the display (desktop: click the frequency) */
+.freqedit { position: absolute; z-index: 30; font: 600 var(--fs-freq, 34px)/1 var(--mono); padding: 0 6px; border-radius: 6px;
+  background: var(--bg2, #0d1217); color: var(--text); border: 1px solid var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 25%, transparent); }
+.freq.editing { visibility: hidden; }
+
+/* Band map: where you may transmit for the mode you're in, the rest shaded, the band edges */
+.bm-priv { position: absolute; left: 60px; width: 4px; background: var(--good); opacity: .8; border-radius: 2px; }
+.bm-nopriv { position: absolute; left: 0; right: 0; background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--bad, #ff5c5c) 10%, transparent) 6px 8px); pointer-events: none; }
+.bm-edge { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--bad, #ff5c5c); opacity: .7; }
+/* Beside the frequency: outside your privileges */
+.privmark { align-self: center; font-size: 11px; font-weight: 700; color: var(--bad, #ff5c5c); border: 1px solid currentColor; border-radius: 6px; padding: 1px 6px; white-space: nowrap; cursor: help; }

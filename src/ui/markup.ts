@@ -34,7 +34,8 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="freqwrap">
       <span class="vfo-tag" id="vfoTag">A</span>
       <span class="splitbadge" id="splitBadge" hidden title="The radio is in split: it transmits on the other VFO">SPLIT</span>
-      <div class="freq" id="freq" title="Scroll, drag, or tap a digit. ↑/↓ tune, ←/→ change step"></div>
+      <div class="freq" id="freq"></div>
+      <span class="privmark" id="privMark" hidden role="status"></span>
       <div class="stepbtns">
         <button class="sm" data-tune="1" aria-label="Up">${icon('up')}</button>
         <button class="sm" data-tune="-1" aria-label="Down">${icon('down')}</button>
@@ -209,6 +210,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="row">
       <button type="button" class="sm" id="btnAddAct">+ Add reference</button>
       <button type="button" class="sm" id="btnNearMe" title="Use GPS to find parks, summits and sites you can activate here">${icon('pin')} What can I activate here?</button>
+      <label class="actant" title="Saved with each QSO while activating (MY_ANTENNA in ADIF). Blank = the antenna in Settings → Radio.">Antenna here <input id="actAntenna" maxlength="60" placeholder="as in Settings" /></label>
       <button type="button" class="sm" id="btnMapHere" title="Download the map about 8 km around where you are, so it works if the signal goes">${icon('map')} Save map here</button>
     </div>
     </div></div>
@@ -285,7 +287,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="hellrx" data-wfm="hell"><canvas id="hellCanvas" height="84"></canvas></div>
     <div class="wsprrx" id="wsprRx" data-wfm="wspr"></div>
     <div class="js8rx" data-wfm="js8">
-      <div class="js8act"><div class="js8h"><b>Band activity</b><button class="mini" id="js8ClearAct" title="Clear">Clear</button></div><div id="js8Act" class="mono"></div></div>
+      <div class="js8act"><div class="js8h"><b>Band activity</b><select id="js8Order" class="mini" aria-label="Order" title="By frequency: each offset with its last three messages, as JS8Call does. By time: every message in the order heard, newest at the bottom."><option value="freq">By frequency</option><option value="time">By time</option></select><button class="mini" id="js8ClearAct" title="Clear">Clear</button></div><div id="js8Act" class="mono"></div></div>
       <div class="js8calls"><div class="js8h"><b>Calls heard</b></div><div id="js8Calls"></div></div>
     </div>
     <div class="psktx js8tx" data-wfm="js8">
@@ -418,7 +420,39 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <div class="row"><button type="button" class="sm" id="btnPotaParc">Upload ticked PARC logs</button></div>
     </section>
     <section id="potaTiles" class="potaup" hidden>
-      <h3>Tiles on the Air</h3>
+      <h3>Confirmations</h3>
+    <div class="row">
+      <label><span><input type="checkbox" id="upConfLotw" /> Download LoTW confirmations once a day</span></label>
+      <label><span><input type="checkbox" id="upConfEqsl" /> Download eQSLs received once a day</span></label>
+      <label title="On the phone or tablet, also when it's on mobile data (otherwise only on Wi-Fi)"><span><input type="checkbox" id="upConfMobile" /> Also over mobile data</span></label>
+    </div>
+    <p class="hint">Quietly, when DitDahDeck starts (if the last check was over a day ago) and once a day while it's open: only what's new since the last check. A failed check (sign-in, site down) says so once and tries again the next day. Needs the LoTW website login or the eQSL account below.</p>
+    <h3>HamQTH logbook</h3>
+    <div class="row">
+      <label><span><input type="checkbox" id="upHqLog" /> Use my HamQTH logbook</span></label>
+      <label class="grow" title="Only if the log isn't your HamQTH login's (another call you manage there)">Log's callsign <input id="upHqCall" autocapitalize="characters" autocomplete="off" placeholder="your HamQTH login" /></label>
+      <label><span><input type="checkbox" id="upHqAuto" /> Upload each QSO</span></label>
+    </div>
+    <p class="hint">Uses the HamQTH login or API key under Callsign lookups. One QSO at a time, as you log (HamQTH asks apps not to send thousands at once: upload an old log on hamqth.com instead).</p>
+    <h3>Wavelog / Cloudlog</h3>
+    <div class="row">
+      <label class="grow">Address <input id="upWlUrl" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://log.example.com" /></label>
+      <label class="grow">API key (read+write) <input id="upWlKey" type="password" autocomplete="off" placeholder="Wavelog → your account → API keys" /></label>
+    </div>
+    <div class="row">
+      <label class="grow">Station location <select id="upWlStation"><option value="">Load them first</option></select></label>
+      <button type="button" class="sm" id="btnWlStations" style="align-self:flex-end">Load station locations</button>
+      <label><span><input type="checkbox" id="upWlAuto" /> Upload each QSO</span></label>
+      <span class="hint" id="wlNote"></span>
+    </div>
+    <h3>Ham365 / HRDLOG.net</h3>
+    <div class="row">
+      <label class="grow">Callsign <input id="upH365Call" autocapitalize="characters" autocomplete="off" placeholder="your callsign" /></label>
+      <label class="grow" title="HRDLOG emails it to you when you register (it's not your password)">Upload code <input id="upH365Code" type="password" autocomplete="off" /></label>
+      <label><span><input type="checkbox" id="upH365Auto" /> Upload each QSO</span></label>
+    </div>
+    <p class="hint">Ham365 and HRDLOG.net share one logbook. The upload code is in the email from HRDLOG when you registered (Ham365 → your account shows it too).</p>
+    <h3>Tiles on the Air</h3>
       <p class="hint" id="potaTilesNote"></p>
       <div class="row"><button type="button" class="sm" id="btnPotaTiles">Send ticked tiles to Tiles…</button></div>
     </section>
@@ -620,6 +654,10 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow" title="How often DitDahDeck reads the radio (frequency, mode, meters). Slower suits Bluetooth, a busy USB hub or an older radio; faster gives quicker meters. PTT and frequency changes always go ahead of reads. Takes effect the next time you connect">Polling <select id="sPoll"><option value="normal">Normal</option><option value="fast">Fast (200 ms)</option><option value="slow">Slow (500 ms)</option><option value="vslow">Very slow (1 s)</option></select></label>
       <label class="grow" id="sSlotWrap">CW buffer memory (Yaesu) <select id="sSlot">${[1, 2, 3, 4, 5].map((n) => `<option>${n}</option>`).join('')}</select></label>
     </div>
+    <div class="row">
+      <label class="grow" title="Saved with each QSO (MY_RIG in ADIF). Blank = the radio picked above. Kept per radio profile.">Rig for the log <input id="sMyRig" maxlength="60" placeholder="the radio above" /></label>
+      <label class="grow" title="Saved with each QSO (MY_ANTENNA in ADIF), e.g. EFHW at 30 ft. Kept per radio profile; the Activate page can set another one for an activation.">Antenna <input id="sMyAnt" maxlength="60" placeholder="e.g. EFHW at 30 ft" /></label>
+    </div>
     <div id="netBox" class="row" hidden>
       <label class="grow" title="The computer running rigctld or FLRig (localhost is this one), or the FlexRadio itself: its address on the network">Host <input id="nrHost" placeholder="localhost or 192.168.1.20" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
       <label style="width:110px">Port <input id="nrPort" type="number" min="1" max="65535" /></label>
@@ -708,6 +746,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button type="button" class="sm" id="ckTest" style="align-self:flex-end" title="Play a short test with the sidetone (nothing is transmitted)">Test sidetone</button>
     </div>
     <p class="hint">Keyboard: [ or Z = dit, ] or X = dah, Space = straight key. MIDI: note 1 = dit, note 2 = dah, other notes = straight key. Your key keys the sidetone and CW practice; DitDahDeck doesn't key the radio from a paddle, so plug the paddle into the radio for on-air sending (its own keyer).</p>
+    <div class="row"><label class="inl" title="Normally modes the radio in Settings → Radio can't use are greyed out in the Digital screen's mode menu (the QMX can't send PSK, say), with the reason on hover"><input type="checkbox" id="sAllModes" /> Show every digital mode, even ones this radio can't use</label></div>
     <h3>FT8</h3>
     <div class="row">
       <label class="grow">Decode depth <select id="sF8Depth"><option value="1">Fast</option><option value="2">Normal</option><option value="3">Deep</option></select></label>

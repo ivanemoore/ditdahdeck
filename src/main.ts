@@ -33,7 +33,7 @@ import { askBatteryExempt, buildFccAndroid, isAndroid, keepingRunning, openUrl, 
 import { initStartupNotices } from './ui/startnotices';
 import { initEventsEditor } from './ui/eventseditor';
 import { crashNotice, desktopNotify, initDesktop, macChecks, showChecks } from './desktop';
-import { showKeypad } from './ui/keypad';
+import { showKeypad, typedHz } from './ui/keypad';
 import { checkUpdates, noticeUpdated } from './ui/updatebar';
 import { initPhone } from './ui/phone';
 import { eventsFor, isActive, newEvent, progress, progressLabel, stillNeeds, upgradeEvents, type EventDef } from './events';
@@ -56,9 +56,11 @@ import { Alerter, notify, parseActivatedParks, reasonKind } from './alerts';
 import { PskReporter } from './net/pskreporter';
 import { parse as parseFt8 } from './ft8/messages';
 import { dxccOf, loadDxcc } from './dxcc';
-import { httpGetJson, httpRequest, udpSend } from './platform';
+import { httpDate, httpGetJson, httpRequest, udpSend } from './platform';
+import { digiModeNotes, type DigiMenuMode } from './radio/abilities';
+import { clockFixHint, clockIsOff, describeOffset, measureClock, type ClockResult } from './clock';
 import { gridToLatLon, latLonToGrid } from './geo';
-import { privilegeProblem, txKindOf, type TxKind } from './privileges';
+import { KIND_LABEL, licenceName, privilegeProblem, privilegeRanges, txKindOf, type TxKind } from './privileges';
 import { buildSettingsNav, type SettingsNav } from './ui/settingsnav';
 import { cwHelp, showHelp, ssbHelp } from './ui/help';
 import { Sidetone } from './cw/sidetone';
@@ -299,7 +301,49 @@ const openKeypad = () => showKeypad({
   pickBand: (b) => { const sel = $('#rigBand') as HTMLSelectElement; sel.value = b; sel.dispatchEvent(new Event('change')); },
   tap: () => { if (settings.phone.haptics && isAndroid()) phone?.buzz('log'); },
 });
+/** Type a frequency straight into the display: MHz (14.074) or kHz (14074); Enter tunes, Esc or clicking away cancels. */
+function editFreqInline() {
+  if (document.querySelector('.freqedit')) return;
+  if (!radio || !st.connected) { openKeypad(); return; } // no radio: the number pad says why
+  const box = document.createElement('input');
+  box.className = 'freqedit mono';
+  box.setAttribute('aria-label', 'Frequency (MHz or kHz)');
+  box.autocomplete = 'off'; box.spellcheck = false; box.inputMode = 'decimal';
+  box.value = (st.freqHz / 1e6).toFixed(6).replace(/0{1,3}$/, '');
+  const r = freqEl.getBoundingClientRect(), pr = freqEl.offsetParent?.getBoundingClientRect() ?? { left: 0, top: 0 };
+  Object.assign(box.style, { left: `${r.left - pr.left}px`, top: `${r.top - pr.top}px`, width: `${Math.max(r.width, 180)}px`, height: `${r.height}px` });
+  (freqEl.offsetParent ?? document.body).append(box);
+  freqEl.classList.add('editing');
+  box.focus(); box.select();
+  let done = false;
+  const finish = (go: boolean) => {
+    if (done) return;
+    done = true;
+    const hz = typedHz(box.value);
+    box.remove(); freqEl.classList.remove('editing');
+    if (!go) return;
+    if (!hz) { flash('Type a frequency in MHz (14.074) or kHz (14074)', true); return; }
+    void radio?.setFrequency(hz).catch((e: Error) => log('err', e.message));
+  };
+  box.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
+  });
+  box.addEventListener('blur', () => finish(false));
+}
+freqEl.title = 'Click to type a frequency (MHz or kHz). Scroll or drag a digit up and down to tune by it; ⌘/Ctrl-click a digit to make it the step for the arrow keys.';
+/** CW, data or phone: what you'd be sending now (the radio's mode, and whether you're on the Digital screen). */
+function txKindNow(): TxKind { let bg = false; try { bg = !!bgDigi; } catch { /* not set up yet (start-up) */ } return txKindOf(st.mode, settings.ft8Mode || bg); }
+/** Beside the frequency: a warning when you're outside your privileges for the mode you're in (or the band). */
+function renderPrivMark(hz: number) {
+  const el = document.getElementById('privMark');
+  if (!el) return;
+  const why = st.connected && hz && settings.rig !== 'manual' ? privilegeProblem(settings.licence, hz, st.mode, txKindNow()) : null;
+  el.hidden = !why;
+  if (why) { el.textContent = '⚠ Outside privileges'; el.title = why; }
+}
 function renderFreq(hz: number) {
+  renderPrivMark(hz);
   const s = String(Math.max(0, hz)).padStart(8, '0');
   const n = s.length;
   let html = '';
@@ -371,6 +415,8 @@ freqEl.addEventListener('pointerup', (e) => {
   clearTimeout(drag.hold);
   if (!drag.moved) {
     const d = (e.target as HTMLElement).closest<HTMLElement>('.d');
+    // With a mouse, a click types a frequency in place (⌘/Ctrl-click a digit still makes it the tuning step).
+    if (!drag.touch && !(e.metaKey || e.ctrlKey)) { drag = null; editFreqInline(); return; }
     if (d) {
       const r = d.getBoundingClientRect();
       if (drag.place === step) void tuneBy((e.clientY < r.top + r.height / 2 ? 1 : -1) * step);
@@ -531,6 +577,62 @@ void window.ditdahdeckNative?.txResetTaken?.().then((r) => {
   document.body.append(bar);
   if (settings.rig !== 'manual') setTimeout(() => void radioconnectUi.connectRadio(false), 800);
 }).catch(() => undefined);
+// ---- The Digital screen's mode menu: modes this radio can't use greyed out, with the reason (radio/abilities.ts) ----
+function applyDigiModeLimits() {
+  const sel = document.getElementById('f8Mode') as HTMLSelectElement | null;
+  if (!sel) return;
+  const maxW = radio && st.connected ? radio.caps.maxPowerW : settings.rig === 'manual' ? settings.manualRig?.maxW : undefined;
+  const notes = settings.ft8.allModes ? {} : digiModeNotes({ rig: settings.rig, manualModes: settings.manualRig?.modes, platform, maxW });
+  for (const o of [...sel.options]) {
+    o.dataset.label ??= o.textContent ?? '';
+    o.dataset.tip ??= o.title;
+    const n = notes[o.value as DigiMenuMode];
+    o.disabled = !!n?.off && o.value !== sel.value;
+    o.textContent = n?.off ? `${o.dataset.label} (not on this radio)` : o.dataset.label;
+    o.title = [n?.off, n?.warn, o.dataset.tip].filter(Boolean).join('. ');
+  }
+}
+// Checked just before the menu opens, so it always matches the radio set up now.
+for (const ev of ['pointerdown', 'focus', 'keydown']) document.getElementById('f8Mode')?.addEventListener(ev, applyDigiModeLimits);
+setTimeout(applyDigiModeLimits, 0);
+// ---- Clock check: warn when this device's clock is more than a second off (FT8, FT4, JS8 and WSPR need it right) ----
+let clockRes: ClockResult | null = null;
+let clockBusy = false;
+let clockBarShown = false;
+const clockOs = (): Parameters<typeof clockFixHint>[0] => (platform === 'android' ? 'android' : /Mac/.test(navigator.platform) ? 'mac' : /Win/.test(navigator.platform) ? 'windows' : /Linux/.test(navigator.platform) ? 'linux' : 'other');
+function showClockBar(r: ClockResult) {
+  if (clockBarShown || document.querySelector('.clockbar')) return;
+  clockBarShown = true;
+  const bar = document.createElement('div');
+  bar.className = 'updbar clockbar';
+  bar.innerHTML = `<span><b>This device's clock is about ${esc(describeOffset(r))}.</b> FT8, FT4, JS8 and WSPR need it within a second, or other stations won't decode you. ${esc(clockFixHint(clockOs()))} (Or use Time sync on the FT8 screen once decodes come in.)</span><button type="button" class="sm" data-k="again">Check again</button><button type="button" class="sm" data-k="ok">OK</button>`;
+  bar.addEventListener('click', (e) => {
+    const k = (e.target as HTMLElement).closest<HTMLElement>('[data-k]')?.dataset.k;
+    if (!k) return;
+    bar.remove();
+    if (k === 'again') { clockBarShown = false; void checkClock(true); }
+  });
+  document.body.append(bar);
+}
+/** Measure the clock (the apps only: a browser can't read the time from the reply). */
+async function checkClock(say = false) {
+  if (platform === 'web' || clockBusy || !navigator.onLine) return;
+  clockBusy = true;
+  try {
+    const r = await measureClock(() => httpDate('https://www.ditdahdeck.com/robots.txt'));
+    if (!r) { if (say) flash('Couldn\'t check the clock (no internet?)', true); return; }
+    clockRes = r;
+    log('info', `Clock check: ${clockIsOff(r) ? `about ${describeOffset(r)}` : 'right to within a second'} (between ${(r.lo / 1000).toFixed(2)} and ${(r.hi / 1000).toFixed(2)} s)`);
+    if (clockIsOff(r)) showClockBar(r); else if (say) flash('The clock is right (within a second)');
+  } finally { clockBusy = false; }
+}
+/** Before FT8/FT4/JS8/WSPR transmit: check again if the last check is over an hour old, and warn if it was off. */
+function clockBeforeTx() {
+  if (clockRes && clockIsOff(clockRes)) showClockBar(clockRes);
+  if (!clockRes || Date.now() - clockRes.at > 3600_000) void checkClock();
+}
+setTimeout(() => void checkClock(), 8000);
+setInterval(() => void checkClock(), 6 * 3600_000);
 // Heartbeat for the desktop app's transmit watchdog (electron/main.cjs): transmitting = PTT asked for, or the radio says so.
 if (window.ditdahdeckNative?.txBeat) setInterval(() => window.ditdahdeckNative?.txBeat?.(!!txTimer || (st.connected && st.tx)), 1000);
 // ? help for the screen you're on: SSB or CW (the Digital screen has its own).
@@ -837,6 +939,7 @@ setInterval(() => {
 // mappane: src/ui/mappane.ts
 type mappaneUiT = ReturnType<typeof initMapPane>;
 const mappaneUi: mappaneUiT = initMapPane({
+  privFor: (band) => { const kind = txKindNow(); const r = privilegeRanges(settings.licence, band, kind); return { ...r, label: `${settings.licence ? `${licenceName(settings.licence)} ` : ''}${KIND_LABEL[kind]}` }; },
   get SIG_COLORS() { return SIG_COLORS; },
   get allQsos() { return allQsos; },
   get filteredLog() { return logbookpaneUi.filteredLog; },
@@ -1203,6 +1306,7 @@ function labelRigBand(...a: Parameters<spotstableUiT['labelRigBand']>): ReturnTy
 function onRadioBand(...a: Parameters<spotstableUiT['onRadioBand']>): ReturnType<spotstableUiT['onRadioBand']> { return spotstableUi.onRadioBand(...a); }
 async function powerOk(...a: Parameters<spotstableUiT['powerOk']>): ReturnType<spotstableUiT['powerOk']> {
   if (!privOk(a[0] === 'CW' ? 'cw' : 'data')) return false;
+  if (a[0] !== 'CW') clockBeforeTx();
   return spotstableUi.powerOk(...a);
 }
 function radioBandList(...a: Parameters<spotstableUiT['radioBandList']>): ReturnType<spotstableUiT['radioBandList']> { return spotstableUi.radioBandList(...a); }
@@ -1795,7 +1899,7 @@ function currentProfile(name: string): RigProfile {
     ft8Level: settings.ft8.level, cqMod: settings.ft8.cqMod, vkSource: settings.vk.source, catPort: { ...settings.catPort },
     manualRig: settings.rig === 'manual' && settings.manualRig ? { ...settings.manualRig } : undefined,
     netRig: isNetRig(settings.rig) && settings.netRig ? { ...settings.netRig } : undefined, civAddr: isIcom(settings.rig) || isXiegu(settings.rig) ? settings.civAddr : undefined,
-    defaultPowerW: settings.defaultPowerW ?? 0, powerWarnW: settings.powerWarnW ?? 0 };
+    defaultPowerW: settings.defaultPowerW ?? 0, powerWarnW: settings.powerWarnW ?? 0, myRig: settings.myRig ?? '', myAntenna: settings.myAntenna ?? '' };
 }
 function renderProfiles() {
   const sel = $('#profSel') as HTMLSelectElement;
@@ -1825,6 +1929,8 @@ async function applyProfile(name: string) {
   // Profiles saved before these were per radio keep the current values.
   if (p.defaultPowerW !== undefined) settings.defaultPowerW = p.defaultPowerW > 0 ? p.defaultPowerW : undefined;
   if (p.powerWarnW !== undefined && p.powerWarnW !== (settings.powerWarnW ?? 0)) { settings.powerWarnW = p.powerWarnW; spotstableUi.powerAckW = 0; }
+  if (p.myRig !== undefined) settings.myRig = p.myRig || undefined;
+  if (p.myAntenna !== undefined) settings.myAntenna = p.myAntenna || undefined;
   save(settings);
   ft8.applySettings();
   renderProfiles();
@@ -1855,6 +1961,7 @@ $('#btnProfSave').addEventListener('click', () => {
   p.vkSource = ($('#sVkSrc') as HTMLSelectElement).value as RigProfile['vkSource'];
   { const w = Number(inp('#sPwrDefault').value); p.defaultPowerW = Number.isFinite(w) && w > 0 ? Math.round(w * 10) / 10 : 0; }
   { const w = Number(inp('#sPwrWarn').value); p.powerWarnW = Number.isFinite(w) && w > 0 ? Math.round(w) : 0; }
+  p.myRig = inp('#sMyRig').value.trim(); p.myAntenna = inp('#sMyAnt').value.trim();
   settings.profiles = [...settings.profiles.filter((x) => x.name !== name), p];
   settings.activeProfile = name;
   save(settings); renderProfiles();
@@ -2101,7 +2208,7 @@ async function updateQso(id: string, f: QsoFields): Promise<boolean> {
   qsos = qsos.slice(); qsos[i] = q;
   saveLog(qsos);
   renderLog();
-  flash(`Updated ${q.call}${isUploaded('qrz', id) || isUploaded('clublog', id) || isUploaded('wrl', id) ? ' (already uploaded: fix it there too)' : ''}`);
+  flash(`Updated ${q.call}${(['qrz', 'clublog', 'wrl', 'hamqth', 'wavelog', 'ham365'] as const).some((t) => isUploaded(t, id)) ? ' (already uploaded: fix it there too)' : ''}`);
   offerUndo();
   return true;
 }
@@ -2210,6 +2317,11 @@ function placeActEditor() {
   // It lives on the Activate page (it used to be in Settings → Station too).
   if ($('#actEditor').parentElement?.id !== 'avSetup') { $('#avSetup').append($('#actEditor')); renderActRows(settings.activations); }
 }
+// The antenna while activating (saved with each QSO as MY_ANTENNA; blank = the one in Settings → Radio).
+{ const ant = inp('#actAntenna');
+  ant.value = settings.activationAntenna ?? '';
+  ant.placeholder = settings.myAntenna ? `${settings.myAntenna} (Settings)` : 'as in Settings';
+  ant.addEventListener('input', () => { settings.activationAntenna = ant.value.trim() || undefined; save(settings); }); }
 function applyActEdits() {
   if (!actEditorOnActivate()) return;
   const next = settingsdialogUi.readActRows();
@@ -2402,10 +2514,12 @@ setTimeout(() => setup.maybeFirstRun(), 400);
 {
   const sec = document.createElement('div');
   sec.innerHTML = `<h3>Diagnostics</h3>
-    ${platform === 'android' ? `<div class="row"><b>Radio's USB sound card</b><span class="hint">If the radio keys up but puts out no power from this device, its sound chip's own playback volume may be off or muted (a computer sets it; Android doesn't). Check reads it; Set to full unmutes it and turns it up. The radio's audio stops for a second and comes back.</span></div>
+    ${platform === 'android' ? `<div class="diagusb"><div class="row"><b>Radio's USB sound card</b><span class="hint">If the radio keys up but puts out no power from this device, its sound chip's own playback volume may be off or muted (a computer sets it; Android doesn't). Check reads it; Set to full unmutes it and turns it up. The radio's audio stops for a second and comes back.</span></div>
     <div class="row"><label>Use <select id="usbCardSel"><option value="">The first USB sound card</option></select></label><span class="hint">With two plugged in (the radio's own and a Digirig on its DATA jack, say), pick the one for the radio's audio.</span></div>
     <div class="row"><button type="button" class="sm" id="btnUsbVolCheck">Check</button><button type="button" class="sm" id="btnUsbVolSet">Set to full</button></div>
-    <pre class="hint" id="usbVolOut" hidden style="white-space:pre-wrap"></pre>` : ''}
+    <pre class="hint" id="usbVolOut" hidden style="white-space:pre-wrap"></pre></div>` : ''}
+    ${platform !== 'web' ? `<div class="row"><button type="button" class="sm" id="btnClock" title="Compare this device's clock with the time from DitDahDeck's website (it's also checked at start-up and before FT8/FT4/JS8/WSPR transmit)">Check the clock</button><span class="hint">FT8, FT4, JS8 and WSPR need the clock within a second.</span></div>` : ''}
+    <div class="row diagrep"><b>Bug reports</b></div>
     <div class="row"><button type="button" class="sm" id="btnDiagCopy" title="Copy the same report to paste into a GitHub issue or an email (passwords, keys and email addresses left out)">Copy diagnostics</button><button type="button" class="sm" id="btnDiag">Save diagnostics report…</button><button type="button" class="sm" id="btnDiagClear">Clear the error list</button><span class="hint" id="diagNote"></span></div>
     <p class="hint">For bug reports: one text file with the app version, your radio and audio devices, recent errors, the CAT log and your settings, with passwords, API keys and email addresses taken out. Errors are only kept on this device; nothing is sent anywhere unless you send the file yourself.</p>`;
   settingsPane('field').append(...sec.children);
@@ -2460,6 +2574,7 @@ setTimeout(() => setup.maybeFirstRun(), 400);
     });
     return text;
   };
+  document.getElementById('btnClock')?.addEventListener('click', () => void checkClock(true));
   $('#btnDiagCopy').addEventListener('click', async (e) => {
     const b = e.currentTarget as HTMLButtonElement;
     const say = (t: string) => { b.textContent = t; setTimeout(() => { b.textContent = 'Copy diagnostics'; }, 2500); };
