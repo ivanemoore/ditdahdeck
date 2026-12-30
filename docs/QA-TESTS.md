@@ -116,6 +116,7 @@ test:layout` also saves a screenshot of every layout scene to look over.
 
 | Check | How | Caught |
 |---|---|---|
+| Heard me (on/off and its time window) comes back after a restart | browser test (comes back as you left it) | Dec 2026: asked for |
 | A single rejected poll ("Radio rejected TX;") is a note; three in a row is an error, then about once a minute | `tests/pollfail.ts` | Dec 2026: one TX; rejected while the FT-710 changed power/frequency for WSPR showed as an error |
 | Android plugin listeners work whether Capacitor's addListener returns the handle or a Promise; nothing chains `.catch` onto addListener | `tests/pluginlisten.ts` | Dec 2026: Android FCC download failed with "addListener(...).catch is not a function" |
 | Packaging refuses to run without a built dist/ (or one from another version) | `scripts/check-dist.cjs` (electron-builder beforePack) | Dec 2026: a local Linux build had a blank window (dist/index.html not in the package) |

@@ -21,9 +21,9 @@ Tiles upload; update notices wait for the published release.
 - **Testers first:** fixes for what beta testers report (Play closed test and GitHub issues).
 - **Linux: done** (Dec 26): CAT and FT8 (heard on PSK Reporter) with the G90 on a real Linux laptop; the "early" notice is gone.
 - **PARC: done for 1.0** (Dec 27): the PARC API (key, direct spots and log upload) is switched off and its key hidden in Settings until PARC (Laurent F5PYI) is happy with it; PARC spots go through Spothole or a DX cluster, and PARC logs are uploaded on PARC's site.
-- **Fixed after beta.7, to confirm on the Mac:** the waterfall sometimes listened to the Mac's microphone at start-up
-  instead of the radio's USB audio (it now never falls back to a computer's microphone by itself).
 - **Not yet tried on air:** the transmit time limits and the desktop watchdog; Hound mode with a real DXpedition.
+- **Confirmed Dec 29:** on the Mac, the waterfall uses the FT-710's USB audio at start-up and never falls back to the
+  Mac's microphone.
 - **Confirmed Dec 28:** the Band activity filters and the NEW PARK / NEW SUMMIT tags on the air; Put in an activation
   → Tiles QSOs sent to Tiles on the Air; on the Mac (local build after beta.7): the layout and filters
   coming back after a restart, FT8 waiting for a busy station's 73 / CQ, the station you're working on the map without
@@ -124,9 +124,6 @@ wspr.rocks list aren't supported yet:
 - **WSPR-15** (15-minute cycles) is old and hardly used now; FST4W-900 replaced it. Not planned unless asked for.
 
 ## Other ideas
-- **Keep "Heard me" across a restart.** Whether the map's Heard me is on and how far back it looks (1–60 minutes)
-  go with the layout and filters kept on quitting (src/viewstate.ts, per device) and come back on launch; Reset layout
-  clears them too.
 - **Map: the "Zoom in to see not-worked grids" note is too big.** Show it as a small ? next to the refresh button
   instead (hover or tap for the note), only while the grids are hidden for being too many to draw.
 - **The right digital frequencies for the user's region.** The band frequencies DitDahDeck tunes to for FT8, FT4,

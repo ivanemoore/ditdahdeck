@@ -1,5 +1,6 @@
 // "Heard me": who has reported hearing you lately (PSK Reporter receivers and RBN skimmers), on the map, and for the
 // call roster's "Hrd me" column. (Moved out of main.ts.)
+import { viewGet, viewSet } from '../viewstate';
 import L from 'leaflet';
 import { baseCall } from '../lookup/callbook';
 import { distanceMiles, greatCircle } from '../geo';
@@ -117,7 +118,17 @@ export function initHeard(d: HeardDeps) {
     if (on) { void refreshHeard(); heardTimer = setInterval(() => void refreshHeard(), 60_000); }
     else { heardLayer?.remove(); heardLayer = null; $('#heardInfo').textContent = ''; $('#btnHeard').title = HEARD_TITLE; }
   });
-  $('#heardWin').addEventListener('change', () => void refreshHeard());
+  $('#heardWin').addEventListener('change', () => { saveHeardView(); void refreshHeard(); });
+  // Kept across a restart (on this device, with the layout): whether Heard me is on and how far back it looks.
+  const saveHeardView = () => viewSet('heard', { on: $('#btnHeard').classList.contains('on'), min: heardMin() });
+  $('#btnHeard').addEventListener('click', saveHeardView);
+  {
+    const v = viewGet<{ on?: boolean; min?: number }>('heard', {});
+    const sel = $('#heardWin') as HTMLSelectElement;
+    if (v.min && [...sel.options].some((o) => Number(o.value) === v.min)) sel.value = String(v.min);
+    // Wait for the map before drawing on it.
+    if (v.on) setTimeout(() => { if (!$('#btnHeard').classList.contains('on')) $('#btnHeard').click(); }, 1500);
+  }
   $('#heardRefresh').addEventListener('click', () => void refreshHeard());
   /** Draw again with the current colours (after Settings change them). */
   const restyle = () => { if (heardLayer && lastPlot) plotHeard(lastPlot.list, lastPlot.notes); };

@@ -218,11 +218,14 @@ async function main() {
         (document.querySelector('[data-sort=call]') as HTMLElement).click();
       });
       await pg.click('#map .leaflet-control-zoom-in'); await pg.waitForTimeout(900);
+      await pg.click('#btnHeard'); await pg.selectOption('#heardWin', '30'); await pg.waitForTimeout(400);
       const before = await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.view.v1') ?? '{}'));
       await pg.reload(); await pg.waitForTimeout(1500);
       ok(await pg.inputValue('#lfBand') === '20' && await pg.inputValue('#lfText') === 'N0XYZ', 'the logbook filters come back after a restart');
       ok(await pg.inputValue('#fCall') === 'W7' && before.spotSort?.key === 'call', 'the spot search and sort come back');
       const after = await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.view.v1') ?? '{}'));
+      await pg.waitForTimeout(1200);
+      ok(await pg.evaluate(() => document.getElementById('btnHeard')!.classList.contains('on')) && await pg.inputValue('#heardWin') === '30', `Heard me comes back on, with its 30-minute window (${JSON.stringify(after.heard)})`);
       ok(before.map?.z === 3 && after.map?.z === 3, `the map comes back where it was (zoom ${before.map?.z} → ${after.map?.z})`);
       await pg.click('#btnLogbook'); await pg.waitForTimeout(400); // the test puts the starting settings back on each load
       const shows = await pg.evaluate(() => ({ x: !(document.getElementById('lfClear') as HTMLElement).hidden, n: document.getElementById('btnLogFilt')?.textContent ?? '' }));
