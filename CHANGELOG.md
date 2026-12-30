@@ -2,6 +2,9 @@
 
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
+## Unreleased
+- **Android: Download US database (FCC) no longer fails with "HTTP 403".** The FCC's server refused the request because of a header Android leaves out. DitDahDeck now sends it.
+
 ## 1.0.0-beta.9
 - **Android: Download US database (FCC) works.** It failed at once with "addListener(...).catch is not a function": the progress listener was set up in a way the Android app doesn't support. Now it downloads and builds the database on the phone.
 - **The waterfall starts with the selected frequency in the middle.** On the Waterfall strip (and JS8, PSK, RTTY, Olivia, Hell and WSPR, where it sits inside the Digital screen), your transmit or receive frequency (the CW pitch in CW) is kept in the centre; the part beyond the audio is dark. Turn it off in the waterfall's look menu (**Keep the selected frequency in the centre**). New **−** and **+** buttons by the look button (or the mouse wheel over the waterfall) show more or less of the audio; **◎** centres it now; the look menu's **Span** sets it too, and it's remembered. With centring off, scroll sideways (or Shift + wheel) to slide along.

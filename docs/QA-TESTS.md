@@ -141,6 +141,7 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | Android: the update bar sends a Google Play copy to the Play Store, an .apk copy and the desktop to the download page | `tests/updatefrom.ts` | Dec 2026: Get it sent Play users to the GitHub .apk |
 | **Manual:** Android from Play: when a newer version is out, Update in Play Store opens DitDahDeck in the Play Store app | On the phone | Dec 2026 |
 | Android FCC database builder gives the same lines as the desktop one; the button shows on Android | `tests/fccandroid.ts` (javac) | Dec 2026: Download US database (FCC) missing on Android |
+| Android FCC download sends an Accept-Language (Android adds Accept-Encoding by itself, and the FCC's server refuses that header alone) | `tests/fccandroid.ts` | Dec 2026 (K7STY, Android beta.9): FCC download failed: HTTP 403 |
 | **Manual:** Android: Download US database (FCC) finishes, and a US call looks up offline in airplane mode | On the phone | Dec 2026 |
 | FT8: answering a station that called you (hunting, or from the line of callers) doesn't start a CQ run when the QSO ends | `tests/ft8seq.ts` | Dec 2026: Hunt Custom started calling CQ after working W4DOU, who had called K7STY |
 | Release notes → Blogger: nothing without the secrets, a draft by default, no repeat posts, secrets never logged | `tests/blogger.ts` | Dec 2026 (new) |

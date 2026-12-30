@@ -89,6 +89,9 @@ public class RigFccPlugin extends Plugin {
     private void download(File dest) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(FCC_URL).openConnection();
         c.setRequestProperty("User-Agent", "DitDahDeck");
+        // Android adds "Accept-Encoding: gzip" by itself, and the FCC's server answers HTTP 403 to a request that has
+        // it without an Accept-Language (Dec 2026).
+        c.setRequestProperty("Accept-Language", "en-US,en;q=0.9");
         c.setConnectTimeout(30000);
         c.setReadTimeout(60000);
         try {

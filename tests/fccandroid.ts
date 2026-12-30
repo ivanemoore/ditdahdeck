@@ -55,4 +55,6 @@ assert.deepEqual(javaLines, nodeLines);
 assert.deepEqual(javaLines, ['N0CALL|John Q Smith III|San Jose|CA|95005', 'N0CLB|O\'Neil Radio Club|Erie|PA|16501', 'N0DUP|Jane Doe|Miami|FL|33101']);
 assert.match(readFileSync('android/app/src/main/java/com/ditdahdeck/app/MainActivity.java', 'utf8'), /registerPlugin\(RigFccPlugin\.class\)/);
 assert.match(readFileSync('src/main.ts', 'utf8'), /platform !== 'electron' && platform !== 'android'/);
+// Android adds Accept-Encoding by itself; without an Accept-Language too, the FCC's server answers HTTP 403.
+assert.match(readFileSync('android/app/src/main/java/com/ditdahdeck/app/RigFccPlugin.java', 'utf8'), /setRequestProperty\("Accept-Language", "[^"]+"\)/);
 console.log('PASS  Android FCC builder matches the desktop one');
