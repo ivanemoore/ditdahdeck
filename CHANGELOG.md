@@ -2,7 +2,7 @@
 
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
-## Next version
+## 1.0.0-beta.9
 - **Android: Download US database (FCC) works.** It failed at once with "addListener(...).catch is not a function": the progress listener was set up in a way the Android app doesn't support. Now it downloads and builds the database on the phone.
 - **The waterfall starts with the selected frequency in the middle.** On the Waterfall strip (and JS8, PSK, RTTY, Olivia, Hell and WSPR, where it sits inside the Digital screen), your transmit or receive frequency (the CW pitch in CW) is kept in the centre; the part beyond the audio is dark. Turn it off in the waterfall's look menu (**Keep the selected frequency in the centre**). New **−** and **+** buttons by the look button (or the mouse wheel over the waterfall) show more or less of the audio; **◎** centres it now; the look menu's **Span** sets it too, and it's remembered. With centring off, scroll sideways (or Shift + wheel) to slide along.
 - **WSPR: click the waterfall to pick where you transmit, and see the WSPR window.** WSPR signals are all 1400–1600 Hz above the dial (7.0386 MHz on 40 m → 7.0400–7.0402 MHz), so the waterfall now starts zoomed in on that 200 Hz, centred on your transmit offset, with the whole window marked like the RTTY bracket (light blue on the scale, its edges drawn down the waterfall). A click sets the transmit offset (kept inside 1400–1600 Hz); before, clicks did nothing. Each waterfall mode now keeps its own zoom.
