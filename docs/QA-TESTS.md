@@ -122,6 +122,7 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | The waterfall strip's bar stays on one line in RTTY/PSK/JS8 at 1400 px (the − + ◎ and look buttons don't wrap) | **Manual / screenshot** (`tests/shots.ts` renders JS8) | Dec 2026 review: RTTY's hint pushed them onto a second line |
 | Activate: a spotted call shows "On the air" with Use spot, which fills one row per program; + Program / ✕; the QSO logs every reference with its program and reopens as the same rows | browser test; `tests/theirrefs.ts` | Dec 2026: asked for |
 | A POTA + PARC n-fer spotted as several spots: Use spot fills both programs and every reference (merged as in the spot list; PARC refs known by format) | `tests/theirrefs.ts` | Dec 2026: N4CRP's 6 refs showed as 1 |
+| Clearing the call clears their programs/refs; another call clears refs from the previous call's spot | browser test | Dec 2026: asked for |
 | Radio profiles: switch inside Settings (it stays open, shows the new radio and its powers); Default TX power and Ask above follow the profile | browser test | Dec 2026: asked for |
 | Nearby: + Add keeps you on Nearby and lists what's set; ✕ takes one off; Schedules and Trips open inside their tabs; no "What can I activate here?" on Log | browser test | Dec 2026: asked for |
 | The selected Activate tab's text is black or white on the highlight (readable on a light accent) | browser test; `tests/inkcolors.ts` | Dec 2026: white on light blue was hard to read |

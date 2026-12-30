@@ -605,7 +605,8 @@ each), and:
   **+ Program** adds a row for a two-fer across programs (POTA and WWFF, say); ✕ removes one.
 - **On the air:** when the call you're working is in the spot list activating something, the line under the call
   shows what (each reference, its name, the frequency and mode) with **Use spot**, which puts their programs and
-  references into the QSO. It then reads **✓ in this QSO**.
+  references into the QSO. It then reads **✓ in this QSO**. Clearing the call clears their programs and references
+  (so does typing another call, if they came from the spot).
 - Type the calls you hear into the box on the left (space or Enter between them); they line up underneath.
 - Click one (or **Next**, the ▶| icon under the list) to work it. Fill in the reports and press **Log** or Enter.
   It's ticked off and the next one comes up. **Skip** marks one that faded, **Delete** removes it. The broom

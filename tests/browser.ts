@@ -422,6 +422,15 @@ async function main() {
       ok(await pg.locator('#avForm .qfactrow').count() === 3, '+ Program adds a row');
       await pg.click('#avForm [data-actrm="2"]'); await pg.waitForTimeout(200);
       ok(await pg.locator('#avForm .qfactrow').count() === 2, '✕ removes it');
+      // Clearing the call clears their programs and references; so does another call after Use spot.
+      await pg.fill('#avForm [data-f=call]', ''); await pg.waitForTimeout(300);
+      ok(await rows() === ' ', `clearing the call clears their programs (${JSON.stringify(await rows())})`);
+      await pg.fill('#avForm [data-f=call]', 'N0XYZ'); await pg.waitForTimeout(700);
+      await pg.click('#avForm [data-usespot]'); await pg.waitForTimeout(300);
+      await pg.fill('#avForm [data-f=call]', 'N0ABC'); await pg.waitForTimeout(300);
+      ok(await rows() === ' ', `another call clears references that came from the spot (${JSON.stringify(await rows())})`);
+      await pg.fill('#avForm [data-f=call]', 'N0XYZ'); await pg.waitForTimeout(700);
+      await pg.click('#avForm [data-usespot]'); await pg.waitForTimeout(300);
       await pg.click('#avLog'); await pg.waitForTimeout(800);
       ok(/US-0001,US-0002,KFF-0001/.test(await pg.textContent('#avRecent') ?? ''), `logged with every reference (${(await pg.textContent('#avRecent'))?.replace(/\s+/g, ' ').slice(0, 160)})`);
       // Opening the logged QSO again shows the two programs as two rows.

@@ -130,6 +130,7 @@ export class QsoForm {
         this.setRows(rows.length ? rows : [{ sig: '', refs: '' }]);
       } else if (this.air) {
         const f = actsToFields(this.air.acts.map((a) => ({ sig: a.sig, ref: a.ref.toUpperCase() }))); this.setRows(actRows(f.sig, f.ref));
+        this.autoFilled.add('sig'); this.autoFilled.add('ref'); // a different call clears them again
         this.renderInfo(this.look);
       }
       this.typed.add('sig'); this.typed.add('ref');
@@ -139,7 +140,7 @@ export class QsoForm {
       const t = e.target as HTMLInputElement;
       if (t.dataset.arow !== undefined) {
         if (t.dataset.part === 'refs') { const at = t.selectionStart; t.value = t.value.toUpperCase(); if (at != null) t.setSelectionRange(at, at); }
-        this.syncActs(); this.typed.add('sig'); this.typed.add('ref'); this.renderInfo(this.look); this.onChange?.();
+        this.syncActs(); this.autoFilled.delete('sig'); this.autoFilled.delete('ref'); this.typed.add('sig'); this.typed.add('ref'); this.renderInfo(this.look); this.onChange?.();
         return;
       }
       const k = t.dataset.f;
@@ -226,6 +227,10 @@ export class QsoForm {
     dl.innerHTML = call.length >= 2 && this.deps.suggest ? this.deps.suggest(call).slice(0, 12).map((c) => `<option value="${esc(c)}">`).join('') : '';
     // A new call: clear what an earlier lookup filled in.
     for (const k of AUTO) if (this.autoFilled.has(k)) { this.q(k).value = ''; this.autoFilled.delete(k); }
+    // Their programs and references go with the call: cleared when the call is, and when another call replaces one
+    // whose references came from its spot.
+    if ((!call || this.autoFilled.has('sig')) && (this.q('sig').value || this.q('ref').value)) this.setRows([{ sig: '', refs: '' }]);
+    if (!call || this.autoFilled.has('sig')) { this.autoFilled.delete('sig'); this.autoFilled.delete('ref'); }
     this.air = /^[A-Z0-9/]{3,}$/.test(call) ? this.deps.onAir?.(call) ?? null : null;
     this.renderInfo('');
     if (this.timer) clearTimeout(this.timer);
