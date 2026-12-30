@@ -11,7 +11,7 @@ import { type Spot } from '../spots/spots';
 import { initFt8 } from '../ft8/panel';
 import { listAudioDevices } from '../ft8/engine';
 import { rfToAudio, WaterfallStrip, type WfMarker } from '../waterfall';
-import { bindLookMenu, lookFrom, zoomOf } from '../wfview';
+import { bindLookMenu, defaultZoom, lookFrom, zoomOf } from '../wfview';
 import { encodePsk31, Psk31Decoder, PSK_BAUDS } from '../digi/psk31';
 import { encodeRtty, RttyDecoder } from '../digi/rtty';
 import { CONTESTIA_MODES, encodeOlivia, OliviaDecoder, OLIVIA_MODES, oliviaName } from '../digi/olivia';
@@ -66,6 +66,9 @@ const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g,
 /** The radio's audio input: one device, shared by everything that listens. */
 export const radioAudioDevice = (s: Settings) => s.ft8.input || s.waterfall.source || '';
 
+/** Where a click on the waterfall puts the WSPR transmit offset: WSPR's 1400–1600 Hz window, to the hertz. */
+export function wsprClickHz(audio: number) { return Math.max(1400, Math.min(1600, Math.round(audio))); }
+
 export function initDigiStrip(D: DigiStripDeps) {
 const S = D.settings;
 const { flash, log, cwPitch, myLatLon, openCallCard, powerOk, renderSpots, setRstDefaults, visibleSpots, SIG_COLORS, qFreq, qMode } = D;
@@ -87,12 +90,13 @@ const wfRig = () => ({ dialHz: D.st().freqHz, mode: D.st().mode, connected: D.st
 const wf: WaterfallStrip = new WaterfallStrip($('#wfCanvas') as HTMLCanvasElement, $('#wfScale') as HTMLCanvasElement, {
   rig: wfRig,
   markers: (): WfMarker[] => {
-    if (!D.st().connected || !D.st().freqHz) return [];
+    const wsprEdges: WfMarker[] = wfMode === 'wspr' ? [{ hz: 1400, label: 'WSPR', color: '#9adcf5' }, { hz: 1600, label: '', color: '#9adcf5' }] : [];
+    if (!D.st().connected || !D.st().freqHz) return wsprEdges;
     const pitch = D.st().cwPitchHz ?? S().tuning?.cwOffset ?? CW_PITCH;
-    return visibleSpots().slice(0, 300).map((sp) => {
+    return visibleSpots().slice(0, 300).map((sp): WfMarker => {
       const a = rfToAudio(D.st().freqHz, D.st().mode, sp.freqHz, pitch);
       return { hz: a, label: sp.call, color: SIG_COLORS[sp.sig] ?? '#ffb020' };
-    }).filter((m) => m.hz > 50 && m.hz < wf.maxHz - 50);
+    }).filter((m) => m.hz > 50 && m.hz < wf.maxHz - 50).concat(wsprEdges);
   },
   cursorHz: () => (KBD_MODES.includes(wfMode) && pskDec ? pskDec.freq : wfMode === 'js8' ? js8.txHz : wfMode === 'wspr' ? Number(inp('#wsprHz').value) || 1500 : null),
   quietNoise: () => KBD_MODES.includes(wfMode),
@@ -113,7 +117,14 @@ const wf: WaterfallStrip = new WaterfallStrip($('#wfCanvas') as HTMLCanvasElemen
       wf.drawScale(); // move the bracket now
       return;
     }
-    if (wfMode === 'wspr') return;
+    if (wfMode === 'wspr') {
+      // WSPR signals are 1400–1600 Hz above the dial: a click there picks where the beacon transmits.
+      const hz = wsprClickHz(audio);
+      inp('#wsprHz').value = String(hz);
+      wf.drawScale();
+      $('#wfInfo').textContent = `WSPR transmit offset ${hz} Hz${D.st().freqHz ? ` (${((D.st().freqHz + hz) / 1e6).toFixed(6)} MHz)` : ''}${hz !== Math.round(audio) ? ': WSPR stays inside 1400–1600 Hz' : ''}`;
+      return;
+    }
     if (wfMode === 'js8') { js8.setTxHz(audio); $('#wfInfo').textContent = `JS8 transmit offset ${Math.round(audio)} Hz`; return; }
     if (!D.radio() || !D.st().connected) { $('#wfInfo').textContent = `${(rf / 1000).toFixed(2)} kHz (connect the radio to tune)`; return; }
     // CW: rf is already the clicked signal's frequency, so tuning the dial there puts it at the pitch (zero beat).
@@ -238,7 +249,13 @@ const KBD_HINT: Record<string, string> = {
   fldigi: 'fldigi decodes and sends; click the waterfall to move its carrier. Point fldigi at the radio\'s sound card.',
 };
 $('#wfMode').addEventListener('change', () => {
+  const was = wfMode;
   wfMode = ($('#wfMode') as HTMLSelectElement).value as WfMode;
+  // Each mode keeps its own zoom; WSPR starts zoomed in on its 200 Hz window.
+  const f = S().ft8;
+  f.wfZoomBy = { ...(f.wfZoomBy ?? {}), [was || 'voice']: zoomOf(f.wfZoom) };
+  f.wfZoom = zoomOf(f.wfZoomBy[wfMode || 'voice'] ?? defaultZoom(wfMode));
+  saveSettings(S()); syncWfLook();
   applyWaterfallSettings();
   stopWsprRx();
   if (wfMode !== 'fldigi' && fld) { fld.disconnect(); fld = null; fldUi(); }

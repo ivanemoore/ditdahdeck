@@ -39,6 +39,8 @@ export function lookFrom(s: { wfPalette?: string; wfBright?: number; wfContrast?
 }
 /** Zoom steps for the Waterfall strip: 1 = the whole audio span, 2 = half of it… */
 export const ZOOMS = [1, 2, 4, 8];
+/** The zoom a mode starts with: WSPR's signals are all in 200 Hz, so 1/8 of the span (375 Hz); the rest the whole span. */
+export const defaultZoom = (mode: string) => (mode === 'wspr' ? 8 : 1);
 export const zoomOf = (z: number | undefined) => (ZOOMS.includes(Number(z)) ? Number(z) : 1);
 export const clampPct = (p: number) => Math.max(15, Math.min(80, Math.round(p)));
 

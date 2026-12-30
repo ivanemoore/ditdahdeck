@@ -100,6 +100,7 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | **Manual:** start the Mac app with the FT-710's USB audio as the input and watch for 5 minutes: no drop-outs, no "audio reopened" lines in the log | On the bench | Dec 2026: a change to move off the default input made the FT-710's audio drop every 1–2 s (reverted) |
 | Starting with the radio off logs "The radio's sound card isn't connected…" as a note, not an error | `tests/micfallback.ts` | Dec 2026: shown as an error in the Mac diagnostics |
 | The Waterfall strip starts with the selected frequency (JS8 TX offset, receiver, CW pitch) centred; zoom steps; kept over the audio when not centring | `tests/wfzoom.ts`; browser test (JS8 + zooms, look menu remembers it) | Dec 2026: JS8 at 300 Hz sat at the left edge |
+| WSPR starts zoomed in on 1400–1600 Hz; a click on the waterfall sets the transmit offset (kept inside the window); each mode keeps its own zoom | browser test (WSPR) | Dec 2026: WSPR's 200 Hz was a sliver of the waterfall and clicks did nothing |
 | One waterfall look button on the Digital screen when the strip is inside it (JS8, PSK…) | browser test (JS8: one look button); `tests/wfzoom.ts` | Dec 2026: two palette buttons on JS8 |
 | A warning appears when listening on a computer's or phone's own microphone | **Manual:** pick the built-in microphone and check the CAT traffic log | Dec 2026 |
 

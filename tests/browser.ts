@@ -392,6 +392,20 @@ async function main() {
       await pg.mouse.move(sp.x + 300, sp.y + 220, { steps: 6 });
       const h2 = (await box.boundingBox())!.height;
       ok(Math.abs(h1 - h0 - 60) < 4 && h2 === h1, `resize follows the drag and stops on release (${h0} → ${h1} → ${h2})`);
+      // WSPR: starts zoomed in on its 200 Hz window, centred on the transmit offset; a click there moves it.
+      await pg.selectOption('#f8Mode', 'WSPR'); await pg.waitForTimeout(600);
+      await pg.click('#wfLookBtn');
+      ok(await pg.inputValue('#wfZoom') === '8', `WSPR starts zoomed in on its window (zoom ${await pg.inputValue('#wfZoom')})`);
+      await pg.click('#wsprRx');
+      const wb = (await (await pg.$('#wfCanvas'))!.boundingBox())!;
+      await pg.mouse.click(wb.x + wb.width * 0.75, wb.y + wb.height / 2);
+      const wHz = Number(await pg.inputValue('#wsprHz'));
+      ok(wHz > 1560 && wHz < 1620 && wHz <= 1600, `WSPR: clicking the waterfall sets the transmit offset (${wHz} Hz)`);
+      await pg.mouse.click(wb.x + 4, wb.y + wb.height / 2);
+      ok(Number(await pg.inputValue('#wsprHz')) >= 1400, `WSPR: a click outside the window stays inside 1400–1600 (${await pg.inputValue('#wsprHz')})`);
+      await pg.selectOption('#f8Mode', 'RTTY'); await pg.waitForTimeout(400); await pg.click('#wfLookBtn');
+      ok(await pg.inputValue('#wfZoom') === '1', 'each mode keeps its own zoom (RTTY back to the whole span)');
+      await pg.click('#pskRx');
       await pg.selectOption('#f8Mode', 'FT8'); await pg.waitForTimeout(500);
       ok(await pg.isVisible('.f8cols'), 'back to FT8');
       await pg.click('#f8Back'); await pg.waitForTimeout(400);
