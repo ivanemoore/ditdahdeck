@@ -326,6 +326,10 @@ its speaker and mic jacks to the computer or an audio interface (such as a Digir
 Radio → Audio. Power follows the supply voltage, and CW text can't be sent over CAT (use DTR or RTS keying). Its
 own audio-over-USB stream (what the truSDX drivers use) isn't supported yet.
 
+**Rig and antenna for the log:** Settings → Radio → **Rig for the log** and **Antenna** are saved with each QSO
+(MY_RIG and MY_ANTENNA in ADIF, so they reach your online logbooks). The rig is the radio's name unless you type
+another; both are kept per radio profile. The Activate page has **Antenna here** for an activation.
+
 ### How DitDahDeck talks to the radio
 
 Commands go to the radio one at a time, each answer matched to its command, so reads and writes never collide.
@@ -403,6 +407,15 @@ From the top:
 Every border between panes can be dragged to resize it (double-click a border to reset it). The sizes are
 remembered.
 
+**Typing a frequency** (Mac, Windows, Linux): click the frequency, type MHz (14.074) or kHz (14074) and press Enter
+(Esc leaves it). Scroll or drag a digit up and down to tune by that digit; ⌘/Ctrl-click a digit to make it the step
+for the arrow keys. On a phone, press and hold the frequency for the number pad.
+
+**Outside your privileges:** with a licence class set (Settings → Station), **⚠ Outside privileges** shows beside the
+frequency when the mode you're in isn't allowed there (point at it for why). The band map shows a green bar where you
+may transmit, shades the rest, and marks the band edges in your region with a dashed line. Only US licence classes are
+known for now; elsewhere it checks your region's band edges.
+
 ## 5. Hunting: spots and the log bar
 
 **Click a spot.** The radio tunes to it, switches mode, and the log bar fills in the call, program, reference,
@@ -458,6 +471,17 @@ whether you've worked them before.
   hunted a park, or made any QSO), show in a strip above the spots; click it for details and the states still
   needed.
 - **Callsign lookup** (Settings → Accounts): QRZ.com, HamQTH, HamDB, Callook or Spothole, with a fallback.
+
+**Spots you couldn't answer** (outside your licence class's privileges, or your region's band) are faded, with the
+reason when you point at them; Spot Filters → Hide → **Spots outside my privileges** leaves them out.
+
+**NEW 20m CW** (and so on) marks a park or other reference you've worked, but not on this band in this mode group
+(CW, phone, digital), for POTA's band and mode awards; Spot Filters → Only show → **Show references new on this band and
+mode** lists just those. Click a program tag (POTA, SOTA…) for what the program is.
+
+**Hunted lists for other programs:** Settings → Spots & alerts → **Other programs**: pick the program and **Import
+worked references…** with its own export (SOTA's chaser CSV from SOTAdata, WWFF Logsearch, WWBOTA, GMA, HEMA, PARC).
+Those references then count as worked for NEW SUMMIT, NEW WWFF… **Clear** forgets the list (logged ones still count).
 
 ## 6. Activating
 
@@ -629,6 +653,10 @@ each), and:
   reference, name and notes fold under **More fields ▾**.
 - The SSB / CW / Digital switch changes screens; your activation keeps going.
 
+**What a program is:** the **ⓘ** beside each program under What I'm activating (and a click on a program tag in Nearby
+or the spot list) opens a short page about it: how references look, what makes a valid activation, rules worth knowing,
+how logs are sent and what DitDahDeck does about it, with links to its site and rules.
+
 ## 7. The Digital screen: FT8, FT4, PSK, RTTY, Olivia, Hell, JS8, WSPR
 
 Pick **Digital** in the SSB / CW / Digital switch at the top. Listening starts by itself when the radio is connected.
@@ -745,6 +773,14 @@ one beside it):
   sequence.
 - You're still the control operator: stay at the radio while it runs.
 
+**The mode menu** greys out modes the radio set up in Settings → Radio can't use, with the reason on hover: the QMX
+sends one tone at a time, so not PSK or Feld Hell; a radio without CAT that has no SSB or data mode; fldigi only on a
+computer. Radios that need an audio interface, and long transmissions at high power, get a note instead. Settings →
+Digital → **Show every digital mode** turns it off.
+
+**Zooming the FT8/FT4 waterfall:** the mouse wheel or a pinch zooms (3, 1.5 or 0.75 kHz); Shift+wheel, or a drag, slides
+along. Zoom out to see all 3 kHz. The Waterfall strip pinches and drags on a touch screen too.
+
 ### Other digital modes: PSK, RTTY, Olivia, Contestia, Feld Hell, fldigi and WSPR
 These are on the Digital screen too: pick one from the mode menu at the top left, where FT8 and FT4 are. The FT8
 controls give way to a waterfall, that mode's settings, the received text and a box to type in. Pick FT8 or FT4
@@ -824,6 +860,9 @@ signal to tune the radio to it.
 ![The Waterfall strip on the main screen, with the CW decoder](howto/19-waterfall.png)
 
 Things on hold, such as FT2 and JTTY, are listed in [FUTURE.md](FUTURE.md).
+
+**Band activity by frequency or by time:** the menu in the JS8 Band activity header. By frequency lists each offset
+with its last three messages, as JS8Call does; by time lists every message in the order heard, newest at the bottom.
 
 ## 8. CW
 
@@ -964,6 +1003,15 @@ had confirmed, with the QSOs that could confirm each and whether they went to Lo
 saves them as ADIF (for paper QSLs or a re-upload). With a LoTW or eQSL account in Settings → Accounts, the computer
 and Android apps check for new confirmations every six hours by themselves; **Check LoTW / eQSL now** does it at once.
 
+**More than one logbook:** above the list, **Logging into** picks the logbook new QSOs go into (**+ New logbook…**
+makes one: for an activation, a day, an event, or nothing in particular, with a name like 2026-12-25-POTA-US-4432), and
+**Showing** picks the one the list shows (the one you're logging into, all of them, or any). Select QSOs and ⋯ →
+**Move selected to logbook…** to move them, including to a new one. **Logbooks…** renames and deletes them: a deleted
+logbook's QSOs move to the one you're logging into, they're never deleted with it. Every logbook counts for the stats,
+worked-before, references, awards and the map. ADIF import goes into the logbook you're logging into, export is what's
+shown, and logbooks sync with the rest. Once you use logbooks, starting an activation offers one for it (turn that off
+in Logbooks…).
+
 ## 10. After the activation: log files and uploads
 
 Press **QRT** and finish the activation, or use Logbook ⋯ → **Activation log files…**. **Show** picks which
@@ -1012,6 +1060,15 @@ if a file is already there you choose to replace it or keep both.
   **Import settings…** puts them back (it asks whether to use the file's radio and screen settings too). Your log
   isn't in this file: it has its own backups.
 
+**HamQTH, Wavelog and Ham365:** Settings → Accounts. **HamQTH logbook** uses the login or API key under Callsign
+lookups (tick Use my HamQTH logbook). **Wavelog / Cloudlog**: its address, a read+write API key (Wavelog → your account
+→ API keys), then **Load station locations** and pick one. **Ham365 / HRDLOG.net** (one logbook): your callsign and the
+upload code HRDLOG emailed you. Each has **Upload each QSO**; uploaded QSOs show H, V or 3 in the logbook.
+
+**Confirmations once a day:** LoTW and eQSL are checked by themselves once a day (only what's new), each with its own
+switch (under Confirmations in Settings → Accounts). On a phone it waits for Wi-Fi unless **Also over mobile data** is on. A
+failed check says so once and tries again the next day.
+
 ## 11. Statistics and the calendar
 
 **Stats** (in the logbook header) has tabs for an overview, programs (activated, valid and hunted references),
@@ -1056,6 +1113,16 @@ stations, dates, goal and alert; **Remove** in that window deletes it. **+ Add e
   [WA7BNM Contest Calendar](https://www.contestcalendar.com/) lists many more contests.
 
 ![A contest's details in the calendar](howto/15-calendar-details.png)
+
+**Event progress:** open an event in Settings → Spots & alerts → Events for a bar to its goal, the time left, and
+your QSOs with its stations by band, mode and place. The Calendar's details for a contest show the same figures.
+
+**Wrap-up:** the first time DitDahDeck opens after an event or contest you made QSOs in has ended, a window shows how
+it went (QSOs, bands, modes, countries, states and references, the goal, the best hour, and last time's count), with
+**Save a picture to share**, and the log it needs: **Cabrillo log…** for a contest, **ADIF file** for an event, with
+where and by when to send it. Tick **I've sent the log** to stop the weekly reminder. Turn wrap-ups off for one event in
+the window, or for all with **Show a wrap-up…** in Settings → Spots & alerts → Events. Calendar → the event → Wrap-up…
+opens it again.
 
 ## 12. In the field
 
@@ -1192,6 +1259,13 @@ On a phone the frequency is at the top and spots are cards. Settings → Display
   keyboards work for typing CW.
 - **USB audio:** if Android gives the radio's USB sound card a new ID, DitDahDeck finds it again by name.
 
+**Getting around the Digital screen:** a bar at the top jumps to the Waterfall, Controls, Band activity, My activity,
+and the log or map when they're shown, with **Halt** always there and **↑ Top** once you've scrolled down. Tapping the
+Digital tab again also goes back to the top.
+
+**Transmit watchdog:** if the app stops answering while transmitting, its own native side un-keys the radio after
+10 seconds (the radio's receive command over USB, and the PTT line dropped), then the app reconnects and says so.
+
 ## 14. On a Mac, Windows or Linux
 
 The computer apps work the same way. On Windows and Linux, the shortcuts below use **Ctrl** where the Mac uses ⌘,
@@ -1256,6 +1330,10 @@ files stay on your computer (Help → **Show Crash Reports**) and nothing is sen
 **Your data** is in `~/Library/Application Support/DitDahDeck` on a Mac, `%APPDATA%\DitDahDeck` on Windows and
 `~/.config/DitDahDeck` on Linux. (Mac versions before 0.51 used a `RigDeck` folder: it's copied across the first time
 and left as it was, so you can delete it once everything looks right.)
+
+**Clock check:** FT8, FT4, JS8 and WSPR need the clock within about a second. The app compares this computer's clock
+with DitDahDeck's website at start-up, every few hours and before those modes transmit, and shows how to fix it when
+it's off. Settings → Advanced → Diagnostics → **Check the clock** checks now.
 
 ### Usage statistics
 

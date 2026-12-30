@@ -131,52 +131,30 @@ wspr.rocks list aren't supported yet:
 - **WSPR-15** (15-minute cycles) is old and hardly used now; FST4W-900 replaced it. Not planned unless asked for.
 
 ## Priority (by effort, smallest first; Dec 30)
-1. Settings → Advanced → Diagnostics: separate the USB sound card part (CSS only)
-2. JS8 Band activity: order by frequency or by time
-3. What's new after an update (the list in the notice)
-4. Clock check
-5. Dim spots outside your privileges
-6. Station details in each QSO
-7. Set the radio's own time-out timer over CAT
-8. Type a frequency straight into the display (desktop)
-9. Only show the digital modes the active radio can use
-10. Show your privileges on the band map and frequency display
-11. Frequency memories
-12. Upload QSOs to HamQTH's logbook
-13. Log to Wavelog
-14. Upload to Ham365 (check how it takes uploads first)
-15. Download confirmations on a schedule (eQSL and LoTW)
-16. Activation timer and reminders
-17. Program information window
-18. New references by band and mode
-19. Event and contest progress where you edit them
-20. Event and contest wrap-up when it ends
-21. Waterfall zoom on the phone and the FT8 waterfall
-22. Transmit watchdog on Android
-23. Hunted lists for other programs
-24. A "to chase" list
-25. Easier moving around the Digital screen
-26. Plan a trip with several travel days each way
-27. More than one logbook
-28. Record QSO audio
-29. Focused modes, for phones and tablets
-30. CW contest / run mode
-31. Lightning nearby warning (needs a strike feed whose terms allow it)
-32. Identify the mode of a signal you click on (RxID)
-33. Desktop: more than one window, across monitors
-34. Phone and watch companion
-35. SSTV
-36. APRS and packet
-37. VarAC
-38. Winlink
-39. More JS8
-40. FlexRadio meters and DAX (needs a Flex to test)
-41. Visual how-tos (guided tours)
-42. Your own alert sounds
+1. What's new after an update (the list in the notice)
+2. Set the radio's own time-out timer over CAT
+3. Frequency memories
+4. Activation timer and reminders
+5. A "to chase" list
+6. Plan a trip with several travel days each way
+7. Record QSO audio
+8. Focused modes, for phones and tablets
+9. CW contest / run mode
+10. Lightning nearby warning (needs a strike feed whose terms allow it)
+11. Identify the mode of a signal you click on (RxID)
+12. Desktop: more than one window, across monitors
+13. Phone and watch companion
+14. SSTV
+15. APRS and packet
+16. VarAC
+17. Winlink
+18. More JS8
+19. FlexRadio meters and DAX (needs a Flex to test)
+20. Visual how-tos (guided tours)
+21. Your own alert sounds
+22. Licences and band plans for other countries
 
-43. Licences and band plans for other countries
-
-Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and Nearby).
+Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and Nearby); Settings → Advanced → Diagnostics: separate the USB sound card part (CSS only); JS8 Band activity: order by frequency or by time; Clock check; Dim spots outside your privileges; Station details in each QSO; Type a frequency straight into the display (desktop); Only show the digital modes the active radio can use; Show your privileges on the band map and frequency display; Upload QSOs to HamQTH's logbook; Log to Wavelog; Upload to Ham365 (check how it takes uploads first); Download confirmations on a schedule (eQSL and LoTW); Program information window; New references by band and mode; Event and contest progress where you edit them; Event and contest wrap-up when it ends; Waterfall zoom on the phone and the FT8 waterfall; Transmit watchdog on Android; Hunted lists for other programs; Easier moving around the Digital screen; More than one logbook.
 
 ## Other ideas
 - **Licences and band plans for other countries** (asked for Dec 30). The privilege check (transmit warning, dimmed
@@ -187,31 +165,16 @@ Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and
   Also: the US rule that lets stations in Hawaii, Alaska west of 130° W and the Pacific territories use phone on
   7.075–7.100 MHz, and a spot you'd work split (a ZL on 7.085 phone answering a US station on 7.2xx) not counted as
   outside your privileges, with "listening up" shown instead.
-- **Show your privileges on the band map and frequency display** (proposed Dec 30). Shade the parts of the band
-  you can use for the current mode (CW, data or phone) from privileges.ts, and mark the band edges, on the band map
-  and beside the frequency, so you see you're out of bounds before pressing PTT.
 - **Frequency memories** (proposed Dec 30). Named frequencies recalled with one tap (your usual 40 m CW spot, a net,
   a repeater), per band and mode, in the rig bar or a ★ menu; synced between devices with the settings.
 - **Record QSO audio** (proposed Dec 30). Optionally keep the received and sent audio of each SSB / CW QSO with its
   log entry (a short compressed clip from the shared radio audio), to confirm a contact or review a pile-up; play it
   from the logbook, and keep only the last N days or a size limit.
-- **Station details in each QSO** (proposed Dec 30). Your rig, antenna and power saved with each logged QSO and
-  written to ADIF (MY_RIG, MY_ANTENNA, TX_PWR), set per radio profile or per activation (e.g. "HRD25 Vertical" at
-  home, "EFHW" portable); the power from the radio when it can be read.
-- **Clock check** (proposed Dec 30). Compare this device's clock with a time server (or an HTTPS Date header) when
-  DitDahDeck starts and before FT8/FT4/JS8 transmit, and warn if it's off by more than about a second, with how to
-  fix it on that system. DT shows the offset once decodes come in; this catches a wrong clock before the first one.
 - **Lightning nearby warning for portable operating** (proposed Dec 30). During an activation, alert when lightning is
   reported within a set distance of your grid (a public strike feed, if one allows apps to use it), with the
   distance and direction; off unless turned on. Check the feed's terms first.
 - **What's new after an update** (proposed Dec 30). Today a one-time notice after an update links to the changes page;
   show the short list of what changed (from the release notes) in the notice itself, and find it again under Help.
-- **Dim spots outside your privileges** (follows the privilege check): with a licence class set, spots you couldn't
-  answer (a General looking at a CW spot on 14.020, a Technician at 20 m FT8) shown faded with the reason on hover,
-  and an option in Spot Filters to hide them.
-- **Waterfall zoom on the phone and the FT8 waterfall** (from the Dec 29 review): pinch to zoom and drag to slide on
-  the Waterfall strip (today it's the − + ◎ buttons or the mouse wheel), and the same zoom for the FT8/FT4
-  waterfall, which always shows the whole 3 kHz.
 - **Identify the mode of a signal you click on (like fldigi's RxID).** fldigi's RSID: a station sends a short
   identifying burst (a fixed MFSK tone pattern) at the start of a transmission, and the receiver recognises it,
   switches to that mode and tunes to it. DitDahDeck could (1) listen for RSID bursts across the waterfall and offer to
@@ -219,9 +182,6 @@ Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and
   guess from the shape of the signal under the click: bandwidth, number of tones and spacing, keying speed (RTTY's two
   tones 170 Hz apart, PSK31's 31 Hz, Olivia's tone groups, FT8's 8 tones over 50 Hz, CW's on/off). Show the guess with
   how sure it is, and a button to switch.
-- **Settings → Advanced → Diagnostics: separate the USB sound card part from the reports.** On Android, the Check / Set to full
-  buttons for the radio's USB sound card sit right on top of Copy diagnostics / Save diagnostics report, so they read
-  as one group. Add a space or a separator line between the two.
 - **Focused modes, for phones and tablets.** Pick a job and the screen shows only what that job needs: no map, the
   logbook hidden or cut down to the last few QSOs, bigger controls. Leaving it puts your normal layout back exactly as
   it was (it's a separate layout, not a change to yours). Chosen from one button; remembered per device. First set:
@@ -231,11 +191,6 @@ Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and
     to log a QSO; tap a spot to tune.
   Later, maybe FT8 (Band activity + the QSO line + TX). Check each one on a small phone, a phone turned sideways and a
   tablet held upright, with the layout test.
-- **Only show the digital modes the active radio can use.** The mode menu on the Digital screen lists every mode;
-  hide (or grey out, with the reason) those the radio set up in Settings → Radio can't do: no audio path at all (a
-  radio with no USB sound card or interface picked), receive-only radios, a radio that can't hold a long carrier at
-  the power set for WSPR / JS8 (warn rather than hide). Needs a short list per radio of what it can do; a "show all
-  anyway" choice for setups DitDahDeck can't see (an external interface).
 - **SSTV.** Receive and send slow-scan TV pictures from the radio audio (Robot 36 / 72, Martin 1 / 2, Scottie 1 / 2,
   PD 90 / 120, with the VIS code read automatically), on the Digital screen like the keyboard modes: the picture
   builds as it's received, saved to a gallery with the time and frequency; send a photo or a picture with your call
@@ -252,46 +207,6 @@ Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and
   VARA HF / FM, packet or ARDOP, started and watched from DitDahDeck — the inbox, writing a message, finding the
   nearest gateways (RMS list) on the map, the radio tuned to the gateway picked. Winlink needs an account (your call
   and a password, kept on the device).
-- **JS8 Band activity: order by frequency or by time.** Today it's sorted by audio offset (low to high), each offset
-  showing its last three messages, as JS8Call does, so the times jump around reading down. Add a choice in the Band
-  activity header, remembered: **By frequency** (as now) or **By time** (every message in the order heard, newest at
-  the bottom like a chat, with the offset still shown and the follow / stay-at-the-bottom button as on the FT8 lists).
-- **Download confirmations on a schedule (eQSL and LoTW).** Today **Download confirmations** is a button: it fetches
-  only what's new since the last check (eQSL's inbox, LoTW's report). Add an option for each, off at first, to do it
-  by itself, once a day: when DitDahDeck starts if the last check was more than a day ago, and once a day while it
-  stays open. Quietly, with a note in the log when something new is confirmed; a failed check (sign-in, site down)
-  says so once and tries again the next day, not over and over (both sites block clients that hammer them). The
-  phone too, but not over mobile data unless allowed.
-- **Upload QSOs to HamQTH's logbook.** HamQTH does take QSOs one at a time, not only whole-log uploads: its API v2
-  has `/api/v2/log/qso` (add with POST, change with PUT, delete with DELETE; login with the HamQTH account already used
-  for lookups), and the older `qso_realtime.php` does the same. The log upload (`/api/v2/log/uploads`) replaces the
-  whole log, so it's only for a first upload of everything. Add it beside QRZ, World Radio League, eQSL and LoTW:
-  auto-upload as you log, the pending count and Upload pending now, a mark on uploaded QSOs, and changes and deletes
-  sent on. HamQTH asks apps that use its data to say so where users can see it. Not for batches of thousands of QSOs.
-- **Upload to Ham365** (asked for Dec 29). Ham365 is a free online logbook that other logging programs upload to as
-  they log. It would sit with the other uploads (Settings → Logging → Uploads): its account details stay on this device, QSOs go
-  up as you log them (or on Upload now), with the same pending count and retry as QRZ and Wavelog. To check first:
-  how Ham365 takes uploads (an API key or a login, and the format), and how it reports duplicates.
-- **More than one logbook** (asked for Dec 29). Today there's one logbook. The plan:
-  - **Every logbook counts** for the stats, worked-before, worked references and calls, awards and the map; a logbook
-    only groups QSOs, it never hides them from those.
-  - **A logbook is based on** an activation, a day, an event, or nothing (generic). It has a name, and optionally a
-    date, a program and reference (POTA US-4432), and an event. Example: "2026-12-25-POTA-US-4432", 2026-12-25, POTA,
-    US-4432, no event.
-  - **One logbook is active**; new QSOs go into it. Pick it from the logbook window (one click, always visible there),
-    not buried in Settings. Starting an activation can offer to make and activate its logbook.
-  - **Move QSOs between logbooks:** select QSOs (with the filters, e.g. a date and park) and Move to logbook…, including
-    to a new one made on the spot.
-  - **Deleting a logbook asks first**, and its QSOs go to the active logbook (never deleted with it).
-  - **The logbook window on SSB / CW / Digital** shows one logbook (the active one by default), all of them, or the
-    recent QSOs that match the current filters.
-  - Logbooks sync between devices with the QSOs; ADIF export can be of one logbook or all; ADIF import goes into the
-    active logbook (or a new one).
-- **Log to Wavelog** (and Cloudlog, which it grew from). Wavelog runs on your own server or a hosted one, so the
-  settings are its address, an API key (read+write) and the station location (station profile ID; Wavelog can list
-  them). QSOs go to its `api/qso` as ADIF as you log them, with Wavelog checking duplicates; the pending count and
-  Upload pending now as for the other logbooks. Later: its newer API v2 (tokens, per-resource rights, change and
-  delete), sending the radio's frequency and mode to its live view (`api/radio`), and reading QSOs back.
 - **Desktop: more than one window, across monitors.** Open the logbook, the map, the spot list, the Digital screen
   (decodes and waterfall), the CW panel or the Activate page in windows of their own, and place them on whichever
   monitors you have, in any mix (logbook and map on one screen, FT8 and the waterfall on another). Each window
@@ -320,39 +235,10 @@ Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and
     the radio is unattended: transmitting stays off over the internet unless you allow it separately (watching and
     Halt always work); if the link drops or lags, transmissions the companion started stop; and remote operation has
     to follow the operator's licence rules (some countries require a station ID or restrict remote control).
-- **Type a frequency straight into the display.** Today it's double-click / double-tap or press-and-hold (a number
-  pad) or ⌘G, which isn't obvious. Make a single click/tap on the frequency turn it into a text box in place (MHz or
-  kHz, Enter tunes, Esc cancels), keeping per-digit tuning (scroll wheel / arrows on a digit) working, and a tooltip
-  or hint that says so.
-- **Easier moving around the Digital screen** (most of all on the phone). With long Band activity / My activity lists,
-  getting from the logbook or map at the bottom back to the top means a lot of scrolling. Ideas: a floating "back to
-  top" button that appears once you've scrolled down; a small jump bar (Waterfall · Controls · Band activity · My
-  activity · Log · Map) that stays at the top; tapping the screen title (or the Digital tab again) scrolls to the top;
-  lists capped in height so they scroll inside themselves instead of stretching the page; sections that collapse.
-  Keep the TX controls (Halt, TX on) reachable from anywhere on the screen.
 - **Plan a trip with several travel days each way.** Today a trip has one day out and one day back. Allow any number
   of legs, each with its own date, start and end (and overnight stop): Phoenix → Albuquerque → Denver over two days,
   and back the same way or another way. Parks and other references along each day's route, the activations planned
   for each day, and the schedules and offline map areas for every leg, as the single-day trip does now.
-- **Event and contest progress where you edit them.** In Settings → Spots & alerts → Events (and the contest list), opening an event to
-  edit it shows how it's going: QSOs, points or multipliers so far, bands and modes worked, goal progress, the time
-  left, the same figures the Events and Contests pages already work out.
-- **Event and contest wrap-up when it ends.** The first time the app opens after an event or contest you took part in
-  has ended, a wrap-up window:
-  - **Results:** QSOs, points or multipliers, bands and modes, countries/states/parks worked, goal reached or not,
-    best hour, compared with last time if there was one; see them on the map; save a picture to share.
-  - **The log for it, ready to send:** gathers the QSOs that count (the event's dates, bands, modes and stations) and
-    offers what that event needs: submit it where the event takes logs (an upload or web form where there's a way to
-    do it from the app, otherwise the right file plus a link to the submission page), or download it (Cabrillo for
-    contests, ADIF for most events). Example: the 12 Days of Christmas event needs logs submitted to qualify for the
-    certificate; the wrap-up says so and gets the log there. Each event records what it needs (submit/download, file
-    format, deadline, where), and the wrap-up shows the deadline and whether the log has gone.
-  - **A reminder** if the log hasn't been sent and the deadline is coming up.
-  - **An option to turn it off:** per event ("don't show for this one") and in Settings for all events and contests.
-  Shown once per event, only if you made QSOs in it; kept afterwards with the event (like activation summaries) so the
-  results and the log can be opened again.
-- **Transmit watchdog on Android:** the foreground service as the outside watchdog (heartbeat from the page while
-  transmitting; if it stops, the service un-keys over USB), like the desktop app's main process does now.
 - **Set the radio's own time-out timer over CAT** where the radio allows it (FT-710/FTDX10 menu, Icom TIME-OUT
   TIMER), offered once on connecting, so the radio protects itself even if the computer or the cable fails.
 - **CW contest / run mode (FT-710 and other radios that send CW):** auto exchange, serial numbers, dupe check, the
@@ -360,15 +246,6 @@ Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and
 - **Activation timer and reminders:** time on site, QSOs toward the goal, a nudge to self-spot again when the spot
   goes stale or the rate drops.
 - **A "to chase" list:** mark a NEW reference from the spot list; alert when it's spotted again (any program).
-- **Hunted lists for other programs.** Import each program's own record of what you've worked, so NEW SUMMIT, NEW WWFF
-  and the rest are right for contacts logged outside DitDahDeck: SOTA (chaser CSV from SOTAdata), WWFF (Logsearch),
-  WWBOTA and the others that offer an export, like the POTA hunted-parks import.
-- **New references by band and mode.** For programs whose awards count a reference per band and mode (POTA's), mark
-  a reference you've worked, but not on this band or mode, in the spot list and Band activity, with a filter for it.
-- **Program information window.** Where you pick programs and references to activate (and in the spot list's program
-  tags), an ⓘ button opening a window about the program: what it is, how references are named, how many contacts an
-  activation needs, the rules worth knowing (distance, power, time on site), how logs are submitted (and whether
-  DitDahDeck uploads them), awards, and links to the program's website and rules.
 - **Visual how-tos (guided tours).** On-screen walk-throughs for the Digital screen (FT8/FT4, JS8, PSK…), CW and
   activating: a short synopsis of how the mode works (for FT8: 15-second slots, even/odd, the exchange from CQ to 73);
   each related setting pointed to in turn with what it does (Tx offset, Tx 1st/2nd, Hold Tx, Hound, CQ program, Hunt,

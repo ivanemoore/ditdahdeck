@@ -124,6 +124,20 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | A POTA + PARC n-fer spotted as several spots: Use spot fills both programs and every reference (merged as in the spot list; PARC refs known by format) | `tests/theirrefs.ts` | Dec 2026: N4CRP's 6 refs showed as 1 |
 | Clearing the call clears their programs/refs; another call clears refs from the previous call's spot | browser test | Dec 2026: asked for |
 | Radio profiles: switch inside Settings (it stays open, shows the new radio and its powers); Default TX power and Ask above follow the profile | browser test | Dec 2026: asked for |
+| More than one logbook: a new QSO goes into the one being logged into; Showing filters; Move selected; delete keeps the QSOs | browser test; `tests/logbooks2.ts` | Dec 2026: asked for |
+| Event and contest wrap-up: due once, only with QSOs in it; figures (bands, modes, places, best hour) | `tests/wrapup.ts` | Dec 2026: asked for |
+| Program information for every activatable program; ⓘ opens it | `tests/proginfo.ts`; browser test | Dec 2026: asked for |
+| References new on a band and mode (worked, but not on this band in this mode group) | `tests/refbandmode.ts` | Dec 2026: asked for |
+| Hunted lists for other programs: references picked out of an export by format | `tests/huntedrefs.ts` | Dec 2026: asked for |
+| HamQTH, Wavelog and Ham365 uploads: request shape, dupes, refused keys, https only | `tests/morelogbooks.ts` (mocked) | Dec 2026: asked for |
+| MY_RIG / MY_ANTENNA saved with each QSO and in ADIF; the activation antenna only while activating | `tests/station.ts`; browser test | Dec 2026: asked for |
+| Clock check: the error window from whole-second Date headers; warns only when surely more than a second off | `tests/clock.ts` | Dec 2026: asked for |
+| Spots outside your privileges faded with the reason, and hidden on request; band map privilege ranges | `tests/spotpriv.ts`; browser test | Dec 2026: asked for |
+| Click the frequency to type one (Enter tunes, Esc leaves it); ⚠ beside the frequency outside privileges | browser test | Dec 2026: asked for |
+| Digital modes the radio can't use greyed out (QMX: no PSK/Hell) | `tests/abilities.ts`; browser test | Dec 2026: asked for |
+| JS8 Band activity by time: oldest first | browser test | Dec 2026: asked for |
+| The un-key command per radio (Android transmit watchdog) | `tests/unkey.ts`; on a phone: pending (needs an Android build) | Dec 2026: asked for |
+| Phone Digital screen: the jump bar doesn't cover controls | `tests/layout.ts` | Dec 2026: a floating ↑ button covered the log bar in the layout test |
 | Nearby: + Add keeps you on Nearby and lists what's set; ✕ takes one off; Schedules and Trips open inside their tabs; no "What can I activate here?" on Log | browser test | Dec 2026: asked for |
 | The selected Activate tab's text is black or white on the highlight (readable on a light accent) | browser test; `tests/inkcolors.ts` | Dec 2026: white on light blue was hard to read |
 | Default TX power fills Activate's TX power with no radio; the radio's reading wins when connected | browser test | Dec 2026: asked for |
