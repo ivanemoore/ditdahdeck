@@ -17,7 +17,7 @@ import { type initCwStrip } from './cwstrip';
 import { type initPhone } from './phone';
 import { type initLogbookPane } from './logbookpane';
 import { type initSpotsTable } from './spotstable';
-import { type Spot } from '../spots/spots';
+import { mergeSpots, type Spot } from '../spots/spots';
 import { type RadioState } from '../radio/types';
 import { type initDigiStrip } from './digistrip';
 import { type WsjtxBroadcaster } from '../net/udplog';
@@ -209,8 +209,11 @@ async function commitQso(q: Qso) {
   D.flash(`✓ Logged ${q.call}${q.theirRef ? ` · ${q.theirSig ?? ''} ${q.theirRef}` : ''}`);
   D.offerUndo();
 }
-/** The activator program/ref for a call if it's in the current spots. */
-const spotOf = (call: string) => D.spots.find((sp) => sp.call === call && sp.sig !== 'DX');
+/**
+ * The activator program/refs for a call if it's in the current spots: its spots merged as in the spot list (every
+ * program and reference: a POTA + PARC n-fer arrives as several spots). The newest frequency's line wins.
+ */
+const spotOf = (call: string) => mergeSpots(D.spots.filter((sp) => sp.call === call && sp.sig !== 'DX'))[0];
 /** An FT8 contact finished by the sequencer → full log record. */
 async function logFt8(c: Ft8Contact): Promise<Qso | null> {
   if (!D.settings.myCall) return null;

@@ -16,7 +16,7 @@ import { WsjtxBroadcaster } from './net/udplog';
 import { adifToQso, parseAdif } from './log/adif';
 import { addToHistory, saveHistory, type History } from './log/history';
 import { openPullBooks } from './ui/pullbooks';
-import { modeKey, PROGRAMS, rigModeForSpot, SpotholeFeed, type Spot } from './spots/spots';
+import { mergeSpots, modeKey, PROGRAMS, rigModeForSpot, SpotholeFeed, type Spot } from './spots/spots';
 import { queueFailed, routeFor, sendSelfSpots, type SelfSpot, type SpotResult } from './spots/selfspot';
 import { cachedRef, nearbyRefs } from './spots/refs';
 import { isIcom, isNetRig, type OpMode } from './settings';
@@ -2018,9 +2018,10 @@ const formDeps = (): QsoFormDeps => ({
   onAir: (call) => {
     // The same operator spotted as K7ABC/P (or logged as K7ABC/P and spotted plain) counts.
     const base = (c: string) => c.split('/').reduce((a, b) => (b.length > a.length ? b : a), '');
-    const sp = logbarUi.spotOf(call) ?? spots.find((x) => x.sig !== 'DX' && x.refs.length && base(x.call) === base(call));
+    const sp = logbarUi.spotOf(call) ?? mergeSpots(spots.filter((x) => x.sig !== 'DX' && x.refs.length && base(x.call) === base(call)))[0];
     if (!sp?.refs.length) return null;
-    return { acts: sp.refs.map((r) => ({ sig: r.sig ?? sp.sig, ref: r.id, name: r.name })), freqKhz: (sp.freqHz / 1000).toFixed(1), mode: sp.mode || undefined };
+    const acts = spotActs(sp);
+    return { acts: acts.map((a, i) => ({ ...a, name: sp.refs[i].name })), freqKhz: (sp.freqHz / 1000).toFixed(1), mode: sp.mode || undefined };
   },
 });
 /** The power to log: the radio's reading when it gives one, otherwise Settings → Radio → Default TX power. */

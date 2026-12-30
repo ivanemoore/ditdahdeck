@@ -38,8 +38,12 @@ export function theirActs(q: RefQso): { sig: string; ref: string }[] {
     return { sig: other ? other[0] : sig, ref };
   });
 }
-/** The programs and references of a spot, each reference with its own program (for the log). */
-export const spotActs = (sp: { sig: string; refs: { id: string; sig?: string }[] }) => sp.refs.map((r) => ({ sig: r.sig ?? sp.sig, ref: r.id.toUpperCase() }));
+/**
+ * The programs and references of a spot, each reference with its own program (for the log). A reference with no program
+ * of its own on a merged spot (POTA + PARC) goes by its format: US-GA-7467 is PARC even on a POTA line.
+ */
+export const spotActs = (sp: { sig: string; refs: { id: string; sig?: string }[] }) => sp.refs.map((r) => ({
+  sig: r.sig ?? theirActs({ theirSig: sp.sig, theirRef: r.id })[0]?.sig ?? sp.sig, ref: r.id.toUpperCase() }));
 
 /** References in the log, per program. POTA also takes logged references with no program set (older logs). */
 export function workedRefs(qsos: RefQso[]): Map<string, Set<string>> {

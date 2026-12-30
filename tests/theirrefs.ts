@@ -22,3 +22,13 @@ assert.deepEqual(theirToFields(two), { sig: 'POTA;WWFF', ref: 'US-1234;KFF-1234'
 assert.deepEqual(theirToFields({ theirSig: 'POTA', theirRef: 'US-1234,US-5678' }), { sig: 'POTA', ref: 'US-1234, US-5678' });
 assert.deepEqual(theirFromFields(theirToFields(two)), two);
 console.log('PASS  their programs: one row per program, references comma-separated, saved and read back');
+
+// A POTA + PARC n-fer arrives as several spots: merged, every reference keeps its program (Dec 2026: N4CRP showed one).
+import { mergeSpots, type Spot } from '../src/spots/spots';
+import { spotActs } from '../src/refs/newref';
+const spot = (id: string, sig: string, refs: { id: string; sig?: string }[], t: number): Spot => ({ id, call: 'N0XYZ', freqHz: 7211000, mode: 'SSB', sig, sigs: [sig], refs, time: t, source: sig } as unknown as Spot);
+const merged = mergeSpots([
+  spot('a', 'POTA', [{ id: 'US-7467' }], 3), spot('b', 'PARC', [{ id: 'US-GA-7467' }], 2), spot('c', 'POTA', [{ id: 'US-7140' }], 1), spot('d', 'PARC', [{ id: 'US-GA-7140' }], 0),
+])[0];
+assert.deepEqual(actsToFields(spotActs(merged)), { sig: 'POTA;PARC', ref: 'US-7467, US-7140;US-GA-7467, US-GA-7140' }, 'merged spot: one row per program, all references');
+console.log('PASS  a POTA + PARC n-fer from several spots fills both programs and every reference');
