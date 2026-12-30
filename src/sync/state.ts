@@ -34,6 +34,7 @@ export const SYNC_STORES: Record<string, 'newest' | 'union'> = {
   'ditdahdeck.plans.v1': 'newest',
   'ditdahdeck.actsummaries.v1': 'newest',
   'ditdahdeck.huntedParks.v1': 'newest',
+  'ditdahdeck.huntedRefs.v1': 'newest',
   'ditdahdeck.activatedParks.v1': 'newest',
   'ditdahdeck.cal.v1': 'newest',
   'ditdahdeck.cab.v1': 'newest',

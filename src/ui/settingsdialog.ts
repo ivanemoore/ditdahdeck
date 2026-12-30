@@ -1,4 +1,5 @@
 import { regionOfGrid } from '../region';
+import { HUNTED_FORMATS, loadHuntedRefs, parseHuntedRefs, saveHuntedRefs } from '../refs/huntedrefs';
 import { inkFor } from '../colors';
 import { viewReset } from '../viewstate';
 import { batteryExempt, isAndroid, systemColors, type SystemColors } from '../android';
@@ -579,6 +580,29 @@ inp('#fHunted').addEventListener('change', async (e) => {
   D.huntedCache = null;
   $('#huntedNote').textContent = `Imported ${refs.length} parks · ${D.huntedParks().size} known as hunted`;
   D.renderSpots();
+});
+// Hunted lists for other programs (refs/huntedrefs.ts).
+const huntNote = () => { const sig = ($('#huntSig') as HTMLSelectElement).value, n = (loadHuntedRefs()[sig] ?? []).length; $('#huntRefsNote').textContent = n ? `${n} ${sig} references imported` : `Its export: ${HUNTED_FORMATS[sig]?.where ?? ''}`; };
+$('#huntSig').addEventListener('change', huntNote);
+huntNote();
+$('#btnHuntRefs').addEventListener('click', () => inp('#fHuntRefs').click());
+inp('#fHuntRefs').addEventListener('change', async (e) => {
+  const f = (e.target as HTMLInputElement).files?.[0];
+  (e.target as HTMLInputElement).value = '';
+  if (!f) return;
+  const sig = ($('#huntSig') as HTMLSelectElement).value;
+  const refs = parseHuntedRefs(await f.text(), sig);
+  if (!refs.length) { alert(`No ${sig} references (like ${HUNTED_FORMATS[sig].example}) found in that file.`); return; }
+  const m = loadHuntedRefs();
+  m[sig] = [...new Set([...(m[sig] ?? []), ...refs])];
+  saveHuntedRefs(m);
+  $('#huntRefsNote').textContent = `Imported ${refs.length} ${sig} references (${m[sig].length} in all)`;
+  D.renderSpots();
+});
+$('#btnHuntRefsClear').addEventListener('click', () => {
+  const sig = ($('#huntSig') as HTMLSelectElement).value, m = loadHuntedRefs();
+  if (!m[sig]?.length || !confirm(`Forget the ${m[sig].length} imported ${sig} references? Those in your log still count.`)) return;
+  delete m[sig]; saveHuntedRefs(m); huntNote(); D.renderSpots();
 });
 $('#btnSaveRefs').addEventListener('click', async () => {
   const g = inp('#sGrid').value.trim() || D.settings.myGrid;

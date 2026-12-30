@@ -1,5 +1,6 @@
 // The page: every screen and dialog, as one HTML string. main.ts puts it in #app and wires it up.
 import { myBands } from '../region';
+import { HUNTED_FORMATS } from '../refs/huntedrefs';
 import { lookMenuHtml } from '../wfview';
 import { activateHtml } from '../activate';
 import { icon } from './icons';
@@ -883,6 +884,13 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <input type="file" id="fHunted" accept=".csv,.txt,.adi,.adif,text/csv,text/plain" hidden />
       <button type="button" class="sm" id="btnHuntedClear" title="Forget the imported hunted-parks list (parks in your log still count)">Clear hunted parks</button>
       <span class="hint" id="huntedNote"></span>
+    </div>
+    <div class="row">
+      <label>Other programs <select id="huntSig" class="sm">${Object.keys(HUNTED_FORMATS).map((s) => `<option>${s}</option>`).join('')}</select></label>
+      <button type="button" class="sm" id="btnHuntRefs" title="A file of the references you've worked in that program (its own export: SOTA's chaser CSV, WWFF Logsearch…). NEW SUMMIT, NEW WWFF… then count those too.">Import worked references…</button>
+      <input type="file" id="fHuntRefs" accept=".csv,.txt,.adi,.adif,text/csv,text/plain" hidden />
+      <button type="button" class="sm" id="btnHuntRefsClear" title="Forget the imported list for this program (references in your log still count)">Clear</button>
+      <span class="hint" id="huntRefsNote"></span>
     </div>
     <div class="row">
       <button type="button" class="sm" id="btnActivated">Import POTA activated parks…</button>

@@ -59,6 +59,7 @@ import { dxccOf, loadDxcc } from './dxcc';
 import { b64, capPlugin, httpDate, httpGetJson, httpRequest, udpSend } from './platform';
 import { digiModeNotes, type DigiMenuMode } from './radio/abilities';
 import { unkeyBytes } from './radio/unkey';
+import { loadHuntedRefs } from './refs/huntedrefs';
 import { wireProgInfo } from './proginfo';
 import { initWrapup } from './ui/wrapup';
 wireProgInfo();
@@ -1033,9 +1034,13 @@ let refCtxCache: { n: number; ctx: NewRefCtx & { workedBM: Map<string, Set<strin
 onLogSaved(() => { refCtxCache = null; }); // an edited reference counts too, not just a new QSO
 function newRefCtx(): NewRefCtx & { workedBM: Map<string, Set<string>> } {
   const all = allQsos();
-  const n = all.length + importedParks.length;
+  const imp = loadHuntedRefs();
+  const n = all.length + importedParks.length + Object.values(imp).reduce((t, l) => t + l.length, 0) * 1e6;
   if (refCtxCache?.n === n) return refCtxCache.ctx;
-  refCtxCache = { n, ctx: { worked: workedRefs(all), workedBM: workedRefsBandMode(all, (hz) => bandOf(hz)?.name ?? null), huntedParks: huntedParks(), haveLog: all.length > 0 } };
+  const worked = workedRefs(all);
+  // Other programs' imported hunted lists count as worked too (no band or mode known, so not for band-mode tags).
+  for (const [sig, list] of Object.entries(imp)) { const set = worked.get(sig) ?? new Set<string>(); for (const r of list) set.add(r); worked.set(sig, set); }
+  refCtxCache = { n, ctx: { worked, workedBM: workedRefsBandMode(all, (hz) => bandOf(hz)?.name ?? null), huntedParks: huntedParks(), haveLog: all.length > 0 } };
   return refCtxCache.ctx;
 }
 /** A spot's references you've worked, but not on its band and mode (CW, phone, digital): POTA's band-mode awards. */

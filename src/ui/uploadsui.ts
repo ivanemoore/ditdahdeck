@@ -106,6 +106,7 @@ const sync = initSync({
     if (keys.includes('ditdahdeck.huntedParks.v1')) { try { D.importedParks = JSON.parse(localStorage.getItem('ditdahdeck.huntedParks.v1') ?? '[]'); } catch { /* keep */ } D.huntedCache = null; D.renderSpots(); }
     if (keys.includes('ditdahdeck.activatedParks.v1')) { try { D.importedActivated = JSON.parse(localStorage.getItem('ditdahdeck.activatedParks.v1') ?? '{}'); } catch { /* keep */ } }
     if (keys.includes('ditdahdeck.uploads.v1')) D.renderLog();
+    if (keys.includes('ditdahdeck.huntedRefs.v1')) D.renderSpots();
   },
   history: async () => D.history,
   setHistory: async (h) => { D.history = { qsos: h.qsos, files: h.files }; await saveHistory(D.history); D.wbIndex = null; D.renderLog(); D.updateQInfo(); },
