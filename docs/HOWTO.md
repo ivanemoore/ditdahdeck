@@ -121,6 +121,15 @@ Accounts, Sync & backup, Display, Advanced), with the open page's sections under
   worldwide (except FT4 on 80 m in Region 3, 3.568), but in Regions 1 and 3 PSK, RTTY, Olivia and Hell on 40 m use the
   narrow-band part at the bottom of the band (PSK 7.040, RTTY 7.043, Olivia 7.0385) rather than 7.070–7.080, which is
   phone there. Spots from other regions still show on the right band.
+  The band pickers that tune the radio leave out bands that aren't amateur bands in your region (1.25 m outside the
+  Americas).
+- **Licence:** before transmitting (PTT, CQ, Enable TX, CW, a beacon), DitDahDeck checks that you're inside the band in
+  your region and, with a US licence class set (Technician, General or Amateur Extra), inside that class's segments:
+  CW anywhere in them, data (FT8, RTTY, PSK…) only in the CW/data segments, phone only in the phone segments. If not,
+  it says why ("14.020 MHz is outside a US General's CW privileges on 20 m (14.025–14.15 MHz)") and asks before
+  transmitting; once you say go ahead, it doesn't ask again about the same thing until DitDahDeck restarts. Not set:
+  only the band edges are checked. The check uses the dial frequency and the passband on the sideband side (2.8 kHz),
+  so stay a few kHz inside a segment edge.
 - **Radio profiles** remember a whole radio setup (radio, port, power, audio devices, TX level…) under a name, such
   as "Home FT-710" or "Park QMX". What you're activating is set on the Activate page, not here.
 

@@ -58,6 +58,7 @@ import { parse as parseFt8 } from './ft8/messages';
 import { dxccOf, loadDxcc } from './dxcc';
 import { httpGetJson, httpRequest, udpSend } from './platform';
 import { gridToLatLon, latLonToGrid } from './geo';
+import { privilegeProblem, txKindOf, type TxKind } from './privileges';
 import { buildSettingsNav, type SettingsNav } from './ui/settingsnav';
 import { cwHelp, showHelp, ssbHelp } from './ui/help';
 import { Sidetone } from './cw/sidetone';
@@ -477,6 +478,21 @@ function usePttMethod(r: Radio) {
     return disconnect();
   };
 }
+/** Outside-privileges warnings already answered "transmit anyway" this session (by the message). */
+const privAcked = new Set<string>();
+/**
+ * Before transmitting: inside the band (in your IARU region) and, with a US licence class set, inside your privileges
+ * for CW, data or phone? If not, ask once per problem this session; false = don't transmit.
+ */
+function privOk(kind: TxKind): boolean {
+  if (!st.connected || settings.rig === 'manual') return true;
+  const why = privilegeProblem(settings.licence, st.freqHz, st.mode, kind);
+  if (!why || privAcked.has(why)) return true;
+  if (!confirm(`${why}\n\nTransmit anyway?`)) { log('err', `Not transmitting: ${why}`); flash('Not transmitting: outside your privileges', true); return false; }
+  privAcked.add(why);
+  log('info', `Transmitting outside the usual privileges (you said go ahead): ${why}`);
+  return true;
+}
 /**
  * Transmit on/off. Every transmission has a time limit: `maxMs` for timed modes (an FT8 slot can't last more than
  * ~13 s, so a stuck one ends in seconds), never more than 3 minutes. While transmitting, a heartbeat goes to the desktop
@@ -484,6 +500,7 @@ function usePttMethod(r: Radio) {
  */
 async function setPtt(on: boolean, maxMs = TX_TIMEOUT_MS) {
   if (!radio || !st.connected) return;
+  if (on && !privOk(txKindOf(st.mode, curOpMode() === 'digi' || !!bgDigi))) return;
   if (on) lastPttOnAt = Date.now();
   if (txTimer) { clearTimeout(txTimer); txTimer = null; }
   const limit = Math.min(Math.max(1000, maxMs), TX_TIMEOUT_MS);
@@ -1169,7 +1186,10 @@ const spotstableUi: spotstableUiT = initSpotsTable({
 });
 function labelRigBand(...a: Parameters<spotstableUiT['labelRigBand']>): ReturnType<spotstableUiT['labelRigBand']> { return spotstableUi.labelRigBand(...a); }
 function onRadioBand(...a: Parameters<spotstableUiT['onRadioBand']>): ReturnType<spotstableUiT['onRadioBand']> { return spotstableUi.onRadioBand(...a); }
-function powerOk(...a: Parameters<spotstableUiT['powerOk']>): ReturnType<spotstableUiT['powerOk']> { return spotstableUi.powerOk(...a); }
+async function powerOk(...a: Parameters<spotstableUiT['powerOk']>): ReturnType<spotstableUiT['powerOk']> {
+  if (!privOk(a[0] === 'CW' ? 'cw' : 'data')) return false;
+  return spotstableUi.powerOk(...a);
+}
 function radioBandList(...a: Parameters<spotstableUiT['radioBandList']>): ReturnType<spotstableUiT['radioBandList']> { return spotstableUi.radioBandList(...a); }
 function refreshSpots(...a: Parameters<spotstableUiT['refreshSpots']>): ReturnType<spotstableUiT['refreshSpots']> { return spotstableUi.refreshSpots(...a); }
 function renderSfMenu(...a: Parameters<spotstableUiT['renderSfMenu']>): ReturnType<spotstableUiT['renderSfMenu']> { return spotstableUi.renderSfMenu(...a); }

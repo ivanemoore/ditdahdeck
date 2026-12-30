@@ -1,4 +1,5 @@
 // The page: every screen and dialog, as one HTML string. main.ts puts it in #app and wires it up.
+import { myBands } from '../region';
 import { lookMenuHtml } from '../wfview';
 import { activateHtml } from '../activate';
 import { icon } from './icons';
@@ -41,7 +42,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button class="sm backfreq" id="btnBackFreq" hidden title="Back to where you were before clicking spots">${icon('back')} <span id="backFreqVal"></span></button>
     </div>
     <select id="opMode" class="sm opmode" aria-label="SSB, CW or Digital" title="SSB, CW or Digital: sets the radio's mode and frequency, the spot filter and the screen"><option value="ssb">SSB</option><option value="cw">CW</option><option value="digi">Digital</option><option value="" hidden>—</option></select>
-    <select id="rigBand" class="sm" aria-label="Band">${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}<option value="" hidden>—</option></select>
+    <select id="rigBand" class="sm" aria-label="Band">${myBands().map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}<option value="" hidden>—</option></select>
     <select id="rigMode" class="sm" aria-label="Mode">${RIG_MODES.map((m) => `<option>${m}</option>`).join('')}</select>
     <div class="meters" id="meters" title="S-meter on receive; power and SWR on transmit">
       <div class="m"><span>S</span><i><b id="mS"></b></i><em id="vS">—</em></div>
@@ -132,7 +133,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       </div>
       <div class="view-band" id="bandView" ${pane() === 'band' ? '' : 'hidden'}>
         <div class="pane-head"><b>Band map</b>
-          <select id="bmBand" class="sm" aria-label="Band"><option value="">Rig's band</option>${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}</select>
+          <select id="bmBand" class="sm" aria-label="Band"><option value="">Rig's band</option>${myBands().map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}</select>
           <span class="hint" id="bmInfo"></span><div class="spacer"></div>
           <button class="sm" id="bmOut" title="Zoom out">−</button><button class="sm" id="bmIn" title="Zoom in">+</button>
         </div>
@@ -527,6 +528,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label style="width:110px">Grid <input id="sGrid" placeholder="DM43cf" autocapitalize="characters" maxlength="8" /></label>
       <button type="button" class="sm" id="btnGps" title="Set grid from this device's location">${icon('pin')} GPS</button>
       <label style="width:150px" title="IARU region: decides the band edges, the CW and phone segments and the usual digital frequencies (e.g. PSK and RTTY on 40 m). Auto works it out from your grid.">Region <select id="sRegion"><option value="0">Auto</option><option value="1">1 · Europe, Africa</option><option value="2">2 · the Americas</option><option value="3">3 · Asia, Pacific</option></select></label>
+      <label style="width:170px" title="Before transmitting, DitDahDeck checks you're inside the band in your region and, with a US licence class, inside that class's CW, data and phone segments. Outside them it asks first.">Licence <select id="sLicence"><option value="">Not set (band edges)</option><option value="tech">US Technician</option><option value="general">US General</option><option value="extra">US Amateur Extra</option></select></label>
     </div>
     <div id="gridHint" class="gridhint" hidden></div>
     <h3>Self-spotting</h3>

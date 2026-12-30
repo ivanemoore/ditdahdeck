@@ -347,6 +347,24 @@ async function main() {
       ok(/N0XYZ is free: calling again/.test((await pg.textContent('#f8Mine')) ?? '') && !/Waiting for/.test((await pg.textContent('#f8Qso')) ?? ''), 'their RR73 ends the wait: calling again');
       await pg.context().close();
     }
+    // ---- Outside your privileges: a US Technician pressing CQ on 20 m FT8 is asked first ----
+    {
+      const pg = await page({ ...READY, ft8Mode: true, licence: 'tech' });
+      await pg.click('#btnDemo'); await pg.waitForTimeout(2500);
+      let asked = '';
+      pg.once('dialog', (d) => { asked = d.message(); void d.dismiss(); });
+      await pg.click('#f8Cq'); await pg.waitForTimeout(1500);
+      ok(/US Technician has no privileges on 20 m/.test(asked) && /Transmit anyway/.test(asked), `outside your privileges asks first ("${asked.split('\n')[0]}")`);
+      ok(/Not transmitting/.test((await pg.textContent('#logHint')) ?? ''), 'saying no doesn\'t transmit');
+      await pg.context().close();
+    }
+    // ---- Band lists for your region: a Region 1 grid leaves 1.25 m out of the band picker ----
+    {
+      const pg = await page({ ...READY, myGrid: 'IO91wm' });
+      const has = async () => pg.evaluate(() => [...document.querySelectorAll('#rigBand option')].map((o) => (o as HTMLOptionElement).value));
+      ok(!(await has()).includes('1.25') && (await has()).includes('40'), `Region 1 band picker has no 1.25 m (${(await has()).join(',')})`);
+      await pg.context().close();
+    }
     // ---- FT8: while waiting for a busy station, work the next one in line; the busy one goes back to the front ----
     {
       const pg = await page({ ...READY, ft8Mode: true, ft8: { txHz: 1500, holdTx: true, queueWhen: 'free', queueCallers: true } });

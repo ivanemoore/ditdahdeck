@@ -110,3 +110,6 @@ export function allocation(band: string): { lo: number; hi: number } | null {
   if (!base || patch === null) return null;
   return { lo: patch?.lo ?? base.lo, hi: patch?.hi ?? base.hi };
 }
+
+/** The bands you can use in your region, for band pickers that tune the radio (spots and logs keep every band). */
+export const myBands = () => BANDS.filter((b) => allocation(b.name) !== null);

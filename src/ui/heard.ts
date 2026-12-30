@@ -115,7 +115,7 @@ export function initHeard(d: HeardDeps) {
     heardTimer = null;
     ($('#heardWin') as HTMLElement).hidden = !on;
     ($('#heardRefresh') as HTMLElement).hidden = !on;
-    if (on) { void refreshHeard(); heardTimer = setInterval(() => void refreshHeard(), 60_000); }
+    if (on) { void refreshHeard(); heardTimer = setInterval(() => { if (mapShowing()) void refreshHeard(); else heardStale = true; }, 60_000); }
     else { heardLayer?.remove(); heardLayer = null; $('#heardInfo').textContent = ''; $('#btnHeard').title = HEARD_TITLE; }
   });
   $('#heardWin').addEventListener('change', () => { saveHeardView(); void refreshHeard(); });
@@ -130,6 +130,13 @@ export function initHeard(d: HeardDeps) {
     if (v.on) setTimeout(() => { if (!$('#btnHeard').classList.contains('on')) $('#btnHeard').click(); }, 1500);
   }
   $('#heardRefresh').addEventListener('click', () => void refreshHeard());
+  // While the map is hidden (another pane, or a phone on another tab), don't ask PSK Reporter and the RBN every minute;
+  // catch up as soon as the map shows again.
+  let heardStale = false;
+  const mapShowing = () => { const m = document.getElementById('map'); return !!m && m.offsetParent !== null && m.clientWidth > 0 && document.visibilityState !== 'hidden'; };
+  const catchUp = () => { if (heardStale && heardTimer && mapShowing()) { heardStale = false; void refreshHeard(); } };
+  if (typeof IntersectionObserver !== 'undefined') { const m = document.getElementById('map'); if (m) new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) catchUp(); }).observe(m); }
+  document.addEventListener('visibilitychange', catchUp);
   /** Draw again with the current colours (after Settings change them). */
   const restyle = () => { if (heardLayer && lastPlot) plotHeard(lastPlot.list, lastPlot.notes); };
   return { rosterHeard, restyle };

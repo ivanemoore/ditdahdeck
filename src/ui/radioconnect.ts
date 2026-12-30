@@ -1,3 +1,4 @@
+import { myBands } from '../region';
 import { emptyState, type Radio, type RadioState, type Transport } from '../radio/types';
 import { noteHubTx, reopen as reopenAudio, hubState } from '../audiohub';
 import { recallRigAudio, rememberRigAudio } from '../audiorig';
@@ -333,7 +334,7 @@ function applyCaps(r: Radio) {
   // Only the bands this radio has.
   const rb = $('#rigBand') as HTMLSelectElement;
   const okBands = r.caps.bands;
-  rb.innerHTML = `${BANDS.filter((b) => !okBands || okBands.includes(b.name)).map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}<option value="" hidden>—</option>`;
+  rb.innerHTML = `${myBands().filter((b) => !okBands || okBands.includes(b.name)).map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}<option value="" hidden>—</option>`;
   rb.value = bandOf(D.st.freqHz)?.name ?? '';
   D.ft8.refreshBands();
   sel.innerHTML = RIG_MODES.filter((m) => r.caps.modes.includes(m)).map((m) => `<option value="${m}">${r.caps.modeLabels?.[m] ?? m}</option>`).join('');

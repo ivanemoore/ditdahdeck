@@ -1,3 +1,4 @@
+import { myBands } from '../region';
 import { activeRefs, activationLabel, save, rigInfo, type OpMode, type Settings } from '../settings';
 import { BANDS, bandOf } from '../bands';
 import { flushQueue, queuedSpots, queueFailed, routeFor, sendSelfSpots, type SelfSpot, type SpotResult } from '../spots/selfspot';
@@ -247,7 +248,7 @@ const plannerDeps: Parameters<typeof initPlanner>[0] = {
   openTrip: (id) => void tripPlanner().then((t) => t.open(id)),
   nearby: (lat, lon, programs) => nearbyRefs(lat, lon, programs),
   tileUrl: D.mappaneUi.customTiles,
-  radioBands: () => D.radioBandList() ?? BANDS.map((b) => b.name),
+  radioBands: () => D.radioBandList() ?? myBands().map((b) => b.name),
   hasVhf: () => !$('#btnSats').classList.contains('gone'),
   showOnMap: (lat, lon, label) => {
     if (D.pane() !== 'map') D.setPane('map');

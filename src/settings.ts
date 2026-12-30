@@ -73,6 +73,8 @@ export interface Settings {
   myGrid: string;
   /** IARU region for band edges and digital frequencies: 1, 2 or 3; unset or 0 = from the grid (region.ts). */
   region?: number;
+  /** US licence class for the transmit privilege check (privileges.ts); unset = only the region's band edges. */
+  licence?: 'tech' | 'general' | 'extra';
   mySig: string;          // legacy (pre-0.4); migrated into activations
   activations: { sig: string; ref: string }[];
   spotting: { hotaKey: string; spotholeKey: string; gmaPassword: string; tilesPin: string; comment: string; clusterOn: boolean; clusterHost: string; clusterPort: number; spottedHamKey?: string; spottedHamOn?: boolean; spottedHamFeed?: boolean; parcKey?: string };

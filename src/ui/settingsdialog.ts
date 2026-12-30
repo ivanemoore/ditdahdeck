@@ -135,7 +135,7 @@ function fillSettingsForm() {
     ($('#phBattBtn') as HTMLButtonElement).disabled = !isAndroid();
     $('#phBattState').textContent = isAndroid() ? '' : 'Background running needs the Android app.';
     if (isAndroid()) void batteryExempt().then((ok) => { $('#phBattState').textContent = ok ? 'Android lets DitDahDeck run in the background.' : 'Android may stop DitDahDeck in the background to save battery.'; ($('#phBattBtn') as HTMLButtonElement).hidden = ok; }); }
-  inp('#sCall').value = D.settings.myCall; inp('#sState').value = D.settings.myState; inp('#sGrid').value = D.settings.myGrid; ($('#sRegion') as HTMLSelectElement).value = String(D.settings.region ?? 0); bindRegion(); autoRegionLabel(); inp('#sMyName').value = D.settings.myName ?? '';
+  inp('#sCall').value = D.settings.myCall; inp('#sState').value = D.settings.myState; inp('#sGrid').value = D.settings.myGrid; ($('#sRegion') as HTMLSelectElement).value = String(D.settings.region ?? 0); ($('#sLicence') as HTMLSelectElement).value = D.settings.licence ?? ''; bindRegion(); autoRegionLabel(); inp('#sMyName').value = D.settings.myName ?? '';
   inp('#sHotaKey').value = D.settings.spotting.hotaKey; inp('#sSpotholeKey').value = D.settings.spotting.spotholeKey;
   inp('#sClusterOn').checked = D.settings.spotting.clusterOn; inp('#sClusterHost').value = D.settings.spotting.clusterHost; inp('#sClusterPort').value = String(D.settings.spotting.clusterPort);
   inp('#sShOn').checked = !!D.settings.spotting.spottedHamOn; inp('#sShKey').value = D.settings.spotting.spottedHamKey ?? ''; inp('#sShFeed').checked = D.settings.spotting.spottedHamFeed !== false;
@@ -379,6 +379,7 @@ function applySettingsForm(final: boolean) {
   D.settings.myName = inp('#sMyName').value.trim();
   D.settings.myGrid = ((g) => g.slice(0, 4).toUpperCase() + g.slice(4).toLowerCase())(inp('#sGrid').value.trim());
   D.settings.region = Number(($('#sRegion') as HTMLSelectElement).value) || undefined;
+  D.settings.licence = (($('#sLicence') as HTMLSelectElement).value || undefined) as typeof D.settings.licence;
   D.settings.spotting = {
     hotaKey: inp('#sHotaKey').value.trim(), spotholeKey: inp('#sSpotholeKey').value.trim(),
     gmaPassword: inp('#sGmaPw').value, tilesPin: inp('#sTilesPin').value.trim(), parcKey: inp('#sParcKey').value.trim(), comment: inp('#sSpotComment').value.trim(),

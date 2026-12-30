@@ -1,0 +1,77 @@
+// Where you may transmit: the band's allocation in your IARU region (region.ts), and with a US licence class set
+// (Settings → Station → Licence), the FCC Part 97.301/97.305 segments for that class: CW anywhere in your segments,
+// data (FT8, RTTY, PSK…) only in the CW/data segments, phone only in the phone segments.
+import { bandOf } from './bands';
+import { allocation } from './region';
+
+export type Licence = 'tech' | 'general' | 'extra';
+export type TxKind = 'cw' | 'data' | 'phone';
+type Seg = [lo: number, hi: number, kinds: string]; // kinds: c = CW, d = data, p = phone
+const k = (n: number) => n * 1000;
+// kHz. Each band's segments for the class; a band missing = no privileges there.
+const US: Record<Licence, Record<string, Seg[]>> = {
+  extra: {
+    '160': [[1800, 2000, 'cdp']], '80': [[3500, 3600, 'cd'], [3600, 4000, 'cp']], '60': [[5330.5, 5406.5, 'cdp']],
+    '40': [[7000, 7125, 'cd'], [7125, 7300, 'cp']], '30': [[10100, 10150, 'cd']], '20': [[14000, 14150, 'cd'], [14150, 14350, 'cp']],
+    '17': [[18068, 18110, 'cd'], [18110, 18168, 'cp']], '15': [[21000, 21200, 'cd'], [21200, 21450, 'cp']],
+    '12': [[24890, 24930, 'cd'], [24930, 24990, 'cp']], '10': [[28000, 28300, 'cd'], [28300, 29700, 'cp']],
+    '6': [[50000, 50100, 'c'], [50100, 54000, 'cdp']], '2': [[144000, 144100, 'c'], [144100, 148000, 'cdp']],
+    '1.25': [[222000, 225000, 'cdp']], '70c': [[420000, 450000, 'cdp']],
+  },
+  general: {
+    '160': [[1800, 2000, 'cdp']], '80': [[3525, 3600, 'cd'], [3800, 4000, 'cp']], '60': [[5330.5, 5406.5, 'cdp']],
+    '40': [[7025, 7125, 'cd'], [7175, 7300, 'cp']], '30': [[10100, 10150, 'cd']], '20': [[14025, 14150, 'cd'], [14225, 14350, 'cp']],
+    '17': [[18068, 18110, 'cd'], [18110, 18168, 'cp']], '15': [[21025, 21200, 'cd'], [21275, 21450, 'cp']],
+    '12': [[24890, 24930, 'cd'], [24930, 24990, 'cp']], '10': [[28000, 28300, 'cd'], [28300, 29700, 'cp']],
+    '6': [[50000, 50100, 'c'], [50100, 54000, 'cdp']], '2': [[144000, 144100, 'c'], [144100, 148000, 'cdp']],
+    '1.25': [[222000, 225000, 'cdp']], '70c': [[420000, 450000, 'cdp']],
+  },
+  tech: {
+    '80': [[3525, 3600, 'c']], '40': [[7025, 7125, 'c']], '15': [[21025, 21200, 'c']],
+    '10': [[28000, 28300, 'cd'], [28300, 28500, 'cp']],
+    '6': [[50000, 50100, 'c'], [50100, 54000, 'cdp']], '2': [[144000, 144100, 'c'], [144100, 148000, 'cdp']],
+    '1.25': [[222000, 225000, 'cdp']], '70c': [[420000, 450000, 'cdp']],
+  },
+};
+const CLASS_NAME: Record<Licence, string> = { tech: 'Technician', general: 'General', extra: 'Amateur Extra' };
+const KIND_NAME: Record<TxKind, string> = { cw: 'CW', data: 'data (digital modes)', phone: 'phone' };
+const mhz = (hz: number) => (hz / 1e6).toFixed(3).replace(/0$/, '');
+
+/** The frequencies a transmission covers: the dial for CW, the passband on the sideband side for SSB and data. */
+export function txSpan(dialHz: number, mode: string): [number, number] {
+  if (mode.startsWith('CW')) return [dialHz, dialHz];
+  if (mode === 'LSB' || mode === 'DATA-L') return [dialHz - 2800, dialHz];
+  if (mode === 'AM' || mode.startsWith('FM')) return [dialHz - 3000, dialHz + 3000];
+  return [dialHz, dialHz + 2800];
+}
+/** CW, data or phone, from the radio's mode and whether a digital mode is sending. */
+export function txKindOf(mode: string, digital: boolean): TxKind {
+  if (mode.startsWith('CW')) return 'cw';
+  if (digital || mode.startsWith('DATA') || mode === 'RTTY' || mode === 'PKT') return 'data';
+  return 'phone';
+}
+
+/**
+ * Why transmitting here would be outside your privileges, or null if it's fine. Without a licence class only the
+ * band's allocation in your region is checked.
+ */
+export function privilegeProblem(licence: Licence | undefined | '', dialHz: number, mode: string, kind: TxKind): string | null {
+  if (!dialHz) return null;
+  const [lo, hi] = txSpan(dialHz, mode);
+  const band = bandOf(dialHz);
+  if (!band) return `${mhz(dialHz)} MHz isn't in an amateur band.`;
+  const a = allocation(band.name);
+  if (!a) return `${band.name} m isn't an amateur band in your IARU region (Settings → Station → Region).`;
+  if (lo < a.lo || hi > a.hi) return `${mhz(dialHz)} MHz ${mode} goes outside the ${band.name} m band in your IARU region (${mhz(a.lo)}–${mhz(a.hi)} MHz).`;
+  if (!licence || !US[licence]) return null;
+  const segs = US[licence][band.name];
+  const who = `a US ${CLASS_NAME[licence]}`;
+  if (!segs) return `${who} has no privileges on ${band.name} m.`;
+  const c = kind === 'cw' ? 'c' : kind === 'data' ? 'd' : 'p';
+  const fits = segs.filter((s) => s[2].includes(c));
+  if (fits.some(([sl, sh]) => lo >= k(sl) && hi <= k(sh))) return null;
+  const where = fits.length ? ` (${fits.map(([sl, sh]) => `${mhz(k(sl))}–${mhz(k(sh))}`).join(', ')} MHz)` : '';
+  return fits.length
+    ? `${mhz(dialHz)} MHz is outside ${who}'s ${KIND_NAME[kind]} privileges on ${band.name} m${where}.`
+    : `${who} has no ${KIND_NAME[kind]} privileges on ${band.name} m.`;
+}
