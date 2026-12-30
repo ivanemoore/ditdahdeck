@@ -124,6 +124,19 @@ wspr.rocks list aren't supported yet:
 - **WSPR-15** (15-minute cycles) is old and hardly used now; FST4W-900 replaced it. Not planned unless asked for.
 
 ## Other ideas
+- **Warn before transmitting outside your privileges** (from the Dec 29 review). region.ts now knows each band's
+  allocation in your region (allocation()), but nothing checks it before PTT, CQ or a spot click tunes you there. Add
+  a licence class in Settings (US: Technician, General, Amateur Extra; others: just the region's allocation) and warn,
+  or refuse with an override, before transmitting outside it, e.g. a General on 14.020 or anyone on 7.250 in
+  Region 1. Spots outside your privileges could be dimmed.
+- **Band lists for your region** (from the Dec 29 review): band pickers still offer 1.25 m to Region 1 and 3
+  stations, where it isn't an amateur band. Hide bands whose allocation() is null (spots on them still show).
+- **Waterfall zoom on the phone and the FT8 waterfall** (from the Dec 29 review): pinch to zoom and drag to slide on
+  the Waterfall strip (today it's the − + ◎ buttons or the mouse wheel), and the same zoom for the FT8/FT4
+  waterfall, which always shows the whole 3 kHz.
+- **Heard me pauses while the map is hidden** (from the Dec 29 review): with Heard me left on, it keeps asking PSK
+  Reporter and the RBN every minute even when the map isn't showing (on a phone it's usually hidden). Pause while it
+  isn't visible and refresh as soon as it is.
 - **Identify the mode of a signal you click on (like fldigi's RxID).** fldigi's RSID: a station sends a short
   identifying burst (a fixed MFSK tone pattern) at the start of a transmission, and the receiver recognises it,
   switches to that mode and tunes to it. DitDahDeck could (1) listen for RSID bursts across the waterfall and offer to

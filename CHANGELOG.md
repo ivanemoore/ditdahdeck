@@ -13,6 +13,9 @@ The full history is in the git log; this lists what changed for users from 0.50 
 - **WSPR on 60 m moved to 5.3647 MHz** (from 5.2872, which is outside the US 60 m channels and the worldwide 5351.5–5366.5 kHz band; 5.3647 is where 60 m WSPR is now, and the US has that band since February 2026).
 - **The map's "Zoom in to see not-worked grids" note is a small ? by Heard me.** Hover or tap it for the note; it shows only while the grids are hidden because there are too many to draw.
 - **Heard me comes back after a restart.** If the map's Heard me was on when you quit, it's on again when DitDahDeck starts, with the same time window (1–60 minutes). Kept on this device with the layout; Reset layout clears it.
+- **Quieter polling on Kenwood, QMX and truSDX radios too:** like the FT-710, one missed or rejected status question is a note; an error only after three in a row.
+- **Waterfall scale labels no longer run into each other** at the edges (seen on a phone with the waterfall centred on JS8).
+- **The Digital screen's band menu shows the whole frequency** ("20m · 14.074", not "20m · 14.0"), and on a 390–430 px phone the Digital screen's icons fit on one row.
 - **Diagnostics name the exact build** ("Version 1.0.0-beta.8 (cf4fda1… built 2026-12-30 04:37Z)"), since a build from the latest code keeps the last release's version number.
 - **Starting with the radio off isn't an error.** "The radio's sound card isn't connected…" is now a note, not an error in the diagnostics; it still starts listening by itself when the radio's audio appears.
 

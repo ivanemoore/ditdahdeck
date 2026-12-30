@@ -9,6 +9,7 @@
 //  - Power "PCnnn;" in watts. Keyer text "KY" + up to 24 characters (the TS-590 wants them right-aligned in 24, the
 //    TS-890/990 take "KY2" + text, Elecraft "KY " + text), with "KY;" answering 1 while the buffer is full.
 //  - Tuner: "AC111;" on the Kenwoods; the Elecrafts tap their ATU button ("SWT19;" K3, "SWT44;" KX3, "SWT20;" KX2, "SW40;" K4).
+import { pollFailLevel } from './pollfail';
 import { cwDurationMs } from './ft710';
 import { parseQmxIf } from './qmx';
 import { emptyState, type Mode, type Radio, type RadioCapabilities, type RadioState, type RigControl, type Transport } from './types';
@@ -126,6 +127,8 @@ export function kenwoodS(m: KenwoodModel, raw: number): { sMeter: number; sLabel
 }
 
 export class Kenwood implements Radio {
+  /** Polls in a row that failed (see pollfail.ts). */
+  private pollFails = 0;
   readonly caps: RadioCapabilities;
   state: RadioState = emptyState();
   onState: ((s: RadioState) => void) | null = null;
@@ -291,7 +294,8 @@ export class Kenwood implements Radio {
             if (!this.elecraft) { await this.link.query('RM;').catch(() => { /* no meter answer */ }); }
           } else await this.link.query(this.elecraft ? 'SM;' : 'SM0;', 'SM');
           if (this.pollCount % 25 === 0 && !this.state.tx) { await this.link.query('PC;'); await this.link.query('KS;'); }
-        } catch (e) { if (this.polling) this.onLog?.('err', (e as Error).message); }
+        this.pollFails = 0;
+        } catch (e) { if (this.polling) this.onLog?.(pollFailLevel(++this.pollFails), (e as Error).message); }
       }
       await new Promise((r) => setTimeout(r, Math.max(20, this.pollMs - (performance.now() - t0))));
     }

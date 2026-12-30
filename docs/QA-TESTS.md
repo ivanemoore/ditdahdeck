@@ -116,6 +116,8 @@ test:layout` also saves a screenshot of every layout scene to look over.
 
 | Check | How | Caught |
 |---|---|---|
+| Waterfall scale labels never overlap (edge labels clamped on screen skip a neighbour they'd hit) | **Manual / screenshot:** JS8 on a 390 px phone with the waterfall centred | Dec 2026 review: "14077.514078.0" at the left edge |
+| The band menu in the rig bar shows the whole "20m · 14.074"; the Digital icon row fits one line on a 390 px phone | **Manual / screenshot** at 1400 px and 390 px | Dec 2026 review |
 | FT8: calling a busy station with someone else in the line works them meanwhile; the busy one waits at the front, marked busy | browser test (FT8 busy + line) | Dec 2026: asked for |
 | Each IARU region: the region from the grid; every digital frequency inside that region's allocation; PSK/RTTY/Olivia/Hell below phone in Regions 1 and 3; spots from other regions keep their band | `tests/region.ts` | Dec 2026: asked for (40 m PSK/RTTY were US-only frequencies; 60 m WSPR was outside the US channels) |
 | Not-worked grids hidden at a wide zoom: a ? by Heard me with the note on hover, nothing over the map | browser test | Dec 2026: the note across the map was too big |

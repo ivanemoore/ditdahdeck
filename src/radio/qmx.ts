@@ -6,6 +6,7 @@
 //  - KY "KY text;" queues CW text in an 80-character circular buffer; "KY;" answers 0 (sending, room), 1 (nearly full), 2 (idle).
 //  - TQ0/TQ1 RX/TX, KS keyer speed, PC power (tenths of a watt, read only), SW SWR (hundredths, read only).
 //  - SS0 selects USB audio from the computer as the SSB/digital source.
+import { pollFailLevel } from './pollfail';
 import { cwDurationMs } from './ft710';
 import { emptyState, type Mode, type Radio, type RadioCapabilities, type RadioState, type RigControl, type Transport } from './types';
 import { YaesuAsciiLink } from './yaesu-ascii';
@@ -31,6 +32,8 @@ export function parseQmxIf(body: string): { freqHz: number; tx: boolean; mode: M
 }
 
 export class Qmx implements Radio {
+  /** Polls in a row that failed (see pollfail.ts). */
+  private pollFails = 0;
   readonly caps: RadioCapabilities = { modes: ['LSB', 'USB', 'CW', 'CW-R', 'DATA-U', 'RTTY'], maxPowerW: 5, minPowerW: 0, hasTuner: false, hasCwTextSend: true };
   state: RadioState = emptyState();
   onState: ((s: RadioState) => void) | null = null;
@@ -147,7 +150,8 @@ export class Qmx implements Radio {
           else await this.link.query('SM0;', 'SM');
           if (this.pollCount % 25 === 0) { await this.link.query('KS;'); await this.link.query('PC;'); }
           if (this.vPath && !this.state.tx && this.pollCount % 40 === 20) await this.readVoltage();
-        } catch (e) { if (this.polling) this.onLog?.('err', (e as Error).message); }
+        this.pollFails = 0;
+        } catch (e) { if (this.polling) this.onLog?.(pollFailLevel(++this.pollFails), (e as Error).message); }
       }
       await new Promise((r) => setTimeout(r, Math.max(20, (this.opts.pollMs ?? 250) - (performance.now() - t0))));
     }

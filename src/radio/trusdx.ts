@@ -6,6 +6,7 @@
 //    transmit TX; / RX;. Little else: no power, S-meter, keyer text or tuner commands, so those aren't offered.
 //  - It has no USB sound card. Audio goes through its jacks (an audio cable or interface to the computer); the
 //    firmware's own audio stream over the serial link (UA1) isn't used here.
+import { pollFailLevel } from './pollfail';
 import { parseQmxIf } from './qmx';
 import { emptyState, type Mode, type Radio, type RadioCapabilities, type RadioState, type Transport } from './types';
 import { YaesuAsciiLink } from './yaesu-ascii';
@@ -17,6 +18,8 @@ const CODE_TO_MODE: Record<string, Mode> = { '1': 'LSB', '2': 'USB', '3': 'CW', 
 export const TRUSDX_BANDS = ['80', '60', '40', '30', '20', '17', '15', '12', '10'];
 
 export class TrUsdx implements Radio {
+  /** Polls in a row that failed (see pollfail.ts). */
+  private pollFails = 0;
   readonly caps: RadioCapabilities = { modes: ['LSB', 'USB', 'CW', 'AM', 'FM', 'DATA-U'], maxPowerW: 5, minPowerW: 0, hasTuner: false, hasCwTextSend: false, bands: TRUSDX_BANDS };
   state: RadioState = emptyState();
   onState: ((s: RadioState) => void) | null = null;
@@ -78,7 +81,7 @@ export class TrUsdx implements Radio {
     while (this.polling) {
       const t0 = performance.now();
       if (!this.held()) {
-        try { await this.link.query('IF;'); } catch (e) { if (this.polling) this.onLog?.('err', (e as Error).message); }
+        try { await this.link.query('IF;'); this.pollFails = 0; } catch (e) { if (this.polling) this.onLog?.(pollFailLevel(++this.pollFails), (e as Error).message); }
       }
       await new Promise((r) => setTimeout(r, Math.max(20, (this.opts.pollMs ?? 300) - (performance.now() - t0))));
     }

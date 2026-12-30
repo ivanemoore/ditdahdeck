@@ -50,6 +50,7 @@ export function drawScaleBase(c: HTMLCanvasElement, o: ScaleOpts): { px: (hz: nu
   for (let f = first(minor); f <= rfHi; f += minor) g.fillRect(Math.round(toX(f)), h - Math.round(4 * dpr), Math.max(1, Math.round(dpr)), Math.round(4 * dpr));
   g.font = `600 ${Math.round(11 * dpr)}px ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Roboto Mono", "DejaVu Sans Mono", "Liberation Mono", Menlo, monospace`;
   g.textAlign = 'center'; g.textBaseline = 'top';
+  let lastRight = -Infinity;
   for (let f = first(major); f <= rfHi; f += major) {
     const x = Math.round(toX(f));
     g.fillStyle = '#c9d4de';
@@ -58,6 +59,9 @@ export function drawScaleBase(c: HTMLCanvasElement, o: ScaleOpts): { px: (hz: nu
     const label = rf ? (f / 1000).toFixed(major % 1000 ? (major % 100 ? 2 : 1) : 0) : String(f);
     const tw = g.measureText(label).width;
     const tx = Math.min(w - tw / 2 - 2, Math.max(tw / 2 + 2, x));
+    // A label kept on screen at an edge can run into its neighbour: leave that one out (its tick stays).
+    if (tx - tw / 2 < lastRight + 6 * dpr) continue;
+    lastRight = tx + tw / 2;
     g.fillStyle = '#e6edf3';
     g.fillText(label, tx, Math.round(2 * dpr));
   }

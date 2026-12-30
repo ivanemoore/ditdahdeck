@@ -2,6 +2,7 @@
 // FTX-1 (src/radio/yaesu-models.ts lists how they differ).
 // Connect to the radio's "Enhanced COM port" (CAT-1). Default CAT-1 RATE is 38400 bps.
 // Command formats follow Yaesu's CAT reference for the FT-710 / FTDX10 family.
+import { pollFailLevel } from './pollfail';
 import { defined, emptyState, type Mode, type Radio, type RadioCapabilities, type RadioState, type RigControl, type Transport } from './types';
 import { YaesuAsciiLink } from './yaesu-ascii';
 import { formatFtx1Power, interpCal, parseFtx1Power, YAESU_MODELS, type YaesuModel } from './yaesu-models';
@@ -74,15 +75,7 @@ export interface Ft710Options {
   model?: YaesuModel;
 }
 
-/**
- * How a failed poll is logged. The FT-710 answers "?;" to a query that arrives while it's still acting on a command
- * (a new frequency, power or mode, or going into transmit), so one failure on its own is a note; it's an error once
- * three polls in a row have failed (a radio that's really stopped answering), then again once a minute or so; the
- * rest stay in the CAT log as notes (counted there).
- */
-export function pollFailLevel(failsInARow: number): 'info' | 'err' {
-  return failsInARow === 3 || (failsInARow > 3 && failsInARow % 120 === 0) ? 'err' : 'info';
-}
+export { pollFailLevel };
 
 export class Ft710 implements Radio {
   readonly caps: RadioCapabilities;
