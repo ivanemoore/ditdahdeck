@@ -205,6 +205,16 @@ async function main() {
       ok(tx >= 1450 && tx + 50 <= 2485, `clear spot between the signals (${tx} Hz)`);
       await pg.context().close();
     }
+    // ---- Not-worked grids hidden at a wide zoom: a small ? by Heard me (no note across the map) ----
+    {
+      const pg = await page({ ...READY, ft8Mode: false, pane: 'map', mapOpts: { spots: true, spotModes: 'filters', labels: false, grids: 'unworked', qsos: 'off', range: 0 } });
+      await pg.waitForTimeout(800);
+      const q = await pg.evaluate(() => ({ shown: !(document.getElementById('gridQ') as HTMLElement).hidden, note: getComputedStyle(document.getElementById('map')!, '::after').content }));
+      ok(q.shown && (q.note === 'none' || q.note === 'normal' || q.note === ''), `grids hidden at this zoom: a ? by Heard me, no note over the map (${JSON.stringify(q)})`);
+      await pg.hover('#gridQ');
+      ok(await pg.isVisible('#gridQTip'), 'hovering the ? says why (zoom in to see the not-worked grids)');
+      await pg.context().close();
+    }
     // ---- Comes back as you left it: logbook filters, spot sort and search, the map; adding the logbook keeps the width ----
     {
       const pg = await page({ ...READY, ft8Mode: false, pane: 'map', layout: { order: {}, hidden: [], paneSide: 'right', paneWidth: 36, ft8Swap: false, wfHeight: 120 }, logView: { cols: ['time', 'call'], together: true, dualLog: false, dupBandMode: false, place: 'beside' } });

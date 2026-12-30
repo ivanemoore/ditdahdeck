@@ -115,6 +115,12 @@ Accounts, Sync & backup, Display, Advanced), with the open page's sections under
 - **My call, Name, State, Grid.** Your first name goes into the keyboard-mode exchange ("name Ivan") and CW macros as {MYNAME}, and into contest logs whose exchange is a name. 📍 **GPS** fills in your grid from the device's location. A computer has no GPS chip, so
   location services and Wi-Fi must be on for it to find itself; if there's no fix, you can type a grid or click the map.
   When the park or summit you're activating is in a different grid, a note offers to switch to its grid.
+- **Region** (IARU region): **Auto** works it out from your grid; or pick 1 (Europe, Africa, the Middle East, Russia),
+  2 (the Americas) or 3 (Asia and the Pacific). It sets where each band starts when you pick it, the CW and phone
+  segments, and the usual frequencies for the digital modes: FT8, FT4, JS8 and WSPR are on the same frequencies
+  worldwide (except FT4 on 80 m in Region 3, 3.568), but in Regions 1 and 3 PSK, RTTY, Olivia and Hell on 40 m use the
+  narrow-band part at the bottom of the band (PSK 7.040, RTTY 7.043, Olivia 7.0385) rather than 7.070–7.080, which is
+  phone there. Spots from other regions still show on the right band.
 - **Radio profiles** remember a whole radio setup (radio, port, power, audio devices, TX level…) under a name, such
   as "Home FT-710" or "Park QMX". What you're activating is set on the Activate page, not here.
 

@@ -116,6 +116,8 @@ test:layout` also saves a screenshot of every layout scene to look over.
 
 | Check | How | Caught |
 |---|---|---|
+| Each IARU region: the region from the grid; every digital frequency inside that region's allocation; PSK/RTTY/Olivia/Hell below phone in Regions 1 and 3; spots from other regions keep their band | `tests/region.ts` | Dec 2026: asked for (40 m PSK/RTTY were US-only frequencies; 60 m WSPR was outside the US channels) |
+| Not-worked grids hidden at a wide zoom: a ? by Heard me with the note on hover, nothing over the map | browser test | Dec 2026: the note across the map was too big |
 | Heard me (on/off and its time window) comes back after a restart | browser test (comes back as you left it) | Dec 2026: asked for |
 | A single rejected poll ("Radio rejected TX;") is a note; three in a row is an error, then about once a minute | `tests/pollfail.ts` | Dec 2026: one TX; rejected while the FT-710 changed power/frequency for WSPR showed as an error |
 | Android plugin listeners work whether Capacitor's addListener returns the handle or a Promise; nothing chains `.catch` onto addListener | `tests/pluginlisten.ts` | Dec 2026: Android FCC download failed with "addListener(...).catch is not a function" |

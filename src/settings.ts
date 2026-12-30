@@ -5,6 +5,7 @@ import { defaultAlerts, type AlertSettings } from './alerts';
 import { defaultHide, type HideOpts } from './spots/hide';
 import type { EventDef } from './events';
 import { canonRef, canonSig } from './programs';
+import { applyRegion, currentRegion, regionFor } from './region';
 // Small persisted settings store (per device, per browser).
 /** The computer apps (Mac; Windows and Linux later). */
 export interface DesktopSettings {
@@ -70,6 +71,8 @@ export interface Settings {
   cwFreqs?: Record<string, number>;
   keepAwake: boolean;
   myGrid: string;
+  /** IARU region for band edges and digital frequencies: 1, 2 or 3; unset or 0 = from the grid (region.ts). */
+  region?: number;
   mySig: string;          // legacy (pre-0.4); migrated into activations
   activations: { sig: string; ref: string }[];
   spotting: { hotaKey: string; spotholeKey: string; gmaPassword: string; tilesPin: string; comment: string; clusterOn: boolean; clusterHost: string; clusterPort: number; spottedHamKey?: string; spottedHamOn?: boolean; spottedHamFeed?: boolean; parcKey?: string };
@@ -439,7 +442,13 @@ export const defaults = (): Settings => ({
 
 /** Set when stored settings couldn't be read (shown once at start-up). */
 export let settingsLoadNote = '';
+/** Settings from storage, with the band tables switched to the user's IARU region (region.ts). */
 export function load(): Settings {
+  const s = loadStored();
+  applyRegion(regionFor(s));
+  return s;
+}
+function loadStored(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
@@ -501,6 +510,7 @@ const saveListeners: (() => void)[] = [];
 /** Called after every save (sync uses it to notice changes). */
 export function onSettingsSaved(f: () => void) { saveListeners.push(f); }
 export function save(s: Settings) {
+  if (regionFor(s) !== currentRegion()) applyRegion(regionFor(s));
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore */ }
   for (const f of saveListeners) { try { f(); } catch { /* a listener failed */ } }
 }

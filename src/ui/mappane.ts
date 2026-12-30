@@ -273,13 +273,14 @@ function renderMapExtras() {
 function renderUnworked() {
   unworkedLayer?.remove(); unworkedLayer = null;
   const mo = D.settings.mapOpts;
-  if (!map || (mo.grids !== 'unworked' && mo.grids !== 'both')) return;
+  if (!map || (mo.grids !== 'unworked' && mo.grids !== 'both')) { ($('#gridQ') as HTMLElement).hidden = true; return; }
   const b = map.getBounds();
   const s0 = Math.max(-90, Math.floor(b.getSouth())), n0 = Math.min(90, Math.ceil(b.getNorth()));
   const w0 = Math.floor(b.getWest() / 2) * 2, e0 = Math.ceil(b.getEast() / 2) * 2;
   const cells = ((n0 - s0) * (e0 - w0)) / 2;
-  if (cells > 2500) { $('#map').dataset.gridhint = 'Zoom in to see not-worked grids'; return; }
-  delete $('#map').dataset.gridhint;
+  // Too many to draw: a small ? by Heard me says why (hover or tap it), not a note across the map.
+  ($('#gridQ') as HTMLElement).hidden = cells <= 2500;
+  if (cells > 2500) return;
   const worked = workedGridSet();
   unworkedLayer = L.layerGroup();
   for (let lat = s0; lat < n0; lat++) for (let lon = w0; lon < e0; lon += 2) {

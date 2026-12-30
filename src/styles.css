@@ -714,7 +714,12 @@ td.acts .mini + .mini { margin-left: 2px; }
 }
 .leaflet-tooltip.maplabel { background: rgba(15, 20, 25, .75); color: #fff; border: 0; box-shadow: none; padding: 0 4px; font: 11px var(--mono); }
 .leaflet-tooltip.maplabel::before { display: none; }
-#map[data-gridhint]::after { content: attr(data-gridhint); position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 500; background: rgba(15,20,25,.8); color: #fff; padding: 2px 8px; border-radius: 10px; font-size: 12px; pointer-events: none; }
+/* Not-worked grids hidden at this zoom: a small ? by Heard me; its note shows on hover, focus or tap. */
+.heardbox .gridq { min-width: 30px; padding: 2px 8px; font-weight: 700; }
+.heardbox .gridqtip { display: none; position: absolute; top: calc(100% + 6px); left: 0; width: max-content; max-width: min(300px, calc(100vw - 90px));
+  white-space: normal; padding: 6px 10px; font-size: 13px; line-height: 1.35; box-shadow: 0 4px 14px rgba(0,0,0,.35);
+  background: color-mix(in srgb, var(--bg) 94%, transparent); }
+.heardbox:has(#gridQ:not([hidden]):is(:hover, :focus)) .gridqtip { display: block; }
 .sndrow .profrow select { min-width: 0; flex: 1; }
 .actnone { margin: 4px 0; }
 .f8lvlset input[type=range] { width: 110px; vertical-align: middle; }

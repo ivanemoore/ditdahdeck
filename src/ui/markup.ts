@@ -127,7 +127,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <div class="view-spots" id="spotsWin" hidden></div>
       <div class="view-map" id="mapView" ${pane() === 'map' ? '' : 'hidden'}>
         <div id="map"></div>
-        <div class="heardbox"><button class="sm" id="btnHeard" title="Who's hearing you right now? PSK Reporter (digital) and the Reverse Beacon Network (CW)">Heard me</button><select class="sm" id="heardWin" title="How far back" hidden>${[1, 3, 5, 15, 30, 60].map((m) => `<option value="${m}" ${m === 15 ? 'selected' : ''}>${m}m</option>`).join('')}</select><button class="sm" id="heardRefresh" title="Refresh now (it also refreshes every minute)" hidden>⟳</button><span class="hint" id="heardInfo"></span></div>
+        <div class="heardbox"><button class="sm" id="btnHeard" title="Who's hearing you right now? PSK Reporter (digital) and the Reverse Beacon Network (CW)">Heard me</button><select class="sm" id="heardWin" title="How far back" hidden>${[1, 3, 5, 15, 30, 60].map((m) => `<option value="${m}" ${m === 15 ? 'selected' : ''}>${m}m</option>`).join('')}</select><button class="sm" id="heardRefresh" title="Refresh now (it also refreshes every minute)" hidden>⟳</button><button type="button" class="sm gridq" id="gridQ" hidden aria-label="Why aren't the not-worked grids showing?" aria-describedby="gridQTip">?</button><span class="hint gridqtip" id="gridQTip" role="tooltip">Not-worked grids are hidden at this zoom (too many to draw). Zoom in to see them.</span><span class="hint" id="heardInfo"></span></div>
         <table class="activity" id="activity" ${settings.mapOpts.activity === false ? 'hidden' : ''}></table>
       </div>
       <div class="view-band" id="bandView" ${pane() === 'band' ? '' : 'hidden'}>
@@ -526,6 +526,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label style="width:80px">State <input id="sState" autocapitalize="characters" /></label>
       <label style="width:110px">Grid <input id="sGrid" placeholder="DM43cf" autocapitalize="characters" maxlength="8" /></label>
       <button type="button" class="sm" id="btnGps" title="Set grid from this device's location">${icon('pin')} GPS</button>
+      <label style="width:150px" title="IARU region: decides the band edges, the CW and phone segments and the usual digital frequencies (e.g. PSK and RTTY on 40 m). Auto works it out from your grid.">Region <select id="sRegion"><option value="0">Auto</option><option value="1">1 · Europe, Africa</option><option value="2">2 · the Americas</option><option value="3">3 · Asia, Pacific</option></select></label>
     </div>
     <div id="gridHint" class="gridhint" hidden></div>
     <h3>Self-spotting</h3>

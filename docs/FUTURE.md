@@ -124,13 +124,6 @@ wspr.rocks list aren't supported yet:
 - **WSPR-15** (15-minute cycles) is old and hardly used now; FST4W-900 replaced it. Not planned unless asked for.
 
 ## Other ideas
-- **Map: the "Zoom in to see not-worked grids" note is too big.** Show it as a small ? next to the refresh button
-  instead (hover or tap for the note), only while the grids are hidden for being too many to draw.
-- **The right digital frequencies for the user's region.** The band frequencies DitDahDeck tunes to for FT8, FT4,
-  JS8, WSPR, PSK, RTTY and Olivia should match the user's IARU region (1: Europe/Africa, 2: the Americas, 3: Asia/
-  Pacific): most HF digital frequencies are the same worldwide, but some bands differ by region or country (60 m, 80 m
-  and 160 m especially). Work out the region from the grid (or let it be set), check each mode's table against WSJT-X's defaults and
-  the region band plans, and add a test that every band/mode lands inside that region's allocation.
 - **Identify the mode of a signal you click on (like fldigi's RxID).** fldigi's RSID: a station sends a short
   identifying burst (a fixed MFSK tone pattern) at the start of a transmission, and the receiver recognises it,
   switches to that mode and tunes to it. DitDahDeck could (1) listen for RSID bursts across the waterfall and offer to

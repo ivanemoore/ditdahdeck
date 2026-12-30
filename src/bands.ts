@@ -1,4 +1,5 @@
-// US amateur band edges and sensible starting frequencies. A band's name plus "m" is its ADIF band (40m, 2m, 70cm:
+// Amateur band edges and sensible starting frequencies, as in the US (IARU Region 2); region.ts changes these tables in
+// place for Region 1 or 3. A band's name plus "m" is its ADIF band (40m, 2m, 70cm:
 // the 70 cm band is named '70c' for that reason).
 export interface Band { name: string; lo: number; hi: number; bs: number; start: number; startMode: 'LSB' | 'USB' | 'CW' | 'FM' }
 
@@ -42,9 +43,10 @@ export const inPhoneSegment = (hz: number): boolean => {
   const b = bandOf(hz);
   if (!b || b.startMode === 'CW') return false;
   if (b.startMode === 'FM') return true;
-  const phoneLo: Record<string, number> = { '160': 1_843_000, '80': 3_600_000, '60': 0, '40': 7_125_000, '20': 14_150_000, '17': 18_110_000, '15': 21_200_000, '12': 24_930_000, '10': 28_300_000, '6': 50_100_000 };
-  return b.name === '60' ? true : hz >= (phoneLo[b.name] ?? b.lo);
+  return b.name === '60' ? true : hz >= (PHONE_LO[b.name] ?? b.lo);
 };
+/** Where the phone (SSB) part of each band starts (US band plan; region.ts changes it for Regions 1 and 3). */
+export const PHONE_LO: Record<string, number> = { '160': 1_843_000, '80': 3_600_000, '60': 0, '40': 7_125_000, '20': 14_150_000, '17': 18_110_000, '15': 21_200_000, '12': 24_930_000, '10': 28_300_000, '6': 50_100_000 };
 
 export const bandOf = (hz: number) => BANDS.find((b) => hz >= b.lo && hz <= b.hi) ?? null;
 
