@@ -488,6 +488,7 @@ tr.p2p > td:first-child { box-shadow: inset 3px 0 0 #b388ff; }
 .bm-dot { position: absolute; left: -12px; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
 .bm-lead { position: absolute; left: 77px; width: 1px; background: var(--line); }
 .tag.newpark, .tag.newref { background: #90be6d; color: #0d1a05; }
+.tag.newbm { background: color-mix(in srgb, #90be6d 35%, transparent); color: var(--text); border: 1px solid #90be6d; }
 .tag.alert { background: var(--accent); color: #1a1200; }
 td .tag { margin-left: 5px; vertical-align: 1px; }
 .card .sub .tag { margin-left: 4px; font-size: 10px; vertical-align: 1px; }
@@ -2202,3 +2203,14 @@ tr.flashrow td { animation: flashrow 2.4s ease-out; }
 .bm-edge { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--bad, #ff5c5c); opacity: .7; }
 /* Beside the frequency: outside your privileges */
 .privmark { align-self: center; font-size: 11px; font-weight: 700; color: var(--bad, #ff5c5c); border: 1px solid currentColor; border-radius: 6px; padding: 1px 6px; white-space: nowrap; cursor: help; }
+
+/* Program information window */
+dialog.proginfo { max-width: 560px; }
+.proginfo h2 .hint { font-size: 14px; font-weight: 400; }
+.pi-row { display: grid; grid-template-columns: 140px 1fr; gap: 8px; margin: 6px 0; font-size: 13px; }
+.pi-row b { color: var(--dim); font-weight: 600; }
+.pi-row ul { margin: 0; padding-left: 18px; }
+.pi-links a { color: var(--accent); }
+[data-proginfo].sb { cursor: help; }
+.actpi { width: 26px; padding: 0; }
+@media (max-width: 520px) { .pi-row { grid-template-columns: 1fr; gap: 2px; } }

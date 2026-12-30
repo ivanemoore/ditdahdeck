@@ -81,6 +81,8 @@ export interface HuntCtx {
   activatorOf: (call: string) => { sig: string; refs: string[] } | undefined;
   /** A reference you haven't worked, any program (POTA, SOTA, WWFF…). */
   isNewRef?: (ref: string, sig: string) => boolean;
+  /** Worked before, but not on this band in digital modes (POTA's band-mode awards). */
+  isNewRefBandMode?: (ref: string, sig: string) => boolean;
   program: string; // '' = any program
   custom?: CustomHunt;
 }
@@ -104,6 +106,7 @@ export function tagsFor(p: Parsed, ctx: HuntCtx): Tag[] {
   if (act) {
     out.push({ kind: 'act', text: `${act.sig}${act.refs.length ? ` ${act.refs.join(',')}` : ''}` });
     if (ctx.isNewRef && act.refs.some((r) => ctx.isNewRef!(r, act.sig))) out.push({ kind: 'newref', text: newRefLabel(act.sig) });
+    else if (ctx.isNewRefBandMode && ctx.band && act.refs.some((r) => ctx.isNewRefBandMode!(r, act.sig))) out.push({ kind: 'newref', text: `NEW ${ctx.band}m digi` });
   }
   const b = ctx.band ? `${ctx.band}m` : 'band';
   if (d && !ctx.workedDxcc.has(d.dxcc)) out.push({ kind: 'newdxcc', text: 'NEW DXCC' });

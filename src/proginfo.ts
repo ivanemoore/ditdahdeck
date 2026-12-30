@@ -1,0 +1,133 @@
+// What each program is: shown in the program information window (ⓘ beside a program, or a click on a program tag).
+// Only the basics that rarely change, with links to each program's own rules: they're the ones that count.
+import { ACT_GOALS } from './actfiles';
+import { SCHEDULE_SITES } from './schedule';
+
+export interface ProgInfo {
+  name: string;
+  what: string;
+  refs: string;
+  /** What makes a valid activation, in a line. */
+  valid?: string;
+  rules?: string[];
+  /** How logs get to the program, and what DitDahDeck does about it. */
+  logs?: string;
+  awards?: string;
+  site?: string;
+  rulesUrl?: string;
+}
+
+export const PROG_INFO: Record<string, ProgInfo> = {
+  POTA: {
+    name: 'Parks on the Air', what: 'Operate from (or contact stations in) parks, trails and other protected areas.',
+    refs: 'Country prefix and a number: US-4432, VE-1234, G-0012.',
+    valid: '10 QSOs from the park within one UTC day.',
+    rules: ['You and your station must be inside the park (for a two-fer, where the parks overlap).', 'Hunters send no logs: they get credit from the activator\'s.', 'Any band and mode your licence allows.'],
+    logs: 'Activators upload an ADIF log at pota.app. DitDahDeck makes the file (Logbook ⋯ → Activation log files); spots go to pota.app straight from Spot me.',
+    awards: 'Activator and hunter awards by number of parks, QSOs, bands, modes and more, on pota.app.',
+    site: 'https://pota.app/', rulesUrl: 'https://docs.pota.app/docs/rules.html',
+  },
+  SOTA: {
+    name: 'Summits on the Air', what: 'Operate portable from qualifying summits; chasers work them from anywhere.',
+    refs: 'Association / region and a number: W7A/MN-001, G/LD-001.',
+    valid: '4 QSOs with different stations from the summit for the activator\'s points.',
+    rules: ['Operate within the activation zone near the summit (usually 25 m of height below the top).', 'The last part of the way up is on foot (no motor vehicle to the summit).', 'Portable power only; each association\'s reference manual has its own details.'],
+    logs: 'Upload to the SOTA database (sotadata.org.uk). DitDahDeck makes its CSV (Activation log files).',
+    awards: 'Points per summit (with winter bonuses in some associations): Mountain Goat, Shack Sloth and others.',
+    site: 'https://www.sota.org.uk/',
+  },
+  WWFF: {
+    name: 'World Wide Flora & Fauna', what: 'Operate from nature reserves and protected areas around the world.',
+    refs: 'National prefix, FF and a number: KFF-1234, GFF-0012.',
+    valid: '44 QSOs (they can add up over several activations of the same reference).',
+    rules: ['Be inside the area, and get there lawfully.', 'Each country\'s WWFF programme may add its own rules.'],
+    logs: 'Logs go to WWFF (your national log manager or wwff.co\'s log upload). DitDahDeck makes the ADIF file.',
+    awards: 'Activator and hunter awards, national and global.', site: 'https://wwff.co/',
+  },
+  WWBOTA: {
+    name: 'Worldwide Bunkers on the Air', what: 'Operate from Cold War and wartime bunkers and fortifications.',
+    refs: 'Country and a number, set by each national scheme (UK, US and others).',
+    valid: '25 QSOs on HF (or HF and VHF together); 5 for a VHF-only activation.',
+    rules: ['Up to 5 bunkers at once, from where their zones overlap.', 'National schemes add their own details: check the country\'s BOTA site.'],
+    logs: 'Upload the ADIF log at wwbota.net. DitDahDeck makes the file.', site: 'https://wwbota.net/', rulesUrl: 'https://wwbota.net/awardsnew/',
+  },
+  LLOTA: {
+    name: 'Lagos y Lagunas On The Air', what: 'Lakes and lagoons: activate one, or hunt those who do.',
+    refs: 'Country and a number for each lake or lagoon.',
+    logs: 'Upload the ADIF log at llota.app. DitDahDeck makes the file.', site: 'https://llota.app/',
+  },
+  HOTA: {
+    name: 'History On The Air', what: 'Historic sites more than 200 years old: castles, mounds, museums and monuments.',
+    refs: 'HOTA and a number for each site.',
+    logs: 'Upload the log at cqhota.app. DitDahDeck makes the file, and spots HOTA with your cqhota.app key.', site: 'https://cqhota.app/',
+  },
+  GMA: {
+    name: 'Global Mountain Activity', what: 'Mountains and hills (including SOTA summits), plus other natural features, run by cqgma.org.',
+    refs: 'Like SOTA\'s: region and a number (DL/AL-001).',
+    logs: 'Upload the ADIF log at cqgma.org. DitDahDeck makes the file.', site: 'https://www.cqgma.org/',
+  },
+  HEMA: {
+    name: 'HuMPs Excluding Marilyns Award', what: 'Smaller hills (HuMPs) that aren\'t SOTA summits, mostly in the UK and Australia.',
+    refs: 'Region and a number, much like SOTA.', site: 'http://hema.org.uk/',
+  },
+  Tiles: {
+    name: 'Tiles on the Air', what: 'Activate Maidenhead grid squares (tiles): operate from inside one.',
+    refs: 'A grid square: DM43, DM43cf.',
+    logs: 'DitDahDeck sends a tile activation to Tiles on the Air with your Tiles API key (Logbook ⋯ → Activation log files).',
+    site: 'https://tilesontheair.com/',
+  },
+  PARC: {
+    name: 'Protected Area Radio Community', what: 'Protected areas of every size, from local gardens to national parks.',
+    refs: 'Country (and region) and a number: US-0001, MD-CU-0024.',
+    valid: '10 QSOs from the area.',
+    rules: ['Portable station, inside the area.', 'Points: 1 for a domestic contact, 2 continental, 3 DX.'],
+    logs: 'Upload the ADIF log at parc-community.com for checking. DitDahDeck makes the file.', site: 'https://parc-community.com/',
+  },
+  JCC: { name: 'Japan Century Cities', what: 'Japanese cities, each with a number; spotted on DX clusters with the number in the comment.', refs: 'A city number: JCC 1001.' },
+  DFCF: { name: 'Diplôme des Châteaux de France', what: 'French castles; spotted on DX clusters with the reference in the comment.', refs: 'Department and a number: DFCF 75-001.' },
+  IIA: { name: 'Italian Islands Award', what: 'Italian islands; spotted on DX clusters with the reference in the comment.', refs: 'Province and a number: IIA NA-001.' },
+  DTMBA: { name: 'DTMBA', what: 'An Italian heritage-site award; spotted on DX clusters with the reference in the comment.', refs: 'As spotted: DTMBA I-1616 RM.' },
+};
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+/** The window's HTML for a program (unknown programs get a short note). */
+export function progInfoHtml(sig: string): string {
+  const p = PROG_INFO[sig];
+  if (!p) return `<h2>${esc(sig)}</h2><p class="hint">No details for this program yet.</p>`;
+  const goal = ACT_GOALS[sig];
+  const sched = SCHEDULE_SITES[sig];
+  const row = (k: string, v?: string) => (v ? `<div class="pi-row"><b>${k}</b><span>${esc(v)}</span></div>` : '');
+  return `<h2>${esc(sig)} <span class="hint">${esc(p.name)}</span></h2>
+    <p>${esc(p.what)}</p>
+    ${row('References', p.refs)}
+    ${row('A valid activation', p.valid ?? (goal ? `${goal} QSOs (DitDahDeck counts toward this)` : undefined))}
+    ${p.rules?.length ? `<div class="pi-row"><b>Worth knowing</b><ul>${p.rules.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>` : ''}
+    ${row('Logs', p.logs)}
+    ${row('Awards', p.awards)}
+    ${sched ? row('Scheduling', `${sched.how}.`) : ''}
+    <p class="pi-links">${p.site ? `<a href="${esc(p.site)}" target="_blank" rel="noopener">${esc(new URL(p.site).hostname)}</a>` : ''}${p.rulesUrl ? ` · <a href="${esc(p.rulesUrl)}" target="_blank" rel="noopener">The rules</a>` : ''}</p>
+    <p class="hint">A summary: the program's own rules are the ones that count, and they change.</p>`;
+}
+
+/** Open the window for a program (one shared dialog). */
+export function openProgInfo(sig: string) {
+  let dlg = document.getElementById('dlgProgInfo') as HTMLDialogElement | null;
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.id = 'dlgProgInfo';
+    dlg.className = 'proginfo';
+    dlg.addEventListener('click', (e) => { if (e.target === dlg || (e.target as HTMLElement).closest('[data-close]')) dlg!.close(); });
+    document.body.append(dlg);
+  }
+  dlg.innerHTML = `<div class="pi-body">${progInfoHtml(sig)}</div><div class="row" style="justify-content:flex-end"><button type="button" class="primary" data-close>OK</button></div>`;
+  dlg.showModal();
+}
+/** Anything marked data-proginfo="POTA" opens its program's window (program tags in the spot list, the ⓘ buttons). */
+export function wireProgInfo() {
+  document.addEventListener('click', (e) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-proginfo]');
+    if (!el) return;
+    e.preventDefault(); e.stopPropagation();
+    openProgInfo(el.dataset.proginfo!);
+  }, true);
+}

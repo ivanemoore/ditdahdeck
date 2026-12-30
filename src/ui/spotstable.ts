@@ -41,6 +41,8 @@ export interface SpotsTableDeps {
   readonly huntedParks: () => Set<string>;
   /** A reference you haven't worked, any program (refs/newref.ts). */
   readonly isNewRef: (ref: string, sig: string) => boolean;
+  /** The spot's references you've worked, but not on its band and mode group. */
+  readonly newBandModeOf?: (sp: Spot) => { id: string; sig: string }[];
   readonly isCwStripShown: () => boolean;
   lastSpotFetch: number;
   readonly log: (dir: string, text: string) => void;
@@ -163,6 +165,7 @@ function hideCtx(): HideCtx {
     isEvent: (call: string) => eventsFor(call, D.settings.events).length > 0,
     isWatched,
     isNewPark: (sp: Spot) => sp.refs.some((r) => D.isNewRef(r.id, r.sig ?? sp.sig)),
+    isNewBandMode: (sp: Spot) => !!D.newBandModeOf?.(sp).length,
     bandOf: (hz: number) => bandOf(hz)?.name ?? null,
   };
 }
@@ -207,6 +210,7 @@ function renderSfMenu() {
       ${item('eventsOnly', `Show Event stations only${activeEvents.length ? '' : ' <span class="dim">(no event on now)</span>'}`, h.eventsOnly, 'Only stations in an active event (Settings → Spots & alerts → Events)')}
       ${item('watchOnly', `Show Watch list only${watching ? '' : ' <span class="dim">(list is empty)</span>'}`, h.watchOnly, 'Only spots matching your watch list (★): calls, references and programs in Settings → Spots & alerts')}
       ${item('newParks', 'Show references I haven\'t worked', !!h.newParks, 'Only parks, summits, bunkers, lighthouses… that aren\'t in your log for that program (POTA also uses your hunted-parks list). Marked NEW PARK, NEW SUMMIT… in the list')}
+      ${item('newBandMode', 'Show references new on this band and mode', !!h.newBandMode, 'Parks and other references you\'ve worked, but not on this band in this mode (CW, phone or digital): POTA\'s band and mode awards count each. Marked NEW 20m CW and so on')}
       ${item('p2pOnly', `Show other activators (park-to-park)${activeRefs(D.settings).length ? '' : ' <span class="dim">(you\'re not activating)</span>'}`, !!h.p2pOnly, 'Only stations activating a park, summit or other reference, for park-to-park contacts')}
     </div>
     ${n ? '<div class="sfsec"><button class="menuitem nocheck" data-sf="none">✕ Clear all spot filters</button></div>' : ''}`;
@@ -244,7 +248,7 @@ $('#sfMenu').addEventListener('click', (e) => {
   else if (k === 'privHide') { D.settings.spots.privHide = !D.settings.spots.privHide; save(D.settings); renderSfMenu(); renderSpots(); return; }
   else if (k === 'rigBands') { D.settings.spots.rigBandsOnly = D.settings.spots.rigBandsOnly === false; save(D.settings); renderSfMenu(); renderSpots(); return; }
   else if (k === 'dx') { D.settings.spots.includeDx = !D.settings.spots.includeDx; save(D.settings); renderSfMenu(); renderSpots(); void refreshSpots(); return; }
-  else if (k === 'none') { h.worked = h.refs = h.grids = h.dxOnly = h.eventsOnly = h.watchOnly = h.newParks = h.p2pOnly = false; D.settings.spots.modes = []; }
+  else if (k === 'none') { h.worked = h.refs = h.grids = h.dxOnly = h.eventsOnly = h.watchOnly = h.newParks = h.p2pOnly = h.newBandMode = false; D.settings.spots.modes = []; }
   else if (k in h) (h as unknown as Record<string, boolean>)[k] = !(h as unknown as Record<string, boolean>)[k];
   save(D.settings); renderSfMenu(); renderSpots();
 });
@@ -475,7 +479,7 @@ function renderSpots() {
       <td class="mono call">${mark(sp)}${esc(sp.call)}</td>
       <td class="mono fq" style="--bc:${bandColor(sp.freqHz)}">${(sp.freqHz / 1000).toFixed(1)}</td>
       <td><span class="mb m-${modeClass(sp.mode)}">${esc(sp.mode || '?')}</span></td>
-      <td>${sp.sig !== 'DX' ? sp.sigs.map((x) => `<span class="sb" style="--c:${D.SIG_COLORS[x] ?? '#8b9bab'}">${esc(x)}</span>`).join(' ') : '<span class="dim">DX</span>'}</td>
+      <td>${sp.sig !== 'DX' ? sp.sigs.map((x) => `<span class="sb" data-proginfo="${esc(x)}" title="What is ${esc(x)}?" style="--c:${D.SIG_COLORS[x] ?? '#8b9bab'}">${esc(x)}</span>`).join(' ') : '<span class="dim">DX</span>'}</td>
       <td class="mono">${esc(ref)}${D.spotTags(sp)}</td>
       <td class="wide ell">${esc(name)}</td>
       <td class="ell dim">${esc(sp.location ?? '')}</td>

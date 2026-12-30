@@ -34,6 +34,8 @@ export interface Ft8Deps {
   activatorOf: (call: string) => { sig: string; refs: string[] } | undefined;
   /** A reference you haven't worked, any program. */
   isNewRef?: (ref: string, sig: string) => boolean;
+  /** Worked before, but not on this band in digital modes. */
+  isNewRefBandMode?: (ref: string, sig: string, band: string) => boolean;
   /** Resolve the CQ word to use ('' = plain CQ), asking the operator if needed. null = cancelled. */
   cqWord: () => Promise<string | null>;
   programs: string[];
@@ -482,7 +484,7 @@ export function initFt8(deps: Ft8Deps) {
       myCall, myState: deps.settings().myState, me: dxccOf(myCall), dxccOf,
       workedToday: (c) => todayOnBand.has(c), workedGrids: grids, workedDxcc: dx,
       workedCalls: calls, workedCallsBand: callsBand, workedGridsBand: gridsBand, workedDxccBand: dxBand, band,
-      activatorOf: deps.activatorOf, isNewRef: deps.isNewRef, program: S().huntProgram, custom: S().huntCustom,
+      activatorOf: deps.activatorOf, isNewRef: deps.isNewRef, isNewRefBandMode: deps.isNewRefBandMode && band ? (r, s) => deps.isNewRefBandMode!(r, s, band) : undefined, program: S().huntProgram, custom: S().huntCustom,
     };
     ctxCache = { key, ctx };
     return ctx;

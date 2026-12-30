@@ -63,7 +63,7 @@ export function nearbyHtml(list: NearbyRef[], hist: Map<string, RefHistory>, cur
       : '<span class="nrefnew">Not activated by you yet</span>';
     const on = current.has(k);
     return `<div class="nref ${on ? 'cur' : ''}" data-ni="${i}">
-      <span class="sb" style="--c:${colors[r.sig] ?? '#8b9bab'}">${esc(r.sig)}</span>
+      <span class="sb" data-proginfo="${esc(r.sig)}" title="What is ${esc(r.sig)}?" style="--c:${colors[r.sig] ?? '#8b9bab'}">${esc(r.sig)}</span>
       <span class="nrefname"><b class="mono">${esc(r.ref)}</b>${esc(r.name)}</span>
       <span class="nrefdist">${r.sig === 'Tiles' ? 'here' : esc(fmtDist(r.distM))}</span>
       <span class="nrefmeta">${hx}${r.likely ? ' · ✓ likely here' : ''}${r.note ? ` · ${esc(r.note)}` : ''}${page ? ` · <a href="${esc(page)}" target="_blank" rel="noopener">${esc(pageLabel)}</a>` : ''}</span>

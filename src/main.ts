@@ -58,6 +58,8 @@ import { parse as parseFt8 } from './ft8/messages';
 import { dxccOf, loadDxcc } from './dxcc';
 import { httpDate, httpGetJson, httpRequest, udpSend } from './platform';
 import { digiModeNotes, type DigiMenuMode } from './radio/abilities';
+import { wireProgInfo } from './proginfo';
+wireProgInfo();
 import { clockFixHint, clockIsOff, describeOffset, measureClock, type ClockResult } from './clock';
 import { gridToLatLon, latLonToGrid } from './geo';
 import { KIND_LABEL, licenceName, privilegeProblem, privilegeRanges, txKindOf, type TxKind } from './privileges';
@@ -70,7 +72,7 @@ import { clearTileCache, tileCacheStats } from './maptiles';
 import { renderSavedAreas } from './ui/offlineui';
 import { forgetAllAreas } from './offlinemaps';
 import { initDigiStrip, radioAudioDevice } from './ui/digistrip';
-import { isNewRef, newRefLabel, newRefsOf, spotActs, theirActs, workedRefs, type NewRefCtx } from './refs/newref';
+import { bandModeLabel, isNewRef, newOnBandMode, newRefLabel, newRefsOf, spotActs, theirActs, workedRefs, workedRefsBandMode, type NewRefCtx } from './refs/newref';
 import { openControlCheck } from './ui/controlcheck';
 import { toneTxBusy } from './cwtone';
 import { errText, hubState, onAudioHealth, reopen as reopenRadioAudio, setHubLog, useRadioAudio, type AudioUse } from './audiohub';
@@ -995,15 +997,17 @@ function huntedParks(): Set<string> {
 /** A park is "new" only once we know some of your hunting history (imported list or logged POTA contacts). */
 const isNewPark = (ref: string) => { const h = huntedParks(); return h.size > 0 && /^[A-Z0-9]{1,4}-\d{4,5}$/.test(ref) && !h.has(ref.toUpperCase()); };
 /** New references for every program (refs/newref.ts), from the log and the hunted-parks list. */
-let refCtxCache: { n: number; ctx: NewRefCtx } | null = null;
+let refCtxCache: { n: number; ctx: NewRefCtx & { workedBM: Map<string, Set<string>> } } | null = null;
 onLogSaved(() => { refCtxCache = null; }); // an edited reference counts too, not just a new QSO
-function newRefCtx(): NewRefCtx {
+function newRefCtx(): NewRefCtx & { workedBM: Map<string, Set<string>> } {
   const all = allQsos();
   const n = all.length + importedParks.length;
   if (refCtxCache?.n === n) return refCtxCache.ctx;
-  refCtxCache = { n, ctx: { worked: workedRefs(all), huntedParks: huntedParks(), haveLog: all.length > 0 } };
+  refCtxCache = { n, ctx: { worked: workedRefs(all), workedBM: workedRefsBandMode(all, (hz) => bandOf(hz)?.name ?? null), huntedParks: huntedParks(), haveLog: all.length > 0 } };
   return refCtxCache.ctx;
 }
+/** A spot's references you've worked, but not on its band and mode (CW, phone, digital): POTA's band-mode awards. */
+const newBandModeOf = (sp: Spot) => newOnBandMode(sp.refs, sp.sig, bandOf(sp.freqHz)?.name ?? null, sp.mode, newRefCtx());
 const isNewRefAny = (ref: string, sig: string) => isNewRef(ref, sig, newRefCtx());
 let workedDxcc: { n: number; set: Set<number> } | null = null;
 function isNewDxcc(call: string) {
@@ -1023,6 +1027,9 @@ function spotTags(sp: Spot): string {
   if (alertedIds.has(sp.id)) t += ' <b class="tag alert" title="Matches your watch list">★</b>';
   const nr = newRefsOf(sp.refs, sp.sig, newRefCtx());
   for (const sig of [...new Set(nr.map((r) => r.sig))]) t += ` <b class="tag newpark" title="${esc(nr.filter((r) => r.sig === sig).map((r) => r.id).join(', '))}: not in your log${sig === 'POTA' ? ' or hunted-parks list' : ''}">${newRefLabel(sig)}</b>`;
+  { const bm = sp.mode ? newBandModeOf(sp) : [];
+    const band = bandOf(sp.freqHz)?.name;
+    if (bm.length && band) t += ` <b class="tag newbm" title="${esc(bm.map((r) => `${r.sig} ${r.id}`).join(', '))}: worked before, but not on ${band} m ${sp.mode}">${bandModeLabel(band, sp.mode)}</b>`; }
   for (const ev of eventsFor(sp.call, settings.events)) {
     const pr = progress(ev, allQsos());
     const done = !stillNeeds(pr, sp.call);
@@ -1269,6 +1276,7 @@ const spotstableUi: spotstableUiT = initSpotsTable({
   get ft8() { return ft8; },
   get hiddenCalls() { return hiddenCalls; },
   get huntedParks() { return huntedParks; },
+  get newBandModeOf() { return newBandModeOf; },
   get isNewRef() { return isNewRefAny; },
   get isCwStripShown() { return isCwStripShown; },
   get lastSpotFetch() { return lastSpotFetch; }, set lastSpotFetch(v) { lastSpotFetch = v; },
@@ -1578,6 +1586,7 @@ const ft8 = initFt8({
   qsos: allQsos,
   activatorOf: (call) => { const sp = logbarUi.spotOf(call); return sp ? { sig: sp.sig, refs: sp.refs.map((r) => r.id) } : undefined; },
   isNewRef: (ref, sig) => isNewRefAny(ref, sig),
+  isNewRefBandMode: (ref, sig, band) => newOnBandMode([{ id: ref, sig }], sig, band, 'FT8', newRefCtx()).length > 0,
   cqWord: resolveCqWord,
   powerOk: () => powerOk('digital'),
   stateOf: (call) => rosterState(call),
@@ -2271,7 +2280,7 @@ dlgLog.addEventListener('close', async () => {
 $('#lqSubmit').addEventListener('click', (e) => { if (logForm && !logForm.valid()) { e.preventDefault(); logForm.focus('call'); } });
 
 // ---- Activate screen ----
-const ACT_GOALS: Record<string, number> = { POTA: 10, SOTA: 4, WWFF: 44, WWBOTA: 10, LLOTA: 10, HOTA: 10, GMA: 4, HEMA: 4 };
+const ACT_GOALS: Record<string, number> = { POTA: 10, SOTA: 4, WWFF: 44, WWBOTA: 25, LLOTA: 10, HOTA: 10, GMA: 4, HEMA: 4 };
 /** QSOs needed for a valid activation of what's being activated (the largest goal of its programs). */
 function actGoal() { return Math.max(0, ...activeRefs(settings).map((a) => ACT_GOALS[a.sig] ?? 0)); }
 const actView = new ActivateView({

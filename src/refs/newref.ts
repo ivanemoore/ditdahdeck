@@ -10,7 +10,7 @@ const NOUN: Record<string, string> = { POTA: 'PARK', SOTA: 'SUMMIT', WWFF: 'WWFF
 /** "NEW PARK", "NEW SUMMIT", "NEW BUNKER"… for the program's tag. */
 export const newRefLabel = (sig: string) => `NEW ${NOUN[sig] ?? sig.toUpperCase()}`;
 
-export interface RefQso { theirSig?: string; theirRef?: string; theirActs?: { sig: string; ref: string }[] }
+export interface RefQso { theirSig?: string; theirRef?: string; theirActs?: { sig: string; ref: string }[]; freqHz?: number; mode?: string }
 
 /** Reference formats that tell programs apart (programs not listed, like LLOTA, share POTA's and are left alone). */
 const FORMATS: [string, RegExp][] = [
@@ -85,3 +85,36 @@ export function isNewRef(ref: string, sig: string, c: NewRefCtx): boolean {
 export function newRefsOf(refs: { id: string; sig?: string }[], sig: string, c: NewRefCtx): { id: string; sig: string }[] {
   return refs.map((r) => ({ id: r.id, sig: r.sig ?? sig })).filter((r) => isNewRef(r.id, r.sig, c));
 }
+
+/** CW, phone or digital: how award programs (POTA's band-mode awards) group modes. */
+export function modeGroup(mode: string): 'CW' | 'PH' | 'DG' {
+  const u = (mode || '').toUpperCase();
+  return u === 'CW' ? 'CW' : ['SSB', 'USB', 'LSB', 'AM', 'FM', 'PHONE', 'DV'].includes(u) ? 'PH' : 'DG';
+}
+const GROUP_NAME = { CW: 'CW', PH: 'phone', DG: 'digital' } as const;
+/** References worked per program on each band and mode group: "US-4432|20|CW". */
+export function workedRefsBandMode(qsos: RefQso[], bandOfHz: (hz: number) => string | null): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const q of qsos) {
+    const band = q.freqHz ? bandOfHz(q.freqHz) : null;
+    if (!band || !q.mode) continue;
+    const g = modeGroup(q.mode);
+    for (const a of theirActs(q)) {
+      let set = out.get(a.sig);
+      if (!set) out.set(a.sig, (set = new Set()));
+      set.add(`${a.ref}|${band}|${g}`);
+    }
+  }
+  return out;
+}
+/**
+ * References already in your log, but not on this band and mode group: new for POTA's band-mode awards (and other
+ * programs that count a reference per band and mode). New references altogether are left out (they're NEW PARK…).
+ */
+export function newOnBandMode(refs: { id: string; sig?: string }[], sig: string, band: string | null, mode: string, c: NewRefCtx & { workedBM?: Map<string, Set<string>> }): { id: string; sig: string }[] {
+  if (!band || !c.workedBM || !c.haveLog) return [];
+  const g = modeGroup(mode);
+  return refs.map((r) => ({ id: r.id.trim().toUpperCase(), sig: r.sig ?? sig }))
+    .filter((r) => REF_PROGRAMS.has(r.sig) && c.worked.get(r.sig)?.has(r.id) && !c.workedBM!.get(r.sig)?.has(`${r.id}|${band}|${g}`));
+}
+export const bandModeLabel = (band: string, mode: string) => `NEW ${band}m ${GROUP_NAME[modeGroup(mode)]}`;

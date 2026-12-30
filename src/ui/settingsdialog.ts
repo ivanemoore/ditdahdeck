@@ -1095,6 +1095,7 @@ function renderActRows(rows: { sig: string; ref: string }[]) {
       <select class="actsig">${D.SIGS.filter((x) => !SPOT_ONLY_PROGRAMS.includes(x)).map((x) => `<option ${x === a.sig ? 'selected' : ''}>${x}</option>`).join('')}</select>
       <input class="actref mono ${a.sig === 'Tiles' ? 'grid' : ''}" value="${esc(a.ref)}" placeholder="reference" autocapitalize="characters" autocomplete="off" spellcheck="false" list="refsug${i}" maxlength="20" />
       <datalist id="refsug${i}"></datalist>
+      <button type="button" class="mini actpi" data-proginfo="${esc(a.sig)}" title="What is ${esc(a.sig)}? (references, what counts, logs)" aria-label="About ${esc(a.sig)}">ⓘ</button>
       <span class="actinfo">${a.ref ? refInfoHtml(cachedRef(a.sig, a.ref)) : ''}</span>
       <button type="button" class="mini actdel" aria-label="Remove">✕</button>
     </div>`).join('');
