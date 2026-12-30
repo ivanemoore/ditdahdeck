@@ -18,7 +18,8 @@ import { saveOffline, type OfflineDeps } from './offlineui';
 import { isAndroid } from '../android';
 import { pruneAreas } from '../offlinemaps';
 import { type initPlanner } from './planner';
-import { nearbyRefs } from '../spots/refs';
+import { nearbyRefs, type NearbyRef } from '../spots/refs';
+import { nearbyHtml, refHistory } from './actnearby';
 import L from 'leaflet';
 import { type initTripPlanner } from './tripplanner';
 import { cwHelp, showHelp, ssbHelp } from './help';
@@ -37,6 +38,8 @@ const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g,
 /** What this part of the app uses from the rest of main.ts (read when used, so start-up order doesn't matter). */
 export interface ActDashDeps {
   readonly SIG_COLORS: Record<string, string>;
+  /** The programs (references) to look for nearby. */
+  readonly SIGS: string[];
   readonly actView: ActivateView;
   readonly allQsos: () => Qso[];
   readonly curOpMode: () => OpMode;
@@ -288,6 +291,52 @@ const tripPlanner = () => (tripP ??= import('./tripplanner').then((m) => m.initT
 $('#avTrip').addEventListener('click', () => void tripPlanner().then((t) => t.open()));
 const openSchedules = () => { const r = activeRefs(D.settings)[0]; void planner().then((p) => p.open(r?.ref, undefined, r?.sig)); };
 $('#avPlan').addEventListener('click', openSchedules);
+// ---- Activate → Nearby (actnearby.ts) ----
+let nearList: NearbyRef[] = [];
+let nearAsked = false;
+function renderNearby() {
+  const cur = new Set(D.settings.activations.filter((a) => a.ref).map((a) => `${a.sig}|${a.ref.toUpperCase()}`));
+  $('#avNearList').innerHTML = nearbyHtml(nearList, refHistory(D.qsos, D.importedActivated), cur, D.settingsdialogUi.fmtNear, D.SIG_COLORS);
+}
+async function lookNear(how: 'gps' | 'grid') {
+  const where = $('#avNearWhere');
+  let lat: number, lon: number;
+  if (how === 'gps') {
+    where.textContent = 'Getting your location…';
+    const loc = await D.settingsdialogUi.getLocation();
+    if (!loc) { where.textContent = 'No location (allow it, or use your grid).'; return; }
+    ({ lat, lon } = loc);
+    where.textContent = loc.source === 'gps' ? `Around you (±${Math.round(loc.accuracy)} m)` : 'Around the location you set';
+  } else {
+    const ll = gridToLatLon(D.settings.myGrid);
+    if (!ll) { where.textContent = 'Set your grid in Settings → Station first.'; return; }
+    [lat, lon] = ll;
+    where.textContent = `Around the middle of ${D.settings.myGrid}`;
+  }
+  $('#avNearList').innerHTML = '<p class="hint">Looking up references…</p>';
+  try { nearList = await nearbyRefs(lat, lon, SIGS_NEAR()); }
+  catch (e) { nearList = []; $('#avNearList').innerHTML = `<p class="hint">Couldn't look them up (${esc((e as Error).message)}). This needs a connection, or references saved for offline in Schedules.</p>`; return; }
+  renderNearby();
+}
+const SIGS_NEAR = () => D.SIGS;
+$('#avNearGps').addEventListener('click', () => void lookNear('gps'));
+$('#avNearGrid').addEventListener('click', () => void lookNear('grid'));
+$('#avNearList').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-nact]');
+  const r = b && nearList[Number(b.closest<HTMLElement>('[data-ni]')?.dataset.ni)];
+  if (!b || !r) return;
+  if (b.dataset.nact === 'plan') { void planner().then((p) => p.open(r.ref, undefined, r.sig)); return; }
+  const acts = b.dataset.nact === 'add' ? [...D.settings.activations.filter((a) => a.ref), { sig: r.sig, ref: r.ref }] : [{ sig: r.sig, ref: r.ref }];
+  plannerDeps.startActivation(acts);
+  renderNearby();
+  D.actView.showTab('log');
+});
+// The first time Nearby opens, look around the grid (no location prompt until asked).
+// (After start-up: the Activate view is made after this part.)
+setTimeout(() => {
+  D.actView.onNearby = () => { if (!nearAsked) { nearAsked = true; void lookNear('grid'); } else renderNearby(); };
+  if (D.actView.tab === 'near') D.actView.onNearby();
+}, 0);
 $('#avHelp').addEventListener('click', () => showHelp(D.curOpMode() === 'cw' ? 'CW' : 'SSB', D.curOpMode() === 'cw' ? cwHelp() : ssbHelp(), 'activate'));
 // The satellites window (and the orbit maths) loads the first time it's opened.
 let satWinP: Promise<{ open(): Promise<void> }> | null = null;

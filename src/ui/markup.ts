@@ -42,6 +42,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button class="sm backfreq" id="btnBackFreq" hidden title="Back to where you were before clicking spots">${icon('back')} <span id="backFreqVal"></span></button>
     </div>
     <select id="opMode" class="sm opmode" aria-label="SSB, CW or Digital" title="SSB, CW or Digital: sets the radio's mode and frequency, the spot filter and the screen"><option value="ssb">SSB</option><option value="cw">CW</option><option value="digi">Digital</option><option value="" hidden>—</option></select>
+    <div class="opswitch" id="opSwitch" role="radiogroup" aria-label="SSB, CW or Digital" title="SSB, CW or Digital: sets the radio's mode and frequency, the spot filter and the screen (click the one you're on to tune again)">${[['ssb', 'SSB'], ['cw', 'CW'], ['digi', 'Digital']].map(([v, l]) => `<label><input type="radio" name="opsw" value="${v}" /><span>${l}</span></label>`).join('')}</div>
     <select id="rigBand" class="sm" aria-label="Band">${myBands().map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}<option value="" hidden>—</option></select>
     <select id="rigMode" class="sm" aria-label="Mode">${RIG_MODES.map((m) => `<option>${m}</option>`).join('')}</select>
     <div class="meters" id="meters" title="S-meter on receive; power and SWR on transmit">

@@ -130,6 +130,52 @@ wspr.rocks list aren't supported yet:
   LF/MF. Transmitting would follow, but few of the radios DitDahDeck supports can transmit on 2200 m or 630 m.
 - **WSPR-15** (15-minute cycles) is old and hardly used now; FST4W-900 replaced it. Not planned unless asked for.
 
+## Priority (by effort, smallest first; Dec 30)
+1. Settings → Advanced → Diagnostics: separate the USB sound card part (CSS only)
+2. JS8 Band activity: order by frequency or by time
+3. What's new after an update (the list in the notice)
+4. Clock check
+5. Dim spots outside your privileges
+6. Station details in each QSO
+7. Set the radio's own time-out timer over CAT
+8. Type a frequency straight into the display (desktop)
+9. Only show the digital modes the active radio can use
+10. Show your privileges on the band map and frequency display
+11. Frequency memories
+12. Upload QSOs to HamQTH's logbook
+13. Log to Wavelog
+14. Upload to Ham365 (check how it takes uploads first)
+15. Download confirmations on a schedule (eQSL and LoTW)
+16. Activation timer and reminders
+17. Program information window
+18. New references by band and mode
+19. Event and contest progress where you edit them
+20. Event and contest wrap-up when it ends
+21. Waterfall zoom on the phone and the FT8 waterfall
+22. Transmit watchdog on Android
+23. Hunted lists for other programs
+24. A "to chase" list
+25. Easier moving around the Digital screen
+26. Plan a trip with several travel days each way
+27. More than one logbook
+28. Record QSO audio
+29. Focused modes, for phones and tablets
+30. CW contest / run mode
+31. Lightning nearby warning (needs a strike feed whose terms allow it)
+32. Identify the mode of a signal you click on (RxID)
+33. Desktop: more than one window, across monitors
+34. Phone and watch companion
+35. SSTV
+36. APRS and packet
+37. VarAC
+38. Winlink
+39. More JS8
+40. FlexRadio meters and DAX (needs a Flex to test)
+41. Visual how-tos (guided tours)
+42. Your own alert sounds
+
+Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and Nearby).
+
 ## Other ideas
 - **Show your privileges on the band map and frequency display** (proposed Dec 30). Shade the parts of the band
   you can use for the current mode (CW, data or phone) from privileges.ts, and mark the band edges, on the band map
@@ -148,8 +194,8 @@ wspr.rocks list aren't supported yet:
 - **Lightning nearby warning for portable operating** (proposed Dec 30). During an activation, alert when lightning is
   reported within a set distance of your grid (a public strike feed, if one allows apps to use it), with the
   distance and direction; off unless turned on. Check the feed's terms first.
-- **What's new after an update** (proposed Dec 30). The first time a new version opens, a short list of what changed
-  (from the release notes), with a link to the full notes; dismiss once, and find it again under Help.
+- **What's new after an update** (proposed Dec 30). Today a one-time notice after an update links to the changes page;
+  show the short list of what changed (from the release notes) in the notice itself, and find it again under Help.
 - **Dim spots outside your privileges** (follows the privilege check): with a licence class set, spots you couldn't
   answer (a General looking at a CW spot on 14.020, a Technician at 20 m FT8) shown faded with the reason on hover,
   and an option in Spot Filters to hide them.
@@ -274,40 +320,6 @@ wspr.rocks list aren't supported yet:
   activity · Log · Map) that stays at the top; tapping the screen title (or the Digital tab again) scrolls to the top;
   lists capped in height so they scroll inside themselves instead of stretching the page; sections that collapse.
   Keep the TX controls (Halt, TX on) reachable from anywhere on the screen.
-- **Restructure the Activate window into tabs.**
-  - **Nearby:** references within range of your GPS position, or of a place you pick on the map, for every program
-    (or the ones you choose), sorted by distance. Each shows its name, program and distance, a link to its official
-    program page, and your history there: activated before or not, how many times, how many QSOs, when last. Pick the
-    ones to activate now (two-fers and more), or schedule them for later (into Schedules / a trip plan). Works
-    offline with the references kept on the device.
-  - **Log:** the "Add a call" list and the QSO entries, as the Activate page has now.
-  - **This activation's logbook** shown at the bottom of the page, as an option: the QSOs of this session only, with
-    the usual edit and delete.
-  - **Android phone first:** today the phone's Activate page has too much on one screen, so logging a QSO means
-    scrolling up and down. On the Log tab, everything for the next QSO fits on one screen without scrolling: the
-    call entry, RST sent/received, the Log button and the "Add a call" list, with the activation's status (references,
-    QSO count toward the goal, timer) in a compact header. Setup (programs, references, spotting, QRT) moves to the
-    Nearby tab or a collapsible section; the session logbook sits below and scrolls on its own. The on-screen
-    keyboard must not cover the call entry or the Log button. Try it on a real phone in the field.
-  Check it at phone, tablet and desktop sizes, and keep the field-logging speed (big buttons, one-hand use).
-  - **One site, several programs:** show a place once with all its references (Casa Grande Ruins: POTA US-0911 and
-    WWFF KFF-0911), so picking it starts a multi-program activation. Programs put the point in different spots:
-    Theodore Roosevelt Lake is LLOTA LUS-0297 mid-lake but WWFF KFF-7364 at the NW corner, and Tonto National Forest
-    is POTA US-4432 up by Forest Lakes (at or past the forest's edge) though the forest covers a huge area down to
-    Roosevelt Lake and the Phoenix edge, with a WWFF reference too. So:
-    - Match by name (normalized: "National Monument"/"NM", "Ruins", "Lake"…) plus distance, and number where programs
-      share one (US-0911 / KFF-0911).
-    - Large areas (forests, wilderness, lakes, BLM land): use the real boundary where one is freely available
-      (PAD-US / USFS / NPS open data, simplified, kept on the device per region) for "you're inside it" and true
-      distance (to the nearest edge, not the program's single point). Without a boundary, say the point is one spot
-      in a larger area.
-    - Overlaps: show every reference you're inside at your spot (a lake inside a forest: LLOTA + WWFF lake + POTA
-      and WWFF forest), so the two-fers and more are obvious.
-    - The goal is the best information for an informed choice; the activator is responsible for which references
-      they pick and for being within the boundaries. Matches and "inside" are suggestions (the user can merge or split
-      matches, kept on the device and synced); the app never says a reference is valid at a spot. Show where each
-      piece comes from (program point, boundary source and date) and link the program's page and rules. A short,
-      one-time note in the tab says so, not a warning on every reference.
 - **Plan a trip with several travel days each way.** Today a trip has one day out and one day back. Allow any number
   of legs, each with its own date, start and end (and overnight stop): Phoenix → Albuquerque → Denver over two days,
   and back the same way or another way. Parks and other references along each day's route, the activations planned
@@ -329,10 +341,6 @@ wspr.rocks list aren't supported yet:
   - **An option to turn it off:** per event ("don't show for this one") and in Settings for all events and contests.
   Shown once per event, only if you made QSOs in it; kept afterwards with the event (like activation summaries) so the
   results and the log can be opened again.
-- **SSB / CW / Digital as a three-way switch instead of a menu.** Three short lines stacked like the S / PO / SWR
-  meters, each with a radio button on its left; clicking one switches to that screen at once (no drop-down to open).
-  Check it fits the top bar at every width (phones keep the bottom tabs or a compact version) and stays reachable by
-  keyboard and screen reader.
 - **Transmit watchdog on Android:** the foreground service as the outside watchdog (heartbeat from the page while
   transmitting; if it stops, the service un-keys over USB), like the desktop app's main process does now.
 - **Set the radio's own time-out timer over CAT** where the radio allows it (FT-710/FTDX10 menu, Icom TIME-OUT

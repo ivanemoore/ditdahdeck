@@ -204,8 +204,9 @@ In **Settings → Radio**:
 
 Then press **Connect** on the rig bar.
 
-**SSB / CW / Digital:** the menu just left of the band menu picks how you're operating, and switching it is when the
-radio's mode and frequency change by themselves:
+**SSB / CW / Digital:** the three-way switch just left of the band menu (three short lines with a round button each;
+on a phone, a menu) picks how you're operating with one click, and switching it is when the radio's mode and frequency
+change by themselves (click the one you're on to tune again):
 - **SSB** (the default): the spot list filtered to SSB; the radio in USB or LSB for the band (LSB on 160, 80 and 40 m),
   moved to the phone part of the band if it isn't there — where you last were on that band, or its usual phone
   frequency such as 14.285 (30 m has no phone, so CW there).
@@ -586,6 +587,11 @@ each), and:
 
 ![The Activate page](howto/06-activate.png)
 
+- Two tabs: **Log** (below) and **Nearby**: the parks, summits and other references within about 10 km, nearest
+  first (around the middle of your grid at first; **Use my location** for GPS). Each shows its program's page, and your
+  history there (activated how many times, how many QSOs, when last) or "Not activated by you yet". **Activate** makes
+  it what you're activating, **Add (n-fer)** adds it to what's set, and **Plan…** opens it in Schedules. The tab you
+  were on comes back next time.
 - Type the calls you hear into the box on the left (space or Enter between them); they line up underneath.
 - Click one (or **Next**, the ▶| icon under the list) to work it. Fill in the reports and press **Log** or Enter.
   It's ticked off and the next one comes up. **Skip** marks one that faded, **Delete** removes it. The broom
@@ -603,11 +609,14 @@ each), and:
   hunting. ✎ edits a QSO, ✕ deletes it, and a call opens its details.
 - DitDahDeck warns about dupes (already logged today on this band and mode).
 - The count at the top shows progress toward the program's goal (10 for POTA, 4 for SOTA, 44 for WWFF).
-- The SSB / CW / Digital menu switches screens; your activation keeps going.
+- **On a phone** the Log tab puts the QSO you're logging first: call, reports, the report buttons and **Log**, with
+  the calls waiting right under it, and what you're activating below them. Frequency, mode, power, time, their
+  reference, name and notes fold under **More fields ▾**.
+- The SSB / CW / Digital switch changes screens; your activation keeps going.
 
 ## 7. The Digital screen: FT8, FT4, PSK, RTTY, Olivia, Hell, JS8, WSPR
 
-Pick **Digital** in the SSB / CW / Digital menu at the top. Listening starts by itself when the radio is connected.
+Pick **Digital** in the SSB / CW / Digital switch at the top. Listening starts by itself when the radio is connected.
 **Spots** shows the spots for the selected mode in a window beside it (like **Map** and **Logbook**). The mode menu at the
 top left picks FT8 or FT4 (described first) or one of the [other digital modes](#other-digital-modes-psk-rtty-olivia-contestia-feld-hell-fldigi-and-wspr), or [JS8](#js8).
 
@@ -803,7 +812,7 @@ Things on hold, such as FT2 and JTTY, are listed in [FUTURE.md](FUTURE.md).
 
 ## 8. CW
 
-Pick **CW** in the SSB / CW / Digital menu at the top.
+Pick **CW** in the SSB / CW / Digital switch at the top.
 
 ![The CW keyboard and decoder](howto/07-cw.png)
 

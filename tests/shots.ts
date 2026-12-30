@@ -1,4 +1,4 @@
-// Screenshots for the how-to and the store listing that show the waterfall strip (JS8). Not part of npm test:
+// Screenshots for the how-to and the store listing: JS8 (the waterfall strip) and Activate. Not part of npm test:
 //   npx vite build && CHROMIUM_PATH=… npx tsx tests/shots.ts [outdir]
 // Only localhost and the OpenFreeMap tiles are reached (a handful of map tiles, no prefetching); spots, lookups and
 // uploads are blocked. The JS8 signals are generated here and fed both as the radio's audio (waterfall) and to the
@@ -57,6 +57,10 @@ function wav(): string {
   return f;
 }
 
+const PEOPLE: Record<string, { name: string; qth: string; grid: string }> = {
+  KB1AAA: { name: 'Dana Example', qth: 'Burlington VT', grid: 'FN34' }, N2BBB: { name: 'Sam Sample', qth: 'Albany NY', grid: 'FN32' },
+  W5CCC: { name: 'Lee Placeholder', qth: 'Austin TX', grid: 'EM10' }, K9DDD: { name: 'Pat Testcase', qth: 'Madison WI', grid: 'EN53' },
+};
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore', detached: true });
 await new Promise((r) => setTimeout(r, 3500));
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${wav()}`] });
@@ -64,8 +68,16 @@ const BASE = { myCall: 'K7STY', myGrid: 'DM43cf', myState: 'AZ', setupDone: true
 async function open(viewport: { width: number; height: number }, scale: number, settings: object, mobile = false): Promise<Page> {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: scale, isMobile: mobile, hasTouch: mobile });
   const pg = await ctx.newPage();
-  await pg.route('**/*', (r) => { const u = r.request().url(); return u.includes('localhost') || u.startsWith('https://tiles.openfreemap.org/') ? r.continue() : r.abort(); });
+  await pg.route('**/*', (r) => {
+    const u = r.request().url();
+    // Callsign lookups answered here with made-up people (no network).
+    const m = u.match(/spothole\.app\/api\/v3\/lookup\/call\?call=([A-Z0-9/]+)/);
+    if (m) { const p = PEOPLE[m[1]]; return p ? r.fulfill({ contentType: 'application/json', body: JSON.stringify({ call: m[1], country: 'United States', ...p }) }) : r.fulfill({ status: 404, body: '' }); }
+    return u.includes('localhost') || u.startsWith('https://tiles.openfreemap.org/') ? r.continue() : r.abort();
+  });
   await pg.addInitScript((s) => localStorage.setItem('ditdahdeck.settings.v1', s), JSON.stringify({ ...BASE, ...settings }));
+  // The activation's park, as a lookup would have found it (no network here).
+  await pg.addInitScript(() => localStorage.setItem('ditdahdeck.refcache.v1', JSON.stringify({ 'POTA|US-4432': { status: 'found', name: 'Lost Dutchman State Park', grid: 'DM43gl' } })));
   await pg.goto(`http://localhost:${PORT}/?demo`); await pg.waitForTimeout(1500);
   await pg.click('#btnDemo'); await pg.waitForTimeout(1500);
   return pg;
@@ -90,6 +102,33 @@ await d.screenshot({ path: join(OUT, '32-js8.png') });
 const p = await open({ width: 390, height: 780 }, 1080 / 390, { ft8Mode: true, activations: [{ sig: 'POTA', ref: 'US-4432' }] }, true);
 await js8(p);
 await p.screenshot({ path: join(OUT, 'phone-4-js8.png') });
+// Activate: a few QSOs logged, four calls waiting, the first one being worked (desktop and phone).
+async function activate(pg: Page, mobile: boolean) {
+  await pg.evaluate("document.getElementById('btnAct').click()"); await pg.waitForTimeout(800);
+  await pg.click('#avTabLog');
+  const calls = ['KE0JKL', 'WA7GHI', 'N6DEF', 'K5ABC', 'W1AW'];
+  for (const c of calls) {
+    await pg.fill('#avForm [data-f=call]', c);
+    await pg.fill('#avForm [data-f=rstRcvd]', '57');
+    await pg.click('#avLog'); await pg.waitForTimeout(700);
+    await pg.evaluate("document.querySelector('dialog[open] .primary, dialog[open] button[value=ok]')?.click()");
+  }
+  await pg.click('#avClearDone'); await pg.waitForTimeout(200);
+  await pg.fill('#avAdd', 'KB1AAA N2BBB W5CCC K9DDD'); await pg.press('#avAdd', 'Enter'); await pg.waitForTimeout(400);
+  await pg.click('#avList [data-avid]:has-text("KB1AAA")'); await pg.waitForTimeout(1500);
+  await pg.evaluate(() => { for (const e of [document.scrollingElement, ...document.querySelectorAll('*')]) if (e && e.scrollTop) e.scrollTop = 0; });
+  if (mobile) await pg.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await pg.waitForTimeout(400);
+}
+const ACT = { ft8Mode: false, opMode: 'ssb', activations: [{ sig: 'POTA', ref: 'US-4432' }], pane: 'map' };
+const a = await open({ width: 1400, height: 860 }, 1, ACT);
+await a.evaluate("document.querySelector('#opSwitch input[value=ssb]').click()"); await a.waitForTimeout(1500);
+await activate(a, false);
+await a.screenshot({ path: join(OUT, '06-activate.png') });
+const ap = await open({ width: 412, height: 860 }, 2, ACT, true);
+await ap.selectOption('#opMode', 'ssb'); await ap.waitForTimeout(1500);
+await activate(ap, true);
+await ap.screenshot({ path: join(OUT, '31-phone-activate.png') });
 console.log(`written to ${OUT}`);
 await browser.close();
 process.kill(-server.pid!);

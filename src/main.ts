@@ -575,11 +575,16 @@ function updateVkStrip(...a: Parameters<cwstripUiT['updateVkStrip']>): ReturnTyp
 pickAgain($('#f8Band') as HTMLSelectElement);
 // ---- SSB / CW / Digital (the menu left of the band menu) ----
 const curOpMode = (): OpMode => (settings.ft8Mode ? 'digi' : cwstripUi.cwManual ? 'cw' : 'ssb');
+/** The three-way switch beside the band menu (wide screens; phones keep the menu): shows the same as the menu. */
+function syncOpSwitch(m: string) {
+  for (const r of document.querySelectorAll<HTMLInputElement>('#opSwitch input')) r.checked = r.value === m;
+}
 /** The menu shows where we are (also after a spot click or the Activate screen changed it). */
 function syncOpModeUi() {
   const m = curOpMode();
   const sel = $('#opMode') as HTMLSelectElement | null;
   if (sel && !sel.dataset.picking && sel.value !== m) sel.value = m;
+  syncOpSwitch(m);
   if (settings.opMode !== m) { settings.opMode = m; save(settings); }
   // PTT only on SSB (it's still there while transmitting, to stop).
   $('#btnPtt').classList.toggle('nomode', m !== 'ssb' && !st.tx);
@@ -649,7 +654,7 @@ async function setOpMode(m: OpMode, keepRadio = false) {
     const doing = ft8.busy();
     if (doing) {
       const a = await askLeaveDigital(doing, m === 'cw' ? 'CW' : 'SSB');
-      if (a === 'cancel') { syncOpModeUi(); ($('#opMode') as HTMLSelectElement).value = 'digi'; return; }
+      if (a === 'cancel') { syncOpModeUi(); ($('#opMode') as HTMLSelectElement).value = 'digi'; syncOpSwitch('digi'); return; }
       if (a === 'stop') ft8.halt();
       else {
         // Keep it running: switch the screen only, leaving the radio's frequency, mode and power alone.
@@ -712,12 +717,22 @@ async function tuneForOpMode(m: 'ssb' | 'cw') {
 {
   const sel = $('#opMode') as HTMLSelectElement;
   sel.value = curOpMode();
-  sel.addEventListener('change', () => void setOpMode(sel.value as OpMode));
+  sel.addEventListener('change', () => { syncOpSwitch(sel.value); void setOpMode(sel.value as OpMode); });
+  // The switch: a click (or arrow keys, which click too) picks at once; clicking the one you're on tunes again,
+  // like picking the same menu entry.
+  const sw = $('#opSwitch');
+  syncOpSwitch(curOpMode());
+  sw.addEventListener('click', (e) => {
+    const r = (e.target as HTMLElement).closest('label')?.querySelector('input') ?? null;
+    if (!r || (e.target as HTMLElement).tagName !== 'INPUT') return; // the label's click reaches the input too
+    sel.value = r.value;
+    void setOpMode(r.value as OpMode);
+  });
   // Picking the same entry again (Digital → Digital) tunes again: the radio may have been moved since.
   pickAgain(sel);
   // Keep it just left of the band menu when the rig bar is rearranged (Edit layout orders it with CSS order).
   const rb = $('#rigBand') as HTMLElement;
-  const follow = () => { sel.style.order = rb.style.order; };
+  const follow = () => { sel.style.order = rb.style.order; sw.style.order = rb.style.order; };
   new MutationObserver(follow).observe(rb, { attributes: true, attributeFilter: ['style'] });
   follow();
 }
@@ -1847,6 +1862,7 @@ renderProfiles();
 type actdashUiT = ReturnType<typeof initActDash>;
 const actdashUi: actdashUiT = initActDash({
   get SIG_COLORS() { return SIG_COLORS; },
+  get SIGS() { return SIGS; },
   get actView() { return actView; },
   get allQsos() { return allQsos; },
   get curOpMode() { return curOpMode; },

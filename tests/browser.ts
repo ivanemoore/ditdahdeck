@@ -358,6 +358,31 @@ async function main() {
       ok(/Not transmitting/.test((await pg.textContent('#logHint')) ?? ''), 'saying no doesn\'t transmit');
       await pg.context().close();
     }
+    // ---- SSB / CW / Digital switch, and Activate's Log / Nearby tabs ----
+    {
+      const pg = await page({ ...READY, ft8Mode: false, activations: [{ sig: 'POTA', ref: 'US-4432' }] });
+      await pg.route('**/spothole.app/api/v3/refs**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify([{ activity: 'SOTA', id: 'W7A/MN-001', name: 'Flatiron', latitude: 33.25, longitude: -111.77 }, { activity: 'POTA', id: 'US-4432', name: 'Lost Dutchman State Park', latitude: 33.22, longitude: -111.80 }]) }));
+      await pg.click('#btnDemo'); await pg.waitForTimeout(1500);
+      ok(await pg.isVisible('#opSwitch') && await pg.isChecked('#opSwitch input[value=ssb]'), 'the SSB / CW / Digital switch shows where you are (SSB)');
+      await pg.click('#opSwitch label:has(input[value=cw])'); await pg.waitForTimeout(1500);
+      ok(await pg.isChecked('#opSwitch input[value=cw]') && await pg.inputValue('#opMode') === 'cw' && /CW/.test(await pg.inputValue('#rigMode')), `one click on CW switches (radio ${await pg.inputValue('#rigMode')})`);
+      await pg.keyboard.press('ArrowDown'); await pg.waitForTimeout(1800);
+      ok(await pg.isVisible('#ft8View') && await pg.isChecked('#opSwitch input[value=digi]'), 'arrow keys move the switch on (Digital)');
+      await pg.click('#opSwitch label:has(input[value=ssb])'); await pg.waitForTimeout(1200);
+      await pg.evaluate("document.getElementById('btnAct').click()"); await pg.waitForTimeout(600);
+      ok(await pg.isVisible('#avBody') && !(await pg.isVisible('#avNear')), 'Activate opens on the Log tab');
+      await pg.click('#avTabNear'); await pg.waitForTimeout(1500);
+      const near = (await pg.textContent('#avNearList')) ?? '';
+      ok(/Flatiron/.test(near) && /Lost Dutchman/.test(near) && /Activating now/.test(near), `Nearby lists what's around (by the grid at first), the current one marked (${near.slice(0, 80)})`);
+      await pg.click('#avNearList .nref:has-text("Flatiron") [data-nact=add]'); await pg.waitForTimeout(600);
+      const acts = await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')!).activations.map((a: { ref: string }) => a.ref).join('+'));
+      ok(acts === 'US-4432+W7A/MN-001' && await pg.isVisible('#avBody'), `Add (n-fer) adds it and goes back to Log (${acts})`);
+      await pg.reload(); await pg.waitForTimeout(1500);
+      await pg.click('#btnDemo').catch(() => undefined); await pg.waitForTimeout(800);
+      await pg.evaluate("document.getElementById('btnAct').click()"); await pg.waitForTimeout(600);
+      ok(await pg.isVisible('#avBody'), 'the tab you were on comes back (Log)');
+      await pg.context().close();
+    }
     // ---- Band lists for your region: a Region 1 grid leaves 1.25 m out of the band picker ----
     {
       const pg = await page({ ...READY, myGrid: 'IO91wm' });

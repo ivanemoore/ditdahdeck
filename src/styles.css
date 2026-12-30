@@ -61,6 +61,18 @@ td.ell { max-width: 0; }
 .stepbtns { display: flex; flex-direction: column; gap: 2px; }
 .stepbtns button { min-height: 18px; padding: 0 8px; font-size: 10px; line-height: 1; }
 select.oob { border-color: var(--bad); color: var(--bad-text); }
+/* SSB / CW / Digital: three short lines with a radio button each, stacked like the meters (wide screens). Phones keep
+   the menu. The menu stays in the page for keyboards and tests, out of sight. */
+.opswitch { display: none; }
+@media (min-width: 701px) {
+  .opswitch { display: grid; gap: 1px; align-content: center; font-size: 12px; line-height: 1.1; min-width: 78px; }
+  .opswitch label { display: flex; align-items: center; gap: 5px; cursor: pointer; color: var(--dim); padding: 0 4px; border-radius: 4px; }
+  .opswitch input { margin: 0; width: 12px; height: 12px; min-height: 0; accent-color: var(--accent); cursor: pointer; }
+  .opswitch label:has(input:checked) { color: var(--text); font-weight: 600; }
+  .opswitch label:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+  .opswitch label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 0; }
+  .rigbar > #opMode { position: absolute; width: 1px; height: 1px; min-width: 0 !important; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
+}
 .meters { display: grid; gap: 2px; width: 170px; }
 .meters .m { display: grid; grid-template-columns: 26px 1fr 40px; align-items: center; gap: 5px; font-size: 11px; color: var(--dim); }
 .meters i { height: 7px; background: var(--bg); border-radius: 4px; overflow: hidden; border: 1px solid var(--line); }
@@ -683,7 +695,31 @@ td.acts .mini + .mini { margin-left: 2px; }
 .avhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border-bottom: 1px solid var(--line); }
 .avtitle { font-size: 15px; }
 .avhead .pill.ok { background: var(--good); color: #04170e; }
-.avbody { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); }
+.avbody { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.avbody[hidden] { display: none !important; }
+.avbody > .avqueue { grid-row: 1 / span 2; }
+.avbody > .avwork { grid-column: 2; grid-row: 1; }
+.avbody > .avlog { grid-column: 2; grid-row: 2; padding: 0 12px 10px; }
+.avbody > .avlog .avlogtbl { max-height: none; flex: 1 1 auto; min-height: 60px; }
+/* Activate's tabs: Log and Nearby. */
+.avtabs { display: flex; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--line); }
+.avtab { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 6px 14px; color: var(--dim); font-weight: 600; min-height: 34px; }
+.avtab.on { color: var(--text); border-bottom-color: var(--accent); }
+.avtab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.avmorefields { display: none; }
+.avnear { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+.avnear[hidden] { display: none !important; }
+.avnearbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.avnearlist { display: grid; gap: 6px; align-content: start; }
+.nref { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); }
+.nref.cur { border-color: var(--accent); }
+.nref .nrefname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nref .nrefname b { margin-right: 6px; }
+.nref .nrefmeta { grid-column: 2 / -1; font-size: 12.5px; color: var(--dim); }
+.nref .nrefmeta a { color: var(--accent); }
+.nref .nrefnew { color: var(--good); font-weight: 600; }
+.nref .nrefbtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.nref .nrefdist { font-family: var(--mono); color: var(--dim); font-size: 12.5px; text-align: right; }
 .avqueue { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); padding: 8px; gap: 6px; }
 .avadd { font-size: 18px; padding: 8px 10px; min-width: 0; width: 100%; box-sizing: border-box; }
 .avadd::placeholder { font-size: 14px; letter-spacing: 0; }
@@ -710,7 +746,8 @@ td.acts .mini + .mini { margin-left: 2px; }
 .avlogtbl .hint { padding: 6px 8px; margin: 0; }
 .qform input.pw { width: 5em; }
 @media (max-width: 760px) {
-  .avbody { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .avbody { grid-template-columns: 1fr; grid-template-rows: auto auto minmax(0, 1fr); }
+  .avbody > .avqueue, .avbody > .avwork, .avbody > .avlog { grid-column: 1; grid-row: auto; }
   .avqueue { border-right: 0; border-bottom: 1px solid var(--line); max-height: 38dvh; }
   .avlist { display: flex; flex-wrap: wrap; align-content: flex-start; }
   .avitem { flex: 0 0 auto; }
@@ -1698,7 +1735,18 @@ dialog.cabdlg { max-width: 820px; padding: 0; }
   .app.actmode { overflow-y: auto; overscroll-behavior: contain; }
   .app.actmode > * { flex: none; }
   .app.actmode .actview { flex: none; min-height: auto; }
-  .app.actmode .avbody { display: block; }
+  /* Log tab: the QSO you're logging first (call, reports, Log), then the calls waiting, then this activation's log. */
+  .app.actmode .avbody { display: flex; flex-direction: column; }
+  .app.actmode .avbody > .avwork { order: 0; }
+  .app.actmode .avbody > .avqueue { order: 1; border-top: 1px solid var(--line); border-bottom: 0; }
+  .app.actmode .avbody > .avlog { order: 2; padding: 8px 12px 16px; }
+  .app.actmode .avmorefields { display: inline-flex; margin-left: auto; align-self: center; }
+  .app.actmode .avwork:not(.allfields) #avForm .qfrow:not(:first-child),
+  .app.actmode .avwork:not(.allfields) #avForm .qfnotes { display: none; }
+  .app.actmode .avbtns { flex-wrap: wrap; }
+  /* The calls waiting come straight after Log; what you're activating (folded to one line) goes below them. */
+  .app.actmode .avqueue > .avsetup { order: 5; border-bottom: 0; border-top: 1px solid var(--line); padding-top: 6px; }
+  .app.actmode .avbtns button:not(.avmorefields) { flex: 1 1 0; }
   .app.actmode .avqueue { max-height: none; overflow: visible; }
   .app.actmode .avlist { flex: none; min-height: 0; max-height: none; overflow: visible; }
   .app.actmode .avwork { overflow: visible; min-height: auto; padding-bottom: 16px; }

@@ -3,6 +3,7 @@
 import type { Qso } from './log/qso';
 import { QsoForm, type QsoFields, type QsoFormDeps } from './ui/qsoform';
 import { icon } from './ui/icons';
+import { viewGet, viewSet } from './viewstate';
 
 export interface Heard { id: string; call: string; status: 'waiting' | 'logged' | 'skipped'; qsoId?: string; at: number; note?: string }
 
@@ -54,7 +55,19 @@ export const activateHtml = () => `
     <button class="sm icob avx" id="avReturn" title="Return to the screen you were on before Activate" aria-label="Return">${icon('ret')}</button>
     <div class="pmenu-wrap avmorew"><button type="button" class="sm icob" id="avMore" aria-label="More" title="More">⋯</button><div class="pmenu" id="avMoreMenu" hidden></div></div>
   </div>
-  <div class="avbody">
+  <div class="avtabs" role="tablist" aria-label="Activate">
+    <button type="button" role="tab" class="avtab" id="avTabLog" data-avtab="log" aria-selected="true" aria-controls="avBody">Log</button>
+    <button type="button" role="tab" class="avtab" id="avTabNear" data-avtab="near" aria-selected="false" aria-controls="avNear">Nearby</button>
+  </div>
+  <div class="avnear" id="avNear" role="tabpanel" aria-labelledby="avTabNear" hidden>
+    <div class="avnearbar">
+      <button type="button" class="sm" id="avNearGps" title="Use this device's location (GPS)">${icon('pin')} Use my location</button>
+      <button type="button" class="sm" id="avNearGrid" title="Look around the middle of your grid (Settings → Station)">Near my grid</button>
+      <span class="hint" id="avNearWhere"></span>
+    </div>
+    <div class="avnearlist" id="avNearList"><p class="hint">Parks, summits and other references within about 10 km, nearest first, with your history at each. Use your location, or your grid where there's no GPS.</p></div>
+  </div>
+  <div class="avbody" id="avBody" role="tabpanel" aria-labelledby="avTabLog">
     <div class="avqueue">
       <div class="avsetup" id="avSetup"></div>
       <input id="avAdd" class="mono avadd" placeholder="Add a call, Enter" title="Type the calls you hear, Enter after each: they wait in the list below" aria-label="Add a call you hear" autocapitalize="characters" autocomplete="off" spellcheck="false" list="avAddDl" />
@@ -73,9 +86,10 @@ export const activateHtml = () => `
         <button class="primary" id="avLog">Log</button>
         <button id="avSkip" title="Didn't complete: mark skipped and go to the next one">Skip</button>
         <button id="avDel" title="Delete this entry (and its logged QSO, if any)">Delete</button>
+        <button type="button" class="sm avmorefields" id="avMoreFields" aria-expanded="false" title="Frequency, mode, power, time, their reference, name and notes">More fields ▾</button>
       </div>
-      <div class="avlog"><div class="avloghead"><b>This activation's log</b> <span class="hint" id="avLogN"></span></div><div class="avlogtbl" id="avRecent"></div></div>
     </div>
+    <div class="avlog"><div class="avloghead"><b>This activation's log</b> <span class="hint" id="avLogN"></span></div><div class="avlogtbl" id="avRecent"></div></div>
   </div>
 </section>`;
 
@@ -123,7 +137,40 @@ export class ActivateView {
     this.$('avBack').addEventListener('click', () => d.onBack());
     this.$('avSpot').addEventListener('click', () => d.onSpotMe());
     this.$('avReturn').addEventListener('click', () => (d.onReturn ?? d.onBack)());
+    // Tabs: Log (the pile-up) and Nearby (what you could activate around you). Kept per device.
+    this.$('avTabLog').parentElement!.addEventListener('click', (e) => {
+      const t = (e.target as HTMLElement).closest<HTMLElement>('[data-avtab]');
+      if (t) this.showTab(t.dataset.avtab === 'near' ? 'near' : 'log');
+    });
+    this.$('avTabLog').parentElement!.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const next = this.tab === 'log' ? 'near' : 'log';
+      this.showTab(next); this.$(next === 'log' ? 'avTabLog' : 'avTabNear').focus();
+    });
+    this.showTab(viewGet<string>('actTab', 'log') === 'near' ? 'near' : 'log', false);
+    // On a phone the QSO form shows the call and reports; the rest folds under More fields.
+    this.$('avMoreFields').addEventListener('click', () => {
+      const w = this.$('avMoreFields').closest('.avwork')!;
+      const open = w.classList.toggle('allfields');
+      this.$('avMoreFields').setAttribute('aria-expanded', String(open));
+      this.$('avMoreFields').textContent = open ? 'Fewer fields ▴' : 'More fields ▾';
+    });
     this.$('avForm').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); void this.logCurrent(); } });
+  }
+
+  tab: 'log' | 'near' = 'log';
+  /** Called when the Nearby tab is shown (to look things up the first time). */
+  onNearby: (() => void) | null = null;
+  showTab(t: 'log' | 'near', remember = true) {
+    this.tab = t;
+    (this.$('avBody') as HTMLElement).hidden = t !== 'log';
+    (this.$('avNear') as HTMLElement).hidden = t !== 'near';
+    for (const b of this.$('avTabLog').parentElement!.querySelectorAll<HTMLElement>('[data-avtab]')) {
+      const on = b.dataset.avtab === t;
+      b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; b.classList.toggle('on', on);
+    }
+    if (remember) viewSet('actTab', t);
+    if (t === 'near') this.onNearby?.();
   }
 
   private item(id: string) { return this.queue.find((h) => h.id === id); }
