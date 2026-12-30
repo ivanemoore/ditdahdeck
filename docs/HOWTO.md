@@ -659,7 +659,8 @@ the settings):
   meantime. A station that's busy shows faded, with a dashed outline.
   **When they're free** also covers a station you're calling (from Hunt or a click) that answers someone else: DitDahDeck
   stops calling (the QSO line says **Waiting for …**), calls again after their 73 / RR73 or next CQ, and gives up
-  after 3 minutes. **Right away** keeps calling, as WSJT-X does.
+  after 3 minutes. If someone else is waiting in the line and free, it works them meanwhile and puts the busy station
+  back at the front of the line (faded, busy) to call once it's free. **Right away** keeps calling, as WSJT-X does.
 - **Hunt** picks stations for you: Anyone, DX, Activators, **New references** (activators at a park, summit… you
   haven't worked), New grids, New countries, or **Custom…** (your own
   rules and lists of calls, countries and grids; tick **New references** there to mix new parks, summits… with your other

@@ -116,6 +116,7 @@ test:layout` also saves a screenshot of every layout scene to look over.
 
 | Check | How | Caught |
 |---|---|---|
+| FT8: calling a busy station with someone else in the line works them meanwhile; the busy one waits at the front, marked busy | browser test (FT8 busy + line) | Dec 2026: asked for |
 | Each IARU region: the region from the grid; every digital frequency inside that region's allocation; PSK/RTTY/Olivia/Hell below phone in Regions 1 and 3; spots from other regions keep their band | `tests/region.ts` | Dec 2026: asked for (40 m PSK/RTTY were US-only frequencies; 60 m WSPR was outside the US channels) |
 | Not-worked grids hidden at a wide zoom: a ? by Heard me with the note on hover, nothing over the map | browser test | Dec 2026: the note across the map was too big |
 | Heard me (on/off and its time window) comes back after a restart | browser test (comes back as you left it) | Dec 2026: asked for |

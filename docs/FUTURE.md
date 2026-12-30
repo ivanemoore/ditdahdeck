@@ -168,14 +168,6 @@ wspr.rocks list aren't supported yet:
   showing its last three messages, as JS8Call does, so the times jump around reading down. Add a choice in the Band
   activity header, remembered: **By frequency** (as now) or **By time** (every message in the order heard, newest at
   the bottom like a chat, with the offset still shown and the follow / stay-at-the-bottom button as on the FT8 lists).
-- **FT8: while waiting for a busy station, work the next one in line.** Today, when the station you're calling
-  answers someone else, DitDahDeck waits (up to 3 minutes) for its 73 / RR73 or next CQ, and the Waiting line sits
-  idle meanwhile. Instead: if anyone else is in the line and free, work them now, and put the busy station back in
-  the line (at the front, marked busy) so it's called again as soon as it's free and nothing else is going on. Same
-  "when they're free" setting; with nobody else waiting, it waits as it does now. Things to settle: the busy station's
-  3-minute give-up still counts from when it first went busy; when it frees up mid-QSO with someone else, it waits for
-  that QSO to end (no breaking off); with Hunt on, a hunted CQ heard meanwhile ranks after the line, as now; My
-  activity says what happened ("W1AW/4FL is busy with 4Z9XX: working K7ABC meanwhile, back to W1AW/4FL after").
 - **Download confirmations on a schedule (eQSL and LoTW).** Today **Download confirmations** is a button: it fetches
   only what's new since the last check (eQSL's inbox, LoTW's report). Add an option for each, off at first, to do it
   by itself, once a day: when DitDahDeck starts if the last check was more than a day ago, and once a day while it

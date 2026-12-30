@@ -613,7 +613,9 @@ export function initFt8(deps: Ft8Deps) {
   let hadAudio = false, lastReopen = 0, reopens = 0; // reopening an input that went silent
   let lastTxAt = 0;
   /** The station we're calling is in a QSO with someone else: hold off until it's done (see the decode handler). */
-  let partnerBusy: { call: string; with: string; since: number } | null = null;
+  let partnerBusy: { call: string; with: string; since: number; last?: Parsed; freq?: number; snr?: number; slot?: number } | null = null;
+  /** When a busy station first went busy, kept while it waits in the line (the 3-minute give-up counts from then). */
+  const busySince = new Map<string, number>();
   const PARTNER_WAIT_MS = 180_000;
   const waitingOnPartner = () => !!partnerBusy && qso.stage === 'call' && partnerBusy.call === qso.partner;
 
@@ -762,10 +764,15 @@ export function initFt8(deps: Ft8Deps) {
         gaveUp.set(c, Date.now());
         mineNote(`${c} stayed busy with ${partnerBusy!.with} for 3 minutes — gave up`);
         partnerBusy = null;
+        busySince.delete(c);
         qso = { ...qso, stage: 'done', note: 'Busy — gave up' };
         txEnabled = false;
         renderQso();
+        return;
       }
+      // Someone else in the line is free: work them meanwhile (from the next slot that suits them), and put the busy
+      // station back at the front of the line, to be called once it's free.
+      workOtherMeanwhile();
       return; // not this slot: they're still working someone else
     }
     if (qso.cqMode && qso.stage === 'done' && !houndOn()) { qso = callCq(); qsoStart = 0; } // a CQ run goes back to CQ
@@ -888,13 +895,15 @@ export function initFt8(deps: Ft8Deps) {
     // Calling a station that turns out to be working someone else: wait for their 73 / RR73 or next CQ instead of
     // calling over their QSO (unless "Work everyone who calls" is set to "right away"). A message to us still counts.
     if (qso.stage === 'call' && qso.partner && S().queueWhen !== 'now' && !houndOn()) {
-      for (const { p } of parsed) {
+      for (const { d, p } of parsed) {
         if (p.from !== qso.partner || p.to === my) continue;
         if (p.kind === 'CQ' || p.kind === '73' || p.kind === 'RR73') {
+          busySince.delete(qso.partner);
           if (partnerBusy) { mineNote(`${qso.partner} is free${p.kind === 'CQ' ? ' (calling CQ)' : ''}: calling again`); partnerBusy = null; }
         } else if (p.to && p.to !== '...') {
           if (!partnerBusy || partnerBusy.call !== qso.partner) mineNote(`${qso.partner} is working ${p.to}: waiting for their 73 or CQ before calling again`);
-          partnerBusy = { call: qso.partner, with: p.to, since: partnerBusy?.call === qso.partner ? partnerBusy.since : Date.now() };
+          const since = partnerBusy?.call === qso.partner ? partnerBusy.since : (busySince.get(qso.partner) ?? Date.now());
+          partnerBusy = { call: qso.partner, with: p.to, since, last: p, freq: d.freq, snr: d.snr, slot: d.slot };
         }
       }
     }
@@ -1231,7 +1240,7 @@ export function initFt8(deps: Ft8Deps) {
   }
 
   // ---------------- Callers waiting: stations that call while we're in another QSO are worked in turn ----------------
-  interface Waiting { call: string; p: Parsed; snr: number; freq: number; slot: number; at: number; last?: Parsed; lastAt?: number }
+  interface Waiting { call: string; p: Parsed; snr: number; freq: number; slot: number; at: number; last?: Parsed; lastAt?: number; busySince?: number }
   const waiting: Waiting[] = [];
   const FRESH_MS = 45_000; // a caller heard this recently is still in their exchange with us
   const CALLING_KINDS = new Set(['GRID', 'CALLS', 'REPORT', 'RREPORT']);
@@ -1250,8 +1259,34 @@ export function initFt8(deps: Ft8Deps) {
   }
   /** Stations stay in line until they're worked (or removed with ✕); only the one being worked leaves. */
   function pruneQueue(_parsed: { p: Parsed }[] = []) {
-    for (let i = waiting.length - 1; i >= 0; i--) if (waiting[i].call === qso.partner && qso.stage !== 'idle') waiting.splice(i, 1);
+    const my = deps.settings().myCall.toUpperCase();
+    for (let i = waiting.length - 1; i >= 0; i--) {
+      const w = waiting[i];
+      if (w.call === qso.partner && qso.stage !== 'idle') { waiting.splice(i, 1); continue; }
+      // A busy station put back in the line: given up on 3 minutes after it first went busy, as when waiting for it.
+      if (w.busySince && !freeNow(w, my) && Date.now() - w.busySince > PARTNER_WAIT_MS) {
+        waiting.splice(i, 1); busySince.delete(w.call); gaveUp.set(w.call, Date.now());
+        mineNote(`${w.call} stayed busy for 3 minutes — taken out of the line`);
+      }
+    }
     renderQueue();
+  }
+  /**
+   * Waiting for a busy station with others in the line: work the first free one now and put the busy one back at the
+   * front, marked busy (it's called again once it's free and nothing else is going on). False when nobody else is free.
+   */
+  function workOtherMeanwhile(): boolean {
+    const b = partnerBusy;
+    const my = deps.settings().myCall.toUpperCase();
+    if (!b || !waiting.some((w) => w.call !== b.call && freeNow(w, my))) return false;
+    busySince.set(b.call, b.since);
+    partnerBusy = null;
+    if (!takeNext()) return false;
+    const last = b.last ?? parse(`${b.with} ${b.call}`);
+    waiting.unshift({ call: b.call, p: last, snr: b.snr ?? qso.sentSnr ?? 0, freq: b.freq ?? 0, slot: b.slot ?? 0, at: Date.now(), last, lastAt: Date.now(), busySince: b.since });
+    mineNote(`${b.call} is busy with ${b.with}: working ${qso.partner} meanwhile, back to ${b.call} after`);
+    renderQueue();
+    return true;
   }
   /** Refresh a waiting station's latest message (frequency, slot, report) when it's heard again. */
   function seenAgain(parsed: { d: Ft8Decode; p: Parsed }[]) {

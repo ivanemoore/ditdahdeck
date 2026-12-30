@@ -347,6 +347,28 @@ async function main() {
       ok(/N0XYZ is free: calling again/.test((await pg.textContent('#f8Mine')) ?? '') && !/Waiting for/.test((await pg.textContent('#f8Qso')) ?? ''), 'their RR73 ends the wait: calling again');
       await pg.context().close();
     }
+    // ---- FT8: while waiting for a busy station, work the next one in line; the busy one goes back to the front ----
+    {
+      const pg = await page({ ...READY, ft8Mode: true, ft8: { txHz: 1500, holdTx: true, queueWhen: 'free', queueCallers: true } });
+      await pg.click('#btnDemo'); await pg.waitForTimeout(2500);
+      const feed = async (decs: { msg: string; freq: number }[]) => {
+        const slot = await pg.evaluate(() => Math.floor(Date.now() / 15000) * 15000);
+        await pg.evaluate(([s, d]) => (window as unknown as { __ft8feed: (s: number, d: unknown) => void }).__ft8feed(s as number, d), [slot, decs.map((x) => ({ ...x, snr: -9, dt: 0.1 }))] as const);
+        await pg.waitForTimeout(600);
+      };
+      await feed([{ msg: 'CQ N0XYZ EM12', freq: 800 }]);
+      await pg.evaluate(() => (document.querySelector('#f8List .f8row[data-msg="CQ N0XYZ EM12"]') as HTMLElement).click());
+      await pg.waitForTimeout(600);
+      await pg.evaluate(() => (document.querySelector('dialog[open] .primary, dialog[open] button[value="ok"]') as HTMLElement | null)?.click());
+      // Someone else calls us (they go in the line), then N0XYZ answers someone else.
+      await feed([{ msg: 'K7STY N0ABC EM10', freq: 1200 }, { msg: 'W1ABC N0XYZ -05', freq: 800 }]);
+      await pg.waitForFunction(() => /working N0ABC meanwhile/.test(document.querySelector('#f8Mine')?.textContent ?? ''), undefined, { timeout: 32_000 }).catch(() => undefined);
+      const mine = (await pg.textContent('#f8Mine')) ?? '';
+      ok(/N0XYZ is busy with W1ABC: working N0ABC meanwhile, back to N0XYZ after/.test(mine), `a busy station: the next one in line is worked meanwhile (${mine.slice(-90)})`);
+      const q = await pg.evaluate(() => [...document.querySelectorAll('#f8Queue .qchip')].map((c) => `${c.textContent?.trim().split(' ')[0]}${c.classList.contains('busy') ? ':busy' : ''}`));
+      ok(q[0] === 'N0XYZ:busy', `the busy station waits at the front of the line, marked busy (${q.join(', ')})`);
+      await pg.context().close();
+    }
     // ---- JS8: a generated cycle through the app's decoder worker ----
     {
       const pg = await page({ ...READY, ft8: { js8: { submode: 'Normal', txHz: 1000, autoReply: true } } });
