@@ -98,6 +98,9 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | Check | How | Caught |
 |---|---|---|
 | **Manual:** start the Mac app with the FT-710's USB audio as the input and watch for 5 minutes: no drop-outs, no "audio reopened" lines in the log | On the bench | Dec 2026: a change to move off the default input made the FT-710's audio drop every 1–2 s (reverted) |
+| Starting with the radio off logs "The radio's sound card isn't connected…" as a note, not an error | `tests/micfallback.ts` | Dec 2026: shown as an error in the Mac diagnostics |
+| The Waterfall strip starts with the selected frequency (JS8 TX offset, receiver, CW pitch) centred; zoom steps; kept over the audio when not centring | `tests/wfzoom.ts`; browser test (JS8 + zooms, look menu remembers it) | Dec 2026: JS8 at 300 Hz sat at the left edge |
+| One waterfall look button on the Digital screen when the strip is inside it (JS8, PSK…) | browser test (JS8: one look button); `tests/wfzoom.ts` | Dec 2026: two palette buttons on JS8 |
 | A warning appears when listening on a computer's or phone's own microphone | **Manual:** pick the built-in microphone and check the CAT traffic log | Dec 2026 |
 
 ## Uploads, network and services
@@ -112,6 +115,7 @@ test:layout` also saves a screenshot of every layout scene to look over.
 
 | Check | How | Caught |
 |---|---|---|
+| Android plugin listeners work whether Capacitor's addListener returns the handle or a Promise; nothing chains `.catch` onto addListener | `tests/pluginlisten.ts` | Dec 2026: Android FCC download failed with "addListener(...).catch is not a function" |
 | Packaging refuses to run without a built dist/ (or one from another version) | `scripts/check-dist.cjs` (electron-builder beforePack) | Dec 2026: a local Linux build had a blank window (dist/index.html not in the package) |
 | Desktop main process: every call from the page has a handler; TCP (rigctld / FLRig / fldigi) opens, sends, receives and closes; the Google sign-in file reads encrypted (async safeStorage) and in plain text | `tests/electronmain.ts` (main.cjs with a stand-in Electron) | Dec 2026 Mac review: tcp-open used `net` without loading it (TCP never worked on the desktop); FLRig confirmed on the air Dec 27 |
 | Windows: the app identity (notifications) matches the installer's appId; an .adi on the command line at start-up is opened | `tests/electronmain.ts` | Dec 2026 Windows review |

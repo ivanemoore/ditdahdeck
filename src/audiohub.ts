@@ -132,7 +132,7 @@ let radioWatch: (() => void) | null = null;
 function waitForRadioInput(o: WebOpen, micLabel: string) {
   radioWatch?.();
   audioNote(`Not listening on ${micLabel}: waiting for the radio's sound card`);
-  log?.(`The radio's sound card isn't connected, so nothing is listening yet (not ${micLabel}). It starts by itself when the radio's USB audio appears, or pick an input in Settings → Radio → Audio.`);
+  (infoLog ?? log)?.(`The radio's sound card isn't connected, so nothing is listening yet (not ${micLabel}). It starts by itself when the radio's USB audio appears, or pick an input in Settings → Radio → Audio.`);
   let busy = false;
   const tryNow = async () => {
     if (cur !== o) { stop(); return; }

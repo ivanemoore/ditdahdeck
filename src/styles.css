@@ -1033,6 +1033,11 @@ button.on .pill { background: #111; color: var(--accent); }
 .ft8.kbdmode > .f8wfwrap, .ft8.kbdmode > .f8ctl, .ft8.kbdmode > .f8qso, .ft8.kbdmode > .f8queue,
 .ft8.kbdmode > .f8statusbar, .ft8.kbdmode > .f8cols, .ft8.kbdmode #f8Dt, .ft8.kbdmode #f8Sync { display: none !important; }
 .ft8 > .wfstrip.indigi { grid-row: -2 / -1; min-height: 0; border-top: 0; }
+/* With the Waterfall strip inside the Digital screen (JS8, PSK…), its own look button is the one by the waterfall:
+   hide the Digital screen's, so there's one. */
+.ft8:has(> .wfstrip.indigi) .f8head .wflook { display: none; }
+.wfzoom { display: inline-flex; }
+.wfzoom .mini { min-width: 26px; padding: 2px 4px; font-size: 14px; }
 .wfstrip.indigi .pskrx { flex: 1 1 0; max-height: none; min-height: 60px; font-size: 14px; }
 .wfstrip.indigi .wsprrx { flex: 1 1 0; max-height: none; }
 .wfstrip.indigi .hellrx { flex: 1 1 0; overflow-y: auto; }

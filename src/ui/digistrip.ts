@@ -11,7 +11,7 @@ import { type Spot } from '../spots/spots';
 import { initFt8 } from '../ft8/panel';
 import { listAudioDevices } from '../ft8/engine';
 import { rfToAudio, WaterfallStrip, type WfMarker } from '../waterfall';
-import { bindLookMenu, lookFrom } from '../wfview';
+import { bindLookMenu, lookFrom, zoomOf } from '../wfview';
 import { encodePsk31, Psk31Decoder, PSK_BAUDS } from '../digi/psk31';
 import { encodeRtty, RttyDecoder } from '../digi/rtty';
 import { CONTESTIA_MODES, encodeOlivia, OliviaDecoder, OLIVIA_MODES, oliviaName } from '../digi/olivia';
@@ -123,11 +123,16 @@ const wf: WaterfallStrip = new WaterfallStrip($('#wfCanvas') as HTMLCanvasElemen
     $('#wfInfo').textContent = `${(rf / 1000).toFixed(3)} kHz (audio ${audio} Hz) put in the log bar`;
   },
 });
-function syncWfLook() { wf.look = lookFrom(S().ft8); stripLook?.refresh(); }
+function syncWfLook() { wf.look = lookFrom(S().ft8); wf.zoom = zoomOf(S().ft8.wfZoom); wf.centre = S().ft8.wfCentre !== false; wf.reframe(); stripLook?.refresh(); }
 // The strip's own look menu (the same settings as the Digital screen's).
 // eslint-disable-next-line prefer-const
 let stripLook: { refresh(): void } | null = null;
-stripLook = bindLookMenu(document, 'wf', () => S().ft8, () => saveSettings(S()), () => { wf.look = lookFrom(S().ft8); });
+stripLook = bindLookMenu(document, 'wf', () => S().ft8, () => saveSettings(S()), () => { wf.look = lookFrom(S().ft8); wf.zoom = zoomOf(S().ft8.wfZoom); wf.centre = S().ft8.wfCentre !== false; wf.reframe(); });
+// Zoom and centre on the fly: the − + ◎ buttons and the mouse wheel; the zoom is remembered.
+wf.onZoom = (z) => { S().ft8.wfZoom = z; saveSettings(S()); stripLook?.refresh(); };
+$('#wfZoomIn').addEventListener('click', () => wf.zoomBy(1));
+$('#wfZoomOut').addEventListener('click', () => wf.zoomBy(-1));
+$('#wfCentreNow').addEventListener('click', () => wf.recentre());
 wf.view.onSpecPct = (pct, done) => { S().ft8.wfSpecPct = pct; if (done) { saveSettings(S()); stripLook?.refresh(); } };
 syncWfLook();
 function snapPeak(hz: number, span: number) {

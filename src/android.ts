@@ -119,7 +119,7 @@ export async function openUrl(url: string) {
 export async function buildFccAndroid(onProgress: (msg: string) => void): Promise<Uint8Array> {
   const p = capPlugin('RigFcc');
   if (!p) throw new Error('RigFcc is not implemented in this version');
-  const sub = await p.addListener('progress', (ev: { msg: string }) => onProgress(ev.msg)).catch(() => null);
+  const sub = await subscribe(p, 'progress', (ev: { msg: string }) => onProgress(ev.msg));
   try {
     const { bytes } = (await p.build()) as { count: number; bytes: number };
     const out = new Uint8Array(bytes);
@@ -133,6 +133,13 @@ export async function buildFccAndroid(onProgress: (msg: string) => void): Promis
     void sub?.remove();
     void p.done().catch(() => undefined);
   }
+}
+/**
+ * Subscribe to a plugin event. Depending on the Capacitor build, addListener returns a Promise of the handle or the
+ * handle itself (which has no .catch), so await it inside try instead of chaining .catch. Never throws.
+ */
+export async function subscribe<T>(p: { addListener(ev: string, cb: (v: T) => void): unknown }, ev: string, cb: (v: T) => void): Promise<Off | null> {
+  try { return ((await p.addListener(ev, cb)) as Off | undefined) ?? null; } catch { return null; }
 }
 /** Which app installed DitDahDeck ("com.android.vending" is Google Play); "" off Android or if it can't tell. */
 export async function installSource(): Promise<string> {
@@ -155,7 +162,7 @@ export async function systemColors(): Promise<SystemColors> {
 type Off = { remove(): void };
 async function on<T>(ev: string, cb: (v: T) => void): Promise<Off | null> {
   if (!isAndroid()) return null;
-  try { return await dev().addListener(ev, cb); } catch { return null; }
+  return subscribe(dev(), ev, cb);
 }
 /** A call ringing or in progress ('ringing' | 'call' | 'idle'). */
 export const onPhone = (cb: (state: string) => void) => on<{ state: string }>('phone', (v) => cb(v.state));

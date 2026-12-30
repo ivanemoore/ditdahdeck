@@ -37,6 +37,9 @@ export function lookFrom(s: { wfPalette?: string; wfBright?: number; wfContrast?
     labels: !!s.wfLabels,
   };
 }
+/** Zoom steps for the Waterfall strip: 1 = the whole audio span, 2 = half of it… */
+export const ZOOMS = [1, 2, 4, 8];
+export const zoomOf = (z: number | undefined) => (ZOOMS.includes(Number(z)) ? Number(z) : 1);
 export const clampPct = (p: number) => Math.max(15, Math.min(80, Math.round(p)));
 
 /** Height of the spectrum area (px) for a layout. */
@@ -110,6 +113,20 @@ export class WfView {
     c.addEventListener('pointercancel', end);
     // A drag isn't a click (which would tune).
     c.addEventListener('click', (e) => { if (this.dragged) { this.dragged = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  }
+
+  /**
+   * The span or the left edge changed: move and stretch the history to match, so the old rows stay under their
+   * frequencies (scale = old span / new span; dx = canvas px the picture moves right).
+   */
+  reframe(scale: number, dx: number) {
+    const w = this.hist.width, h = this.hist.height;
+    if (!w || !h) return;
+    const nh = document.createElement('canvas'); nh.width = w; nh.height = h;
+    const g = nh.getContext('2d');
+    if (g) { g.imageSmoothingEnabled = false; g.drawImage(this.hist, 0, 0, w, h, dx, 0, w * scale, h); }
+    this.hist = nh; this.avg = null; this.peak = null;
+    this.paint();
   }
 
   /** Clear the history (a new span, band or mode). */
@@ -254,7 +271,7 @@ export class WfView {
 }
 
 /** The look menu (layout, colours, brightness, contrast, spectrum height, speed, smoothing, slot lines). */
-export function lookMenuHtml(p: string, withSlots: boolean): string {
+export function lookMenuHtml(p: string, withSlots: boolean, withView = false): string {
   return `<div class="dropdown wflook">
     <button type="button" class="sm icob" id="${p}LookBtn" title="Waterfall look: layout, colours, speed and more" aria-label="Waterfall look">${icon('palette')}</button>
     <div class="menu wflookmenu" id="${p}LookMenu" hidden>
@@ -263,11 +280,13 @@ export function lookMenuHtml(p: string, withSlots: boolean): string {
       <label>Brightness <input type="range" id="${p}Bright" min="-12" max="24" step="1" /></label>
       <label>Contrast <input type="range" id="${p}Contrast" min="12" max="70" step="1" title="Left = more contrast" /></label>
       <label data-specpct>Spectrum height <input type="range" id="${p}SpecPct" min="15" max="80" step="1" title="Or drag the line between the spectrum and the waterfall" /></label>
+      ${withView ? `<label>Span <select id="${p}Zoom" title="How much of the audio to show (or scroll over the waterfall, or the − and + buttons)">${ZOOMS.map((z) => `<option value="${z}">${z === 1 ? 'Full' : `1/${z}`}</option>`).join('')}</select></label>
+      <label class="wfchk"><span><input type="checkbox" id="${p}Centre" /> Keep the selected frequency in the centre</span></label>` : ''}
       <label>Speed <select id="${p}Speed"><option value="slow">Slow</option><option value="normal">Normal</option><option value="fast">Fast</option></select></label>
       <label>Smoothing <select id="${p}Smooth"><option value="0">Off</option><option value="1">Some</option><option value="2">Lots</option></select></label>
       ${withSlots ? `<label class="wfchk"><span><input type="checkbox" id="${p}Slots" /> Slot lines with the time (FT8/FT4)</span></label>
       <label class="wfchk"><span><input type="checkbox" id="${p}Labels" /> Decoded messages on the waterfall (CQs in green)</span></label>` : ''}
-      <p class="hint">Shared by the Digital screen and the Waterfall strip.</p>
+      <p class="hint">${withView ? 'Colours and layout are shared with the Digital screen; Span and centring are for this waterfall.' : 'Shared by the Digital screen and the Waterfall strip.'}</p>
     </div></div>`;
 }
 
@@ -291,7 +310,7 @@ export function placeMenu(menu: HTMLElement, r: DOMRect, width: number) {
   }
 }
 
-type LookSettings = { wfPalette?: string; wfBright?: number; wfContrast?: number; wfLayout?: string; wfSpecPct?: number; wfSpeed?: string; wfSmooth?: number; wfSlots?: boolean; wfLabels?: boolean };
+type LookSettings = { wfZoom?: number; wfCentre?: boolean; wfPalette?: string; wfBright?: number; wfContrast?: number; wfLayout?: string; wfSpecPct?: number; wfSpeed?: string; wfSmooth?: number; wfSlots?: boolean; wfLabels?: boolean };
 /** Wire up a look menu: fill it from settings, save changes, and call back so the views redraw. */
 export function bindLookMenu(root: ParentNode, p: string, s: () => LookSettings, save: () => void, changed: () => void) {
   const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>(`#${id}`)!;
@@ -307,6 +326,8 @@ export function bindLookMenu(root: ParentNode, p: string, s: () => LookSettings,
     $<HTMLSelectElement>(`${p}Smooth`).value = String(l.smooth);
     const sl = root.querySelector<HTMLInputElement>(`#${p}Slots`); if (sl) sl.checked = l.slots;
     const lb = root.querySelector<HTMLInputElement>(`#${p}Labels`); if (lb) lb.checked = l.labels;
+    const zm = root.querySelector<HTMLSelectElement>(`#${p}Zoom`); if (zm) zm.value = String(zoomOf(s().wfZoom));
+    const ce = root.querySelector<HTMLInputElement>(`#${p}Centre`); if (ce) ce.checked = s().wfCentre !== false;
     (menu.querySelector('[data-specpct]') as HTMLElement).hidden = l.layout !== 'scope' && l.layout !== 'fill';
   };
   fill();
@@ -330,6 +351,8 @@ export function bindLookMenu(root: ParentNode, p: string, s: () => LookSettings,
     x.wfSmooth = Number($<HTMLSelectElement>(`${p}Smooth`).value);
     const sl = root.querySelector<HTMLInputElement>(`#${p}Slots`); if (sl) x.wfSlots = sl.checked;
     const lb = root.querySelector<HTMLInputElement>(`#${p}Labels`); if (lb) x.wfLabels = lb.checked;
+    const zm = root.querySelector<HTMLSelectElement>(`#${p}Zoom`); if (zm) x.wfZoom = zoomOf(Number(zm.value));
+    const ce = root.querySelector<HTMLInputElement>(`#${p}Centre`); if (ce) x.wfCentre = ce.checked;
     (menu.querySelector('[data-specpct]') as HTMLElement).hidden = x.wfLayout !== 'scope' && x.wfLayout !== 'fill';
     changed();
   };

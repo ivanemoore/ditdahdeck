@@ -610,6 +610,12 @@ the settings):
   time, like WSJT-X.
 - **Decoded messages on the waterfall** (FT8/FT4, off unless you turn it on): each decode is written on the waterfall,
   reading upwards at the station's audio frequency inside the slot it was heard in. CQs are green, messages to you red.
+- **Span** and **Keep the selected frequency in the centre** (the Waterfall strip, which is also the waterfall for JS8,
+  PSK, RTTY, Olivia, Hell and WSPR): the strip starts with your transmit or receive frequency (the pitch in CW) in the
+  middle; anything beyond the radio's audio is dark. The **−** and **+** buttons by the palette button (or the mouse
+  wheel over the waterfall) show more or less of the audio, and **◎** puts the selected frequency in the middle now.
+  With centring off, scroll sideways or hold Shift and scroll to slide along the audio. The FT8/FT4 waterfall always
+  shows the whole 3 kHz.
 
 **Getting going**
 - Choose **FT8** or **FT4**, then **Band…** to tune the radio to the band's digital frequency (DATA-U on the

@@ -124,7 +124,7 @@ wspr.rocks list aren't supported yet:
 - **WSPR-15** (15-minute cycles) is old and hardly used now; FST4W-900 replaced it. Not planned unless asked for.
 
 ## Other ideas
-- **Settings → Diagnostics: separate the USB sound card part from the reports.** On Android, the Check / Set to full
+- **Settings → Advanced → Diagnostics: separate the USB sound card part from the reports.** On Android, the Check / Set to full
   buttons for the radio's USB sound card sit right on top of Copy diagnostics / Save diagnostics report, so they read
   as one group. Add a space or a separator line between the two.
 - **Focused modes, for phones and tablets.** Pick a job and the screen shows only what that job needs: no map, the
@@ -181,6 +181,25 @@ wspr.rocks list aren't supported yet:
   whole log, so it's only for a first upload of everything. Add it beside QRZ, World Radio League, eQSL and LoTW:
   auto-upload as you log, the pending count and Upload pending now, a mark on uploaded QSOs, and changes and deletes
   sent on. HamQTH asks apps that use its data to say so where users can see it. Not for batches of thousands of QSOs.
+- **Upload to Ham365** (asked for Dec 29). Ham365 is a free online logbook that other logging programs upload to as
+  they log. It would sit with the other uploads (Settings → Logging → Uploads): its account details stay on this device, QSOs go
+  up as you log them (or on Upload now), with the same pending count and retry as QRZ and Wavelog. To check first:
+  how Ham365 takes uploads (an API key or a login, and the format), and how it reports duplicates.
+- **More than one logbook** (asked for Dec 29). Today there's one logbook. The plan:
+  - **Every logbook counts** for the stats, worked-before, worked references and calls, awards and the map; a logbook
+    only groups QSOs, it never hides them from those.
+  - **A logbook is based on** an activation, a day, an event, or nothing (generic). It has a name, and optionally a
+    date, a program and reference (POTA US-4432), and an event. Example: "2026-12-25-POTA-US-4432", 2026-12-25, POTA,
+    US-4432, no event.
+  - **One logbook is active**; new QSOs go into it. Pick it from the logbook window (one click, always visible there),
+    not buried in Settings. Starting an activation can offer to make and activate its logbook.
+  - **Move QSOs between logbooks:** select QSOs (with the filters, e.g. a date and park) and Move to logbook…, including
+    to a new one made on the spot.
+  - **Deleting a logbook asks first**, and its QSOs go to the active logbook (never deleted with it).
+  - **The logbook window on SSB / CW / Digital** shows one logbook (the active one by default), all of them, or the
+    recent QSOs that match the current filters.
+  - Logbooks sync between devices with the QSOs; ADIF export can be of one logbook or all; ADIF import goes into the
+    active logbook (or a new one).
 - **Log to Wavelog** (and Cloudlog, which it grew from). Wavelog runs on your own server or a hosted one, so the
   settings are its address, an API key (read+write) and the station location (station profile ID; Wavelog can list
   them). QSOs go to its `api/qso` as ADIF as you log them, with Wavelog checking duplicates; the pending count and

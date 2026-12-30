@@ -349,6 +349,8 @@ export interface Ft8Settings {
   wfSmooth?: number;    // 0 off, 1 some, 2 lots
   wfSlots?: boolean;    // FT8/FT4 slot lines (default on)
   wfLabels?: boolean;   // decoded FT8/FT4 messages written on the waterfall (default off)
+  wfZoom?: number;      // Waterfall strip zoom: 1 = whole audio span, 2, 4, 8 (default 1)
+  wfCentre?: boolean;   // keep the selected frequency in the middle of the Waterfall strip (default on)
   logComment?: string;  // comment added to FT8/FT4 QSOs (default 'DitDahDeck FT8')
   logCommentOn?: boolean; // add it at all (default on)
   skipMin: number;      // how long a skipped / given-up station is left alone when hunting

@@ -341,6 +341,10 @@ async function main() {
       await pg.selectOption('#opMode', 'digi'); await pg.waitForTimeout(800);
       await pg.selectOption('#f8Mode', 'JS8'); await pg.waitForTimeout(600);
       ok(await pg.isVisible('#js8Act') && await pg.isVisible('#js8Text'), 'JS8: band activity and message line shown');
+      ok(await pg.isVisible('#wfLookBtn') && !(await pg.isVisible('#f8LookBtn')), 'JS8: one waterfall look button (the one by the waterfall)');
+      await pg.click('#wfZoomIn'); await pg.click('#wfLookBtn');
+      ok(await pg.inputValue('#wfZoom') === '2' && await pg.isChecked('#wfCentre'), 'JS8: + zooms the waterfall in (remembered in the look menu), centring on by default');
+      await pg.click('#wfZoomOut'); await pg.keyboard.press('Escape'); await pg.click('#js8Text');
       const f = buildMessageFrames({ mycall: 'G4ABC', mygrid: 'IO91', text: 'K7STY SNR?', submode: 0 })[0];
       const x = new Float32Array(15 * 12000);
       let seed = 7;
@@ -374,7 +378,8 @@ async function main() {
       ok(!(await pg.isVisible('.f8cols')) && await pg.isVisible('#rtShift'), 'FT8 parts hidden, RTTY controls shown');
       ok(await pg.isVisible('.logbar'), 'log bar shown for RTTY');
       const box = (await pg.$('#wfCanvas'))!; const bb = (await box.boundingBox())!;
-      await pg.mouse.click(bb.x + bb.width / 3, bb.y + bb.height / 2);
+      // The receiver starts at 1000 Hz and the strip keeps it in the middle (centring on by default): click there.
+      await pg.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
       // Up to 30 s: the generated audio loops, and a busy machine can miss the first pass.
       let heard = false;
       for (let i = 0; i < 30 && !heard; i++) { await pg.waitForTimeout(1000); heard = (await pg.textContent('#pskRx'))!.includes('DE W7RTY'); }

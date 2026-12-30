@@ -2,6 +2,12 @@
 
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
+## Next version
+- **Android: Download US database (FCC) works.** It failed at once with "addListener(...).catch is not a function": the progress listener was set up in a way the Android app doesn't support. Now it downloads and builds the database on the phone.
+- **The waterfall starts with the selected frequency in the middle.** On the Waterfall strip (and JS8, PSK, RTTY, Olivia, Hell and WSPR, where it sits inside the Digital screen), your transmit or receive frequency (the CW pitch in CW) is kept in the centre; the part beyond the audio is dark. Turn it off in the waterfall's look menu (**Keep the selected frequency in the centre**). New **−** and **+** buttons by the look button (or the mouse wheel over the waterfall) show more or less of the audio; **◎** centres it now; the look menu's **Span** sets it too, and it's remembered. With centring off, scroll sideways (or Shift + wheel) to slide along.
+- **One waterfall look button on JS8 (and the other modes in the Digital screen).** There were two that did the same thing; the one by the waterfall stays.
+- **Starting with the radio off isn't an error.** "The radio's sound card isn't connected…" is now a note, not an error in the diagnostics; it still starts listening by itself when the radio's audio appears.
+
 ## 1.0.0-beta.8
 - **Download US database (FCC) says what it's doing.** It shows "Connecting to the FCC…" and its progress straight away, the button reads **Downloading…**, and if it fails the reason stays on screen and in the diagnostics. Before, a failure was replaced at once by "No offline callsign database yet", so it looked as if nothing had happened (seen on Android).
 - **JS8: acknowledge heartbeats.** Settings → Digital → JS8 → **Acknowledge heartbeats** (off unless you turn it on) answers another station's @HB HEARTBEAT with the SNR you heard it at ("K9AHO HEARTBEAT SNR -17"), as JS8Call does: once per station in 10 minutes, never while you're sending.

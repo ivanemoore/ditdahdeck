@@ -33,7 +33,19 @@ export function rfToAudio(dialHz: number, mode: string, rfHz: number, pitchHz = 
   return (lower ? dialHz - rfHz : rfHz - dialHz) + off;
 }
 
-import { lookFrom, WfView, type WfLook } from './wfview';
+import { lookFrom, WfView, zoomOf, ZOOMS, type WfLook } from './wfview';
+
+/**
+ * What part of the audio the strip shows: `span` Hz from `lo`. Zoom 1 = all of 0…maxHz. With `centre` and a selected
+ * frequency, that frequency sits in the middle even near an edge (the part below 0 Hz or above maxHz is dark); otherwise
+ * the view stays where it was, kept mostly over the audio.
+ */
+export function viewWindow(maxHz: number, zoom: number, centre: boolean, target: number | null, lo: number): { lo: number; span: number } {
+  const span = maxHz / zoomOf(zoom);
+  if (centre && target != null && Number.isFinite(target)) return { lo: Math.round(target - span / 2), span };
+  if (span >= maxHz) return { lo: 0, span };
+  return { lo: Math.round(Math.max(-span / 2, Math.min(maxHz - span / 2, lo))), span };
+}
 
 export class WaterfallStrip {
   /** How it looks: layout, colours, brightness, contrast, speed… (shared with the Digital screen). */
@@ -47,6 +59,14 @@ export class WaterfallStrip {
   analyser: AnalyserLike | null = null;
   /** Audio span shown: 3 kHz for voice/data, narrower in CW so the signals in the CW filter are easy to see. */
   maxHz = 3000;
+  /** Zoom (1 = the whole span, 2 = half…) and whether the selected frequency is kept in the middle. */
+  zoom = 1;
+  centre = true;
+  /** The audio shown: viewSpan Hz from viewLo (set by viewWindow on each frame). */
+  viewLo = 0;
+  viewSpan = 3000;
+  /** The zoom changed from the waterfall itself (wheel or buttons): save it. */
+  onZoom: ((zoom: number) => void) | null = null;
   running = false;
   /** Per-bin noise floor (dB): evens out the radio's filter shape so the passband isn't one solid colour. */
   private binFloor: Float32Array | null = null;
@@ -70,19 +90,76 @@ export class WaterfallStrip {
       const bw = this.deps.cursorBw?.();
       if (bw) { // the bracket's edges, like fldigi's: which signal is being decoded
         g.fillStyle = 'rgba(255,72,72,.8)';
-        g.fillRect(Math.round(((cur - bw / 2) / this.maxHz) * w), 0, 1, 1);
-        g.fillRect(Math.round(((cur + bw / 2) / this.maxHz) * w), 0, 1, 1);
-      } else { g.fillStyle = 'rgba(61,220,151,.9)'; g.fillRect(Math.round((cur / this.maxHz) * w), 0, 1, 1); }
+        g.fillRect(Math.round(this.frac(cur - bw / 2) * w), 0, 1, 1);
+        g.fillRect(Math.round(this.frac(cur + bw / 2) * w), 0, 1, 1);
+      } else { g.fillStyle = 'rgba(61,220,151,.9)'; g.fillRect(Math.round(this.frac(cur) * w), 0, 1, 1); }
     };
     const pick = (e: MouseEvent) => {
-      const r = this.wf.getBoundingClientRect();
-      const audio = Math.round(((e.clientX - r.left) / r.width) * this.maxHz);
+      const audio = Math.round(this.hzAt(e.clientX));
+      if (audio < 0 || audio > this.maxHz) return; // the dark part beyond the audio
       const rig = this.deps.rig();
       this.deps.onPick(audioToRf(rig.dialHz, rig.mode, audio, rig.pitchHz), audio);
     };
     wf.addEventListener('click', pick);
     scale.addEventListener('click', pick);
+    // Scroll to zoom (around the pointer when not centring); sideways or with Shift to slide along the audio.
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const side = e.shiftKey ? e.deltaY : e.deltaX;
+      if (Math.abs(side) > Math.abs(e.shiftKey ? 0 : e.deltaY)) { if (!this.centre || this.target() == null) this.pan(Math.sign(side) * 0.15); return; }
+      if (Math.abs(e.deltaY) < 1) return;
+      this.zoomBy(e.deltaY < 0 ? 1 : -1, this.hzAt(e.clientX));
+    };
+    wf.addEventListener('wheel', wheel, { passive: false });
+    scale.addEventListener('wheel', wheel, { passive: false });
   }
+
+  /** Audio Hz → 0…1 across the canvas. */
+  frac(hz: number) { return (hz - this.viewLo) / this.viewSpan; }
+  /** A screen x → audio Hz. */
+  hzAt(clientX: number) { const r = this.wf.getBoundingClientRect(); return this.viewLo + ((clientX - r.left) / Math.max(1, r.width)) * this.viewSpan; }
+  /** The selected frequency to keep in the middle (the receive or transmit cursor; the pitch in CW). */
+  target(): number | null {
+    const c = this.deps.cursorHz?.();
+    if (c != null) return c;
+    const rig = this.deps.rig();
+    return rig.mode.startsWith('CW') && rig.pitchHz ? rig.pitchHz : null;
+  }
+  /** One zoom step in (+1) or out (−1), keeping `anchorHz` under the pointer when not centring. */
+  zoomBy(dir: 1 | -1, anchorHz?: number) {
+    const i = ZOOMS.indexOf(zoomOf(this.zoom)), next = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + dir))];
+    if (next === this.zoom) return;
+    if (!(this.centre && this.target() != null)) {
+      const a = anchorHz ?? this.viewLo + this.viewSpan / 2, f = (a - this.viewLo) / this.viewSpan;
+      this.viewLo = a - f * (this.maxHz / next);
+    }
+    this.zoom = next;
+    this.onZoom?.(next);
+    this.reframe();
+  }
+  /** Slide along the audio by a share of the span (when not centring). */
+  pan(share: number) { this.viewLo += share * this.viewSpan; this.reframe(); }
+  /** Put the selected frequency in the middle now (centring off: once). */
+  recentre() {
+    const t = this.target();
+    if (t == null) return;
+    this.viewLo = t - this.viewSpan / 2;
+    this.reframe(true);
+  }
+  /** Work out the view again; move the history with it. `force` keeps a recentred lo even when not centring. */
+  reframe(force = false) {
+    const oldLo = this.shownLo, oldSpan = this.shownSpan;
+    const v = force ? { lo: Math.round(this.viewLo), span: this.maxHz / zoomOf(this.zoom) } : viewWindow(this.maxHz, this.zoom, this.centre, this.target(), this.viewLo);
+    this.viewLo = v.lo; this.viewSpan = v.span;
+    if (v.lo === this.shownLo && v.span === oldSpan) return;
+    const w = this.wf.width;
+    if (oldSpan > 0 && w) this.view.reframe(oldSpan / v.span, ((oldLo - v.lo) / v.span) * w);
+    this.shownLo = v.lo; this.shownSpan = v.span;
+    this.drawScale();
+  }
+  /** The window the history was drawn with. */
+  private shownLo = 0;
+  private shownSpan = 3000;
 
   /** The shared radio audio (audiohub.ts) while running. */
   private use: AudioUse | null = null;
@@ -127,7 +204,8 @@ export class WaterfallStrip {
   drawScale() {
     const rig = this.deps.rig();
     const base = drawScaleBase(this.scale, {
-      maxHz: this.maxHz,
+      minHz: this.viewLo,
+      maxHz: this.viewLo + this.viewSpan,
       toRf: rig.connected && rig.dialHz ? (hz) => audioToRf(rig.dialHz!, rig.mode, hz, rig.pitchHz) : null,
     });
     if (!base) return;
@@ -135,7 +213,7 @@ export class WaterfallStrip {
     const h = this.scale.height, px = base.px;
     c.font = `${Math.round(10 * dpr)}px system-ui`;
     for (const m of this.deps.markers()) {
-      if (m.hz < 0 || m.hz > this.maxHz) continue;
+      if (m.hz < Math.max(0, this.viewLo) || m.hz > Math.min(this.maxHz, this.viewLo + this.viewSpan)) continue;
       c.fillStyle = m.color ?? '#ffb020';
       c.fillRect(px(m.hz) - 1, h - 9, 3, 9);
       c.fillText(m.label, px(m.hz) + 3, h - 2);
@@ -162,7 +240,12 @@ export class WaterfallStrip {
     const rig = this.deps.rig();
     const span = rig.mode.startsWith('CW') ? 1200 : 3000;
     const w = this.wf.width;
-    if (span !== this.maxHz) { this.maxHz = span; this.view.clear(); this.drawScale(); }
+    if (span !== this.maxHz) {
+      this.maxHz = span; this.view.clear();
+      const v = viewWindow(span, this.zoom, this.centre, this.target(), span / 2 - span / zoomOf(this.zoom) / 2);
+      this.viewLo = this.shownLo = v.lo; this.viewSpan = this.shownSpan = v.span;
+      this.drawScale();
+    } else this.reframe();
     if (!this.spec || this.spec.length !== a.frequencyBinCount) { this.spec = new Float32Array(a.frequencyBinCount); this.binFloor = null; }
     a.getFloatFrequencyData(this.spec);
     const binHz = ctx.sampleRate / a.fftSize;
@@ -184,7 +267,9 @@ export class WaterfallStrip {
     if (!this.rowDb || this.rowDb.length !== w) this.rowDb = new Float32Array(w);
     const quiet = this.deps.quietNoise?.() ?? false;
     for (let x = 0; x < w; x++) {
-      const bin = Math.min(this.spec.length - 1, Math.round(((x / w) * this.maxHz) / binHz));
+      const hz = this.viewLo + (x / w) * this.viewSpan;
+      if (hz < 0 || hz > this.maxHz) { this.rowDb[x] = NaN; continue; } // beyond the audio: dark
+      const bin = Math.min(this.spec.length - 1, Math.round(hz / binHz));
       const db = this.spec[bin];
       if (!Number.isFinite(db)) { this.rowDb[x] = NaN; continue; }
       const gap = ref - fl[bin]; // how far this bin's noise is below the passband noise

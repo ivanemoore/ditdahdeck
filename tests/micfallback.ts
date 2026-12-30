@@ -40,11 +40,11 @@ Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { me
 } } });
 
 const hub = await import('../src/audiohub');
-const logs: string[] = [];
-hub.setHubLog((m) => logs.push(m), (m) => logs.push(m));
+const logs: string[] = [], errs: string[] = [];
+hub.setHubLog((m) => { logs.push(m); errs.push(m); }, (m) => logs.push(m));
 let fails = 0;
 const t = async (n: string, f: () => Promise<void>) => { try { await f(); console.log('PASS ', n); } catch (e) { fails++; console.log('FAIL ', n, (e as Error).message); } };
-const reset = () => { opened.length = 0; logs.length = 0; };
+const reset = () => { opened.length = 0; logs.length = 0; errs.length = 0; };
 
 await t('default is the microphone, the radio\'s card is plugged in → the card', async () => {
   devices = [mic, usb]; permitted = true; reset();
@@ -64,6 +64,8 @@ await t('only the microphone → nothing heard, then the radio\'s card appears a
   const u = await hub.useRadioAudio('', (d) => heard.push(d.length));
   assert.equal(u.deviceId, '');
   assert.ok(logs.some((l) => /isn't connected, so nothing is listening/.test(l)), logs.join(' | '));
+  // Starting with the radio off is normal: an info note, not an error in Diagnostics.
+  assert.ok(!errs.some((l) => /isn't connected/.test(l)), errs.join(' | '));
   assert.equal(hub.hubState().open, true);
   devices = [mic, usb];
   for (const f of [...listeners]) f();

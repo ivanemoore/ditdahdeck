@@ -272,7 +272,8 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       </span>
       <span class="hint ell" id="wfInfo"></span>
       <span class="spacer"></span>
-      ${lookMenuHtml('wf', false)}
+      <span class="wfzoom"><button type="button" class="mini" id="wfZoomOut" title="Show more of the audio (zoom out). Or scroll over the waterfall." aria-label="Zoom out">−</button><button type="button" class="mini" id="wfZoomIn" title="Show less of the audio, bigger (zoom in). Or scroll over the waterfall." aria-label="Zoom in">+</button><button type="button" class="mini" id="wfCentreNow" title="Put the selected frequency in the middle (always, if “Keep the selected frequency in the centre” is on in the look menu)" aria-label="Centre">◎</button></span>
+      ${lookMenuHtml('wf', false, true)}
       <button class="mini" id="wfClose" title="Hide the waterfall" data-wfm="">${icon('x')}</button>
     </div>
     <canvas id="wfScale" class="wfscale" height="22"></canvas>
