@@ -174,9 +174,19 @@ wspr.rocks list aren't supported yet:
 41. Visual how-tos (guided tours)
 42. Your own alert sounds
 
+43. Licences and band plans for other countries
+
 Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and Nearby).
 
 ## Other ideas
+- **Licences and band plans for other countries** (asked for Dec 30). The privilege check (transmit warning, dimmed
+  spots, the band map and the mark beside the frequency) knows only the US licence classes, plus the IARU region's band
+  edges. Add other countries' licences and band plans: pick your country and licence (New Zealand General / Limited,
+  Canada Basic / Advanced, UK Foundation / Intermediate / Full, Australia Foundation / Standard / Advanced, Japan and
+  others), with each one's segments and power limits; a "band edges only" choice where nobody's written it up yet.
+  Also: the US rule that lets stations in Hawaii, Alaska west of 130° W and the Pacific territories use phone on
+  7.075–7.100 MHz, and a spot you'd work split (a ZL on 7.085 phone answering a US station on 7.2xx) not counted as
+  outside your privileges, with "listening up" shown instead.
 - **Show your privileges on the band map and frequency display** (proposed Dec 30). Shade the parts of the band
   you can use for the current mode (CW, data or phone) from privileges.ts, and mark the band edges, on the band map
   and beside the frequency, so you see you're out of bounds before pressing PTT.

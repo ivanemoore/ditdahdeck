@@ -2219,3 +2219,12 @@ dialog.proginfo { max-width: 560px; }
 .evprogress { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
 .evbar { height: 6px; border-radius: 3px; background: var(--line); margin: 6px 0 2px; overflow: hidden; }
 .evbar i { display: block; height: 100%; background: var(--good); }
+
+/* Getting around the Digital screen: the jump bar (Halt always there) and the ↑ button */
+.diginav { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 6px; position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+.diginav .spacer { flex: 1; }
+.diginav .danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 50%, transparent); }
+.diginav .digitop { display: none; }
+.diginav.down .digitop { display: inline-block; }
+@media (min-width: 701px) { .diginav { display: none; } }
+@media (max-width: 700px) { #ft8View .f8list { max-height: 55vh; } }

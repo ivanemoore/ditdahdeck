@@ -62,6 +62,7 @@ import { unkeyBytes } from './radio/unkey';
 import { loadHuntedRefs } from './refs/huntedrefs';
 import { wireProgInfo } from './proginfo';
 import { initWrapup } from './ui/wrapup';
+import { initDigiNav } from './ui/diginav';
 wireProgInfo();
 import { clockFixHint, clockIsOff, describeOffset, measureClock, type ClockResult } from './clock';
 import { gridToLatLon, latLonToGrid } from './geo';
@@ -621,6 +622,8 @@ function applyDigiModeLimits() {
 // Checked just before the menu opens, so it always matches the radio set up now.
 for (const ev of ['pointerdown', 'focus', 'keydown']) document.getElementById('f8Mode')?.addEventListener(ev, applyDigiModeLimits);
 setTimeout(applyDigiModeLimits, 0);
+// ---- Getting around the Digital screen (src/ui/diginav.ts) ----
+const digiNav = initDigiNav({ halt: () => ($('#f8Halt') as HTMLButtonElement | null)?.click() });
 // ---- Event and contest wrap-ups (src/ui/wrapup.ts) ----
 const wrapupUi = initWrapup({
   qsos: () => allQsos(), events: () => settings.events, enabled: () => settings.wrapups !== false,
@@ -2760,6 +2763,7 @@ phone = initPhone({
   openSpots: () => { if ($('#shell').classList.contains('actmode')) setActMode(false); if (settings.ft8Mode) setFt8Mode(false); if (pane() !== 'none' && window.matchMedia('(max-width: 700px)').matches) setPane(pane()); },
   openActivate: () => { if (!$('#shell').classList.contains('actmode')) setActMode(true); },
   openDigital: () => { if ($('#shell').classList.contains('actmode')) setActMode(false); if (!settings.ft8Mode) setFt8Mode(true); },
+  digitalTop: () => digiNav.toTop(),
   openLog: () => { if ($('#shell').classList.contains('actmode')) setActMode(false); if (settings.ft8Mode) setFt8Mode(false); if (!logShown()) setPane('log'); },
   importAdif: (name, text) => void importAdifText(name, text),
   back: phoneBack,

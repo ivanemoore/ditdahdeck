@@ -24,6 +24,8 @@ export interface PhoneDeps {
   openSpots: () => void;
   openActivate: () => void;
   openDigital: () => void;
+  /** The Digital tab tapped while already there: back to the top. */
+  digitalTop?: () => void;
   openLog: () => void;
   importAdif: (name: string, text: string) => void;
   /** Close the top window or go back a screen; false when there's nothing left to go back from. */
@@ -145,7 +147,7 @@ export function initPhone(d: PhoneDeps) {
     more.hidden = t !== 'more' || !more.hidden;
     if (t === 'spots') d.openSpots();
     else if (t === 'activate') d.openActivate();
-    else if (t === 'digital') d.openDigital();
+    else if (t === 'digital') { if (b.classList.contains('on')) d.digitalTop?.(); else d.openDigital(); } // tapped again: back to the top
     else if (t === 'log') d.openLog();
     else if (t === 'more' && !more.hidden) fillMore();
     setTimeout(syncTabs, 50);
