@@ -221,7 +221,67 @@ public class RigSerialPlugin extends Plugin {
         }
     }
 
+    // ---- Transmit watchdog (like the desktop app's): the page sends a heartbeat every second while transmitting, with
+    // the radio's "receive" command. If the heartbeats stop for 10 s (the page hung), this side un-keys the radio itself:
+    // the receive command on the CAT port, and the PTT line (RTS or DTR) dropped.
+    private volatile boolean txOn = false;
+    private volatile long txBeatAt = 0;
+    private volatile byte[] unkeyCmd = null;
+    /** Which CAT-port line keys PTT ("rts", "dtr" or null); a separate key/PTT port gets both lines dropped. */
+    private volatile String pttLine = null;
+    private static volatile long firedSilentMs = 0;
+    private android.os.HandlerThread wdThread;
+    private android.os.Handler wd;
+    private final Runnable wdCheck = new Runnable() {
+        @Override public void run() {
+            try {
+                long quiet = android.os.SystemClock.elapsedRealtime() - txBeatAt;
+                if (txOn && quiet > 10_000) unkeyNow(quiet);
+            } catch (Exception ignored) {
+            } finally { android.os.Handler h = wd; if (h != null) h.postDelayed(this, 1000); }
+        }
+    };
+
+    @PluginMethod
+    public void txBeat(PluginCall call) {
+        txOn = Boolean.TRUE.equals(call.getBoolean("on", false));
+        String u = call.getString("unkey");
+        if (u != null) unkeyCmd = u.isEmpty() ? null : Base64.decode(u, Base64.NO_WRAP);
+        if (call.getData().has("line")) pttLine = call.getString("line");
+        txBeatAt = android.os.SystemClock.elapsedRealtime();
+        synchronized (this) {
+            if (wd == null) { wdThread = new android.os.HandlerThread("tx-watchdog"); wdThread.start(); wd = new android.os.Handler(wdThread.getLooper()); wd.postDelayed(wdCheck, 1000); }
+        }
+        call.resolve();
+    }
+
+    /** Did the watchdog un-key the radio since the page last asked? (The page says so and reconnects.) */
+    @PluginMethod
+    public void txResetTaken(PluginCall call) {
+        JSObject o = new JSObject();
+        long ms = firedSilentMs; firedSilentMs = 0;
+        if (ms > 0) o.put("silentMs", ms);
+        call.resolve(o);
+    }
+
+    private void unkeyNow(long silentMs) {
+        txOn = false;
+        firedSilentMs = Math.max(1, silentMs);
+        android.util.Log.w("DitDahDeck", "Transmit watchdog: no heartbeat for " + silentMs + " ms, un-keying the radio");
+        UsbSerialPort p = port;
+        if (p != null) {
+            byte[] cmd = unkeyCmd;
+            if (cmd != null) { try { p.write(cmd, 500); } catch (Exception ignored) {} }
+            try { if ("rts".equals(pttLine)) p.setRTS(false); else if ("dtr".equals(pttLine)) p.setDTR(false); } catch (Exception ignored) {}
+        }
+        UsbSerialPort k = keyPort;
+        if (k != null) { try { k.setDTR(false); k.setRTS(false); } catch (Exception ignored) {} }
+    }
+
     @Override protected void handleOnDestroy() {
+        // The app is going away while transmitting: un-key first.
+        if (txOn) unkeyNow(android.os.SystemClock.elapsedRealtime() - txBeatAt);
+        synchronized (this) { if (wdThread != null) { wdThread.quitSafely(); wdThread = null; wd = null; } }
         closePort();
         if (usbWatch != null) { try { getContext().unregisterReceiver(usbWatch); } catch (Exception ignored) {} usbWatch = null; }
     }

@@ -1,4 +1,5 @@
 import { drawScaleBase } from '../ui/freqscale';
+import { touchZoom } from '../ui/touchzoom';
 import { icon } from '../ui/icons';
 // FT8 screen: waterfall, band activity, my activity, TX controls, hunting and the automatic QSO sequence.
 import { bandOf, FT4_FREQS, FT8_FREQS, otherFreqs } from '../bands';
@@ -855,7 +856,7 @@ export function initFt8(deps: Ft8Deps) {
     view.label(slot, parsed.map(({ d, p }) => ({
       hz: d.freq, text: d.msg,
       color: p.to === my ? '#ff8a8a' : p.kind === 'CQ' ? '#3ddc97' : 'rgba(255,255,255,.88)',
-    })), MAX_HZ);
+    })), fLo + fSpan, fLo);
     roster.add(slot, parsed.map(({ d, p }) => ({ d: { ...d, slot }, p })), my);
     renderRoster();
 
@@ -1461,6 +1462,32 @@ export function initFt8(deps: Ft8Deps) {
   view.look = lookFrom(S());
   view.onSpecPct = (pct, done) => { S().wfSpecPct = pct; if (done) { deps.save(); deps.onPalette?.(); lookMenu.refresh(); } };
   const lookMenu = bindLookMenu(document, 'f8', () => S(), () => deps.save(), () => { view.look = lookFrom(S()); view.paint(); deps.onPalette?.(); });
+  // Zoom: the part of the 3 kHz shown (pinch or the mouse wheel; drag sideways or Shift+wheel to slide; zoom out to see it all).
+  let fLo = 0, fSpan = MAX_HZ;
+  const F8_ZOOMS = [MAX_HZ, MAX_HZ / 2, MAX_HZ / 4];
+  function setView(lo: number, span: number) {
+    span = Math.max(F8_ZOOMS.at(-1)!, Math.min(MAX_HZ, span));
+    lo = Math.max(0, Math.min(MAX_HZ - span, lo));
+    if (lo === fLo && span === fSpan) return;
+    if (span !== fSpan) view.clear(); // the history was drawn at another zoom
+    fLo = Math.round(lo); fSpan = span;
+    drawScale();
+  }
+  const hzAtX = (clientX: number) => { const r = wf.getBoundingClientRect(); return fLo + ((clientX - r.left) / Math.max(1, r.width)) * fSpan; };
+  function zoomStep(dir: 1 | -1, clientX: number) {
+    const i = F8_ZOOMS.indexOf(fSpan), next = F8_ZOOMS[Math.max(0, Math.min(F8_ZOOMS.length - 1, (i < 0 ? 0 : i) + dir))];
+    if (next === fSpan) return;
+    const a = hzAtX(clientX), f = (a - fLo) / fSpan;
+    setView(a - f * next, next);
+  }
+  const f8Touch = touchZoom(wf, { zoom: zoomStep, pan: (share) => setView(fLo - share * fSpan, fSpan) });
+  wf.addEventListener('wheel', (e) => {
+    const side = e.shiftKey ? e.deltaY : e.deltaX;
+    if (Math.abs(side) > Math.abs(e.shiftKey ? 0 : e.deltaY)) { e.preventDefault(); setView(fLo + Math.sign(side) * 0.15 * fSpan, fSpan); return; }
+    if (Math.abs(e.deltaY) < 1) return;
+    e.preventDefault();
+    zoomStep(e.deltaY < 0 ? 1 : -1, e.clientX);
+  }, { passive: false });
   function fit() {
     const dpr = window.devicePixelRatio || 1;
     const w = Math.max(200, Math.round(wf.clientWidth * dpr));
@@ -1468,7 +1495,7 @@ export function initFt8(deps: Ft8Deps) {
     if (wf.width !== w || wf.height !== h) { wf.width = w; wf.height = h; drawScale(); }
   }
   function drawScale() {
-    const base = drawScaleBase(scale, { maxHz: MAX_HZ });
+    const base = drawScaleBase(scale, { minHz: fLo, maxHz: fLo + fSpan });
     if (!base) return;
     const { g: c, px } = base;
     const h = scale.height;
@@ -1480,10 +1507,12 @@ export function initFt8(deps: Ft8Deps) {
     if (rxOn) mark(qso.rxFreq!, '#3ddc97');
     mark(S().txHz, '#ff5d5d');
     // Lines down the waterfall (centre of a 50 Hz FT8 signal).
-    $('f8TxLine').style.left = `${((S().txHz + 25) / MAX_HZ) * 100}%`;
+    const pct = (hz: number) => `${((hz + 25 - fLo) / fSpan) * 100}%`;
+    $('f8TxLine').style.left = pct(S().txHz);
+    $('f8TxLine').hidden = S().txHz + 25 < fLo || S().txHz + 25 > fLo + fSpan;
     const rx = $('f8RxLine');
     rx.hidden = !rxOn;
-    if (rxOn) rx.style.left = `${((qso.rxFreq! + 25) / MAX_HZ) * 100}%`;
+    if (rxOn) { rx.style.left = pct(qso.rxFreq!); rx.hidden = qso.rxFreq! + 25 < fLo || qso.rxFreq! + 25 > fLo + fSpan; }
   }
   let wfLoop = false;
   function drawWf() {
@@ -1517,7 +1546,7 @@ export function initFt8(deps: Ft8Deps) {
     let sum = 0;
     if (!rowDb || rowDb.length !== w) rowDb = new Float32Array(w);
     for (let x = 0; x < w; x++) {
-      const bin = Math.min(spec.length - 1, Math.round(((x / w) * MAX_HZ) / binHz));
+      const bin = Math.min(spec.length - 1, Math.round((fLo + (x / w) * fSpan) / binHz));
       const db = spec[bin];
       sum += Number.isFinite(db) ? db : -140;
       rowDb[x] = Number.isFinite(db) ? db - floor : NaN;
@@ -1554,8 +1583,9 @@ export function initFt8(deps: Ft8Deps) {
     $('f8Lvl').classList.toggle('low', mean < -110);
   }
   const clickHz = (e: MouseEvent) => {
+    if (f8Touch.swallowClick()) return;
     const r = (e.target as HTMLCanvasElement).getBoundingClientRect();
-    setTxHz(Math.round((((e.clientX - r.left) / r.width) * MAX_HZ) / 10) * 10);
+    setTxHz(Math.round((fLo + ((e.clientX - r.left) / r.width) * fSpan) / 10) * 10);
   };
   wf.addEventListener('click', clickHz);
   scale.addEventListener('click', clickHz);

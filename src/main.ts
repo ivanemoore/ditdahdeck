@@ -56,8 +56,9 @@ import { Alerter, notify, parseActivatedParks, reasonKind } from './alerts';
 import { PskReporter } from './net/pskreporter';
 import { parse as parseFt8 } from './ft8/messages';
 import { dxccOf, loadDxcc } from './dxcc';
-import { httpDate, httpGetJson, httpRequest, udpSend } from './platform';
+import { b64, capPlugin, httpDate, httpGetJson, httpRequest, udpSend } from './platform';
 import { digiModeNotes, type DigiMenuMode } from './radio/abilities';
+import { unkeyBytes } from './radio/unkey';
 import { wireProgInfo } from './proginfo';
 import { initWrapup } from './ui/wrapup';
 wireProgInfo();
@@ -580,6 +581,27 @@ void window.ditdahdeckNative?.txResetTaken?.().then((r) => {
   document.body.append(bar);
   if (settings.rig !== 'manual') setTimeout(() => void radioconnectUi.connectRadio(false), 800);
 }).catch(() => undefined);
+// Android: the same watchdog on the app's native side (RigSerialPlugin.txBeat). A heartbeat every second while
+// transmitting carries the radio's receive command; if they stop for 10 s the native side un-keys the radio itself.
+if (platform === 'android') {
+  const rs = capPlugin('RigSerial') as { txBeat?: (o: object) => Promise<void>; txResetTaken?: () => Promise<{ silentMs?: number }> } | undefined;
+  let was = false;
+  setInterval(() => {
+    if (!rs?.txBeat) return;
+    const on = !!txTimer || (st.connected && st.tx);
+    if (!on && !was) return; // nothing to say while receiving (one "off" after each transmission)
+    was = on;
+    const cmd = on ? unkeyBytes(settings.rig, settings.civAddr) : null;
+    const m = settings.ptt?.method;
+    void rs.txBeat({ on, ...(on ? { unkey: cmd ? b64(cmd) : '', line: m === 'cat-rts' ? 'rts' : m === 'cat-dtr' ? 'dtr' : null } : {}) }).catch(() => undefined);
+  }, 1000);
+  void rs?.txResetTaken?.().then((r) => {
+    if (!r?.silentMs) return;
+    const msg = `DitDahDeck stopped answering while transmitting (${Math.round(r.silentMs / 1000)} s), so the radio was un-keyed. Reconnecting to make sure it isn't transmitting.`;
+    log('err', msg); noteError('tx-watchdog', msg); flash(msg, true);
+    if (settings.rig !== 'manual') setTimeout(() => void radioconnectUi.connectRadio(false), 800);
+  }).catch(() => undefined);
+}
 // ---- The Digital screen's mode menu: modes this radio can't use greyed out, with the reason (radio/abilities.ts) ----
 function applyDigiModeLimits() {
   const sel = document.getElementById('f8Mode') as HTMLSelectElement | null;

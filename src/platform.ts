@@ -66,7 +66,7 @@ export const platform: PlatformKind =
 
 export const capPlugin = (name: string) => window.Capacitor?.Plugins?.[name];
 
-const b64 = (data: Uint8Array) => {
+export const b64 = (data: Uint8Array) => {
   let s = '';
   for (const b of data) s += String.fromCharCode(b);
   return btoa(s);

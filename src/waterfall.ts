@@ -36,6 +36,7 @@ export function rfToAudio(dialHz: number, mode: string, rfHz: number, pitchHz = 
 }
 
 import { lookFrom, WfView, zoomOf, ZOOMS, type WfLook } from './wfview';
+import { touchZoom } from './ui/touchzoom';
 
 /**
  * What part of the audio the strip shows: `span` Hz from `lo`. Zoom 1 = all of 0…maxHz. With `centre` and a selected
@@ -102,7 +103,10 @@ export class WaterfallStrip {
         g.fillRect(Math.round(this.frac(cur + bw / 2) * w), 0, 1, 1);
       } else { g.fillStyle = 'rgba(61,220,151,.9)'; g.fillRect(Math.round(this.frac(cur) * w), 0, 1, 1); }
     };
+    // On a touch screen: pinch to zoom, drag sideways to slide (when not centred on a frequency).
+    const tz = touchZoom(wf, { zoom: (dir, x) => this.zoomBy(dir, this.hzAt(x)), pan: (share) => { if (!this.centre || this.target() == null) this.pan(-share); } });
     const pick = (e: MouseEvent) => {
+      if (tz.swallowClick()) return;
       // Work out the view first: before the first frame is drawn (audio still opening) it's still the default one,
       // and a click in the middle would land on 1500 Hz rather than on the centred frequency shown a moment later.
       this.reframe();

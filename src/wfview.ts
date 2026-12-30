@@ -196,7 +196,7 @@ export class WfView {
    * Write decoded messages on the waterfall: each one vertically at its audio frequency, reading upwards from where its
    * slot began, cut to fit the slot. `slotMs` is the slot's start (epoch ms); `maxHz` is the frequency at the right edge.
    */
-  label(slotMs: number, items: { hz: number; text: string; color: string }[], maxHz: number) {
+  label(slotMs: number, items: { hz: number; text: string; color: string }[], maxHz: number, minHz = 0) {
     if (!this.slots || !this.look.labels || this.look.layout === 'spec' || !items.length) return;
     const start = this.slotRow.get(Math.floor(slotMs / this.slots.ms));
     if (start === undefined) return;
@@ -212,7 +212,7 @@ export class WfView {
     g.textBaseline = 'middle';
     g.lineWidth = 3 * dpr; g.lineJoin = 'round';
     for (const it of items) {
-      const x = (it.hz / maxHz) * w;
+      const x = ((it.hz - minHz) / (maxHz - minHz)) * w;
       if (x < size || x > w - 2) continue;
       let t = it.text;
       while (t.length > 3 && g.measureText(t).width > room) t = `${t.slice(0, -2)}…`;
