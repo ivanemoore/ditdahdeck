@@ -616,7 +616,7 @@ the settings):
   wheel over the waterfall) show more or less of the audio, and **◎** puts the selected frequency in the middle now.
   With centring off, scroll sideways or hold Shift and scroll to slide along the audio. The FT8/FT4 waterfall always
   shows the whole 3 kHz. Each mode keeps its own zoom; WSPR starts zoomed in on its 200 Hz window (1400–1600 Hz above
-  the dial, marked on the scale), and a click there sets where the beacon transmits.
+  the dial, bracketed in light blue), and a click there sets where the beacon transmits.
 
 **Getting going**
 - Choose **FT8** or **FT4**, then **Band…** to tune the radio to the band's digital frequency (DATA-U on the

@@ -90,16 +90,16 @@ const wfRig = () => ({ dialHz: D.st().freqHz, mode: D.st().mode, connected: D.st
 const wf: WaterfallStrip = new WaterfallStrip($('#wfCanvas') as HTMLCanvasElement, $('#wfScale') as HTMLCanvasElement, {
   rig: wfRig,
   markers: (): WfMarker[] => {
-    const wsprEdges: WfMarker[] = wfMode === 'wspr' ? [{ hz: 1400, label: 'WSPR', color: '#9adcf5' }, { hz: 1600, label: '', color: '#9adcf5' }] : [];
-    if (!D.st().connected || !D.st().freqHz) return wsprEdges;
+    if (!D.st().connected || !D.st().freqHz) return [];
     const pitch = D.st().cwPitchHz ?? S().tuning?.cwOffset ?? CW_PITCH;
     return visibleSpots().slice(0, 300).map((sp): WfMarker => {
       const a = rfToAudio(D.st().freqHz, D.st().mode, sp.freqHz, pitch);
       return { hz: a, label: sp.call, color: SIG_COLORS[sp.sig] ?? '#ffb020' };
-    }).filter((m) => m.hz > 50 && m.hz < wf.maxHz - 50).concat(wsprEdges);
+    }).filter((m) => m.hz > 50 && m.hz < wf.maxHz - 50);
   },
   cursorHz: () => (KBD_MODES.includes(wfMode) && pskDec ? pskDec.freq : wfMode === 'js8' ? js8.txHz : wfMode === 'wspr' ? Number(inp('#wsprHz').value) || 1500 : null),
   quietNoise: () => KBD_MODES.includes(wfMode),
+  bandHz: () => (wfMode === 'wspr' ? [1400, 1600] : null),
   cursorBw: () => {
     if (!KBD_MODES.includes(wfMode) || !pskDec) return null;
     if (wfMode === 'rtty') { const o = rttyOpts(); return o.shift + 2 * o.baud; }

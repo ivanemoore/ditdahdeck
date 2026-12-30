@@ -14,6 +14,8 @@ export interface WfDeps {
   cursorHz?(): number | null;
   /** Width (Hz) of the signal the receive cursor decodes: drawn as a bracket on the scale and down the waterfall. */
   cursorBw?(): number | null;
+  /** A fixed working range (audio Hz), e.g. WSPR's 1400–1600: a bracket on the scale and its edges down the waterfall. */
+  bandHz?(): [number, number] | null;
   /** Keep the noise floor near black (keyboard modes, like fldigi); otherwise weak signals keep their full level. */
   quietNoise?(): boolean;
 }
@@ -85,6 +87,12 @@ export class WaterfallStrip {
     this.view.look = lookFrom({});
     // The receive cursor (PSK etc.) leaves a thin trail down the waterfall.
     this.view.onRow = (g, w) => {
+      const band = this.deps.bandHz?.();
+      if (band) {
+        g.fillStyle = 'rgba(154,220,245,.8)';
+        g.fillRect(Math.round(this.frac(band[0]) * w), 0, 1, 1);
+        g.fillRect(Math.round(this.frac(band[1]) * w), 0, 1, 1);
+      }
       const cur = this.deps.cursorHz?.();
       if (cur == null) return;
       const bw = this.deps.cursorBw?.();
@@ -217,6 +225,14 @@ export class WaterfallStrip {
       c.fillStyle = m.color ?? '#ffb020';
       c.fillRect(px(m.hz) - 1, h - 9, 3, 9);
       c.fillText(m.label, px(m.hz) + 3, h - 2);
+    }
+    const band = this.deps.bandHz?.();
+    if (band) {
+      // The working range, like the RTTY bracket but light blue and fixed: a bar along the bottom with end posts.
+      const a = px(band[0]), b = px(band[1]), t = Math.max(2, Math.round(3 * dpr));
+      c.fillStyle = 'rgba(154,220,245,.18)'; c.fillRect(a, 0, b - a, h);
+      c.fillStyle = '#9adcf5';
+      c.fillRect(a, h - t, b - a, t); c.fillRect(a, h - 3 * t, t / 1.5, 3 * t); c.fillRect(b - t / 1.5, h - 3 * t, t / 1.5, 3 * t);
     }
     const cur = this.deps.cursorHz?.();
     if (cur != null) {
