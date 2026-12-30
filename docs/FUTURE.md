@@ -131,8 +131,8 @@ wspr.rocks list aren't supported yet:
   instead (hover or tap for the note), only while the grids are hidden for being too many to draw.
 - **The right digital frequencies for the user's region.** The band frequencies DitDahDeck tunes to for FT8, FT4,
   JS8, WSPR, PSK, RTTY and Olivia should match the user's IARU region (1: Europe/Africa, 2: the Americas, 3: Asia/
-  Pacific), e.g. 40 m FT8 is 7.074 everywhere but 7.056 is used for FT4 only in some regions, and 80/160 m and 60 m
-  differ. Work out the region from the grid (or let it be set), check each mode's table against WSJT-X's defaults and
+  Pacific): most HF digital frequencies are the same worldwide, but some bands differ by region or country (60 m, 80 m
+  and 160 m especially). Work out the region from the grid (or let it be set), check each mode's table against WSJT-X's defaults and
   the region band plans, and add a test that every band/mode lands inside that region's allocation.
 - **Identify the mode of a signal you click on (like fldigi's RxID).** fldigi's RSID: a station sends a short
   identifying burst (a fixed MFSK tone pattern) at the start of a transmission, and the receiver recognises it,
