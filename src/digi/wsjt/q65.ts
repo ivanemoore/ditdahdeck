@@ -14,16 +14,10 @@ import { unpack77 } from './unpack_jt77';
 import type { HashCallBook } from './hashcall';
 import { Q65_WASM } from './q65wasm';
 
-export const Q65_RATE = 12000;
+import { Q65_NSPS, Q65_RATE, q65StartS, type Q65Period } from './q65modes';
+export { parseQ65, Q65_NSPS, Q65_RATE, q65StartS, type Q65Period } from './q65modes';
 const NSTEP = 8;
 const ISYNC = [1, 9, 12, 13, 15, 22, 23, 26, 27, 33, 35, 38, 46, 50, 55, 60, 62, 66, 69, 74, 76, 85];
-export const Q65_NSPS: Record<number, number> = { 15: 1800, 30: 3600, 60: 7200, 120: 16000, 300: 41472 };
-export type Q65Period = 15 | 30 | 60 | 120 | 300;
-/** "30A" → period 30, submode 0. */
-export function parseQ65(name: string): { period: Q65Period; sub: number } | null {
-  const m = /^(15|30|60|120|300)([A-E])$/i.exec(name.trim());
-  return m ? { period: Number(m[1]) as Q65Period, sub: m[2].toUpperCase().charCodeAt(0) - 65 } : null;
-}
 
 // ---------------- the codec (WebAssembly) ----------------
 interface Codec { enc(x: Int32Array): Int32Array; decode(s3: Float32Array, LL: number, sub: number, b90ts: number, apmask: Int32Array, apsym: Int32Array, maxiters: number): { irc: number; dat4: Int32Array; esnodb: number } }
@@ -95,7 +89,6 @@ export async function q65Wave(msg: string, period: Q65Period, sub: number, rate 
   return out;
 }
 /** When a transmission starts within the period (WSJT-X: 0.5 s, or 1 s from 60-s periods up). */
-export const q65StartS = (period: Q65Period) => (Q65_NSPS[period] >= 7200 ? 1.0 : 0.5);
 
 // ---------------- AP (a-priori) information: ft8apset + q65_ap ----------------
 const MCQ = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0];

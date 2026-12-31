@@ -6,8 +6,10 @@ import { nativeAudio, playNative, usbAudioInfo, type NativePlayback } from '../n
 // Decoding uses ft8ts (TypeScript port of WSJT-X, GPL-3.0). Audio is resampled to 12 kHz, the rate the
 // decoder is built for; transmit audio is generated at 12 kHz and played on the chosen output device.
 import type { DecodedMessage, FT8DecoderPool, FT8History, HashCallBook } from '@e04/ft8ts';
-import { msk144Wave, type MskDecode } from '../digi/wsjt/msk144';
-import { Q65_NSPS, q65StartS, q65Wave, type Q65Decode, type Q65Period } from '../digi/wsjt/q65';
+import type { MskDecode } from '../digi/wsjt/msk144';
+import type { Q65Decode } from '../digi/wsjt/q65';
+// MSK144's and Q65's encoders (and Q65's WebAssembly codec) load the first time they transmit, not at start-up.
+import { Q65_NSPS, q65StartS, type Q65Period } from '../digi/wsjt/q65modes';
 
 // The FT8/FT4 library is loaded the first time it's needed (listening or sending on the Digital screen), so the
 // app opens faster.
@@ -28,8 +30,6 @@ const NATIVE_RATE = 48_000;
  * quarter of the time (Android: 3 s of FT8, then PTT off).
  */
 export function txWave(L: Pick<Ft8Lib, 'encodeFT8' | 'encodeFT4'>, mode: string, msg: string, rate: number, audioHz: number): Float32Array {
-  // MSK144: the 72 ms frame over and over for the whole period (14.2 s of a 15 s one), at 1500 Hz.
-  if (mode === 'MSK144') { const w = msk144Wave(msg, 14.2, rate, MSK_HZ); if (!w) throw new Error(`MSK144 can't send "${msg}"`); return w; }
   const ft4 = mode === 'FT4';
   return (ft4 ? L.encodeFT4 : L.encodeFT8)(msg, { sampleRate: rate, samplesPerSymbol: Math.round((ft4 ? 576 : 1920) * rate / FT8_RATE), baseFrequency: audioHz });
 }
@@ -329,7 +329,13 @@ export class Ft8Engine {
     this.haltTx();
     const L = await ft8Lib();
     const make = async (rate: number) => {
+      if (this.mode === 'MSK144') {
+        // MSK144: the 72 ms frame over and over for the whole period (14.2 s of a 15 s one), at 1500 Hz.
+        const { msk144Wave } = await import('../digi/wsjt/msk144');
+        const w = msk144Wave(msg, 14.2, rate, MSK_HZ); if (!w) throw new Error(`MSK144 can't send "${msg}"`); return w;
+      }
       if (this.mode !== 'Q65') return txWave(L, this.mode, msg, rate, audioHz);
+      const { q65Wave } = await import('../digi/wsjt/q65');
       const w = await q65Wave(msg, this.q65.period, this.q65.sub, rate, q65TxHz(audioHz, this.q65.period, this.q65.sub));
       if (!w) throw new Error(`Q65 can't send "${msg}"`);
       return w;

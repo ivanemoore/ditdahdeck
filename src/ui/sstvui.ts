@@ -1,6 +1,10 @@
 // SSTV on the Digital screen: the picture as it arrives, Stop and Save, and a gallery of the last pictures received.
 // Receive only. The decoder (src/digi/sstv.ts) reads the mode from each picture's VIS header, so there's nothing to set.
-import { encodeSstv, SstvDecoder, sstvMode, sstvSeconds, type SstvPicture } from '../digi/sstv';
+import type { SstvDecoder, SstvPicture } from '../digi/sstv';
+// The decoder loads the first time SSTV is picked (so the app starts faster).
+type SstvMod = typeof import('../digi/sstv');
+let modP: Promise<SstvMod> | null = null;
+const loadSstv = () => (modP ??= import('../digi/sstv'));
 import { shareImage, isAndroid } from '../android';
 
 export interface SstvUiDeps {
@@ -52,7 +56,7 @@ export function initSstvUi(D: SstvUiDeps) {
     blank(p.w, p.h); shown = { mode: p.mode.name, t: p.startedAt };
     ($('#sstvStop') as HTMLButtonElement).hidden = false;
     ($('#sstvSave') as HTMLButtonElement).disabled = true;
-    const total = sstvSeconds(p.mode);
+    const total = (p.mode.lead + (p.mode.h / p.mode.per) * p.mode.lineMs) / 1000;
     const upd = () => stat(`Receiving ${p.mode.name}: line ${p.rows} of ${p.h}, ${Math.max(0, Math.round(total - (Date.now() - p.startedAt) / 1000))} s to go`);
     upd(); if (tick) clearInterval(tick); tick = setInterval(upd, 1000);
     $('#sstvInfo').textContent = `${p.mode.name}${D.dialHz() ? ` on ${mhz(D.dialHz())}` : ''}, started ${utc(p.startedAt)}${dec && Math.abs(dec.off) > 5 ? `; the sender is ${Math.round(dec.off)} Hz off (allowed for)` : ''}`;
@@ -73,13 +77,18 @@ export function initSstvUi(D: SstvUiDeps) {
     renderGallery();
   }
 
+  let wanted = false;
   function start() {
     if (tap) return;
     if (!D.wf.running) { stat('No radio audio yet: pick it in Settings → Radio.'); return; }
+    wanted = true;
     stat('Waiting for a picture…');
+    void loadSstv().then((m) => { if (wanted && !tap) listen(m); });
+  }
+  function listen(m: SstvMod) {
     tap = (d, rate) => {
       if (!dec || dec.rate !== rate) {
-        dec = new SstvDecoder(rate);
+        dec = new m.SstvDecoder(rate);
         dec.onStart = onStart; dec.onRows = onRows; dec.onDone = onDone;
         dec.onUnknown = (vis) => stat(`Heard a picture in a mode DitDahDeck doesn't read yet (VIS ${vis}). Waiting…`);
       }
@@ -88,6 +97,7 @@ export function initSstvUi(D: SstvUiDeps) {
     D.wf.taps.add(tap);
   }
   function stop() {
+    wanted = false;
     if (tap) D.wf.taps.delete(tap);
     tap = null;
     if (dec?.mode) dec.stop();
@@ -131,7 +141,8 @@ export function initSstvUi(D: SstvUiDeps) {
   blank(); renderGallery();
   // Development (?demo): send colour bars in a mode through the receiver, as fast as it will go.
   if (new URLSearchParams(location.search).has('demo')) {
-    (window as unknown as { __sstvDemo?: unknown }).__sstvDemo = (mode: string) => {
+    (window as unknown as { __sstvDemo?: unknown }).__sstvDemo = async (mode: string) => {
+      const { encodeSstv, sstvMode, SstvDecoder } = await loadSstv();
       const m = sstvMode(mode)!, w = 320, h = 256, img = new Uint8ClampedArray(w * h * 4);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const b = Math.floor((x * 8) / w); img.set([b & 1 ? 230 : 20, b & 2 ? 220 : 30, b & 4 ? 210 : 40, 255], (y * w + x) * 4); }
       const rate = 12000, a = encodeSstv(m, img, w, h, rate), x = new Float32Array(a.length + rate);

@@ -218,6 +218,7 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | Contest mode on SSB (bar above the log bar, Say: 59 001, logged STX/SRX, serial moves on) and RTTY (bar in the panel, contest macros); report per mode; dupes per mode | `tests/cwcontest.ts`, `tests/browser.ts` | Dec 2026 |
 | **Manual:** an RTTY contest QSO on the air with the contest macros | radio | Dec 2026 |
 | Schedule weather: request, the activation's hours, summary, warnings (storm, gust, rain, heat, cold), units; in the app with the API mocked | `tests/weather.ts`, `tests/browser.ts` | Dec 2026 |
+| Start-up bundle under budget; Q65 codec, MSK144 and SSTV not in it (loaded when used) | `tests/bundle.ts` | Dec 2026 |
 | Backup reminder: two weeks without backup or sync, only when the log changed; In a week; Don't remind me | `tests/backupnudge.ts`, `tests/browser.ts` | Dec 2026 |
 | Keyboard shortcuts: list from Help, change one, taken/reserved keys refused | `tests/shortcuts.ts`, `tests/browser.ts` | Dec 2026 |
 | **Manual:** a changed shortcut shows in the Mac/Windows menu bar and works there | desktop app | Dec 2026 |

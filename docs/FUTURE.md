@@ -222,6 +222,9 @@ Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and
   option you choose (Settings → Sync & backup, off unless turned on), since they take space in your Google Drive app
   folder; with it off they stay on the device they were added to, and an alert set to a sound another device doesn't
   have falls back to a built-in one.
+- **Faster start-up, next steps** (Dec 31). The Q65 codec, MSK144 and SSTV now load when first used. Next: the map
+  library (Leaflet, the biggest piece left) only when a map is first shown (most phone layouts open on the spot list),
+  and JS8 and the keyboard-mode decoders when the Digital screen first uses them. tests/bundle.ts keeps the budget.
 - **Rotator control** (proposed Dec 30). Point a beam at a clicked spot, a call's grid or a place on the map, short or
   long path, through Hamlib's rotctld (network) or a GS-232-style controller on a serial port (Yaesu, and the many
   that copy its commands); show where it's pointing on the map, and stop / park buttons.

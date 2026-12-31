@@ -3,7 +3,7 @@ import { touchZoom } from '../ui/touchzoom';
 import { icon } from '../ui/icons';
 // FT8 screen: waterfall, band activity, my activity, TX controls, hunting and the automatic QSO sequence.
 import { bandOf, FT4_FREQS, FT8_FREQS, MSK144_FREQS, otherFreqs, Q65_FREQS } from '../bands';
-import { parseQ65, Q65_NSPS } from '../digi/wsjt/q65';
+import { parseQ65, Q65_NSPS } from '../digi/wsjt/q65modes';
 import { WSPR_DIALS } from '../digi/wspr';
 import { autoSpot, bestSpot, freeLanes, occupancy, type Lane } from '../digi/lanes';
 import { ageText, Roster, type RosterSort } from './roster';
