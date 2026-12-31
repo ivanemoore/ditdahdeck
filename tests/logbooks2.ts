@@ -13,3 +13,14 @@ assert.equal(left.length, 0); assert.equal(qsos.length, 3, 'deleting a logbook k
 assert.equal(deleteBook(books, qsos, '', 'a').length, 1, 'the main logbook can\'t be deleted');
 assert.equal(findActivationBook(books, '2026-12-25', 'POTA', 'us-4432')?.id, 'a');
 console.log('PASS  more than one logbook: move, delete (QSOs kept), names');
+// Several programs and references in one activation logbook.
+{
+  const { activationBook, bookActs } = await import('../src/log/logbooks');
+  const nb = activationBook('x', '2026-12-31', [{ sig: 'POTA', ref: 'us-1234' }, { sig: 'POTA', ref: 'US-1235' }, { sig: 'WWFF', ref: 'KFF-0001' }]);
+  assert.equal(nb.name, '2026-12-31-POTA-US-1234-US-1235-WWFF-KFF-0001');
+  assert.equal(nb.sig, 'POTA'); assert.equal(nb.ref, 'US-1234', 'the first, for older copies');
+  assert.equal(bookActs(nb).length, 3);
+  assert.equal(findActivationBook([nb], '2026-12-31', 'WWFF', 'kff-0001')?.id, 'x', 'found by any of its references');
+  assert.equal(bookActs({ sig: 'SOTA', ref: 'W7A/MN-001' }).length, 1, 'an older single-reference logbook still reads');
+  console.log('PASS  activation logbooks with several programs and references');
+}

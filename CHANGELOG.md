@@ -3,6 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Unreleased
+- **An activation logbook can have several programs and references** (an n-fer, or POTA and WWFF at one place): **+ Another program or reference** in New logbook, and the offer when you start an activation takes them all. Its name lists them (2026-12-31-POTA-US-1234-WWFF-KFF-0001).
+- **Fixed: tick boxes in the logbook windows sit before their words** (Log into it now, Offer a logbook when I start an activation) instead of floating on a line of their own.
 - **Fixed: HamQTH, Wavelog / Cloudlog, Ham365 and the daily Confirmations switches are in Settings → Accounts** with the other logbooks (they had shown up in the Activation log files window). They're listed in Account status too.
 - **SSB / CW / Digital is a three-way switch.** Three short lines beside the band menu, each with a round button, like the S / PO / SWR meters: one click switches (no menu to open), arrow keys work, and clicking the one you're on tunes again. Phones keep the menu.
 - **Activate has two tabs: Log and Nearby.** Nearby lists the parks, summits and other references within about 10 km (around your grid, or your GPS position), nearest first, with a link to the program's page and your history at each (activated how many times, how many QSOs, when last, or not yet); **Activate**, **Add (n-fer)** or **Plan…** from the list. The tab you were on comes back.

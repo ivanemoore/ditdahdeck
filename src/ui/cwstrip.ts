@@ -123,12 +123,13 @@ function renderContest() {
   renderMacros(); checkDupe();
 }
 function checkDupe() {
-  const call = D.qCall.value.trim().toUpperCase();
+  const call = ((document.querySelector('#qCall') as HTMLInputElement | null)?.value ?? '').trim().toUpperCase();
   const dupe = cc().on && call.length >= 3 ? contestDupe(D.qsos, cc(), call, D.st.freqHz) : undefined;
   $('#ccDupe').hidden = !dupe;
   if (dupe) $('#ccDupe').title = `Worked ${dupe.timeOn.slice(11, 16)}z on this band (${dupe.stx ? `sent ${dupe.stx}` : ''})`;
 }
-D.qCall.addEventListener('input', checkDupe);
+// main.ts hands over the log bar after this runs: listen on the element itself.
+(document.querySelector('#qCall') as HTMLInputElement).addEventListener('input', () => { if (cc().on) checkDupe(); });
 inp('#ccOn').addEventListener('change', () => {
   const c = cc();
   c.on = inp('#ccOn').checked;
@@ -158,7 +159,7 @@ function contestLogged() {
   if (!cc().on) return;
   cc().nr++; inp('#ccRcvd').value = ''; save(D.settings); renderContest();
 }
-renderContest();
+setTimeout(renderContest, 0); // after main.ts has its QSOs and radio state
 // ---- CW "Enter sends message" (ESM), F-keys and repeating CQ ----
 inp('#cwEsm').checked = D.settings.esm;
 inp('#cwEsm').addEventListener('change', () => { D.settings.esm = inp('#cwEsm').checked; save(D.settings); });

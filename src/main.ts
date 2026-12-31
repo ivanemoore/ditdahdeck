@@ -63,7 +63,7 @@ import { loadHuntedRefs } from './refs/huntedrefs';
 import { wireProgInfo } from './proginfo';
 import { initWrapup } from './ui/wrapup';
 import { initDigiNav } from './ui/diginav';
-import { bookId, findActivationBook, suggestName } from './log/logbooks';
+import { bookId, findActivationBook, activationBook, suggestName } from './log/logbooks';
 wireProgInfo();
 import { clockFixHint, clockIsOff, describeOffset, measureClock, type ClockResult } from './clock';
 import { gridToLatLon, latLonToGrid } from './geo';
@@ -2414,14 +2414,14 @@ function applyActEdits() {
     document.querySelector('.actbookbar')?.remove();
     const bar = document.createElement('div');
     bar.className = 'updbar actbookbar';
-    const name = suggestName({ basis: 'activation', date: today, sig: a.sig, ref: a.ref });
+    const name = suggestName({ basis: 'activation', date: today, acts: acts.map((x) => ({ sig: x.sig, ref: x.ref })) });
     bar.innerHTML = `<span>Make a logbook for this activation (${esc(name)}) and log into it?</span><button type="button" class="sm primary" data-k="yes">Make it</button><button type="button" class="sm" data-k="no">No</button>`;
     bar.addEventListener('click', (e) => {
       const k = (e.target as HTMLElement).closest<HTMLElement>('[data-k]')?.dataset.k;
       if (!k) return;
       bar.remove();
       if (k !== 'yes') return;
-      const nb = { id: bookId(), name, basis: 'activation' as const, date: today, sig: a.sig, ref: a.ref };
+      const nb = activationBook(bookId(), today, acts.map((x) => ({ sig: x.sig, ref: x.ref })), name);
       settings.logbooks = [...(settings.logbooks ?? []), nb]; settings.activeBook = nb.id; save(settings); renderLog();
       flash(`Logging into ${name}`);
     });

@@ -1,5 +1,5 @@
 import { keepFields, takeWanted, viewGet, viewSet } from '../viewstate';
-import { allBooks, bookCounts, bookId, bookOf, deleteBook, moveToBook, suggestName, type LogbookDef } from '../log/logbooks';
+import { activationBook, allBooks, bookActs, bookCounts, bookId, bookOf, deleteBook, moveToBook, suggestName, type LogbookDef } from '../log/logbooks';
 import L from 'leaflet';
 import { openCallCard as openCallCardUi } from './callcard';
 import { isEqslConfirmed, isLotwConfirmed } from '../net/confirm';
@@ -154,27 +154,38 @@ function saveBooks() { save(D.settings); renderBooks(); renderLog(); }
 function newBookDialog(prefill: Partial<LogbookDef> = {}): Promise<string | null> {
   return new Promise((done) => {
     const today = new Date().toISOString().slice(0, 10);
-    const act = activeRefs(D.settings)[0];
-    const b: LogbookDef = { id: bookId(), name: '', basis: prefill.basis ?? (act ? 'activation' : 'day'), date: prefill.date ?? today, sig: prefill.sig ?? act?.sig, ref: prefill.ref ?? act?.ref, event: prefill.event };
+    const now = activeRefs(D.settings).map((a) => ({ sig: a.sig, ref: a.ref ?? '' }));
+    const startActs = prefill.sig || prefill.acts ? bookActs(prefill) : now;
+    const b: LogbookDef = { id: bookId(), name: '', basis: prefill.basis ?? (now.length ? 'activation' : 'day'), date: prefill.date ?? today, event: prefill.event };
+    const actRow = (a: { sig: string; ref: string }) => `<div class="row lbactrow"><label>Program <select class="lbSig">${PROGRAMS.map((p) => `<option ${p === a.sig ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
+        <label class="grow">Reference <input class="lbRef mono" value="${esc(a.ref)}" autocapitalize="characters" placeholder="e.g. US-1234" /></label>
+        <button type="button" class="sm lbactrm" title="Remove this one" aria-label="Remove">✕</button></div>`;
     const dlg = document.createElement('dialog');
     dlg.className = 'deskdlg lbdlg';
     dlg.innerHTML = `<form method="dialog"><h2>New logbook</h2>
       <div class="row"><label>For <select class="lbBasis"><option value="activation">An activation</option><option value="day">A day</option><option value="event">An event</option><option value="generic">Nothing in particular</option></select></label>
         <label>Date <input type="date" class="lbDate" value="${esc(b.date ?? '')}" /></label></div>
-      <div class="row lbact"><label>Program <select class="lbSig">${PROGRAMS.map((p) => `<option ${p === b.sig ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
-        <label class="grow">Reference <input class="lbRef mono" value="${esc(b.ref ?? '')}" autocapitalize="characters" /></label></div>
+      <div class="lbact"><div class="lbacts">${(startActs.length ? startActs : [{ sig: 'POTA', ref: '' }]).map(actRow).join('')}</div>
+        <button type="button" class="sm lbactadd" title="An n-fer, or another program at the same place (POTA and WWFF, say)">+ Another program or reference</button></div>
       <div class="row lbev"><label class="grow">Event <input class="lbEvent" value="${esc(b.event ?? '')}" list="lbEvents" /></label><datalist id="lbEvents">${D.settings.events.map((e) => `<option value="${esc(e.name)}">`).join('')}</datalist></div>
       <label>Name <input class="lbName" /></label>
-      <label class="ck"><input type="checkbox" class="lbUse" checked /> Log into it now</label>
+      <label class="ck"><input type="checkbox" class="lbUse" checked /> <span>Log into it now</span></label>
       <div class="row" style="justify-content:flex-end"><button value="cancel">Cancel</button><button value="ok" class="primary">Make it</button></div></form>`;
     document.body.append(dlg);
     const q = <T extends HTMLElement>(c: string) => dlg.querySelector(c) as T;
     const basis = q<HTMLSelectElement>('.lbBasis'); basis.value = b.basis;
     let named = false;
+    const actsNow = () => [...dlg.querySelectorAll<HTMLElement>('.lbactrow')].map((r) => ({ sig: (r.querySelector('.lbSig') as HTMLSelectElement).value, ref: (r.querySelector('.lbRef') as HTMLInputElement).value.trim().toUpperCase() }));
+    dlg.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('.lbactadd')) { const last = actsNow().pop(); q<HTMLElement>('.lbacts').insertAdjacentHTML('beforeend', actRow({ sig: last?.sig ?? 'POTA', ref: '' })); (dlg.querySelector('.lbactrow:last-child .lbRef') as HTMLInputElement).focus(); sync(); }
+      else if (t.closest('.lbactrm')) { if (dlg.querySelectorAll('.lbactrow').length > 1) t.closest('.lbactrow')!.remove(); else { (t.closest('.lbactrow')!.querySelector('.lbRef') as HTMLInputElement).value = ''; } sync(); }
+    });
     const sync = () => {
       const v = basis.value as LogbookDef['basis'];
       q<HTMLElement>('.lbact').hidden = v !== 'activation'; q<HTMLElement>('.lbev').hidden = v !== 'event'; q<HTMLElement>('.lbDate').parentElement!.hidden = v === 'generic';
-      if (!named) q<HTMLInputElement>('.lbName').value = suggestName({ basis: v, date: q<HTMLInputElement>('.lbDate').value, sig: q<HTMLSelectElement>('.lbSig').value, ref: q<HTMLInputElement>('.lbRef').value.trim().toUpperCase(), event: q<HTMLInputElement>('.lbEvent').value.trim() });
+      dlg.querySelectorAll<HTMLElement>('.lbactrm').forEach((x) => { x.hidden = dlg.querySelectorAll('.lbactrow').length < 2; });
+      if (!named) q<HTMLInputElement>('.lbName').value = suggestName({ basis: v, date: q<HTMLInputElement>('.lbDate').value, acts: actsNow(), event: q<HTMLInputElement>('.lbEvent').value.trim() });
     };
     dlg.addEventListener('input', (e) => { if ((e.target as HTMLElement).classList.contains('lbName')) named = true; else sync(); });
     dlg.addEventListener('change', sync);
@@ -182,10 +193,12 @@ function newBookDialog(prefill: Partial<LogbookDef> = {}): Promise<string | null
     dlg.addEventListener('close', () => {
       if (dlg.returnValue !== 'ok') { dlg.remove(); done(null); return; }
       const v = basis.value as LogbookDef['basis'];
-      const nb: LogbookDef = { id: b.id, basis: v, name: q<HTMLInputElement>('.lbName').value.trim() || suggestName({ basis: v }),
-        ...(v !== 'generic' ? { date: q<HTMLInputElement>('.lbDate').value || today } : {}),
-        ...(v === 'activation' ? { sig: q<HTMLSelectElement>('.lbSig').value, ref: q<HTMLInputElement>('.lbRef').value.trim().toUpperCase() || undefined } : {}),
-        ...(v === 'event' ? { event: q<HTMLInputElement>('.lbEvent').value.trim() || undefined } : {}) };
+      const date = q<HTMLInputElement>('.lbDate').value || today;
+      const nb: LogbookDef = v === 'activation'
+        ? activationBook(b.id, date, actsNow().filter((a, i, all) => a.ref || all.length === 1), q<HTMLInputElement>('.lbName').value)
+        : { id: b.id, basis: v, name: q<HTMLInputElement>('.lbName').value.trim() || suggestName({ basis: v }),
+          ...(v !== 'generic' ? { date } : {}),
+          ...(v === 'event' ? { event: q<HTMLInputElement>('.lbEvent').value.trim() || undefined } : {}) };
       D.settings.logbooks = [...(D.settings.logbooks ?? []), nb];
       if (q<HTMLInputElement>('.lbUse').checked) D.settings.activeBook = nb.id;
       saveBooks();
@@ -215,7 +228,7 @@ $('#btnLbManage').addEventListener('click', () => {
         <input class="grow lbRename" value="${esc(b.name)}" ${b.id ? '' : 'disabled title="The main logbook"'} aria-label="Name" />
         <span class="hint">${counts.get(b.id) ?? 0} QSOs${b.id === act ? ' · logging into it' : ''}</span>
         ${b.id ? '<button type="button" class="sm danger" data-del>Delete</button>' : ''}</div>`).join('')}</div>
-      <label class="ck"><input type="checkbox" class="lbOffer" ${D.settings.offerActBooks ?? (D.settings.logbooks ?? []).length > 0 ? 'checked' : ''} /> Offer a logbook when I start an activation</label>
+      <label class="ck"><input type="checkbox" class="lbOffer" ${D.settings.offerActBooks ?? (D.settings.logbooks ?? []).length > 0 ? 'checked' : ''} /> <span>Offer a logbook when I start an activation</span></label>
       <div class="row"><button type="button" class="sm" data-new>+ New logbook…</button><span class="spacer"></span><button value="ok" class="primary">Done</button></div></form>`;
   };
   draw();

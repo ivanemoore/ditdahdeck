@@ -2265,3 +2265,10 @@ dialog.proginfo { max-width: 560px; }
 .tourbox p { margin: 6px 0 10px; line-height: 1.4; }
 .tourbox .tourhd { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .tourbox .row { gap: 6px; align-items: center; }
+
+/* Checkbox labels in dialogs: the box before its words, on one line */
+dialog label.ck { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; margin: 6px 0; width: auto; }
+dialog label.ck input[type=checkbox] { width: auto; margin: 0; flex: none; }
+.lbacts { display: flex; flex-direction: column; gap: 4px; }
+.lbactrow .lbactrm { align-self: flex-end; }
+.lbact .lbactadd { margin: 4px 0 6px; }
