@@ -211,4 +211,8 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | To chase: ☆ on a NEW reference, alert when spotted, off when worked | `tests/chase.ts`, `tests/browser.ts` | Dec 2026 |
 | What's new: the notice's short list (new before fixes; Unreleased counts) | `tests/whatsnew.ts` | Dec 2026 |
 | Logbook bar says Logbook; Logbooks… in ⋯ with one list to pick from; the logbook filter replaces the source chooser | `tests/browser.ts` | Dec 2026 (K7STY) |
+| MSK144: decodes the same as WSJT-X's own decoder on msk144sim recordings; tones match; our audio decodes; Region 1 frequencies | `tests/msk144.ts`, `tests/browser.ts` | Dec 2026 |
+| Q65: tones match q65sim; our audio decodes (several signals, AP to MyCall); in the browser too (WebAssembly codec) | `tests/q65.ts`, `tests/browser.ts` | Dec 2026 |
+| **Manual (done Dec 30):** Q65 decodes = WSJT-X's (built from source) on 50 q65sim files, 30A and 60A–D, -18 to -28 dB, with/without Doppler spread; 4 signals in one file; AP MyCall decodes | `/tmp` harness (WSJT-X q65_decode) | Dec 2026 |
+| **Manual:** MSK144 and Q65 on the air (a 6 m opening or meteor shower; an EME or ionoscatter sked), and answering/logging through a QSO | On the air | Dec 2026 |
 | Download US database (FCC): progress from the start, and a failure's reason kept on screen and in the diagnostics | `tests/browser.ts` | Dec 2026 (K7STY, Android): OK, then nothing — the failure was overwritten by "No offline callsign database yet" |

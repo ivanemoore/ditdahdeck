@@ -47,7 +47,7 @@ export interface Qso {
 
 /** The ADIF MODE/SUBMODE pair for a logged QSO (FT4, JS8, JTTY → MFSK; PSK31 → PSK). */
 export function adifModeOf(q: Pick<Qso, 'mode' | 'submode'>): { mode: string; submode?: string } {
-  if (q.mode === 'FT4' || q.mode === 'JS8' || q.mode === 'JTTY') return { mode: 'MFSK', submode: q.mode };
+  if (q.mode === 'FT4' || q.mode === 'JS8' || q.mode === 'JTTY' || q.mode === 'Q65') return { mode: 'MFSK', submode: q.mode };
   if (q.mode === 'PSK31' || q.mode === 'PSK63' || q.mode === 'PSK125') return { mode: 'PSK', submode: q.mode };
   if (q.mode.startsWith('OLIVIA')) return { mode: 'OLIVIA', submode: q.mode.includes(' ') ? q.mode : q.submode };
   return { mode: q.mode, submode: q.submode };

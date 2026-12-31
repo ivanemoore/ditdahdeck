@@ -809,6 +809,24 @@ Digital → **Show every digital mode** turns it off.
 **Zooming the FT8/FT4 waterfall:** the mouse wheel or a pinch zooms (3, 1.5 or 0.75 kHz); Shift+wheel, or a drag, slides
 along. Zoom out to see all 3 kHz. The Waterfall strip pinches and drags on a touch screen too.
 
+### MSK144 and Q65 (VHF: meteor scatter, ionoscatter, EME)
+
+Both are in the Digital screen's mode menu (WSJT), next to FT8 and FT4, and work like them: Band activity, clicking a
+call to answer it, CQ, auto-sequencing and logging.
+
+- **MSK144** (meteor scatter on 6 m and 2 m): 15-second periods. Your transmission fills the whole period at 1500 Hz,
+  and pings are decoded anywhere in the period (the list fills in at about 7 and 14 seconds). Frequencies: 50.260
+  and 144.150 (50.380 and 144.360 in Region 1), 432.360. Not yet: MSK40 short messages and 30-second periods.
+- **Q65** (6 m ionoscatter, EME, rain scatter): pick the period and tone spacing in the menu beside the mode: **30A**
+  for 6 m ionoscatter, **60A** for 6 m and 2 m EME, 60B–D on the microwave bands. Your Tx offset is the sync tone's
+  frequency. Each period is decoded once it ends, the signal at your offset first, then every other one in the band;
+  messages to your call (and, in a QSO, from your partner) use a-priori decoding, as WSJT-X does. Frequencies:
+  50.275, 144.180, 222.065, 432.065 (EME). Not yet: averaging over several periods and decoding the messages you
+  expect from the station you're working (WSJT-X's "q3").
+
+The decoders are ports of WSJT-X's (Q65's codec is WSJT-X's own code, compiled to WebAssembly) and give the same
+decodes as WSJT-X on its own test signals.
+
 ### Other digital modes: PSK, RTTY, Olivia, Contestia, Feld Hell, fldigi and WSPR
 These are on the Digital screen too: pick one from the mode menu at the top left, where FT8 and FT4 are. The FT8
 controls give way to a waterfall, that mode's settings, the received text and a box to type in. Pick FT8 or FT4

@@ -1681,7 +1681,7 @@ const ft8 = initFt8({
   onDecoded: (list, mode, slot) => {
     if (settings.udp.sendDecodes) {
       const tms = slot % 86_400_000;
-      for (const d of list) udp.decode({ isNew: true, timeMs: tms, snr: d.snr, dt: (d as { dt?: number }).dt ?? 0, df: d.freq, mode: mode === 'FT4' ? '+' : mode === 'MSK144' ? '&' : '~', message: d.msg });
+      for (const d of list) udp.decode({ isNew: true, timeMs: tms, snr: d.snr, dt: (d as { dt?: number }).dt ?? 0, df: d.freq, mode: mode === 'FT4' ? '+' : mode === 'MSK144' ? '&' : mode === 'Q65' ? ':' : '~', message: d.msg });
     }
     if (!settings.psk.upload || !st.connected) return;
     for (const d of list) {
@@ -2180,7 +2180,7 @@ async function pickAlertOutput(choice = settings.alerts.output) {
 void pickAlertOutput();
 navigator.mediaDevices?.addEventListener?.('devicechange', () => void pickAlertOutput());
 
-const LOG_MODES = ['SSB', 'CW', 'FT8', 'FT4', 'MSK144', 'AM', 'FM', 'RTTY', 'PSK31', 'JS8', 'JTTY', 'WSPR'];
+const LOG_MODES = ['SSB', 'CW', 'FT8', 'FT4', 'MSK144', 'Q65', 'AM', 'FM', 'RTTY', 'PSK31', 'JS8', 'JTTY', 'WSPR'];
 /** Callbook first, then the offline database. */
 async function lookupAny(call: string): Promise<{ name?: string; qth?: string; state?: string; grid?: string; source?: string } | null> {
   if (settings.lookup.primary !== 'none' && navigator.onLine !== false) {
@@ -2197,7 +2197,7 @@ const callSuggestions = (partial: string) => checkPartial(partial, [...spots.map
 const formDeps = (): QsoFormDeps => ({
   programs: SIGS,
   modes: LOG_MODES,
-  defaultRst: (m) => defaultRst(m === 'FT4' || m === 'MSK144' ? 'FT8' : m),
+  defaultRst: (m) => defaultRst(m === 'FT4' || m === 'MSK144' || m === 'Q65' ? 'FT8' : m),
   lookup: lookupAny,
   workedBefore: (call) => {
     const prior = workedWith(call);
@@ -2238,7 +2238,7 @@ function qsoFromFields(f: QsoFields, base?: Qso): Qso | null {
   const t = f.time.replace(/\D/g, '').padStart(4, '0').slice(0, 4);
   const d = /^\d{4}-\d{2}-\d{2}$/.test(f.date) ? f.date : new Date().toISOString().slice(0, 10);
   const timeOn = new Date(`${d}T${t.slice(0, 2)}:${t.slice(2)}:00Z`).toISOString();
-  const rst = defaultRst(f.mode === 'FT4' || f.mode === 'MSK144' ? 'FT8' : f.mode);
+  const rst = defaultRst(f.mode === 'FT4' || f.mode === 'MSK144' || f.mode === 'Q65' ? 'FT8' : f.mode);
   const mode = f.mode;
   return {
     ...(base ?? {
@@ -2705,6 +2705,17 @@ setTimeout(() => setup.maybeFirstRun(), 400);
 if (new URLSearchParams(location.search).has('demo')) (window as unknown as { __audioHub?: unknown }).__audioHub = hubState;
 // Tests put made-up spots in the list (they never reach a spot service).
 if (new URLSearchParams(location.search).has('demo')) (window as unknown as { __setSpots?: unknown }).__setSpots = (list: Spot[]) => { spots = list; renderSpots(); };
+// Development (?demo): Q65 and MSK144 round trips in the browser (the Q65 codec is WebAssembly).
+if (new URLSearchParams(location.search).has('demo')) (window as unknown as { __wsjtSelfTest?: unknown }).__wsjtSelfTest = async () => {
+  const { q65Wave, decodeQ65 } = await import('./digi/wsjt/q65');
+  const { msk144Wave, decodeMsk144 } = await import('./digi/wsjt/msk144');
+  const q = (await q65Wave('CQ K7STY DM43', 30, 0, 12000, 1200))!, x = new Float32Array(360000);
+  for (let i = 0; i < q.length; i++) x[6000 + i] = 3000 * q[i];
+  for (let i = 0; i < x.length; i++) x[i] += 3000 * (Math.random() - 0.5);
+  const m = msk144Wave('CQ K7STY DM43', 2, 12000, 1500)!, y = new Float32Array(m.length);
+  for (let i = 0; i < m.length; i++) y[i] = 3000 * m[i] + 1000 * (Math.random() - 0.5);
+  return { q65: (await decodeQ65(x, { period: 30, sub: 0, rxHz: 1200, tol: 100, depth: 1 })).map((d) => d.msg), msk: decodeMsk144(y).map((d) => d.msg) };
+};
 
 // ---- Offline maps: saved areas, kept tiles and clear (Settings → Advanced → Offline (field) use) ----
 {

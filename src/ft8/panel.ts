@@ -2,7 +2,8 @@ import { drawScaleBase } from '../ui/freqscale';
 import { touchZoom } from '../ui/touchzoom';
 import { icon } from '../ui/icons';
 // FT8 screen: waterfall, band activity, my activity, TX controls, hunting and the automatic QSO sequence.
-import { bandOf, FT4_FREQS, FT8_FREQS, MSK144_FREQS, otherFreqs } from '../bands';
+import { bandOf, FT4_FREQS, FT8_FREQS, MSK144_FREQS, otherFreqs, Q65_FREQS } from '../bands';
+import { parseQ65, Q65_NSPS } from '../digi/wsjt/q65';
 import { WSPR_DIALS } from '../digi/wspr';
 import { autoSpot, bestSpot, freeLanes, occupancy, type Lane } from '../digi/lanes';
 import { ageText, Roster, type RosterSort } from './roster';
@@ -65,7 +66,8 @@ const MAX_HZ = 3000;
 export const ft8Html = (programs: string[]) => `
 <section class="ft8" id="ft8View" hidden>
   <div class="f8head">
-    <select id="f8Mode" class="sm f8title" aria-label="Mode"><optgroup label="WSJT"><option>FT8</option><option>FT4</option><option value="MSK144" title="MSK144: meteor scatter on 6 m and 2 m (15-second periods, the whole period sent, decoded ping by ping)">MSK144</option></optgroup><optgroup label="Keyboard"><option value="PSK31">PSK31</option><option value="PSK63">PSK63</option><option value="PSK125">PSK125</option><option value="RTTY">RTTY</option><option value="OLIVIA" title="Olivia and Contestia: pick which, and the tones/bandwidth, in the menu next to the waterfall">Olivia / Contestia</option><option value="HELL">Feld Hell</option><option value="FLDIGI" title="Any fldigi mode (MFSK, DominoEX, THOR, MT63, Throb…) through a running fldigi">fldigi…</option></optgroup><optgroup label="Messaging"><option value="JS8" title="JS8 (JS8Call's mode): keyboard chat, heartbeats and directed messages in 15-second slots">JS8</option></optgroup><optgroup label="Beacon"><option value="WSPR">WSPR</option></optgroup></select>
+    <select id="f8Q65" class="sm" aria-label="Q65 period and tone spacing" title="Q65 period (seconds) and tone spacing: 30A for 6 m ionoscatter, 60A for 6 m and 2 m EME, 60B–D on the microwave bands" hidden>${['15A', '15B', '15C', '30A', '30B', '30C', '30D', '60A', '60B', '60C', '60D', '60E', '120A', '120B', '120C', '120D', '120E'].map((m) => `<option>${m}</option>`).join('')}</select>
+    <select id="f8Mode" class="sm f8title" aria-label="Mode"><optgroup label="WSJT"><option>FT8</option><option>FT4</option><option value="MSK144" title="MSK144: meteor scatter on 6 m and 2 m (15-second periods, the whole period sent, decoded ping by ping)">MSK144</option><option value="Q65" title="Q65: weak and fading signals (6 m ionoscatter, EME, rain scatter); pick the period and tone spacing beside it">Q65</option></optgroup><optgroup label="Keyboard"><option value="PSK31">PSK31</option><option value="PSK63">PSK63</option><option value="PSK125">PSK125</option><option value="RTTY">RTTY</option><option value="OLIVIA" title="Olivia and Contestia: pick which, and the tones/bandwidth, in the menu next to the waterfall">Olivia / Contestia</option><option value="HELL">Feld Hell</option><option value="FLDIGI" title="Any fldigi mode (MFSK, DominoEX, THOR, MT63, Throb…) through a running fldigi">fldigi…</option></optgroup><optgroup label="Messaging"><option value="JS8" title="JS8 (JS8Call's mode): keyboard chat, heartbeats and directed messages in 15-second slots">JS8</option></optgroup><optgroup label="Beacon"><option value="WSPR">WSPR</option></optgroup></select>
     <select id="f8Band" class="sm" aria-label="Band"></select>
     <div class="spacer"></div>
     <span class="hint" id="f8Dt" title="Median time offset (DT) of recent decodes">DT —</span>
@@ -207,12 +209,21 @@ export function initFt8(deps: Ft8Deps) {
   const me = () => ({ call: deps.settings().myCall.toUpperCase(), grid: deps.settings().myGrid || 'AA00', cqMod: cqWordNow || undefined });
 
   engine.mode = S().mode;
+  { const q = parseQ65(S().q65 ?? '30A'); if (q) engine.q65 = q; }
+  $<HTMLSelectElement>('f8Q65').value = S().q65 ?? '30A';
+  $<HTMLSelectElement>('f8Q65').addEventListener('change', (e) => {
+    const q = parseQ65((e.target as HTMLSelectElement).value);
+    if (!q) return;
+    halt(false);
+    engine.q65 = q; S().q65 = (e.target as HTMLSelectElement).value; deps.save();
+    syncModeUi(); renderQso();
+  });
   engine.clockOffsetMs = S().clockMs;
   engine.depth = S().depth;
   engine.level = S().level;
   engine.onError = (m) => deps.log('err', `FT8: ${m}`);
   // A slot's transmission ends by itself in ~13 s (FT8) or ~5 s (FT4): a stuck one is cut well before the 3-minute limit.
-  engine.onPtt = (on) => { void deps.setPtt(on, engine.mode === 'FT4' ? 12_000 : 20_000); };
+  engine.onPtt = (on) => { void deps.setPtt(on, engine.mode === 'FT4' ? 12_000 : engine.mode === 'Q65' ? engine.slotMs + 5_000 : 20_000); };
   engine.onTx = (m) => { txNow = m; renderQso(); };
   // Development (?demo): feed decodes by hand to test the sequencer.
   if (new URLSearchParams(location.search).has('demo')) (window as unknown as { __ft8feed?: unknown }).__ft8feed = (slot: number, list: Ft8Decode[]) => engine.onDecodes?.(slot, list, false);
@@ -220,7 +231,7 @@ export function initFt8(deps: Ft8Deps) {
   // ---------------- Mode (FT8 / FT4) ----------------
   /** The keyboard or beacon mode in use instead of FT8/FT4 ('' = FT8/FT4). */
   let other = S().other ?? '';
-  const freqs = (): Record<string, number> => (other === 'WSPR' ? WSPR_DIALS : other ? otherFreqs(other)?.dials ?? {} : engine.mode === 'FT4' ? FT4_FREQS : engine.mode === 'MSK144' ? MSK144_FREQS : FT8_FREQS);
+  const freqs = (): Record<string, number> => (other === 'WSPR' ? WSPR_DIALS : other ? otherFreqs(other)?.dials ?? {} : engine.mode === 'FT4' ? FT4_FREQS : engine.mode === 'MSK144' ? MSK144_FREQS : engine.mode === 'Q65' ? Q65_FREQS : FT8_FREQS);
   function syncModeUi() {
     $<HTMLSelectElement>('f8Mode').value = other || engine.mode;
     $('ft8View').classList.toggle('kbdmode', !!other);
@@ -229,14 +240,16 @@ export function initFt8(deps: Ft8Deps) {
     const ok = deps.radio()?.caps.bands;
     $('f8Band').innerHTML = `<option value="" hidden>—</option>${Object.entries(freqs()).filter(([b]) => !ok || ok.includes(b)).sort((x, y) => x[1] - y[1]).map(([b, hz]) => `<option value="${b}">${b}m · ${(hz / 1e6).toFixed(4).replace(/0$/, '')}</option>`).join('')}`;
     { const cur = bandOf(deps.state().freqHz)?.name ?? ''; const sel = $<HTMLSelectElement>('f8Band'); sel.value = [...sel.options].some((o) => o.value === cur) ? cur : ''; }
-    const [a, b] = engine.mode === 'FT4' ? [':00 :15 :30 :45', ':07 :22 :37 :52'] : [':00/:30', ':15/:45'];
+    $('f8Q65').hidden = engine.mode !== 'Q65' || !!other;
+    const sl = engine.slotMs / 1000;
+    const [a, b] = engine.mode === 'FT4' ? [':00 :15 :30 :45', ':07 :22 :37 :52'] : sl === 30 ? [':00', ':30'] : sl === 60 ? ['even minutes', 'odd minutes'] : sl === 120 ? ['even 2 min', 'odd 2 min'] : [':00/:30', ':15/:45'];
     $<HTMLSelectElement>('f8Even').options[0].text = `Tx 1st (${a})`;
     $<HTMLSelectElement>('f8Even').options[1].text = `Tx 2nd (${b})`;
   }
   syncModeUi();
   $<HTMLSelectElement>('f8Mode').addEventListener('change', async (e) => {
     const v = (e.target as HTMLSelectElement).value;
-    if (v !== 'FT8' && v !== 'FT4' && v !== 'MSK144') {
+    if (v !== 'FT8' && v !== 'FT4' && v !== 'MSK144' && v !== 'Q65') {
       halt(false);
       if (engine.running) stop();
       other = v; S().other = v; deps.save();
@@ -403,7 +416,7 @@ export function initFt8(deps: Ft8Deps) {
   let energy: Float32Array | null = null;
   let energyBin = 0;
   let lanes: Lane[] = [];
-  const sigWidth = () => (engine.mode === 'FT4' ? 83 : engine.mode === 'MSK144' ? 2000 : 50);
+  const sigWidth = () => (engine.mode === 'FT4' ? 83 : engine.mode === 'MSK144' ? 2000 : engine.mode === 'Q65' ? Math.round(65 * 12000 / Q65_NSPS[engine.q65.period] * (1 << engine.q65.sub)) : 50);
   function updateLanes() {
     const now = engine.slotOf(engine.now());
     laneSigs = laneSigs.filter((x) => now - x.slot <= 4 * engine.slotMs); // the last minute (FT8), half a minute (FT4)
@@ -1407,6 +1420,8 @@ export function initFt8(deps: Ft8Deps) {
   }
   function renderQso() {
     engine.rememberCall(deps.settings().myCall); engine.rememberCall(qso.partner);
+    engine.q65Calls = { mycall: deps.settings().myCall, hiscall: qso.partner ?? '' }; // Q65's AP decoding
+    engine.q65Rx = { hz: S().txHz, tol: 100 };
     reportTarget();
     queueMicrotask(() => drawScale()); // markers and lines follow the QSO
     const q = qso;
@@ -1552,7 +1567,7 @@ export function initFt8(deps: Ft8Deps) {
       rowDb[x] = Number.isFinite(db) ? db - floor : NaN;
     }
     // Slot lines on FT8 / FT4 (not the keyboard modes, which use the strip).
-    view.slots = engine.mode === 'FT8' || engine.mode === 'FT4' || engine.mode === 'MSK144' ? { ms: engine.slotMs, now: () => engine.now() } : null;
+    view.slots = engine.mode === 'FT8' || engine.mode === 'FT4' || engine.mode === 'MSK144' || engine.mode === 'Q65' ? { ms: engine.slotMs, now: () => engine.now() } : null;
     view.look = lookFrom(S()); // the Waterfall strip's look menu changes it too
     view.push(rowDb);
     const mean = sum / w;

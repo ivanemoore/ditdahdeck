@@ -7,6 +7,7 @@ import { nativeAudio, playNative, usbAudioInfo, type NativePlayback } from '../n
 // decoder is built for; transmit audio is generated at 12 kHz and played on the chosen output device.
 import type { DecodedMessage, FT8DecoderPool, FT8History, HashCallBook } from '@e04/ft8ts';
 import { msk144Wave, type MskDecode } from '../digi/wsjt/msk144';
+import { Q65_NSPS, q65StartS, q65Wave, type Q65Decode, type Q65Period } from '../digi/wsjt/q65';
 
 // The FT8/FT4 library is loaded the first time it's needed (listening or sending on the Digital screen), so the
 // app opens faster.
@@ -15,7 +16,7 @@ let libP: Promise<Ft8Lib> | null = null;
 export const ft8Lib = () => (libP ??= import('@e04/ft8ts'));
 
 export const SLOT_MS = 15_000;
-export type DigiMode = 'FT8' | 'FT4' | 'MSK144';
+export type DigiMode = 'FT8' | 'FT4' | 'MSK144' | 'Q65';
 /** MSK144 runs at 1500 Hz (its two tones are 1000 and 2000 Hz), as WSJT-X does; the decoder looks ±100 Hz around it. */
 export const MSK_HZ = 1500;
 const FT8_RATE = 12_000;
@@ -34,7 +35,7 @@ export function txWave(L: Pick<Ft8Lib, 'encodeFT8' | 'encodeFT4'>, mode: string,
 }
 // Decoding starts this far into the slot: FT8 signals end at ~13.1 s, FT4 at ~5.5 s.
 // MSK144 is decoded in two parts (at 7.4 s and 14.3 s), since pings can come at any time in the period.
-const DECODE_AT: Record<DigiMode, number> = { FT8: 13.4, FT4: 5.9, MSK144: 14.3 };
+const DECODE_AT: Record<DigiMode, number> = { FT8: 13.4, FT4: 5.9, MSK144: 14.3, Q65: 0 }; // Q65: from its period (q65DecodeAt)
 const MSK_FIRST_S = 7.4;
 const TX_START_S = 0.5;       // FT8 transmissions start 0.5 s into the slot
 
@@ -95,8 +96,15 @@ export class Ft8Engine {
 
   now() { return Date.now() + this.clockOffsetMs; }
   mode: DigiMode = 'FT8';
-  get slotMs() { return this.mode === 'FT4' ? 7_500 : 15_000; }
-  get decodeAtS() { return DECODE_AT[this.mode]; }
+  /** Q65's period and tone spacing (0 = A … 4 = E), e.g. 30 and 0 for Q65-30A. */
+  q65 = { period: 30 as Q65Period, sub: 0 };
+  get slotMs() { return this.mode === 'FT4' ? 7_500 : this.mode === 'Q65' ? this.q65.period * 1000 : 15_000; }
+  /** Q65: decode once the 85 symbols are in (plus a moment); the others at their fixed times. */
+  get decodeAtS() { return this.mode === 'Q65' ? Math.min(this.q65.period - 0.5, q65StartS(this.q65.period) + 85 * Q65_NSPS[this.q65.period] / 12000 + 0.3) : DECODE_AT[this.mode]; }
+  /** When a transmission starts in its slot. */
+  get txStartS() { return this.mode === 'Q65' ? q65StartS(this.q65.period) : TX_START_S; }
+  /** Seconds of audio kept (enough for a whole slot, Q65's long ones too). */
+  private get ringS() { return Math.max(32, this.slotMs / 1000 + 4); }
   slotOf(t: number) { return Math.floor(t / this.slotMs) * this.slotMs; }
   isEven(slot: number) { return Math.floor(slot / this.slotMs) % 2 === 0; }
 
@@ -107,7 +115,7 @@ export class Ft8Engine {
   private use: AudioUse | null = null;
   private offReopen: (() => void) | null = null;
   private readonly tap = (d: Float32Array, rate: number) => {
-    if (rate !== this.sampleRate || !this.ring.length) { this.sampleRate = rate; this.ring = new Float32Array(rate * 32); this.written = 0; }
+    if (rate !== this.sampleRate || this.ring.length < rate * this.ringS) { this.sampleRate = rate; this.ring = new Float32Array(Math.ceil(rate * this.ringS)); this.written = 0; }
     const n = this.ring.length;
     for (let i = 0; i < d.length; i++) this.ring[(this.written + i) % n] = d[i];
     this.written += d.length;
@@ -120,7 +128,7 @@ export class Ft8Engine {
     this.analyser = u.createAnalyser(8192, 0);
     this.deviceRate = u.deviceRate;
     this.sampleRate = u.sampleRate;
-    this.ring = new Float32Array(this.sampleRate * 32);
+    this.ring = new Float32Array(Math.ceil(this.sampleRate * this.ringS));
     this.written = 0;
   }
 
@@ -219,9 +227,39 @@ export class Ft8Engine {
     this.onDecodes?.(slot, all.map((d) => ({ msg: d.msg, snr: d.snr, dt: d.t, freq: d.freq, sync: 0, slot } as Ft8Decode)));
   }
 
+  // ---- Q65: the whole period, decoded in a worker (WSJT-X's codec as WebAssembly) ----
+  private q65Worker: Worker | null = null;
+  /** For Q65's AP decoding (MyCall, and the station you're working). */
+  q65Calls = { mycall: '', hiscall: '' };
+  /** Where to look for the Q65 signal you want first (the receive frequency) and how far around it. */
+  q65Rx = { hz: 1000, tol: 100 };
+  private async decodeQ65Slot(slot: number) {
+    const raw = this.capture(slot);
+    if (raw.length < this.sampleRate * (this.decodeAtS - 2)) { this.onDecodes?.(slot, [], true); return; }
+    const x = await this.to12k(raw, this.sampleRate);
+    const n = this.q65.period * FT8_RATE, samples = new Float32Array(n);
+    const startS = Math.max(0, (this.lastChunkMs - slot) / 1000 - raw.length / this.sampleRate);
+    const at = Math.min(n, Math.round(startS * FT8_RATE));
+    for (let i = 0; i < x.length && at + i < n; i++) samples[at + i] = x[i] * 32767;
+    if (!this.q65Worker) { const { default: W } = await import('../digi/q65.worker.ts?worker&inline'); this.q65Worker = new W(); }
+    const w = this.q65Worker!, id = ++this.mskJob;
+    const list = await new Promise<Q65Decode[]>((resolve) => {
+      const on = (e: MessageEvent<{ id: number; decodes?: Q65Decode[]; error?: string }>) => {
+        if (e.data.id !== id) return;
+        w.removeEventListener('message', on);
+        if (e.data.error) this.onError?.(`Q65 decode: ${e.data.error}`);
+        resolve(e.data.decodes ?? []);
+      };
+      w.addEventListener('message', on);
+      w.postMessage({ id, samples, opts: { period: this.q65.period, sub: this.q65.sub, rxHz: this.q65Rx.hz, tol: this.q65Rx.tol, depth: this.q65.period <= 15 ? 1 : Math.min(3, Math.max(1, this.depth)), mycall: this.q65Calls.mycall, hiscall: this.q65Calls.hiscall } }, [samples.buffer]);
+    });
+    this.onDecodes?.(slot, list.map((d) => ({ msg: d.msg, snr: d.snr, dt: d.dt, freq: d.freq, sync: 0, slot, ...(d.ap ? { ap: d.ap } : {}) } as Ft8Decode)));
+  }
+
   private async decodeSlot(slot: number) {
     this.decoding = true;
     this.lastDecoded = slot;
+    if (this.mode === 'Q65') { try { await this.decodeQ65Slot(slot); } catch (e) { this.onError?.(`Decode failed: ${(e as Error).message}`); } finally { this.decoding = false; } return; }
     if (this.mode === 'MSK144') { try { await this.decodeMskSlot(slot); } catch (e) { this.onError?.(`Decode failed: ${(e as Error).message}`); } finally { this.decoding = false; } return; }
     try {
       const raw = this.capture(slot);
@@ -285,13 +323,19 @@ export class Ft8Engine {
   async transmit(msg: string, audioHz: number, slot: number): Promise<boolean> {
     this.haltTx();
     const L = await ft8Lib();
+    const make = async (rate: number) => {
+      if (this.mode !== 'Q65') return txWave(L, this.mode, msg, rate, audioHz);
+      const w = await q65Wave(msg, this.q65.period, this.q65.sub, rate, audioHz);
+      if (!w) throw new Error(`Q65 can't send "${msg}"`);
+      return w;
+    };
     // Android: at 48 kHz, the USB sound card's own rate (no resampling on the way to the radio).
-    if (await this.useNativeOut()) return this.transmitNative(msg, txWave(L, this.mode, msg, NATIVE_RATE, audioHz), slot);
-    const wave = txWave(L, this.mode, msg, FT8_RATE, audioHz);
+    if (await this.useNativeOut()) return this.transmitNative(msg, await make(NATIVE_RATE), slot);
+    const wave = await make(FT8_RATE);
     const ctx = await this.out();
     const buf = ctx.createBuffer(1, wave.length, FT8_RATE);
     buf.getChannelData(0).set(wave);
-    const startAt = slot + TX_START_S * 1000;          // epoch ms (corrected clock)
+    const startAt = slot + this.txStartS * 1000;          // epoch ms (corrected clock)
     const lateS = Math.max(0, (this.now() - startAt) / 1000);
     if (lateS > (this.mode === 'FT4' ? 1 : 2)) throw new Error('Too late to transmit in this slot');
     const ts = ctx.getOutputTimestamp();
@@ -329,7 +373,7 @@ export class Ft8Engine {
     return false;
   }
   private transmitNative(msg: string, wave: Float32Array, slot: number): Promise<boolean> {
-    const startAt = slot + TX_START_S * 1000;
+    const startAt = slot + this.txStartS * 1000;
     const lateS = Math.max(0, (this.now() - startAt) / 1000);
     if (lateS > (this.mode === 'FT4' ? 1 : 2)) return Promise.reject(new Error('Too late to transmit in this slot'));
     const samples = wave.subarray(Math.round(lateS * NATIVE_RATE));

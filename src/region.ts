@@ -5,7 +5,7 @@
 // Sources: WSJT-X's default frequency list (FT8, FT4, WSPR are the same worldwide except FT4 on 80 m in Region 3);
 // the IARU Region 1 band plan and its calling frequencies for PSK, RTTY, Olivia and Hell; JS8Call's defaults (the same
 // worldwide); the WRC-15 60 m band (5351.5–5366.5 kHz), which the US also has since February 2026.
-import { BANDS, CW_SEGMENTS, FT4_FREQS, FT8_FREQS, OTHER_FREQS, PHONE_LO, type Band } from './bands';
+import { BANDS, CW_SEGMENTS, FT4_FREQS, MSK144_FREQS, FT8_FREQS, OTHER_FREQS, PHONE_LO, type Band } from './bands';
 import { gridToLatLon } from './geo';
 import { WSPR_DIALS } from './digi/wspr';
 
@@ -77,7 +77,7 @@ const PLANS: Record<Region, RegionPlan> = {
 // Region 2's tables as shipped, to go back to.
 const BASE = {
   bands: BANDS.map((b) => ({ ...b })),
-  cw: structuredClone(CW_SEGMENTS), phoneLo: { ...PHONE_LO }, ft4: { ...FT4_FREQS }, ft8: { ...FT8_FREQS }, wspr: { ...WSPR_DIALS },
+  cw: structuredClone(CW_SEGMENTS), phoneLo: { ...PHONE_LO }, ft4: { ...FT4_FREQS }, ft8: { ...FT8_FREQS }, msk: { ...MSK144_FREQS }, wspr: { ...WSPR_DIALS },
   other: Object.fromEntries(Object.entries(OTHER_FREQS).map(([k, v]) => [k, { ...v.dials }])),
 };
 let current: Region = 2;
@@ -99,6 +99,7 @@ export function applyRegion(r: Region) {
   reset(PHONE_LO, BASE.phoneLo, p.phoneLo);
   reset(FT4_FREQS, BASE.ft4, p.ft4);
   reset(FT8_FREQS, BASE.ft8, {});
+  reset(MSK144_FREQS, BASE.msk, r === 1 ? { '6': 50_380_000, '2': 144_360_000 } : {}); // WSJT-X's Region 1 MSK144 frequencies
   reset(WSPR_DIALS, BASE.wspr, {});
   for (const [mode, t] of Object.entries(OTHER_FREQS)) t.dials = { ...BASE.other[mode], ...(p.other[mode] ?? {}) };
 }
