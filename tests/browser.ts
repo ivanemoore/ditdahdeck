@@ -717,6 +717,9 @@ async function main() {
     // To chase: ☆ beside a NEW reference adds it; the activation strip's goal follows the programs.
     {
       const pg = await page({ ...READY, activations: [{ sig: 'SOTA', ref: 'W7A/MN-001' }] });
+      // A log with one QSO (with no log at all, nothing is called NEW).
+      await pg.evaluate(() => localStorage.setItem('ditdahdeck.log.v1', JSON.stringify([{ id: 'q1', call: 'N0ABC', timeOn: '2026-01-01T00:00:00Z', freqHz: 14062000, mode: 'CW', rstSent: '599', rstRcvd: '599', myCall: 'K7STY' }])));
+      await pg.reload(); await pg.waitForTimeout(1200);
       await pg.evaluate(`window.__setSpots([{ id: 'c1', call: 'N0XYZ', freqHz: 14062000, mode: 'CW', sig: 'POTA', sigs: ['POTA'], time: Date.now(), source: 'test', comment: '',
         refs: [{ id: 'US-0001', name: 'Test Park', sig: 'POTA' }] }])`);
       await pg.waitForTimeout(400);

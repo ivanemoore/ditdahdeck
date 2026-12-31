@@ -1181,7 +1181,7 @@ $('#actRows').addEventListener('click', (e) => {
   if (del) { del.closest('.actrow')!.remove(); if (!document.querySelector('.actrow')) renderActRows([]); }
 });
 
-/** Settings → Alerts: the to-chase list, each with ✕. */
+/** Settings → Spots & alerts → Alerts: the to-chase list, each with ✕. */
 function renderChaseList() {
   const l = D.settings.chase ?? [];
   const el = $('#alChase');
