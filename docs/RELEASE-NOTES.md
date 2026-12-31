@@ -31,7 +31,8 @@ A big update after 1.0.0: more modes, more programs, better planning, and a fast
 
 **Also:** faster start-up (maps, JS8, the keyboard modes, Q65, MSK144 and SSTV load when first used), keyboard
 shortcuts you can change, a reminder when the log hasn't been backed up or synced for two weeks, an optional offer
-to report an error as a GitHub issue, guided tours from the ? help, and JS8 messages and relays.
+to report an error as a GitHub issue, guided tours from the ? help, JS8 messages and relays, and a once-over on the Mac and Android: trackpad
+scrolling tunes a step at a time, menus and windows fit, and buttons on a phone are big enough to tap.
 
 **Not yet tried on the air:** MSK144, Q65, MFSK, THOR and SSTV pass DitDahDeck's own tests (SSTV against
 pictures made by another program), and the NanoVNA sweep has only met a simulated NanoVNA. Reports from the air and
@@ -69,7 +70,7 @@ DitDahDeck says when a newer version is out (turn that off in Settings → Displ
 See the [changelog](https://github.com/ivanemoore/ditdahdeck/blob/main/CHANGELOG.md). Changes since the last release
 are listed below.
 
-### Google Play release notes (1.0.0, under 500 characters)
+### Google Play release notes (1.1.0, under 500 characters)
 ```
-DitDahDeck 1.0.0, the first full release. New: set your licence class (Settings > Station) and DitDahDeck asks before transmitting outside your privileges or band; band menus follow your IARU region. Fixed: the offline US callsign download (FCC) failing with HTTP 403; waterfall scale labels running together. Recent betas added a centred waterfall with zoom, WSPR click-to-set, and region digital frequencies.
+DitDahDeck 1.1.0. New modes: MSK144, Q65, MFSK, THOR and SSTV receive. Contest mode in every mode. More programs: USI islands, towers, lighthouses, castles, beaches and pueblos. Trips search every program, with travel days each way. Weather and reminders for schedules. NanoVNA SWR sweep. Licences for Australia and Japan. Faster start, bigger buttons on phones, and the status bar follows the app's theme.
 ```

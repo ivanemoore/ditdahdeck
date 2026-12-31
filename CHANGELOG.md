@@ -2,28 +2,6 @@
 
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
-## Unreleased
-- **Mac review:** scrolling on a Mac trackpad tunes, zooms and pans a step per bit of scrolling, not one per event (a gentle swipe tuned dozens of steps and sent the radio a burst of frequencies); a mouse wheel is still a step per notch.
-- The waterfall's help line has a line of its own under the controls (it was squeezed to a couple of words in a small window), with the whole text as its tooltip.
-- Menus that cut their choice short now show it whole: the Digital mode menu in the top bar ("Olivia / Contestia", "MFSK / THOR", "SSTV (receive)"), Settings → Station → Licence, the alert sounds and "Play alerts on", and the theme.
-- Shortcut hints say ⌘Z and ⌘-click on the Mac (Ctrl+Z, Ctrl+click elsewhere), not "Cmd/Ctrl".
-- The desktop window opens no bigger than the screen (a size saved on a big monitor no longer opens past the edges of a laptop's screen).
-- The Mac's microphone permission says what the audio is for (FT8, CW, JS8, RTTY, SSTV and the other digital modes).
-- CW practice: "Drill my weakest letters" and "Tone (Hz)" fit on one line.
-- In a short window (a 13" MacBook's, say) the RTTY, PSK and Olivia send line stays above the log bar: the waterfall gives up some height instead.
-- The CW keyboard line has no scroll bar under it (one showed on a Mac with a mouse).
-- Spot me with nothing being activated offers to open Activate (it pointed to Settings, where that no longer is).
-- "Program", not "programme", in the activation files window and Settings, like everywhere else.
-- The update notice lists new things before fixes, without stray colons.
-- **Android review:** the status and navigation bar icons follow the app's theme (a phone in light mode drew dark icons on the dark app, where they couldn't be seen).
-- The frequency ↑ ↓ buttons on a phone are full height again (36 px; a touch-screen rule had shrunk them to 26), and the waterfall zoom buttons, the Calendar's filter chips, the colour swatches, "More" under hints and Help's contents links are finger-sized.
-- Help on a phone: its Close button no longer hangs off the side of the window, and the table gives the descriptions more room. Its title says which screen it is about ("SSB screen").
-- Settings on a phone: menus with long choices (Radio, CAT port, CW sending, Audio to radio, Keyer type) take the whole row instead of cutting the name short ("Yaesu FT-71…"), and the page you opened is scrolled into view in the row of pages.
-- Trips on a phone: From and To share the width under "Going" and "Coming back" instead of sitting lopsided beside them.
-- The NanoVNA chart's frequency labels no longer run into each other on a phone; the Calendar list wraps a long exchange line; the CW decoder's message wraps instead of stopping at "Pick…"; a long web address in a hint wraps.
-- Android no longer asks to be exempt from battery optimization: the permission for that is restricted on Google Play. Settings → Display → Phone → **Open battery settings…** opens Android's list, where you pick DitDahDeck and choose "Don't optimize"; the first time it keeps running in the background, a one-time note says how.
-- Google Play no longer treats a microphone or GPS as required (the radio's audio comes in over USB), so tablets and Chromebooks without one can install DitDahDeck.
-
 ## 1.1.0
 Since 1.0.0:
 - Fixes from a review: ARLHS lights are looked up as Spothole writes them (USA 640), so their names show; a beach name is accepted for BOTA without a "not found"; the map draws everything waiting (Heard me, worked grids) when it first loads; F1–F5 no longer play a voice message on SSB (the voice keyer is off for now) and the contest hints no longer mention it; the Trips rows line up.
@@ -103,6 +81,26 @@ Since 1.0.0:
 - **Digital screen on a phone: a jump bar** (Waterfall, Controls, Band activity, My activity, the log and map when shown) with Halt always there and ↑ Top once you've scrolled; tapping the Digital tab again goes to the top; the lists keep to just over half the screen.
 - **Android transmit watchdog**: if the app stops answering while transmitting, its native side un-keys the radio itself after 10 s (the receive command over USB, and the PTT line dropped), then reconnects, as the desktop app does.
 - **Settings → Advanced → Diagnostics**: the phone's USB sound card tools are set apart from the bug-report buttons.
+- **Mac review:** scrolling on a Mac trackpad tunes, zooms and pans a step per bit of scrolling, not one per event (a gentle swipe tuned dozens of steps and sent the radio a burst of frequencies); a mouse wheel is still a step per notch.
+- The waterfall's help line has a line of its own under the controls (it was squeezed to a couple of words in a small window), with the whole text as its tooltip.
+- Menus that cut their choice short now show it whole: the Digital mode menu in the top bar ("Olivia / Contestia", "MFSK / THOR", "SSTV (receive)"), Settings → Station → Licence, the alert sounds and "Play alerts on", and the theme.
+- Shortcut hints say ⌘Z and ⌘-click on the Mac (Ctrl+Z, Ctrl+click elsewhere), not "Cmd/Ctrl".
+- The desktop window opens no bigger than the screen (a size saved on a big monitor no longer opens past the edges of a laptop's screen).
+- The Mac's microphone permission says what the audio is for (FT8, CW, JS8, RTTY, SSTV and the other digital modes).
+- CW practice: "Drill my weakest letters" and "Tone (Hz)" fit on one line.
+- In a short window (a 13" MacBook's, say) the RTTY, PSK and Olivia send line stays above the log bar: the waterfall gives up some height instead.
+- The CW keyboard line has no scroll bar under it (one showed on a Mac with a mouse).
+- Spot me with nothing being activated offers to open Activate (it pointed to Settings, where that no longer is).
+- "Program", not "programme", in the activation files window and Settings, like everywhere else.
+- The update notice lists new things before fixes, without stray colons.
+- **Android review:** the status and navigation bar icons follow the app's theme (a phone in light mode drew dark icons on the dark app, where they couldn't be seen).
+- The frequency ↑ ↓ buttons on a phone are full height again (36 px; a touch-screen rule had shrunk them to 26), and the waterfall zoom buttons, the Calendar's filter chips, the colour swatches, "More" under hints and Help's contents links are finger-sized.
+- Help on a phone: its Close button no longer hangs off the side of the window, and the table gives the descriptions more room. Its title says which screen it is about ("SSB screen").
+- Settings on a phone: menus with long choices (Radio, CAT port, CW sending, Audio to radio, Keyer type) take the whole row instead of cutting the name short ("Yaesu FT-71…"), and the page you opened is scrolled into view in the row of pages.
+- Trips on a phone: From and To share the width under "Going" and "Coming back" instead of sitting lopsided beside them.
+- The NanoVNA chart's frequency labels no longer run into each other on a phone; the Calendar list wraps a long exchange line; the CW decoder's message wraps instead of stopping at "Pick…"; a long web address in a hint wraps.
+- Android no longer asks to be exempt from battery optimization: the permission for that is restricted on Google Play. Settings → Display → Phone → **Open battery settings…** opens Android's list, where you pick DitDahDeck and choose "Don't optimize"; the first time it keeps running in the background, a one-time note says how.
+- Google Play no longer treats a microphone or GPS as required (the radio's audio comes in over USB), so tablets and Chromebooks without one can install DitDahDeck.
 
 ## 1.0.0
 The first full release. Since 1.0.0-beta.9:
