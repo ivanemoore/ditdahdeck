@@ -23,9 +23,21 @@ export function changesSince(md: string, from: string, to: string): ChangeSectio
   const secs = parseChangelog(md);
   const hasTo = secs.some((s) => s.version === to);
   return secs
-    .map((s) => (s.version === 'Next version' && !hasTo ? { ...s, version: to } : s))
+    .map((s) => (/^(Next version|Unreleased)$/.test(s.version) && !hasTo ? { ...s, version: to } : s))
     // Without a known earlier version (set up before versions were noted): just this version's changes.
     .filter((s) => /^\d/.test(s.version) && compareVersions(s.version, to) <= 0 && (from ? compareVersions(s.version, from) > 0 : s.version === to) && s.items.length);
+}
+
+/** The headline of an item: its first **bold** part ("Fixed: " left off), or its first words. */
+export function headline(item: string): string {
+  const b = /\*\*(.+?)\*\*/.exec(item)?.[1] ?? item.split(/[.:]/)[0];
+  return b.replace(/^Fixed:\s*/i, '').replace(/\.$/, '').trim().slice(0, 90);
+}
+/** The first few headlines of what changed, new features before fixes. */
+export function headlines(secs: ChangeSection[], n = 3): string[] {
+  const items = secs.flatMap((s) => s.items);
+  const order = [...items.filter((i) => !/^\*\*Fixed/i.test(i)), ...items.filter((i) => /^\*\*Fixed/i.test(i))];
+  return order.slice(0, n).map(headline);
 }
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);

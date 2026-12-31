@@ -1,6 +1,6 @@
 // "What's new" after an update (whatsnew.ts): the changelog sections between two versions.
 import { readFileSync } from 'node:fs';
-import { changesSince, itemHtml, parseChangelog } from '../src/whatsnew';
+import { changesSince, headlines, itemHtml, parseChangelog } from '../src/whatsnew';
 
 let fail = 0;
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail++; };
@@ -17,5 +17,12 @@ ok(itemHtml('**New** `x` <b>') === '<b>New</b> <code>x</code> &lt;b&gt;', 'item 
 ok(changesSince(md, '', '1.0.0-beta.4').map((s) => s.version).join() === '1.0.0-beta.4', 'no earlier version known: only this version');
 const real = changesSince(readFileSync('CHANGELOG.md', 'utf8'), '1.0.0-beta.3', '1.0.0-beta.4');
 ok(real.length === 1 && real[0].items.length > 5, `the real changelog's Next version reads as beta.4 (${real[0]?.items.length} items)`);
+{
+  const md2 = '# Changelog\n\n## Unreleased\n- **Fixed: a bug.** It works.\n- **Frequency memories.** Tap.\n- **CW contest mode.** F-keys.\n- Plain item: more words\n\n## 1.0.0\n- **Old thing.**\n';
+  const s2 = changesSince(md2, '1.0.0', '1.0.1');
+  ok(s2.length === 1, 'Unreleased counts as the new version');
+  ok(headlines(s2, 3).join('|') === 'Frequency memories|CW contest mode|Plain item', `the notice's short list: new things first, headlines only (${headlines(s2, 3).join('|')})`);
+  ok(headlines(s2, 4)[3] === 'a bug', 'fixes after, without "Fixed:"');
+}
 console.log(fail ? `\n${fail} failed` : "\nAll what's new tests passed");
 process.exit(fail ? 1 : 0);

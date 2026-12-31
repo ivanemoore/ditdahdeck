@@ -1,10 +1,16 @@
 // The "What's new" window (loaded only when asked for: it carries the changelog).
 import changelog from '../../CHANGELOG.md?raw';
-import { changesSince, itemHtml } from '../whatsnew';
+import { changesSince, headlines, itemHtml } from '../whatsnew';
 import { changesUrl } from '../update';
 import { openUrl } from '../android';
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+/** For the update notice: the first few things that changed, and how many in all. */
+export function whatsNewShort(from: string, version: string): { lines: string[]; total: number } {
+  const secs = changesSince(changelog, from, version);
+  return { lines: headlines(secs, 3), total: secs.reduce((n, s) => n + s.items.length, 0) };
+}
 
 /** The changes since `from` in a window (from the bundled changelog), with the full list on the website. */
 export function showWhatsNew(from: string, version: string) {

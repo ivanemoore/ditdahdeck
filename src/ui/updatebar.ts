@@ -36,6 +36,14 @@ export async function checkUpdates(manual: boolean, d: UpdateDeps) {
 
 /** The version this device last ran ("" the first time). */
 const LAST_KEY = 'ditdahdeck.lastVersion';
+/** The version before the last update (for Help → What's new). */
+const PREV_KEY = 'ditdahdeck.prevVersion';
+/** Help → What's new: the changes since the version you updated from (or this version's, after a fresh install). */
+export function openWhatsNew(version: string) {
+  let prev = '';
+  try { prev = localStorage.getItem(PREV_KEY) ?? ''; } catch { /* private mode */ }
+  void import('./whatsnewdlg').then((m) => m.showWhatsNew(prev, version)).catch(() => void openUrl(changesUrl(version)));
+}
 /**
  * After an update: a bar saying what this version is, with a link to what's new. Shown once per version, and not on a
  * fresh install or when going back to an older version. Versions before beta.3 didn't note their version, so an
@@ -49,7 +57,15 @@ export function noticeUpdated(version: string, existing: boolean): boolean {
   document.getElementById('updBar')?.remove(); // just updated: an older "is out" bar no longer applies
   const bar = document.createElement('div');
   bar.id = 'updBar'; bar.className = 'updbar';
-  bar.innerHTML = `<span>Updated to DitDahDeck ${esc(version)}${last ? ` (from ${esc(last)})` : ''}. Your settings, log and profiles carried over.</span><button type="button" class="sm primary" data-u="new">What's new</button><button type="button" class="sm" data-u="ok">OK</button>`;
+  bar.innerHTML = `<span>Updated to DitDahDeck ${esc(version)}${last ? ` (from ${esc(last)})` : ''}. Your settings, log and profiles carried over.<span class="wnshort"></span></span><button type="button" class="sm primary" data-u="new">What's new</button><button type="button" class="sm" data-u="ok">OK</button>`;
+  try { localStorage.setItem(PREV_KEY, last); } catch { /* private mode */ }
+  // The first few changes in the notice itself (the changelog loads only now).
+  void import('./whatsnewdlg').then((m) => {
+    const w = m.whatsNewShort(last, version);
+    if (!w.lines.length) return;
+    const el = bar.querySelector('.wnshort');
+    if (el) el.innerHTML = ` New: ${w.lines.map(esc).join(' · ')}${w.total > w.lines.length ? ` and ${w.total - w.lines.length} more` : ''}.`;
+  }).catch(() => undefined);
   bar.addEventListener('click', (e) => {
     const k = (e.target as HTMLElement).closest<HTMLElement>('[data-u]')?.dataset.u;
     if (!k) return;
