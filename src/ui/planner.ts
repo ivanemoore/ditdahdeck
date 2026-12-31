@@ -10,6 +10,7 @@ import { addBasemap } from '../basemap';
 import { lookupRef, normGrid, type NearbyRef } from '../spots/refs';
 import { PROGRAMS, SPOT_ONLY_PROGRAMS } from '../spots/spots';
 import { loadTrips } from '../trip';
+import { forecastUrl, hoursFor, inForecast, summarize, WEATHER_CREDIT, FORECAST_DAYS } from '../weather';
 import { estimateBands, type Cond, type Propagation } from '../solar';
 import { icon } from './icons';
 
@@ -429,6 +430,37 @@ export function initPlanner(d: PlannerDeps) {
   dlg.addEventListener('pointerdown', () => { ptrDown = true; });
   window.addEventListener('pointerup', () => { ptrDown = false; if (pendingRender) { pendingRender = false; setTimeout(renderNow, 0); } });
   window.addEventListener('pointercancel', () => { ptrDown = false; });
+  // ---- Weather for the activation (weather.ts, Open-Meteo): fetched once an hour per place ----
+  const wxCache = new Map<string, { at: number; json: unknown }>();
+  let wxSeq = 0;
+  async function fillWeather(lat: number, lon: number, t0: Date, mins: number) {
+    const box = document.getElementById('plWx');
+    if (!box) return;
+    const seq = ++wxSeq, metric = d.km();
+    if (!inForecast(t0.getTime())) {
+      box.innerHTML = t0.getTime() < Date.now() ? '' : `<span class="hint">${icon('sun')} The weather forecast shows here from ${FORECAST_DAYS} days before.</span>`;
+      return;
+    }
+    const key = `${lat.toFixed(2)},${lon.toFixed(2)},${metric}`;
+    let hit = wxCache.get(key);
+    if (!hit || Date.now() - hit.at > 3600_000) {
+      box.innerHTML = '<span class="hint">Getting the weather forecast…</span>';
+      try { hit = { at: Date.now(), json: await d.getJson(forecastUrl(lat, lon, metric)) }; wxCache.set(key, hit); }
+      catch { if (seq === wxSeq) box.innerHTML = '<span class="hint">No weather forecast (no connection?)</span>'; return; }
+    }
+    if (seq !== wxSeq || !document.getElementById('plWx')) return;
+    const s = summarize(hoursFor(hit.json, t0.getTime(), mins), metric);
+    if (!s) { box.innerHTML = ''; return; }
+    const step = Math.max(1, Math.ceil(s.hours.length / 8));
+    box.innerHTML = `<h3>${icon('sun')} Weather <span class="hint">${esc(s.line)}</span></h3>
+      ${s.warnings.length ? `<ul class="plwarn">${s.warnings.map((w) => `<li class="wx-${w.kind}">${w.kind === 'storm' ? '⚡ ' : ''}${esc(w.text)}</li>`).join('')}</ul>` : ''}
+      <table class="pltab plwxtab"><thead><tr><th></th>${s.hours.filter((_, i) => i % step === 0).map((h) => `<th>${hm(new Date(h.t))}</th>`).join('')}</tr></thead><tbody>
+        <tr><td>${metric ? '°C' : '°F'}</td>${s.hours.filter((_, i) => i % step === 0).map((h) => `<td>${Math.round(h.temp)}</td>`).join('')}</tr>
+        <tr><td>Wind</td>${s.hours.filter((_, i) => i % step === 0).map((h) => `<td>${Math.round(h.wind)}${h.gust > h.wind + 5 ? `<small class="hint">/${Math.round(h.gust)}</small>` : ''}</td>`).join('')}</tr>
+        <tr><td>Rain</td>${s.hours.filter((_, i) => i % step === 0).map((h) => `<td>${Math.round(h.rain)}%</td>`).join('')}</tr>
+      </tbody></table>
+      <p class="hint">Wind in ${metric ? 'km/h' : 'mph'} (/gusts). <a href="${WEATHER_CREDIT.url}" target="_blank" rel="noopener">${esc(WEATHER_CREDIT.text)}</a>.</p>`;
+  }
   function render() {
     if (ptrDown) { pendingRender = true; return; }
     renderNow();
@@ -468,6 +500,7 @@ export function initPlanner(d: PlannerDeps) {
         <span class="plchip">Twilight <b>${hm(sun.dawn)}</b> and <b>${hm(sun.dusk)}</b></span>
         <span class="hint">The greyline helps 80 and 40 m around twilight.</span>
       </div>
+      <div class="plwx" id="plWx"></div>
       <h3>${icon('prop')} Bands through the activation <span class="hint">(your time; ${pr ? `solar flux ${pr.sfi}, K ${pr.k}${daysOut > 2 ? ', today\'s figures, so a rough guide that far ahead' : ''}` : 'no solar figures yet, a rough guide'})</span></h3>
       <table class="pltab"><thead><tr><th></th>${slots.map((s) => `<th>${hm(s.t)}<br><small class="hint">${s.light === 'day' ? 'day' : s.light === 'twilight' ? 'dusk/dawn' : 'night'}</small></th>`).join('')}</tr></thead>
         <tbody>${bands.map((b, i) => `<tr><td>${esc(b.band)}</td>${slots.map((s) => `<td><span class="cond ${cls(s.bands[i].cond)}">${s.bands[i].cond}</span></td>`).join('')}</tr>`).join('')}</tbody></table>
@@ -482,6 +515,7 @@ export function initPlanner(d: PlannerDeps) {
       </ul>
       ${scheduleHtml(t0, mins)}
       <div class="row plactions"><button type="button" class="sm" id="plSave">${icon('save')} ${planId ? 'Save changes' : 'Save'}</button>${park.ref ? '<button type="button" class="sm" id="plStart">Start this activation now</button>' : ''}</div>`;
+    void fillWeather(park.lat, park.lon, t0, mins);
     $<HTMLInputElement>('plComment').addEventListener('input', (e) => { comment = (e.target as HTMLInputElement).value; commentEdited = true; });
     $('plCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(comment); d.flash('Spot comment copied'); } catch { d.flash('Couldn\'t copy: select the text and copy it', true); } });
     $('plMap').addEventListener('click', () => { if (park) { d.showOnMap(park.lat, park.lon, park.ref || park.name); dlg.close(); } });

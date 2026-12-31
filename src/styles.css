@@ -2262,6 +2262,9 @@ dialog.proginfo { max-width: 560px; }
 .vkstrip .cwcontest { flex: 1 1 100%; }
 .wfstrip .cwcontest { flex: none; padding: 4px 8px; }
 .contesthost:empty { display: none; }
+.plwarn { margin: 4px 0 8px; padding-left: 18px; }
+.plwarn li { margin: 2px 0; }
+.plwarn .wx-storm, .plwarn .wx-gust { color: var(--bad, #ff6b6b); font-weight: 600; }
 .contesthost { padding: 2px 10px; border-top: 1px solid var(--line); background: var(--panel); }
 .contesthost .cwcontest { border-top: 0; padding-top: 0; }
 .ccdupe { color: #0d1217; background: var(--warn); border-radius: 4px; padding: 0 6px; font-size: 12px; }

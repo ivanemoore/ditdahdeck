@@ -79,6 +79,10 @@ DitDahDeck connects directly from your device to the services you turn on, using
   network: DitDahDeck connects only to the address you enter, to control the radio or send and receive text.
 - **Maps** are loaded from OpenFreeMap (tiles.openfreemap.org), or from a tile server you choose. On devices that can't
   draw OpenFreeMap's maps (no WebGL), from OpenStreetMap's tile servers.
+- **Weather:** when you open a schedule within 16 days of its date, Open-Meteo (open-meteo.com) receives the
+  place's latitude and longitude (rounded to about 100 m) to send back the forecast. Nothing else is sent.
+- **Error reports**, if you turn on the offer and press **Report it**, open a page on GitHub with the error filled in;
+  nothing goes until you submit it there yourself.
 
 Each of these services has its own privacy policy. DitDahDeck sends them nothing beyond what is needed for the
 feature you use.

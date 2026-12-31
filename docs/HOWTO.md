@@ -568,6 +568,10 @@ are in the list too, marked with the trip's name.
 - **Save** keeps it. **Start this activation now** sets its references as what you're activating. **Show it on the
   map** shows the place on the main map. **Save map for offline** downloads the map about 8 km around it, so it works
   without phone signal (see [Maps without signal](#maps-without-signal)).
+- **Weather:** within 16 days of the date, a schedule shows the forecast for its place and hours: a line (conditions,
+  temperature, wind and gusts, chance of rain), the hours in a small table, and warnings for thunderstorms, gusts
+  strong enough to worry about a mast, rain, heat and cold. °F and mph, or °C and km/h with kilometres
+  (Settings → Display). From Open-Meteo.
 - **Reminder:** 10 minutes before a schedule starts (or when you open DitDahDeck during it, up to an hour in), a bar
   says so, once, with **Start it now** (sets its references as what you're activating; nothing is spotted, use
   **Spot me** for that) and **Open the schedule**. With the app in the background you get a notification instead

@@ -888,6 +888,25 @@ async function main() {
       ok(!(await pg.isVisible('.schedbar')), 'the reminder comes once');
       await ctx.close();
     }
+    // Weather in a schedule: the forecast (Open-Meteo, mocked) for the activation's hours, with its warnings and credit.
+    {
+      const start = new Date(Date.now() + 2 * 86_400_000); start.setUTCMinutes(0, 0, 0);
+      const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } }); const pg = await ctx.newPage();
+      await pg.route('**/*', (r) => (r.request().url().includes('localhost') ? r.continue() : r.abort()));
+      const t0 = Math.floor(start.getTime() / 1000) - 3600;
+      let asked = '';
+      await pg.route('**/api.open-meteo.com/**', (r) => { asked = r.request().url(); return r.fulfill({ json: { hourly: { time: [0, 1, 2, 3, 4].map((i) => t0 + i * 3600), temperature_2m: [70, 72, 75, 78, 77], precipitation_probability: [0, 0, 10, 10, 0], precipitation: [0, 0, 0, 0, 0], wind_speed_10m: [5, 9, 14, 18, 12], wind_gusts_10m: [8, 36, 26, 15, 20], weather_code: [0, 1, 1, 2, 2] } } }); });
+      pg.on('pageerror', (e) => errors.push(String(e)));
+      await pg.addInitScript(([s2, p2]) => { localStorage.setItem('ditdahdeck.settings.v1', s2); localStorage.setItem('ditdahdeck.plans.v1', p2); }, [JSON.stringify(READY), JSON.stringify([{ id: 'w1', sig: 'POTA', ref: 'US-0001', name: 'Test Park', lat: 33.45, lon: -112.07, grid: 'DM33', start: start.toISOString(), minutes: 120, modes: ['SSB'], comment: '' }])]);
+      await pg.goto(URL); await pg.waitForTimeout(1500);
+      await pg.evaluate("document.getElementById('btnAct').click()"); await pg.waitForTimeout(500);
+      await pg.click('#avTabPlan'); await pg.waitForTimeout(1500);
+      await pg.click('[data-plid="w1"]'); await pg.waitForTimeout(1200);
+      const wx = (await pg.textContent('#plWx').catch(() => '')) ?? '';
+      ok(/Weather/.test(wx) && /°F/.test(wx) && /Gusts to 36 mph/.test(wx) && /Open-Meteo/.test(wx), `schedule: weather for its hours, the gust warning and the credit (${wx.replace(/\s+/g, ' ').slice(0, 140)})`);
+      ok(/latitude=33\.450/.test(asked) && /temperature_unit=fahrenheit/.test(asked), `asked for this place in °F (${asked.slice(0, 120)})`);
+      await ctx.close();
+    }
     // F1–F8 send CW, but never from behind an open window (CW practice above all, which must never key the radio).
     {
       const pg = await page(READY);

@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Unreleased
+- **Weather in Schedules:** the forecast for the activation's place and hours, with warnings for thunderstorms, strong gusts, rain, heat and cold (Open-Meteo).
 - **Contest mode in every mode:** SSB (the bar above the log bar shows what to say) and RTTY and the other keyboard modes (contest macros), as well as CW; dupes per band and mode. Settings → Logging → Contest mode turns it on too.
 - **Backup reminder:** two weeks without a backup or a sync (and the log changed): a bar with Back up now.
 - **Keyboard shortcuts** from any ? help page: the whole list, keys without ⌘/Ctrl too, and change the ones you use most (the menu bar follows).
