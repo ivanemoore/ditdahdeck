@@ -223,6 +223,8 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | **Manual:** a real NanoVNA-H4 (NanoVNA-D and DipStick) and NanoVNA-F V2 (stock, and DipStick test build) sweep, on the Mac and on Android | NanoVNA | Dec 2026 |
 | Towers On The Air: Spothole and cluster spots, TOTA → Towers/Tiles by reference, ADIF MY_SIG/SIG TOTA both ways | `tests/programs.ts` | Dec 2026 |
 | **Manual:** upload a DitDahDeck Towers log file at wwtota.com | wwtota.com | Dec 2026 |
+| USI on Nearby: the KMZ read, kept for a month, islands closest first with qualified/not | `tests/usiislands.ts` | Dec 2026 |
+| **Manual:** Nearby near a real USI island (desktop and Android) lists it | app | Dec 2026 |
 | USI: from cluster comments and Spothole, kept as state + number, worked ME015S counts for ME015, NEW ISLAND | `tests/programs.ts` | Dec 2026 |
 | **Manual:** a USI self-spot through Spothole and through a DX cluster shows on Spothole as USI | Spothole | Dec 2026 |
 | Nearby: references closest first | `tests/spotting.ts` | Dec 2026 |

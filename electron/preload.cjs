@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('ditdahdeckNative', {
   version: process.versions.electron,
   udpSend: (host, port, data) => ipcRenderer.invoke('udp-send', host, port, Array.from(data)),
   httpGet: (url) => ipcRenderer.invoke('http-get', url),
+  httpGetBytes: (url) => ipcRenderer.invoke('http-get-bytes', url),
   httpPost: (url, body, headers) => ipcRenderer.invoke('http-post', url, body, headers),
   httpRequest: (method, url, headers, body) => ipcRenderer.invoke('http-request', method, url, headers, body),
   onSerialPortList: (cb) => ipcRenderer.on('serial-port-list', (_e, list) => cb(list)),

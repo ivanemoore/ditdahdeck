@@ -66,7 +66,9 @@ const RULES: Record<string, { likelyM: number; note: string }> = {
   WWBOTA: { likelyM: 1000, note: 'Within the bunker zone (usually 1 km)' },
   LLOTA: { likelyM: 200, note: 'Within 200 m of the lake shore' },
   HEMA: { likelyM: 200, note: 'Must be at the summit' },
+  Towers: { likelyM: 200, note: 'From the tower or within 200 m of it' },
 };
+const USI_KIND: Record<string, string> = { S: 'Shore island', L: 'Lake island', R: 'River island' };
 
 // ---- Offline copy of the references around a place (for activations without signal) ----
 const OKEY = 'ditdahdeck.refsOffline.v1';
@@ -107,13 +109,17 @@ function offlineNear(lat: number, lon: number, acts: string[]): Record<string, u
 
 export async function nearbyRefs(lat: number, lon: number, programs: string[]): Promise<NearbyRef[]> {
   const d = 0.1; // ≈ 11 km box; Spothole allows up to 2°
-  const acts = programs.filter((p) => p !== 'Tiles');
+  // US Islands: Spothole has no positions for them; they come from USI's own island map (refs/usiislands.ts).
+  const usiP = programs.includes('USI') ? import('../refs/usiislands').then((m) => m.usiIslands()).catch(() => []) : Promise.resolve([]);
+  const acts = programs.filter((p) => p !== 'Tiles' && p !== 'USI');
   let data: unknown;
+  const usi = await usiP;
   try {
+    if (!acts.length) throw new Error('none');
     data = await httpGetJson(`https://spothole.app/api/v3/refs?bbox=${(lon - d).toFixed(4)},${(lat - d).toFixed(4)},${(lon + d).toFixed(4)},${(lat + d).toFixed(4)}&activity=${encodeURIComponent(acts.join(','))}`);
   } catch (e) {
     data = offlineNear(lat, lon, acts);
-    if (!(data as unknown[]).length) throw e; // no signal and nothing saved for this area
+    if (!(data as unknown[]).length && !usi.length && acts.length) throw e; // no signal and nothing saved for this area
   }
   const out: NearbyRef[] = [];
   const seen = new Set<string>();
@@ -128,6 +134,16 @@ export async function nearbyRefs(lat: number, lon: number, programs: string[]): 
       out.push({ sig, ref, name: cleanName(r.name), distM, likely: distM <= rule.likelyM, note: rule.note, lat: r.latitude, lon: r.longitude });
       cache[k(sig, ref)] = { status: 'found', name: cleanName(r.name), lat: r.latitude, lon: r.longitude };
     }
+  }
+  for (const isl of usi) {
+    if (Math.abs(isl.lat - lat) > d || Math.abs(isl.lon - lon) > d * 1.5) continue;
+    const distM = distanceMiles([lat, lon], [isl.lat, isl.lon]) * 1609.344;
+    if (distM > 10_000 || seen.has(`USI|${isl.ref}`)) continue;
+    seen.add(`USI|${isl.ref}`);
+    // The point is the middle of the island: on a big island you can be well away from it and still on it.
+    out.push({ sig: 'USI', ref: isl.ref, name: isl.name, distM, likely: distM <= 300, lat: isl.lat, lon: isl.lon,
+      note: isl.kind ? `${USI_KIND[isl.kind]}: part of the station on the island` : 'Not qualified yet: the first operation needs 15 QSOs and a number from the USI qualifications manager' });
+    cache[k('USI', isl.ref)] = { status: 'found', name: isl.name, lat: isl.lat, lon: isl.lon };
   }
   persist();
   if (programs.includes('Tiles')) {

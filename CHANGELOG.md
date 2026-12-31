@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Unreleased
+- **USI islands on Nearby:** islands within about 10 km, closest first, qualified or not, from USI's island map (kept on the device; the apps only).
 - **Towers On The Air (TOTA):** spots (Spothole and cluster comments), Nearby towers, NEW TOWER, activating, the log file for wwtota.com (MY_SIG TOTA), FT8 CQ TOTA and the program information window. TOTA in ADIF is Towers with a tower reference, Tiles with a grid square.
 - **Nearby** lists references closest first.
 - "Offer a logbook when I start an activation" moved to Settings → Logging → Logbooks.

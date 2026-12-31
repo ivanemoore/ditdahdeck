@@ -486,6 +486,10 @@ whether you've worked them before.
   Spothole or your DX cluster. Activations aren't reported to USI; the first operation from a new island qualifies it
   (15 QSOs, numbered in advance by the qualifications manager) and is reported with the form on usislands.org. A
   schedule's **Open USI calendar** adds the operation to the USI calendar. FT8 "CQ USI" calls are recognised too.
+  **Nearby** lists USI islands within about 10 km too, closest first, from the island map usislands.org publishes for
+  Google Earth (downloaded once a month by the apps and kept on the device, so it works without signal after that;
+  a browser can't fetch it). Each says whether it's a qualified shore, lake or river island, or not qualified yet
+  (the first operation from it then needs 15 QSOs and a number from the USI qualifications manager).
 - **Towers** (Towers On The Air, wwtota.com): lookout towers, references like OKR-1320. Spots come from Spothole and
   from DX cluster comments with TOTA and the reference; Nearby lists towers around you. Activate it like any program
   (from the tower or within 200 m; 13 QSOs on HF, 3 on VHF); the activation log file (Logbook ⋯ → Activation log

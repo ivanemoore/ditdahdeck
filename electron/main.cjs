@@ -217,6 +217,16 @@ ipcMain.handle('http-get', async (_e, url) => {
   return res.text();
 });
 
+// A binary download (the USI island map, a KMZ): https only, at most 20 MB.
+ipcMain.handle('http-get-bytes', async (_e, url) => {
+  if (!/^https:\/\//.test(url)) throw new Error('Only https URLs are allowed');
+  const res = await webFetch(url, { headers: { 'User-Agent': `DitDahDeck/${app.getVersion()}` } });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const buf = new Uint8Array(await res.arrayBuffer());
+  if (buf.length > 20 * 1024 * 1024) throw new Error('Too big');
+  return buf;
+});
+
 ipcMain.handle('http-post', async (_e, url, body, headers) => {
   if (!/^https:\/\//.test(url)) throw new Error('Only https URLs are allowed');
   const res = await webFetch(url, { method: 'POST', body, headers: { ...headers, 'User-Agent': `DitDahDeck/${app.getVersion()}` } });

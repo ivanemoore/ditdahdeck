@@ -41,6 +41,7 @@ interface ElectronBridge {
   onMenu?(cb: (action: string) => void): void;
   /** The shortcuts you changed, for the menu bar (action → keys as in desktop.ts SHORTCUTS). */
   setMenuKeys?(m: Record<string, string>): void;
+  httpGetBytes?(url: string): Promise<ArrayBuffer | Uint8Array>;
   badge?(text: string): void;
   attention?(): void;
   notify?(o: { title: string; body: string; actions?: string[]; tag?: string }): void;
@@ -134,6 +135,24 @@ export async function httpGetJson(url: string): Promise<unknown> {
   const r = await fetch(url, { headers: { Accept: 'application/json' } });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.json();
+}
+
+/** GET a binary file (no CORS limits in the apps). */
+export async function httpGetBytes(url: string): Promise<Uint8Array> {
+  if (platform === 'electron') {
+    const nat = window.ditdahdeckNative!;
+    if (!nat.httpGetBytes) throw new Error('This version of the desktop app can\'t download files: update it');
+    return new Uint8Array(await nat.httpGetBytes(url));
+  }
+  if (platform === 'android') {
+    const http = capPlugin('CapacitorHttp');
+    const res = await http.get({ url, headers: { 'User-Agent': USER_AGENT }, responseType: 'arraybuffer' });
+    if (res.status >= 400) throw new Error(`HTTP ${res.status}`);
+    return typeof res.data === 'string' ? unb64(res.data) : new Uint8Array(res.data as ArrayBuffer);
+  }
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return new Uint8Array(await r.arrayBuffer());
 }
 
 /** GET text (no CORS limits in the apps). */
