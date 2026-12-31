@@ -544,7 +544,9 @@ function digiModeForSpot(sp: Spot): string {
   if (u.startsWith('OLIVIA') || u.startsWith('CONTESTI')) return 'OLIVIA';
   if (u === 'FELDHELL' || u === 'HELL') return 'HELL';
   if (u.startsWith('JS8')) return 'JS8';
-  // Other fldigi modes: through the fldigi bridge.
+  // MFSK16/32 and THOR8–22 are built in; other fldigi modes go through the fldigi bridge.
+  const mf = u.match(/^(MFSK(16|32)|THOR(8|11|16|22))$/);
+  if (mf) { const s = document.querySelector<HTMLSelectElement>('#mfMode'); if (s) { s.value = mf[1]; s.dispatchEvent(new Event('change')); } return 'MFSK'; }
   if (/^(MFSK|DOMINO|DOMX|THOR|MT63|THROB|HELL)/.test(u)) return 'FLDIGI';
   return '';
 }

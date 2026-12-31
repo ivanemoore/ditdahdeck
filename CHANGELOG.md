@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Unreleased
+- **MFSK16, MFSK32 and THOR8–22 built in** (the NBEMS modes): pick MFSK / THOR in the Digital screen's mode menu and the speed beside the waterfall. They used to need fldigi; now they work on the phone too. Ported from fldigi.
 - **Q65 (6 m ionoscatter, EME, rain scatter)** on the Digital screen: pick Q65 and its period and spacing (30A, 60A…). Every signal in the band is decoded at the end of each period, with a-priori decoding for messages to you, and the same answering and logging as FT8. WSJT-X's own Q65 codec runs inside DitDahDeck (compiled to WebAssembly); it decoded the same signals, at the same SNRs, as WSJT-X on 50 test recordings. Frequencies: 50.275, 144.180, 222.065, 432.065. Not yet: averaging over several periods.
 - **MSK144 (meteor scatter, 6 m and 2 m)** on the Digital screen: pick it in the mode menu (WSJT). Pings are decoded anywhere in the 15-second period, with the same answering and logging as FT8; your transmission fills the period at 1500 Hz, as WSJT-X does. Frequencies from WSJT-X's list: 50.260 and 144.150 (50.380 and 144.360 in Region 1), 432.360. A TypeScript port of WSJT-X's MSK144 decoder, checked against WSJT-X's own decodes. Not yet: MSK40 short messages and 30-second periods.
 - **Frequency memories.** ★ beside the frequency: save the one you're on with a name, click one to tune there (with its mode). Grouped by band, synced with the settings.

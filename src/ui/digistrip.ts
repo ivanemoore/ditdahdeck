@@ -15,6 +15,8 @@ import { bindLookMenu, defaultZoom, lookFrom, zoomOf } from '../wfview';
 import { encodePsk31, Psk31Decoder, PSK_BAUDS } from '../digi/psk31';
 import { encodeRtty, RttyDecoder } from '../digi/rtty';
 import { CONTESTIA_MODES, encodeOlivia, OliviaDecoder, OLIVIA_MODES, oliviaName } from '../digi/olivia';
+import { encodeMfsk, MfskDecoder, MFSK_MODES } from '../digi/mfsk';
+import { encodeThor, ThorDecoder, THOR_MODES } from '../digi/thor';
 import { encodeHell, HellDecoder } from '../digi/hell';
 import type { WsprSpot } from '../digi/wsprdec';
 import { nextWsprStart, wattsToDbm, wsprAudio, WSPR_DIALS, WSPR_POWERS, wsprPlan } from '../digi/wspr';
@@ -74,12 +76,12 @@ const S = D.settings;
 const { flash, log, cwPitch, myLatLon, openCallCard, powerOk, renderSpots, setRstDefaults, visibleSpots, SIG_COLORS, qFreq, qMode } = D;
 const save = (_s: Settings) => saveSettings(D.settings());
 const CW_PITCH = 600;
-type WfMode = '' | 'psk' | 'rtty' | 'olivia' | 'hell' | 'fldigi' | 'js8' | 'wspr';
+type WfMode = '' | 'psk' | 'rtty' | 'olivia' | 'mfsk' | 'hell' | 'fldigi' | 'js8' | 'wspr';
 let wfMode: WfMode = '';
 /** The keyboard-mode receiver in use (PSK, RTTY, Olivia or Hell). */
 interface KbdRx { readonly freq: number; quality: number; afc?: boolean; setFreq(hz: number): void; process(x: Float32Array): void }
 let pskDec: KbdRx | null = null;
-const KBD_MODES: WfMode[] = ['psk', 'rtty', 'olivia', 'hell', 'fldigi'];
+const KBD_MODES: WfMode[] = ['psk', 'rtty', 'olivia', 'mfsk', 'hell', 'fldigi'];
 let fld: FldigiBridge | null = null;
 let pskTx: { stop(): void } | null = null;
 let wsprTimer: ReturnType<typeof setTimeout> | null = null;
@@ -104,6 +106,7 @@ const wf: WaterfallStrip = new WaterfallStrip($('#wfCanvas') as HTMLCanvasElemen
     if (!KBD_MODES.includes(wfMode) || !pskDec) return null;
     if (wfMode === 'rtty') { const o = rttyOpts(); return o.shift + 2 * o.baud; }
     if (wfMode === 'olivia') return Number(oliviaMode().bw) || 250;
+    if (wfMode === 'mfsk') return mfskBw();
     if (wfMode === 'hell') return 300;
     return Math.max(60, 2 * (PSK_BAUDS[($('#pskBaud') as HTMLSelectElement).value] ?? 31.25));
   },
@@ -208,7 +211,7 @@ const wfHome = { parent: $('#wfStrip').parentElement!, next: $('#wfStrip').nextE
 async function setDigiOther(m: string | null) {
   const strip = $('#wfStrip') as HTMLElement, sel = $('#wfMode') as HTMLSelectElement;
   if (m && S().ft8Mode) {
-    const wm: WfMode = m.startsWith('PSK') ? 'psk' : m === 'RTTY' ? 'rtty' : m === 'OLIVIA' ? 'olivia' : m === 'HELL' ? 'hell' : m === 'FLDIGI' ? 'fldigi' : m === 'JS8' ? 'js8' : 'wspr';
+    const wm: WfMode = m.startsWith('PSK') ? 'psk' : m === 'RTTY' ? 'rtty' : m === 'OLIVIA' ? 'olivia' : m === 'MFSK' ? 'mfsk' : m === 'HELL' ? 'hell' : m === 'FLDIGI' ? 'fldigi' : m === 'JS8' ? 'js8' : 'wspr';
     if (m.startsWith('PSK')) ($('#pskBaud') as HTMLSelectElement).value = m;
     if (strip.parentElement !== $('#ft8View')) $('#ft8View').insertBefore(strip, $('#ft8View .f8head').nextSibling);
     strip.classList.add('indigi');
@@ -245,6 +248,7 @@ const KBD_HINT: Record<string, string> = {
   psk: 'Click a PSK trace to read it. PSK31 is around 14.070 (20 m) and 7.070 MHz (40 m).',
   rtty: 'RTTY is two steady parallel lines 170 Hz apart: click between them. It\'s around 14.080–14.090 (20 m) and 7.080–7.100 MHz (40 m); the busy blocks at 7.074 and 14.074 are FT8.',
   olivia: 'Click the middle of an Olivia signal (8/250 is the usual one, e.g. 14.072 or 7.072 MHz).',
+  mfsk: 'Click the middle of an MFSK or THOR signal, and pick its speed (MFSK32 and THOR22 are the usual NBEMS ones; ask the net which).',
   hell: 'Click a Feld Hell trace. The text is painted, not decoded: read it in the strip below.',
   fldigi: 'fldigi decodes and sends; click the waterfall to move its carrier. Point fldigi at the radio\'s sound card.',
 };
@@ -261,7 +265,7 @@ $('#wfMode').addEventListener('change', () => {
   if (wfMode !== 'fldigi' && fld) { fld.disconnect(); fld = null; fldUi(); }
   if (KBD_MODES.includes(wfMode)) {
     if (D.radio() && D.st().connected && D.radio()!.caps.modes.includes('DATA-U') && D.st().mode !== 'DATA-U') void D.radio()!.setMode('DATA-U').catch(() => undefined);
-    startKbdDecoder(pskDec?.freq ?? (wfMode === 'olivia' ? 1500 : 1000));
+    startKbdDecoder(pskDec?.freq ?? (wfMode === 'olivia' || wfMode === 'mfsk' ? 1500 : 1000));
     $('#wfInfo').textContent = KBD_HINT[wfMode];
     renderPskMacros();
     if (wfMode === 'fldigi' && !fld) void connectFldigi();
@@ -280,8 +284,8 @@ $('#wfMode').addEventListener('change', () => {
   }
   wf.drawScale();
 });
-['#pskBaud', '#rtShift', '#rtBaud', '#rtRev', '#olMode'].forEach((id) => $(id).addEventListener('change', () => {
-  S().waterfall.kbd = { psk: ($('#pskBaud') as HTMLSelectElement).value, shift: Number(($('#rtShift') as HTMLSelectElement).value), baud: Number(($('#rtBaud') as HTMLSelectElement).value), rev: inp('#rtRev').checked, olivia: ($('#olMode') as HTMLSelectElement).value, hellPx: S().waterfall.kbd?.hellPx, hellDark: S().waterfall.kbd?.hellDark };
+['#pskBaud', '#rtShift', '#rtBaud', '#rtRev', '#olMode', '#mfMode'].forEach((id) => $(id).addEventListener('change', () => {
+  S().waterfall.kbd = { psk: ($('#pskBaud') as HTMLSelectElement).value, shift: Number(($('#rtShift') as HTMLSelectElement).value), baud: Number(($('#rtBaud') as HTMLSelectElement).value), rev: inp('#rtRev').checked, olivia: ($('#olMode') as HTMLSelectElement).value, mfsk: ($('#mfMode') as HTMLSelectElement).value, hellPx: S().waterfall.kbd?.hellPx, hellDark: S().waterfall.kbd?.hellDark };
   save(S());
   if (KBD_MODES.includes(wfMode)) startKbdDecoder(pskDec?.freq ?? 1000);
 }));
@@ -291,12 +295,16 @@ $('#wfMode').addEventListener('change', () => {
   if (k) {
     ($('#pskBaud') as HTMLSelectElement).value = k.psk; ($('#rtShift') as HTMLSelectElement).value = String(k.shift);
     ($('#rtBaud') as HTMLSelectElement).value = String(k.baud); inp('#rtRev').checked = k.rev; ($('#olMode') as HTMLSelectElement).value = k.olivia;
+    if (k.mfsk) ($('#mfMode') as HTMLSelectElement).value = k.mfsk;
   } else ($('#olMode') as HTMLSelectElement).value = '8/250';
 }
 const oliviaMode = () => { const v = ($('#olMode') as HTMLSelectElement).value; const [t, b] = v.replace(/^c/, '').split('/').map(Number); return { tones: t || 8, bw: b || 250, contestia: v.startsWith('c') }; };
+/** MFSK16/32 or THOR8–22, as picked. */
+const mfskName = () => ($('#mfMode') as HTMLSelectElement).value || 'MFSK32';
+const mfskBw = () => { const n = mfskName(); if (MFSK_MODES[n]) return 15 * 8000 / MFSK_MODES[n].symlen; const t = THOR_MODES[n] ?? THOR_MODES.THOR16; return 18 * t.sr * t.ds / t.symlen; };
 const rttyOpts = () => ({ shift: Number(($('#rtShift') as HTMLSelectElement).value) || 170, baud: Number(($('#rtBaud') as HTMLSelectElement).value) || 45.45, reverse: inp('#rtRev').checked });
 /** The mode name for the log bar and ADIF. */
-const kbdLogMode = () => (wfMode === 'js8' ? 'JS8' : wfMode === 'fldigi' ? fldigiLogMode(fld?.modem ?? '') : wfMode === 'psk' ? ($('#pskBaud') as HTMLSelectElement).value : wfMode === 'rtty' ? 'RTTY' : wfMode === 'olivia' ? (oliviaMode().contestia ? 'CONTESTI' : 'OLIVIA') : 'HELL');
+const kbdLogMode = () => (wfMode === 'js8' ? 'JS8' : wfMode === 'fldigi' ? fldigiLogMode(fld?.modem ?? '') : wfMode === 'psk' ? ($('#pskBaud') as HTMLSelectElement).value : wfMode === 'rtty' ? 'RTTY' : wfMode === 'olivia' ? (oliviaMode().contestia ? 'CONTESTI' : 'OLIVIA') : wfMode === 'mfsk' ? (mfskName().startsWith('THOR') ? 'THOR' : 'MFSK') : 'HELL');
 
 // ---- Keyboard modes: receive ----
 // ---- Clear spot for the keyboard modes: the quietest stretch of the waterfall wide enough for the signal ----
@@ -315,6 +323,7 @@ setInterval(() => {
 function kbdWidth(): number {
   if (wfMode === 'rtty') return rttyOpts().shift + 2 * rttyOpts().baud + 40;
   if (wfMode === 'olivia') return oliviaMode().bw + 40;
+  if (wfMode === 'mfsk') return Math.round(mfskBw() + 40);
   if (wfMode === 'hell') return 280;
   return Math.round((PSK_BAUDS[($('#pskBaud') as HTMLSelectElement).value] ?? 31.25) * 2 + 40);
 }
@@ -347,6 +356,10 @@ function startKbdDecoder(hz: number) {
     d.afc = inp('#pskAfc').checked; d.onChar = (ch) => appendPsk(ch, false); pskDec = d;
   } else if (wfMode === 'olivia') {
     const d = new OliviaDecoder(hz, rate, oliviaMode());
+    d.onChar = (ch) => appendPsk(ch, false); pskDec = d;
+  } else if (wfMode === 'mfsk') {
+    const n = mfskName();
+    const d = MFSK_MODES[n] ? new MfskDecoder(hz, rate, MFSK_MODES[n]) : new ThorDecoder(hz, rate, THOR_MODES[n] ?? THOR_MODES.THOR16);
     d.onChar = (ch) => appendPsk(ch, false); pskDec = d;
   } else if (wfMode === 'hell') {
     const d = new HellDecoder(hz, rate, 2);
@@ -477,7 +490,7 @@ function reportKbdSenders(line: string) {
   if (!S().psk.upload || !D.st().connected || !pskDec || wfMode === 'hell') return;
   for (const call of sendersIn(line)) {
     if (call === S().myCall.toUpperCase() || Date.now() - (kbdReported.get(call) ?? 0) < 600_000) continue;
-    const snr = measureSnr(pskDec.freq, wfMode === 'olivia' ? Number(oliviaMode().bw) : wfMode === 'rtty' ? rttyOpts().shift + 100 : 120);
+    const snr = measureSnr(pskDec.freq, wfMode === 'olivia' ? Number(oliviaMode().bw) : wfMode === 'mfsk' ? mfskBw() : wfMode === 'rtty' ? rttyOpts().shift + 100 : 120);
     if (snr === null) continue;
     kbdReported.set(call, Date.now());
     D.psk().add({ call, freqHz: D.st().freqHz + Math.round(pskDec.freq), snr, mode: kbdLogMode(), time: Date.now() });
@@ -586,6 +599,7 @@ async function pskSend(text: string) {
   const rate = 48000;
   const audio = wfMode === 'rtty' ? encodeRtty(text, hz, rate, rttyOpts())
     : wfMode === 'olivia' ? encodeOlivia(` ${text} `, oliviaMode(), hz, rate)
+    : wfMode === 'mfsk' ? (MFSK_MODES[mfskName()] ? encodeMfsk(text, MFSK_MODES[mfskName()], hz, rate) : encodeThor(text, THOR_MODES[mfskName()] ?? THOR_MODES.THOR16, hz, rate))
     : wfMode === 'hell' ? encodeHell(text, hz, rate)
     : encodePsk31(` ${text} `, hz, rate, 0.8, 24, PSK_BAUDS[($('#pskBaud') as HTMLSelectElement).value] ?? 31.25);
   if (wfMode !== 'hell') appendPsk(`\n${text}\n`, true);

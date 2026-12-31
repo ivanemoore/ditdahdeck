@@ -264,7 +264,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
   <section class="wfstrip" id="wfStrip" hidden>
     <div class="wfbar">
       <select id="wfMode" class="sm" aria-label="Waterfall mode" hidden>
-        <option value="">Watch &amp; tune</option><option value="psk">PSK</option><option value="rtty">RTTY</option><option value="olivia">Olivia</option><option value="hell">Feld Hell</option><option value="fldigi">fldigi</option><option value="js8">JS8</option><option value="wspr">WSPR</option>
+        <option value="">Watch &amp; tune</option><option value="psk">PSK</option><option value="rtty">RTTY</option><option value="olivia">Olivia</option><option value="mfsk">MFSK / THOR</option><option value="hell">Feld Hell</option><option value="fldigi">fldigi</option><option value="js8">JS8</option><option value="wspr">WSPR</option>
       </select>
       <span class="wfctl" data-wfm="psk"><select id="pskBaud" class="sm" aria-label="PSK speed"><option value="PSK31">PSK31</option><option value="PSK63">PSK63</option><option value="PSK125">PSK125</option></select></span>
       <span class="wfctl" data-wfm="rtty">
@@ -272,6 +272,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
         <select id="rtBaud" class="sm" aria-label="Speed"><option value="45.45">45.45 bd</option><option value="50">50 bd</option><option value="75">75 bd</option></select>
         <label class="hint inl" title="Swap mark and space (for signals sent upside down)"><input type="checkbox" id="rtRev" /> Rev</label>
       </span>
+      <span class="wfctl" data-wfm="mfsk"><select id="mfMode" class="sm" aria-label="MFSK or THOR speed" title="MFSK32 and THOR22 are the usual NBEMS (flmsg) modes; MFSK16 and THOR16 are slower and more robust"><optgroup label="MFSK"><option>MFSK16</option><option>MFSK32</option></optgroup><optgroup label="THOR"><option>THOR8</option><option>THOR11</option><option>THOR16</option><option>THOR22</option></optgroup></select></span>
       <span class="wfctl" data-wfm="olivia"><select id="olMode" class="sm" aria-label="Olivia or Contestia tones/bandwidth" title="Olivia or Contestia, tones / bandwidth (Olivia 8/250 is the most common on HF)"></select></span>
       <span class="wfctl" data-wfm="fldigi">
         <input id="fldHost" class="sm" style="width:9em" placeholder="127.0.0.1:7362" aria-label="fldigi address" title="Where fldigi runs: this computer (127.0.0.1) or another one on the network, and its XML-RPC port (7362)" />

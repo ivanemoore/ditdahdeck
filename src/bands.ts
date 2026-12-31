@@ -67,6 +67,8 @@ export const OTHER_FREQS: Record<string, { audioHz: number; dials: Record<string
   OLIVIA: { audioHz: 1500, dials: { '160': 1_837_500, '80': 3_581_500, '40': 7_071_500, '30': 10_141_500, '20': 14_071_500, '17': 18_097_500, '15': 21_071_500, '12': 24_921_500, '10': 28_121_500 } },
   // JS8Call's default dial frequencies.
   JS8: { audioHz: 1000, dials: { '160': 1_842_000, '80': 3_578_000, '40': 7_078_000, '30': 10_130_000, '20': 14_078_000, '17': 18_104_000, '15': 21_078_000, '12': 24_922_000, '10': 28_078_000, '6': 50_318_000 } },
+  // MFSK and THOR: no agreed calling frequencies (nets pick their own), so tune by hand.
+  MFSK: { audioHz: 1500, dials: {} },
   HELL: { audioHz: 1000, dials: { '160': 1_842_500, '80': 3_579_000, '40': 7_079_000, '30': 10_137_000, '20': 14_062_000, '17': 18_099_000, '15': 21_062_000, '12': 24_923_000, '10': 28_062_000 } },
 };
 /** The table for a Digital-screen mode name (PSK31/63/125 share PSK's). WSPR's is in digi/wspr.ts. */

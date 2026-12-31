@@ -590,7 +590,7 @@ async function main() {
       await pg.click('#btnDemo'); await pg.waitForTimeout(1200);
       await pg.selectOption('#opMode', 'digi'); await pg.waitForTimeout(800);
       const modes = await pg.$$eval('#f8Mode option', (o) => o.map((x) => (x as HTMLOptionElement).value).join(','));
-      ok(modes === 'FT8,FT4,MSK144,Q65,PSK31,PSK63,PSK125,RTTY,OLIVIA,HELL,FLDIGI,JS8,WSPR', `mode menu: ${modes}`);
+      ok(modes === 'FT8,FT4,MSK144,Q65,PSK31,PSK63,PSK125,RTTY,OLIVIA,MFSK,HELL,FLDIGI,JS8,WSPR', `mode menu: ${modes}`);
       await pg.selectOption('#f8Mode', 'MSK144'); await pg.waitForTimeout(500);
       const mskBands = await pg.$$eval('#f8Band option', (o) => o.map((x) => x.textContent).join('|'));
       ok(/6m · 50\.26/.test(mskBands), `MSK144: its frequencies in the band menu (${mskBands})`);
@@ -649,6 +649,8 @@ async function main() {
       await pg.selectOption('#opMode', 'digi'); await pg.waitForTimeout(1500);
       const fr = await pg.evaluate(() => document.querySelector('.freq')!.textContent!.replace(/[^0-9]/g, '').replace(/^0+/, ''));
       ok(fr.startsWith('7074'), `Digital after changing band in CW stays on the new band (${fr})`);
+      await pg.selectOption('#f8Mode', 'MFSK'); await pg.waitForTimeout(500);
+      ok(await pg.isVisible('#mfMode') && /MFSK32|THOR22/.test(await pg.$$eval('#mfMode option', (o) => o.map((x) => x.textContent).join(','))), 'MFSK / THOR: its speed menu shows');
       await pg.context().close();
     }
     // ---- Find my radio: a fake serial port that answers like an FT-991A, only at 4800 baud ----

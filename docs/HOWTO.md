@@ -827,7 +827,7 @@ call to answer it, CQ, auto-sequencing and logging.
 The decoders are ports of WSJT-X's (Q65's codec is WSJT-X's own code, compiled to WebAssembly) and give the same
 decodes as WSJT-X on its own test signals.
 
-### Other digital modes: PSK, RTTY, Olivia, Contestia, Feld Hell, fldigi and WSPR
+### Other digital modes: PSK, RTTY, Olivia, Contestia, MFSK, THOR, Feld Hell, fldigi and WSPR
 These are on the Digital screen too: pick one from the mode menu at the top left, where FT8 and FT4 are. The FT8
 controls give way to a waterfall, that mode's settings, the received text and a box to type in. Pick FT8 or FT4
 again to go back.
@@ -837,8 +837,9 @@ again to go back.
 | **PSK31 / 63 / 125** | – | Click a trace. It locks on to the centre, and **AFC** keeps it there. |
 | **RTTY** | shift (170 Hz usual), speed (45.45 baud usual), **Rev** | Click between the two tones. Tick **Rev** if you get gibberish. |
 | **Olivia / Contestia** | Olivia or Contestia, tones/bandwidth (Olivia 8/250 usual) | Click the middle of the signal. Text comes out a block at a time, a few seconds behind. Contestia is about twice as fast as Olivia with the same tones and bandwidth, but upper case only. |
+| **MFSK / THOR** | MFSK16, MFSK32, THOR8, THOR11, THOR16, THOR22 | The NBEMS modes (emergency traffic with flmsg): ask the net which one; MFSK32 and THOR22 are the usual ones. Click the middle of the signal. THOR doesn't mind being a little off frequency or drifting; MFSK follows the signal (AFC). Text shows a couple of seconds behind (it goes through an interleaver and the error correction). Built in, so it works on the phone too; no fldigi needed. Not supported: pictures and THOR's secondary (idle) text. |
 | **Feld Hell** | – | Click the trace. Hell isn't decoded: the text is painted, usually twice, one above the other. Read it there; it's painted like a page, line after line, and stays blank while nothing is sent. The menus next to Clear make the text Small, Medium or Large and the page paper-white or dark. |
-| **fldigi…** | fldigi's address, its mode, **Key radio** | Every other fldigi mode (MFSK, DominoEX, THOR, Throb, MT63, the other Hell modes and more) through a running fldigi. See below. |
+| **fldigi…** | fldigi's address, its mode, **Key radio** | Every other fldigi mode (the other MFSK and THOR speeds, DominoEX, Throb, MT63, the other Hell modes and more) through a running fldigi. See below. |
 | **WSPR** | power, **Start beacon**, **Decode**, **Upload** | **Decode** records every even minute and lists the stations heard (call, grid, power, SNR, distance). Click a call for its page. **Upload** reports them to WSPRnet (needs your callsign and grid; leave it off if WSJT-X is already uploading from this radio). The beacon sends the same messages WSJT-X does: a plain call with a 4-character grid every time; with a 6-character grid (DM43cf) it alternates call + 4-character grid with a short message carrying the full grid; a call with a prefix or suffix (K7STY/P, PJ4/K7STY) alternates the full call with the 6-character grid. Decoding shows all of these; a call shown as `<...>` fills in once that station's other message is heard. |
 
 ![RTTY on the Digital screen: a station calling, the reply sent with Answer, and their name and QTH filled in on the Working line](howto/34-keyboard.png)
