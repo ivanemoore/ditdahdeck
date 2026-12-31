@@ -42,6 +42,8 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
         <button class="sm" data-tune="1" aria-label="Up">${icon('up')}</button>
         <button class="sm" data-tune="-1" aria-label="Down">${icon('down')}</button>
       </div>
+      <button type="button" class="sm membtn" id="btnMem" title="Frequency memories: save the frequency you're on, or tune to one you saved" aria-label="Frequency memories">★</button>
+      <div class="menu sfmenu memmenu" id="memMenu" hidden></div>
       <button class="sm backfreq" id="btnBackFreq" hidden title="Back to where you were before clicking spots">${icon('back')} <span id="backFreqVal"></span></button>
     </div>
     <select id="opMode" class="sm opmode" aria-label="SSB, CW or Digital" title="SSB, CW or Digital: sets the radio's mode and frequency, the spot filter and the screen"><option value="ssb">SSB</option><option value="cw">CW</option><option value="digi">Digital</option><option value="" hidden>—</option></select>

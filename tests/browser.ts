@@ -697,6 +697,23 @@ async function main() {
       ok(/set to 3 minutes/.test((await pg.textContent('#logHint')) ?? ''), 'Set 3 min: set over CAT and read back');
       await pg.context().close();
     }
+    // Frequency memories: save where you are, tune away, recall.
+    {
+      const pg = await page(READY);
+      await pg.click('#btnDemo'); await pg.waitForTimeout(1200);
+      const f0 = (await pg.textContent('#freq')) ?? '';
+      await pg.click('#btnMem'); await pg.waitForTimeout(200);
+      await pg.fill('#memName', 'My spot'); await pg.click('#memMenu [data-msave]'); await pg.waitForTimeout(200);
+      ok(/My spot/.test((await pg.textContent('#memMenu')) ?? ''), 'Memories: saved with its name, listed under its band');
+      await pg.keyboard.press('Escape');
+      await pg.click('[data-tune="1"]'); await pg.click('[data-tune="1"]'); await pg.waitForTimeout(500);
+      ok(((await pg.textContent('#freq')) ?? '') !== f0, 'tuned away');
+      await pg.click('#btnMem'); await pg.waitForTimeout(200);
+      await pg.click('#memMenu [data-mgo]'); await pg.waitForTimeout(700);
+      ok(((await pg.textContent('#freq')) ?? '') === f0, `Memories: a click tunes back (${f0})`);
+      ok((await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')!).memories?.length)) === 1, 'Memories are kept in the settings (so they sync)');
+      await pg.context().close();
+    }
     // CW contest bar, JS8 messages, guided tours.
     {
       const pg = await page({ ...READY, opMode: 'cw' });

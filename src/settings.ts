@@ -110,6 +110,8 @@ export interface Settings {
   offerActBooks?: boolean;
   /** The offer to set the radio's own TX time-out timer: 'never', or when "Not now" was pressed (ms). */
   totOffer?: 'never' | number;
+  /** Frequency memories (★ beside the frequency). */
+  memories?: import('./memories').FreqMemory[];
   /** The wrap-up window after an event or contest you made QSOs in (unset = on). */
   wrapups?: boolean;
   /** How often the radio is read: fast 200 ms, normal (the radio's default), slow 500 ms, very slow 1 s. */

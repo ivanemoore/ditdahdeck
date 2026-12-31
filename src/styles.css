@@ -2272,3 +2272,12 @@ dialog label.ck input[type=checkbox] { width: auto; margin: 0; flex: none; }
 .lbacts { display: flex; flex-direction: column; gap: 4px; }
 .lbactrow .lbactrm { align-self: flex-end; }
 .lbact .lbactadd { margin: 4px 0 6px; }
+
+/* Frequency memories */
+.membtn { min-height: 36px; padding: 0 10px; font-size: 16px; color: var(--warn, #e0b341); }
+.memmenu .memsave { display: flex; gap: 6px; padding: 4px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.memmenu .memsave input { flex: 1; min-width: 0; }
+.memmenu .memband { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; padding: 6px 8px 2px; }
+.memmenu .memrow { display: flex; align-items: center; gap: 4px; }
+.memmenu .memrow .menuitem { flex: 1; justify-content: space-between; }
+.memmenu .memrow.here .menuitem b { color: var(--good); }
