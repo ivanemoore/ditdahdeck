@@ -304,6 +304,7 @@ const freqEl = $('#freq');
 freqEl.addEventListener('dblclick', () => openKeypad());
 const openKeypad = () => showKeypad({
   connected: () => !!radio && !!st.connected, freqHz: () => st.freqHz,
+  notConnected: () => flash('Connect the radio (or press Demo) to type a frequency: there\'s nothing to tune yet', true),
   setFrequency: (hz) => void radio?.setFrequency(hz).catch((e: Error) => log('err', e.message)),
   bands: () => [...($('#rigBand') as HTMLSelectElement).options].map((o) => o.value).filter(Boolean),
   pickBand: (b) => { const sel = $('#rigBand') as HTMLSelectElement; sel.value = b; sel.dispatchEvent(new Event('change')); },
@@ -312,7 +313,7 @@ const openKeypad = () => showKeypad({
 /** Type a frequency straight into the display: MHz (14.074) or kHz (14074); Enter tunes, Esc or clicking away cancels. */
 function editFreqInline() {
   if (document.querySelector('.freqedit')) return;
-  if (!radio || !st.connected) { openKeypad(); return; } // no radio: the number pad says why
+  if (!radio || !st.connected) { flash('Connect the radio (or press Demo) to type a frequency: there\'s nothing to tune yet', true); return; }
   const box = document.createElement('input');
   box.className = 'freqedit mono';
   box.setAttribute('aria-label', 'Frequency (MHz or kHz)');
@@ -323,6 +324,9 @@ function editFreqInline() {
   (freqEl.offsetParent ?? document.body).append(box);
   freqEl.classList.add('editing');
   box.focus(); box.select();
+  // The click that opened it can still move the focus as it ends (seen on a Mac): take it back for a moment.
+  const opened = performance.now();
+  requestAnimationFrame(() => { if (document.activeElement !== box && box.isConnected) { box.focus(); box.select(); } });
   let done = false;
   const finish = (go: boolean) => {
     if (done) return;
@@ -337,7 +341,10 @@ function editFreqInline() {
     if (e.key === 'Enter') { e.preventDefault(); finish(true); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
   });
-  box.addEventListener('blur', () => finish(false));
+  box.addEventListener('blur', () => {
+    if (performance.now() - opened < 300) { setTimeout(() => { if (!done && box.isConnected) { box.focus(); box.select(); } }, 0); return; }
+    finish(false);
+  });
 }
 freqEl.title = 'Click to type a frequency (MHz or kHz). Scroll or drag a digit up and down to tune by it; ⌘/Ctrl-click a digit to make it the step for the arrow keys.';
 /** CW, data or phone: what you'd be sending now (the radio's mode, and whether you're on the Digital screen). */
@@ -382,7 +389,8 @@ const SIDE_PX = 14;
 freqEl.addEventListener('pointerdown', (e) => {
   const d = (e.target as HTMLElement).closest<HTMLElement>('.d');
   const touch = e.pointerType === 'touch';
-  if (!d && !touch) return;
+  if (e.button > 0) return;
+  // A mouse click anywhere on the display types a frequency, the dots and gaps between digits included.
   freqEl.setPointerCapture(e.pointerId);
   drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, place: d ? Number(d.dataset.place) : step, acc: 0, moved: false, side: null, touch, hold: 0 };
   if (touch) drag.hold = window.setTimeout(() => { if (drag && !drag.moved) { drag.moved = true; phone?.buzz('log'); openKeypad(); } }, 550);

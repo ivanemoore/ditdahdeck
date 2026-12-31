@@ -202,4 +202,5 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | Guided tours: offered in help, start, Next, Esc leaves, Resume comes back at the step | `tests/browser.ts` | Dec 2026 |
 | Trips: nights on the way order the route, restart the times next morning, and are saved | `tests/tripnights.ts` | Dec 2026 |
 | Licences: CA/UK/NZ privileges, UK power limits, US Pacific 40 m phone, split spots answerable | `tests/spotpriv.ts` | Dec 2026 (K7STY): 7.085 shown as outside for a US Extra on a NZ spot |
+| **Bug:** a click anywhere on the frequency (dots and gaps too) opens the typing box with the focus; typing and Enter tunes; with no radio it says to connect | `tests/browser.ts` | Dec 2026 (K7STY): clicking the frequency didn't let him type |
 | Download US database (FCC): progress from the start, and a failure's reason kept on screen and in the diagnostics | `tests/browser.ts` | Dec 2026 (K7STY, Android): OK, then nothing — the failure was overwritten by "No offline callsign database yet" |

@@ -14,8 +14,8 @@ export interface KeypadDeps {
 /** Typed frequency → Hz: MHz below 1000 (14.074), kHz below a million (14074), else Hz. 0 when it isn't a number. */
 export const typedHz = (v: string) => { const n = Number(v.replace(',', '.')); return !n ? 0 : Math.round(n < 1000 ? n * 1e6 : n < 1e6 ? n * 1e3 : n); };
 /** A number pad for the frequency (big keys for a touch screen; typing works too). */
-export function showKeypad(d: KeypadDeps) {
-  if (!d.connected()) return;
+export function showKeypad(d: KeypadDeps & { notConnected?: () => void }) {
+  if (!d.connected()) { d.notConnected?.(); return; }
   let dlg = document.getElementById('dlgKeypad') as HTMLDialogElement | null;
   if (!dlg) {
     dlg = document.createElement('dialog');

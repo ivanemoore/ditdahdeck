@@ -663,6 +663,26 @@ async function main() {
         `Find my radio: FT-991A at 4800 baud fills in Settings (${await pg.innerText('#sFindNote')})`);
       await ctx.close();
     }
+    // Click the frequency to type one: anywhere on it (the dots too), and typing tunes. Not connected: says so.
+    {
+      const pg = await page(READY);
+      const fb = (await (await pg.$('#freq'))!.boundingBox())!;
+      await pg.mouse.click(fb.x + fb.width / 2, fb.y + fb.height / 2); await pg.waitForTimeout(200);
+      ok(/Connect the radio/.test((await pg.textContent('#logHint')) ?? ''), 'Clicking the frequency with no radio says to connect');
+      await pg.click('#btnDemo'); await pg.waitForTimeout(1200);
+      const bb = (await (await pg.$('#freq'))!.boundingBox())!;
+      let opened = 0, tries = 0;
+      for (let x = bb.x + 3; x < bb.x + bb.width - 3; x += 6) {
+        tries++;
+        await pg.mouse.click(x, bb.y + bb.height / 2); await pg.waitForTimeout(50);
+        if (await pg.evaluate("document.activeElement?.classList.contains('freqedit')")) { opened++; await pg.keyboard.press('Escape'); await pg.waitForTimeout(30); }
+      }
+      ok(opened === tries, `A click anywhere on the frequency opens the box, focused (${opened} of ${tries})`);
+      await pg.mouse.click(bb.x + 5, bb.y + bb.height / 2); await pg.waitForTimeout(100);
+      await pg.keyboard.type('7.074'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(800);
+      ok(((await pg.textContent('#freq')) ?? '').includes('7.074'), 'Typing 7.074 and Enter tunes there');
+      await pg.context().close();
+    }
     // CW contest bar, JS8 messages, guided tours.
     {
       const pg = await page({ ...READY, opMode: 'cw' });

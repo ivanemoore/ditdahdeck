@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Unreleased
+- **Fixed: clicking the frequency to type one.** A click on the dots or the gaps between digits did nothing; now a click anywhere on it opens the box, and it keeps the focus. With no radio connected it says to connect (it used to do nothing).
 - **CW contest / run mode.** Tick **Contest** in the CW strip and pick the contest: your exchange with a serial number that counts up, contest keys on F1–F8 (CQ, EXCH, TU, MY, HIS, B4, AGN, NR?), Enter sends, a **DUPE** warning for a call already worked on the band and mode, and both exchanges and the contest logged with each QSO (STX, SRX, CONTEST_ID).
 - **JS8 messages.** Messages sent to you are kept (Messages in the JS8 bar), with Reply. A relay asked of you gets a **Relay to …** button. **Keep for them** holds a message for a station until it's heard, then you send it. **Heartbeat every** 10–60 minutes in Settings → Digital → JS8 (off by default; only when idle).
 - **Guided tours** from the ? help: Getting around, CW, Digital (FT8) and Activating. They point at the real buttons, can be skipped, and resume where you stopped.
