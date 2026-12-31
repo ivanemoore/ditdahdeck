@@ -31,7 +31,7 @@ const glob = (pat: string, s: string) => {
   return p.endsWith('*') ? s.startsWith(p.slice(0, -1)) : s === p;
 };
 
-export interface AlertCtx { newDxcc: (call: string) => boolean; newPark: (ref: string) => boolean }
+export interface AlertCtx { newDxcc: (call: string) => boolean; newPark: (ref: string) => boolean; /** The to-chase reference a spot carries (chase.ts), or null. */ chased?: (sp: Spot) => string | null }
 
 /** Why this spot is interesting, or '' if it isn't. */
 /** Which sound group a reason belongs to. */
@@ -41,6 +41,8 @@ export function alertReason(sp: Spot, a: AlertSettings, ctx: AlertCtx): string {
   if (sp.qrt) return '';
   const call = sp.call.toUpperCase();
   if (a.calls.some((p) => glob(p, call))) return `Watched call ${call}`;
+  const ch = ctx.chased?.(sp);
+  if (ch) return `To chase ${ch}`;
   const ref = sp.refs.find((r) => a.refs.some((p) => glob(p, r.id.toUpperCase())));
   if (ref) return `Watched ref ${ref.id}`;
   if (a.newPark && sp.sigs.includes('POTA')) { const np = sp.refs.find((r) => /^[A-Z0-9]{1,4}-\d{4,5}$/.test(r.id) && ctx.newPark(r.id)); if (np) return `New park ${np.id}`; }

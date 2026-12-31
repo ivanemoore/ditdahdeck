@@ -227,6 +227,7 @@ function fillSettingsForm() {
   inp('#sProfName').value = D.settings.activeProfile;
   updateRigNote();
   void fillAudio();
+  renderChaseList();
   inp('#alCalls').value = D.settings.alerts.calls.join(', '); inp('#alRefs').value = D.settings.alerts.refs.join(', ');
   inp('#alProgs').value = D.settings.alerts.programs.join(', ');
   inp('#alNewPark').checked = D.settings.alerts.newPark; inp('#alNewDxcc').checked = D.settings.alerts.newDxcc;
@@ -1180,6 +1181,18 @@ $('#actRows').addEventListener('click', (e) => {
   if (del) { del.closest('.actrow')!.remove(); if (!document.querySelector('.actrow')) renderActRows([]); }
 });
 
+/** Settings → Alerts: the to-chase list, each with ✕. */
+function renderChaseList() {
+  const l = D.settings.chase ?? [];
+  const el = $('#alChase');
+  el.innerHTML = l.length ? l.map((c: import('../chase').ChaseRef) => `<span class="chip">${c.sig} <b class="mono">${c.ref.replace(/[&<>"]/g, '')}</b>${c.name ? ` ${c.name.replace(/[&<>"]/g, '')}` : ''} <button type="button" class="mini" data-unchase="${c.sig}|${c.ref}" aria-label="Take off">✕</button></span>`).join(' ') : '<i class="hint">none yet</i>';
+}
+$('#alChase').addEventListener('click', (e) => {
+  const k = (e.target as HTMLElement).closest<HTMLElement>('[data-unchase]')?.dataset.unchase;
+  if (!k) return;
+  D.settings.chase = (D.settings.chase ?? []).filter((c: import('../chase').ChaseRef) => `${c.sig}|${c.ref}` !== k); save(D.settings); renderChaseList();
+});
+
   return {
     applyDisplay,
     get dlg() { return dlg; },
@@ -1207,4 +1220,5 @@ function bindRegion() {
   regionBound = true;
   document.getElementById('sGrid')?.addEventListener('input', autoRegionLabel);
 }
+
 

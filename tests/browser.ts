@@ -714,6 +714,20 @@ async function main() {
       ok((await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')!).memories?.length)) === 1, 'Memories are kept in the settings (so they sync)');
       await pg.context().close();
     }
+    // To chase: ☆ beside a NEW reference adds it; the activation strip's goal follows the programs.
+    {
+      const pg = await page({ ...READY, activations: [{ sig: 'SOTA', ref: 'W7A/MN-001' }] });
+      await pg.evaluate(`window.__setSpots([{ id: 'c1', call: 'N0XYZ', freqHz: 14062000, mode: 'CW', sig: 'POTA', sigs: ['POTA'], time: Date.now(), source: 'test', comment: '',
+        refs: [{ id: 'US-0001', name: 'Test Park', sig: 'POTA' }] }])`);
+      await pg.waitForTimeout(400);
+      ok(await pg.isVisible('#spotRows [data-chase]'), 'To chase: ☆ beside a NEW reference');
+      await pg.click('#spotRows [data-chase]'); await pg.waitForTimeout(200);
+      const ch = await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')!).chase?.map((c: { ref: string }) => c.ref).join());
+      ok(ch === 'US-0001' && (await pg.textContent('#spotRows [data-chase]')) === '★', `To chase: added, shown as ★ (${ch})`);
+      ok((await pg.textContent('#actGoal')) === '4', 'Activation strip: the goal follows the program (SOTA 4)');
+      ok(/⏱ 0:0\d/.test((await pg.textContent('#actTimer')) ?? ''), 'Activation strip: time on site starts at 0:00');
+      await pg.context().close();
+    }
     // CW contest bar, JS8 messages, guided tours.
     {
       const pg = await page({ ...READY, opMode: 'cw' });

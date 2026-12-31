@@ -73,6 +73,7 @@ import { cwHelp, showHelp, ssbHelp } from './ui/help';
 import { setTourScreens } from './ui/tour';
 import { checkTot, watchTot } from './ui/totoffer';
 import { initMemMenu } from './ui/memmenu';
+import { chasedOn, pruneWorked } from './chase';
 import { Sidetone } from './cw/sidetone';
 import type { CwRecorder } from './ui/practice';
 import { initRigAuto, opModeKey } from './rigauto';
@@ -1132,10 +1133,14 @@ function checkEventAlerts() {
 }
 function checkAlerts() {
   checkEventAlerts();
+  if (settings.chase?.length) { // worked one? off the to-chase list
+    const r = pruneWorked(settings.chase, allQsos());
+    if (r.worked.length) { settings.chase = r.left; save(settings); flash(`Worked ${r.worked.map((c) => c.ref).join(', ')}: off your to-chase list`); }
+  }
   const a = settings.alerts;
-  if (!a.calls.length && !a.refs.length && !a.programs.length && !a.newDxcc && !a.newPark) return;
+  if (!a.calls.length && !a.refs.length && !a.programs.length && !a.newDxcc && !a.newPark && !settings.chase?.length) return;
   if (a.newDxcc) void loadDxcc();
-  const hits = alerter.check(spots.filter((sp) => Date.now() - sp.time < 15 * 60_000), a, { newDxcc: isNewDxcc, newPark: isNewPark }, (hz) => bandOf(hz)?.name ?? '');
+  const hits = alerter.check(spots.filter((sp) => Date.now() - sp.time < 15 * 60_000), a, { newDxcc: isNewDxcc, newPark: isNewPark, chased: (sp) => chasedOn(settings.chase, sp)?.id ?? null }, (hz) => bandOf(hz)?.name ?? '');
   for (const { sp } of hits) alertedIds.add(sp.id);
   if (!hits.length) return;
   const text = hits.slice(0, 3).map(({ sp, why }) => `${sp.call} ${(sp.freqHz / 1000).toFixed(1)} ${sp.mode} — ${why}`).join('\n');

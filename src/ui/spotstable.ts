@@ -8,6 +8,7 @@ import { applyHide, defaultHide, hideCount, isPotaRef, type HideCtx, type Worked
 import { dxccOf, loadDxcc } from '../dxcc';
 import { eventsFor, isActive } from '../events';
 import { alertReason } from '../alerts';
+import { isChased, toggleChase } from '../chase';
 import { save, rigInfo, activeRefs, type Settings } from '../settings';
 import { fmtDist, toUnit } from '../units';
 import { icon } from './icons';
@@ -446,6 +447,14 @@ function visibleSpots(): Spot[] {
   return list.sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir; });
 }
 
+/** ☆ beside a NEW reference (or ★ on one you're chasing): click to add it to the to-chase list, or take it off. */
+function chaseBtn(sp: Spot): string {
+  if (sp.sig === 'DX' || !sp.refs.length) return '';
+  const r = sp.refs.find((x) => isChased(D.settings.chase, x.sig ?? sp.sig, x.id)) ?? sp.refs.find((x) => D.isNewRef(x.id, x.sig ?? sp.sig));
+  if (!r) return '';
+  const on = isChased(D.settings.chase, r.sig ?? sp.sig, r.id);
+  return ` <button class="mini chasebtn${on ? ' on' : ''}" data-chase="${esc(sp.id)}" data-chaseref="${esc(r.id)}" data-chasesig="${esc(r.sig ?? sp.sig)}" title="${on ? `On your to-chase list: click to take ${esc(r.id)} off` : `Chase ${esc(r.id)}: an alert whenever it's spotted, until it's in your log`}" aria-label="${on ? 'Chasing' : 'Chase'}">${on ? '★' : '☆'}</button>`;
+}
 function renderSpots() {
   renderFilters();
   D.updateP2pChip();
@@ -483,7 +492,7 @@ function renderSpots() {
       <td class="mono fq" style="--bc:${bandColor(sp.freqHz)}">${(sp.freqHz / 1000).toFixed(1)}</td>
       <td><span class="mb m-${modeClass(sp.mode)}">${esc(sp.mode || '?')}</span></td>
       <td>${sp.sig !== 'DX' ? sp.sigs.map((x) => `<span class="sb" data-proginfo="${esc(x)}" title="What is ${esc(x)}?" style="--c:${D.SIG_COLORS[x] ?? '#8b9bab'}">${esc(x)}</span>`).join(' ') : '<span class="dim">DX</span>'}</td>
-      <td class="mono">${esc(ref)}${D.spotTags(sp)}${split ? ' <b class="tag split" title="They\'re listening elsewhere (split): answer where your licence allows">split</b>' : ''}</td>
+      <td class="mono">${esc(ref)}${chaseBtn(sp)}${D.spotTags(sp)}${split ? ' <b class="tag split" title="They\'re listening elsewhere (split): answer where your licence allows">split</b>' : ''}</td>
       <td class="wide ell">${esc(name)}</td>
       <td class="ell dim">${esc(sp.location ?? '')}</td>
       <td class="mono dim">${d === null ? '' : Math.round(toUnit(d, D.settings.units))}</td>
@@ -509,6 +518,16 @@ function renderSpots() {
 $('.spots-pane').addEventListener('click', (e) => {
   const lg = (e.target as HTMLElement).closest<HTMLElement>('[data-logspot]');
   if (lg) { e.stopPropagation(); const sp = spotById(lg.dataset.logspot); if (sp) D.openLogWindow(sp); return; }
+  const ch = (e.target as HTMLElement).closest<HTMLElement>('[data-chase]');
+  if (ch) {
+    e.stopPropagation();
+    const sp = spotById(ch.dataset.chase), sig = ch.dataset.chasesig!, ref = ch.dataset.chaseref!;
+    const was = isChased(D.settings.chase, sig, ref);
+    D.settings.chase = toggleChase(D.settings.chase, { sig, ref, name: sp?.refs.find((r) => r.id === ref)?.name });
+    save(D.settings); renderSpots();
+    D.flash(was ? `${ref} is off your to-chase list` : `Chasing ${ref}: you'll get an alert whenever it's spotted (Settings → Spots & alerts → Alerts lists them)`);
+    return;
+  }
   const hide = (e.target as HTMLElement).closest<HTMLElement>('[data-hide]');
   if (hide) { e.stopPropagation(); D.hiddenCalls.add(hide.dataset.hide!); renderSpots(); return; }
   const row = (e.target as HTMLElement).closest<HTMLElement>('[data-spot]');

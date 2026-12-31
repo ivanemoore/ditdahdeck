@@ -897,6 +897,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow">Watch references <input id="alRefs" placeholder="US-1061, W7A/*, KFF-*" autocapitalize="characters" /></label>
       <label class="grow">Any spot from <input id="alProgs" placeholder="SOTA, WWBOTA" /></label>
     </div>
+    <div class="chaselist"><span class="hint">To chase (☆ beside a reference in the spot list; alerted when spotted, taken off once worked):</span> <span id="alChase"></span></div>
     <div class="row">
       <label><span><input type="checkbox" id="alNewPark" /> Parks I haven't hunted</span></label>
       <label><span><input type="checkbox" id="alNewDxcc" /> New DXCC entities</span></label>
