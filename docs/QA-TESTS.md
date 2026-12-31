@@ -16,10 +16,18 @@ month. Automate it whenever possible: a unit test in `tests/` (picked up by `npm
 | `npm test` | Every unit test file in `tests/` | Before every commit (CI runs it on every push) |
 | `npm run build`, then `npm run test:browser` | The app in a real browser: setup, logging, settings, Digital modes, CW keying, Hound, JS8… | Before every push (CI) |
 | `npm run build`, then `npm run test:layout` | Desktop, tablet and phone sizes, with the draggable borders at their extremes: nothing covers a control, and nothing scrolls sideways | Before every push (CI) |
+| `npm run build`, then `npm run test:macfit` (on Linux: `xvfb-run -a npm run test:macfit`) | The desktop app itself (Electron) at Mac window sizes (1024 × 700, 1280 × 800, 1470 × 920): every screen and window checked for cut-off text and menus, wrapped button labels, windows off the screen and controls off the edge. About 15 minutes | Before a release, and after changing a window or the Mac app. Not in CI (it needs the desktop app) |
+| `npm run build`, then `npm run shots -- /tmp/shots` | Makes the How-To and store screenshots (Activate, Trips, Schedules, JS8, phone) with made-up spots, routes and weather; nothing real is reached | When a screen in the How-To changes: look them over, then copy them into `docs/howto/` or `docs/store/screenshots/` |
 | The **Manual** rows below | On the bench or on the air | Before a release, and after changing that area |
 
 Set `CHROMIUM_PATH` to use an installed Chrome for the browser tests. `LAYOUT_SHOTS=/some/folder npm run
 test:layout` also saves a screenshot of every layout scene to look over.
+
+`npm run test:macfit` saves a picture of every screen at every size to `/tmp/macfit` (or the folder you name after
+`--`: `npm run test:macfit -- ~/Desktop/macfit`). `SCENES=settings-display,digi-RTTY npm run test:macfit` checks only
+those screens (the names are in `tests/macfit.ts`). It starts its own copy of the app with a fresh profile, so your
+settings and log are never touched. `SHOTS=trip,schedules npm run shots -- /tmp/shots` makes only those
+screenshots (the names are `js8`, `activate`, `trip` and `schedules`).
 
 ## Layout and display
 
@@ -146,7 +154,7 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | Activate tabs: opens on Log; Nearby lists references around the grid with the current one marked; Add (n-fer) adds it and goes back to Log; the tab comes back | browser test; `tests/actnearby.ts` (program links, history, buttons) | Dec 2026: asked for |
 | **Manual:** Activate on a 390–412 px phone: call, reports and Log fit on the first screen with the calls waiting just below; More fields unfolds the rest | `tests/shots.ts` renders it | Dec 2026: asked for |
 | A waterfall click right after switching to RTTY lands on the centred frequency (the view is worked out before the click is turned into a frequency) | browser test (RTTY decodes: clicks the middle at once) | Dec 2026: the RTTY browser test failed now and then on GitHub (Dependabot minimatch PR) |
-| How-to and store screenshots match the app | `tests/shots.ts` regenerates the JS8 ones (desktop and phone); check the others after UI changes | Dec 2026 review: band label, duplicate look button and the strip bar were out of date |
+| How-to and store screenshots match the app | `npm run shots` regenerates JS8 (desktop and phone), Activate, Trips and Schedules; check the others after UI changes | Dec 2026 review: band label, duplicate look button and the strip bar were out of date |
 | Waterfall scale labels never overlap (edge labels clamped on screen skip a neighbour they'd hit) | **Manual / screenshot:** JS8 on a 390 px phone with the waterfall centred | Dec 2026 review: "14077.514078.0" at the left edge |
 | The band menu in the rig bar shows the whole "20m · 14.074"; the Digital icon row fits one line on a 390 px phone | **Manual / screenshot** at 1400 px and 390 px | Dec 2026 review |
 | FT8: calling a busy station with someone else in the line works them meanwhile; the busy one waits at the front, marked busy | browser test (FT8 busy + line) | Dec 2026: asked for |

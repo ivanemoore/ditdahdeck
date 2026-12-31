@@ -2,7 +2,8 @@
 // Mac window sizes: a small window, a 13" MacBook and a MacBook Air full screen. Every screen and window it opens is
 // checked for text cut off by its box, buttons whose label wraps onto a second line, windows taller or wider than
 // the screen with no way to scroll, and controls off the edge. A picture of each goes to /tmp/macfit for a look.
-// Run with: npm run build, then xvfb-run -a npx tsx tests/macfit.ts (Linux) or npx tsx tests/macfit.ts (Mac).
+// Run with: npm run build, then npm run test:macfit (on Linux: xvfb-run -a npm run test:macfit). Pictures go to
+// /tmp/macfit, or the folder after --; SCENES=name,name checks only those (names below).
 // Not part of npm test (it needs the Electron binary). See docs/QA-TESTS.md.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';

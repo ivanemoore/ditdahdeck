@@ -36,8 +36,9 @@ keys. Your log, settings and passwords are never in the project folder (they liv
    discussion under **Discussions → Announcements**, linked to the release (untick **Create a discussion for this
    release** on the draft's edit page to skip it).
 
-Before a release: update `CHANGELOG.md`, check the How-To pictures, run `npm test` and `npm run test:browser`, and
-try the Mac app and the Android APK on real radios.
+Before a release: update `CHANGELOG.md`, check the How-To pictures (`npm run build && npm run shots -- /tmp/shots`
+remakes them), run `npm test`, `npm run build`, `npm run test:browser`, `npm run test:layout` and `npm run test:macfit`
+(commands in [QA-TESTS.md](QA-TESTS.md)), and try the Mac app and the Android APK on real radios.
 
 ### Mac: unsigned or signed?
 - **Unsigned (free):** the app is "ad-hoc" signed so Apple silicon Macs will run it, but macOS blocks the first
@@ -116,7 +117,7 @@ and run `npm run android:release`.
    - app icon 512×512 PNG (export `public/icon.svg`)
    - feature graphic 1024×500 PNG (can be made from `docs/logo.svg`)
    - at least 2 phone screenshots; tablet screenshots help (DitDahDeck works well on tablets)
-     (`npx vite build && CHROMIUM_PATH=… npx tsx tests/shots.ts docs/howto` remakes the JS8 ones; move phone-4-js8.png to docs/store/screenshots)
+     (`npm run build && npm run shots -- docs/howto` remakes JS8, Activate, Trips and Schedules; move phone-4-js8.png to docs/store/screenshots)
 5. **App content** (answers in `docs/store/play-listing.md`): privacy policy URL, ads (none), data safety,
    content rating questionnaire, target audience (18+), news app (no), government app (no).
 6. **Privacy policy URL:** publish `docs/privacy.md` at https://ditdahdeck.com/privacy (or link the GitHub

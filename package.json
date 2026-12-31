@@ -18,6 +18,7 @@
     "test:browser": "tsx tests/browser.ts",
     "test:layout": "tsx tests/layout.ts",
     "test:macfit": "tsx tests/macfit.ts",
+    "shots": "tsx tests/shots.ts",
     "windows": "npm run build && electron-builder --win",
     "linux": "npm run build && electron-builder --linux"
   },

@@ -1,5 +1,6 @@
-// Screenshots for the how-to and the store listing: JS8 (the waterfall strip) and Activate. Not part of npm test:
-//   npx vite build && CHROMIUM_PATH=… npx tsx tests/shots.ts [outdir]
+// Screenshots for the how-to and the store listing: JS8, Activate, Trips and Schedules. Not part of npm test:
+//   npm run build && npm run shots -- [outdir]   (default /tmp/shots; SHOTS=trip,schedules for only those;
+//   CHROMIUM_PATH=… to use an installed Chrome). Trips and Schedules use made-up routes, places and weather.
 // Only localhost and the OpenFreeMap tiles are reached (a handful of map tiles, no prefetching); spots, lookups and
 // uploads are blocked. The JS8 signals are generated here and fed both as the radio's audio (waterfall) and to the
 // decoder (band activity).
