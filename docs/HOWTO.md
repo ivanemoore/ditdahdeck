@@ -12,7 +12,7 @@ from the computer app connected to an FT-710 during a POTA activation; the phone
 4. [The main screen](#4-the-main-screen)
 5. [Hunting: spots and the log bar](#5-hunting-spots-and-the-log-bar)
 6. [Activating](#6-activating)
-7. [The Digital screen: FT8, FT4, PSK, RTTY, Olivia, Hell, JS8, WSPR](#7-the-digital-screen-ft8-ft4-psk-rtty-olivia-hell-js8-wspr) (and fldigi's modes)
+7. [The Digital screen: FT8, FT4, PSK, RTTY, Olivia, Hell, JS8, WSPR, SSTV](#7-the-digital-screen-ft8-ft4-psk-rtty-olivia-hell-js8-wspr-sstv) (and fldigi's modes)
 8. [CW](#8-cw)
 9. [The logbook](#9-the-logbook)
 10. [After the activation: log files and uploads](#10-after-the-activation-log-files-and-uploads)
@@ -689,7 +689,7 @@ how logs are sent and what DitDahDeck does about it, with links to its site and 
 
 Pick **Digital** in the SSB / CW / Digital switch at the top. Listening starts by itself when the radio is connected.
 **Spots** shows the spots for the selected mode in a window beside it (like **Map** and **Logbook**). The mode menu at the
-top left picks FT8 or FT4 (described first) or one of the [other digital modes](#other-digital-modes-psk-rtty-olivia-contestia-feld-hell-fldigi-and-wspr), or [JS8](#js8).
+top left picks FT8 or FT4 (described first) or one of the [other digital modes](#other-digital-modes-psk-rtty-olivia-contestia-mfsk-thor-feld-hell-fldigi-and-wspr), [SSTV](#sstv-receiving-pictures) or [JS8](#js8).
 
 ![The Digital screen](howto/05-digital.png)
 
