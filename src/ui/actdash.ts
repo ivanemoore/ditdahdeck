@@ -9,6 +9,10 @@ import { adifMode, type Qso } from '../log/qso';
 import { buildSummary, initSummary, type ActSummary } from './actsummary';
 import { activationGroups, activationOutings } from '../actfiles';
 import { actGoal, hmm, leaveByMs, leaveByStage, respotReason } from '../acttimer';
+import { dueSchedule, loadTold, planRefs, remindText, saveTold, toldKey } from '../schedremind';
+import { loadPlans, scheduleEntries } from '../plan';
+import { loadTrips } from '../trip';
+import { notify } from '../alerts';
 import { qsoLatLon } from '../log/logview';
 import { initProp } from './prop';
 import { httpGetText, httpGetJson } from '../platform';
@@ -472,6 +476,30 @@ async function tryFlushSpots() {
 window.addEventListener('online', () => void tryFlushSpots());
 setInterval(() => void tryFlushSpots(), 60_000);
 setInterval(() => { if (activeRefs(D.settings).length) renderActStrip(); }, 30_000);
+// ---- A scheduled activation coming up (schedremind.ts): a reminder 10 minutes before, with a button to start it ----
+function checkSchedules() {
+  const told = loadTold();
+  const due = dueSchedule(scheduleEntries(loadPlans(), loadTrips()), Date.now(), told, activeRefs(D.settings));
+  if (!due || document.querySelector('.schedbar')) return;
+  const p = due.plan;
+  told.add(toldKey(p)); saveTold(told);
+  const msg = remindText(p, due.startsIn, (d) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+  const bar = document.createElement('div');
+  bar.className = 'updbar schedbar';
+  bar.innerHTML = `<span>⏰ ${esc(msg)}</span><button type="button" class="sm primary" data-s="start" title="Set what you're activating to ${esc(planRefs(p).map((r) => r.ref).join(' + '))} (nothing is spotted)">Start it now</button><button type="button" class="sm" data-s="open">Open the schedule</button><button type="button" class="sm" data-s="ok">OK</button>`;
+  bar.addEventListener('click', (e) => {
+    const k = (e.target as HTMLElement).closest<HTMLElement>('[data-s]')?.dataset.s;
+    if (!k) return;
+    bar.remove();
+    if (k === 'start') { plannerDeps.startActivation(planRefs(p)); if (!$('#shell').classList.contains('actmode')) $('#btnAct').click(); }
+    if (k === 'open') showSchedules(p.ref, [p.lat, p.lon], p.sig);
+  });
+  document.body.append(bar);
+  try { navigator.vibrate?.([200, 100, 200]); } catch { /* none */ }
+  if (document.hidden) void notify('Scheduled activation', msg);
+}
+setTimeout(checkSchedules, 5000);
+setInterval(checkSchedules, 30_000);
 function leaveBar(msg: string) {
   document.querySelector('.leavebar')?.remove();
   const bar = document.createElement('div');

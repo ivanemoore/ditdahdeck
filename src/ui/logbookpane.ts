@@ -1,5 +1,5 @@
 import { keepFields, takeWanted, viewGet, viewSet } from '../viewstate';
-import { activationBook, allBooks, bookActs, bookCounts, bookId, bookOf, deleteBook, moveToBook, suggestName, type LogbookDef } from '../log/logbooks';
+import { activationBook, allBooks, bookActs, bookCounts, bookId, deleteBook, moveToBook, shownBookOf, suggestName, type LogbookDef } from '../log/logbooks';
 import L from 'leaflet';
 import { openCallCard as openCallCardUi } from './callcard';
 import { isEqslConfirmed, isLotwConfirmed } from '../net/confirm';
@@ -122,7 +122,8 @@ const isImportedQso = (q: Qso) => histIds.has(q.id);
 const logSource = (): Qso[] => {
   const list = D.allQsos();
   const v = viewBook();
-  return v === null ? list : list.filter((q) => bookOf(q) === v);
+  const all = books();
+  return v === null ? list : list.filter((q) => shownBookOf(q, all) === v);
 };
 // ---- Logbooks (log/logbooks.ts): which one QSOs go into, and which the list shows ----
 const books = () => allBooks(D.settings.logbooks);
@@ -136,7 +137,7 @@ function viewBook(): string | null {
   return books().some((b) => b.id === v) ? v : activeBook();
 }
 function renderBooks() {
-  const all = books(), counts = bookCounts(D.allQsos()), act = activeBook();
+  const all = books(), counts = bookCounts(D.allQsos(), books()), act = activeBook();
   const label = (b: LogbookDef) => `${b.name} (${counts.get(b.id) ?? 0})`;
   const a = $('#lbActive') as HTMLSelectElement;
   const ah = all.map((b) => `<option value="${esc(b.id)}" ${b.id === act ? 'selected' : ''}>${esc(label(b))}</option>`).join('') + '<option value="@new">+ New logbook…</option>';
@@ -222,7 +223,7 @@ $('#btnLbManage').addEventListener('click', () => {
   dlg.className = 'deskdlg lbdlg';
   let pick = activeBook();
   const draw = () => {
-    const counts = bookCounts(D.allQsos()), act = activeBook();
+    const counts = bookCounts(D.allQsos(), books()), act = activeBook();
     if (!books().some((b) => b.id === pick)) pick = act;
     const b = books().find((x) => x.id === pick)!;
     const what = b.basis === 'activation' ? bookActs(b).map((a) => `${a.sig} ${a.ref}`).join(', ') || 'an activation' : b.basis === 'day' ? `a day${b.date ? ` (${b.date})` : ''}` : b.basis === 'event' ? `an event${b.event ? ` (${b.event})` : ''}` : '';
@@ -273,7 +274,7 @@ $('#btnLbManage').addEventListener('click', () => {
     if (t.closest('[data-use]')) { D.settings.activeBook = pick || undefined; saveBooks(); D.flash(`Logging into ${books().find((x) => x.id === pick)?.name}`); draw(); return; }
     if (!t.closest('[data-del]') || !pick) return;
     const id = pick;
-    const b = books().find((x) => x.id === id)!, n = bookCounts(D.allQsos()).get(id) ?? 0;
+    const b = books().find((x) => x.id === id)!, n = bookCounts(D.allQsos(), books()).get(id) ?? 0;
     const into = activeBook() === id ? '' : activeBook();
     const intoName = books().find((x) => x.id === into)?.name ?? 'the main logbook';
     if (!confirm(`Delete the logbook "${b.name}"?${n ? ` Its ${n} QSO${n === 1 ? '' : 's'} move to ${intoName} (they aren't deleted).` : ''}`)) return;
@@ -775,7 +776,9 @@ inp('#fImport').addEventListener('change', async (e) => {
   for (const f of files) {
     try {
       const recs = parseAdif(await f.text()).map(adifToQso).filter((q): q is Qso => !!q);
-      const into = activeBook(); if (into) for (const r of recs) r.book = into; // into the logbook you're logging into
+      // Into the logbook you're logging into, if you say so (a whole history landing in today's activation logbook would be a surprise).
+      const into = activeBook();
+      if (into && recs.length && confirm(`Put the ${recs.length} QSO${recs.length === 1 ? '' : 's'} from ${f.name} into the logbook "${books().find((x) => x.id === into)?.name}"?\n\nCancel puts them in the main logbook.`)) for (const r of recs) r.book = into;
       read += recs.length;
       added += await addToHistory(D.history, recs, f.name);
     } catch (err) { alert(`Couldn't import ${f.name}: ${(err as Error).message}`); }

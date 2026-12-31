@@ -14,5 +14,11 @@ for (const rate of [12000, 48000]) {
   const got = L.decodeFT8(buf, { sampleRate: rate }).map((d) => d.msg);
   ok(got.includes('CQ N0XYZ DM43'), `FT8 made at ${rate} Hz decodes`);
 }
+{ // Q65's wide spacings fit under 3 kHz: the transmit frequency moves down when it has to.
+  const { q65TxHz } = await import('../src/ft8/engine');
+  ok(q65TxHz(1500, 30, 0) === 1500, 'Q65-30A at 1500 Hz is fine as it is');
+  const hz = q65TxHz(1500, 15, 2), width = 65 * (12000 / 1800) * 4;
+  ok(hz + width <= 2950 && hz >= 200, `Q65-15C moved down to fit (${hz} Hz + ${width} Hz)`);
+}
 console.log(failed ? `\n${failed} FAILED` : '\nAll FT8 transmit audio tests passed');
 (globalThis as any).process.exit(failed ? 1 : 0);

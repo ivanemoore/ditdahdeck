@@ -17,9 +17,11 @@ export function toggleChase(list: ChaseRef[] | undefined, c: Omit<ChaseRef, 'add
 export function pruneWorked(list: ChaseRef[] | undefined, qsos: (RefQso & { timeOn: string })[]): { left: ChaseRef[]; worked: ChaseRef[] } {
   const l = list ?? [];
   if (!l.length) return { left: l, worked: [] };
-  const got = new Set<string>();
-  for (const q of qsos) for (const a of theirActs(q)) got.add(chaseKey(a.sig, a.ref));
-  const worked = l.filter((c) => got.has(chaseKey(c.sig, c.ref)));
+  // When each reference was last worked: it comes off only for a QSO after it was put on the list (you may want one
+  // again, on another band or mode).
+  const got = new Map<string, number>();
+  for (const q of qsos) { const t = Date.parse(q.timeOn); for (const a of theirActs(q)) { const k = chaseKey(a.sig, a.ref); if (!(t <= (got.get(k) ?? -Infinity))) got.set(k, t); } }
+  const worked = l.filter((c) => (got.get(chaseKey(c.sig, c.ref)) ?? -Infinity) >= c.added);
   return { left: l.filter((c) => !worked.includes(c)), worked };
 }
 

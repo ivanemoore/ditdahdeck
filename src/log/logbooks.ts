@@ -34,10 +34,12 @@ export function suggestName(b: Pick<LogbookDef, 'basis' | 'date' | 'sig' | 'ref'
 }
 export function allBooks(list: LogbookDef[] | undefined): LogbookDef[] { return [MAIN_BOOK, ...(list ?? [])]; }
 export const bookOf = (q: { book?: string }) => q.book ?? '';
+/** The logbook a QSO shows in: its own, or the main one when its logbook is gone (deleted on another device, say). */
+export const shownBookOf = (q: { book?: string }, books: { id: string }[]) => { const b = q.book ?? ''; return b && books.some((x) => x.id === b) ? b : ''; };
 /** How many QSOs each logbook holds. */
-export function bookCounts(qsos: { book?: string }[]): Map<string, number> {
+export function bookCounts(qsos: { book?: string }[], books?: { id: string }[]): Map<string, number> {
   const m = new Map<string, number>();
-  for (const q of qsos) m.set(bookOf(q), (m.get(bookOf(q)) ?? 0) + 1);
+  for (const q of qsos) { const b = books ? shownBookOf(q, books) : bookOf(q); m.set(b, (m.get(b) ?? 0) + 1); }
   return m;
 }
 /** Move QSOs to a logbook (the main one: ''). Returns how many changed. */

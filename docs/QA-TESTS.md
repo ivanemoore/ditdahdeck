@@ -215,6 +215,13 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | Q65: tones match q65sim; our audio decodes (several signals, AP to MyCall); in the browser too (WebAssembly codec) | `tests/q65.ts`, `tests/browser.ts` | Dec 2026 |
 | **Manual (done Dec 30):** Q65 decodes = WSJT-X's (built from source) on 50 q65sim files, 30A and 60A–D, -18 to -28 dB, with/without Doppler spread; 4 signals in one file; AP MyCall decodes | `/tmp` harness (WSJT-X q65_decode) | Dec 2026 |
 | **Manual:** MSK144 and Q65 on the air (a 6 m opening or meteor shower; an EME or ionoscatter sked), and answering/logging through a QSO | On the air | Dec 2026 |
+| Scheduled activation reminder: 10 min before / during (up to an hour), once, not when already activating; Start it now sets the activation | `tests/schedremind.ts`, `tests/browser.ts` | Dec 2026 |
+| F1–F8 don't send CW while a window (CW practice, Help…) is open | `tests/browser.ts` | Dec 2026 |
+| QSOs whose logbook is gone (deleted on another device) show and count in the main logbook | `tests/logbooks2.ts` | Dec 2026 |
+| A to-chase reference stays on the list when worked only before it was added | `tests/chase.ts` | Dec 2026 |
+| Q65 wide spacings: transmit frequency moved so the signal ends below 2950 Hz | `tests/ft8wave.ts` | Dec 2026 |
+| SSTV: buffers shrink back after a picture | `tests/sstv.ts` | Dec 2026 |
+| **Manual:** ADIF import with an activation logbook active asks before putting the QSOs into it | app | Dec 2026 |
 | The website builds with no broken links (renaming a guide heading broke links to it and stopped the website deploy) | `tests/sitelinks.ts` | Dec 2026 |
 | SSTV receive: all 8 modes from our audio (noise, 0.08% clock error, 40 Hz off); a picture from another program (PySSTV Robot 36); noise starts nothing; Stop keeps the rows; in the app: bars show, status, gallery, band menu | `tests/sstv.ts`, `tests/browser.ts` | Dec 2026 |
 | **Manual:** an on-air SSTV picture (e.g. 14.230 USB, or the ISS on 145.800 FM) comes out straight and in colour | radio | Dec 2026 |

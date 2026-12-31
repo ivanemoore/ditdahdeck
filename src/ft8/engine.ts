@@ -39,6 +39,11 @@ const DECODE_AT: Record<DigiMode, number> = { FT8: 13.4, FT4: 5.9, MSK144: 14.3,
 const MSK_FIRST_S = 7.4;
 const TX_START_S = 0.5;       // FT8 transmissions start 0.5 s into the slot
 
+/** Q65's wide spacings (15C is 1.7 kHz wide): move the transmit frequency down so the whole signal fits under 3 kHz. */
+export function q65TxHz(audioHz: number, period: Q65Period, sub: number): number {
+  const width = 65 * (12000 / Q65_NSPS[period]) * (1 << sub);
+  return Math.max(200, Math.min(audioHz, Math.floor(2950 - width)));
+}
 export interface Ft8Decode extends DecodedMessage { slot: number }
 export interface AudioDevice { id: string; label: string }
 
@@ -325,7 +330,7 @@ export class Ft8Engine {
     const L = await ft8Lib();
     const make = async (rate: number) => {
       if (this.mode !== 'Q65') return txWave(L, this.mode, msg, rate, audioHz);
-      const w = await q65Wave(msg, this.q65.period, this.q65.sub, rate, audioHz);
+      const w = await q65Wave(msg, this.q65.period, this.q65.sub, rate, q65TxHz(audioHz, this.q65.period, this.q65.sub));
       if (!w) throw new Error(`Q65 can't send "${msg}"`);
       return w;
     };

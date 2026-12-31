@@ -71,4 +71,11 @@ for (const m of SSTV_MODES) {
   assert.ok(got && !complete && (got as SstvPicture).rows > 100 && (got as SstvPicture).rows < 140, `Stop keeps the lines so far (${got && (got as SstvPicture).rows})`);
   assert.equal(d.mode, null, 'and waits for the next picture');
 }
+{ // after a long picture the buffers shrink back (a phone shouldn't keep tens of MB)
+  const m = sstvMode('Martin 2')!, a = encodeSstv(m, img, W, H, rate), x = new Float32Array(a.length + rate * 3);
+  x.set(a, rate / 2);
+  const { d, got } = run(x, rate);
+  assert.equal(got.length, 1);
+  assert.ok(d.held <= 1 << 15, `buffers given back after the picture (${d.held} samples held)`);
+}
 console.log('PASS  SSTV: 8 modes decode (noise, clock and frequency error); PySSTV Robot 36; noise quiet; Stop keeps the rows');

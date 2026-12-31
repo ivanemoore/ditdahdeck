@@ -189,6 +189,8 @@ function esmEnter(): boolean {
 document.addEventListener('keydown', (e) => {
   const n = /^F([1-8])$/.exec(e.key);
   if (!n) return;
+  // Never from behind an open window (CW practice above all, which must never key the radio).
+  if (document.querySelector('dialog[open]')) return;
   if (cwReady() && keys()[Number(n[1]) - 1]) { e.preventDefault(); stopRepeat(); void sendCw(keys()[Number(n[1]) - 1].text); }
   else if (vkReady() && Number(n[1]) <= 5) { e.preventDefault(); stopRepeat(); void vkPlay(Number(n[1])); }
 });

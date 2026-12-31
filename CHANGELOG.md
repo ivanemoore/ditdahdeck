@@ -3,6 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Unreleased
+- **Scheduled activation reminders:** 10 minutes before a schedule starts, a reminder with **Start it now** (nothing starts or spots by itself).
+- Fixes from a review: F1–F8 no longer send CW while a window is open (CW practice included); QSOs in a logbook deleted on another device show in the main logbook instead of nowhere; importing an ADIF file asks before putting it into the logbook you're logging into; a to-chase reference comes off the list only for a QSO after you added it; Q65's wide spacings (15C, 30D…) move down so the whole signal fits under 3 kHz; SSTV gives its memory back after each picture.
 - **SSTV receive** on the Digital screen: Robot 36/72, Martin 1/2, Scottie 1/2 and PD 90/120, the mode read from each picture's header; lines lined up on their sync pulses so pictures come out straight; Save picture; a gallery of the last 30.
 - **MFSK16, MFSK32 and THOR8–22 built in** (the NBEMS modes): pick MFSK / THOR in the Digital screen's mode menu and the speed beside the waterfall. They used to need fldigi; now they work on the phone too. Ported from fldigi.
 - **Q65 (6 m ionoscatter, EME, rain scatter)** on the Digital screen: pick Q65 and its period and spacing (30A, 60A…). Every signal in the band is decoded at the end of each period, with a-priori decoding for messages to you, and the same answering and logging as FT8. WSJT-X's own Q65 codec runs inside DitDahDeck (compiled to WebAssembly); it decoded the same signals, at the same SNRs, as WSJT-X on 50 test recordings. Frequencies: 50.275, 144.180, 222.065, 432.065. Not yet: averaging over several periods.

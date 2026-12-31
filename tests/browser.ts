@@ -806,6 +806,38 @@ async function main() {
       }
       await pg.context().close();
     }
+    // A scheduled activation 5 minutes away: the reminder bar, and Start it now sets what you're activating.
+    {
+      const start = new Date(Date.now() + 5 * 60_000).toISOString();
+      const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } }); const pg = await ctx.newPage();
+      await pg.route('**/*', (r) => (r.request().url().includes('localhost') ? r.continue() : r.abort()));
+      pg.on('pageerror', (e) => errors.push(String(e)));
+      await pg.addInitScript(([s, p]) => { localStorage.setItem('ditdahdeck.settings.v1', s); localStorage.setItem('ditdahdeck.plans.v1', p); }, [JSON.stringify(READY), JSON.stringify([{ id: 'p1', sig: 'POTA', ref: 'US-0001', name: 'Test Park', lat: 33, lon: -112, grid: 'DM43', start, minutes: 120, modes: ['SSB'], comment: '' }])]);
+      await pg.goto(URL);
+      await pg.waitForSelector('.schedbar', { timeout: 12_000 }).catch(() => undefined);
+      ok(/POTA US-0001 \(Test Park\) activation starts at .*in [45] minutes/.test((await pg.textContent('.schedbar').catch(() => '')) ?? ''), `scheduled activation: a reminder 5 minutes before (${await pg.textContent('.schedbar').catch(() => 'none')})`);
+      await pg.click('.schedbar [data-s="start"]'); await pg.waitForTimeout(500);
+      const acts = await pg.evaluate("JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')).activations");
+      ok(JSON.stringify(acts) === '[{"sig":"POTA","ref":"US-0001"}]', `Start it now: activating US-0001 (${JSON.stringify(acts)})`);
+      await pg.reload(); await pg.waitForTimeout(7000);
+      ok(!(await pg.isVisible('.schedbar')), 'the reminder comes once');
+      await ctx.close();
+    }
+    // F1–F8 send CW, but never from behind an open window (CW practice above all, which must never key the radio).
+    {
+      const pg = await page(READY);
+      await pg.click('#btnDemo'); await pg.waitForTimeout(1200);
+      await pg.selectOption('#opMode', 'cw'); await pg.waitForTimeout(800);
+      const sent = () => pg.evaluate("document.querySelectorAll('#cwlog .sent').length") as Promise<number>;
+      await pg.click('#cwlog').catch(() => undefined);
+      await pg.keyboard.press('F1'); await pg.waitForTimeout(400);
+      const n1 = await sent();
+      ok(n1 === 1, `F1 sends the first CW macro (${n1} sent)`);
+      await pg.click('#btnHelp'); await pg.waitForTimeout(300);
+      await pg.keyboard.press('F1'); await pg.waitForTimeout(400);
+      ok(await sent() === n1, `F1 with a window open sends nothing (${await sent()} sent)`);
+      await pg.context().close();
+    }
     // CW contest bar, JS8 messages, guided tours.
     {
       const pg = await page({ ...READY, opMode: 'cw' });

@@ -140,9 +140,16 @@ export class SstvDecoder {
     const keep = Math.round(this.fs * 1.2);
     if (this.len <= keep) return;
     const drop = this.len - keep;
-    this.buf.copyWithin(0, drop, this.len); this.bi.copyWithin(0, drop, this.len); this.bq.copyWithin(0, drop, this.len); this.base += drop; this.len = keep;
+    if (!this.mode && this.buf.length > 1 << 17) {
+      // A picture made the buffers big (tens of MB): give that back while waiting for the next one.
+      const small = (a: Float32Array) => { const n = new Float32Array(1 << 15); n.set(a.subarray(drop, this.len)); return n; };
+      this.buf = small(this.buf); this.bi = small(this.bi); this.bq = small(this.bq);
+    } else { this.buf.copyWithin(0, drop, this.len); this.bi.copyWithin(0, drop, this.len); this.bq.copyWithin(0, drop, this.len); }
+    this.base += drop; this.len = keep;
   }
   private get end() { return this.base + this.len; }
+  /** Samples held (for tests: the buffers shrink back after a picture). */
+  get held() { return this.buf.length; }
   /** Mean frequency over absolute samples [a, b). */
   private avg(a: number, b: number) {
     let i = Math.floor(a) - this.base, j = Math.ceil(b) - this.base;

@@ -568,6 +568,10 @@ are in the list too, marked with the trip's name.
 - **Save** keeps it. **Start this activation now** sets its references as what you're activating. **Show it on the
   map** shows the place on the main map. **Save map for offline** downloads the map about 8 km around it, so it works
   without phone signal (see [Maps without signal](#maps-without-signal)).
+- **Reminder:** 10 minutes before a schedule starts (or when you open DitDahDeck during it, up to an hour in), a bar
+  says so, once, with **Start it now** (sets its references as what you're activating; nothing is spotted, use
+  **Spot me** for that) and **Open the schedule**. With the app in the background you get a notification instead
+  (Android, or the desktop if notifications are allowed). Nothing starts by itself.
 - **A trip's activation:** its references and times come from the trip, so change those in Trips (**Open the trip**).
   The frequencies, modes, comment, grid and posting you set here are kept when the trip changes.
 

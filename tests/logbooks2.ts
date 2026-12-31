@@ -1,6 +1,6 @@
 // More than one logbook: grouping only; moves, deletes (QSOs kept), names.
 import assert from 'node:assert/strict';
-import { allBooks, bookCounts, deleteBook, findActivationBook, moveToBook, suggestName, type LogbookDef } from '../src/log/logbooks';
+import { allBooks, bookCounts, deleteBook, shownBookOf, findActivationBook, moveToBook, suggestName, type LogbookDef } from '../src/log/logbooks';
 assert.equal(suggestName({ basis: 'activation', date: '2026-12-25', sig: 'POTA', ref: 'US-4432' }), '2026-12-25-POTA-US-4432');
 assert.equal(suggestName({ basis: 'day', date: '2026-12-25' }), '2026-12-25');
 const books: LogbookDef[] = [{ id: 'a', name: 'Park', basis: 'activation', date: '2026-12-25', sig: 'POTA', ref: 'US-4432' }];
@@ -22,5 +22,9 @@ console.log('PASS  more than one logbook: move, delete (QSOs kept), names');
   assert.equal(bookActs(nb).length, 3);
   assert.equal(findActivationBook([nb], '2026-12-31', 'WWFF', 'kff-0001')?.id, 'x', 'found by any of its references');
   assert.equal(bookActs({ sig: 'SOTA', ref: 'W7A/MN-001' }).length, 1, 'an older single-reference logbook still reads');
-  console.log('PASS  activation logbooks with several programs and references');
+  // A QSO whose logbook was deleted on another device shows in the main logbook (not nowhere).
+assert.equal(shownBookOf({ book: 'gone' }, [{ id: '' }, { id: 'a' }]), '', 'an unknown logbook counts as the main one');
+assert.equal(shownBookOf({ book: 'a' }, [{ id: '' }, { id: 'a' }]), 'a');
+assert.equal(bookCounts([{ book: 'gone' }, {}, { book: 'a' }], [{ id: '' }, { id: 'a' }]).get(''), 2, 'counted with the main logbook');
+console.log('PASS  activation logbooks with several programs and references');
 }
