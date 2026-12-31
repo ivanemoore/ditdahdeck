@@ -157,9 +157,11 @@ Done Dec 31: Scheduled activation reminders; Backup reminder; Keyboard shortcut 
   not in the shipped app. npm's own fix is a major-version change to electron-builder; try a pin in package.json's
   overrides first (like tar, minimatch and glob), then check it with npm test and a packaging run for each platform
   (mac, windows, linux) before pushing. Dependabot hadn't flagged it yet.
-- **More countries' licences** (after Dec 30). Canada, the UK, New Zealand, the US Pacific allowance, Australia and
-  Japan are done; others still check the band edges only, until each one's segments and power limits are checked
-  against its regulator. Next candidates: Germany (Klasse N/E/A), South Africa, India.
+- **More countries' licences** (after Dec 30). Canada, the UK, New Zealand, the US Pacific allowance, Australia,
+  Japan, Germany, South Africa and India are done; others still check the band edges only, until each one's segments
+  and power limits are checked against its regulator. Next candidates: Brazil, Italy, France, Spain. To check for the
+  ones done: Germany's 70 MHz allowance for Klasse A (a yearly Verfügung, assumed still in force) and India's
+  Restricted grade on HF (the WPC table lists phone emissions only; old Grade II licensees may also send Morse).
 - **Record QSO audio** (proposed Dec 30). Optionally keep the received and sent audio of each SSB / CW QSO with its
   log entry (a short compressed clip from the shared radio audio), to confirm a contact or review a pile-up; play it
   from the logbook, and keep only the last N days or a size limit.

@@ -137,7 +137,12 @@ Accounts, Sync & backup, Display, Advanced), with the open page's sections under
   first three months and 50 contacts), Australia (the ACMA class licence: Foundation 10 W on 80 m (3.5–3.7), 40, 15,
   10 m, 2 m and 70 cm; Standard 100 W adds 20 m, 6 m and microwaves; Advanced 400 W, all bands, with Australia's own
   160 m and 80 m edges) and Japan (1st class 1 kW, 2nd 200 W, 3rd 50 W off 30 m and 20 m, 4th 10 W off 30, 20 and
-  17 m and no Morse). Elsewhere pick **Not set or another country**: the band edges only.
+  17 m and no Morse), Germany (Klasse N 10 W on 10 m, 2 m and 70 cm; Klasse E 100 W on 160, 80, 15 and 10 m, 2 m,
+  70 cm and from 23 cm up; Klasse A 750 W, all of Germany's bands, with 40 m at 7.0–7.2 and 6 m at 50–52 MHz), South
+  Africa (Class B (ZU) 100 W on 80 m, 40 m, 28.05–28.15 and 28.3–28.5 MHz, 2 m and 70 cm; Class A 1 kW, all bands) and
+  India (Restricted 50 W, phone only on HF, FM and data on 6 m, 2 m and 70 cm, no Morse and no 30 m; General 400 W,
+  with India's 160 m (1.8–1.825) and 80 m (3.5–3.7 and 3.89–3.9) edges). Elsewhere pick **Not set or another country**:
+  the band edges only.
 - **Radio profiles** remember a whole radio setup (radio, port, power, audio devices, TX level, **Default TX power**
   and **Ask above (W)**…) under a name, such as "Home FT-710" or "Park QMX": type a name in **Save as** and press
   **Save**. Switch with **Radio profile** at the top of Settings → Radio (Settings stays open and shows that radio's

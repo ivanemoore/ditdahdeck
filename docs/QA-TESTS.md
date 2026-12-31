@@ -239,6 +239,7 @@ screenshots (the names are `js8`, `activate`, `trip` and `schedules`).
 | Trips: + Add stop makes a travel-day row starting where the last ended, with its own date/time; Coming back too; ✕ removes | `tests/browser.ts` | Dec 2026 |
 | A travel day sets off on its picked date (never before arriving), else the next morning | `tests/tripnights.ts` | Dec 2026 |
 | Australia (Foundation/Standard/Advanced) and Japan (1st–4th class): bands, 80 m edges, power, 4th class no CW | `tests/spotpriv.ts` | Dec 2026 |
+| Germany (Klasse N/E/A), South Africa (Class B/A) and India (Restricted/General): bands, power, India Restricted phone only on HF and no CW | `tests/spotpriv.ts` | Dec 2026 |
 | Start-up bundle < 1300 kB; Leaflet, JS8 varicode and the keyboard decoders not in it | `tests/bundle.ts` | Dec 2026 |
 | Reference look-ups use Spothole's spelling (ARLHS USA-640 → USA 640, WLOTA 1087 → LH-1087, USI ME015S → ME015) | `tests/reflookup.ts` | Dec 2026 |
 | Mac sizes (1024×700, 1280×800, 1470×920), in the desktop app: every screen and window checked for cut-off text and menus, wrapped button labels, windows off the screen, controls off the edge | `tests/macfit.ts` (Electron; not in npm test) | Dec 2026 |

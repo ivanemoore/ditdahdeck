@@ -2,6 +2,9 @@
 
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
+## Unreleased
+- **Licences for Germany, South Africa and India** (Settings → Station → Licence): Germany's Klasse N, E and A (AFuV Anlage 1: N on 10 m, 2 m and 70 cm; E adds 160, 80 and 15 m and from 23 cm up; A all bands, 750 W), South Africa's Class B (ZU) and Class A (ICASA Annexure I), and India's Restricted and General grades (WPC; Restricted is phone only on HF, with no Morse). The bands, edges and power are checked before you transmit, and spots outside them are faded.
+
 ## 1.1.0
 Since 1.0.0:
 - Fixes from a review: ARLHS lights are looked up as Spothole writes them (USA 640), so their names show; a beach name is accepted for BOTA without a "not found"; the map draws everything waiting (Heard me, worked grids) when it first loads; F1–F5 no longer play a voice message on SSB (the voice keyer is off for now) and the contest hints no longer mention it; the Trips rows line up.

@@ -1,15 +1,20 @@
 // Where you may transmit: the band's allocation in your IARU region (region.ts), and your licence (Settings → Station →
 // Licence). A US class adds the FCC Part 97.301/97.305 segments: CW anywhere in your segments, data (FT8, RTTY, PSK…)
 // only in the CW/data segments, phone only in the phone segments. Canada, the UK, New Zealand, Australia and Japan regulate bands, not
-// modes (their band plans are voluntary): those licences check which bands the class may use. Elsewhere, until someone
+// modes (their band plans are voluntary): those licences check which bands the class may use. Germany and South Africa
+// too; India's Restricted grade also limits the modes (phone only on HF, no Morse). Elsewhere, until someone
 // writes it up, the check is your region's band edges.
 import { bandOf } from './bands';
 import { allocation, currentRegion } from './region';
 
 type UsLicence = 'tech' | 'general' | 'extra';
 export type Licence = UsLicence | 'CA-basic' | 'CA-honours' | 'CA-advanced' | 'GB-foundation' | 'GB-intermediate' | 'GB-full' | 'NZ-new' | 'NZ-general'
-  | 'AU-foundation' | 'AU-standard' | 'AU-advanced' | 'JP-1' | 'JP-2' | 'JP-3' | 'JP-4';
-interface OtherLicence { name: string; who: string; /** Bands below this are off limits (Canada's Basic: above 30 MHz only). */ minHz?: number; /** Ranges off limits. */ notHz?: [number, number][]; /** Only these ranges (Hz), where the licence lists its frequencies. */ onlyHz?: [number, number][]; /** No Morse (Japan's 4th class). */ noCw?: boolean; why?: string; maxW?: number }
+  | 'AU-foundation' | 'AU-standard' | 'AU-advanced' | 'JP-1' | 'JP-2' | 'JP-3' | 'JP-4' | 'DE-N' | 'DE-E' | 'DE-A' | 'ZA-B' | 'ZA-A'
+  | 'IN-restricted' | 'IN-general';
+interface OtherLicence { name: string; who: string; /** Bands below this are off limits (Canada's Basic: above 30 MHz only). */ minHz?: number; /** Ranges off limits. */ notHz?: [number, number][]; /** Only these ranges (Hz), where the licence lists its frequencies. */ onlyHz?: [number, number][]; /** No Morse (Japan's 4th class). */ noCw?: boolean; /** Phone only below this (India's Restricted grade on HF). */ phoneOnlyBelowHz?: number; why?: string; maxW?: number }
+/** Germany's bands from 23 cm up (Klassen E and A). */
+const DE_MICRO: [number, number][] = [[1240e6, 1300e6], [2320e6, 2450e6], [3400e6, 3475e6], [5650e6, 5850e6], [10e9, 10.5e9], [24e9, 24.25e9], [47e9, 47.2e9], [76e9, 81e9],
+  [122.25e9, 123e9], [134e9, 141e9], [241e9, 250e9]];
 const OTHER: Record<Exclude<Licence, UsLicence>, OtherLicence> = {
   'CA-basic': { name: 'Canada Basic', who: 'a Canadian Basic operator', minHz: 30e6, why: 'Basic qualification alone is for bands above 30 MHz (Basic with Honours, Morse or Advanced opens HF)' },
   'CA-honours': { name: 'Canada Basic with Honours', who: 'a Canadian Basic with Honours operator' },
@@ -31,6 +36,30 @@ const OTHER: Record<Exclude<Licence, UsLicence>, OtherLicence> = {
   'JP-1': { name: 'Japan 1st class', who: 'a Japanese 1st class operator', maxW: 1000 },
   'JP-2': { name: 'Japan 2nd class', who: 'a Japanese 2nd class operator', maxW: 200 },
   'JP-3': { name: 'Japan 3rd class', who: 'a Japanese 3rd class operator', maxW: 50, notHz: [[8e6, 18e6]], why: '3rd class is for frequencies below 8 MHz and from 18 MHz up (not 30 m or 20 m)' },
+  // Germany (BNetzA): AFuV Anlage 1, as amended from 24 June 2024 (Klasse N new). Power is per band; the highest is used.
+  'DE-N': { name: 'Germany Klasse N', who: 'a Klasse N operator', maxW: 10, why: 'Klasse N has 10 m, 2 m and 70 cm (10 W ERP on 10 m, 6.1 W ERP on 2 m and 70 cm)',
+    onlyHz: [[28e6, 29.7e6], [144e6, 146e6], [430e6, 440e6]] },
+  'DE-E': { name: 'Germany Klasse E', who: 'a Klasse E operator', maxW: 100, why: 'Klasse E has 160 m, 80 m, 15 m, 10 m, 2 m, 70 cm and 23 cm up (no 60, 40, 30, 20, 17, 12 or 6 m)',
+    onlyHz: [[1.81e6, 2e6], [3.5e6, 3.8e6], [21e6, 21.45e6], [28e6, 29.7e6], [144e6, 146e6], [430e6, 440e6], ...DE_MICRO] },
+  'DE-A': { name: 'Germany Klasse A', who: 'a Klasse A operator', maxW: 750, why: 'Germany\'s 60 m is 5351.5–5366.5 kHz, 40 m 7.0–7.2 MHz and 6 m 50–52 MHz',
+    onlyHz: [[135.7e3, 137.8e3], [472e3, 479e3], [1.81e6, 2e6], [3.5e6, 3.8e6], [5.3515e6, 5.3665e6], [7e6, 7.2e6], [10.1e6, 10.15e6], [14e6, 14.35e6], [18.068e6, 18.168e6],
+      [21e6, 21.45e6], [24.89e6, 24.99e6], [28e6, 29.7e6], [50e6, 52e6], [70.15e6, 70.21e6] /* a yearly allowance by Verfügung, not in Anlage 1 */, [144e6, 146e6], [430e6, 440e6], ...DE_MICRO] },
+  // South Africa (ICASA): Radio Frequency Spectrum Regulations, Annexure I (amended 2021). Class B (ZU) is the young
+  // operators' licence: 100 W on 80 m, 40 m, two parts of 10 m, 2 m and 70 cm.
+  'ZA-B': { name: 'South Africa Class B (ZU)', who: 'a Class B (ZU) operator', maxW: 100, why: 'Class B has 80 m, 40 m, 10 m (28.05–28.15 and 28.3–28.5 MHz), 2 m and 70 cm',
+    onlyHz: [[3.5e6, 3.8e6], [7e6, 7.2e6], [28.05e6, 28.15e6], [28.3e6, 28.5e6], [144e6, 146e6], [430e6, 440e6]] },
+  'ZA-A': { name: 'South Africa Class A', who: 'a South African Class A operator', maxW: 1000, why: 'South Africa\'s 80 m is 3.5–3.8 MHz and 40 m 7.0–7.2 MHz',
+    onlyHz: [[135.7e3, 137.8e3], [472e3, 479e3], [1.81e6, 2e6], [3.5e6, 3.8e6], [7e6, 7.2e6], [10.1e6, 10.15e6], [14e6, 14.35e6], [18.068e6, 18.168e6], [21e6, 21.45e6],
+      [24.89e6, 24.99e6], [28e6, 30e6], [50e6, 54e6], [70e6, 70.3e6], [144e6, 146e6], [430e6, 440e6], [1240e6, 1300e6], [2300e6, 2450e6], [5650e6, 5850e6], [10e9, 10.5e9], [24e9, 24.25e9]] },
+  // India (WPC): the authorised bands, power and emissions for the two grades. Restricted: phone only on HF (A3E, J3E…)
+  // at 50 W, FM and data on 6 m, 2 m and 70 cm at 10 W, no Morse (old Grade II licensees may use it: leave it unset).
+  'IN-restricted': { name: 'India Restricted', who: 'an Indian Restricted grade operator', maxW: 50, noCw: true, phoneOnlyBelowHz: 30e6,
+    why: 'Restricted grade is phone only on HF (no 30 m), FM and data on 6 m, 2 m and 70 cm, and no Morse',
+    onlyHz: [[1.8e6, 1.825e6], [3.5e6, 3.7e6], [3.89e6, 3.9e6], [7e6, 7.2e6], [14e6, 14.35e6], [18.068e6, 18.168e6], [21e6, 21.45e6], [24.89e6, 24.99e6], [28e6, 29.7e6],
+      [50e6, 54e6], [144e6, 146e6], [434e6, 438e6]] },
+  'IN-general': { name: 'India General', who: 'an Indian General grade operator', maxW: 400, why: 'India\'s 160 m is 1.8–1.825 MHz and 80 m 3.5–3.7 and 3.89–3.9 MHz',
+    onlyHz: [[1.8e6, 1.825e6], [3.5e6, 3.7e6], [3.89e6, 3.9e6], [7e6, 7.2e6], [10.1e6, 10.15e6], [14e6, 14.35e6], [18.068e6, 18.168e6], [21e6, 21.45e6], [24.89e6, 24.99e6],
+      [28e6, 29.7e6], [50e6, 54e6], [144e6, 146e6], [434e6, 438e6], [5725e6, 5840e6]] },
   'JP-4': { name: 'Japan 4th class', who: 'a Japanese 4th class operator', maxW: 10, noCw: true, notHz: [[8e6, 18.2e6]], why: '4th class has no 30 m, 20 m or 17 m (10 W on HF, 20 W above 30 MHz), and no Morse' },
 };
 /** The licences offered in Settings → Station, by country. */
@@ -41,6 +70,9 @@ export const LICENCE_CHOICES: { country: string; ids: Licence[] }[] = [
   { country: 'New Zealand', ids: ['NZ-new', 'NZ-general'] },
   { country: 'Australia', ids: ['AU-foundation', 'AU-standard', 'AU-advanced'] },
   { country: 'Japan', ids: ['JP-4', 'JP-3', 'JP-2', 'JP-1'] },
+  { country: 'Germany', ids: ['DE-N', 'DE-E', 'DE-A'] },
+  { country: 'South Africa', ids: ['ZA-B', 'ZA-A'] },
+  { country: 'India', ids: ['IN-restricted', 'IN-general'] },
 ];
 export const isUsLicence = (l: string | undefined): l is UsLicence => l === 'tech' || l === 'general' || l === 'extra';
 /** A licence's power limit (W), where the licence sets one we know. */
@@ -130,6 +162,7 @@ export function privilegeProblem(licence: Licence | undefined | '', dialHz: numb
       return here.length ? `${mhz(dialHz)} MHz is outside ${o.who}'s part of ${band.name} m (${here.map(([a, b]) => `${mhz(a)}–${mhz(b)}`).join(', ')} MHz).` : `${band.name} m isn't open to ${o.who}: ${o.why ?? ''}.`;
     }
     if (o.noCw && kind === 'cw') return `${o.who[0].toUpperCase()}${o.who.slice(1)} may not send Morse: ${o.why ?? ''}.`;
+    if (o.phoneOnlyBelowHz && kind !== 'phone' && lo < o.phoneOnlyBelowHz) return `${o.who[0].toUpperCase()}${o.who.slice(1)} may only use phone on ${band.name} m: ${o.why ?? ''}.`;
     return null;
   }
   const segs = usSegs(licence, band.name);
@@ -167,7 +200,7 @@ export function privilegeRanges(licence: Licence | undefined | '', bandName: str
   if (!licence) return { edges: [a.lo, a.hi], ok: [[a.lo, a.hi]] };
   if (!isUsLicence(licence)) {
     const o = OTHER[licence];
-    if (o && ((o.minHz && a.lo < o.minHz) || o.notHz?.some(([x, y]) => a.hi > x && a.lo < y) || (o.noCw && kind === 'cw'))) return { edges: [a.lo, a.hi], ok: [] };
+    if (o && ((o.minHz && a.lo < o.minHz) || o.notHz?.some(([x, y]) => a.hi > x && a.lo < y) || (o.noCw && kind === 'cw') || (o.phoneOnlyBelowHz && kind !== 'phone' && a.lo < o.phoneOnlyBelowHz))) return { edges: [a.lo, a.hi], ok: [] };
     if (o?.onlyHz) return { edges: [a.lo, a.hi], ok: o.onlyHz.map(([x, y]) => [Math.max(x, a.lo), Math.min(y, a.hi)] as [number, number]).filter(([x, y]) => y > x) };
     return { edges: [a.lo, a.hi], ok: [[a.lo, a.hi]] };
   }

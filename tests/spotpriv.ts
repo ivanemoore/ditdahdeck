@@ -70,3 +70,46 @@ import { privilegeProblem, setPrivilegeLocation, spotAnswerable, licenceName } f
   applyRegion(2);
   console.log('PASS  Australia (Foundation, Standard, Advanced) and Japan (1st to 4th class) licences');
 }
+{
+  const { privilegeProblem, privilegeRanges, licenceMaxW, LICENCE_CHOICES } = await import('../src/privileges');
+  // Germany (AFuV Anlage 1, 2024) and South Africa (ICASA Annexure I), both IARU Region 1.
+  applyRegion(1);
+  assert.equal(privilegeProblem('DE-N', 28_400_000, 'USB', 'phone'), null, 'Klasse N: 10 m');
+  assert.match(privilegeProblem('DE-N', 7_074_000, 'USB', 'data') ?? '', /Klasse N/, 'Klasse N: no 40 m');
+  assert.equal(privilegeProblem('DE-E', 3_573_000, 'USB', 'data'), null, 'Klasse E: 80 m');
+  assert.equal(privilegeProblem('DE-E', 21_074_000, 'USB', 'data'), null, 'Klasse E: 15 m');
+  assert.ok(privilegeProblem('DE-E', 14_074_000, 'USB', 'data'), 'Klasse E: no 20 m');
+  assert.ok(privilegeProblem('DE-E', 7_074_000, 'USB', 'data'), 'Klasse E: no 40 m');
+  assert.equal(privilegeProblem('DE-A', 14_074_000, 'USB', 'data'), null, 'Klasse A: 20 m');
+  assert.equal(privilegeProblem('DE-A', 5_357_000, 'USB', 'data'), null, 'Klasse A: 60 m channel');
+  assert.ok(privilegeProblem('DE-A', 52_500_000, 'FM', 'phone'), 'Klasse A: 6 m stops at 52 MHz');
+  assert.deepEqual(privilegeRanges('DE-E', '160', 'cw').ok, [[1_810_000, 2_000_000]]);
+  assert.equal(licenceMaxW('DE-N'), 10); assert.equal(licenceMaxW('DE-E'), 100); assert.equal(licenceMaxW('DE-A'), 750);
+  assert.equal(privilegeProblem('ZA-B', 7_074_000, 'USB', 'data'), null, 'Class B: 40 m');
+  assert.equal(privilegeProblem('ZA-B', 28_400_000, 'USB', 'phone'), null, 'Class B: 28.3–28.5');
+  assert.equal(privilegeProblem('ZA-B', 28_074_000, 'USB', 'data'), null, 'Class B: FT8 on 28.074 (inside 28.05–28.15)');
+  assert.match(privilegeProblem('ZA-B', 28_200_000, 'USB', 'phone') ?? '', /28\.05–28\.15, 28\.30?–28\.50?/, 'Class B: not 28.2');
+  assert.ok(privilegeProblem('ZA-B', 14_074_000, 'USB', 'data'), 'Class B: no 20 m');
+  assert.equal(privilegeProblem('ZA-A', 14_074_000, 'USB', 'data'), null, 'Class A: 20 m');
+  assert.equal(licenceMaxW('ZA-A'), 1000);
+  applyRegion(2);
+  console.log('PASS  Germany (Klasse N, E, A) and South Africa (Class B, A) licences');
+}
+{
+  const { privilegeProblem, privilegeRanges, licenceMaxW, LICENCE_CHOICES } = await import('../src/privileges');
+  // India (WPC), IARU Region 3: Restricted is phone only on HF and has no Morse.
+  applyRegion(3);
+  assert.equal(privilegeProblem('IN-restricted', 7_150_000, 'LSB', 'phone'), null, 'Restricted: 40 m phone');
+  assert.match(privilegeProblem('IN-restricted', 7_074_000, 'USB', 'data') ?? '', /only use phone/, 'Restricted: no FT8 on HF');
+  assert.match(privilegeProblem('IN-restricted', 7_010_000, 'CW', 'cw') ?? '', /Morse/, 'Restricted: no CW');
+  assert.equal(privilegeProblem('IN-restricted', 144_174_000, 'USB', 'data'), null, 'Restricted: data on 2 m');
+  assert.ok(privilegeProblem('IN-restricted', 10_136_000, 'USB', 'phone'), 'Restricted: no 30 m');
+  assert.deepEqual(privilegeRanges('IN-restricted', '40', 'data').ok, [], 'band map: no data on 40 m for Restricted');
+  assert.equal(privilegeProblem('IN-general', 10_136_000, 'USB', 'data'), null, 'General: 30 m');
+  assert.ok(privilegeProblem('IN-general', 3_800_000, 'LSB', 'phone'), 'General: 3.7–3.89 isn\'t amateur in India');
+  assert.equal(privilegeProblem('IN-general', 3_895_000, 'LSB', 'phone'), null, 'General: 3.89–3.9');
+  assert.equal(licenceMaxW('IN-restricted'), 50); assert.equal(licenceMaxW('IN-general'), 400);
+  assert.ok(['Germany', 'South Africa', 'India'].every((n) => LICENCE_CHOICES.some((c) => c.country === n)));
+  applyRegion(2);
+  console.log('PASS  India (Restricted, General) licences');
+}
