@@ -67,6 +67,7 @@ export interface Settings {
   myRig?: string;
   myAntenna?: string;
   /** The antenna while activating, if not the one above (set on the Activate page). */
+  /** No longer used (the Activate page's antenna box was taken out). */
   activationAntenna?: string;
   stopBits: 1 | 2;
   cwSlot: 1 | 2 | 3 | 4 | 5;
@@ -585,9 +586,9 @@ export type OpMode = 'ssb' | 'cw' | 'digi';
 /** Settings → Radio → Polling: how often the radio is read, ms (undefined: the radio's own default, 200–300 ms). */
 export const pollMsFor = (rate: string | undefined): number | undefined => (rate === 'fast' ? 200 : rate === 'slow' ? 500 : rate === 'vslow' ? 1000 : undefined);
 
-/** Your rig and antenna for a QSO being logged (Settings → Radio; the Activate page's antenna while activating). */
+/** Your rig and antenna for a QSO being logged (Settings → Radio, from the radio profile in use). */
 export function stationFor(s: Settings): { myRig?: string; myAntenna?: string } {
   const rig = s.myRig || (s.rig !== 'manual' ? rigInfo(s.rig).label : s.manualRig?.name) || undefined;
-  const ant = (activeRefs(s).length && s.activationAntenna) || s.myAntenna || undefined;
+  const ant = s.myAntenna || undefined; // (the Activate page's own antenna box was taken out Dec 30: use a radio profile)
   return { myRig: rig, myAntenna: ant };
 }

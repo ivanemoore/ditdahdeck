@@ -14,7 +14,7 @@ export const TOURS: Tour[] = [
     { sel: '#freq', title: 'The frequency', text: 'Scroll, drag or click a digit to tune. A coloured mark beside it says whether you may transmit there with your licence (Settings → Station).' },
     { sel: '#opSwitch', title: 'SSB, CW or Digital', text: 'One click sets the radio\'s mode, the spot filter and the screen. Click the one you\'re on to tune again.' },
     { sel: '#progDrop', title: 'Programs', text: 'Which spots to show: POTA, SOTA, WWFF and the others, and DX.' },
-    { sel: '#spotsWin', title: 'Spots', text: 'Click a spot to tune the radio to it and put the call in the log bar. Faded spots are outside your licence; a <b>split</b> tag means they listen elsewhere.' },
+    { sel: '#spotRows tr, #spotCards .card, #spotsWin', title: 'Spots', text: 'Click a spot to tune the radio to it and put the call in the log bar. Faded spots are outside your licence; a <b>split</b> tag means they listen elsewhere.' },
     { sel: '#qCall', title: 'The log bar', text: 'Type a call (it\'s looked up as you type), check the reports and press <b>Log</b>. Enter logs too.' },
     { sel: '#btnLogbook', title: 'Logbook', text: 'Your QSOs, with filters, uploads, awards and exports. More than one logbook can live here.' },
     { sel: '#btnHelp', title: 'Help any time', text: 'This ? explains every button on the screen you\'re on, and starts these tours again.' },
@@ -30,14 +30,14 @@ export const TOURS: Tour[] = [
   { id: 'digital', name: 'Digital (FT8)', blurb: 'Decodes, calling CQ and answering', steps: [
     { sel: '#btnFt8', title: 'The Digital screen', text: 'FT8 and FT4 decoded right here from the radio\'s audio (pick the audio in Settings → Radio). JS8, PSK, RTTY, Olivia, Hell and WSPR are under the waterfall\'s mode menu.', screen: 'digital' },
     { sel: '#wfCanvas', title: 'The waterfall', text: 'Signals over time. Click to put your transmit offset there; pinch or the + − buttons zoom.' },
-    { sel: '#wfMode', title: 'Other digital modes', text: 'Switch the waterfall to JS8, PSK, RTTY and the rest. JS8 has a Messages box for messages left for you, relays and messages you leave for others.' },
+    { sel: '#f8Mode, #wfMode', title: 'Other digital modes', text: 'Switch the waterfall to JS8, PSK, RTTY and the rest. JS8 has a Messages box for messages left for you, relays and messages you leave for others.' },
     { sel: '#btnHelp', title: 'Colour key', text: 'The ? on this screen also has the colour key for decodes: new countries, worked before, calling you.' },
   ] },
   { id: 'activate', name: 'Activating', blurb: 'A park or summit, start to finish', steps: [
     { sel: '#btnAct', title: 'Activate', text: 'The pile-up page. Pick what you\'re activating, or use <b>Nearby</b> for the references around you.', screen: 'activate' },
     { sel: '#actEditor', title: 'What you\'re activating', text: 'One reference or several (an n-fer), in any programs. The goal (10 for POTA, 4 for SOTA, 25 for WWBOTA…) shows in the bar at the top.' },
-    { sel: '#btnSpotMe', title: 'Spot yourself', text: '<b>Spot me</b> opens the spot window to check the frequency and comment. Afterwards it becomes <b>Re-spot</b>.' },
-    { sel: '#qCall', title: 'Log fast', text: 'Type the calls you hear; their programs and references fill in from the spots (park-to-park).' },
+    { sel: '#btnRespot, #btnSpotMe', title: 'Spot yourself', text: '<b>Spot me</b> opens the spot window to check the frequency and comment. Afterwards it becomes <b>Re-spot</b>.' },
+    { sel: '#avAdd, #qCall', title: 'Log fast', text: 'Type the calls you hear; their programs and references fill in from the spots (park-to-park).' },
     { sel: '#btnQrt', title: 'QRT', text: 'Ends the activation: a QRT spot if you want, then the log files for each program, uploads and a summary picture.' },
   ] },
 ];
@@ -50,6 +50,11 @@ export function setTourScreens(s: Partial<Record<TourScreen, () => void>>) { scr
 /** A tour left part-way: which and at what step. */
 export const tourLeft = (): { id: string; step: number } | null => viewGet<{ id: string; step: number } | null>(KEY, null);
 
+/** The first element on screen for a selector list ("a, b"), or null. */
+export function firstVisible(sel: string): HTMLElement | null {
+  for (const one of sel.split(',')) { const el = [...document.querySelectorAll(one.trim())].find((e) => visible(e)); if (el) return el as HTMLElement; }
+  return null;
+}
 /** Is an element on screen to point at? */
 export function visible(el: Element | null): el is HTMLElement {
   if (!el) return false;
@@ -68,47 +73,51 @@ let cur: { tour: Tour; i: number } | null = null;
 function onKey(e: KeyboardEvent) {
   if (!cur) return;
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); quit(); }
-  else if (e.key === 'ArrowRight') { e.preventDefault(); go(cur.i + 1, 1); }
-  else if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur.i - 1, -1); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); void go(cur.i + 1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); void go(cur.i - 1); }
 }
 /** Stopped part-way: keep the place for Resume. */
 function quit() { if (cur) viewSet(KEY, { id: cur.tour.id, step: cur.i }); cur = null; end(false); }
 
 function place() {
   if (!cur || !box || !ring) return;
-  const el = document.querySelector(cur.tour.steps[cur.i].sel);
-  if (!visible(el)) return;
+  const el = firstVisible(cur.tour.steps[cur.i].sel);
+  const bw = Math.min(340, innerWidth - 16), bh = box.offsetHeight || 160;
+  if (!el) { // not on screen (not activating yet, a phone layout…): the step in the middle, nothing pointed at
+    ring.style.display = 'none';
+    Object.assign(box.style, { left: `${(innerWidth - bw) / 2}px`, top: `${Math.max(8, (innerHeight - bh) / 2)}px`, width: `${bw}px` });
+    return;
+  }
+  ring.style.display = '';
   const r = el.getBoundingClientRect(), pad = 4;
   Object.assign(ring.style, { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` });
-  const bw = Math.min(340, innerWidth - 16), bh = box.offsetHeight || 160;
   let top = r.bottom + 12; if (top + bh > innerHeight - 8) top = Math.max(8, r.top - bh - 12);
   const left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2));
   Object.assign(box.style, { left: `${left}px`, top: `${top}px`, width: `${bw}px` });
 }
 
-/** Show step i (or the next one that's on screen, in direction dir). */
-function go(i: number, dir: 1 | -1) {
+/** Show step i. Its screen opens first (given a moment to draw); a button that isn't on screen gets the step in the
+ * middle instead, so no step is ever passed over. */
+let goSeq = 0;
+async function go(i: number) {
   if (!cur) return;
   const steps = cur.tour.steps;
-  for (; i >= 0 && i < steps.length; i += dir) {
-    const s = steps[i];
-    if (s.screen) { try { screens[s.screen]?.(); } catch { /* stay */ } }
-    const el = document.querySelector(s.sel);
-    if (visible(el)) {
-      cur.i = i;
-      el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-      box!.innerHTML = `<div class="tourhd"><b>${s.title}</b><span class="hint">${cur.tour.name} · ${i + 1} of ${steps.length}</span></div>
-        <p>${s.text}</p>
-        <div class="row"><button type="button" class="sm" data-tour="skip">Skip tour</button><span class="spacer"></span>
-        ${i > 0 ? '<button type="button" class="sm" data-tour="back">Back</button>' : ''}
-        <button type="button" class="sm primary" data-tour="next">${i >= steps.length - 1 ? 'Done' : 'Next'}</button></div>`;
-      place(); requestAnimationFrame(place);
-      (box!.querySelector('[data-tour="next"]') as HTMLElement).focus();
-      viewSet(KEY, { id: cur.tour.id, step: i });
-      return;
-    }
-  }
-  if (dir === 1 || i >= steps.length) { cur = null; end(true); } else go(0, 1);
+  if (i < 0) i = 0;
+  if (i >= steps.length) { cur = null; end(true); return; }
+  const seq = ++goSeq, s = steps[i];
+  if (s.screen) { try { screens[s.screen]?.(); } catch { /* stay */ } await new Promise((r) => setTimeout(r, 450)); }
+  if (!cur || seq !== goSeq) return;
+  cur.i = i;
+  const el = firstVisible(s.sel);
+  el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  box!.innerHTML = `<div class="tourhd"><b>${s.title}</b><span class="hint">${cur.tour.name} · ${i + 1} of ${steps.length}</span></div>
+    <p>${s.text}</p>
+    <div class="row"><button type="button" class="sm" data-tour="skip">Skip tour</button><span class="spacer"></span>
+    ${i > 0 ? '<button type="button" class="sm" data-tour="back">Back</button>' : ''}
+    <button type="button" class="sm primary" data-tour="next">${i >= steps.length - 1 ? 'Done' : 'Next'}</button></div>`;
+  place(); requestAnimationFrame(place);
+  (box!.querySelector('[data-tour="next"]') as HTMLElement).focus();
+  viewSet(KEY, { id: cur.tour.id, step: i });
 }
 
 /** Start a tour, at a step (Resume) or the beginning. */
@@ -122,13 +131,13 @@ export function startTour(id: string, step = 0) {
   box.addEventListener('click', (e) => {
     const a = (e.target as HTMLElement).closest<HTMLElement>('[data-tour]')?.dataset.tour;
     if (!cur || !a) return;
-    if (a === 'skip') { cur = null; end(true); } else if (a === 'back') go(cur.i - 1, -1); else go(cur.i + 1, 1);
+    if (a === 'skip') { cur = null; end(true); } else if (a === 'back') void go(cur.i - 1); else void go(cur.i + 1);
   });
   document.body.append(ring, box);
   window.addEventListener('resize', place);
   document.addEventListener('keydown', onKey, true);
   cur = { tour, i: 0 };
-  go(Math.max(0, Math.min(step, tour.steps.length - 1)), 1);
+  void go(Math.max(0, Math.min(step, tour.steps.length - 1)));
 }
 
 /** The tours bar at the top of the help window. */

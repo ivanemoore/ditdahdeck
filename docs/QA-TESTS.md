@@ -203,4 +203,12 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | Trips: nights on the way order the route, restart the times next morning, and are saved | `tests/tripnights.ts` | Dec 2026 |
 | Licences: CA/UK/NZ privileges, UK power limits, US Pacific 40 m phone, split spots answerable | `tests/spotpriv.ts` | Dec 2026 (K7STY): 7.085 shown as outside for a US Extra on a NZ spot |
 | **Bug:** a click anywhere on the frequency (dots and gaps too) opens the typing box with the focus; typing and Enter tunes; with no radio it says to connect | `tests/browser.ts` | Dec 2026 (K7STY): clicking the frequency didn't let him type |
+| **Bug:** each guided tour shows every step in order, 1 to the end (none skipped, none closing the tour) | `tests/browser.ts` | Dec 2026 (K7STY): Next closed the tour; Digital showed nothing; 4 → 7 |
+| Frequency memories: save, tune away, recall; kept in the settings | `tests/memories.ts`, `tests/browser.ts` | Dec 2026 |
+| Radio time-out timer: FT-710 EX030115 read and set (and read back); other Yaesus not touched; the offer's timing | `tests/rigpanel.ts`, `tests/totoffer.ts`, `tests/browser.ts` | Dec 2026 |
+| **Manual:** on a real FT-710, Set 3 min changes OPERATION SETTING → GENERAL → TX TIME OUT TIMER to 3 min (and nothing else) | At the radio | Dec 2026 |
+| Activation timer: goal by program, re-spot reasons, leave-by stages; strip shows the goal and time on site | `tests/acttimer.ts`, `tests/browser.ts` | Dec 2026 |
+| To chase: ☆ on a NEW reference, alert when spotted, off when worked | `tests/chase.ts`, `tests/browser.ts` | Dec 2026 |
+| What's new: the notice's short list (new before fixes; Unreleased counts) | `tests/whatsnew.ts` | Dec 2026 |
+| Logbook bar says Logbook; Logbooks… in ⋯ with one list to pick from; the logbook filter replaces the source chooser | `tests/browser.ts` | Dec 2026 (K7STY) |
 | Download US database (FCC): progress from the start, and a failure's reason kept on screen and in the diagnostics | `tests/browser.ts` | Dec 2026 (K7STY, Android): OK, then nothing — the failure was overwritten by "No offline callsign database yet" |

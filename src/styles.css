@@ -2290,3 +2290,5 @@ dialog label.ck input[type=checkbox] { width: auto; margin: 0; flex: none; }
 .chasebtn.on { color: var(--warn, #e0b341); }
 .chaselist { margin: 4px 0 8px; font-size: 13px; }
 .chaselist .chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 12px; padding: 1px 4px 1px 8px; margin: 2px; }
+.lbdlg .lbedit { border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 8px 0; }
+.lbdlg .lbedit .row { gap: 6px; }

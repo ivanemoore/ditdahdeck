@@ -2401,11 +2401,6 @@ function placeActEditor() {
   // It lives on the Activate page (it used to be in Settings → Station too).
   if ($('#actEditor').parentElement?.id !== 'avSetup') { $('#avSetup').append($('#actEditor')); renderActRows(settings.activations); }
 }
-// The antenna while activating (saved with each QSO as MY_ANTENNA; blank = the one in Settings → Radio).
-{ const ant = inp('#actAntenna');
-  ant.value = settings.activationAntenna ?? '';
-  ant.placeholder = settings.myAntenna ? `${settings.myAntenna} (Settings)` : 'as in Settings';
-  ant.addEventListener('input', () => { settings.activationAntenna = ant.value.trim() || undefined; save(settings); }); }
 function applyActEdits() {
   if (!actEditorOnActivate()) return;
   const next = settingsdialogUi.readActRows();

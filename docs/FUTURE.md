@@ -131,40 +131,31 @@ wspr.rocks list aren't supported yet:
 - **WSPR-15** (15-minute cycles) is old and hardly used now; FST4W-900 replaced it. Not planned unless asked for.
 
 ## Priority (by effort, smallest first; Dec 30)
-1. What's new after an update (the list in the notice)
-2. Set the radio's own time-out timer over CAT
-3. Frequency memories
-4. Activation timer and reminders
-5. A "to chase" list
-6. Record QSO audio
-7. Focused modes, for phones and tablets
-8. Lightning nearby warning (needs a strike feed whose terms allow it)
-9. Identify the mode of a signal you click on (RxID)
-10. Desktop: more than one window, across monitors
-11. Phone and watch companion
-12. SSTV
-13. APRS and packet
-14. VarAC
-15. Winlink
-16. FlexRadio meters and DAX (needs a Flex to test)
-17. Your own alert sounds
+1. Record QSO audio
+2. Focused modes, for phones and tablets
+3. Lightning nearby warning (needs a strike feed whose terms allow it)
+4. Identify the mode of a signal you click on (RxID)
+5. Desktop: more than one window, across monitors
+6. Phone and watch companion
+7. SSTV
+8. APRS and packet
+9. VarAC
+10. Winlink
+11. FlexRadio meters and DAX (needs a Flex to test)
+12. Your own alert sounds
 
-Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and Nearby); Settings → Advanced → Diagnostics: separate the USB sound card part (CSS only); JS8 Band activity: order by frequency or by time; Clock check; Dim spots outside your privileges; Station details in each QSO; Type a frequency straight into the display (desktop); Only show the digital modes the active radio can use; Show your privileges on the band map and frequency display; Upload QSOs to HamQTH's logbook; Log to Wavelog; Upload to Ham365 (check how it takes uploads first); Download confirmations on a schedule (eQSL and LoTW); Program information window; New references by band and mode; Event and contest progress where you edit them; Event and contest wrap-up when it ends; Waterfall zoom on the phone and the FT8 waterfall; Transmit watchdog on Android; Hunted lists for other programs; Easier moving around the Digital screen; More than one logbook; Plan a trip with several travel days each way; CW contest / run mode; More JS8 (messages, relays, timed heartbeats); Visual how-tos (guided tours); Licences and band plans for other countries (Canada, UK, New Zealand, US Pacific).
+Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and Nearby); Settings → Advanced → Diagnostics: separate the USB sound card part (CSS only); JS8 Band activity: order by frequency or by time; Clock check; Dim spots outside your privileges; Station details in each QSO; Type a frequency straight into the display (desktop); Only show the digital modes the active radio can use; Show your privileges on the band map and frequency display; Upload QSOs to HamQTH's logbook; Log to Wavelog; Upload to Ham365 (check how it takes uploads first); Download confirmations on a schedule (eQSL and LoTW); Program information window; New references by band and mode; Event and contest progress where you edit them; Event and contest wrap-up when it ends; Waterfall zoom on the phone and the FT8 waterfall; Transmit watchdog on Android; Hunted lists for other programs; Easier moving around the Digital screen; More than one logbook; Plan a trip with several travel days each way; CW contest / run mode; More JS8 (messages, relays, timed heartbeats); Visual how-tos (guided tours); Licences and band plans for other countries (Canada, UK, New Zealand, US Pacific); What's new after an update; The radio's time-out timer over CAT (FT-710); Frequency memories; Activation timer and reminders; A to-chase list.
 
 ## Other ideas
 - **More countries' licences** (after Dec 30). Canada, the UK, New Zealand and the US Pacific allowance are done;
   Australia (Foundation / Standard / Advanced), Japan and others still check the band edges only, until each one's
   segments and power limits are checked against its regulator.
-- **Frequency memories** (proposed Dec 30). Named frequencies recalled with one tap (your usual 40 m CW spot, a net,
-  a repeater), per band and mode, in the rig bar or a ★ menu; synced between devices with the settings.
 - **Record QSO audio** (proposed Dec 30). Optionally keep the received and sent audio of each SSB / CW QSO with its
   log entry (a short compressed clip from the shared radio audio), to confirm a contact or review a pile-up; play it
   from the logbook, and keep only the last N days or a size limit.
 - **Lightning nearby warning for portable operating** (proposed Dec 30). During an activation, alert when lightning is
   reported within a set distance of your grid (a public strike feed, if one allows apps to use it), with the
   distance and direction; off unless turned on. Check the feed's terms first.
-- **What's new after an update** (proposed Dec 30). Today a one-time notice after an update links to the changes page;
-  show the short list of what changed (from the release notes) in the notice itself, and find it again under Help.
 - **Identify the mode of a signal you click on (like fldigi's RxID).** fldigi's RSID: a station sends a short
   identifying burst (a fixed MFSK tone pattern) at the start of a transmission, and the receiver recognises it,
   switches to that mode and tunes to it. DitDahDeck could (1) listen for RSID bursts across the waterfall and offer to
@@ -225,11 +216,6 @@ Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and
     the radio is unattended: transmitting stays off over the internet unless you allow it separately (watching and
     Halt always work); if the link drops or lags, transmissions the companion started stop; and remote operation has
     to follow the operator's licence rules (some countries require a station ID or restrict remote control).
-- **Set the radio's own time-out timer over CAT** where the radio allows it (FT-710/FTDX10 menu, Icom TIME-OUT
-  TIMER), offered once on connecting, so the radio protects itself even if the computer or the cable fails.
-- **Activation timer and reminders:** time on site, QSOs toward the goal, a nudge to self-spot again when the spot
-  goes stale or the rate drops.
-- **A "to chase" list:** mark a NEW reference from the spot list; alert when it's spotted again (any program).
 - **Your own alert sounds.** Add your own sound files (MP3, WAV, OGG, M4A) as choices beside the built-in ones for each
   alert (watch list, new one, event) and the other notification sounds. Kept on the device (with a size limit, a few
   seconds and about 1 MB each), played on the same output as the built-in sounds (Play alerts on), listed with Play and

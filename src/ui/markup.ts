@@ -167,6 +167,8 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
               <button type="button" id="btnSelDelete" data-needsel class="danger">Delete selected</button>
               <button type="button" id="btnSelClear" data-needsel>Clear the selection</button>
               </div>
+              <b class="pmh">Logbooks</b>
+              <button type="button" id="btnLbManage" title="Rename or delete logbooks, or make a new one">Logbooks…</button>
               <b class="pmh">Get QSOs</b>
               <button type="button" id="btnImport">Import ADIF…</button>
               <button type="button" id="btnPullBooks">Download from QRZ, LoTW, Club Log…</button>
@@ -191,15 +193,13 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
           <input type="file" id="fImport" accept=".adi,.adif,.ADI,.ADIF,.txt,text/plain" multiple hidden />
         </div>
         <div class="lbbar">
-          <label title="New QSOs go into this logbook (every logbook counts for stats, worked-before and awards)">Logging into <select id="lbActive" class="sm"></select></label>
-          <label title="Which logbook the list shows">Showing <select id="lbView" class="sm"></select></label>
-          <button type="button" class="sm" id="btnLbManage" title="Rename or delete logbooks, or make a new one">Logbooks…</button>
+          <label title="New QSOs go into this logbook (every logbook counts for stats, worked-before and awards)">Logbook <select id="lbActive" class="sm"></select></label>
         </div>
         <div class="logfilt">
           <select id="lfWhen" class="sm" aria-label="When"><option value="">All dates</option><option value="act" id="lfWhenAct">Current activation</option><option value="today">Today (UTC)</option><option value="yesterday">Yesterday</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="year">This year</option><option value="lastyear">Last year</option><option value="custom">Dates…</option></select>
           <input type="date" id="lfFrom" class="sm" aria-label="From (UTC)" hidden />
           <input type="date" id="lfTo" class="sm" aria-label="To (UTC)" hidden />
-          <select id="lfSrc" class="sm" aria-label="Which QSOs" title="Your DitDahDeck log, imported ADIF files, or both"><option value="">All logs</option><option value="mine">DitDahDeck log</option><option value="imported">Imported</option></select>
+          <select id="lbView" class="sm" aria-label="Which logbook" title="Which logbook the list shows"></select>
           <select id="lfBand" class="sm" aria-label="Band"><option value="">All bands</option>${BANDS.map((b) => `<option value="${b.name}">${b.name}m</option>`).join('')}</select>
           <select id="lfMode" class="sm" aria-label="Mode"><option value="">All modes</option></select>
           <select id="lfSig" class="sm" aria-label="Program"><option value="">All programs</option></select>
@@ -221,7 +221,6 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="row">
       <button type="button" class="sm" id="btnAddAct">+ Add reference</button>
       <button type="button" class="sm" id="btnNearMe" title="Use GPS to find parks, summits and sites you can activate here">${icon('pin')} What can I activate here?</button>
-      <label class="actant" title="Saved with each QSO while activating (MY_ANTENNA in ADIF). Blank = the antenna in Settings → Radio.">Antenna here <input id="actAntenna" maxlength="60" placeholder="as in Settings" /></label>
       <button type="button" class="sm" id="btnMapHere" title="Download the map about 8 km around where you are, so it works if the signal goes">${icon('map')} Save map here</button>
     </div>
     </div></div>

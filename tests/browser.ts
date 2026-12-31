@@ -491,10 +491,20 @@ async function main() {
       ok(!!saved[0]?.myRig, `and carries the rig (MY_RIG ${saved[0]?.myRig})`);
       await pg.click('#btnLogbook'); await pg.waitForTimeout(400);
       ok((await pg.textContent('#logList'))!.includes('N0XYZ'), 'it shows in that logbook');
+      ok(/^Logbook/.test(((await pg.textContent('.lbbar label')) ?? '').trim()) && !(await pg.isVisible('.lbbar #btnLbManage')), 'The bar says Logbook; Logbooks… is in the ⋯ menu');
+      ok(!(await pg.$('#lfSrc')), 'The logbook filter replaces the All logs / DitDahDeck log / Imported chooser');
+      if (!(await pg.isVisible('#lbView'))) { await pg.click('#btnLogFilt'); await pg.waitForTimeout(200); }
       await pg.selectOption('#lbView', ''); await pg.waitForTimeout(300);
       ok(!(await pg.textContent('#logList'))!.includes('N0XYZ'), 'not in the main logbook');
       await pg.selectOption('#lbView', '@all'); await pg.waitForTimeout(300);
       ok((await pg.textContent('#logList'))!.includes('N0XYZ'), 'All logbooks shows it');
+      // Logbooks… (⋯ menu): pick one from the list, then rename or delete it.
+      await pg.evaluate("document.querySelector('#btnLbManage').click()"); await pg.waitForTimeout(300);
+      ok(await pg.isVisible('dialog.lbdlg .lbPick') && (await pg.$$('dialog.lbdlg .lbRename')).length === 1, 'Logbooks…: one list to pick from, then its name and Delete');
+      await pg.selectOption('dialog.lbdlg .lbPick', 'lb1'); await pg.waitForTimeout(200);
+      await pg.fill('dialog.lbdlg .lbRename', 'Park day 2'); await pg.press('dialog.lbdlg .lbRename', 'Tab'); await pg.waitForTimeout(200);
+      ok((await pg.evaluate("JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')).logbooks[0].name")) === 'Park day 2', 'renamed the one picked');
+      await pg.click('dialog.lbdlg button[value=ok]'); await pg.waitForTimeout(200);
       await pg.check('#logSelAll'); await pg.waitForTimeout(200);
       await pg.evaluate("document.querySelector('#btnSelBook').click()"); await pg.waitForTimeout(200);
       await pg.selectOption('dialog.lbdlg .lbTo', ''); await pg.click('dialog.lbdlg button[value=ok]'); await pg.waitForTimeout(400);
@@ -729,6 +739,29 @@ async function main() {
       ok(ch === 'US-0001' && (await pg.textContent('#spotRows [data-chase]')) === '★', `To chase: added, shown as ★ (${ch})`);
       ok((await pg.textContent('#actGoal')) === '4', 'Activation strip: the goal follows the program (SOTA 4)');
       ok(/⏱ 0:0\d/.test((await pg.textContent('#actTimer')) ?? ''), 'Activation strip: time on site starts at 0:00');
+      await pg.context().close();
+    }
+    // Every tour, every step in order: Next never skips a step or closes the tour early.
+    {
+      const pg = await page(READY);
+      for (const id of ['basics', 'cw', 'digital', 'activate']) {
+        await pg.evaluate("document.querySelector('.tourbox [data-tour=\"skip\"]')?.click()");
+        await pg.evaluate("document.querySelector('#btnHelp').click()"); await pg.waitForTimeout(300); // (hidden on the Digital screen, which has its own ?)
+        await pg.click(`#dlgHelp [data-tourgo="${id}"]`); await pg.waitForTimeout(700);
+        const seen: string[] = [];
+        for (let k = 0; k < 12; k++) {
+          const t = (await pg.textContent('.tourbox .tourhd').catch(() => null)) ?? '';
+          const m = / (\d+) of (\d+)/.exec(t);
+          if (!m) break;
+          seen.push(m[1]);
+          if (m[1] === m[2]) break;
+          await pg.click('.tourbox [data-tour="next"]'); await pg.waitForTimeout(650);
+        }
+        const n = seen.length ? Number(/ of (\d+)/.exec((await pg.textContent('.tourbox .tourhd').catch(() => '')) ?? '')?.[1] ?? seen.length) : 0;
+        ok(seen.length > 2 && seen.join(',') === Array.from({ length: n }, (_, i) => String(i + 1)).join(','), `Tour ${id}: every step in order (${seen.join(',')})`);
+        await pg.evaluate("document.querySelector('.tourbox [data-tour=\"next\"]')?.click()"); await pg.waitForTimeout(300);
+        await pg.evaluate("document.getElementById('shell').classList.contains('actmode') && document.getElementById('btnAct').click()"); await pg.waitForTimeout(300);
+      }
       await pg.context().close();
     }
     // CW contest bar, JS8 messages, guided tours.

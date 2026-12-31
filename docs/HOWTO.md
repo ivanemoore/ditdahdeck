@@ -333,7 +333,7 @@ own audio-over-USB stream (what the truSDX drivers use) isn't supported yet.
 
 **Rig and antenna for the log:** Settings → Radio → **Rig for the log** and **Antenna** are saved with each QSO
 (MY_RIG and MY_ANTENNA in ADIF, so they reach your online logbooks). The rig is the radio's name unless you type
-another; both are kept per radio profile. The Activate page has **Antenna here** for an activation.
+another; both are kept per radio profile (make a profile for your portable setup).
 
 ### How DitDahDeck talks to the radio
 
@@ -364,6 +364,11 @@ DitDahDeck guards against leaving the radio keyed:
 computer freezes or the USB cable drops while the radio is keyed. On the FT-710 and FTDX10 it's FUNC → OPERATION SETTING → GENERAL → TX TIME OUT TIMER (1–30 minutes;
 3 or 5 minutes is plenty for FT8 and CW); Icom radios call it TIME-OUT TIMER; check your radio's manual for others.
 
+**The radio's own time-out timer:** a few seconds after connecting an FT-710, DitDahDeck reads the radio's TX TIME OUT
+TIMER and, if it's off, offers to set it (3, 5 or 10 minutes; **Not now** asks again in a week, **Don't ask** never).
+With it on, the radio itself stops transmitting after that long, even if the computer, the phone or the cable fails.
+Settings → Radio → **Radio's time-out timer…** checks it any time. Other radios: set it in the radio's menu.
+
 ## 4. The main screen
 
 ![The main screen](howto/01-main.png)
@@ -380,9 +385,14 @@ From the top:
   **BK delay**, **MONI** and **MONI level**) and **PTT** (on SSB only). **Check controls…** at the end of Rig ▾ changes
   each control once, asks whether the radio followed (some radios answer OK and ignore a command), puts it back, and
   can send the results as a radio report on GitHub.
-- **Activation bar** (while activating): your references, QSOs toward the goal (10 for POTA), per-band counts,
-  the time on the air, time since your last QSO, **P2P** (other activators on the air), **Spot me** (until the activation's
-  first spot; it then becomes **Re-spot**, which glows after 10 quiet minutes), **Summary** and **QRT**.
+- **Activation bar** (while activating): your references, QSOs toward the goal (the strictest of your programs: 10
+  for POTA, 4 for SOTA, 44 for WWFF…), per-band counts, ⏱ time on site (since you started the activation), time since
+  your last QSO, ⏰ **leave by** (a time: a reminder 15 minutes before and at it), **P2P** (other activators on the air),
+  **Spot me** (until the activation's first spot; it then becomes **Re-spot**, which glows and says why when it's time:
+  quiet for 10 minutes, your spot over 30 minutes old or gone from the list, or the rate dropped to a third),
+  **Summary** and **QRT**.
+- **★ beside the frequency:** frequency memories. **☆ Save** keeps the frequency and mode you're on with a name; click
+  one to tune there. Grouped by band, and kept with the settings (so they sync).
 - **Filters and toolbar:** Programs, **Spot Filters** (including how old a spot can be), band (**All**, **Rig's**
   or one band), call search and ↻ refresh (point at it for how many spots there are) on the left. On the right, as
   icons (point at one for its name): **?** help for the screen you're on, band conditions (solar flux and K-index;
@@ -483,6 +493,10 @@ whether you've worked them before.
   needed.
 - **Callsign lookup** (Settings → Accounts): QRZ.com, HamQTH, HamDB, Callook or Spothole, with a fallback.
 
+**To chase:** a reference you haven't worked (NEW PARK, NEW SUMMIT…) gets a ☆ beside it in the spot list. Click it
+and the reference goes on your to-chase list (★): an alert whenever it's spotted, by any program's spots, until it's
+in your log, when it comes off by itself. Settings → Spots & alerts → Alerts lists them, with ✕ to take one off.
+
 **Spots you couldn't answer** (outside your licence class's privileges, or your region's band) are faded, with the
 reason when you point at them; Spot Filters → Hide → **Spots outside my privileges** leaves them out.
 
@@ -509,7 +523,7 @@ Those references then count as worked for NEW SUMMIT, NEW WWFF… **Clear** forg
 
    ![The first Spot me of an activation opens the spot window](howto/23-spot-me.png)
 3. Work your hunters: on the Activate page for phone and CW, or on the Digital screen for FT8/FT4.
-4. **Re-spot** when it goes quiet. **P2P** in the activation bar counts other activators you haven't worked on
+4. **Re-spot** when it glows (it says why: quiet, your spot stale, or the rate dropped). **P2P** in the activation bar counts other activators you haven't worked on
    that band today; click it to show only them.
 5. **QRT** asks **End the activation?** with **Send a QRT spot** as a tick box (greyed out if nothing is set up to
    spot it, and asking for the frequency if the radio isn't connected). **End activation** sends the spot if ticked,
@@ -1030,11 +1044,12 @@ had confirmed, with the QSOs that could confirm each and whether they went to Lo
 saves them as ADIF (for paper QSLs or a re-upload). With a LoTW or eQSL account in Settings → Accounts, the computer
 and Android apps check for new confirmations every six hours by themselves; **Check LoTW / eQSL now** does it at once.
 
-**More than one logbook:** above the list, **Logging into** picks the logbook new QSOs go into (**+ New logbook…**
+**More than one logbook:** above the list, **Logbook** picks the logbook new QSOs go into (**+ New logbook…**
 makes one: for an activation, a day, an event, or nothing in particular, with a name like 2026-12-25-POTA-US-4432; an
 activation can have several programs and references, **+ Another program or reference**), and
-**Showing** picks the one the list shows (the one you're logging into, all of them, or any). Select QSOs and ⋯ →
-**Move selected to logbook…** to move them, including to a new one. **Logbooks…** renames and deletes them: a deleted
+the first of the **Filters** picks the one the list shows (this logbook, all of them, or any). Select QSOs and ⋯ →
+**Move selected to logbook…** to move them, including to a new one. ⋯ → **Logbooks…** picks one from a list to rename,
+log into or delete: a deleted
 logbook's QSOs move to the one you're logging into, they're never deleted with it. Every logbook counts for the stats,
 worked-before, references, awards and the map. ADIF import goes into the logbook you're logging into, export is what's
 shown, and logbooks sync with the rest. Once you use logbooks, starting an activation offers one for it (turn that off

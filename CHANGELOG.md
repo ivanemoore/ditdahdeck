@@ -3,6 +3,14 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Unreleased
+- **Frequency memories.** ★ beside the frequency: save the one you're on with a name, click one to tune there (with its mode). Grouped by band, synced with the settings.
+- **The radio's own time-out timer.** After connecting an FT-710, DitDahDeck offers to turn on its TX TIME OUT TIMER if it's off, so the radio stops transmitting by itself even if the computer or cable fails (Settings → Radio → Radio's time-out timer…).
+- **Activation timer and reminders.** Time on site, QSOs toward the goal for the programs you're activating (no longer always 10), a Re-spot nudge that says why (quiet, your spot stale or gone, the rate dropped), and a ⏰ leave-by reminder.
+- **To-chase list.** ☆ beside a NEW reference in the spot list: an alert whenever it's spotted until it's in your log.
+- **What's new** lists the first few changes in the update notice itself, and Help → **What's new** shows them again.
+- **Logbook tidier:** the bar says **Logbook**; **Logbooks…** moved to the ⋯ menu and picks a logbook from a list to rename, log into or delete; which logbook the list shows is now the first of the Filters (it replaces All logs / DitDahDeck log / Imported).
+- **The Activate page's Antenna here box is gone:** the antenna saved with each QSO is the one in Settings → Radio (use a radio profile for a portable setup).
+- **Fixed: guided tours skipped steps or stopped** (Next closed the Activating tour, Digital showed nothing, Getting around jumped from 4 to 7). Every step now shows, pointing at its button, or in the middle of the screen when that button isn't there yet.
 - **Fixed: clicking the frequency to type one.** A click on the dots or the gaps between digits did nothing; now a click anywhere on it opens the box, and it keeps the focus. With no radio connected it says to connect (it used to do nothing).
 - **CW contest / run mode.** Tick **Contest** in the CW strip and pick the contest: your exchange with a serial number that counts up, contest keys on F1–F8 (CQ, EXCH, TU, MY, HIS, B4, AGN, NR?), Enter sends, a **DUPE** warning for a call already worked on the band and mode, and both exchanges and the contest logged with each QSO (STX, SRX, CONTEST_ID).
 - **JS8 messages.** Messages sent to you are kept (Messages in the JS8 bar), with Reply. A relay asked of you gets a **Relay to …** button. **Keep for them** holds a message for a station until it's heard, then you send it. **Heartbeat every** 10–60 minutes in Settings → Digital → JS8 (off by default; only when idle).

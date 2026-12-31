@@ -114,14 +114,13 @@ const logFilter = (): LogFilter => ({
   ...dateRange(($('#lfWhen') as HTMLSelectElement).value, new Date(), inp('#lfFrom').value, inp('#lfTo').value),
 });
 // The filters come back as you left them (viewstate.ts); "Filters (n)" and ✕ show they're on.
-const storeLogFilters = keepFields($('.logfilt'), 'logFilters');
+const storeLogFilters = keepFields($('.logfilt'), 'logFilters', ['lbView']); // the logbook shown is kept on its own
 /** Imported QSOs (from ADIF files), by id. */
 let histIds = new Set<string>();
 const isImportedQso = (q: Qso) => histIds.has(q.id);
 /** The QSOs the logbook draws from: both logs by default. */
 const logSource = (): Qso[] => {
-  const src = ($('#lfSrc') as HTMLSelectElement).value;
-  const list = src === 'mine' ? D.qsos : src === 'imported' ? D.history.qsos : D.allQsos();
+  const list = D.allQsos();
   const v = viewBook();
   return v === null ? list : list.filter((q) => bookOf(q) === v);
 };
@@ -144,10 +143,11 @@ function renderBooks() {
   if (a.dataset.h !== ah) { a.innerHTML = ah; a.dataset.h = ah; }
   a.value = act;
   const v = $('#lbView') as HTMLSelectElement, cur = v.options.length ? v.value : viewGet<string>('lbView', '@active');
-  const vh = `<option value="@active">The one I'm logging into</option><option value="@all">All logbooks</option>${all.length > 1 ? all.map((b) => `<option value="${esc(b.id)}">${esc(label(b))}</option>`).join('') : ''}`;
+  const vh = `<option value="@active">This logbook</option><option value="@all">All logbooks</option>${all.length > 1 ? all.map((b) => `<option value="${esc(b.id)}">${esc(label(b))}</option>`).join('') : ''}`;
   if (v.dataset.h !== vh) { v.innerHTML = vh; v.dataset.h = vh; }
   v.value = [...v.options].some((o) => o.value === cur) ? cur : '@active';
   $('.lbbar').classList.toggle('one', all.length === 1);
+  v.hidden = all.length === 1; // one logbook: nothing to pick
 }
 function saveBooks() { save(D.settings); renderBooks(); renderLog(); }
 /** Make a logbook (a small window): name, what it's for, date, program and reference, event. Resolves to its id. */
@@ -220,30 +220,38 @@ $('#lbView').addEventListener('change', () => { viewSet('lbView', ($('#lbView') 
 $('#btnLbManage').addEventListener('click', () => {
   const dlg = document.createElement('dialog');
   dlg.className = 'deskdlg lbdlg';
+  let pick = activeBook();
   const draw = () => {
     const counts = bookCounts(D.allQsos()), act = activeBook();
+    if (!books().some((b) => b.id === pick)) pick = act;
+    const b = books().find((x) => x.id === pick)!;
+    const what = b.basis === 'activation' ? bookActs(b).map((a) => `${a.sig} ${a.ref}`).join(', ') || 'an activation' : b.basis === 'day' ? `a day${b.date ? ` (${b.date})` : ''}` : b.basis === 'event' ? `an event${b.event ? ` (${b.event})` : ''}` : '';
     dlg.innerHTML = `<form method="dialog"><h2>Logbooks</h2>
       <p class="hint">A logbook only groups QSOs: every one counts for the stats, worked-before, references, awards and the map.</p>
-      <div class="lblist">${books().map((b) => `<div class="row lbrow" data-id="${esc(b.id)}">
-        <input class="grow lbRename" value="${esc(b.name)}" ${b.id ? '' : 'disabled title="The main logbook"'} aria-label="Name" />
-        <span class="hint">${counts.get(b.id) ?? 0} QSOs${b.id === act ? ' · logging into it' : ''}</span>
-        ${b.id ? '<button type="button" class="sm danger" data-del>Delete</button>' : ''}</div>`).join('')}</div>
+      <label>Logbook <select class="lbPick">${books().map((x) => `<option value="${esc(x.id)}" ${x.id === pick ? 'selected' : ''}>${esc(x.name)} (${counts.get(x.id) ?? 0})${x.id === act ? ' · logging into it' : ''}</option>`).join('')}</select></label>
+      <div class="lbedit">
+        <label class="grow">Name <input class="lbRename" value="${esc(b.name)}" ${b.id ? '' : 'disabled title="The main logbook keeps its name"'} /></label>
+        <p class="hint">${counts.get(b.id) ?? 0} QSOs${what ? ` · for ${esc(what)}` : ''}${b.id === act ? ' · new QSOs go into it' : ''}</p>
+        <div class="row">${b.id !== act ? '<button type="button" class="sm" data-use>Log into this one</button>' : ''}${b.id ? '<button type="button" class="sm danger" data-del>Delete…</button>' : ''}</div>
+      </div>
       <label class="ck"><input type="checkbox" class="lbOffer" ${D.settings.offerActBooks ?? (D.settings.logbooks ?? []).length > 0 ? 'checked' : ''} /> <span>Offer a logbook when I start an activation</span></label>
       <div class="row"><button type="button" class="sm" data-new>+ New logbook…</button><span class="spacer"></span><button value="ok" class="primary">Done</button></div></form>`;
   };
   draw();
   dlg.addEventListener('change', (e) => {
-    const t = e.target as HTMLInputElement, id = t.closest<HTMLElement>('[data-id]')?.dataset.id;
+    const t = e.target as HTMLInputElement;
+    if (t.classList.contains('lbPick')) { pick = t.value; draw(); return; }
     if (t.classList.contains('lbOffer')) { D.settings.offerActBooks = t.checked; save(D.settings); return; }
-    if (!t.classList.contains('lbRename') || !id) return;
-    const b = D.settings.logbooks?.find((x) => x.id === id);
-    if (b && t.value.trim()) { b.name = t.value.trim(); saveBooks(); }
+    if (!t.classList.contains('lbRename') || !pick) return;
+    const b = D.settings.logbooks?.find((x) => x.id === pick);
+    if (b && t.value.trim()) { b.name = t.value.trim(); saveBooks(); draw(); }
   });
   dlg.addEventListener('click', async (e) => {
     const t = e.target as HTMLElement;
-    if (t.closest('[data-new]')) { await newBookDialog(); draw(); return; }
-    const id = t.closest('[data-del]') ? t.closest<HTMLElement>('[data-id]')?.dataset.id : undefined;
-    if (!id) return;
+    if (t.closest('[data-new]')) { const id = await newBookDialog(); if (id) pick = id; draw(); return; }
+    if (t.closest('[data-use]')) { D.settings.activeBook = pick || undefined; saveBooks(); D.flash(`Logging into ${books().find((x) => x.id === pick)?.name}`); draw(); return; }
+    if (!t.closest('[data-del]') || !pick) return;
+    const id = pick;
     const b = books().find((x) => x.id === id)!, n = bookCounts(D.allQsos()).get(id) ?? 0;
     const into = activeBook() === id ? '' : activeBook();
     const intoName = books().find((x) => x.id === into)?.name ?? 'the main logbook';
@@ -252,7 +260,7 @@ $('#btnLbManage').addEventListener('click', () => {
     D.settings.logbooks = deleteBook(D.settings.logbooks ?? [], [...D.qsos, ...D.history.qsos], id, into);
     if (D.settings.activeBook === id) D.settings.activeBook = undefined;
     saveLog(D.qsos); void saveHistory(D.history);
-    saveBooks(); D.offerUndo(); draw();
+    saveBooks(); D.offerUndo(); pick = activeBook(); draw();
   });
   dlg.addEventListener('close', () => dlg.remove(), { once: true });
   document.body.append(dlg);
@@ -480,7 +488,7 @@ async function saveAdif(list: Qso[], name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 const selectedQsos = () => D.allQsos().filter((q) => logSel.has(q.id));
-['#lfSig', '#lfRole', '#lfSrc', '#lfBand', '#lfMode', '#lfFrom', '#lfTo'].forEach((id) => $(id).addEventListener('change', () => { logLimit = 400; renderLog(); }));
+['#lfSig', '#lfRole', '#lfBand', '#lfMode', '#lfFrom', '#lfTo'].forEach((id) => $(id).addEventListener('change', () => { logLimit = 400; renderLog(); }));
 ['#lfRef', '#lfText'].forEach((id) => $(id).addEventListener('input', () => { logLimit = 400; renderLog(); }));
 $('#lfWhen').addEventListener('change', () => {
   const custom = ($('#lfWhen') as HTMLSelectElement).value === 'custom';
@@ -490,7 +498,7 @@ $('#lfWhen').addEventListener('change', () => {
 // In a narrow logbook pane the filters fold away behind "Filters ▾ (n)", so the list gets the room.
 function logFiltersOn() {
   return [...document.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.logfilt select, .logfilt input')]
-    .filter((e) => !e.hidden && e.value && e.value !== '' && (e as HTMLInputElement).type !== 'file').length + (logDupes ? 1 : 0);
+    .filter((e) => !e.hidden && e.value && e.value !== '' && !(e.id === 'lbView' && e.value === '@active') && (e as HTMLInputElement).type !== 'file').length + (logDupes ? 1 : 0);
 }
 function updateLogFiltBtn() {
   const n = logFiltersOn();
@@ -502,7 +510,8 @@ $('#btnLogFilt').addEventListener('click', () => { $('#logView').classList.toggl
 new ResizeObserver(([e]) => { $('#logView').classList.toggle('narrowlog', e.contentRect.width > 0 && e.contentRect.width < 620); }).observe($('#logView'));
 $('.logfilt').addEventListener('change', () => updateLogFiltBtn());
 $('#lfClear').addEventListener('click', () => {
-  ['#lfSig', '#lfRole', '#lfSrc', '#lfBand', '#lfMode', '#lfWhen'].forEach((id) => { ($(id) as HTMLSelectElement).value = ''; });
+  ['#lfSig', '#lfRole', '#lfBand', '#lfMode', '#lfWhen'].forEach((id) => { ($(id) as HTMLSelectElement).value = ''; });
+  ($('#lbView') as HTMLSelectElement).value = '@active'; viewSet('lbView', '@active');
   inp('#lfRef').value = ''; inp('#lfText').value = ''; inp('#lfFrom').value = ''; inp('#lfTo').value = '';
   ($('#lfFrom') as HTMLElement).hidden = true; ($('#lfTo') as HTMLElement).hidden = true;
   storeLogFilters(); updateLogFiltBtn();
