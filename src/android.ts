@@ -44,6 +44,13 @@ export async function shareFiles(files: { name: string; text: string }[], title?
   return true;
 }
 
+/** Save or send one picture (a PNG, as base64) through the share sheet. */
+export async function shareImage(name: string, base64: string): Promise<boolean> {
+  if (!isAndroid()) return false;
+  await dev().share({ files: [{ name, base64 }], title: name, mime: 'image/png' });
+  return true;
+}
+
 // ---------- vibration ----------
 export function vibrate(pattern: number | number[] = 40) {
   if (isAndroid()) { void dev().vibrate(Array.isArray(pattern) ? { pattern } : { ms: pattern }).catch(() => undefined); return; }

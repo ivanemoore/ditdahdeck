@@ -30,6 +30,7 @@ import { detailsFrom, sendersIn } from '../digi/qsotext';
 import { WSPRNET_URL, wsprnetBodies } from '../net/wsprnet';
 import { FldigiBridge, FLDIGI_PORT } from '../net/fldigi';
 import { initJs8Ui } from './js8ui';
+import { initSstvUi } from './sstvui';
 import { canTcp, TcpTransport } from '../platform';
 import { playToRadio } from '../txaudio';
 
@@ -76,7 +77,7 @@ const S = D.settings;
 const { flash, log, cwPitch, myLatLon, openCallCard, powerOk, renderSpots, setRstDefaults, visibleSpots, SIG_COLORS, qFreq, qMode } = D;
 const save = (_s: Settings) => saveSettings(D.settings());
 const CW_PITCH = 600;
-type WfMode = '' | 'psk' | 'rtty' | 'olivia' | 'mfsk' | 'hell' | 'fldigi' | 'js8' | 'wspr';
+type WfMode = '' | 'psk' | 'rtty' | 'olivia' | 'mfsk' | 'hell' | 'fldigi' | 'js8' | 'wspr' | 'sstv';
 let wfMode: WfMode = '';
 /** The keyboard-mode receiver in use (PSK, RTTY, Olivia or Hell). */
 interface KbdRx { readonly freq: number; quality: number; afc?: boolean; setFreq(hz: number): void; process(x: Float32Array): void }
@@ -101,7 +102,7 @@ const wf: WaterfallStrip = new WaterfallStrip($('#wfCanvas') as HTMLCanvasElemen
   },
   cursorHz: () => (KBD_MODES.includes(wfMode) && pskDec ? pskDec.freq : wfMode === 'js8' ? js8.txHz : wfMode === 'wspr' ? Number(inp('#wsprHz').value) || 1500 : null),
   quietNoise: () => KBD_MODES.includes(wfMode),
-  bandHz: () => (wfMode === 'wspr' ? [1400, 1600] : null),
+  bandHz: () => (wfMode === 'wspr' ? [1400, 1600] : wfMode === 'sstv' ? [1100, 2300] : null),
   cursorBw: () => {
     if (!KBD_MODES.includes(wfMode) || !pskDec) return null;
     if (wfMode === 'rtty') { const o = rttyOpts(); return o.shift + 2 * o.baud; }
@@ -128,6 +129,7 @@ const wf: WaterfallStrip = new WaterfallStrip($('#wfCanvas') as HTMLCanvasElemen
       $('#wfInfo').textContent = `WSPR transmit offset ${hz} Hz${D.st().freqHz ? ` (${((D.st().freqHz + hz) / 1e6).toFixed(6)} MHz)` : ''}${hz !== Math.round(audio) ? ': WSPR stays inside 1400–1600 Hz' : ''}`;
       return;
     }
+    if (wfMode === 'sstv') { $('#wfInfo').textContent = 'SSTV needs no clicking: a picture starts by itself (the bracket shows where it sits, 1100–2300 Hz).'; return; }
     if (wfMode === 'js8') { js8.setTxHz(audio); $('#wfInfo').textContent = `JS8 transmit offset ${Math.round(audio)} Hz`; return; }
     if (!D.radio() || !D.st().connected) { $('#wfInfo').textContent = `${(rf / 1000).toFixed(2)} kHz (connect the radio to tune)`; return; }
     // CW: rf is already the clicked signal's frequency, so tuning the dial there puts it at the pitch (zero beat).
@@ -137,6 +139,7 @@ const wf: WaterfallStrip = new WaterfallStrip($('#wfCanvas') as HTMLCanvasElemen
     $('#wfInfo').textContent = `${(rf / 1000).toFixed(3)} kHz (audio ${audio} Hz) put in the log bar`;
   },
 });
+const sstv = initSstvUi({ wf, dialHz: () => D.st().freqHz, flash: D.flash });
 function syncWfLook() { wf.look = lookFrom(S().ft8); wf.zoom = zoomOf(S().ft8.wfZoom); wf.centre = S().ft8.wfCentre !== false; wf.reframe(); stripLook?.refresh(); }
 // The strip's own look menu (the same settings as the Digital screen's).
 // eslint-disable-next-line prefer-const
@@ -189,6 +192,7 @@ async function showWaterfall(show: boolean) {
       // Receivers chosen before the audio was open: start them now, at the real sample rate.
       if (KBD_MODES.includes(wfMode)) startKbdDecoder(pskDec?.freq ?? 1000);
       if (wfMode === 'wspr' && inp('#wsprDec').checked) startWsprRx();
+      if (wfMode === 'sstv') sstv.start();
     } catch (e) { $('#wfInfo').textContent = `No audio: ${(e as Error).message}. Pick the radio's audio in Settings → Radio → Audio.`; }
   }
   if (!show && wf.running && !wsprTimer && !pskTx) { stopWsprRx(); wf.stop(); pskDec = null; }
@@ -211,7 +215,7 @@ const wfHome = { parent: $('#wfStrip').parentElement!, next: $('#wfStrip').nextE
 async function setDigiOther(m: string | null) {
   const strip = $('#wfStrip') as HTMLElement, sel = $('#wfMode') as HTMLSelectElement;
   if (m && S().ft8Mode) {
-    const wm: WfMode = m.startsWith('PSK') ? 'psk' : m === 'RTTY' ? 'rtty' : m === 'OLIVIA' ? 'olivia' : m === 'MFSK' ? 'mfsk' : m === 'HELL' ? 'hell' : m === 'FLDIGI' ? 'fldigi' : m === 'JS8' ? 'js8' : 'wspr';
+    const wm: WfMode = m.startsWith('PSK') ? 'psk' : m === 'RTTY' ? 'rtty' : m === 'OLIVIA' ? 'olivia' : m === 'MFSK' ? 'mfsk' : m === 'HELL' ? 'hell' : m === 'FLDIGI' ? 'fldigi' : m === 'JS8' ? 'js8' : m === 'SSTV' ? 'sstv' : 'wspr';
     if (m.startsWith('PSK')) ($('#pskBaud') as HTMLSelectElement).value = m;
     if (strip.parentElement !== $('#ft8View')) $('#ft8View').insertBefore(strip, $('#ft8View .f8head').nextSibling);
     strip.classList.add('indigi');
@@ -262,6 +266,7 @@ $('#wfMode').addEventListener('change', () => {
   saveSettings(S()); syncWfLook();
   applyWaterfallSettings();
   stopWsprRx();
+  if (wfMode === 'sstv') { sstv.start(); $('#wfInfo').textContent = 'SSTV: pictures start by themselves (Robot, Martin, Scottie, PD).'; } else sstv.stop();
   if (wfMode !== 'fldigi' && fld) { fld.disconnect(); fld = null; fldUi(); }
   if (KBD_MODES.includes(wfMode)) {
     if (D.radio() && D.st().connected && D.radio()!.caps.modes.includes('DATA-U') && D.st().mode !== 'DATA-U') void D.radio()!.setMode('DATA-U').catch(() => undefined);

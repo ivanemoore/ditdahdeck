@@ -537,7 +537,7 @@ $('.spots-pane').addEventListener('click', (e) => {
 /** The Digital screen's mode for a spot, if DitDahDeck runs that mode ('' = not one of ours). */
 function digiModeForSpot(sp: Spot): string {
   const u = sp.mode.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (u === 'FT8' || u === 'FT4' || u === 'MSK144' || u === 'Q65' || u === 'RTTY' || u === 'WSPR') return u;
+  if (u === 'FT8' || u === 'FT4' || u === 'MSK144' || u === 'Q65' || u === 'RTTY' || u === 'WSPR' || u === 'SSTV') return u;
   if (u.startsWith('RTTY')) return 'RTTY';
   const psk = u.match(/^B?PSK(31|63|125)/);
   if (psk) return `PSK${psk[1]}`;
@@ -546,7 +546,7 @@ function digiModeForSpot(sp: Spot): string {
   if (u.startsWith('JS8')) return 'JS8';
   // MFSK16/32 and THOR8–22 are built in; other fldigi modes go through the fldigi bridge.
   const mf = u.match(/^(MFSK(16|32)|THOR(8|11|16|22))$/);
-  if (mf) { const s = document.querySelector<HTMLSelectElement>('#mfMode'); if (s) { s.value = mf[1]; s.dispatchEvent(new Event('change')); } return 'MFSK'; }
+  if (mf) return 'MFSK';
   if (/^(MFSK|DOMINO|DOMX|THOR|MT63|THROB|HELL)/.test(u)) return 'FLDIGI';
   return '';
 }
@@ -562,13 +562,22 @@ async function goToSpot(sp: Spot, r: Radio, m: ReturnType<typeof rigModeForSpot>
   if (dm) {
     closeCw();
     const sel = $('#f8Mode') as HTMLSelectElement;
+    // MFSK / THOR: the speed the spot names.
+    const sp16 = sp.mode.toUpperCase().replace(/[^A-Z0-9]/g, '').match(/^(MFSK(16|32)|THOR(8|11|16|22))$/);
+    const mfSel = document.querySelector<HTMLSelectElement>('#mfMode');
+    if (sp16 && mfSel && mfSel.value !== sp16[1]) { mfSel.value = sp16[1]; mfSel.dispatchEvent(new Event('change')); }
     if (D.digiMode() !== dm) { sel.value = dm; sel.dispatchEvent(new Event('change')); await new Promise((res) => setTimeout(res, 50)); }
     if (!D.settings.ft8Mode) D.setFt8Mode(true, false);
     const band = bandOf(sp.freqHz)?.name;
     const want = rigInfo(D.settings.rig).dataMode;
     const dataMode: Mode = r.caps.modes.includes(want) ? want : 'USB';
     D.digiRestoringUntil = Date.now() + 2000;
-    if (dm === 'FT8' || dm === 'FT4' || dm === 'MSK144' || dm === 'Q65') {
+    if (dm === 'SSTV') {
+      // SSTV spots give the dial (it's a phone-band mode): LSB below 10 MHz, USB above.
+      await r.setFrequency(sp.freqHz);
+      const sb: Mode = sp.freqHz < 10e6 ? 'LSB' : 'USB';
+      if (r.caps.modes.includes(sb)) await r.setMode(sb);
+    } else if (dm === 'FT8' || dm === 'FT4' || dm === 'MSK144' || dm === 'Q65') {
       const dials = dm === 'FT4' ? FT4_FREQS : dm === 'MSK144' ? MSK144_FREQS : dm === 'Q65' ? Q65_FREQS : FT8_FREQS;
       await r.setFrequency(band && dials[band] ? dials[band] : sp.freqHz);
       await r.setMode(dataMode);

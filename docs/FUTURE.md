@@ -137,14 +137,14 @@ wspr.rocks list aren't supported yet:
 4. Identify the mode of a signal you click on (RxID)
 5. Desktop: more than one window, across monitors
 6. Phone and watch companion
-7. SSTV
+7. SSTV send (receive is done)
 8. APRS and packet
 9. VarAC
 10. Winlink
 11. FlexRadio meters and DAX (needs a Flex to test)
 12. Your own alert sounds
 
-Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and Nearby); Settings → Advanced → Diagnostics: separate the USB sound card part (CSS only); JS8 Band activity: order by frequency or by time; Clock check; Dim spots outside your privileges; Station details in each QSO; Type a frequency straight into the display (desktop); Only show the digital modes the active radio can use; Show your privileges on the band map and frequency display; Upload QSOs to HamQTH's logbook; Log to Wavelog; Upload to Ham365 (check how it takes uploads first); Download confirmations on a schedule (eQSL and LoTW); Program information window; New references by band and mode; Event and contest progress where you edit them; Event and contest wrap-up when it ends; Waterfall zoom on the phone and the FT8 waterfall; Transmit watchdog on Android; Hunted lists for other programs; Easier moving around the Digital screen; More than one logbook; Plan a trip with several travel days each way; CW contest / run mode; More JS8 (messages, relays, timed heartbeats); Visual how-tos (guided tours); Licences and band plans for other countries (Canada, UK, New Zealand, US Pacific); What's new after an update; The radio's time-out timer over CAT (FT-710); Frequency memories; Activation timer and reminders; A to-chase list; MSK144 and Q65; MFSK16/32 and THOR built in.
+Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and Nearby); Settings → Advanced → Diagnostics: separate the USB sound card part (CSS only); JS8 Band activity: order by frequency or by time; Clock check; Dim spots outside your privileges; Station details in each QSO; Type a frequency straight into the display (desktop); Only show the digital modes the active radio can use; Show your privileges on the band map and frequency display; Upload QSOs to HamQTH's logbook; Log to Wavelog; Upload to Ham365 (check how it takes uploads first); Download confirmations on a schedule (eQSL and LoTW); Program information window; New references by band and mode; Event and contest progress where you edit them; Event and contest wrap-up when it ends; Waterfall zoom on the phone and the FT8 waterfall; Transmit watchdog on Android; Hunted lists for other programs; Easier moving around the Digital screen; More than one logbook; Plan a trip with several travel days each way; CW contest / run mode; More JS8 (messages, relays, timed heartbeats); Visual how-tos (guided tours); Licences and band plans for other countries (Canada, UK, New Zealand, US Pacific); What's new after an update; The radio's time-out timer over CAT (FT-710); Frequency memories; Activation timer and reminders; A to-chase list; MSK144 and Q65; MFSK16/32 and THOR built in; SSTV receive.
 
 ## Other ideas
 - **More countries' licences** (after Dec 30). Canada, the UK, New Zealand and the US Pacific allowance are done;
@@ -172,10 +172,10 @@ Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and
     to log a QSO; tap a spot to tune.
   Later, maybe FT8 (Band activity + the QSO line + TX). Check each one on a small phone, a phone turned sideways and a
   tablet held upright, with the layout test.
-- **SSTV.** Receive and send slow-scan TV pictures from the radio audio (Robot 36 / 72, Martin 1 / 2, Scottie 1 / 2,
-  PD 90 / 120, with the VIS code read automatically), on the Digital screen like the keyboard modes: the picture
-  builds as it's received, saved to a gallery with the time and frequency; send a photo or a picture with your call
-  and grid on it. The usual frequencies (14.230, 7.171, 3.845…) as presets. All built in; no other program needed.
+- **SSTV send.** (Receive is done.) Send a photo or a picture with your call and grid on it, in the same modes
+  (Robot 36 / 72, Martin 1 / 2, Scottie 1 / 2, PD 90 / 120); the encoder is already in src/digi/sstv.ts (used by
+  the tests). Also maybe: receive starting mid-picture without a VIS (pick the mode by hand), more modes (PD 50/160/180/240,
+  Scottie DX, Wraase), FSK ID.
 - **APRS and packet.** APRS: 1200-baud AFSK on VHF (144.390 in North America) and 300-baud on HF, built in or through
   Direwolf / a KISS TNC (TCP or serial): positions on the map, messages, your own beacon (position, comment, symbol)
   with a smart-beaconing option, and the APRS-IS internet feed (read only unless you give your passcode). Packet:

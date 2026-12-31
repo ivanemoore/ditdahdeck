@@ -264,7 +264,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
   <section class="wfstrip" id="wfStrip" hidden>
     <div class="wfbar">
       <select id="wfMode" class="sm" aria-label="Waterfall mode" hidden>
-        <option value="">Watch &amp; tune</option><option value="psk">PSK</option><option value="rtty">RTTY</option><option value="olivia">Olivia</option><option value="mfsk">MFSK / THOR</option><option value="hell">Feld Hell</option><option value="fldigi">fldigi</option><option value="js8">JS8</option><option value="wspr">WSPR</option>
+        <option value="">Watch &amp; tune</option><option value="psk">PSK</option><option value="rtty">RTTY</option><option value="olivia">Olivia</option><option value="mfsk">MFSK / THOR</option><option value="hell">Feld Hell</option><option value="fldigi">fldigi</option><option value="js8">JS8</option><option value="wspr">WSPR</option><option value="sstv">SSTV</option>
       </select>
       <span class="wfctl" data-wfm="psk"><select id="pskBaud" class="sm" aria-label="PSK speed"><option value="PSK31">PSK31</option><option value="PSK63">PSK63</option><option value="PSK125">PSK125</option></select></span>
       <span class="wfctl" data-wfm="rtty">
@@ -289,6 +289,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
         <button class="sm" id="js8MsgBtn" title="Messages: ones sent to you (kept between sessions), relays asked of you, and messages you've left for stations that aren't on yet">Messages <span id="js8MsgN"></span></button>
         <span class="pill mono" id="js8Clock" title="Seconds left in this JS8 cycle">—</span><span class="pill" id="js8Auto" hidden title="Answers SNR?, GRID? and INFO? sent to you, and acknowledges heartbeats, as set in Settings → Digital → JS8">Auto-reply</span>
       </span>
+      <span class="wfctl" data-wfm="sstv"><span class="pill" id="sstvStat">Waiting for a picture…</span><button class="sm" id="sstvStop" hidden title="Stop receiving this picture (what has come so far is kept)">Stop</button><button class="sm" id="sstvSave" disabled title="Save the picture shown as a PNG">Save picture</button></span>
       <span class="wfctl" data-wfm="wspr">
         <select id="wsprPwr" class="sm" aria-label="Reported power"></select>
         <label class="hint inl">TX <select id="wsprEvery" class="sm"><option value="1">every cycle</option><option value="3">1 in 3</option><option value="5" selected>1 in 5</option><option value="10">1 in 10</option></select></label>
@@ -310,6 +311,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="pskrx mono" id="pskRx" data-wfm="psk rtty olivia fldigi"></div>
     <div class="hellrx" data-wfm="hell"><canvas id="hellCanvas" height="84"></canvas></div>
     <div class="wsprrx" id="wsprRx" data-wfm="wspr"></div>
+    <div class="sstvrx" data-wfm="sstv"><div class="sstvnow"><canvas id="sstvCanvas" width="320" height="256" aria-label="SSTV picture"></canvas><div class="hint" id="sstvInfo">Pictures start by themselves: the mode is read from each one's header. Try 14.230 MHz (USB) or 7.171 MHz (LSB).</div></div><div class="sstvgal" id="sstvGal"></div></div>
     <div class="js8rx" data-wfm="js8">
       <div class="js8act"><div class="js8h"><b>Band activity</b><select id="js8Order" class="mini" aria-label="Order" title="By frequency: each offset with its last three messages, as JS8Call does. By time: every message in the order heard, newest at the bottom."><option value="freq">By frequency</option><option value="time">By time</option></select><button class="mini" id="js8ClearAct" title="Clear">Clear</button></div><div id="js8Act" class="mono"></div></div>
       <div class="js8calls"><div class="js8h"><b>Calls heard</b></div><div id="js8Calls"></div></div>

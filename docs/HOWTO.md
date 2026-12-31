@@ -685,7 +685,7 @@ each), and:
 or the spot list) opens a short page about it: how references look, what makes a valid activation, rules worth knowing,
 how logs are sent and what DitDahDeck does about it, with links to its site and rules.
 
-## 7. The Digital screen: FT8, FT4, PSK, RTTY, Olivia, Hell, JS8, WSPR
+## 7. The Digital screen: FT8, FT4, PSK, RTTY, Olivia, Hell, JS8, WSPR, SSTV
 
 Pick **Digital** in the SSB / CW / Digital switch at the top. Listening starts by itself when the radio is connected.
 **Spots** shows the spots for the selected mode in a window beside it (like **Map** and **Logbook**). The mode menu at the
@@ -863,6 +863,26 @@ Digital screen remembers the mode you last used.
   sent a report, name, QTH or grid ("UR RST 579", "NAME IS BOB"), those fill in too.
 - With **PSK Reporter** on (Settings → Digital), stations that identify themselves ("DE K7ABC") are
   reported once every 10 minutes, with the signal-to-noise ratio measured on the waterfall.
+
+### SSTV (receiving pictures)
+
+Pick **SSTV (receive)** in the mode menu (under Pictures). The band menu has the usual SSTV frequencies (14.230,
+21.340, 28.680, 7.171 and 3.845 MHz); picking one puts the radio on the right sideband (LSB on 80 and 40 m, USB
+above). There's nothing else to set: every picture starts with a header (VIS) that says which mode it's in, and
+DitDahDeck starts drawing as soon as it hears one. The status line says which mode and how long is left.
+
+- **Modes:** Robot 36 and 72, Martin 1 and 2, Scottie 1 and 2, PD 90 and 120. A picture in another mode says so in
+  the status line and is skipped.
+- **Straight pictures:** each line's sync pulse is found and the lines are lined up on them, so a sound card that
+  runs slightly fast or slow doesn't slant the picture. When the picture ends it's redrawn once more with all the
+  lines measured, so it can sharpen up at the end. A sender a little off frequency (up to about 80 Hz) is allowed for.
+- **Stop** stops the picture coming in (what has arrived is kept). **Save picture** saves the picture shown as a
+  PNG (on the phone: the share sheet).
+- **Gallery:** the last 30 pictures are kept beside it (under it on a phone). Click one to see it again and save it;
+  × deletes it.
+- The waterfall's bracket shows where an SSTV picture sits (1100–2300 Hz of audio); clicking the waterfall does
+  nothing in this mode.
+- Sending SSTV isn't in DitDahDeck (yet).
 
 ### JS8
 

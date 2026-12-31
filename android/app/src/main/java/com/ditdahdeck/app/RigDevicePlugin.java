@@ -294,7 +294,9 @@ public class RigDevicePlugin extends Plugin {
                 JSONObject f = files.getJSONObject(k);
                 String name = f.optString("name", "file.txt").replaceAll("[\\\\/:*?\"<>|]", "_");
                 File out = new File(dir, name);
-                try (FileOutputStream os = new FileOutputStream(out)) { os.write(f.optString("text", "").getBytes(StandardCharsets.UTF_8)); }
+                // A picture (SSTV) comes as base64; everything else is text.
+                byte[] bytes = f.has("base64") ? android.util.Base64.decode(f.optString("base64", ""), android.util.Base64.DEFAULT) : f.optString("text", "").getBytes(StandardCharsets.UTF_8);
+                try (FileOutputStream os = new FileOutputStream(out)) { os.write(bytes); }
                 uris.add(FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", out));
             }
             Intent send;

@@ -69,6 +69,8 @@ export const OTHER_FREQS: Record<string, { audioHz: number; dials: Record<string
   JS8: { audioHz: 1000, dials: { '160': 1_842_000, '80': 3_578_000, '40': 7_078_000, '30': 10_130_000, '20': 14_078_000, '17': 18_104_000, '15': 21_078_000, '12': 24_922_000, '10': 28_078_000, '6': 50_318_000 } },
   // MFSK and THOR: no agreed calling frequencies (nets pick their own), so tune by hand.
   MFSK: { audioHz: 1500, dials: {} },
+  // SSTV calling frequencies (phone, LSB on 80 and 40 m); the picture spans 1100–2300 Hz of audio, so no tuning by click.
+  SSTV: { audioHz: 1700, dials: { '80': 3_845_000, '40': 7_171_000, '20': 14_230_000, '15': 21_340_000, '10': 28_680_000 } },
   HELL: { audioHz: 1000, dials: { '160': 1_842_500, '80': 3_579_000, '40': 7_079_000, '30': 10_137_000, '20': 14_062_000, '17': 18_099_000, '15': 21_062_000, '12': 24_923_000, '10': 28_062_000 } },
 };
 /** The table for a Digital-screen mode name (PSK31/63/125 share PSK's). WSPR's is in digi/wspr.ts. */

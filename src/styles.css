@@ -1128,6 +1128,15 @@ button.on .pill { background: #111; color: var(--accent); }
 .wfzoom .mini { min-width: 26px; padding: 2px 4px; font-size: 14px; }
 .wfstrip.indigi .pskrx { flex: 1 1 0; max-height: none; min-height: 60px; font-size: 14px; }
 .wfstrip.indigi .wsprrx { flex: 1 1 0; max-height: none; }
+.sstvrx { display: flex; gap: 10px; padding: 6px 8px; border-top: 1px solid var(--line); min-height: 0; overflow: auto; }
+.wfstrip.indigi .sstvrx { flex: 1 1 0; }
+.sstvnow { flex: 0 1 auto; min-width: 0; }
+.sstvnow canvas { display: block; width: min(640px, 100%); height: auto; image-rendering: auto; background: #111; border-radius: 4px; }
+.sstvgal { flex: 1 1 200px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; min-width: 0; }
+.sstvthumb { position: relative; margin: 0; width: 120px; cursor: pointer; }
+.sstvthumb img { display: block; width: 120px; height: 96px; object-fit: cover; border-radius: 3px; }
+.sstvthumb figcaption { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sstvthumb .sstvdel { position: absolute; top: 2px; right: 2px; opacity: 0.8; }
 .wfstrip.indigi .hellrx { flex: 1 1 0; overflow-y: auto; }
 /* JS8: band activity beside the calls heard, the message line under them */
 .js8rx { display: grid; grid-template-columns: minmax(0, 1fr) minmax(170px, 260px); border-top: 1px solid var(--line); max-height: 200px; min-height: 0; overflow: hidden; }
@@ -2122,6 +2131,9 @@ tr.flashrow td { animation: flashrow 2.4s ease-out; }
 @media (max-width: 760px) {
   .wfstrip.indigi .wfcanvas { max-height: 96px; }
   .wfstrip.indigi .pskrx { min-height: 180px; font-size: 13px; line-height: 1.35; }
+  /* SSTV: the picture full width, the gallery under it. */
+  .wfstrip.indigi .sstvrx { min-height: 330px; flex-direction: column; }
+  .sstvthumb, .sstvthumb img { width: 96px; } .sstvthumb img { height: 77px; }
   /* The Working line on one row: call, name, QTH (the boxes say what they are). */
   .kbdwho { flex-wrap: nowrap; }
   .kbdwho > .hint:first-child, .kbdwho .lbl { display: none; }
@@ -2292,3 +2304,4 @@ dialog label.ck input[type=checkbox] { width: auto; margin: 0; flex: none; }
 .chaselist .chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 12px; padding: 1px 4px 1px 8px; margin: 2px; }
 .lbdlg .lbedit { border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 8px 0; }
 .lbdlg .lbedit .row { gap: 6px; }
+#sstvStat { white-space: normal; text-align: left; }

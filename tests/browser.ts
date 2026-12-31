@@ -590,7 +590,7 @@ async function main() {
       await pg.click('#btnDemo'); await pg.waitForTimeout(1200);
       await pg.selectOption('#opMode', 'digi'); await pg.waitForTimeout(800);
       const modes = await pg.$$eval('#f8Mode option', (o) => o.map((x) => (x as HTMLOptionElement).value).join(','));
-      ok(modes === 'FT8,FT4,MSK144,Q65,PSK31,PSK63,PSK125,RTTY,OLIVIA,MFSK,HELL,FLDIGI,JS8,WSPR', `mode menu: ${modes}`);
+      ok(modes === 'FT8,FT4,MSK144,Q65,PSK31,PSK63,PSK125,RTTY,OLIVIA,MFSK,HELL,FLDIGI,JS8,WSPR,SSTV', `mode menu: ${modes}`);
       await pg.selectOption('#f8Mode', 'MSK144'); await pg.waitForTimeout(500);
       const mskBands = await pg.$$eval('#f8Band option', (o) => o.map((x) => x.textContent).join('|'));
       ok(/6m · 50\.26/.test(mskBands), `MSK144: its frequencies in the band menu (${mskBands})`);
@@ -651,6 +651,19 @@ async function main() {
       ok(fr.startsWith('7074'), `Digital after changing band in CW stays on the new band (${fr})`);
       await pg.selectOption('#f8Mode', 'MFSK'); await pg.waitForTimeout(500);
       ok(await pg.isVisible('#mfMode') && /MFSK32|THOR22/.test(await pg.$$eval('#mfMode option', (o) => o.map((x) => x.textContent).join(','))), 'MFSK / THOR: its speed menu shows');
+      // SSTV: colour bars through the receiver; the picture shows, goes into the gallery, and a thumbnail shows it again.
+      await pg.selectOption('#f8Mode', 'SSTV'); await pg.waitForTimeout(500);
+      ok(await pg.isVisible('#sstvCanvas') && await pg.isVisible('#sstvStat') && !(await pg.isVisible('.f8cols')), 'SSTV: the picture area and status show');
+      const sstvBands = await pg.$$eval('#f8Band option', (o) => o.map((x) => x.textContent).join('|'));
+      ok(/20m · 14\.23/.test(sstvBands) && /40m · 7\.171/.test(sstvBands), `SSTV: its calling frequencies in the band menu (${sstvBands})`);
+      await pg.evaluate("localStorage.removeItem('ditdahdeck.sstv.v1')");
+      await pg.evaluate("window.__sstvDemo('Robot 36')");
+      await pg.waitForTimeout(300);
+      const px = await pg.evaluate(() => { const c = document.querySelector('#sstvCanvas') as HTMLCanvasElement; const d = c.getContext('2d')!.getImageData(Math.round(c.width * 0.2), 100, 1, 1).data; return [c.width, c.height, d[0], d[1], d[2]]; });
+      ok(px[0] === 320 && px[1] === 240 && px[2] > 180 && px[3] < 80 && px[4] < 90, `SSTV: Robot 36 bars come out (red bar ${px.join(',')})`);
+      ok(/Received Robot 36/.test((await pg.textContent('#sstvStat'))!), `SSTV: status says received (${await pg.textContent('#sstvStat')})`);
+      ok(await pg.locator('#sstvGal .sstvthumb').count() === 1 && /Robot 36/.test((await pg.textContent('#sstvGal'))!), 'SSTV: the picture is kept in the gallery');
+      ok(await pg.isEnabled('#sstvSave'), 'SSTV: Save picture is available');
       await pg.context().close();
     }
     // ---- Find my radio: a fake serial port that answers like an FT-991A, only at 4800 baud ----
