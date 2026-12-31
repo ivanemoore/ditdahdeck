@@ -225,22 +225,11 @@ Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and
     the radio is unattended: transmitting stays off over the internet unless you allow it separately (watching and
     Halt always work); if the link drops or lags, transmissions the companion started stop; and remote operation has
     to follow the operator's licence rules (some countries require a station ID or restrict remote control).
-- **Plan a trip with several travel days each way.** Today a trip has one day out and one day back. Allow any number
-  of legs, each with its own date, start and end (and overnight stop): Phoenix → Albuquerque → Denver over two days,
-  and back the same way or another way. Parks and other references along each day's route, the activations planned
-  for each day, and the schedules and offline map areas for every leg, as the single-day trip does now.
 - **Set the radio's own time-out timer over CAT** where the radio allows it (FT-710/FTDX10 menu, Icom TIME-OUT
   TIMER), offered once on connecting, so the radio protects itself even if the computer or the cable fails.
-- **CW contest / run mode (FT-710 and other radios that send CW):** auto exchange, serial numbers, dupe check, the
-  CQ/exchange/TU flow on function keys.
 - **Activation timer and reminders:** time on site, QSOs toward the goal, a nudge to self-spot again when the spot
   goes stale or the rate drops.
 - **A "to chase" list:** mark a NEW reference from the spot list; alert when it's spotted again (any program).
-- **Visual how-tos (guided tours).** On-screen walk-throughs for the Digital screen (FT8/FT4, JS8, PSK…), CW and
-  activating: a short synopsis of how the mode works (for FT8: 15-second slots, even/odd, the exchange from CQ to 73);
-  each related setting pointed to in turn with what it does (Tx offset, Tx 1st/2nd, Hold Tx, Hound, CQ program, Hunt,
-  TX level, Call waiting stations…); and step-by-step highlights of what to press for a task (calling CQ, hunting,
-  answering a station, logging). Started from the ? help on each screen, skippable, and able to resume.
 - **Your own alert sounds.** Add your own sound files (MP3, WAV, OGG, M4A) as choices beside the built-in ones for each
   alert (watch list, new one, event) and the other notification sounds. Kept on the device (with a size limit, a few
   seconds and about 1 MB each), played on the same output as the built-in sounds (Play alerts on), listed with Play and
@@ -248,8 +237,6 @@ Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and
   option you choose (Settings → Sync & backup, off unless turned on), since they take space in your Google Drive app
   folder; with it off they stay on the device they were added to, and an alert set to a sound another device doesn't
   have falls back to a built-in one.
-- **More JS8.** JS8 is built in (receive, send, automatic replies, heartbeat acknowledgements, two speeds). Still
-  JS8Call-only: stored messages and relays, and heartbeats sent on a timer.
 - **FlexRadio meters and DAX.** The S-meter and power meter come over the radio's VITA-49 UDP stream, and DAX audio
   over the network would let a Flex work without SmartSDR's DAX; neither is done yet.
 
