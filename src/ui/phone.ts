@@ -3,11 +3,14 @@
 // the spot list, report buttons and saying calls into the Activate page.
 import { bestCall } from '../phonetic';
 import {
-  askBatteryExempt, battery, batteryExempt, isAndroid, keepRunning, listen, notificationsAllowed, onKey, onLaunch, onLifecycle,
+  battery, batteryExempt, isAndroid, keepRunning, listen, notificationsAllowed, onKey, onLaunch, onLifecycle,
   onPhone, onScreen, onServiceAction, setKeys, setWidget, vibrate, type BatteryInfo,
 } from '../android';
 import type { PhoneSettings } from '../settings';
 import { icon } from './icons';
+
+/** How to keep Android from stopping DitDahDeck in the background (said once, and in Settings → Display → Phone). */
+export const BATTERY_TIP = 'So DitDahDeck keeps going with the screen off, turn off its battery optimization: Settings → Display → Phone.';
 
 export interface PhoneStatus {
   connected: boolean; rig: string; freqHz: number; mode: string;
@@ -84,12 +87,12 @@ export function initPhone(d: PhoneDeps) {
     if (st.activating) setWidget(`Activating ${st.activating}`, `${st.count}${st.goal ? ` / ${st.goal}` : ''} QSOs`, freqText(st));
     else setWidget('DitDahDeck', st.connected ? freqText(st) || `Connected to ${st.rig}` : 'Not connected', d.nextContest());
   }
-  /** Android's battery optimization can stop the keep-running service after a while: ask once to be left alone. */
+  /** Android's battery optimization can stop the keep-running service after a while: say once how to turn it off.
+   *  The user does it themselves (Settings → Display → Phone opens Android's list); the app doesn't ask Android. */
   async function askBatteryOnce() {
     try { if (localStorage.getItem('dd.battAsked')) return; localStorage.setItem('dd.battAsked', '1'); } catch { return; }
     if (await batteryExempt()) return;
-    d.flash('So the radio and logging keep going with the screen off, let DitDahDeck run in the background (Android asks next).');
-    setTimeout(() => void askBatteryExempt(), 2500);
+    d.flash(BATTERY_TIP);
   }
   async function batteryTick() {
     batt = await battery();

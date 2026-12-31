@@ -38,10 +38,7 @@ The app adds this type only when `RECORD_AUDIO` is granted (Android 11+). The "m
 
 ## 2. Battery optimization (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`)
 
-This permission is restricted on Play, and apps outside Google's list of allowed use cases can be rejected. DitDahDeck asks for it once, on the first background start, and there is also a button in Settings → Display → Phone.
-
-- **For the APK builds** (installed from GitHub releases), keep it as is.
-- **For a Play build, the safer choice:** remove the permission from `AndroidManifest.xml`. `askBatteryExempt()` already falls back to opening Android's battery optimization list (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`), which needs no permission. The user then picks DitDahDeck in the list and chooses "Don't optimize".
+This permission is restricted on Play, and apps outside Google's list of allowed use cases can be rejected, so DitDahDeck doesn't declare it (Dec 2026). Turning battery optimization off is left to the user: Settings → Display → Phone → **Open battery settings…** opens Android's list (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`, no permission needed; the app's own settings page on phones without the list), where they pick DitDahDeck and choose "Don't optimize". The first background start shows a one-time reminder saying how. `tests/androidmanifest.ts` fails if the permission comes back.
 
 ## 3. Data safety form
 
@@ -72,7 +69,6 @@ Also required: a **privacy policy URL**. It can be a short page saying the above
 | FOREGROUND_SERVICE (+ CONNECTED_DEVICE, MICROPHONE) | See section 1 | No prompt |
 | WAKE_LOCK | Keeps the CPU and Wi-Fi awake while the service runs | No prompt |
 | VIBRATE | Haptics (logged QSO, tuning steps, PTT) | No prompt |
-| REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | See section 2 | Once, on first background start |
 
 USB host access needs no permission entry. Android asks per device, and the `USB_DEVICE_ATTACHED` filter lets the app open when the radio is plugged in.
 

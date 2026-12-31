@@ -2388,3 +2388,5 @@ dialog label.ck input[type=checkbox] { width: auto; margin: 0; flex: none; }
   .calrow { white-space: normal; }
   .calrow > * { min-width: 0; overflow-wrap: anywhere; }
 }
+/* Settings → Display, Spots shown: "Same as the spot list" was cut short on a tablet, a foldable and a phone on its side. */
+#dlgSettings .row > label:has(> #moModes) { flex: 1 1 210px; }

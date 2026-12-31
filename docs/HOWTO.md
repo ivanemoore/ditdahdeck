@@ -1369,9 +1369,10 @@ On a phone the frequency is at the top and spots are cards. Settings → Display
 - **The radio is never left keyed:** a phone call coming in always stops transmitting (FT8 and the other digital
   modes, CW, the voice keyer and PTT). By default the screen turning off or the app going to the background stops it
   too; you can turn that part off.
-- **Let it run in the background:** the first time it keeps running, DitDahDeck asks Android to stop optimizing its
-  battery, so the phone doesn't put it to sleep in the middle of an activation. Settings → Display → Phone shows
-  whether that's allowed and has a button to ask again.
+- **Let it run in the background:** so the phone doesn't put DitDahDeck to sleep in the middle of an activation, turn
+  off battery optimization for it. Settings → Display → Phone shows whether it's off; **Open battery settings…** opens
+  Android's list, where you pick DitDahDeck and choose "Don't optimize" (on some phones "Unrestricted"). The first
+  time it keeps running, DitDahDeck reminds you once.
 - **Notifications:** watch-list and special-event stations spotted, a contest or event starting, and your activation
   becoming valid. Android asks once for permission.
 

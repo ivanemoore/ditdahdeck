@@ -455,15 +455,17 @@ public class RigDevicePlugin extends Plugin {
         r.put("exempt", pm != null && pm.isIgnoringBatteryOptimizations(getContext().getPackageName()));
         call.resolve(r);
     }
-    /** Android's own "Let app always run in background?" question. */
+    /** Opens Android's battery optimization list, where the user picks DitDahDeck and turns optimization off
+     *  themselves (asking directly needs REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, which Google Play restricts).
+     *  Phones without that list get the app's own settings page (Battery is in there). */
     @PluginMethod
     public void askBatteryExempt(PluginCall call) {
         try {
-            Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getContext().getPackageName()));
+            Intent i = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             getContext().startActivity(i);
         } catch (Exception e) {
-            Intent i = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+            Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName()));
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             try { getContext().startActivity(i); } catch (Exception ignored) { }
         }

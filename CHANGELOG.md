@@ -21,6 +21,7 @@ The full history is in the git log; this lists what changed for users from 0.50 
 - Settings on a phone: menus with long choices (Radio, CAT port, CW sending, Audio to radio, Keyer type) take the whole row instead of cutting the name short ("Yaesu FT-71…"), and the page you opened is scrolled into view in the row of pages.
 - Trips on a phone: From and To share the width under "Going" and "Coming back" instead of sitting lopsided beside them.
 - The NanoVNA chart's frequency labels no longer run into each other on a phone; the Calendar list wraps a long exchange line; the CW decoder's message wraps instead of stopping at "Pick…"; a long web address in a hint wraps.
+- Android no longer asks to be exempt from battery optimization: the permission for that is restricted on Google Play. Settings → Display → Phone → **Open battery settings…** opens Android's list, where you pick DitDahDeck and choose "Don't optimize"; the first time it keeps running in the background, a one-time note says how.
 - Google Play no longer treats a microphone or GPS as required (the radio's audio comes in over USB), so tablets and Chromebooks without one can install DitDahDeck.
 
 ## 1.1.0

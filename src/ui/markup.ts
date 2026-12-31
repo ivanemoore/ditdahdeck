@@ -995,7 +995,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow"><span><input type="checkbox" id="phHead" /> A headset or Bluetooth button turns PTT on and off</span></label>
     </div>
     <p class="hint">PTT from the buttons only works while connected, and the usual transmit timeout still applies.</p>
-    <div class="row"><span class="hint grow" id="phBattState"></span><button type="button" class="sm" id="phBattBtn">Let it run in the background…</button></div>
+    <div class="row"><span class="hint grow" id="phBattState"></span><button type="button" class="sm" id="phBattBtn" title="Opens Android's battery optimization list: pick DitDahDeck there and turn optimization off">Open battery settings…</button></div>
     <label><span><input type="checkbox" id="phYou" /> Use the phone's wallpaper colors (Android 12 and newer)</span></label>
     <label><span><input type="checkbox" id="phUpd" /> Tell me when a newer version of DitDahDeck is out</span></label>
     <div id="macSec">

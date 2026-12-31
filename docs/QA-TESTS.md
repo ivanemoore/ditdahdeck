@@ -244,7 +244,7 @@ screenshots (the names are `js8`, `activate`, `trip` and `schedules`).
 | Mac sizes (1024×700, 1280×800, 1470×920), in the desktop app: every screen and window checked for cut-off text and menus, wrapped button labels, windows off the screen, controls off the edge | `tests/macfit.ts` (Electron; not in npm test) | Dec 2026 |
 | Android sizes (360×780, 412×915, 915×412, 673×841, 800×1280), touch screen: cut-off text and menus, wrapped labels, windows off the screen, controls out of their window, buttons under 28 px on a phone (frequency ↑↓ were 26 px; Help's Close was off the window) | `tests/androidfit.ts` (not in npm test), `tests/fitcheck.ts` | Dec 2026 |
 | Android status and navigation bar icons follow the app's theme, not the phone's light/dark mode | `tests/systembars.ts` | Dec 2026 |
-| Android manifest: no permission makes hardware required (microphone, location, Bluetooth), so Play lists the app on every device | `tests/androidmanifest.ts` | Dec 2026 |
+| Android manifest: no permission makes hardware required (microphone, location, Bluetooth), so Play lists the app on every device; no REQUEST_IGNORE_BATTERY_OPTIMIZATIONS (restricted on Play; the user turns optimization off from Settings → Display → Phone) | `tests/androidmanifest.ts` | Dec 2026 |
 | NanoVNA chart: as many frequency labels as fit, so they don't run together on a phone | `tests/vnaticks.ts` | Dec 2026 |
 | Mac small window (1024 × 700), RTTY and Olivia: the send line stays above the log bar (the waterfall gives up height) | `tests/layout.ts` | Dec 2026 |
 | What's new notice: fixes after new things; a heading's colon left off | `tests/whatsnew.ts` | Dec 2026 |

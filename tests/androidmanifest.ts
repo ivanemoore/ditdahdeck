@@ -15,4 +15,6 @@ for (const [perm, feats] of Object.entries(IMPLIES)) {
   for (const f of feats) assert.match(m, new RegExp(`<uses-feature android:name="${f.replace(/\./g, '\\.')}" android:required="false"`), `${perm} needs ${f} marked not required`);
 }
 assert.ok(!/android:required="true"/.test(m), 'no hardware is required');
+// Restricted on Play: turning battery optimization off is left to the user (Settings → Display → Phone opens the list).
+assert.ok(!/<uses-permission android:name="android\.permission\.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/.test(m), 'no REQUEST_IGNORE_BATTERY_OPTIMIZATIONS');
 console.log('PASS  Android manifest: no permission makes hardware required (Play shows the app on every device)');
