@@ -440,39 +440,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <div class="row"><button type="button" class="sm" id="btnPotaParc">Upload ticked PARC logs</button></div>
     </section>
     <section id="potaTiles" class="potaup" hidden>
-      <h3>Confirmations</h3>
-    <div class="row">
-      <label><span><input type="checkbox" id="upConfLotw" /> Download LoTW confirmations once a day</span></label>
-      <label><span><input type="checkbox" id="upConfEqsl" /> Download eQSLs received once a day</span></label>
-      <label title="On the phone or tablet, also when it's on mobile data (otherwise only on Wi-Fi)"><span><input type="checkbox" id="upConfMobile" /> Also over mobile data</span></label>
-    </div>
-    <p class="hint">Quietly, when DitDahDeck starts (if the last check was over a day ago) and once a day while it's open: only what's new since the last check. A failed check (sign-in, site down) says so once and tries again the next day. Needs the LoTW website login or the eQSL account below.</p>
-    <h3>HamQTH logbook</h3>
-    <div class="row">
-      <label><span><input type="checkbox" id="upHqLog" /> Use my HamQTH logbook</span></label>
-      <label class="grow" title="Only if the log isn't your HamQTH login's (another call you manage there)">Log's callsign <input id="upHqCall" autocapitalize="characters" autocomplete="off" placeholder="your HamQTH login" /></label>
-      <label><span><input type="checkbox" id="upHqAuto" /> Upload each QSO</span></label>
-    </div>
-    <p class="hint">Uses the HamQTH login or API key under Callsign lookups. One QSO at a time, as you log (HamQTH asks apps not to send thousands at once: upload an old log on hamqth.com instead).</p>
-    <h3>Wavelog / Cloudlog</h3>
-    <div class="row">
-      <label class="grow">Address <input id="upWlUrl" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://log.example.com" /></label>
-      <label class="grow">API key (read+write) <input id="upWlKey" type="password" autocomplete="off" placeholder="Wavelog → your account → API keys" /></label>
-    </div>
-    <div class="row">
-      <label class="grow">Station location <select id="upWlStation"><option value="">Load them first</option></select></label>
-      <button type="button" class="sm" id="btnWlStations" style="align-self:flex-end">Load station locations</button>
-      <label><span><input type="checkbox" id="upWlAuto" /> Upload each QSO</span></label>
-      <span class="hint" id="wlNote"></span>
-    </div>
-    <h3>Ham365 / HRDLOG.net</h3>
-    <div class="row">
-      <label class="grow">Callsign <input id="upH365Call" autocapitalize="characters" autocomplete="off" placeholder="your callsign" /></label>
-      <label class="grow" title="HRDLOG emails it to you when you register (it's not your password)">Upload code <input id="upH365Code" type="password" autocomplete="off" /></label>
-      <label><span><input type="checkbox" id="upH365Auto" /> Upload each QSO</span></label>
-    </div>
-    <p class="hint">Ham365 and HRDLOG.net share one logbook. The upload code is in the email from HRDLOG when you registered (Ham365 → your account shows it too).</p>
-    <h3>Tiles on the Air</h3>
+      <h3>Tiles on the Air</h3>
       <p class="hint" id="potaTilesNote"></p>
       <div class="row"><button type="button" class="sm" id="btnPotaTiles">Send ticked tiles to Tiles…</button></div>
     </section>
@@ -872,6 +840,38 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <span class="hint" id="lotwNote"></span>
     </div>
     <p class="hint">LoTW only takes logs signed with your callsign certificate, which lives in ARRL's TQSL program. In the desktop app, DitDahDeck hands the log to TQSL (installed, with a station location set up), which signs it with your certificate and uploads it: no password goes through DitDahDeck. If your certificate has a password, use <b>Sign in TQSL…</b>: TQSL opens and asks for it in its own window (automatic uploads need a certificate without one). On Android, export the file and sign it with TQSL on a computer. Confirmations show as <i class="upb">L</i> in the logbook and count toward awards.</p>
+    <h3>Confirmations</h3>
+    <div class="row">
+      <label><span><input type="checkbox" id="upConfLotw" /> Download LoTW confirmations once a day</span></label>
+      <label><span><input type="checkbox" id="upConfEqsl" /> Download eQSLs received once a day</span></label>
+      <label title="On the phone or tablet, also when it's on mobile data (otherwise only on Wi-Fi)"><span><input type="checkbox" id="upConfMobile" /> Also over mobile data</span></label>
+    </div>
+    <p class="hint">Quietly, when DitDahDeck starts (if the last check was over a day ago) and once a day while it's open: only what's new since the last check. A failed check (sign-in, site down) says so once and tries again the next day. Needs the LoTW website login or the eQSL account below.</p>
+    <h3>HamQTH logbook</h3>
+    <div class="row">
+      <label><span><input type="checkbox" id="upHqLog" /> Use my HamQTH logbook</span></label>
+      <label class="grow" title="Only if the log isn't your HamQTH login's (another call you manage there)">Log's callsign <input id="upHqCall" autocapitalize="characters" autocomplete="off" placeholder="your HamQTH login" /></label>
+      <label><span><input type="checkbox" id="upHqAuto" /> Upload each QSO</span></label>
+    </div>
+    <p class="hint">Uses the HamQTH login or API key under Callsign lookups. One QSO at a time, as you log (HamQTH asks apps not to send thousands at once: upload an old log on hamqth.com instead).</p>
+    <h3>Wavelog / Cloudlog</h3>
+    <div class="row">
+      <label class="grow">Address <input id="upWlUrl" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://log.example.com" /></label>
+      <label class="grow">API key (read+write) <input id="upWlKey" type="password" autocomplete="off" placeholder="Wavelog → your account → API keys" /></label>
+    </div>
+    <div class="row">
+      <label class="grow">Station location <select id="upWlStation"><option value="">Load them first</option></select></label>
+      <button type="button" class="sm" id="btnWlStations" style="align-self:flex-end">Load station locations</button>
+      <label><span><input type="checkbox" id="upWlAuto" /> Upload each QSO</span></label>
+      <span class="hint" id="wlNote"></span>
+    </div>
+    <h3>Ham365 / HRDLOG.net</h3>
+    <div class="row">
+      <label class="grow">Callsign <input id="upH365Call" autocapitalize="characters" autocomplete="off" placeholder="your callsign" /></label>
+      <label class="grow" title="HRDLOG emails it to you when you register (it's not your password)">Upload code <input id="upH365Code" type="password" autocomplete="off" /></label>
+      <label><span><input type="checkbox" id="upH365Auto" /> Upload each QSO</span></label>
+    </div>
+    <p class="hint">Ham365 and HRDLOG.net share one logbook. The upload code is in the email from HRDLOG when you registered (Ham365 → your account shows it too).</p>
     <h3>Spot list</h3>
     <div class="row">
       <label class="grow" title="Leave out spots older than this (also in Spot Filters)">Max age <select id="spMaxAge">${[5, 10, 15, 20, 30, 60].map((m) => `<option value="${m}">${m} min</option>`).join('')}</select></label>

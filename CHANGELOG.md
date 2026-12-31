@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Unreleased
+- **Fixed: HamQTH, Wavelog / Cloudlog, Ham365 and the daily Confirmations switches are in Settings → Accounts** with the other logbooks (they had shown up in the Activation log files window). They're listed in Account status too.
 - **SSB / CW / Digital is a three-way switch.** Three short lines beside the band menu, each with a round button, like the S / PO / SWR meters: one click switches (no menu to open), arrow keys work, and clicking the one you're on tunes again. Phones keep the menu.
 - **Activate has two tabs: Log and Nearby.** Nearby lists the parks, summits and other references within about 10 km (around your grid, or your GPS position), nearest first, with a link to the program's page and your history at each (activated how many times, how many QSOs, when last, or not yet); **Activate**, **Add (n-fer)** or **Plan…** from the list. The tab you were on comes back.
 - **Activate on a phone: logging fits on one screen.** The QSO you're logging comes first (call, reports, report buttons, Log), with the calls waiting right under it; frequency, mode, power, time, reference, name and notes fold under **More fields ▾**.

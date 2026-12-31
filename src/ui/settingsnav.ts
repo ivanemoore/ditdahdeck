@@ -59,6 +59,10 @@ export const SECTION_PLACES: { match: RegExp; page: string; title?: string; rese
   { match: /^Tiles on the Air/, page: 'accounts' },
   { match: /^eQSL/, page: 'accounts' },
   { match: /^LoTW/, page: 'accounts' },
+  { match: /^Confirmations$/, page: 'accounts' },
+  { match: /^HamQTH logbook/, page: 'accounts' },
+  { match: /^Wavelog/, page: 'accounts' },
+  { match: /^Ham365/, page: 'accounts' },
   { match: /^Spotting services/, page: 'accounts' },
   { match: /^Phone$/, page: 'display', reset: true, hideOn: ['electron'] },
   { match: /^Desktop app/, page: 'display', hideOn: ['web', 'android'] },
@@ -79,6 +83,9 @@ export const ACCOUNTS: { name: string; section: string; any: string[][] }[] = [
   { name: 'Tiles on the Air logs', section: 'tiles-on-the-air', any: [['upTilesKey']] },
   { name: 'eQSL.cc', section: 'eqsl-cc', any: [['upEqUser', 'upEqPass']] },
   { name: 'LoTW', section: 'lotw-logbook-of-the-world', any: [['upLotwCall'], ['upLotwUser', 'upLotwPass']] },
+  { name: 'HamQTH logbook', section: 'hamqth-logbook', any: [['upHqLog']] },
+  { name: 'Wavelog / Cloudlog', section: 'wavelog-cloudlog', any: [['upWlUrl', 'upWlKey']] },
+  { name: 'Ham365 / HRDLOG.net', section: 'ham365-hrdlog-net', any: [['upH365Call', 'upH365Code']] },
   { name: 'QRZ.com lookups', section: 'callsign-lookup', any: [['lkQrzUser', 'lkQrzPass']] },
   { name: 'HamQTH lookups', section: 'callsign-lookup', any: [['lkHqUser', 'lkHqPass']] },
   { name: 'Spothole (spotting)', section: 'spotting-services', any: [['sSpotholeKey']] },
@@ -317,7 +324,7 @@ export function buildSettingsNav(dlg: HTMLDialogElement, opts: { onPage(id: stri
   });
   form.addEventListener('input', (e) => { if ((e.target as HTMLElement).closest('.ssec')) renderAccounts(); });
 
-  const val = (id: string) => ((form.ownerDocument.getElementById(id) as HTMLInputElement | null)?.value ?? '').trim();
+  const val = (id: string) => { const el = form.ownerDocument.getElementById(id) as HTMLInputElement | null; return el?.type === 'checkbox' ? (el.checked ? 'on' : '') : (el?.value ?? '').trim(); };
   const renderAccounts = () => {
     overview.innerHTML = ACCOUNTS.map((a) => {
       const set = a.any.some((g) => g.every((id) => val(id)));
