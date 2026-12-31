@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('ditdahdeckNative', {
   powerBlock: (on) => ipcRenderer.send('power-block', !!on),
   pageReady: () => ipcRenderer.send('page-ready'),
   onOpenFile: (cb) => { ipcRenderer.removeAllListeners('open-file'); ipcRenderer.on('open-file', (_e, f) => cb(f)); },
+  setMenuKeys: (m) => ipcRenderer.send('menu-keys', m && typeof m === 'object' ? m : {}),
   onMenu: (cb) => { ipcRenderer.removeAllListeners('menu'); ipcRenderer.on('menu', (_e, a) => cb(a)); },
   badge: (text) => ipcRenderer.send('badge', text),
   attention: () => ipcRenderer.send('attention'),

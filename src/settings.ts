@@ -111,6 +111,10 @@ export interface Settings {
   offerActBooks?: boolean;
   /** The offer to set the radio's own TX time-out timer: 'never', or when "Not now" was pressed (ms). */
   totOffer?: 'never' | number;
+  /** Offer to report an error when one happens (a bar with Report it: a GitHub issue to read and submit). Off by default. */
+  crashOffer?: boolean;
+  /** Keyboard shortcuts you changed (action → keys, see desktop.ts). */
+  shortcuts?: Record<string, string>;
   /** Frequency memories (★ beside the frequency). */
   memories?: import('./memories').FreqMemory[];
   /** References to chase (☆ in the spot list): alerted when spotted, taken off when worked. */

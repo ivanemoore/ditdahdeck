@@ -14,6 +14,10 @@ export interface BackupSettings {
   /** When the last backup was made (ISO), and a fingerprint of the log it saved. */
   last: string;
   lastHash: string;
+  /** Remind me when the log has gone two weeks without a backup or a sync (default on). */
+  remind?: boolean;
+  /** "Remind me later": not before this (ISO). */
+  snooze?: string;
 }
 export const defaultBackup = (): BackupSettings => ({ auto: true, folder: '', keep: 30, last: '', lastHash: '' });
 
@@ -36,6 +40,19 @@ export function backupDue(b: BackupSettings, hash: string, now = Date.now(), for
   if (hash.startsWith('0.0.')) return false; // nothing to back up
   if (force || !b.last) return true;
   return now - Date.parse(b.last) >= DAY;
+}
+
+export const NUDGE_DAYS = 14;
+/**
+ * Should DitDahDeck say the log isn't safe anywhere else? When it has QSOs that changed since the last backup, and
+ * neither a backup nor a sync has happened for two weeks. Returns how many days (Infinity: never), or null.
+ */
+export function backupNudge(b: Pick<BackupSettings, 'last' | 'lastHash' | 'remind' | 'snooze'>, hash: string, qsos: number, sync: { on: boolean; lastAt: number }, now = Date.now()): number | null {
+  if (b.remind === false || !qsos || hash === b.lastHash) return null;
+  if (b.snooze && now < Date.parse(b.snooze)) return null;
+  const safe = Math.max(b.last ? Date.parse(b.last) : 0, sync.on ? sync.lastAt || 0 : 0);
+  const days = safe ? (now - safe) / DAY : Infinity;
+  return days >= NUDGE_DAYS ? days : null;
 }
 
 /** The backup files: your DitDahDeck log, and the imported QSOs (if any) as their own file. */

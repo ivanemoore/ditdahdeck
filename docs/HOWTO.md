@@ -1131,6 +1131,9 @@ if a file is already there you choose to replace it or keep both.
   and when you press QRT, in Documents/DitDahDeck Backups or a folder you choose (put it in iCloud Drive, OneDrive,
   Dropbox or Google Drive to keep a copy off the computer). On a phone, Logbook ⋯ → **Back up the log now** saves through the share sheet, and you can turn
   on a weekly reminder. Restore with Logbook ⋯ → Import ADIF.
+- **Backup reminder:** if the log has changed and has gone two weeks without a backup or a sync, a bar says so with
+  **Back up now**, **In a week** and **Don't remind me** (Settings → Sync & backup turns it back on). It catches
+  automatic backups that were turned off or keep failing.
 - **Sync between your devices** (Settings → Sync & backup): press **Sync with Google Drive…**, sign
   in with your Google account, and do the same on your other devices. Your log, settings and saved lists (trips,
   plans, park lists, what's been uploaded where, confirmations) then stay the same everywhere. Each device keeps its
@@ -1377,7 +1380,12 @@ and the activation count flashes on the taskbar instead of the Dock.
 | ⌘Z | Undo the last change to the log (in a text box it undoes your typing) |
 | ⌘, | Settings |
 
-The same shortcuts work with Ctrl in a browser. F1–F8 still send the CW macros.
+The same shortcuts work with Ctrl in a browser. F1–F8 still send the CW macros (not while a window is open). The
+**Keyboard shortcuts** button in any ? help page shows the same list on every device, plus the keys that work without
+⌘/Ctrl (tuning with the arrows, / for the call box, Enter and Esc in the log bar, the waterfall gestures, CW practice).
+**Change** beside a shortcut takes the next keys you press (with ⌘/Ctrl) for it: call box, log, Spot me, connect,
+stop transmitting, type a frequency, band up/down, next/previous spot and find. Keys already in use, and ones the
+system needs (copy, paste, quit…), are refused; **Put them all back** undoes the changes. The menu bar follows.
 
 **Opening logs.** Drag an `.adi` file onto the window, or double-click it (in Finder or File Explorer), and it's
 imported, whether DitDahDeck is open or not. On a Mac you can also drop it on the DitDahDeck icon in the Dock. On
@@ -1465,6 +1473,9 @@ Advanced → Usage statistics. The totals from everyone who said yes are at
   email addresses are taken out). Attach it to the bug report, or use **Copy diagnostics** and paste the same report
   into the issue or an email. For a radio that hasn't been confirmed yet, the notice that says so also offers
   **Check controls**, which goes through Rig ▾ with you and fills in the radio report.
+- **Offer to report errors** (Settings → Advanced → Diagnostics, off unless you turn it on): when DitDahDeck hits an
+  error, a bar offers **Report it**, which opens a new GitHub issue with the error filled in (no settings, keys or
+  log) for you to read and submit, and **Copy details** for the full diagnostics report. Nothing is sent by itself.
 
 Questions and bug reports are welcome on the project's
 [GitHub issues page](https://github.com/ivanemoore/ditdahdeck/issues), or by email to ivan@k7sty.com.

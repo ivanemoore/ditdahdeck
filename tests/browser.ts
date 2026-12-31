@@ -806,6 +806,48 @@ async function main() {
       }
       await pg.context().close();
     }
+    // Keyboard shortcuts from Help: the whole list, and changing one (Log the QSO to Ctrl+J).
+    {
+      const pg = await page(READY);
+      await pg.click('#btnHelp'); await pg.waitForTimeout(300);
+      await pg.click('#dlgHelp [data-keys]'); await pg.waitForTimeout(300);
+      const txt = (await pg.textContent('#dlgShortcuts')) ?? '';
+      ok(/F1–F8/.test(txt) && /Tune up \/ down/.test(txt) && /Log the QSO/.test(txt), 'Help → Keyboard shortcuts lists them all (with and without Ctrl)');
+      await pg.click('#dlgShortcuts [data-kchange="log"]');
+      await pg.keyboard.press('Control+k');
+      ok(/already used/.test((await pg.textContent('#kNote')) ?? ''), 'a key already in use is refused');
+      await pg.keyboard.press('Control+j'); await pg.waitForTimeout(200);
+      const keys = await pg.evaluate("JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')).shortcuts");
+      ok(keys?.log === 'J' && /Ctrl\+J[\s\S]*Log the QSO/.test((await pg.textContent('#dlgShortcuts')) ?? ''), `Log the QSO changed to Ctrl+J (${JSON.stringify(keys)})`);
+      await pg.context().close();
+    }
+    // The error-report offer (on): an uncaught error shows a bar; Report it opens a GitHub issue with the error.
+    {
+      const pg = await page({ ...READY, crashOffer: true });
+      await pg.evaluate("window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; }; setTimeout(() => { throw new Error('test boom'); }, 0)");
+      await pg.waitForTimeout(400);
+      ok(/test boom/.test((await pg.textContent('.errbar').catch(() => '')) ?? ''), 'error report: a bar offers to report an uncaught error');
+      await pg.click('.errbar [data-e="report"]');
+      const opened = await pg.evaluate('window.__opened') as string[];
+      ok(opened.length === 1 && opened[0].startsWith('https://github.com/ivanemoore/ditdahdeck/issues/new?title=Error%3A%20test%20boom'), `Report it opens a filled-in GitHub issue (${opened[0]?.slice(0, 90)})`);
+      { const i = errors.findIndex((x) => /test boom/.test(x)); if (i >= 0) errors.splice(i, 1); } // the test's own error isn't a page error
+      await pg.context().close();
+    }
+    // The backup reminder: a log never backed up or synced gets a bar with Back up now; Don't remind me turns it off.
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } }); const pg = await ctx.newPage();
+      await pg.route('**/*', (r) => (r.request().url().includes('localhost') ? r.continue() : r.abort()));
+      pg.on('pageerror', (e) => errors.push(String(e)));
+      const q = { id: 'q1', timeOn: '2026-12-01T12:00:00.000Z', call: 'N0XYZ', freqHz: 14_074_000, mode: 'FT8', rstSent: '-10', rstRcvd: '-12' };
+      await pg.addInitScript(([s, l]) => { localStorage.setItem('ditdahdeck.settings.v1', s); localStorage.setItem('ditdahdeck.log.v1', l); localStorage.setItem('ditdahdeck.test.nudges', '1'); }, [JSON.stringify(READY), JSON.stringify([q])]);
+      await pg.goto(URL); await pg.waitForTimeout(1500);
+      await pg.evaluate('window.__backupMaybe()'); await pg.waitForTimeout(300);
+      ok(/hasn't been backed up or synced yet/.test((await pg.textContent('.backupbar').catch(() => '')) ?? ''), `backup reminder shown for a log never backed up (${await pg.textContent('.backupbar').catch(() => 'none')})`);
+      await pg.click('.backupbar [data-b="off"]'); await pg.waitForTimeout(200);
+      const remind = await pg.evaluate("JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')).backup?.remind");
+      ok(remind === false && !(await pg.isVisible('.backupbar')), `Don't remind me turns it off (remind=${remind})`);
+      await ctx.close();
+    }
     // A scheduled activation 5 minutes away: the reminder bar, and Start it now sets what you're activating.
     {
       const start = new Date(Date.now() + 5 * 60_000).toISOString();

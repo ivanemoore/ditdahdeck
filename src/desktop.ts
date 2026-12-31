@@ -18,6 +18,9 @@ export interface DesktopDeps {
   flash: (msg: string, warn?: boolean) => void;
   menuBarOn: () => boolean;
   openDiagnostics: () => void;
+  /** Shortcuts you changed (action → keys, as in SHORTCUTS), and saving them. */
+  keys?: () => Record<string, string> | undefined;
+  saveKeys?: (m: Record<string, string>) => void;
 }
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform) || /Mac OS/.test(navigator.userAgent);
@@ -52,6 +55,28 @@ export const SHORTCUTS: [string, string, string][] = [
   ['/', 'shortcuts', 'This list'],
 ];
 const KEYNAME: Record<string, string> = { '↓': 'ArrowDown', '↑': 'ArrowUp', Enter: 'Enter' };
+/** The ones you can change (the rest are standard, like ⌘, for Settings and ⌘Z for undo). */
+export const CHANGEABLE = new Set(['focus-call', 'log', 'spotme', 'connect', 'unkey', 'keypad', 'band-up', 'band-down', 'next-spot', 'prev-spot', 'find']);
+/** Keys the system or text editing needs: never offered. */
+const RESERVED = new Set(['C', 'V', 'X', 'A', 'Q', 'W', 'H', 'M', 'N', 'T', 'R', 'P', 'S', 'O', 'Shift+Z']);
+/** The shortcuts with your changes. */
+export function effectiveShortcuts(over: Record<string, string> | undefined): [string, string, string][] {
+  return SHORTCUTS.map(([k, a, w]) => [CHANGEABLE.has(a) && over?.[a] ? over[a] : k, a, w]);
+}
+/** A key press as SHORTCUTS writes it ("L", "Shift+S", "↓"), or null when it can't be a shortcut. */
+export function keysOf(e: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'metaKey' | 'ctrlKey' | 'altKey'>): string | null {
+  if (!(e.metaKey || e.ctrlKey) || e.altKey) return null;
+  const k = e.key === 'ArrowDown' ? '↓' : e.key === 'ArrowUp' ? '↑' : e.key === 'Enter' ? 'Enter' : e.key.length === 1 ? e.key.toUpperCase() : null;
+  if (!k || k === ' ') return null;
+  if (e.shiftKey) return /^[A-Z]$/.test(k) ? `Shift+${k}` : null;
+  return k;
+}
+/** Why these keys can't be used for this action (taken or reserved), or null. */
+export function keysProblem(keys: string, action: string, over: Record<string, string> | undefined): string | null {
+  if (RESERVED.has(keys)) return 'that one is kept for the system or for editing text';
+  const taken = effectiveShortcuts(over).find(([k, a]) => k === keys && a !== action);
+  return taken ? `already used for “${taken[2]}”` : null;
+}
 
 export function initDesktop(d: DesktopDeps) {
   const nat = platform === 'electron' ? window.ditdahdeckNative : undefined;
@@ -60,7 +85,7 @@ export function initDesktop(d: DesktopDeps) {
   if (!nat?.onMenu) {
     document.addEventListener('keydown', (e) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
-      for (const [keys, action] of SHORTCUTS) {
+      for (const [keys, action] of effectiveShortcuts(d.keys?.())) {
         if (action === 'undo') continue;   // ⌘Z is handled where the log's undo lives
         const shift = keys.startsWith('Shift+'), k = shift ? keys.slice(6) : keys;
         const want = KEYNAME[k] ?? k;
@@ -112,13 +137,60 @@ export function initDesktop(d: DesktopDeps) {
         <li><b>fldigi</b> for the descriptions of the keyboard modes, and everyone who reported bugs and tested.</li>
       </ul>`);
   }
+  const show = (k: string) => `${MOD}${k.replace('Shift+', isMac ? '⇧' : 'Shift+')}`;
+  /** Keys that work without ⌘/Ctrl, and the mouse and touch gestures. */
+  const OTHER: [string, string][] = [
+    ['↑ ↓', 'Tune up / down by the step (outside a text box)'], ['← →', 'Bigger / smaller tuning step'], ['/ or C', 'Go to the call box'],
+    ['Enter', 'In the log bar: log the QSO (CW with "Enter sends": CQ, the exchange, then TU and log)'], ['Esc', 'In the log bar: clear it; elsewhere: close a menu or window'],
+    ['F1–F8', 'CW macros, or the contest keys with contest mode on (voice messages 1–5 on SSB). Not while a window is open'],
+    ['Click the frequency', 'Type a frequency (MHz or kHz); double-click opens the keypad'],
+    ['Wheel / pinch on a waterfall', 'Zoom in and out'], ['Shift+wheel / drag sideways', 'Slide a zoomed waterfall'],
+    ['[ or Z, ] or X, Space', 'CW practice: dit, dah, straight key (only in CW practice; never keys the radio)'],
+  ];
   function shortcuts() {
-    dialog('dlgShortcuts', `<h3>Keyboard shortcuts</h3>
-      <table class="kbd">${SHORTCUTS.map(([k, , what]) => `<tr><td><kbd>${MOD}${k.replace('Shift+', isMac ? '⇧' : 'Shift+')}</kbd></td><td>${what}</td></tr>`).join('')}
-      <tr><td><kbd>F1</kbd>–<kbd>F8</kbd></td><td>CW macros (or voice messages 1–5)</td></tr></table>`);
+    const over = () => d.keys?.() ?? {};
+    const render = () => {
+      const list = effectiveShortcuts(over());
+      dialog('dlgShortcuts', `<h3>Keyboard shortcuts</h3>
+      <table class="kbd">${list.map(([k, a, what]) => `<tr><td><kbd>${show(k)}</kbd></td><td>${what}${CHANGEABLE.has(a) && over()[a] ? ' <span class="hint">(changed)</span>' : ''}</td><td>${CHANGEABLE.has(a) && d.saveKeys ? `<button type="button" class="mini" data-kchange="${a}">Change</button>` : ''}</td></tr>`).join('')}</table>
+      <h4>Without ${isMac ? '⌘' : 'Ctrl'}</h4>
+      <table class="kbd">${OTHER.map(([k, w]) => `<tr><td><kbd>${k}</kbd></td><td>${w}</td></tr>`).join('')}</table>
+      ${d.saveKeys ? `<p class="hint" id="kNote">Change: press the button, then the new keys (with ${isMac ? '⌘' : 'Ctrl'}). ${Object.keys(over()).length ? '<button type="button" class="mini" data-kreset>Put them all back</button>' : ''}</p>` : ''}`);
+    };
+    render();
+    const dlg = document.getElementById('dlgShortcuts') as HTMLDialogElement;
+    let waiting: string | null = null;
+    const save = (m: Record<string, string>) => { d.saveKeys!(m); nat?.setMenuKeys?.(m); render(); };
+    dlg.onclick = (e) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('[data-kreset]')) { save({}); return; }
+      const a = t.closest<HTMLElement>('[data-kchange]')?.dataset.kchange;
+      if (!a) return;
+      waiting = a;
+      t.textContent = 'Press the keys…';
+      const note = dlg.querySelector('#kNote'); if (note) note.textContent = `Press the new keys for “${SHORTCUTS.find((x) => x[1] === a)?.[2]}” (Esc cancels).`;
+    };
+    dlg.onkeydown = (e) => {
+      if (!waiting) return;
+      if (e.key === 'Escape') { e.preventDefault(); waiting = null; render(); return; }
+      if (['Meta', 'Control', 'Shift', 'Alt'].includes(e.key)) return;
+      e.preventDefault(); e.stopPropagation();
+      const k = keysOf(e);
+      const note = dlg.querySelector('#kNote');
+      if (!k) { if (note) note.textContent = `Use ${isMac ? '⌘' : 'Ctrl'} with a letter, number or sign (Shift as well, with a letter).`; return; }
+      const def = SHORTCUTS.find((x) => x[1] === waiting)![0];
+      const why = keysProblem(k, waiting, over());
+      if (why) { if (note) note.textContent = `${show(k)}: ${why}. Try another.`; return; }
+      const m = { ...over() };
+      if (k === def) delete m[waiting]; else m[waiting] = k;
+      waiting = null;
+      save(m);
+    };
   }
 
   if (!nat) return { about, shortcuts, update: () => {} };
+  // The menu bar uses the shortcuts you changed.
+  { const k = d.keys?.(); if (k && Object.keys(k).length) nat.setMenuKeys?.(k); }
 
   // ---- Quit, close and sleep: stop transmitting first ----
   // 'quit': the radio and audio are about to close, and that's not "connection lost" (tests/quitnoise.ts).

@@ -3,6 +3,9 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Unreleased
+- **Backup reminder:** two weeks without a backup or a sync (and the log changed): a bar with Back up now.
+- **Keyboard shortcuts** from any ? help page: the whole list, keys without ⌘/Ctrl too, and change the ones you use most (the menu bar follows).
+- **Offer to report errors** (off unless you turn it on): when something goes wrong, Report it opens a GitHub issue with the error filled in, for you to submit.
 - **Scheduled activation reminders:** 10 minutes before a schedule starts, a reminder with **Start it now** (nothing starts or spots by itself).
 - Fixes from a review: F1–F8 no longer send CW while a window is open (CW practice included); QSOs in a logbook deleted on another device show in the main logbook instead of nowhere; importing an ADIF file asks before putting it into the logbook you're logging into; a to-chase reference comes off the list only for a QSO after you added it; Q65's wide spacings (15C, 30D…) move down so the whole signal fits under 3 kHz; SSTV gives its memory back after each picture.
 - **SSTV receive** on the Digital screen: Robot 36/72, Martin 1/2, Scottie 1/2 and PD 90/120, the mode read from each picture's header; lines lined up on their sync pulses so pictures come out straight; Save picture; a gallery of the last 30.

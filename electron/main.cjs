@@ -629,8 +629,17 @@ ipcMain.handle('google-signout', async () => {
 });
 
 // ---- The menu bar. Every item sends an action to the page (the same ones the keyboard shortcuts use elsewhere).
+/** Shortcuts the user changed (action → keys as the page writes them: "L", "Shift+S", "↓"). */
+let menuKeys = {};
+ipcMain.on('menu-keys', (_e, m) => {
+  menuKeys = {};
+  for (const [k, v] of Object.entries(m || {})) if (typeof k === 'string' && typeof v === 'string' && /^(Shift\+)?([A-Z0-9]|[.,\/;'\[\]\\=\-`]|↑|↓|Enter)$/.test(v)) menuKeys[k] = v;
+  buildMenu();
+});
 function buildMenu() {
   const a = (action) => () => { if (win) win.webContents.send('menu', action); };
+  /** The accelerator for an action: the user's keys if changed, else the default. */
+  const acc = (action, def) => (menuKeys[action] ? `CmdOrCtrl+${menuKeys[action].replace('↓', 'Down').replace('↑', 'Up')}` : def);
   const isMac = process.platform === 'darwin';
   const template = [
     ...(isMac ? [{ label: 'DitDahDeck', submenu: [
@@ -656,23 +665,23 @@ function buildMenu() {
       { label: 'Undo', accelerator: 'CmdOrCtrl+Z', click: a('undo') }, { role: 'redo' }, { type: 'separator' },
       { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' },
       { type: 'separator' },
-      { label: 'Find a Call', accelerator: 'CmdOrCtrl+F', click: a('find') },
+      { label: 'Find a Call', accelerator: acc('find', 'CmdOrCtrl+F'), click: a('find') },
     ] },
     { label: 'Radio', submenu: [
-      { label: 'Connect / Disconnect', accelerator: 'CmdOrCtrl+K', click: a('connect') },
-      { label: 'Stop Transmitting', accelerator: 'CmdOrCtrl+.', click: a('unkey') },
+      { label: 'Connect / Disconnect', accelerator: acc('connect', 'CmdOrCtrl+K'), click: a('connect') },
+      { label: 'Stop Transmitting', accelerator: acc('unkey', 'CmdOrCtrl+.'), click: a('unkey') },
       { type: 'separator' },
-      { label: 'Band Up', accelerator: 'CmdOrCtrl+]', click: a('band-up') },
-      { label: 'Band Down', accelerator: 'CmdOrCtrl+[', click: a('band-down') },
-      { label: 'Type a Frequency…', accelerator: 'CmdOrCtrl+G', click: a('keypad') },
+      { label: 'Band Up', accelerator: acc('band-up', 'CmdOrCtrl+]'), click: a('band-up') },
+      { label: 'Band Down', accelerator: acc('band-down', 'CmdOrCtrl+['), click: a('band-down') },
+      { label: 'Type a Frequency…', accelerator: acc('keypad', 'CmdOrCtrl+G'), click: a('keypad') },
       { type: 'separator' },
-      { label: 'Next Spot', accelerator: 'CmdOrCtrl+Down', click: a('next-spot') },
-      { label: 'Previous Spot', accelerator: 'CmdOrCtrl+Up', click: a('prev-spot') },
+      { label: 'Next Spot', accelerator: acc('next-spot', 'CmdOrCtrl+Down'), click: a('next-spot') },
+      { label: 'Previous Spot', accelerator: acc('prev-spot', 'CmdOrCtrl+Up'), click: a('prev-spot') },
     ] },
     { label: 'Log', submenu: [
-      { label: 'Call Box', accelerator: 'CmdOrCtrl+L', click: a('focus-call') },
-      { label: 'Log the QSO', accelerator: 'CmdOrCtrl+Enter', click: a('log') },
-      { label: 'Spot Me…', accelerator: 'CmdOrCtrl+Shift+S', click: a('spotme') },
+      { label: 'Call Box', accelerator: acc('focus-call', 'CmdOrCtrl+L'), click: a('focus-call') },
+      { label: 'Log the QSO', accelerator: acc('log', 'CmdOrCtrl+Enter'), click: a('log') },
+      { label: 'Spot Me…', accelerator: acc('spotme', 'CmdOrCtrl+Shift+S'), click: a('spotme') },
     ] },
     { label: 'View', submenu: [
       { label: 'Spots', accelerator: 'CmdOrCtrl+1', click: a('view-spots') },

@@ -19,14 +19,34 @@ export function noteError(where: string, msg: string, stack?: string) {
     localStorage.setItem(KEY, JSON.stringify(list.slice(-MAX)));
   } catch { /* storage full or unavailable: nothing to do */ }
 }
+/** Told about each uncaught error as it happens (the error-report offer listens). */
+const listeners = new Set<(e: ErrEntry) => void>();
+export const onAppError = (f: (e: ErrEntry) => void) => { listeners.add(f); return () => listeners.delete(f); };
+/** Errors that aren't DitDahDeck's fault: lost networks, browser noise. */
+export const isNoise = (msg: string) => /ResizeObserver loop|^Script error\.?$|Failed to fetch|NetworkError|Load failed|network|AbortError|aborted|timed? ?out|offline/i.test(msg);
+/** Paths that name the user (/Users/ivan/…, C:\Users\ivan\…) shortened to ~. */
+export const scrubPaths = (s: string) => s.replace(/\/(Users|home)\/[^/\s]+/g, '~').replace(/[A-Za-z]:\\Users\\[^\\\s]+/g, '~');
+/** A new GitHub issue with the error filled in: the user reads it and presses Submit there (nothing is sent by itself). */
+export function issueUrl(e: ErrEntry, version: string, platform: string): string {
+  const body = [
+    'What were you doing when it happened?', '', '', '---',
+    `DitDahDeck ${version} · ${platform}`, `Error (${e.where}) at ${e.t}:`, '```', scrubPaths(`${e.msg}${e.stack ? `\n${e.stack}` : ''}`).slice(0, 3000), '```',
+  ].join('\n');
+  const m = e.msg.replace(/^Uncaught\s+/, '').slice(0, 80);
+  return `https://github.com/ivanemoore/ditdahdeck/issues/new?title=${encodeURIComponent(/^\w*Error\b/.test(m) ? m : `Error: ${m}`)}&body=${encodeURIComponent(body)}`;
+}
 export function clearErrors() { try { localStorage.removeItem(KEY); } catch { /* ignore */ } }
 
 /** Catch what the app doesn't: uncaught errors and rejected promises. */
 export function captureErrors() {
-  window.addEventListener('error', (e) => noteError('uncaught', e.message || String(e.error), (e.error as Error | undefined)?.stack));
+  const tell = (where: string, msg: string, stack?: string) => {
+    noteError(where, msg, stack);
+    if (!isNoise(msg)) for (const f of listeners) { try { f({ t: new Date().toISOString(), where, msg: String(msg).slice(0, 500), stack: stack?.split('\n').slice(0, 8).join('\n') }); } catch { /* never throw from here */ } }
+  };
+  window.addEventListener('error', (e) => tell('uncaught', e.message || String(e.error), (e.error as Error | undefined)?.stack));
   window.addEventListener('unhandledrejection', (e) => {
     const r = e.reason as Error | string | undefined;
-    noteError('promise', typeof r === 'string' ? r : r?.message ?? String(r), typeof r === 'object' ? r?.stack : undefined);
+    tell('promise', typeof r === 'string' ? r : r?.message ?? String(r), typeof r === 'object' ? r?.stack : undefined);
   });
 }
 

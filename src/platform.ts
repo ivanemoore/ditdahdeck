@@ -39,6 +39,8 @@ interface ElectronBridge {
   pageReady?(): void;
   onOpenFile?(cb: (f: { name: string; text: string }) => void): void;
   onMenu?(cb: (action: string) => void): void;
+  /** The shortcuts you changed, for the menu bar (action → keys as in desktop.ts SHORTCUTS). */
+  setMenuKeys?(m: Record<string, string>): void;
   badge?(text: string): void;
   attention?(): void;
   notify?(o: { title: string; body: string; actions?: string[]; tag?: string }): void;

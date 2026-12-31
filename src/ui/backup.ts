@@ -2,7 +2,7 @@
 // Mac app: files in a folder (Documents/DitDahDeck Backups unless you pick another), oldest pruned.
 // Phone and browser: there's no folder to write to quietly, so "Back up now" opens the share sheet / downloads,
 // and a reminder appears when the last backup is a week old.
-import { agoText, backupDue, backupFiles, defaultBackup, logHash, type BackupSettings } from '../backup';
+import { agoText, backupDue, backupFiles, backupNudge, defaultBackup, logHash, type BackupSettings } from '../backup';
 import type { Qso } from '../log/qso';
 import { platform } from '../platform';
 import { appBackupLatest, appBackupWrite, isAndroid } from '../android';
@@ -19,6 +19,8 @@ export interface BackupDeps {
   settingsPane: HTMLElement;
   /** Where the "Back up now" menu item goes (the Logbook ⋯ menu). */
   menuAfter: HTMLElement;
+  /** Sync between devices: a recent sync counts as safe too. */
+  sync?: () => { on: boolean; lastAt: number };
   /** Put a backup's files back (main log + imported QSOs), used to offer a restore on a new or reset phone. */
   restore?: (files: { name: string; text: string }[]) => Promise<void>;
 }
@@ -52,6 +54,7 @@ export function initBackup(d: BackupDeps) {
       <button type="button" class="sm" id="bkCloudChoose" title="Pick any folder: Google Drive, Dropbox, OneDrive or a USB stick">Other folder…</button>
       <button type="button" class="sm" id="bkCloudOff">Off</button>
     </div>
+    <div class="row"><label><span><input type="checkbox" id="bkRemind" /> Remind me when the log goes two weeks without a backup or a sync</span></label></div>
     <div class="row"><button type="button" class="sm" id="bkNow">Back up now</button><button type="button" class="sm" id="bkShare" ${canApp ? '' : 'hidden'}>Save a copy to Drive…</button><span class="hint" id="bkStatus"></span></div>
     <p class="hint">${canApp
       ? 'Once a day (when the log has changed) and when you press QRT, DitDahDeck keeps ADIF copies of your log on this phone. Android\'s Google backup (Settings → Google → Backup, on by default) copies them to your Google account, and on a new or reset phone DitDahDeck offers to put the log back. "Save a copy to Drive…" sends the ADIF files through the share sheet: choose Drive, email or Files. You can also restore any time with Logbook ⋯ → Import ADIF.'
@@ -67,6 +70,7 @@ export function initBackup(d: BackupDeps) {
     q('bkFolder').textContent = b.folder || defaultDir || 'Documents/DitDahDeck Backups';
     q<HTMLInputElement>('bkAuto').checked = b.auto;
     q<HTMLSelectElement>('bkKeep').value = String(b.keep);
+    q<HTMLInputElement>('bkRemind').checked = b.remind !== false;
     q('bkCloud').innerHTML = b.cloudFolder ? `Second copy: <span class="mono">${esc(b.cloudFolder)}</span>` : '<span class="hint">Second copy (cloud): off</span>';
     q('bkCloudOff').hidden = !b.cloudFolder;
   };
@@ -75,6 +79,7 @@ export function initBackup(d: BackupDeps) {
   status();
 
   q('bkAuto').addEventListener('change', () => { B().auto = q<HTMLInputElement>('bkAuto').checked; d.save(); void maybe(); });
+  q('bkRemind').addEventListener('change', () => { B().remind = q<HTMLInputElement>('bkRemind').checked; d.save(); });
   q('bkKeep').addEventListener('change', () => { B().keep = Number(q<HTMLSelectElement>('bkKeep').value); d.save(); });
   q('bkChoose').addEventListener('click', async () => {
     const dir = await native()?.backupChooseDir?.(B().folder || defaultDir);
@@ -143,12 +148,25 @@ export function initBackup(d: BackupDeps) {
   async function maybe(force = false) {
     const b = B();
     const hash = logHash(d.qsos(), d.history());
-    if (auto) { if (backupDue(b, hash, Date.now(), force)) await run(false); return; }
-    // Elsewhere: a gentle reminder, once per session, when the log changed and the last backup is a week old.
-    if (!b.auto || reminded || hash === b.lastHash || !d.qsos().length) return;
-    if (b.last && Date.now() - Date.parse(b.last) < 7 * 24 * 3600_000) return;
+    if (auto && backupDue(b, hash, Date.now(), force)) await run(false);
+    // Two weeks with nothing safe anywhere else (automatic backups off or failing, no sync): say so, with a button.
+    const days = reminded ? null : backupNudge(B(), logHash(d.qsos(), d.history()), d.qsos().length, d.sync?.() ?? { on: false, lastAt: 0 });
+    // (Not in automated tests, where a bar would cover what they click, unless a test asks for it.)
+    if (days === null || document.querySelector('.backupbar') || (navigator.webdriver && !localStorage.getItem('ditdahdeck.test.nudges'))) return;
     reminded = true;
-    d.flash(`Your log hasn't been backed up ${b.last ? `since ${agoText(b.last)}` : 'yet'}: Logbook ⋯ → Back up the log now`);
+    const bar = document.createElement('div');
+    bar.className = 'updbar backupbar';
+    bar.innerHTML = `<span>Your log (${d.qsos().length} QSOs) ${Number.isFinite(days) ? `hasn't been backed up or synced for ${Math.floor(days)} days` : "hasn't been backed up or synced yet"}. A copy somewhere else keeps it safe if this ${isAndroid() ? 'phone' : 'computer'} is lost or breaks.</span>
+      <button type="button" class="sm primary" data-b="now">Back up now</button><button type="button" class="sm" data-b="later">In a week</button><button type="button" class="sm" data-b="off" title="Settings → Sync & backup can turn it back on">Don't remind me</button>`;
+    bar.addEventListener('click', async (e) => {
+      const k = (e.target as HTMLElement).closest<HTMLElement>('[data-b]')?.dataset.b;
+      if (!k) return;
+      bar.remove();
+      if (k === 'now') await run(true);
+      if (k === 'later') { B().snooze = new Date(Date.now() + 7 * 86_400_000).toISOString(); d.save(); }
+      if (k === 'off') { B().remind = false; d.save(); status(); }
+    });
+    document.body.append(bar);
   }
   // A new or reset phone: the log is empty but Google backup brought the phone's log backups back.
   if (canApp && d.restore) {
@@ -161,6 +179,7 @@ export function initBackup(d: BackupDeps) {
       await d.restore!(bk.files);
     }, 4000);
   }
+  if (new URLSearchParams(location.search).has('demo')) (window as unknown as { __backupMaybe?: unknown }).__backupMaybe = () => maybe();
   setTimeout(() => void maybe(), 20_000);
   setInterval(() => void maybe(), 3600_000);
 

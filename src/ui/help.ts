@@ -22,13 +22,14 @@ export function showHelp(title: string, sections: HelpSection[], at?: string) {
     dlg.addEventListener('click', (e) => {
       const a = (e.target as HTMLElement).closest<HTMLElement>('[data-hgo]');
       if (a) { e.preventDefault(); dlg!.querySelector(`#help-${a.dataset.hgo}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+      if ((e.target as HTMLElement).closest('[data-keys]')) { e.preventDefault(); dlg!.close(); document.dispatchEvent(new CustomEvent('ddd-shortcuts')); return; }
       if ((e.target as HTMLElement).closest('[data-whatsnew]')) { e.preventDefault(); dlg!.close(); openWhatsNew(__APP_VERSION__); return; }
       const t = (e.target as HTMLElement).closest<HTMLElement>('[data-tourgo]');
       if (t) { e.preventDefault(); startTour(t.dataset.tourgo!, Number(t.dataset.tourstep ?? 0)); }
     });
   }
   dlg.innerHTML = `<form method="dialog">
-    <div class="sumhead"><h2>${icon('help')} ${title}</h2><span class="spacer"></span><button type="button" class="sm" data-whatsnew title="What changed in this version">What's new</button><button value="close" class="sm">Close</button></div>
+    <div class="sumhead"><h2>${icon('help')} ${title}</h2><span class="spacer"></span><button type="button" class="sm" data-keys title="Every keyboard shortcut, and changing some of them">Keyboard shortcuts</button><button type="button" class="sm" data-whatsnew title="What changed in this version">What's new</button><button value="close" class="sm">Close</button></div>
     ${toursHtml()}
     <nav class="helpnav">${sections.map((s) => `<a href="#" data-hgo="${s.id}">${s.title}</a>`).join('')}</nav>
     <div class="helpbody">${sections.map((s) => `<section id="help-${s.id}"><h3>${s.title}</h3>

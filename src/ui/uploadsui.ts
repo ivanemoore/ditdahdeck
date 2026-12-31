@@ -83,6 +83,7 @@ const saveFiles = (files: SaveFile[]) => saveFilesNow(files, D.flash);
 const backupUi = initBackup({
   backup: () => D.settings.backup, save: () => save(D.settings), qsos: () => D.qsos, history: () => D.history.qsos,
   flash: D.flash, saveFiles, settingsPane: D.settingsPane('sync'), menuAfter: $('#btnExport'),
+  sync: () => ({ on: !!D.settings.sync?.on, lastAt: D.settings.sync?.lastAt ?? 0 }),
   restore: async (files) => {
     for (const f of files) {
       const recs = parseAdif(f.text).map(adifToQso).filter((q): q is Qso => !!q);

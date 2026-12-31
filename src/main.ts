@@ -88,7 +88,7 @@ import { errText, hubState, onAudioHealth, reopen as reopenRadioAudio, setHubLog
 import { audioNotes, chooseUsbSoundCard, setNativeAudioLog, usbAudioInfo, usbSoundCards, usbSoundCardVolume } from './nativeaudio';
 import { appHtml, RIG_MODES, type Pane } from './ui/markup';
 import { initSetup } from './ui/setup';
-import { captureErrors, clearErrors, diagReport, loadErrors, noteError } from './diag';
+import { captureErrors, clearErrors, diagReport, issueUrl, loadErrors, noteError, onAppError } from './diag';
 import type { StatsDeps } from './ui/stats';
 import { initSpotsTable } from './ui/spotstable';
 import { initMapPane } from './ui/mappane';
@@ -2634,12 +2634,33 @@ setTimeout(() => setup.maybeFirstRun(), 400);
     ${platform !== 'web' ? `<div class="row"><button type="button" class="sm" id="btnClock" title="Compare this device's clock with the time from DitDahDeck's website (it's also checked at start-up and before FT8/FT4/JS8/WSPR transmit)">Check the clock</button><span class="hint">FT8, FT4, JS8 and WSPR need the clock within a second.</span></div>` : ''}
     <div class="row diagrep"><b>Bug reports</b></div>
     <div class="row"><button type="button" class="sm" id="btnDiagCopy" title="Copy the same report to paste into a GitHub issue or an email (passwords, keys and email addresses left out)">Copy diagnostics</button><button type="button" class="sm" id="btnDiag">Save diagnostics report…</button><button type="button" class="sm" id="btnDiagClear">Clear the error list</button><span class="hint" id="diagNote"></span></div>
+    <div class="row"><label><span><input type="checkbox" id="sCrashOffer" /> When something goes wrong, offer to report it</span></label></div>
+    <p class="hint">Off unless you turn it on. When DitDahDeck hits an error it shows a bar: <b>Report it</b> opens a new GitHub issue with the error filled in (no settings, keys or log), for you to read and submit; nothing is sent by itself.</p>
     <p class="hint">For bug reports: one text file with the app version, your radio and audio devices, recent errors, the CAT log and your settings, with passwords, API keys and email addresses taken out. Errors are only kept on this device; nothing is sent anywhere unless you send the file yourself.</p>`;
   settingsPane('field').append(...sec.children);
   const note = () => { const n = loadErrors().length; $('#diagNote').textContent = n ? `${n} error${n === 1 ? '' : 's'} recorded` : 'No errors recorded'; };
   note();
   $('#btnSettings').addEventListener('click', note);
   $('#btnDiagClear').addEventListener('click', () => { clearErrors(); note(); });
+  // The error-report offer (off unless turned on): a bar once per error message per session.
+  inp('#sCrashOffer').checked = !!settings.crashOffer;
+  inp('#sCrashOffer').addEventListener('change', () => { settings.crashOffer = inp('#sCrashOffer').checked; save(settings); });
+  const offered = new Set<string>();
+  onAppError((e) => {
+    if (!settings.crashOffer || offered.has(e.msg) || document.querySelector('.errbar')) return;
+    offered.add(e.msg);
+    const bar = document.createElement('div');
+    bar.className = 'updbar errbar';
+    bar.innerHTML = `<span>DitDahDeck hit an error: <span class="mono">${esc(e.msg.slice(0, 160))}</span>. Report it? A GitHub issue opens with the error filled in, for you to read and submit.</span><button type="button" class="sm primary" data-e="report">Report it</button><button type="button" class="sm" data-e="copy" title="The full diagnostics report (passwords, keys and email addresses left out)">Copy details</button><button type="button" class="sm" data-e="no">Not now</button>`;
+    bar.addEventListener('click', async (ev) => {
+      const k = (ev.target as HTMLElement).closest<HTMLElement>('[data-e]')?.dataset.e;
+      if (!k) return;
+      bar.remove();
+      if (k === 'report') window.open(issueUrl(e, __APP_VERSION__, platform), '_blank', 'noopener');
+      if (k === 'copy') { try { await navigator.clipboard.writeText(await buildDiag()); flash('Copied: paste it in your report'); } catch { flash('Couldn\'t copy', true); } }
+    });
+    document.body.append(bar);
+  });
   const usbVol = async (set: boolean) => {
     const out = document.getElementById('usbVolOut');
     if (!out) return;
@@ -2959,8 +2980,11 @@ const desktop = initDesktop({
   showSpot: (id) => { showView('spots'); const r = document.querySelector<HTMLElement>(`#spotRows tr[data-spot="${CSS.escape(id)}"]`); r?.scrollIntoView({ block: 'center' }); r?.classList.add('flashrow'); setTimeout(() => r?.classList.remove('flashrow'), 2500); },
   version: __APP_VERSION__, flash,
   menuBarOn: () => !!settings.desktop.menuBar,
+  keys: () => settings.shortcuts,
+  saveKeys: (m) => { settings.shortcuts = Object.keys(m).length ? m : undefined; save(settings); },
   openDiagnostics: () => { click('btnSettings'); settingsPane('field').scrollIntoView(); setTimeout(() => document.getElementById('btnDiag')?.scrollIntoView({ block: 'center' }), 200); },
 });
+document.addEventListener('ddd-shortcuts', () => desktop.shortcuts());
 window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (settings.theme.id === 'system') applyDisplay(); });
 
 // The Mac checks (radio port, microphone, TQSL): once after setup, and any time from Settings → Display → Desktop app.
