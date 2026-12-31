@@ -67,7 +67,7 @@ import { bookId, findActivationBook, suggestName } from './log/logbooks';
 wireProgInfo();
 import { clockFixHint, clockIsOff, describeOffset, measureClock, type ClockResult } from './clock';
 import { gridToLatLon, latLonToGrid } from './geo';
-import { KIND_LABEL, licenceName, privilegeProblem, privilegeRanges, txKindOf, type TxKind } from './privileges';
+import { KIND_LABEL, licenceMaxW, licenceName, privilegeProblem, privilegeRanges, txKindOf, type TxKind } from './privileges';
 import { buildSettingsNav, type SettingsNav } from './ui/settingsnav';
 import { cwHelp, showHelp, ssbHelp } from './ui/help';
 import { Sidetone } from './cw/sidetone';
@@ -539,6 +539,11 @@ const privAcked = new Set<string>();
  */
 function privOk(kind: TxKind): boolean {
   if (!st.connected || settings.rig === 'manual') return true;
+  const maxW = licenceMaxW(settings.licence);
+  if (maxW && st.powerW && st.powerW > maxW && !privAcked.has(`pw${maxW}`)) {
+    if (!confirm(`The radio is set to ${st.powerW} W, above the ${maxW} W your licence (${licenceName(settings.licence!)}) allows.\n\nTransmit anyway?`)) { flash('Not transmitting: above your licence\'s power', true); return false; }
+    privAcked.add(`pw${maxW}`);
+  }
   const why = privilegeProblem(settings.licence, st.freqHz, st.mode, kind);
   if (!why || privAcked.has(why)) return true;
   if (!confirm(`${why}\n\nTransmit anyway?`)) { log('err', `Not transmitting: ${why}`); flash('Not transmitting: outside your privileges', true); return false; }

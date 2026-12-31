@@ -15,7 +15,7 @@ import { type Mode, type Radio, type RadioState } from '../radio/types';
 import { type Qso } from '../log/qso';
 import { type initFt8 } from '../ft8/panel';
 import { viewGet, viewSet } from '../viewstate';
-import { spotPrivilegeProblem } from '../privileges';
+import { spotAnswerable } from '../privileges';
 import { placeMenu } from '../wfview';
 import type L from 'leaflet';
 import { type initDigiStrip } from './digistrip';
@@ -421,7 +421,9 @@ async function powerOk(kind: 'digital' | 'CW'): Promise<boolean> {
 const shownSpots = new Map<string, Spot>();
 const spotById = (id?: string) => (id ? shownSpots.get(id) ?? D.spots.find((x) => x.id === id) : undefined);
 /** Why you couldn't answer this spot (outside your licence class's privileges or your region's band), or ''. */
-function privWhy(sp: Spot): string { return spotPrivilegeProblem(D.settings.licence, sp) ?? ''; }
+function privWhy(sp: Spot): string { return spotAnswerable(D.settings.licence, sp).why ?? ''; }
+/** A spot you'd work split (the station listens elsewhere, where you may transmit). */
+const workSplit = (sp: Spot) => spotAnswerable(D.settings.licence, sp).split;
 function visibleSpots(): Spot[] {
   const fb = ($('#fBand') as HTMLSelectElement).value;
   const band = fb === '@rig' ? rigBand()?.name ?? null : fb || null;
@@ -470,17 +472,18 @@ function renderSpots() {
     // Outside your privileges: faded, with the reason on hover (Spot Filters → Hide can leave them out).
     const why = privWhy(sp);
     if (why) cls.push('nopriv');
-    return { sp, ref, name, d, cls: cls.join(' '), why };
+    const split = !why && workSplit(sp);
+    return { sp, ref, name, d, cls: cls.join(' '), why, split };
   };
   const rows = list.slice(0, 300).map(rowHtml);
-  $('#spotRows').innerHTML = rows.map(({ sp, ref, name, d, cls, why }) => `
+  $('#spotRows').innerHTML = rows.map(({ sp, ref, name, d, cls, why, split }) => `
     <tr class="${cls}" data-spot="${esc(sp.id)}"${sp.merged || why ? ` title="${[why && `Outside your privileges: ${why}`, sp.merged ? `${sp.merged} spots merged from ${(sp.sources ?? []).join(', ')}` : ''].filter(Boolean).map((x) => esc(x)).join('\n')}"` : ''}>
       <td class="mono dim">${ageText(sp.time)}${sp.merged ? `<sup class="mrg" ${isHot(sp) ? 'title="Spotted by several people in the last few minutes"' : ''}>×${sp.merged}</sup>` : ''}${isFresh(sp) ? '<sup class="newtag" title="Just appeared">new</sup>' : ''}</td>
       <td class="mono call">${mark(sp)}${esc(sp.call)}</td>
       <td class="mono fq" style="--bc:${bandColor(sp.freqHz)}">${(sp.freqHz / 1000).toFixed(1)}</td>
       <td><span class="mb m-${modeClass(sp.mode)}">${esc(sp.mode || '?')}</span></td>
       <td>${sp.sig !== 'DX' ? sp.sigs.map((x) => `<span class="sb" data-proginfo="${esc(x)}" title="What is ${esc(x)}?" style="--c:${D.SIG_COLORS[x] ?? '#8b9bab'}">${esc(x)}</span>`).join(' ') : '<span class="dim">DX</span>'}</td>
-      <td class="mono">${esc(ref)}${D.spotTags(sp)}</td>
+      <td class="mono">${esc(ref)}${D.spotTags(sp)}${split ? ' <b class="tag split" title="They\'re listening elsewhere (split): answer where your licence allows">split</b>' : ''}</td>
       <td class="wide ell">${esc(name)}</td>
       <td class="ell dim">${esc(sp.location ?? '')}</td>
       <td class="mono dim">${d === null ? '' : Math.round(toUnit(d, D.settings.units))}</td>

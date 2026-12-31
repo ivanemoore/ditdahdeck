@@ -1,5 +1,6 @@
 // The page: every screen and dialog, as one HTML string. main.ts puts it in #app and wires it up.
 import { myBands } from '../region';
+import { LICENCE_CHOICES, licenceName } from '../privileges';
 import { HUNTED_FORMATS } from '../refs/huntedrefs';
 import { lookMenuHtml } from '../wfview';
 import { activateHtml } from '../activate';
@@ -572,7 +573,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     </div>
     <div class="row">
       <label style="width:190px" title="IARU region: decides the band edges, the CW and phone segments and the usual digital frequencies (e.g. PSK and RTTY on 40 m). Auto works it out from your grid.">Region <select id="sRegion"><option value="0">Auto</option><option value="1">1 · Europe, Africa</option><option value="2">2 · the Americas</option><option value="3">3 · Asia, Pacific</option></select></label>
-      <label style="width:190px" title="Before transmitting, DitDahDeck checks you're inside the band in your region and, with a US licence class, inside that class's CW, data and phone segments. Outside them it asks first.">Licence <select id="sLicence"><option value="">Not set (band edges)</option><option value="tech">US Technician</option><option value="general">US General</option><option value="extra">US Amateur Extra</option></select></label>
+      <label style="width:230px" title="Before transmitting, DitDahDeck checks you're inside the band in your region and inside what your licence allows: a US class's CW, data and phone segments; for Canada, the UK and New Zealand, the bands your class may use (they don't regulate modes). Outside them it asks first. Another country: pick Other, and only your region's band edges are checked.">Licence <select id="sLicence"><option value="">Other country or not set (band edges)</option>${LICENCE_CHOICES.map((g) => `<optgroup label="${g.country}">${g.ids.map((id) => `<option value="${id}">${licenceName(id)}</option>`).join('')}</optgroup>`).join('')}</select></label>
     </div>
     <div id="gridHint" class="gridhint" hidden></div>
     <h3>Self-spotting</h3>

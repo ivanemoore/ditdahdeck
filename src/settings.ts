@@ -6,6 +6,8 @@ import { defaultHide, type HideOpts } from './spots/hide';
 import type { EventDef } from './events';
 import { canonRef, canonSig } from './programs';
 import { applyRegion, currentRegion, regionFor } from './region';
+import { setPrivilegeLocation } from './privileges';
+import { gridToLatLon } from './geo';
 // Small persisted settings store (per device, per browser).
 /** The computer apps (Mac; Windows and Linux later). */
 export interface DesktopSettings {
@@ -81,7 +83,7 @@ export interface Settings {
   /** IARU region for band edges and digital frequencies: 1, 2 or 3; unset or 0 = from the grid (region.ts). */
   region?: number;
   /** US licence class for the transmit privilege check (privileges.ts); unset = only the region's band edges. */
-  licence?: 'tech' | 'general' | 'extra';
+  licence?: import('./privileges').Licence;
   mySig: string;          // legacy (pre-0.4); migrated into activations
   activations: { sig: string; ref: string }[];
   spotting: { hotaKey: string; spotholeKey: string; gmaPassword: string; tilesPin: string; comment: string; clusterOn: boolean; clusterHost: string; clusterPort: number; spottedHamKey?: string; spottedHamOn?: boolean; spottedHamFeed?: boolean; parcKey?: string };
@@ -471,6 +473,7 @@ export let settingsLoadNote = '';
 export function load(): Settings {
   const s = loadStored();
   applyRegion(regionFor(s));
+  privLocation(s);
   return s;
 }
 function loadStored(): Settings {
@@ -531,11 +534,14 @@ function loadStored(): Settings {
   return defaults();
 }
 
+/** Where you are, for the privilege check (the US Pacific 40 m phone allowance). */
+function privLocation(s: Settings) { const ll = s.myGrid ? gridToLatLon(s.myGrid) : null; setPrivilegeLocation(ll ? ll[0] : null, ll ? ll[1] : null); }
 const saveListeners: (() => void)[] = [];
 /** Called after every save (sync uses it to notice changes). */
 export function onSettingsSaved(f: () => void) { saveListeners.push(f); }
 export function save(s: Settings) {
   if (regionFor(s) !== currentRegion()) applyRegion(regionFor(s));
+  privLocation(s);
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore */ }
   for (const f of saveListeners) { try { f(); } catch { /* a listener failed */ } }
 }

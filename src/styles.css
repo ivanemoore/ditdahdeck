@@ -2236,3 +2236,4 @@ dialog.proginfo { max-width: 560px; }
 .lbbar.one label:nth-child(2) { display: none; }
 .lblist { display: grid; gap: 4px; margin: 8px 0; }
 .lbrow { align-items: center; }
+.tag.split { background: transparent; color: var(--dim); border: 1px dashed var(--dim); }
