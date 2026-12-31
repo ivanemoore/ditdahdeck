@@ -123,12 +123,26 @@ export function groupStops<T extends TripStop>(stops: T[], km = SAME_SITE_KM): n
  * route and back at 50 km/h, plus the time you stay. Stops at the same site are activated together: one drive, one
  * detour, and the longest of their stays.
  */
-export function stopTimes(route: Route, depart: Date, stops: TripStop[]): { times: StopTimes[]; arriveDest: Date } {
+export function stopTimes(route: Route, depart: Date, stops: TripStop[], nights: Night[] = []): { times: StopTimes[]; arriveDest: Date; nightTimes: NightTime[] } {
   const kmh = route.seconds > 0 ? route.km / (route.seconds / 3600) : 80;
   let t = depart.getTime(), at = 0;
   const times: StopTimes[] = new Array(stops.length);
+  // Overnight stops along the way: drive there, then set off again the next morning.
+  const ns = nights.map((n) => ({ n, k: placeOnRoute(route, n.ll).alongKm })).sort((a, b) => a.k - b.k);
+  const nightTimes: NightTime[] = [];
+  let ni = 0;
+  const sleepBefore = (k: number) => {
+    while (ni < ns.length && ns[ni].k <= k) {
+      const { n, k: nk } = ns[ni++];
+      t += ((nk - at) / kmh) * 3600_000; at = nk;
+      const arrive = new Date(t), leave = nextMorning(arrive, n.leave);
+      nightTimes.push({ night: n, arrive, leave });
+      t = leave.getTime();
+    }
+  };
   groupStops(stops).forEach((g, gi) => {
     const s = stops[g[0]];
+    sleepBefore(s.alongKm);
     const detourMin = (s.offKm / 50) * 60;
     const driveMin = ((s.alongKm - at) / kmh) * 60 + detourMin;
     t += driveMin * 60_000;
@@ -139,8 +153,23 @@ export function stopTimes(route: Route, depart: Date, stops: TripStop[]): { time
     g.forEach((i, k) => { times[i] = { arrive, leave, driveMin: k ? 0 : Math.round(driveMin), group: gi }; });
     at = s.alongKm;
   });
+  sleepBefore(Infinity);
   t += ((route.km - at) / kmh) * 3600_000;
-  return { times, arriveDest: new Date(t) };
+  return { times, arriveDest: new Date(t), nightTimes };
+}
+/** A night on the way (a trip with several travel days each way): where, and when you set off again (local "HH:MM"). */
+export interface Night { ll: LatLon; name: string; leave: string }
+export interface NightTime { night: Night; arrive: Date; leave: Date }
+/** The next morning's start after arriving: the day after at `hhmm`, or the same day if you arrive after midnight. */
+export function nextMorning(arrive: Date, hhmm: string): Date {
+  const [h, m] = (hhmm || '08:00').split(':').map(Number);
+  const d = new Date(arrive.getFullYear(), arrive.getMonth(), arrive.getDate(), h || 0, m || 0);
+  if (d.getTime() <= arrive.getTime() + 4 * 3600_000) d.setDate(d.getDate() + 1);
+  return d;
+}
+/** Route points in order: via points and overnight stops, by distance from the start. */
+export function orderedWaypoints(from: LatLon, vias: LatLon[], nights: Night[]): LatLon[] {
+  return [...vias, ...nights.map((n) => n.ll)].map((ll) => ({ ll, k: kmBetween(from, ll) })).sort((a, b) => a.k - b.k).map((p) => p.ll);
 }
 
 const llStr = (ll: LatLon) => `${ll[0].toFixed(5)},${ll[1].toFixed(5)}`;
@@ -224,7 +253,7 @@ export function tripSched(items: TimedStop[], km = SAME_SITE_KM): TripSchedEntry
   }));
 }
 
-export interface SavedLeg { from: { ll: LatLon; name: string }; to: { ll: LatLon; name: string }; depart: string; vias: LatLon[]; stops: TripStop[] }
+export interface SavedLeg { from: { ll: LatLon; name: string }; to: { ll: LatLon; name: string }; depart: string; vias: LatLon[]; stops: TripStop[]; nights?: Night[] }
 export interface SavedTrip {
   id: string; name: string; corridorKm: number; programs: string[];
   /** Days at the destination: the circle searched and the stops picked, each with its day. */

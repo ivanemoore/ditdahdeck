@@ -8,7 +8,7 @@ import { gridToLatLon } from '../geo';
 import type { TripSchedEntry } from '../plan';
 import {
   corridorBoxes, googleMapsLinks, insertVia, legWaypoints, loadTrips, neighbours, osrmUrl, refsAlong, routeFromOsrm, saveTrips,
-  stopTimes, tripGpx, tripLegs, circleBox, refsNear, stayDays, stayTimes, moveStop, placeOnRoute, kmBetween,
+  stopTimes, orderedWaypoints, type Night, tripGpx, tripLegs, circleBox, refsNear, stayDays, stayTimes, moveStop, placeOnRoute, kmBetween,
   groupStops, groupStay, snapToStop, dayTimes, estimateLegs, legsFromOsrm, bestOrder, type DayLeg, type DayPlan,
   type LatLon, type Route, type SavedTrip, type StayStop, type TripRef, type TripStop, type TimedStop, tripSched,
 } from '../trip';
@@ -45,8 +45,8 @@ export interface TripDeps {
 }
 
 interface Place { ll: LatLon; name: string }
-interface Leg { from: Place | null; to: Place | null; vias: LatLon[]; route: Route | null; refs: TripRef[]; stops: TripStop[]; failed: number; busy: boolean }
-const newLeg = (): Leg => ({ from: null, to: null, vias: [], route: null, refs: [], stops: [], failed: 0, busy: false });
+interface Leg { from: Place | null; to: Place | null; vias: LatLon[]; route: Route | null; refs: TripRef[]; stops: TripStop[]; failed: number; busy: boolean; /** Nights on the way (several travel days). */ nights: Night[] }
+const newLeg = (): Leg => ({ from: null, to: null, vias: [], route: null, refs: [], stops: [], failed: 0, busy: false, nights: [] });
 
 export function initTripPlanner(d: TripDeps) {
   const dlg = document.createElement('dialog');
@@ -125,7 +125,7 @@ export function initTripPlanner(d: TripDeps) {
   const corrKm = () => { const v = Number($<HTMLSelectElement>('tpCorr').value); return d.km() ? v : v * 1.609; };
   const radiusKm = () => { const v = Number($<HTMLSelectElement>('tpRadius').value); return d.km() ? v : v * 1.609; };
   const destName = () => (legs[0].to?.name ?? 'destination').split(',')[0];
-  const arriveOut = () => (legs[0].route ? stopTimes(legs[0].route, departOf(0), legs[0].stops).arriveDest : null);
+  const arriveOut = () => (legs[0].route ? stopTimes(legs[0].route, departOf(0), legs[0].stops, legs[0].nights).arriveDest : null);
   /** The days you're at the destination (arrival day to the day you head back), when that's more than the one day. */
   const days = () => { const a = arriveOut(); return round() && a ? stayDays(a, departOf(1)) : []; };
   const hasStay = () => days().length >= 2;
@@ -226,7 +226,7 @@ export function initTripPlanner(d: TripDeps) {
     if (!leg.from || !leg.to) return;
     leg.busy = true; setStatus();
     try {
-      leg.route = routeFromOsrm(await d.getJson(osrmUrl([leg.from.ll, ...leg.vias, leg.to.ll])));
+      leg.route = routeFromOsrm(await d.getJson(osrmUrl([leg.from.ll, ...orderedWaypoints(leg.from.ll, leg.vias, leg.nights), leg.to.ll])));
       await findRefs(i);
     } catch (e) { leg.busy = false; setStatus(`${LEG_NAMES[i]}: ${(e as Error).message}`); }
   }
@@ -327,6 +327,7 @@ export function initTripPlanner(d: TripDeps) {
       if (!mine) continue;
       // A wide invisible line on top makes the route easy to grab: press on it and drag to another road.
       L.polyline(line, { color: '#000', weight: 18, opacity: 0, className: 'tpclick' }).on('mousedown', (e: L.LeafletMouseEvent) => startRouteDrag(i, e)).addTo(layer);
+      for (const n of leg.nights) L.marker(n.ll, { icon: L.divIcon({ className: 'tpnightpin', html: '🛏', iconSize: [22, 22] }), interactive: true }).bindTooltip(`Night at ${esc(n.name)}`).addTo(layer);
       leg.vias.forEach((v, j) => {
         L.marker(v, { draggable: true, icon: L.divIcon({ className: `tpvia tpvia${i}`, iconSize: [16, 16], html: '' }), title: 'Drag to change the road; click to remove' })
           .on('dragend', (e) => { const p = (e.target as L.Marker).getLatLng(); leg.vias[j] = [p.lat, p.lng]; void viasChanged(); })
@@ -627,13 +628,21 @@ export function initTripPlanner(d: TripDeps) {
   function legPlanHtml(i: number): string {
     const leg = legs[i];
     if (!leg.route || !leg.from || !leg.to) return '';
-    const { times, arriveDest } = stopTimes(leg.route, departOf(i), leg.stops);
+    const { times, arriveDest, nightTimes } = stopTimes(leg.route, departOf(i), leg.stops, leg.nights);
+    // Sites and nights on the way, in time order.
+    const items: { at: number; html: string }[] = groupStops(leg.stops).map((g) => { const s = leg.stops[g[0]]; return { at: times[g[0]].arrive.getTime(), html: siteHtml(i, g, leg.stops, times[g[0]], `${times[g[0]].driveMin} min drive from the last stop · ${dist(s.alongKm)} along, ${dist(s.offKm)} off the road`,
+        `<label>Stay <select data-tpstay="${i}:${g.join(',')}">${stayOpts(Math.max(...g.map((j) => leg.stops[j].stayMin)), [15, 30, 45, 60, 90, 120, 180])}</select></label>`) }; });
+    nightTimes.forEach((nt) => { const j = leg.nights.indexOf(nt.night); items.push({ at: nt.arrive.getTime() + 1, html: `<div class="tpnight"><span class="tptime">${hm(nt.arrive)}</span> 🛏 Night at <b>${esc(nt.night.name.split(',')[0])}</b>
+      <label>set off <input type="time" data-tpnighttime="${i}:${j}" value="${esc(nt.night.leave)}" /></label> <span class="hint">${esc(dayLabel(isoDay(nt.leave)))}</span>
+      <button type="button" class="mini" data-tpnightrm="${i}:${j}" aria-label="Remove this night" title="Remove this night">✕</button></div>` }); });
+    items.sort((a, b) => a.at - b.at);
     const body = `<div class="tpendline"><span class="tptime">${hm(departOf(i))}</span> Leave ${esc(leg.from.name.split(',')[0])}</div>
-      ${groupStops(leg.stops).map((g) => { const s = leg.stops[g[0]]; return siteHtml(i, g, leg.stops, times[g[0]], `${times[g[0]].driveMin} min drive from the last stop · ${dist(s.alongKm)} along, ${dist(s.offKm)} off the road`,
-        `<label>Stay <select data-tpstay="${i}:${g.join(',')}">${stayOpts(Math.max(...g.map((j) => leg.stops[j].stayMin)), [15, 30, 45, 60, 90, 120, 180])}</select></label>`); }).join('')}
+      ${items.map((x) => x.html).join('')}
       ${leg.stops.length ? '' : `<p class="hint tpnone">No stops yet: pick references on ${round() ? `the ${LEG_NAMES[i]} map` : 'the map'}.</p>`}
       <div class="tpendline"><span class="tptime">${hm(arriveDest)}</span> Arrive ${esc(leg.to.name.split(',')[0])}${arriveDest.toDateString() !== departOf(i).toDateString() ? ` <span class="hint">(${esc(dayLabel(isoDay(arriveDest)))})</span>` : ''}</div>
-      <div class="row tpactions"><button type="button" class="sm" data-tpgmaps="${i}">${icon('map')} Google Maps</button></div>`;
+      <div class="row tpactions"><button type="button" class="sm" data-tpgmaps="${i}">${icon('map')} Google Maps</button>
+        <input class="sm" data-tpnightplace="${i}" placeholder="Town for a night on the way" size="18" aria-label="Where you'll stop for the night" />
+        <button type="button" class="sm" data-tpnightadd="${i}" title="Split this way into travel days: a night here, setting off again the next morning">+ Night on the way</button></div>`;
     const sub = `${dayLabel(isoDay(departOf(i)))} · ${leg.stops.length} stop${leg.stops.length === 1 ? '' : 's'} · ${dur((arriveDest.getTime() - departOf(i).getTime()) / 1000)}`;
     return section(String(i), LEG_COLORS[i], round() ? LEG_NAMES[i] : `${leg.from.name.split(',')[0]} to ${leg.to.name.split(',')[0]}`, sub, body);
   }
@@ -741,14 +750,14 @@ export function initTripPlanner(d: TripDeps) {
     if (i === 2) { const s = stay.stops[j]; return s ? { s, t: stayTimesAt(j) } : null; }
     const leg = legs[i];
     if (!leg.route || !leg.stops[j]) return null;
-    return { s: leg.stops[j], t: stopTimes(leg.route, departOf(i), leg.stops).times[j] };
+    return { s: leg.stops[j], t: stopTimes(leg.route, departOf(i), leg.stops, leg.nights).times[j] };
   }
   /** Every activation on the trip with its times, for Schedules; kept from the last save while routes are loading. */
   function schedNow(): TripSchedEntry[] | undefined {
     if (active().some((i) => legs[i].stops.length && !legs[i].route)) return loadTrips().find((x) => x.id === tripId)?.sched;
     const items: TimedStop[] = active().flatMap((i) => {
       const l = legs[i]; if (!l.route) return [];
-      const { times } = stopTimes(l.route, departOf(i), l.stops);
+      const { times } = stopTimes(l.route, departOf(i), l.stops, l.nights);
       return l.stops.map((s, k) => ({ stop: s, arrive: times[k].arrive, leave: times[k].leave, part: String(i) }));
     });
     if (hasStay()) items.push(...stay.stops.map((s, j) => { const t = stayTimesAt(j); return { stop: s, arrive: t.arrive, leave: t.leave, part: `2-${s.day}` }; }));
@@ -759,7 +768,7 @@ export function initTripPlanner(d: TripDeps) {
     if (!a.from || !a.to) return null;
     return {
       id: tripId || `${Date.now()}`, name: $<HTMLInputElement>('tpName').value.trim() || `${a.from.name} ${round() ? '↔' : 'to'} ${a.to.name.split(',')[0]}`, corridorKm: corrKm(), programs: progs(), sameWayBack: same(),
-      legs: active().filter((i) => legs[i].from && legs[i].to).map((i) => ({ from: legs[i].from!, to: legs[i].to!, depart: departOf(i).toISOString(), vias: legs[i].vias, stops: legs[i].stops })),
+      legs: active().filter((i) => legs[i].from && legs[i].to).map((i) => ({ from: legs[i].from!, to: legs[i].to!, depart: departOf(i).toISOString(), vias: legs[i].vias, stops: legs[i].stops, ...(legs[i].nights.length ? { nights: legs[i].nights } : {}) })),
       active: $<HTMLInputElement>('tpActive').checked, sched: schedNow(),
       stay: hasStay() ? { radiusKm: radiusKm(), stops: stay.stops, days: dayPlans } : undefined,
     };
@@ -828,14 +837,14 @@ export function initTripPlanner(d: TripDeps) {
       const leg = legs[Number(gm.dataset.tpgmaps)];
       if (!leg.route || !leg.from || !leg.to) return;
       // The via points go in too, so Google takes the same roads.
-      const links = googleMapsLinks(leg.from.ll, leg.to.ll, legWaypoints(leg.route, leg.stops, leg.vias));
+      const links = googleMapsLinks(leg.from.ll, leg.to.ll, legWaypoints(leg.route, leg.stops, [...leg.vias, ...leg.nights.map((n) => n.ll)]));
       if (links.length > 1) d.flash(`Google Maps takes 9 stops at a time: opening ${links.length} parts`);
       links.forEach((u, k) => setTimeout(() => d.openUrl(u), k * 400));
     }
     if (t.closest('#tpGpx')) {
       const c = current(); if (!c) return;
       const gl = active().filter((i) => legs[i].route).map((i) => {
-        const l = legs[i]; const { times } = stopTimes(l.route!, departOf(i), l.stops);
+        const l = legs[i]; const { times } = stopTimes(l.route!, departOf(i), l.stops, l.nights);
         return { name: `${LEG_NAMES[i]}: ${l.from!.name} to ${l.to!.name}`, route: l.route!, stops: l.stops.map((s, k) => ({ ...s, arrive: times[k].arrive })), from: l.from!, to: l.to! };
       });
       const extra = hasStay() ? stay.stops.map((s, j) => ({ ll: s.ll, name: `${s.ref} ${s.name}`.trim(), desc: `${s.sig} activation, ${s.stayMin} min (at ${destName()}, ${s.day})`, time: stayTimesAt(j).arrive })) : [];
@@ -856,7 +865,28 @@ export function initTripPlanner(d: TripDeps) {
       if (!box.checked) { box.checked = true; box.dispatchEvent(new Event('change')); } else d.flash('This trip is Active: its activations are in Schedules');
     }
   });
+  // Nights on the way: a travel day ends there and the next starts in the morning (the route goes through it).
+  $('tpPlan').addEventListener('click', async (e) => {
+    const t = e.target as HTMLElement;
+    const add = t.closest<HTMLElement>('[data-tpnightadd]');
+    if (add) {
+      const i = Number(add.dataset.tpnightadd), box = $('tpPlan').querySelector<HTMLInputElement>(`[data-tpnightplace="${i}"]`);
+      const text = box?.value.trim() ?? '';
+      if (!text) { box?.focus(); d.flash('Type the town where you\'ll stop for the night', true); return; }
+      try {
+        const pl = await resolve(text, false);
+        legs[i].nights.push({ ll: pl.ll, name: pl.name, leave: i === 0 ? ($<HTMLInputElement>('tpTime').value || '08:00') : ($<HTMLInputElement>('tpRTime').value || '09:00') });
+        setStatus(`Routing through ${pl.name}…`);
+        await routeLeg(i); renderPlan(); draw();
+      } catch (err) { d.flash((err as Error).message, true); }
+      return;
+    }
+    const rm = t.closest<HTMLElement>('[data-tpnightrm]');
+    if (rm) { const [i, j] = rm.dataset.tpnightrm!.split(':').map(Number); legs[i].nights.splice(j, 1); await routeLeg(i); renderPlan(); draw(); }
+  });
   $('tpPlan').addEventListener('change', (e) => {
+    const nt = (e.target as HTMLElement).closest<HTMLInputElement>('[data-tpnighttime]');
+    if (nt) { const [i, j] = nt.dataset.tpnighttime!.split(':').map(Number); legs[i].nights[j].leave = nt.value || '08:00'; renderPlan(); return; }
     const s = (e.target as HTMLElement).closest<HTMLSelectElement>('[data-tpstay]');
     if (s) { const [i, js] = idxs(s.dataset.tpstay!); for (const j of js) (i === 2 ? stay.stops : legs[i].stops)[j].stayMin = Number(s.value); renderPlan(); }
     // A site's day and start apply to every reference at it, so they stay together.
@@ -973,7 +1003,7 @@ export function initTripPlanner(d: TripDeps) {
     $<HTMLInputElement>('tpActive').checked = !!t.active;
     $('tpDelete').hidden = false;
     legs = [newLeg(), newLeg()];
-    tl.forEach((l, i) => { legs[i].from = l.from; legs[i].to = l.to; legs[i].vias = l.vias ?? []; legs[i].stops = l.stops.slice(); });
+    tl.forEach((l, i) => { legs[i].from = l.from; legs[i].to = l.to; legs[i].vias = l.vias ?? []; legs[i].stops = l.stops.slice(); legs[i].nights = (l.nights ?? []).slice(); });
     stay.stops = t.stay?.stops.slice() ?? []; stay.refs = []; dayPlans = { ...(t.stay?.days ?? {}) };
     if (t.stay) { const want = d.km() ? t.stay.radiusKm : t.stay.radiusKm / 1.609; const sel = $<HTMLSelectElement>('tpRadius'); sel.value = [...sel.options].map((o) => o.value).reduce((a, b) => (Math.abs(Number(b) - want) < Math.abs(Number(a) - want) ? b : a)); }
     $<HTMLInputElement>('tpRound').checked = tl.length > 1;
