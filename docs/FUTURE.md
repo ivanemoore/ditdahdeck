@@ -149,12 +149,12 @@ wspr.rocks list aren't supported yet:
 
 Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and Nearby); Settings → Advanced → Diagnostics: separate the USB sound card part (CSS only); JS8 Band activity: order by frequency or by time; Clock check; Dim spots outside your privileges; Station details in each QSO; Type a frequency straight into the display (desktop); Only show the digital modes the active radio can use; Show your privileges on the band map and frequency display; Upload QSOs to HamQTH's logbook; Log to Wavelog; Upload to Ham365 (check how it takes uploads first); Download confirmations on a schedule (eQSL and LoTW); Program information window; New references by band and mode; Event and contest progress where you edit them; Event and contest wrap-up when it ends; Waterfall zoom on the phone and the FT8 waterfall; Transmit watchdog on Android; Hunted lists for other programs; Easier moving around the Digital screen; More than one logbook; Plan a trip with several travel days each way; CW contest / run mode; More JS8 (messages, relays, timed heartbeats); Visual how-tos (guided tours); Licences and band plans for other countries (Canada, UK, New Zealand, US Pacific); What's new after an update; The radio's time-out timer over CAT (FT-710); Frequency memories; Activation timer and reminders; A to-chase list; MSK144 and Q65; MFSK16/32 and THOR built in; SSTV receive.
 
-Done Dec 31: Scheduled activation reminders; Backup reminder; Keyboard shortcut list (changeable); Offer to report errors; Contest mode in every mode; Weather in Schedules; Faster start-up (first step); NanoVNA SWR sweep; USI (with islands on Nearby); Towers On The Air; Nearby closest first.
+Done Dec 31: Scheduled activation reminders; Backup reminder; Keyboard shortcut list (changeable); Offer to report errors; Contest mode in every mode; Weather in Schedules; Faster start-up (Q65, MSK144, SSTV, maps, JS8, keyboard modes load when first used); NanoVNA SWR sweep; USI (with islands on Nearby); Towers On The Air; Nearby closest first; WLOTA, ARLHS, WCA, BOTA and PPOTA; Trips: every program, travel days as rows; Australia and Japan licences; ask before deleting a memory; MSK144 transmit marker.
 
 ## Other ideas
-- **More countries' licences** (after Dec 30). Canada, the UK, New Zealand and the US Pacific allowance are done;
-  Australia (Foundation / Standard / Advanced), Japan and others still check the band edges only, until each one's
-  segments and power limits are checked against its regulator.
+- **More countries' licences** (after Dec 30). Canada, the UK, New Zealand, the US Pacific allowance, Australia and
+  Japan are done; others still check the band edges only, until each one's segments and power limits are checked
+  against its regulator. Next candidates: Germany (Klasse N/E/A), South Africa, India.
 - **Record QSO audio** (proposed Dec 30). Optionally keep the received and sent audio of each SSB / CW QSO with its
   log entry (a short compressed clip from the shared radio audio), to confirm a contact or review a pile-up; play it
   from the logbook, and keep only the last N days or a size limit.
@@ -224,9 +224,6 @@ Done Dec 31: Scheduled activation reminders; Backup reminder; Keyboard shortcut 
   option you choose (Settings → Sync & backup, off unless turned on), since they take space in your Google Drive app
   folder; with it off they stay on the device they were added to, and an alert set to a sound another device doesn't
   have falls back to a built-in one.
-- **Faster start-up, next steps** (Dec 31). The Q65 codec, MSK144 and SSTV now load when first used. Next: the map
-  library (Leaflet, the biggest piece left) only when a map is first shown (most phone layouts open on the spot list),
-  and JS8 and the keyboard-mode decoders when the Digital screen first uses them. tests/bundle.ts keeps the budget.
 - **Rotator control** (proposed Dec 30). Point a beam at a clicked spot, a call's grid or a place on the map, short or
   long path, through Hamlib's rotctld (network) or a GS-232-style controller on a serial port (Yaesu, and the many
   that copy its commands); show where it's pointing on the map, and stop / park buttons.

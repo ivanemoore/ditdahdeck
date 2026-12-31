@@ -47,7 +47,11 @@ export function initMemMenu(d: MemDeps) {
     const t = e.target as HTMLElement;
     if (t.closest('[data-msave]')) { saveHere(); return; }
     const del = t.closest<HTMLElement>('[data-mdel]')?.dataset.mdel;
-    if (del) { d.settings.memories = list().filter((m) => m.id !== del); save(d.settings); render(); return; }
+    if (del) {
+      const m = list().find((x) => x.id === del);
+      if (!m || !confirm(`Delete the memory "${m.name}" (${fmt(m.hz)} MHz)?`)) return;
+      d.settings.memories = list().filter((x) => x.id !== del); save(d.settings); render(); return;
+    }
     const go = t.closest<HTMLElement>('[data-mgo]')?.dataset.mgo;
     const m = go ? list().find((x) => x.id === go) : undefined;
     if (!m) return;

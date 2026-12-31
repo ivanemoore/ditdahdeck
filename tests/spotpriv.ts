@@ -44,3 +44,29 @@ import { privilegeProblem, setPrivilegeLocation, spotAnswerable, licenceName } f
   assert.equal(spotAnswerable('extra', { freqHz: 7_085_000, mode: 'SSB', comment: 'CQ' }).split, false);
   console.log('PASS  other licences (Canada, UK, NZ), the US Pacific 40 m phone allowance, split spots');
 }
+
+// Australia (ACMA class licence tables A–C) and Japan (operator classes), in Region 3.
+{
+  const { applyRegion } = await import('../src/region');
+  const { privilegeProblem, privilegeRanges, licenceMaxW, LICENCE_CHOICES } = await import('../src/privileges');
+  applyRegion(3);
+  assert.equal(privilegeProblem('AU-foundation', 7_150_000, 'LSB', 'phone'), null, 'Foundation 40 m');
+  assert.match(privilegeProblem('AU-foundation', 14_200_000, 'USB', 'phone') ?? '', /Foundation/, 'Foundation has no 20 m');
+  assert.match(privilegeProblem('AU-foundation', 3_750_000, 'LSB', 'phone') ?? '', /3\.5.*3\.7/, 'Foundation 80 m stops at 3.7');
+  assert.equal(privilegeProblem('AU-standard', 14_200_000, 'USB', 'phone'), null, 'Standard has 20 m');
+  assert.ok(privilegeProblem('AU-standard', 10_136_000, 'USB', 'data'), 'Standard has no 30 m');
+  assert.equal(privilegeProblem('AU-advanced', 10_136_000, 'USB', 'data'), null, 'Advanced 30 m');
+  assert.ok(privilegeProblem('AU-advanced', 3_750_000, 'LSB', 'phone'), 'Advanced: 3.7–3.776 is not amateur in Australia');
+  assert.equal(privilegeProblem('AU-advanced', 3_790_000, 'LSB', 'phone'), null, 'Advanced: 3.776–3.8');
+  assert.deepEqual(privilegeRanges('AU-foundation', '80', 'phone').ok, [[3_500_000, 3_700_000]]);
+  assert.equal(licenceMaxW('AU-foundation'), 10); assert.equal(licenceMaxW('AU-advanced'), 400);
+  assert.ok(privilegeProblem('JP-3', 14_074_000, 'USB', 'data'), 'Japan 3rd class: no 20 m');
+  assert.equal(privilegeProblem('JP-3', 18_100_000, 'USB', 'data'), null, 'Japan 3rd class: 17 m');
+  assert.ok(privilegeProblem('JP-4', 18_100_000, 'USB', 'data'), 'Japan 4th class: no 17 m');
+  assert.match(privilegeProblem('JP-4', 7_010_000, 'CW', 'cw') ?? '', /Morse/, 'Japan 4th class: no CW');
+  assert.equal(privilegeProblem('JP-4', 7_050_000, 'LSB', 'phone'), null);
+  assert.equal(licenceMaxW('JP-2'), 200);
+  assert.ok(LICENCE_CHOICES.some((c) => c.country === 'Australia') && LICENCE_CHOICES.some((c) => c.country === 'Japan'));
+  applyRegion(2);
+  console.log('PASS  Australia (Foundation, Standard, Advanced) and Japan (1st to 4th class) licences');
+}

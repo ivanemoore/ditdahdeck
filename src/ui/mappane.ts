@@ -1,7 +1,8 @@
 import { cachedCallInfo } from '../lookup/callbook';
 import { callbookPlace, stateSuffixLatLon } from '../calllocation';
 import { viewGet, viewSet } from '../viewstate';
-import L from 'leaflet';
+import type * as L from 'leaflet';
+import { Lf, leafletLoaded, loadLeaflet } from '../leafletlazy';
 import { addBasemap, setMapStyle, type Basemap } from '../basemap';
 import { save, activationLabel, QSO_COLORS, type Settings } from '../settings';
 import { areaBounds, savedAreas, type MapStyle } from '../offlinemaps';
@@ -69,12 +70,24 @@ let basemap: Basemap | null = null;
 setMapStyle((D.settings as Settings & { mapStyle?: MapStyle }).mapStyle ?? 'dark');
 /** A custom raster tile address from Settings, or '' for the default map (OpenFreeMap). */
 const customTiles = () => ((D.settings as Settings & { tileUrl?: string }).tileUrl ?? '').trim();
+let lastList: Spot[] | null = null;
+/** The map, once it's there: loads the map library the first time. */
+async function mapReady(): Promise<L.Map | null> {
+  await loadLeaflet();
+  ensureMap();
+  return map;
+}
 function ensureMap() {
   if (map || !D.showMap()) return;
+  if (!leafletLoaded()) {
+    // First time a map is shown: load the library, then make the map and draw what's waiting.
+    void loadLeaflet().then(() => { ensureMap(); if (map && lastList) renderMap(lastList); window.dispatchEvent(new Event('ddd-map-ready')); });
+    return;
+  }
   // Where the map was last time (viewstate.ts), else the whole world.
   const was = viewGet<{ lat?: number; lon?: number; z?: number }>('map', {});
   const ok = typeof was.lat === 'number' && typeof was.lon === 'number' && typeof was.z === 'number' && Math.abs(was.lat) <= 85 && was.z >= 1 && was.z <= 18;
-  map = L.map('map', { worldCopyJump: true, zoomControl: true, attributionControl: true }).setView(ok ? [was.lat!, was.lon!] : [30, -40], ok ? was.z! : 2);
+  map = Lf().map('map', { worldCopyJump: true, zoomControl: true, attributionControl: true }).setView(ok ? [was.lat!, was.lon!] : [30, -40], ok ? was.z! : 2);
   map.on('moveend', () => { if (!map) return; const c = map.getCenter().wrap(); viewSet('map', { lat: +c.lat.toFixed(4), lon: +c.lng.toFixed(4), z: map.getZoom() }); });
   // A marker's tooltip is drawn inside the map's panes, under the buttons over the map (Heard me, zoom). While one is
   // open, any of those buttons it overlaps steps back under it.
@@ -90,17 +103,17 @@ function ensureMap() {
   map.on('tooltipclose', () => { for (const el of overMap()) el.classList.remove('undertip'); });
   basemap = addBasemap(map, customTiles(), 16);
   drawSavedAreas();
-  markers = L.layerGroup().addTo(map);
+  markers = Lf().layerGroup().addTo(map);
   map.on('moveend', () => renderUnworked());
 }
 /** Maps saved for offline, outlined (dashed) on the main map so you can see what's covered. */
 let savedAreaLayer: L.LayerGroup | null = null;
 function drawSavedAreas() {
   if (!map) return;
-  savedAreaLayer ??= L.layerGroup().addTo(map);
+  savedAreaLayer ??= Lf().layerGroup().addTo(map);
   savedAreaLayer.clearLayers();
   for (const a of savedAreas()) for (const b of areaBounds(a)) {
-    L.rectangle(b, { color: '#f5a524', weight: 1.5, dashArray: '6 4', fill: false, interactive: true })
+    Lf().rectangle(b, { color: '#f5a524', weight: 1.5, dashArray: '6 4', fill: false, interactive: true })
       .bindTooltip(`${esc(a.name)}${a.parts ? ` (part ${a.part} of ${a.parts})` : ''}: saved for offline`, { sticky: true }).addTo(savedAreaLayer);
   }
 }
@@ -142,11 +155,11 @@ function showHeard(list: HeardOnMap[] | null, onClick?: (call: string) => void) 
   heardLayer?.remove();
   heardLayer = null;
   if (!map || !list?.length) return;
-  heardLayer = L.layerGroup();
+  heardLayer = Lf().layerGroup();
   for (const h of list) {
     const pt = gridToLatLon(h.grid);
     if (!pt) continue;
-    L.circleMarker(pt, { radius: 5, weight: 1, color: '#0f1419', fillColor: h.toMe ? '#ff7a59' : '#4cc9f0', fillOpacity: 0.95 })
+    Lf().circleMarker(pt, { radius: 5, weight: 1, color: '#0f1419', fillColor: h.toMe ? '#ff7a59' : '#4cc9f0', fillOpacity: 0.95 })
       .bindTooltip(`<b>${esc(h.call)}</b> ${esc(h.grid)} ${h.snr > 0 ? '+' : ''}${h.snr} dB`)
       .on('click', () => onClick?.(h.call))
       .addTo(heardLayer);
@@ -175,16 +188,16 @@ function drawQsoTarget() {
     : info?.grid ? gridToLatLon(info.grid) : info?.lat !== undefined && info?.lon !== undefined ? [info.lat, info.lon]
     : stateSuffixLatLon(qsoTarget.call);
   if (!ll) return;
-  targetLayer = L.layerGroup();
+  targetLayer = Lf().layerGroup();
   const home = D.myLatLon();
   // The short way round (great circle), across the Pacific when that's shorter; the station's marker at the
   // line's end, on whichever copy of the world that is.
   const path = home ? greatCircle(home, ll, 48) : null;
-  if (path) L.polyline(path, { color: '#f5a524', weight: 2, dashArray: '6 6', opacity: 0.9, interactive: false }).addTo(targetLayer);
+  if (path) Lf().polyline(path, { color: '#f5a524', weight: 2, dashArray: '6 6', opacity: 0.9, interactive: false }).addTo(targetLayer);
   const at = path ? path.at(-1)! : ll;
   const stage: Record<string, string> = { call: 'calling', report: 'sending report', rreport: 'sending R-report', rr73: 'sending RR73', '73': 'sending 73' };
-  L.marker(at, {
-    icon: L.divIcon({ className: 'qsotarget', html: `<i></i><b>${esc(qsoTarget.call)}</b>`, iconSize: [18, 18], iconAnchor: [9, 9] }),
+  Lf().marker(at, {
+    icon: Lf().divIcon({ className: 'qsotarget', html: `<i></i><b>${esc(qsoTarget.call)}</b>`, iconSize: [18, 18], iconAnchor: [9, 9] }),
     zIndexOffset: 2000, interactive: true,
   }).bindTooltip(`QSO with ${esc(qsoTarget.call)}${qsoTarget.grid ? ` · ${esc(qsoTarget.grid)}` : ''} · ${stage[qsoTarget.stage] ?? qsoTarget.stage}`).addTo(targetLayer);
   targetLayer.addTo(map);
@@ -199,14 +212,14 @@ const logSel = () => ({ color: selCol(), weight: 3, opacity: 1 });
 function drawLogOnMap() {
   logMapLayer?.remove(); logMapLayer = null; logMapItems.clear();
   if (!map || D.pane() !== 'map' || !D.logShown()) return;
-  logMapLayer = L.layerGroup();
+  logMapLayer = Lf().layerGroup();
   const list = D.filteredLog().sort((a, b) => b.timeOn.localeCompare(a.timeOn)).slice(0, 1500);
   for (const q of list) {
     const to = qsoLatLon(q), from = gridToLatLon(q.myGrid || D.settings.myGrid);
     if (!to || !from) continue;
     const pts = greatCircle(from, to);
-    const line = L.polyline(pts, { ...logLine(), interactive: false });
-    const dot = L.circleMarker(pts.at(-1)!, { radius: 4, weight: 1, color: '#0f1419', fillColor: qsoCol(), fillOpacity: 0.95 })
+    const line = Lf().polyline(pts, { ...logLine(), interactive: false });
+    const dot = Lf().circleMarker(pts.at(-1)!, { radius: 4, weight: 1, color: '#0f1419', fillColor: qsoCol(), fillOpacity: 0.95 })
       .bindTooltip(`<b>${esc(q.call)}</b> ${q.timeOn.slice(0, 16).replace('T', ' ')}z · ${esc(q.mode)} · ${(q.freqHz / 1000).toFixed(1)} kHz${q.theirRef ? ` · ${esc(q.theirSig ?? '')} ${esc(q.theirRef)}` : ''}`)
       .on('click', () => { D.selectLog(q.id, 'only'); document.querySelector(`#logList tr[data-id="${q.id}"]`)?.scrollIntoView({ block: 'nearest' }); });
     line.addTo(logMapLayer); dot.addTo(logMapLayer);
@@ -238,19 +251,19 @@ function renderMapExtras() {
   if (!mapLayersDirty && extraLayer && (extraLayer as L.LayerGroup & { key?: string }).key === key) return;
   mapLayersDirty = false;
   extraLayer?.remove();
-  extraLayer = L.layerGroup();
+  extraLayer = Lf().layerGroup();
   (extraLayer as L.LayerGroup & { key?: string }).key = key;
   if (mo.greyline) {
     // night side, with a lighter band for twilight (the greyline itself)
     const t = new Date();
     for (const w of [[0, 0.2], [-6, 0.14], [-12, 0.12]] as const) {
       const ring = nightPolygon(t, w[0]);
-      for (const shift of [-360, 0, 360]) L.polygon(ring.map(([la, lo]) => [la, lo + shift] as [number, number]), { stroke: false, fillColor: '#000814', fillOpacity: w[1], interactive: false }).addTo(extraLayer);
+      for (const shift of [-360, 0, 360]) Lf().polygon(ring.map(([la, lo]) => [la, lo + shift] as [number, number]), { stroke: false, fillColor: '#000814', fillOpacity: w[1], interactive: false }).addTo(extraLayer);
     }
   }
   const worked = workedGridSet();
   if (mo.grids === 'worked' || mo.grids === 'both') {
-    for (const g of worked) L.rectangle(gridBounds(g), { color: D.goodColor(), weight: 0.6, fillOpacity: 0.22, interactive: false }).addTo(extraLayer);
+    for (const g of worked) Lf().rectangle(gridBounds(g), { color: D.goodColor(), weight: 0.6, fillOpacity: 0.22, interactive: false }).addTo(extraLayer);
   }
   if (mo.qsos !== 'off') {
     const today = new Date().toISOString().slice(0, 10);
@@ -260,13 +273,13 @@ function renderMapExtras() {
       if (mo.qsos === 'activation' && (q.timeOn.slice(0, 10) !== today || (label && q.myRef !== label))) continue;
       const pt = q.grid ? gridToLatLon(q.grid) : null;
       if (!pt) continue;
-      L.circleMarker(pt, { radius: 4, weight: 1, color: '#0f1419', fillColor: qsoCol(), fillOpacity: 0.9 })
+      Lf().circleMarker(pt, { radius: 4, weight: 1, color: '#0f1419', fillColor: qsoCol(), fillOpacity: 0.9 })
         .bindTooltip(`<b>${esc(q.call)}</b> ${q.timeOn.slice(0, 16).replace('T', ' ')}z ${esc(q.mode)}`).addTo(extraLayer);
     }
   }
   const home = D.myLatLon();
   if (home && mo.range > 0) for (let r = mo.range; r <= mo.range * 3; r += mo.range) {
-    L.circle(home, { radius: unitMetres(r, D.settings.units), color: '#8b9bab', weight: 1, fill: false, dashArray: '4 6', interactive: false }).bindTooltip(`${r} ${D.settings.units}`).addTo(extraLayer);
+    Lf().circle(home, { radius: unitMetres(r, D.settings.units), color: '#8b9bab', weight: 1, fill: false, dashArray: '4 6', interactive: false }).bindTooltip(`${r} ${D.settings.units}`).addTo(extraLayer);
   }
   extraLayer.addTo(map);
   renderUnworked();
@@ -284,23 +297,24 @@ function renderUnworked() {
   ($('#gridQ') as HTMLElement).hidden = cells <= 2500;
   if (cells > 2500) return;
   const worked = workedGridSet();
-  unworkedLayer = L.layerGroup();
+  unworkedLayer = Lf().layerGroup();
   for (let lat = s0; lat < n0; lat++) for (let lon = w0; lon < e0; lon += 2) {
     const g = latLonToGrid(lat + 0.5, ((lon + 1 + 540) % 360) - 180).slice(0, 4);
     if (worked.has(g)) continue;
-    L.rectangle([[lat, lon], [lat + 1, lon + 2]], { color: '#ff8fab', weight: 0.5, fillOpacity: 0.06, dashArray: '2 3', interactive: false }).addTo(unworkedLayer);
+    Lf().rectangle([[lat, lon], [lat + 1, lon + 2]], { color: '#ff8fab', weight: 0.5, fillOpacity: 0.06, dashArray: '2 3', interactive: false }).addTo(unworkedLayer);
   }
   unworkedLayer.addTo(map);
 }
 function renderMap(list: Spot[]) {
   if (!D.showMap()) return;
+  lastList = list;
   ensureMap();
   if (!map || !markers) return;
   markers.clearLayers();
   for (const sp of mapSpots(list)) {
     if (sp.lat === undefined || sp.lon === undefined) continue;
     const sel = D.selectedSpot?.id === sp.id;
-    const m = L.circleMarker([sp.lat, sp.lon], {
+    const m = Lf().circleMarker([sp.lat, sp.lon], {
       radius: sel ? 9 : 6, weight: sel ? 3 : 1, color: sel ? '#fff' : '#0f1419',
       fillColor: D.SIG_COLORS[sp.sig] ?? D.SIG_COLORS.DX, fillOpacity: 0.9,
     });
@@ -311,7 +325,7 @@ function renderMap(list: Spot[]) {
   }
   const home = D.myLatLon();
   if (home) {
-    if (!homeMarker) homeMarker = L.circleMarker(home, { radius: 6, color: '#fff', weight: 2, fillColor: '#e5484d', fillOpacity: 1 }).bindTooltip('You');
+    if (!homeMarker) homeMarker = Lf().circleMarker(home, { radius: 6, color: '#fff', weight: 2, fillColor: '#e5484d', fillOpacity: 1 }).bindTooltip('You');
     homeMarker.setLatLng(home).addTo(map);
   }
   renderMapExtras();
@@ -416,6 +430,7 @@ setInterval(() => { if (D.pane() === 'band' && Math.abs(D.st.freqHz - lastBandVf
     drawQsoTarget,
     drawSavedAreas,
     ensureMap,
+    mapReady,
     focusQsoOnMap,
     get map() { return map; },
     get mapLayersDirty() { return mapLayersDirty; }, set mapLayersDirty(v: typeof mapLayersDirty) { mapLayersDirty = v; },

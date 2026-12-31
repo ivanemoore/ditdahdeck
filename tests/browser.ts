@@ -388,6 +388,26 @@ async function main() {
       ok(await pg.evaluate(() => { const d = document.querySelector('#avPlanHost > dialog') as HTMLDialogElement | null; return !!d && d.open && getComputedStyle(d).position === 'static'; }), 'Schedules opens inside its tab (not a window)');
       await pg.click('#avTabTrip'); await pg.waitForTimeout(1500);
       ok(await pg.evaluate(() => { const d = document.querySelector('#avTripHost > dialog') as HTMLDialogElement | null; return !!d && d.open && (document.getElementById('avTripHost') as HTMLElement).getBoundingClientRect().height > 300; }), 'Trips opens inside its tab');
+      await pg.click('#tpProgLbl'); await pg.waitForTimeout(200);
+      const tpBox = await pg.evaluate(() => { const l = document.querySelector('.tpproglist') as HTMLElement; const r = l.getBoundingClientRect(); return { n: l.querySelectorAll('[data-tpprog]').length, w: r.width, h: r.height }; });
+      ok(tpBox.n >= 15 && tpBox.h > 100, `Trips: the programs list opens with every program (${tpBox.n})`);
+      await pg.click('#tpProgNone');
+      ok((await pg.textContent('#tpProgLbl'))?.trim() === 'No programs', 'Deselect all clears them');
+      await pg.click('.tpproglist [data-tpprog="WLOTA"]'); await pg.click('.tpproglist [data-tpprog="POTA"]');
+      ok((await pg.textContent('#tpProgLbl'))?.trim() === 'POTA, WLOTA', 'picking two names them on the button');
+      await pg.click('#tpProgAll');
+      ok((await pg.textContent('#tpProgLbl'))?.trim() === 'All programs', 'Select all picks every one');
+      await pg.click('#tpProgLbl');
+      // Several travel days: Add stop turns the To into a night and starts the next row from it.
+      await pg.fill('#tpTo', 'DM79');
+      await pg.click('#tpAddGo'); await pg.waitForTimeout(300);
+      const goRows = await pg.evaluate(() => ({ n: document.querySelectorAll('#tpGoRows .tprow').length, from2: (document.querySelector('#tpGoExtra .tpfromtxt') as HTMLElement)?.textContent, toIn2: !!document.querySelector('#tpGoExtra #tpTo'), first: (document.querySelector('#tpGoTo0 input') as HTMLInputElement)?.value, empty: (document.getElementById('tpTo') as HTMLInputElement).value }));
+      ok(goRows.n === 2 && goRows.from2 === 'DM79' && goRows.toIn2 && goRows.first === 'DM79' && goRows.empty === '', `Trips: Add stop adds a day that starts where the first ends (${JSON.stringify(goRows)})`);
+      ok(await pg.isVisible('#tpGoExtra [data-tpnday]') && await pg.isVisible('#tpGoExtra [data-tpntime]'), 'and the new day has its own leaving date and time');
+      await pg.click('#tpAddBack'); await pg.waitForTimeout(200);
+      ok(await pg.isVisible('#tpBackRows [data-tpnnew]'), 'Coming back: Add stop gives a row for where that day ends');
+      await pg.click('#tpGoExtra [data-tpnrm]'); await pg.click('[data-tpnpendrm]'); await pg.waitForTimeout(300);
+      ok(await pg.evaluate(() => document.querySelectorAll('#tpGoRows .tprow').length === 1 && !!document.querySelector('#tpGoTo0 #tpTo')), '✕ takes a stop off again');
       await pg.click('#avTabLog'); await pg.waitForTimeout(300);
       ok(!(await pg.isVisible('#btnNearMe')), '"What can I activate here?" is gone from the Log tab (Nearby does it)');
       await pg.reload(); await pg.waitForTimeout(1500);
@@ -595,6 +615,8 @@ async function main() {
       const mskBands = await pg.$$eval('#f8Band option', (o) => o.map((x) => x.textContent).join('|'));
       ok(/6m · 50\.26/.test(mskBands), `MSK144: its frequencies in the band menu (${mskBands})`);
       ok(await pg.isVisible('.f8cols'), 'MSK144 uses the FT8 screen (Band activity, the sequencer)');
+      const txl = await pg.evaluate(() => (document.getElementById('f8TxLine') as HTMLElement).style.left);
+      ok(Math.abs(parseFloat(txl) - 50) < 1, `MSK144: the transmit line sits at 1500 Hz, the middle of the 3 kHz (${txl})`);
       await pg.selectOption('#f8Mode', 'Q65'); await pg.waitForTimeout(500);
       const q65Bands = await pg.$$eval('#f8Band option', (o) => o.map((x) => x.textContent).join('|'));
       ok(/6m · 50\.275/.test(q65Bands) && await pg.isVisible('#f8Q65') && await pg.inputValue('#f8Q65') === '30A', `Q65: its frequencies, and the period/spacing menu at 30A (${q65Bands})`);
@@ -748,6 +770,14 @@ async function main() {
       await pg.click('#memMenu [data-mgo]'); await pg.waitForTimeout(700);
       ok(((await pg.textContent('#freq')) ?? '') === f0, `Memories: a click tunes back (${f0})`);
       ok((await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')!).memories?.length)) === 1, 'Memories are kept in the settings (so they sync)');
+      await pg.click('#btnMem'); await pg.waitForTimeout(200);
+      let asked = '';
+      pg.once('dialog', (dl) => { asked = dl.message(); void dl.dismiss(); });
+      await pg.click('#memMenu [data-mdel]'); await pg.waitForTimeout(200);
+      ok(/Delete the memory "My spot"/.test(asked) && (await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')!).memories?.length)) === 1, 'Deleting a memory asks first (Cancel keeps it)');
+      pg.once('dialog', (dl) => void dl.accept());
+      await pg.click('#memMenu [data-mdel]'); await pg.waitForTimeout(200);
+      ok((await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')!).memories?.length)) === 0, 'and OK deletes it');
       await pg.context().close();
     }
     // To chase: ☆ beside a NEW reference adds it; the activation strip's goal follows the programs.

@@ -1,7 +1,8 @@
 // BPSK31 / BPSK63 / BPSK125: varicode, cosine-shaped phase reversals. Encoder and a small decoder with AFC.
 export const PSK31_BAUD = 31.25;
 /** Baud rates of the BPSK modes. */
-export const PSK_BAUDS: Record<string, number> = { PSK31: 31.25, PSK63: 62.5, PSK125: 125 };
+import { PSK_BAUDS } from './kbdmodes';
+export { PSK_BAUDS };
 
 // G3PLX varicode, ASCII 0–127. No code contains "00"; characters are separated by "00".
 const VARICODE = [

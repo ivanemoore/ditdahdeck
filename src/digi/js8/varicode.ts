@@ -111,11 +111,8 @@ export function unpackGrid(value: number): string {
   return deg2grid(dlong, dlat).slice(0, 4);
 }
 
-export function formatSnr(snr: number): string {
-  if (snr < -60 || snr > 60) return '';
-  const a = Math.abs(snr);
-  return snr >= 0 ? `+${String(a).padStart(2, '0')}` : `-${String(a).padStart(2, '0')}`;
-}
+import { formatSnr } from './js8modes';
+export { formatSnr };
 
 function unpackCmd(value: number): { cmd: number; num: number } {
   if (value & 0x80) return { cmd: value & 0x40 ? 29 : 25, num: value & 0x3f };

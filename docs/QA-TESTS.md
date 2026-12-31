@@ -223,6 +223,14 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | **Manual:** a real NanoVNA-H4 (NanoVNA-D and DipStick) and NanoVNA-F V2 (stock, and DipStick test build) sweep, on the Mac and on Android | NanoVNA | Dec 2026 |
 | Towers On The Air: Spothole and cluster spots, TOTA → Towers/Tiles by reference, ADIF MY_SIG/SIG TOTA both ways | `tests/programs.ts` | Dec 2026 |
 | **Manual:** upload a DitDahDeck Towers log file at wwtota.com | wwtota.com | Dec 2026 |
+| WLOTA, ARLHS, WCA, BOTA, PPOTA in Programs; lighthouse refs written one way (USA 640 → USA-640, 1087 → LH-1087); NEW tags; BOTA has no refs | `tests/programs.ts` | Dec 2026 |
+| Deleting a frequency memory asks first (Cancel keeps it) | `tests/browser.ts` | Dec 2026 |
+| MSK144 transmit line at 1500 Hz | `tests/browser.ts` | Dec 2026 |
+| Trips: + Add stop makes a travel-day row starting where the last ended, with its own date/time; Coming back too; ✕ removes | `tests/browser.ts` | Dec 2026 |
+| A travel day sets off on its picked date (never before arriving), else the next morning | `tests/tripnights.ts` | Dec 2026 |
+| Australia (Foundation/Standard/Advanced) and Japan (1st–4th class): bands, 80 m edges, power, 4th class no CW | `tests/spotpriv.ts` | Dec 2026 |
+| Start-up bundle < 1300 kB; Leaflet, JS8 varicode and the keyboard decoders not in it | `tests/bundle.ts` | Dec 2026 |
+| Trips: every program Spothole can place, in a programs list with Select all / Deselect all | `tests/tripprogs.ts`, `tests/browser.ts` | Dec 2026 |
 | USI on Nearby: the KMZ read, kept for a month, islands closest first with qualified/not | `tests/usiislands.ts` | Dec 2026 |
 | **Manual:** Nearby near a real USI island (desktop and Android) lists it | app | Dec 2026 |
 | USI: from cluster comments and Spothole, kept as state + number, worked ME015S counts for ME015, NEW ISLAND | `tests/programs.ts` | Dec 2026 |

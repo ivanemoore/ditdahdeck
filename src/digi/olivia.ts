@@ -3,16 +3,8 @@
 // Processing runs at 8000 samples/s like fldigi; audio is resampled on the way in and out.
 // Contestia (also Jalocha's, in fldigi) is the same scheme with 6-bit characters (upper case only), 32-symbol blocks,
 // another scrambling code and shift: about twice as fast for the same tones and bandwidth.
-export interface OliviaMode { tones: number; bw: number; contestia?: boolean }
-export const OLIVIA_MODES: OliviaMode[] = [
-  { tones: 4, bw: 125 }, { tones: 4, bw: 250 }, { tones: 8, bw: 250 }, { tones: 8, bw: 500 },
-  { tones: 16, bw: 500 }, { tones: 16, bw: 1000 }, { tones: 32, bw: 1000 },
-];
-export const CONTESTIA_MODES: OliviaMode[] = [
-  { tones: 4, bw: 125 }, { tones: 4, bw: 250 }, { tones: 8, bw: 250 }, { tones: 4, bw: 500 }, { tones: 8, bw: 500 },
-  { tones: 16, bw: 500 }, { tones: 8, bw: 1000 }, { tones: 16, bw: 1000 }, { tones: 32, bw: 1000 },
-].map((m) => ({ ...m, contestia: true }));
-export const oliviaName = (m: OliviaMode) => `${m.tones}/${m.bw}`;
+import { CONTESTIA_MODES, OLIVIA_MODES, oliviaName, type OliviaMode } from './kbdmodes';
+export { CONTESTIA_MODES, OLIVIA_MODES, oliviaName, type OliviaMode };
 const SR = 8000;
 /** The block code's constants: 7-bit characters over 64 symbols (Olivia) or 6-bit over 32 (Contestia). */
 function codeOf(m: OliviaMode) {

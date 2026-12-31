@@ -134,7 +134,10 @@ Accounts, Sync & backup, Display, Advanced), with the open page's sections under
   or Extra may also use phone on 7.075–7.100 MHz (FCC § 97.307(f)(11)). Other countries: Canada (Basic: above 30 MHz;
   Basic with Honours or Morse, and Advanced: HF too), the UK (Foundation 25 W, Intermediate 100 W, Full 1000 W; the
   power you set is checked against it) and New Zealand (General, and a new licence, which stays off 5–25 MHz for its
-  first three months and 50 contacts). Elsewhere pick **Other country or not set**: the band edges only.
+  first three months and 50 contacts), Australia (the ACMA class licence: Foundation 10 W on 80 m (3.5–3.7), 40, 15,
+  10 m, 2 m and 70 cm; Standard 100 W adds 20 m, 6 m and microwaves; Advanced 400 W, all bands, with Australia's own
+  160 m and 80 m edges) and Japan (1st class 1 kW, 2nd 200 W, 3rd 50 W off 30 m and 20 m, 4th 10 W off 30, 20 and
+  17 m and no Morse). Elsewhere pick **Other country or not set**: the band edges only.
 - **Radio profiles** remember a whole radio setup (radio, port, power, audio devices, TX level, **Default TX power**
   and **Ask above (W)**…) under a name, such as "Home FT-710" or "Park QMX": type a name in **Save as** and press
   **Save**. Switch with **Radio profile** at the top of Settings → Radio (Settings stays open and shows that radio's
@@ -495,6 +498,13 @@ whether you've worked them before.
   (from the tower or within 200 m; 13 QSOs on HF, 3 on VHF); the activation log file (Logbook ⋯ → Activation log
   files) has MY_SIG TOTA and the tower in MY_SIG_INFO, ready for wwtota.com's upload. In ADIF, TOTA with a tower
   reference reads as Towers, and with a grid square as Tiles on the Air (as older DitDahDeck logs wrote it).
+- **Lighthouses:** WLOTA (wlota.com, references like LH-1087) and ARLHS (the World List of Lights, like USA-509).
+  A light written "USA 640" or "1087" counts as USA-640 or LH-1087. Spots and Nearby come from Spothole.
+- **WCA** (World Castles Award, wcagroup.org): castles and forts, references like ON-00040.
+- **BOTA** (Beaches On The Air): no references; the beachesontheair.com site gives you a 4-digit code to pass in each
+  QSO. Put the beach's name as the reference. On FT8, CQ BOTA means WWBOTA bunkers, so DitDahDeck doesn't use it here.
+- **PPOTA** (Pueblos y Parajes On The Air): towns and places, mostly in Spain and Argentina, references like
+  PPAR-0319; 5 QSOs with 5 different calls in a UTC day.
   **DX** at the bottom is for ordinary DX cluster and RBN spots. With **All programs**, DX spots follow "Include DX
   cluster / RBN" in Spot Filters; once you pick specific programs, only spots of those programs show, plus DX spots
   if you tick DX too.
@@ -607,11 +617,17 @@ are in the list too, marked with the trip's name.
 **Planning a trip:** the **Trips** tab on the Activate page. Type where you're
 going (a town, an address, a grid square or coordinates); From is your home grid unless you type somewhere else.
 **Round trip** (on by default) adds the way back, with its own date and time. Pick how far off the road you're
-willing to go and which programs, then **Find references**: the driving route (from OpenStreetMap) is drawn and
+willing to go and which programs (the **Programs** list has every program Spothole can place: POTA, SOTA, WWFF,
+lighthouses, castles, towers, pueblos, IOTA and more, with **Select all** and **Deselect all**), then **Find references**: the driving route (from OpenStreetMap) is drawn and
 every reference within that distance is listed, in order along the way, marked NEW if you haven't activated it.
 **+ Night on the way** adds a stop overnight (a town or a motel's address): the route goes through it, the times after
 it start again the next morning at the set-off time you give it (8:00 to start), and it shows as 🛏 on the map and in
 the plan, in time order with the references. Add as many as the drive needs, each way.
+**Travel days as rows:** the top of Trips has a row for each day of driving, Going and Coming back. Type where the
+first day ends and press **+ Add stop**: that place becomes a night, and a new row starts from it, with its own
+leaving date and time, for you to type where the next day ends (or your destination). Coming back works the same way,
+ending back where you started. Leave a row's date empty to set off the next morning; pick a later date to stay
+longer. ✕ takes a stop off. The rows and the 🛏 nights in the plan are the same stops.
 
 **Active trips:** tick **Active** next to Save in Trips, and the trip's activations show in Schedules, each with its
 times from the trip, ready to post. References at the same spot at the same time are one activation (a 2-fer and so

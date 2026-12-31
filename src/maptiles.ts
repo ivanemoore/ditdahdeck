@@ -1,11 +1,15 @@
 // The Leaflet layer for raster map tiles, kept on the device as you view them (storage: mapstore.ts).
-import L from 'leaflet';
+import type * as L from 'leaflet';
+import { Lf } from './leafletlazy';
 import { loadCached } from './mapstore';
 export { tilesAlong, tilesFor } from './tilemath';
 export { clearTileCache, isCached, loadCached, setTileKeepDays, tileCacheStats, uncache } from './mapstore';
 const loadTile = (url: string) => loadCached(url);
 
-export const CachedTiles = L.TileLayer.extend({
+type CachedTilesT = new (url: string, o: L.TileLayerOptions) => L.TileLayer;
+let cachedCls: CachedTilesT | null = null;
+/** The tile layer class (made once Leaflet has loaded). */
+export const CachedTiles = (): CachedTilesT => (cachedCls ??= Lf().TileLayer.extend({
   createTile(this: L.TileLayer, coords: L.Coords, done: L.DoneCallback) {
     const img = document.createElement('img');
     img.alt = '';
@@ -20,5 +24,5 @@ export const CachedTiles = L.TileLayer.extend({
     }).catch(direct);
     return img;
   },
-}) as unknown as new (url: string, o: L.TileLayerOptions) => L.TileLayer;
+}) as unknown as CachedTilesT);
 

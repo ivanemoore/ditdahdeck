@@ -2,8 +2,14 @@
 // decodes it in a worker, and shows the band activity, the calls heard and messages for you. Sending builds
 // JS8Call's frames from what you type (a CQ, a heartbeat, a directed command or free text) and transmits one frame a
 // cycle. Optional: answer SNR?, GRID? and INFO? automatically, as JS8Call does; report decodes to PSK Reporter.
-import { COSTAS, js8Audio, js8Encode, JS8_SUBMODES, type Js8Decode, type Js8Submode } from '../digi/js8/js8';
-import { buildMessageFrames, formatSnr, js8Text, loadJscWords, type Js8TxFrame } from '../digi/js8/varicode';
+import { COSTAS, formatSnr, JS8_SUBMODES, type Js8Submode } from '../digi/js8/js8modes';
+import type { Js8Decode } from '../digi/js8/js8';
+import type { Js8TxFrame } from '../digi/js8/varicode';
+// The JS8 codec (frames, text and audio) loads the first time JS8 decodes or sends.
+type Js8Codec = typeof import('../digi/js8/js8') & typeof import('../digi/js8/varicode');
+let codec: Js8Codec | null = null;
+let codecLoading: Promise<Js8Codec> | null = null;
+const loadCodec = () => (codecLoading ??= Promise.all([import('../digi/js8/js8'), import('../digi/js8/varicode')]).then(([a, b]) => (codec = { ...a, ...b } as Js8Codec)));
 import type { PskReporter } from '../net/pskreporter';
 import type { Radio, RadioState } from '../radio/types';
 import { save as saveSettings, type Settings } from '../settings';
@@ -130,7 +136,7 @@ export function initJs8Ui(D: Js8Deps) {
       });
       if (res.error) throw new Error(res.error);
       const list = res.decodes ?? [];
-      if (list.length) await loadJscWords();
+      if (list.length) { await loadCodec(); await codec!.loadJscWords(); }
       for (const d of list.sort((a, b) => a.freq - b.freq)) onDecode(d, r);
       render();
     } catch (e) { D.log('err', `JS8 decode: ${(e as Error).message}`); }
@@ -138,7 +144,7 @@ export function initJs8Ui(D: Js8Deps) {
   }
 
   function onDecode(d: Js8Decode, r: Rec) {
-    const t = js8Text(d.frame, d.type);
+    const t = codec!.js8Text(d.frame, d.type);
     const me = S().myCall.toUpperCase();
     const toMe = !!me && (t.to === me || t.text.includes(` ${me} `) || t.text.includes(`: ${me}`));
     const baud = 12000 / JS8_SUBMODES[r.sub].nsps;
@@ -364,6 +370,7 @@ export function initJs8Ui(D: Js8Deps) {
     if (!call) { D.flash('Set your callsign in Settings → Station first', true); return; }
     if (!D.radio() || !D.st().connected) { if (!o.auto) D.flash('Connect the radio to transmit', true); return; }
     if (!(await D.powerOk('digital'))) return;
+    const { loadJscWords, buildMessageFrames, js8Text } = await loadCodec();
     await loadJscWords();
     const frames = buildMessageFrames({ mycall: call, mygrid: S().myGrid || '', selectedCall: o.directed === false ? '' : inp('#js8To').value.trim().toUpperCase(), text, submode: sub().id });
     if (!frames.length) { D.flash('JS8 can\'t send that text', true); return; }
@@ -389,6 +396,7 @@ export function initJs8Ui(D: Js8Deps) {
     if (!r || !D.st().connected) { queue.length = 0; note('Radio not connected: stopped'); return; }
     try {
       if (r.caps.modes.includes('DATA-U') && D.st().mode !== 'DATA-U') await r.setMode('DATA-U').catch(() => undefined);
+      const { js8Audio, js8Encode } = codec ?? (await loadCodec());
       const s = sub(), rate = 48000;
       const sig = js8Audio(js8Encode(f.type, f.frame, COSTAS[s.costas]), s, cfg().txHz, rate, 0.9);
       // Key now; the tones start exactly at the cycle's start delay (0.5 s for Normal, as JS8Call), however long keying

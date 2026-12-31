@@ -1,6 +1,7 @@
 import { keepFields, takeWanted, viewGet, viewSet } from '../viewstate';
 import { activationBook, allBooks, bookActs, bookCounts, bookId, deleteBook, moveToBook, shownBookOf, suggestName, type LogbookDef } from '../log/logbooks';
-import L from 'leaflet';
+import type * as L from 'leaflet';
+import { Lf } from '../leafletlazy';
 import { openCallCard as openCallCardUi } from './callcard';
 import { isEqslConfirmed, isLotwConfirmed } from '../net/confirm';
 import { dxccOf } from '../dxcc';
@@ -92,7 +93,7 @@ function openCallCard(call: string) {
       setTimeout(() => {
         D.ensureMap(); if (!D.mappaneUi.map) return;
         ccMarker?.remove();
-        ccMarker = L.marker(ll, { icon: L.divIcon({ className: 'qsotarget', html: `<i></i><b>${esc(c)}</b>`, iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(D.mappaneUi.map);
+        ccMarker = Lf().marker(ll, { icon: Lf().divIcon({ className: 'qsotarget', html: `<i></i><b>${esc(c)}</b>`, iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(D.mappaneUi.map);
         D.mappaneUi.map.setView(ll, Math.max(D.mappaneUi.map.getZoom(), 5));
         setTimeout(() => { ccMarker?.remove(); ccMarker = null; }, 60_000);
       }, 120);

@@ -1459,6 +1459,22 @@ html.nighttheme .fq, html.nighttheme .mb, html.nighttheme .sb, html.nighttheme .
 .tpref:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .tpref.on { background: color-mix(in srgb, var(--accent) 15%, transparent); }
 .tpref label { padding-top: 2px; }
+.tprows { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+.tprow { margin-bottom: 0; }
+.tprowlbl { align-self: center; min-width: 86px; font-size: 13px; }
+.tpfromtxt { display: inline-block; min-width: 120px; padding: 6px 0; color: var(--text, inherit); font-size: 13px; }
+.tprowrm { align-self: end; margin-bottom: 6px; }
+.tprowtools { gap: 12px; align-items: center; margin: 2px 0 6px 86px; }
+.tprowtools .tpround { flex-direction: row; }
+.tpprogs { position: relative; align-self: end; }
+.tpprogs > summary { list-style: none; cursor: pointer; }
+.tpprogs > summary::after { content: ' ▾'; }
+.tpprogs > summary::-webkit-details-marker { display: none; }
+.tpproglist { position: absolute; z-index: 1200; top: calc(100% + 4px); left: 0; min-width: 190px; max-height: 60vh; overflow: auto;
+  background: var(--panel, #161616); border: 1px solid var(--border, #333); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+.plform .tpproglist label { flex-direction: row; align-items: center; gap: 6px; font-size: 13px; color: var(--text, inherit); padding: 3px 2px; }
+.plform .tpproglist label .tpdot { margin-top: 0; }
+.tpproglist .row { display: flex; gap: 6px; margin-bottom: 4px; }
 .tpdot { width: 10px; height: 10px; border-radius: 50%; flex: none; margin-top: 4px; display: inline-block; }
 .tpname { min-width: 0; }
 .tpstop { border-left: 2px solid var(--accent-line); padding: 6px 0 8px 10px; margin-left: 4px; }

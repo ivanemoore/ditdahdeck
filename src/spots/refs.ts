@@ -67,6 +67,10 @@ const RULES: Record<string, { likelyM: number; note: string }> = {
   LLOTA: { likelyM: 200, note: 'Within 200 m of the lake shore' },
   HEMA: { likelyM: 200, note: 'Must be at the summit' },
   Towers: { likelyM: 200, note: 'From the tower or within 200 m of it' },
+  WLOTA: { likelyM: 300, note: 'At or close to the lighthouse' },
+  ARLHS: { likelyM: 300, note: 'At or close to the light' },
+  WCA: { likelyM: 500, note: 'At the castle or fort' },
+  PPOTA: { likelyM: 2000, note: 'In the town or place' },
 };
 const USI_KIND: Record<string, string> = { S: 'Shore island', L: 'Lake island', R: 'River island' };
 

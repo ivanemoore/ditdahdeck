@@ -135,7 +135,7 @@ export function stopTimes(route: Route, depart: Date, stops: TripStop[], nights:
     while (ni < ns.length && ns[ni].k <= k) {
       const { n, k: nk } = ns[ni++];
       t += ((nk - at) / kmh) * 3600_000; at = nk;
-      const arrive = new Date(t), leave = nextMorning(arrive, n.leave);
+      const arrive = new Date(t), leave = leaveAfterNight(arrive, n);
       nightTimes.push({ night: n, arrive, leave });
       t = leave.getTime();
     }
@@ -158,8 +158,18 @@ export function stopTimes(route: Route, depart: Date, stops: TripStop[], nights:
   return { times, arriveDest: new Date(t), nightTimes };
 }
 /** A night on the way (a trip with several travel days each way): where, and when you set off again (local "HH:MM"). */
-export interface Night { ll: LatLon; name: string; leave: string }
+/** A stop for the night on the way: you set off again at `leave` (HH:MM) the next morning, or on `day` (YYYY-MM-DD) if set. */
+export interface Night { ll: LatLon; name: string; leave: string; day?: string }
 export interface NightTime { night: Night; arrive: Date; leave: Date }
+/** When you set off again after a night: on the day you picked (never before you get there), else the next morning. */
+export function leaveAfterNight(arrive: Date, n: Night): Date {
+  if (n.day && /^\d{4}-\d{2}-\d{2}$/.test(n.day)) {
+    const [y, mo, d] = n.day.split('-').map(Number), [h, m] = (n.leave || '08:00').split(':').map(Number);
+    const t = new Date(y, mo - 1, d, h || 0, m || 0);
+    return t.getTime() > arrive.getTime() ? t : arrive;
+  }
+  return nextMorning(arrive, n.leave);
+}
 /** The next morning's start after arriving: the day after at `hhmm`, or the same day if you arrive after midnight. */
 export function nextMorning(arrive: Date, hhmm: string): Date {
   const [h, m] = (hhmm || '08:00').split(':').map(Number);

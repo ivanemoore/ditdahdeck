@@ -6,7 +6,7 @@ import { canonSig } from './programs';
 export interface ActGroup { sig: string; ref: string; date: string; qsos: Qso[] }
 
 /** QSO count each programme needs for a valid activation (shown as a hint). */
-export const ACT_GOALS: Record<string, number> = { POTA: 10, SOTA: 4, WWFF: 44, WWBOTA: 25, LLOTA: 10, HOTA: 10, GMA: 4, HEMA: 4, IOTA: 1, SIOTA: 4, PARC: 10, USI: 1, Towers: 13 };
+export const ACT_GOALS: Record<string, number> = { POTA: 10, SOTA: 4, WWFF: 44, WWBOTA: 25, LLOTA: 10, HOTA: 10, GMA: 4, HEMA: 4, IOTA: 1, SIOTA: 4, PARC: 10, USI: 1, Towers: 13, PPOTA: 5, WCA: 50, ARLHS: 1, WLOTA: 1, BOTA: 1 };
 
 /** The references a QSO was logged under. */
 export function actsOf(q: Qso): { sig: string; ref: string }[] {
@@ -120,6 +120,16 @@ export function activationFile(g: ActGroup, myCall: string, version: string): Ac
       return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'send to Tiles below, or tilesontheair.com → New Activation' };
     case 'Towers':
       return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'wwtota.com → Upload (MY_SIG TOTA; register there first)' };
+    case 'WCA':
+      return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'wcagroup.org → send the log to the WCA group' };
+    case 'PPOTA':
+      return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'PPOTA log (one file per UTC day; 5 different calls)' };
+    case 'ARLHS':
+      return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'keep for QSLs; add the activation at wlol.arlhs.com' };
+    case 'WLOTA':
+      return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'wlota.com → validation (log and documents)' };
+    case 'BOTA':
+      return { name: `${call}@BOTA-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'beachesontheair.com → enter the activation and its code' };
     case 'LLOTA':
       return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'llota.app → upload log' };
     default:

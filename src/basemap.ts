@@ -2,7 +2,8 @@
 //  - a custom raster tile server, if one is set in Settings (kept as you view it, never downloaded ahead);
 //  - otherwise OpenFreeMap vector tiles (viewed places kept; areas can be saved for offline use);
 //  - OpenStreetMap's raster tiles only where WebGL is missing (viewed tiles kept, never downloaded ahead).
-import L from 'leaflet';
+import type * as L from 'leaflet';
+import { Lf } from './leafletlazy';
 import { CachedTiles } from './maptiles';
 import type { MapStyle } from './offlinemaps';
 
@@ -36,7 +37,7 @@ export function addBasemap(map: L.Map, custom: string, maxZoom: number): Basemap
   let gen = 0;
   const clear = () => { if (layer) map.removeLayer(layer); layer = null; map.attributionControl?.removeAttribution(VECTOR_ATTRIBUTION); };
   const raster = (url: string, dark: boolean) => {
-    layer = new CachedTiles(url, { maxZoom, subdomains: 'abc', className: dark ? 'tiles-dark' : '', attribution: OSM_ATTR }).addTo(map);
+    layer = new (CachedTiles())(url, { maxZoom, subdomains: 'abc', className: dark ? 'tiles-dark' : '', attribution: OSM_ATTR }).addTo(map);
   };
   const draw = () => {
     const g = ++gen;

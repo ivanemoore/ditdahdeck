@@ -1,5 +1,6 @@
 // Where you are: GPS (with a retry), else pick it on a map or type coordinates or a grid square. (Moved out of main.ts.)
-import L from 'leaflet';
+import type * as L from 'leaflet';
+import { Lf, loadLeaflet } from '../leafletlazy';
 import { addBasemap } from '../basemap';
 import { gridToLatLon, latLonToGrid } from '../geo';
 
@@ -55,7 +56,7 @@ export function initLocation(d: LocationDeps): () => Promise<Loc | null> {
       inp('#locInput').value = '';
       const show = () => {
         $('#locPicked').textContent = picked ? `Selected ${picked[0].toFixed(4)}, ${picked[1].toFixed(4)} → grid ${latLonToGrid(picked[0], picked[1])}` : '';
-        if (locMap && picked) { (locMarker ??= L.circleMarker(picked, { radius: 7, color: '#fff', weight: 2, fillColor: '#e5484d', fillOpacity: 1 }).addTo(locMap)).setLatLng(picked); }
+        if (locMap && picked) { (locMarker ??= Lf().circleMarker(picked, { radius: 7, color: '#fff', weight: 2, fillColor: '#e5484d', fillOpacity: 1 }).addTo(locMap)).setLatLng(picked); }
       };
       let result: Loc | null = null;
       const onUse = () => { if (picked) { result = { lat: picked[0], lon: picked[1], accuracy: 0, source: 'manual' }; dlgLoc.close(); } else inp('#locInput').focus(); };
@@ -67,9 +68,10 @@ export function initLocation(d: LocationDeps): () => Promise<Loc | null> {
       inp('#locInput').oninput = onInput;
       dlgLoc.addEventListener('close', () => { if (!done) { done = true; resolve(result); } }, { once: true });
       dlgLoc.showModal();
-      setTimeout(() => {
+      setTimeout(async () => {
+        await loadLeaflet();
         if (!locMap) {
-          locMap = L.map('locMap', { zoomControl: true }).setView(picked ?? [39, -98], picked ? 9 : 3);
+          locMap = Lf().map('locMap', { zoomControl: true }).setView(picked ?? [39, -98], picked ? 9 : 3);
           addBasemap(locMap, d.tileUrl(), 15);
           locMap.on('click', (ev: L.LeafletMouseEvent) => { picked = [ev.latlng.lat, ev.latlng.lng]; show(); });
         } else { locMap.invalidateSize(); if (picked) locMap.setView(picked, 9); }

@@ -1,14 +1,15 @@
 // Where you may transmit: the band's allocation in your IARU region (region.ts), and your licence (Settings → Station →
 // Licence). A US class adds the FCC Part 97.301/97.305 segments: CW anywhere in your segments, data (FT8, RTTY, PSK…)
-// only in the CW/data segments, phone only in the phone segments. Canada, the UK and New Zealand regulate bands, not
+// only in the CW/data segments, phone only in the phone segments. Canada, the UK, New Zealand, Australia and Japan regulate bands, not
 // modes (their band plans are voluntary): those licences check which bands the class may use. Elsewhere, until someone
 // writes it up, the check is your region's band edges.
 import { bandOf } from './bands';
 import { allocation, currentRegion } from './region';
 
 type UsLicence = 'tech' | 'general' | 'extra';
-export type Licence = UsLicence | 'CA-basic' | 'CA-honours' | 'CA-advanced' | 'GB-foundation' | 'GB-intermediate' | 'GB-full' | 'NZ-new' | 'NZ-general';
-interface OtherLicence { name: string; who: string; /** Bands below this are off limits (Canada's Basic: above 30 MHz only). */ minHz?: number; /** Ranges off limits. */ notHz?: [number, number][]; why?: string; maxW?: number }
+export type Licence = UsLicence | 'CA-basic' | 'CA-honours' | 'CA-advanced' | 'GB-foundation' | 'GB-intermediate' | 'GB-full' | 'NZ-new' | 'NZ-general'
+  | 'AU-foundation' | 'AU-standard' | 'AU-advanced' | 'JP-1' | 'JP-2' | 'JP-3' | 'JP-4';
+interface OtherLicence { name: string; who: string; /** Bands below this are off limits (Canada's Basic: above 30 MHz only). */ minHz?: number; /** Ranges off limits. */ notHz?: [number, number][]; /** Only these ranges (Hz), where the licence lists its frequencies. */ onlyHz?: [number, number][]; /** No Morse (Japan's 4th class). */ noCw?: boolean; why?: string; maxW?: number }
 const OTHER: Record<Exclude<Licence, UsLicence>, OtherLicence> = {
   'CA-basic': { name: 'Canada Basic', who: 'a Canadian Basic operator', minHz: 30e6, why: 'Basic qualification alone is for bands above 30 MHz (Basic with Honours, Morse or Advanced opens HF)' },
   'CA-honours': { name: 'Canada Basic with Honours', who: 'a Canadian Basic with Honours operator' },
@@ -18,6 +19,19 @@ const OTHER: Record<Exclude<Licence, UsLicence>, OtherLicence> = {
   'GB-full': { name: 'UK Full', who: 'a UK Full licensee', maxW: 1000 },
   'NZ-new': { name: 'New Zealand (first 3 months)', who: 'a new New Zealand operator', notHz: [[5e6, 25e6]], why: 'HF between 5 and 25 MHz opens after 3 months and 50 logged contacts' },
   'NZ-general': { name: 'New Zealand General', who: 'a New Zealand operator' },
+  // Australia: the ACMA's Amateur Stations Class Licence 2023, Schedule 2 tables A, B and C (from 19 Feb 2024).
+  'AU-foundation': { name: 'Australia Foundation', who: 'an Australian Foundation operator', maxW: 10, why: 'Foundation has 80 m (3.5–3.7), 40 m, 15 m, 10 m, 2 m and 70 cm',
+    onlyHz: [[3.5e6, 3.7e6], [7e6, 7.3e6], [21e6, 21.45e6], [28e6, 29.7e6], [144e6, 148e6], [430e6, 450e6]] },
+  'AU-standard': { name: 'Australia Standard', who: 'an Australian Standard operator', maxW: 100, why: 'Standard adds 20 m, 6 m and microwave bands to Foundation\'s',
+    onlyHz: [[3.5e6, 3.7e6], [7e6, 7.3e6], [14e6, 14.35e6], [21e6, 21.45e6], [28e6, 29.7e6], [50e6, 54e6], [144e6, 148e6], [430e6, 450e6], [1240e6, 1300e6], [2400e6, 2450e6], [5650e6, 5850e6]] },
+  'AU-advanced': { name: 'Australia Advanced', who: 'an Australian Advanced operator', maxW: 400, why: 'Australia\'s 160 m is 1.8–1.875 MHz and 80 m is 3.5–3.7 and 3.776–3.8 MHz',
+    onlyHz: [[135.7e3, 137.8e3], [472e3, 479e3], [1.8e6, 1.875e6], [3.5e6, 3.7e6], [3.776e6, 3.8e6], [7e6, 7.3e6], [10.1e6, 10.15e6], [14e6, 14.35e6], [18.068e6, 18.168e6], [21e6, 21.45e6],
+      [24.89e6, 24.99e6], [28e6, 29.7e6], [50e6, 54e6], [144e6, 148e6], [430e6, 450e6], [1240e6, 1300e6], [2300e6, 2302e6], [2400e6, 2450e6], [3300e6, 3600e6], [5650e6, 5850e6], [10e9, 10.5e9], [24e9, 24.25e9]] },
+  // Japan (MIC): the operator class sets the power and, for 3rd and 4th class, which bands.
+  'JP-1': { name: 'Japan 1st class', who: 'a Japanese 1st class operator', maxW: 1000 },
+  'JP-2': { name: 'Japan 2nd class', who: 'a Japanese 2nd class operator', maxW: 200 },
+  'JP-3': { name: 'Japan 3rd class', who: 'a Japanese 3rd class operator', maxW: 50, notHz: [[8e6, 18e6]], why: '3rd class is for frequencies below 8 MHz and from 18 MHz up (not 30 m or 20 m)' },
+  'JP-4': { name: 'Japan 4th class', who: 'a Japanese 4th class operator', maxW: 10, noCw: true, notHz: [[8e6, 18.2e6]], why: '4th class has no 30 m, 20 m or 17 m (10 W on HF, 20 W above 30 MHz), and no Morse' },
 };
 /** The licences offered in Settings → Station, by country. */
 export const LICENCE_CHOICES: { country: string; ids: Licence[] }[] = [
@@ -25,6 +39,8 @@ export const LICENCE_CHOICES: { country: string; ids: Licence[] }[] = [
   { country: 'Canada', ids: ['CA-basic', 'CA-honours', 'CA-advanced'] },
   { country: 'United Kingdom', ids: ['GB-foundation', 'GB-intermediate', 'GB-full'] },
   { country: 'New Zealand', ids: ['NZ-new', 'NZ-general'] },
+  { country: 'Australia', ids: ['AU-foundation', 'AU-standard', 'AU-advanced'] },
+  { country: 'Japan', ids: ['JP-4', 'JP-3', 'JP-2', 'JP-1'] },
 ];
 export const isUsLicence = (l: string | undefined): l is UsLicence => l === 'tech' || l === 'general' || l === 'extra';
 /** A licence's power limit (W), where the licence sets one we know. */
@@ -107,7 +123,13 @@ export function privilegeProblem(licence: Licence | undefined | '', dialHz: numb
     const o = OTHER[licence];
     if (!o) return null;
     if (o.minHz && lo < o.minHz) return `${band.name} m isn't open to ${o.who}: ${o.why ?? ''}.`;
-    if (o.notHz?.some(([a, b]) => hi > a && lo < b)) return `${band.name} m isn't open to ${o.who} yet: ${o.why ?? ''}.`;
+    if (o.notHz?.some(([a, b]) => hi > a && lo < b)) return `${band.name} m isn't open to ${o.who}${licence === 'NZ-new' ? ' yet' : ''}: ${o.why ?? ''}.`;
+    if (o.onlyHz && !o.onlyHz.some(([a, b]) => lo >= a && hi <= b)) {
+      const al = allocation(band.name)!;
+      const here = o.onlyHz.filter(([a, b]) => b > al.lo && a < al.hi);
+      return here.length ? `${mhz(dialHz)} MHz is outside ${o.who}'s part of ${band.name} m (${here.map(([a, b]) => `${mhz(a)}–${mhz(b)}`).join(', ')} MHz).` : `${band.name} m isn't open to ${o.who}: ${o.why ?? ''}.`;
+    }
+    if (o.noCw && kind === 'cw') return `${o.who[0].toUpperCase()}${o.who.slice(1)} may not send Morse: ${o.why ?? ''}.`;
     return null;
   }
   const segs = usSegs(licence, band.name);
@@ -145,7 +167,8 @@ export function privilegeRanges(licence: Licence | undefined | '', bandName: str
   if (!licence) return { edges: [a.lo, a.hi], ok: [[a.lo, a.hi]] };
   if (!isUsLicence(licence)) {
     const o = OTHER[licence];
-    if (o && ((o.minHz && a.lo < o.minHz) || o.notHz?.some(([x, y]) => a.hi > x && a.lo < y))) return { edges: [a.lo, a.hi], ok: [] };
+    if (o && ((o.minHz && a.lo < o.minHz) || o.notHz?.some(([x, y]) => a.hi > x && a.lo < y) || (o.noCw && kind === 'cw'))) return { edges: [a.lo, a.hi], ok: [] };
+    if (o?.onlyHz) return { edges: [a.lo, a.hi], ok: o.onlyHz.map(([x, y]) => [Math.max(x, a.lo), Math.min(y, a.hi)] as [number, number]).filter(([x, y]) => y > x) };
     return { edges: [a.lo, a.hi], ok: [[a.lo, a.hi]] };
   }
   const c = kind === 'cw' ? 'c' : kind === 'data' ? 'd' : 'p';

@@ -104,6 +104,35 @@ export const PROG_INFO: Record<string, ProgInfo> = {
     awards: 'Points for activators and hunters (3 for tower-to-tower), shown at wwtota.com once the activator uploads.',
     site: 'https://wwtota.com/', rulesUrl: 'https://wwtota.com/rules/',
   },
+  WLOTA: {
+    name: 'World Lighthouses On The Air', what: 'Lighthouses around the world, run by Phil F5OGG; new references are added most weeks.',
+    refs: 'LH and four digits: LH-1087 (spotted as LH-1087, LH 1087 or 1087).',
+    logs: 'Check wlota.com for how activations are validated (documents and logs go to the WLOTA team).', site: 'https://www.wlota.com/',
+  },
+  ARLHS: {
+    name: 'Amateur Radio Lighthouse Society', what: 'Lighthouses, lightships and beacons in its World List of Lights (about 15,000).',
+    refs: 'An ARLHS prefix and a number: USA-509, NTI-004.',
+    rules: ['Announce the activation on the World List of Lights (wlol.arlhs.com) so it shows there.', 'QSLs for awards must name the light or its ARLHS number.'],
+    awards: 'Awards on QSL confirmations (Worked All Call Areas – Lighthouse and others), on arlhs.com.', site: 'https://arlhs.com/', rulesUrl: 'https://arlhs.com/awards/general-rules/',
+  },
+  WCA: {
+    name: 'World Castles Award', what: 'Castles, fortresses and forts worldwide, started in 2009 by a group of Russian amateurs (COTA).',
+    refs: 'A country prefix and five digits: ON-00040, DL-03848, HB-00568.',
+    valid: 'The activator award asks 50 QSOs from each of 5 castles (1000 for one within 1 km of your home).',
+    logs: 'Send the log to the WCA group (wcagroup.org); DitDahDeck makes an ADIF file.', site: 'https://wcagroup.org/',
+  },
+  BOTA: {
+    name: 'Beaches On The Air', what: 'Operate from beaches anywhere (the beach, not across the road from it). Over 30,000 beaches listed.',
+    refs: 'No reference to give out: the site makes a 4-digit activation code that chasers enter there (within a month). Put the beach\'s name as the reference here.',
+    rules: ['Portable or from a vehicle, on the beach.', 'Give the code only during a QSO; no repeater contacts.', 'Calling: "CQ Beaches On The Air" on phone, CQ BOTA on CW (on FT8, CQ BOTA is read as WWBOTA bunkers).'],
+    logs: 'Activators enter the activation at beachesontheair.com; chasers enter the codes they were given.', site: 'https://www.beachesontheair.com/',
+  },
+  PPOTA: {
+    name: 'Pueblos y Parajes On The Air', what: 'Towns, villages and places, mostly in Spain and Argentina (also Chile and Uruguay).',
+    refs: 'PP, a country code and a number: PPAR-0319.',
+    valid: '5 QSOs with 5 different calls in a UTC day.',
+    logs: 'Send the ADIF log the PPOTA way (one file per UTC day); DitDahDeck makes the file.',
+  },
   DTMBA: { name: 'DTMBA', what: 'An Italian heritage-site award; spotted on DX clusters with the reference in the comment.', refs: 'As spotted: DTMBA I-1616 RM.' },
 };
 

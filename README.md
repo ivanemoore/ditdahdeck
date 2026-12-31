@@ -47,7 +47,7 @@ logbook and uploads, with screenshots. Quick question? See the **[FAQ](docs/FAQ.
   lowest power, then the power goes back) and a power setting per mode for each radio. Band plans and digital
   frequencies for your IARU region, and a check before transmitting outside your band (and, with a US licence class
   set, outside your privileges).
-- **Spots:** POTA, SOTA, WWFF, HOTA, WWBOTA, LLOTA, Tiles on the Air, PARC, GMA, HEMA, DTMBA, JCC, DFCF, IIA, USI, Towers On The Air and more through
+- **Spots:** POTA, SOTA, WWFF, HOTA, WWBOTA, LLOTA, Tiles on the Air, PARC, GMA, HEMA, DTMBA, JCC, DFCF, IIA, USI, Towers On The Air, WLOTA, ARLHS, WCA, BOTA, PPOTA and more through
   [Spothole](https://spothole.app), plus DX cluster/RBN and [Spotted Ham](https://www.spottedham.com/). Duplicate spots from different sources are merged.
   Click a spot to tune the radio and fill in the log bar (and **↩ Back** to return where you were). Filters (including
   "references I haven't worked" for every program, marked NEW PARK, NEW SUMMIT… in the list, and "other activators"

@@ -12,12 +12,13 @@ import { initFt8 } from '../ft8/panel';
 import { listAudioDevices } from '../ft8/engine';
 import { rfToAudio, WaterfallStrip, type WfMarker } from '../waterfall';
 import { bindLookMenu, defaultZoom, lookFrom, zoomOf } from '../wfview';
-import { encodePsk31, Psk31Decoder, PSK_BAUDS } from '../digi/psk31';
-import { encodeRtty, RttyDecoder } from '../digi/rtty';
-import { CONTESTIA_MODES, encodeOlivia, OliviaDecoder, OLIVIA_MODES, oliviaName } from '../digi/olivia';
-import { encodeMfsk, MfskDecoder, MFSK_MODES } from '../digi/mfsk';
-import { encodeThor, ThorDecoder, THOR_MODES } from '../digi/thor';
-import { encodeHell, HellDecoder } from '../digi/hell';
+import { CONTESTIA_MODES, MFSK_MODES, OLIVIA_MODES, oliviaName, PSK_BAUDS, THOR_MODES } from '../digi/kbdmodes';
+// The keyboard modes' decoders and encoders load the first time one is used.
+type KbdCodecs = typeof import('../digi/kbdcodecs');
+let kbd: KbdCodecs | null = null;
+let kbdLoading: Promise<KbdCodecs> | null = null;
+const loadKbd = () => (kbdLoading ??= import('../digi/kbdcodecs').then((m) => (kbd = m)));
+let kbdSeq = 0;
 import type { WsprSpot } from '../digi/wsprdec';
 import { nextWsprStart, wattsToDbm, wsprAudio, WSPR_DIALS, WSPR_POWERS, wsprPlan } from '../digi/wspr';
 import { CwDecoder } from '../digi/cwdecode';
@@ -345,6 +346,9 @@ $('#kbdLane').addEventListener('click', () => {
   flash(`Moved to ${centre} Hz: clear from ${spot.lane.lo} to ${spot.lane.hi} Hz`);
 });
 function startKbdDecoder(hz: number) {
+  const seq = ++kbdSeq;
+  if (!kbd && wfMode !== 'fldigi') { void loadKbd().then(() => { if (seq === kbdSeq) startKbdDecoder(hz); }); return; }
+  const { RttyDecoder, OliviaDecoder, MfskDecoder, ThorDecoder, HellDecoder, Psk31Decoder } = kbd ?? ({} as KbdCodecs);
   const rate = wf.ctx?.sampleRate ?? 48000;
   if (wfMode === 'fldigi') {
     // fldigi does the decoding; this just follows its carrier and quality.
@@ -614,6 +618,7 @@ async function pskSend(text: string) {
   if (D.radio()!.caps.modes.includes('DATA-U') && D.st().mode !== 'DATA-U') await D.radio()!.setMode('DATA-U').catch(() => undefined);
   const hz = pskDec?.freq ?? 1000;
   const rate = 48000;
+  const { encodeRtty, encodeOlivia, encodeMfsk, encodeThor, encodeHell, encodePsk31 } = await loadKbd();
   const audio = wfMode === 'rtty' ? encodeRtty(text, hz, rate, rttyOpts())
     : wfMode === 'olivia' ? encodeOlivia(` ${text} `, oliviaMode(), hz, rate)
     : wfMode === 'mfsk' ? (MFSK_MODES[mfskName()] ? encodeMfsk(text, MFSK_MODES[mfskName()], hz, rate) : encodeThor(text, THOR_MODES[mfskName()] ?? THOR_MODES.THOR16, hz, rate))

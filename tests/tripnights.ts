@@ -21,3 +21,13 @@ assert.equal(nextMorning(new Date(2027, 0, 6, 1, 0), '08:00').getDate(), 6);
 assert.equal(nextMorning(new Date(2027, 0, 5, 21, 0), '08:00').getDate(), 6);
 assert.deepEqual(orderedWaypoints([0, 0], [[3, 0]], [{ ll: [1, 0], name: 'n', leave: '08:00' }]), [[1, 0], [3, 0]]);
 console.log('PASS  trips with nights on the way (several travel days)');
+
+// A travel day can set off on a day you pick (never before you arrive); otherwise the next morning.
+{
+  const { leaveAfterNight } = await import('../src/trip');
+  const arrive = new Date(2027, 0, 5, 18, 0);
+  assert.equal(leaveAfterNight(arrive, { ll: [0, 0], name: 'X', leave: '09:30', day: '2027-01-07' }).getTime(), new Date(2027, 0, 7, 9, 30).getTime());
+  assert.equal(leaveAfterNight(arrive, { ll: [0, 0], name: 'X', leave: '09:30', day: '2027-01-04' }).getTime(), arrive.getTime());
+  assert.equal(leaveAfterNight(arrive, { ll: [0, 0], name: 'X', leave: '09:30' }).getDate(), 6);
+  console.log('PASS  a travel day sets off on the day picked (two nights there), not before arriving, else the next morning');
+}

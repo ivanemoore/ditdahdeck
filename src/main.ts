@@ -2,7 +2,7 @@ import './migrate';   // first: moves data saved under the old RigDeck name
 // DitDahDeck UI — one screen: rig bar (top), spots table + optional map (middle), CW strip and log bar (bottom).
 import './styles.css';
 import { icon } from './ui/icons';
-import 'leaflet/dist/leaflet.css';
+// Leaflet's styles load with Leaflet (leafletlazy.ts).
 import { BANDS, bandOf, CW_SEGMENTS, inPhoneSegment } from './bands';
 import { isXiegu } from './radio/g90';
 import { ManualRadio } from './radio/manual';
@@ -167,7 +167,7 @@ const feed = new SpotholeFeed();
 const SIG_COLORS: Record<string, string> = {
   POTA: '#3ddc97', SOTA: '#f5a524', WWFF: '#4cc9f0', WWBOTA: '#b388ff', LLOTA: '#5aa9ff', HOTA: '#ff8fab',
   GMA: '#e9c46a', HEMA: '#c77dff', Tiles: '#90be6d', DX: '#8b9bab',
-  PARC: '#2ec4b6', DTMBA: '#e76f51', JCC: '#f4a6c0', DFCF: '#a8dadc', IIA: '#48cae4', USI: '#3a86ff', Towers: '#8b5a2b', DXpedition: '#ff595e', QRP: '#ffca3a', Satellite: '#8ac926', Contest: '#f15bb5',
+  PARC: '#2ec4b6', DTMBA: '#e76f51', JCC: '#f4a6c0', DFCF: '#a8dadc', IIA: '#48cae4', USI: '#3a86ff', Towers: '#8b5a2b', WLOTA: '#2e86c1', ARLHS: '#5c80cc', WCA: '#f58545', BOTA: '#e9c46a', PPOTA: '#dba53f', DXpedition: '#ff595e', QRP: '#ffca3a', Satellite: '#8ac926', Contest: '#f15bb5',
 };
 const SIG_COLORS_BASE = { ...SIG_COLORS };
 /** A colour per band for frequencies in the spot list (low bands purple, through blue and green, to red on 6 m). */

@@ -15,7 +15,8 @@ import { hamqthBearer } from '../lookup/callbook';
 import { activationFile, activationGroups, ACT_GOALS as FILE_GOALS, type ActGroup } from '../actfiles';
 import { initActUploads, groupKey } from './actuploads';
 import { cachedRef } from '../spots/refs';
-import L from 'leaflet';
+import type * as L from 'leaflet';
+import { Lf } from '../leafletlazy';
 import { dxccOf, loadDxcc } from '../dxcc';
 import { computeAwards, gridBounds, US_STATES, type ModeClass } from '../awards';
 import { isActive, progress, progressLabel } from '../events';
@@ -518,7 +519,7 @@ async function renderAwards() {
       D.ensureMap();
       if (!D.mappaneUi.map) return;
       gridLayer?.remove();
-      gridLayer = L.layerGroup(  [...a.grids.keys()].map((g) => L.rectangle(gridBounds(g), { color: D.goodColor(), weight: 0.6, fillOpacity: 0.25 }).bindTooltip(g))).addTo(D.mappaneUi.map);
+      gridLayer = Lf().layerGroup(  [...a.grids.keys()].map((g) => Lf().rectangle(gridBounds(g), { color: D.goodColor(), weight: 0.6, fillOpacity: 0.25 }).bindTooltip(g))).addTo(D.mappaneUi.map);
       D.flash(`${a.grids.size} worked grids on the map — click Map twice to clear`);
     }, 100);
     dlgAwards.close();
@@ -543,7 +544,7 @@ const statsDeps = (): StatsDeps => ({
     setTimeout(() => {
       D.ensureMap(); if (!D.mappaneUi.map) return;
       gridLayer?.remove();
-      gridLayer = L.layerGroup(grids.map((g) => L.rectangle(gridBounds(g), { color: D.goodColor(), weight: 0.6, fillOpacity: 0.25 }).bindTooltip(g))).addTo(D.mappaneUi.map);
+      gridLayer = Lf().layerGroup(grids.map((g) => Lf().rectangle(gridBounds(g), { color: D.goodColor(), weight: 0.6, fillOpacity: 0.25 }).bindTooltip(g))).addTo(D.mappaneUi.map);
       D.flash(`${grids.length} worked grids on the map — click Map twice to clear`);
     }, 100);
   },

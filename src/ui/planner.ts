@@ -5,7 +5,8 @@
 import { bearing, distanceMiles, gridToLatLon, latLonToGrid } from '../geo';
 import { bandOutlook, bestBands, loadPlans, savePlans, scheduleEntries, spotComment, sunTimes, type SavedPlan } from '../plan';
 import { alertForwarding, knownForwarding, parseFreqs, postAlert, scheduleLine, sitesFor, upstreamFor, type ScheduleItem } from '../schedule';
-import L from 'leaflet';
+import type * as L from 'leaflet';
+import { Lf, loadLeaflet } from '../leafletlazy';
 import { addBasemap } from '../basemap';
 import { lookupRef, normGrid, type NearbyRef } from '../spots/refs';
 import { PROGRAMS, SPOT_ONLY_PROGRAMS } from '../spots/spots';
@@ -303,12 +304,12 @@ export function initPlanner(d: PlannerDeps) {
   function drawPick() {
     if (!pickLayer) return;
     pickLayer.clearLayers();
-    if (pickAt) L.circleMarker(pickAt, { radius: 7, color: '#fff', weight: 2, fillColor: '#f5b83d', fillOpacity: 1 }).addTo(pickLayer).bindTooltip('You');
+    if (pickAt) Lf().circleMarker(pickAt, { radius: 7, color: '#fff', weight: 2, fillColor: '#f5b83d', fillOpacity: 1 }).addTo(pickLayer).bindTooltip('You');
     for (const r of pickRefs) {
       if (r.lat == null || r.lon == null || r.sig === 'Tiles') continue;
       const on = pickOn.has(pkey(r));
-      L.circleMarker([r.lat, r.lon], { radius: on ? 8 : 6, color: on ? '#3ddc97' : '#6f9ae0', weight: 2, fillOpacity: on ? 0.8 : 0.4 })
-        .addTo(pickLayer).bindTooltip(`${r.sig} ${r.ref} ${r.name}`).on('click', (e) => { L.DomEvent.stopPropagation(e); togglePick(pkey(r)); });
+      Lf().circleMarker([r.lat, r.lon], { radius: on ? 8 : 6, color: on ? '#3ddc97' : '#6f9ae0', weight: 2, fillOpacity: on ? 0.8 : 0.4 })
+        .addTo(pickLayer).bindTooltip(`${r.sig} ${r.ref} ${r.name}`).on('click', (e) => { Lf().DomEvent.stopPropagation(e); togglePick(pkey(r)); });
     }
     const box = $('plPickRefs');
     if (!pickAt) { box.innerHTML = '<p class="hint">Nothing picked yet.</p>'; }
@@ -330,18 +331,19 @@ export function initPlanner(d: PlannerDeps) {
     if (pickAt[0] !== lat || pickAt[1] !== lon) return; // clicked somewhere else meanwhile
     drawPick();
   }
-  function openPick() {
+  async function openPick() {
     $('plPick').hidden = false;
+    await loadLeaflet();
     const at: [number, number] | null = park ? [park.lat, park.lon] : gridToLatLon(d.myGrid());
     if (!pickMap) {
-      pickMap = L.map($('plPickMapBox'), { zoomControl: true }).setView(at ?? [39, -98], at ? 11 : 4);
+      pickMap = Lf().map($('plPickMapBox'), { zoomControl: true }).setView(at ?? [39, -98], at ? 11 : 4);
       addBasemap(pickMap, d.tileUrl(), 17);
-      pickLayer = L.layerGroup().addTo(pickMap);
+      pickLayer = Lf().layerGroup().addTo(pickMap);
       pickMap.on('click', (e: L.LeafletMouseEvent) => void pickPlace(e.latlng.lat, e.latlng.lng));
     } else if (at && !pickAt) pickMap.setView(at, 11);
     setTimeout(() => pickMap?.invalidateSize(), 50);
   }
-  $('plPickMap').addEventListener('click', () => { if ($('plPick').hidden) openPick(); else $('plPick').hidden = true; });
+  $('plPickMap').addEventListener('click', () => { if ($('plPick').hidden) void openPick(); else $('plPick').hidden = true; });
   $('plPickClose').addEventListener('click', () => { $('plPick').hidden = true; });
   $('plPickRefs').addEventListener('change', (e) => { const c = (e.target as HTMLElement).closest<HTMLInputElement>('[data-pk]'); if (c) togglePick(c.dataset.pk!); });
   $('plPickGps').addEventListener('click', async () => {

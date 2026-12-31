@@ -12,7 +12,7 @@ import type { Qso as LogQso } from '../log/qso';
 import type { Radio, RadioState } from '../radio/types';
 import { rigInfo, type Settings } from '../settings';
 import { errText, onReopen as onAudioReopen, radioAudioGone, reopen as reopenAudio, sinceReopenMs } from '../audiohub';
-import { Ft8Engine, guessRadioDevice, listAudioDevices, type DigiMode, type Ft8Decode } from './engine';
+import { Ft8Engine, guessRadioDevice, listAudioDevices, MSK_HZ, q65TxHz, type DigiMode, type Ft8Decode } from './engine';
 import { BAND_KEEP, BAND_ONLY, bandTrim, cqIsForMe, DEFAULT_BAND_KEEP, customMatch, DEFAULT_CUSTOM_HUNT, doneToday, HUNT_MODES, matches, passesBandFilter, pickTarget, tagsFor, type BandOnly, type HideWorked, type HuntCtx, type HuntMode } from './hunt';
 import { bindLookMenu, lookFrom, lookMenuHtml, placeMenu, WfView } from '../wfview';
 import { categoryOf, colorCss, colorsWithDefaults, COLOR_CATS } from './colors';
@@ -1524,11 +1524,14 @@ export function initFt8(deps: Ft8Deps) {
     const mark = (hz: number, color: string) => { c.fillStyle = color; c.fillRect(px(hz), h - 6, Math.max(2, px(50)), 6); };
     const rxOn = !!qso.rxFreq && qso.stage !== 'idle' && qso.stage !== 'done';
     if (rxOn) mark(qso.rxFreq!, '#3ddc97');
-    mark(S().txHz, '#ff5d5d');
+    // Where we really transmit: MSK144 always at 1500 Hz (its centre); Q65's wide spacings moved down to fit under 3 kHz.
+    const txAt = engine.mode === 'MSK144' ? MSK_HZ - 25 : engine.mode === 'Q65' ? q65TxHz(S().txHz, engine.q65.period, engine.q65.sub) : S().txHz;
+    mark(txAt, '#ff5d5d');
     // Lines down the waterfall (centre of a 50 Hz FT8 signal).
     const pct = (hz: number) => `${((hz + 25 - fLo) / fSpan) * 100}%`;
-    $('f8TxLine').style.left = pct(S().txHz);
-    $('f8TxLine').hidden = S().txHz + 25 < fLo || S().txHz + 25 > fLo + fSpan;
+    $('f8TxLine').style.left = pct(txAt);
+    $('f8TxLine').hidden = txAt + 25 < fLo || txAt + 25 > fLo + fSpan;
+    $('f8TxLine').title = engine.mode === 'MSK144' ? 'MSK144 always transmits at 1500 Hz' : '';
     const rx = $('f8RxLine');
     rx.hidden = !rxOn;
     if (rxOn) { rx.style.left = pct(qso.rxFreq!); rx.hidden = qso.rxFreq! + 25 < fLo || qso.rxFreq! + 25 > fLo + fSpan; }

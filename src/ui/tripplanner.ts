@@ -2,7 +2,8 @@
 // own route, which you can reshape by clicking the line to add a point and dragging it; the references you could
 // activate along each way show on the map and in a list. Pick the ones you want, see when you'd be at each, then
 // schedule them, save them as activation plans, and export to Google Maps or GPX.
-import L from 'leaflet';
+import type * as L from 'leaflet';
+import { Lf } from '../leafletlazy';
 import { addBasemap } from '../basemap';
 import { gridToLatLon } from '../geo';
 import type { TripSchedEntry } from '../plan';
@@ -18,8 +19,11 @@ const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g,
 const pad = (n: number) => String(n).padStart(2, '0');
 const hm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const PROG_COLORS: Record<string, string> = { POTA: '#3ddc97', SOTA: '#f4a261', WWFF: '#5aa9ff', WWBOTA: '#c77dff', LLOTA: '#4cc9f0', HEMA: '#e9c46a', GMA: '#ff8fab' };
-const TRIP_PROGRAMS = ['POTA', 'SOTA', 'WWFF', 'WWBOTA', 'LLOTA', 'HEMA', 'GMA'];
+import { TRIP_PROGRAMS, progLabel } from '../tripprogs';
+const PROG_COLORS: Record<string, string> = {
+  POTA: '#3ddc97', SOTA: '#f4a261', WWFF: '#5aa9ff', WWBOTA: '#c77dff', LLOTA: '#4cc9f0', HEMA: '#e9c46a', GMA: '#ff8fab',
+  HOTA: '#b5838d', PARC: '#80ed99', Towers: '#8b5a2b', WLOTA: '#2e86c1', ARLHS: '#5c80cc', WCA: '#f58545', PPOTA: '#dba53f', IOTA: '#48cae4',
+};
 const LEG_COLORS = ['#4cc9f0', '#c77dff'];
 const LEG_NAMES = ['Going', 'Coming back'];
 
@@ -60,19 +64,36 @@ export function initTripPlanner(d: TripDeps) {
       <button type="button" class="sm" id="tpDelete" title="Delete this saved trip" hidden>Delete</button>
       <button type="button" class="sm" id="tpNew" title="Start a new trip">New</button>
       <span class="spacer"></span><button value="close" class="sm">Close</button></div>
-    <div class="plform">
-      <label>From <input id="tpFrom" placeholder="Home" size="14" /></label>
-      <label>To <input id="tpTo" placeholder="Town, address or grid" size="20" /></label>
-      <label>Leaving <input id="tpDate" type="date" /></label>
-      <label>at <input id="tpTime" type="time" value="08:00" /></label>
-      <label><span><input type="checkbox" id="tpRound" checked /> Round trip</span></label>
-      <label class="tpret">Coming back <input id="tpRDate" type="date" /></label>
-      <label class="tpret">at <input id="tpRTime" type="time" value="09:00" /></label>
+    <div class="tprows" id="tpGoRows">
+      <div class="plform tprow"><b class="tprowlbl">Going</b>
+        <label>From <input id="tpFrom" placeholder="Home" size="14" /></label>
+        <label>To <span class="tptoslot" id="tpGoTo0"><input id="tpTo" placeholder="Town, address or grid" size="20" /></span></label>
+        <label>Leaving <input id="tpDate" type="date" /></label>
+        <label>at <input id="tpTime" type="time" value="08:00" /></label>
+      </div>
+      <div id="tpGoExtra"></div><span id="tpPark" hidden></span>
+      <div class="row tprowtools"><button type="button" class="sm" id="tpAddGo" title="End this travel day here: the next row starts where this one ends">+ Add stop</button>
+        <label class="tpround"><span><input type="checkbox" id="tpRound" checked /> Round trip</span></label></div>
+    </div>
+    <div class="tprows tpret" id="tpBackRows">
+      <div class="plform tprow"><b class="tprowlbl">Coming back</b>
+        <label>From <span class="tpfromtxt" id="tpBackFrom">your destination</span></label>
+        <label>To <span class="tptoslot" id="tpBackTo0"></span></label>
+        <label>Leaving <input id="tpRDate" type="date" /></label>
+        <label>at <input id="tpRTime" type="time" value="09:00" /></label>
+      </div>
+      <div id="tpBackExtra"></div>
+      <div class="row tprowtools"><button type="button" class="sm" id="tpAddBack" title="Split the way back into travel days: a night somewhere on the way">+ Add stop</button></div>
     </div>
     <div class="plform">
       <label>Within <select id="tpCorr"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option><option value="40">40</option></select></label>
       <span class="hint" id="tpUnit">km of the road</span>
-      ${TRIP_PROGRAMS.map((p) => `<label><span><input type="checkbox" data-tpprog="${p}" ${p === 'POTA' || p === 'SOTA' ? 'checked' : ''}/> ${p}</span></label>`).join('')}
+      <details class="tpprogs" id="tpProgs"><summary class="btn sm" id="tpProgLbl">POTA, SOTA</summary>
+        <div class="tpproglist">
+          <div class="row"><button type="button" class="sm" id="tpProgAll">Select all</button><button type="button" class="sm" id="tpProgNone">Deselect all</button></div>
+          ${TRIP_PROGRAMS.map((p) => `<label><input type="checkbox" data-tpprog="${p}" ${p === 'POTA' || p === 'SOTA' ? 'checked' : ''}/> <span class="tpdot" style="background:${PROG_COLORS[p]}"></span>${p}</label>`).join('')}
+        </div>
+      </details>
       <label><span><input type="checkbox" id="tpNewOnly" /> Only ones I haven't activated</span></label>
       <button type="button" class="sm primary" id="tpGo">Find references</button>
     </div>
@@ -133,9 +154,9 @@ export function initTripPlanner(d: TripDeps) {
 
   function ensureMap() {
     if (map) { map.invalidateSize(); return; }
-    map = L.map($('tpMap'), { zoomControl: true }).setView([39, -98], 4);
+    map = Lf().map($('tpMap'), { zoomControl: true }).setView([39, -98], 4);
     addBasemap(map, d.tileUrl(), 16);
-    layer = L.layerGroup().addTo(map);
+    layer = Lf().layerGroup().addTo(map);
   }
 
   /** "Home", a grid square, "lat, lon", or a place name (OpenStreetMap search). */
@@ -179,9 +200,10 @@ export function initTripPlanner(d: TripDeps) {
       if (moved(legs[0].from, from) || moved(legs[0].to, to)) {
         // New start or destination: fresh routes (the old shaping points no longer apply). Stops you picked are kept
         // if they're still near the new roads or the new destination; the rest are taken off, with a note.
-        const keep = [legs[0].stops, legs[1].stops];
+        const keep = [legs[0].stops, legs[1].stops], keepN = [legs[0].nights, legs[1].nights];
         legs = [newLeg(), newLeg()];
         legs[0].stops = keep[0]; legs[1].stops = keep[1];
+        legs[0].nights = keepN[0]; legs[1].nights = keepN[1]; // the travel days you set up stay
         stay.refs = [];
         if (cur === 2) cur = 0;
       }
@@ -296,11 +318,11 @@ export function initTripPlanner(d: TripDeps) {
     const s = list[0];
     for (const m of list) if (m.refLl) {
       const c = PROG_COLORS[m.sig] ?? '#ccc';
-      L.polyline([m.refLl, m.ll], { color: c, weight: 2, dashArray: '3 5', opacity: 0.8, interactive: false }).addTo(layer);
-      L.circleMarker(m.refLl, { radius: 4, color: c, weight: 2, fillOpacity: 0, interactive: false }).addTo(layer);
+      Lf().polyline([m.refLl, m.ll], { color: c, weight: 2, dashArray: '3 5', opacity: 0.8, interactive: false }).addTo(layer);
+      Lf().circleMarker(m.refLl, { radius: 4, color: c, weight: 2, fillOpacity: 0, interactive: false }).addTo(layer);
     }
     const fill = list.length > 1 ? `conic-gradient(${list.map((m, k) => `${PROG_COLORS[m.sig] ?? '#ccc'} ${(k / list.length) * 360}deg ${((k + 1) / list.length) * 360}deg`).join(',')})` : PROG_COLORS[s.sig] ?? '#ccc';
-    L.marker(s.ll, { draggable: true, icon: L.divIcon({ className: 'tpstopmk', iconSize: [18, 18], html: `<i style="background:${fill}">${list.length > 1 ? `<b>${list.length}</b>` : ''}</i>` }) })
+    Lf().marker(s.ll, { draggable: true, icon: Lf().divIcon({ className: 'tpstopmk', iconSize: [18, 18], html: `<i style="background:${fill}">${list.length > 1 ? `<b>${list.length}</b>` : ''}</i>` }) })
       .bindTooltip(`${list.map((m) => `${esc(m.ref)} ${esc(m.name)} (${m.sig})`).join('<br>')}<br>${where}${list.length > 1 ? ` · activated together (${list.length}-fer)` : ''}${s.refLl ? ` · moved ${dist(kmBetween(s.refLl, s.ll))} from the reference's point` : ''}<br><i>Drag to where you'll set up${list.length > 1 ? '' : '; click to take it off the trip'}</i>`)
       .on('dragend', (e) => { lastDrop = Date.now(); const p = (e.target as L.Marker).getLatLng(); moved([p.lat, p.lng]); })
       // Dropping one marker onto another would "click" the one underneath: ignore clicks just after a drop.
@@ -323,13 +345,13 @@ export function initTripPlanner(d: TripDeps) {
       const line = leg.route.points.map((p) => p.ll);
       bounds.push(...line);
       const mine = i === cur;
-      L.polyline(line, { color: LEG_COLORS[i], weight: mine ? 5 : 3, opacity: mine ? 0.9 : 0.45, dashArray: mine ? undefined : '6 6', interactive: false }).addTo(layer);
+      Lf().polyline(line, { color: LEG_COLORS[i], weight: mine ? 5 : 3, opacity: mine ? 0.9 : 0.45, dashArray: mine ? undefined : '6 6', interactive: false }).addTo(layer);
       if (!mine) continue;
       // A wide invisible line on top makes the route easy to grab: press on it and drag to another road.
-      L.polyline(line, { color: '#000', weight: 18, opacity: 0, className: 'tpclick' }).on('mousedown', (e: L.LeafletMouseEvent) => startRouteDrag(i, e)).addTo(layer);
-      for (const n of leg.nights) L.marker(n.ll, { icon: L.divIcon({ className: 'tpnightpin', html: '🛏', iconSize: [22, 22] }), interactive: true }).bindTooltip(`Night at ${esc(n.name)}`).addTo(layer);
+      Lf().polyline(line, { color: '#000', weight: 18, opacity: 0, className: 'tpclick' }).on('mousedown', (e: L.LeafletMouseEvent) => startRouteDrag(i, e)).addTo(layer);
+      for (const n of leg.nights) Lf().marker(n.ll, { icon: Lf().divIcon({ className: 'tpnightpin', html: '🛏', iconSize: [22, 22] }), interactive: true }).bindTooltip(`Night at ${esc(n.name)}`).addTo(layer);
       leg.vias.forEach((v, j) => {
-        L.marker(v, { draggable: true, icon: L.divIcon({ className: `tpvia tpvia${i}`, iconSize: [16, 16], html: '' }), title: 'Drag to change the road; click to remove' })
+        Lf().marker(v, { draggable: true, icon: Lf().divIcon({ className: `tpvia tpvia${i}`, iconSize: [16, 16], html: '' }), title: 'Drag to change the road; click to remove' })
           .on('dragend', (e) => { const p = (e.target as L.Marker).getLatLng(); leg.vias[j] = [p.lat, p.lng]; void viasChanged(); })
           .on('click', () => { leg.vias.splice(j, 1); void viasChanged(); })
           .addTo(layer!);
@@ -339,7 +361,7 @@ export function initTripPlanner(d: TripDeps) {
     for (const [which, label] of [['from', 'Start'], ['to', round() ? 'Turn around' : 'End']] as const) {
       const pl = legs[0][which];
       if (!pl) continue;
-      L.marker(pl.ll, { draggable: true, icon: L.divIcon({ className: 'tpend', iconSize: [18, 18], html: '' }), title: 'Drag to the exact spot' })
+      Lf().marker(pl.ll, { draggable: true, icon: Lf().divIcon({ className: 'tpend', iconSize: [18, 18], html: '' }), title: 'Drag to the exact spot' })
         .bindTooltip(`${label}: ${esc(pl.name)}`, { permanent: true, direction: 'right', className: 'tplabel' })
         .on('dragend', (e) => { const p = (e.target as L.Marker).getLatLng(); void moveEnd(which, [p.lat, p.lng]); })
         .addTo(layer);
@@ -347,11 +369,11 @@ export function initTripPlanner(d: TripDeps) {
     const act = d.activated();
     if (cur === 2) {
       const c = legs[0].to?.ll;
-      if (c) { L.circle(c, { radius: radiusKm() * 1000, color: '#e9c46a', weight: 2, fillOpacity: 0.05, dashArray: '4 6', interactive: false }).addTo(layer); bounds.push(...circleCorners(c)); }
+      if (c) { Lf().circle(c, { radius: radiusKm() * 1000, color: '#e9c46a', weight: 2, fillOpacity: 0.05, dashArray: '4 6', interactive: false }).addTo(layer); bounds.push(...circleCorners(c)); }
       for (const r of visibleStay()) {
         if (stay.stops.some((s) => key(s) === key(r))) continue;
         const c2 = PROG_COLORS[r.sig] ?? '#ccc';
-        const mk = L.circleMarker(r.ll, { radius: 5, color: c2, weight: 1, fillColor: c2, fillOpacity: 0.9 })
+        const mk = Lf().circleMarker(r.ll, { radius: 5, color: c2, weight: 1, fillColor: c2, fillOpacity: 0.9 })
           .bindTooltip(`${esc(r.ref)} ${esc(r.name)}<br>${r.sig} · ${dist(r.offKm)} from ${esc(destName())}${act.has(key(r)) ? '' : ' · new to you'}`)
           .on('click', () => toggleStay(r)).addTo(layer);
         markers.set(key(r), mk);
@@ -370,7 +392,7 @@ export function initTripPlanner(d: TripDeps) {
           sortStay(); draw();
         }, () => { if (members.length === 1) toggleStay(members[0]); });
       }
-      if (!fitDone || stayFit) { map.fitBounds(L.latLngBounds(bounds).pad(0.05)); fitDone = true; stayFit = false; }
+      if (!fitDone || stayFit) { map.fitBounds(Lf().latLngBounds(bounds).pad(0.05)); fitDone = true; stayFit = false; }
       renderRefs(); renderPlan(); syncLegUi();
       return;
     }
@@ -379,7 +401,7 @@ export function initTripPlanner(d: TripDeps) {
       if (leg.stops.some((s) => key(s) === key(r))) continue; // picked ones are drawn below, where you'll set up
       const other = round() && legs[1 - cur].stops.some((s) => key(s) === key(r));
       const c = PROG_COLORS[r.sig] ?? '#ccc';
-      const mk = L.circleMarker(r.ll, { radius: 5, color: c, weight: 1, fillColor: c, fillOpacity: 0.9 })
+      const mk = Lf().circleMarker(r.ll, { radius: 5, color: c, weight: 1, fillColor: c, fillOpacity: 0.9 })
         .bindTooltip(`${esc(r.ref)} ${esc(r.name)}<br>${r.sig} · ${dist(r.alongKm)} along, ${dist(r.offKm)} off the road${act.has(key(r)) ? '' : ' · new to you'}${other ? ` · already on the ${LEG_NAMES[1 - cur].toLowerCase()} list` : ''}`)
         .on('click', () => toggle(r)).addTo(layer);
       markers.set(key(r), mk);
@@ -394,7 +416,7 @@ export function initTripPlanner(d: TripDeps) {
         leg.stops.sort((a, b) => a.alongKm - b.alongKm); draw();
       }, () => { if (members.length === 1) toggle(members[0]); });
     }
-    if (bounds.length && !fitDone) { map.fitBounds(L.latLngBounds(bounds).pad(0.08)); fitDone = true; }
+    if (bounds.length && !fitDone) { map.fitBounds(Lf().latLngBounds(bounds).pad(0.08)); fitDone = true; }
     renderRefs(); renderPlan(); syncLegUi();
   }
 
@@ -416,14 +438,14 @@ export function initTripPlanner(d: TripDeps) {
   function startRouteDrag(i: number, e: L.LeafletMouseEvent) {
     const leg = legs[i];
     if (!map || !layer || !leg.route || !leg.from || !leg.to) return;
-    L.DomEvent.stop(e);
+    Lf().DomEvent.stop(e);
     e.originalEvent?.preventDefault();
     const m = map, lay = layer, route = leg.route;
     const press: LatLon = [e.latlng.lat, e.latlng.lng];
     const pressPx = m.latLngToContainerPoint(e.latlng);
     const [prev, next] = neighbours(route, [leg.from.ll, leg.to.ll], leg.vias, press);
-    const band = L.polyline([prev, press, next], { color: LEG_COLORS[i], weight: 3, dashArray: '6 6', opacity: 0.9, interactive: false }).addTo(lay);
-    const dot = L.marker(press, { interactive: false, icon: L.divIcon({ className: `tpvia tpvia${i} tpdragging`, iconSize: [16, 16], html: '' }) }).addTo(lay);
+    const band = Lf().polyline([prev, press, next], { color: LEG_COLORS[i], weight: 3, dashArray: '6 6', opacity: 0.9, interactive: false }).addTo(lay);
+    const dot = Lf().marker(press, { interactive: false, icon: Lf().divIcon({ className: `tpvia tpvia${i} tpdragging`, iconSize: [16, 16], html: '' }) }).addTo(lay);
     let moved = false;
     m.dragging.disable();
     dlg.classList.add('tpdraggingroute');
@@ -699,6 +721,7 @@ export function initTripPlanner(d: TripDeps) {
   }
 
   function renderPlan() {
+    syncRows();
     const n = active().reduce((a, i) => a + legs[i].stops.length, 0) + (hasStay() ? stay.stops.length : 0);
     $('tpNStops').textContent = String(n);
     if (!legs[0].route) { $('tpPlan').innerHTML = '<p class="hint emptystate">Find a route first.</p>'; return; }
@@ -865,6 +888,107 @@ export function initTripPlanner(d: TripDeps) {
       if (!box.checked) { box.checked = true; box.dispatchEvent(new Event('change')); } else d.flash('This trip is Active: its activations are in Schedules');
     }
   });
+  // Travel days as rows: each leg is From → To rows, one per day; a row's To is a night on the way (legs[i].nights),
+  // and the last row ends at the destination (going) or back where you started (coming back).
+  let pendingBack = false;
+  function syncRows() {
+    const nightInfo = (i: number) => {
+      const leg = legs[i];
+      return leg.route ? stopTimes(leg.route, departOf(i), leg.stops, leg.nights).nightTimes : [];
+    };
+    const toInput = (i: number, j: number, n: Night) => `<input data-tpnto="${i}:${j}" value="${esc(n.name)}" size="20" aria-label="Where this travel day ends" />`;
+    const leaveCells = (i: number, j: number, n: Night, nt: { night: Night; leave: Date }[]) => {
+      const tm = nt.find((x) => x.night === n);
+      const day = n.day ?? (tm ? isoDay(tm.leave) : '');
+      return `<label>Leaving <input type="date" data-tpnday="${i}:${j}" value="${esc(day)}" /></label>
+        <label>at <input type="time" data-tpntime="${i}:${j}" value="${esc(n.leave)}" /></label>
+        <button type="button" class="mini tprowrm" data-tpnrm="${i}:${j}" aria-label="Remove this stop" title="Remove this stop (the days before and after join up)">✕</button>`;
+    };
+    const short = (t: string) => esc(t.split(',')[0]);
+    // Going.
+    const g = legs[0].nights, gnt = nightInfo(0);
+    const toBox = $<HTMLInputElement>('tpTo');
+    const to0 = $('tpGoTo0');
+    const hadFocus = document.activeElement === toBox, caret = toBox.selectionStart;
+    if (g.length || !to0.contains(toBox)) $('tpPark').append(toBox); // out of the way while the rows are rebuilt
+    if (g.length) to0.innerHTML = toInput(0, 0, g[0]); else if (!to0.contains(toBox)) { to0.innerHTML = ''; to0.append(toBox); }
+    $('tpGoExtra').innerHTML = g.map((n, j) => `<div class="plform tprow"><b class="tprowlbl">Day ${j + 2}</b>
+      <label>From <span class="tpfromtxt">${short(n.name)}</span></label>
+      <label>To <span class="tptoslot" data-tpgoslot="${j}">${j + 1 < g.length ? toInput(0, j + 1, g[j + 1]) : ''}</span></label>
+      ${leaveCells(0, j, n, gnt)}</div>`).join('');
+    if (g.length) dlg.querySelector<HTMLElement>(`[data-tpgoslot="${g.length - 1}"]`)!.append(toBox);
+    if (hadFocus && document.activeElement !== toBox) { toBox.focus(); if (caret != null) toBox.setSelectionRange(caret, caret); }
+    // Coming back.
+    const b = legs[1].nights, bnt = nightInfo(1);
+    const dest = $<HTMLInputElement>('tpTo').value.trim() || legs[0].to?.name || 'your destination';
+    const home = legs[0].from?.name || $<HTMLInputElement>('tpFrom').value.trim() || 'Home';
+    $('tpBackFrom').textContent = dest.split(',')[0];
+    const newInput = '<input data-tpnnew="1" placeholder="Town for the night" size="20" aria-label="Where this travel day ends" />';
+    const homeTxt = `<span class="tpfromtxt">${short(home)}</span>`;
+    $('tpBackTo0').innerHTML = b.length ? toInput(1, 0, b[0]) : pendingBack ? newInput : homeTxt;
+    const rows: string[] = b.map((n, j) => `<div class="plform tprow"><b class="tprowlbl">Day ${j + 2}</b>
+      <label>From <span class="tpfromtxt">${short(n.name)}</span></label>
+      <label>To <span class="tptoslot">${j + 1 < b.length ? toInput(1, j + 1, b[j + 1]) : pendingBack ? newInput : homeTxt}</span></label>
+      ${leaveCells(1, j, n, bnt)}</div>`);
+    if (pendingBack) rows.push(`<div class="plform tprow"><b class="tprowlbl">Day ${b.length + 2}</b>
+      <label>From <span class="tpfromtxt">the stop above</span></label><label>To ${homeTxt}</label>
+      <button type="button" class="mini tprowrm" data-tpnpendrm="1" aria-label="Remove this stop" title="Remove this stop">✕</button></div>`);
+    $('tpBackExtra').innerHTML = rows.join('');
+  }
+  /** Keep a leg's nights in order along the way (as the route goes through them). */
+  const sortNights = (i: number) => { const f = legs[i].from?.ll; if (f) legs[i].nights.sort((a, b) => kmBetween(f, a.ll) - kmBetween(f, b.ll)); };
+  const nightsChanged = async (i: number) => { sortNights(i); if (legs[i].from && legs[i].to) await routeLeg(i); renderPlan(); draw(); };
+  $('tpAddGo').addEventListener('click', async () => {
+    const box = $<HTMLInputElement>('tpTo'), text = box.value.trim();
+    if (!text) { box.focus(); d.flash('Type where this travel day ends first, then Add stop for the next one', true); return; }
+    try {
+      const pl = legs[0].to && legs[0].to.name === text ? legs[0].to : await resolve(text, false);
+      legs[0].nights.push({ ll: pl.ll, name: pl.name, leave: $<HTMLInputElement>('tpTime').value || '08:00' });
+      box.value = '';
+      renderPlan(); setStatus('Type where the next day ends (or your destination).');
+      box.focus();
+    } catch (err) { d.flash((err as Error).message, true); }
+  });
+  for (const id of ['tpFrom', 'tpTo']) $(id).addEventListener('input', () => { $('tpBackFrom').textContent = ($<HTMLInputElement>('tpTo').value.trim() || 'your destination').split(',')[0]; });
+  syncRows();
+  $('tpAddBack').addEventListener('click', () => {
+    if (!round()) return;
+    pendingBack = true; syncRows();
+    dlg.querySelector<HTMLInputElement>('[data-tpnnew]')?.focus();
+  });
+  dlg.addEventListener('change', async (e) => {
+    const el = e.target as HTMLInputElement;
+    const ij = (v: string) => v.split(':').map(Number) as [number, number];
+    try {
+      if (el.dataset.tpnto) {
+        const [i, j] = ij(el.dataset.tpnto);
+        if (!el.value.trim()) { legs[i].nights.splice(j, 1); await nightsChanged(i); return; }
+        const pl = await resolve(el.value, false);
+        legs[i].nights[j] = { ...legs[i].nights[j], ll: pl.ll, name: pl.name };
+        await nightsChanged(i);
+      } else if (el.dataset.tpnnew) {
+        if (!el.value.trim()) return;
+        const pl = await resolve(el.value, false);
+        legs[1].nights.push({ ll: pl.ll, name: pl.name, leave: $<HTMLInputElement>('tpRTime').value || '09:00' });
+        pendingBack = false;
+        await nightsChanged(1);
+      } else if (el.dataset.tpnday) {
+        const [i, j] = ij(el.dataset.tpnday);
+        legs[i].nights[j].day = el.value || undefined;
+        renderPlan(); syncLegUi(); setStatus();
+      } else if (el.dataset.tpntime) {
+        const [i, j] = ij(el.dataset.tpntime);
+        legs[i].nights[j].leave = el.value || '08:00';
+        renderPlan(); setStatus();
+      }
+    } catch (err) { d.flash((err as Error).message, true); }
+  });
+  dlg.addEventListener('click', async (e) => {
+    const t = e.target as HTMLElement;
+    const rm = t.closest<HTMLElement>('[data-tpnrm]');
+    if (rm) { const [i, j] = rm.dataset.tpnrm!.split(':').map(Number); legs[i].nights.splice(j, 1); await nightsChanged(i); return; }
+    if (t.closest('[data-tpnpendrm]')) { pendingBack = false; syncRows(); }
+  });
   // Nights on the way: a travel day ends there and the next starts in the morning (the route goes through it).
   $('tpPlan').addEventListener('click', async (e) => {
     const t = e.target as HTMLElement;
@@ -927,7 +1051,18 @@ export function initTripPlanner(d: TripDeps) {
     $(id).addEventListener('change', () => { if (legs[0].route && $<HTMLInputElement>('tpTo').value.trim()) void find(); });
   }
   $('tpCorr').addEventListener('change', () => { for (const i of active()) void findRefs(i); });
-  dlg.querySelectorAll('[data-tpprog]').forEach((c) => c.addEventListener('change', () => { for (const i of active()) void findRefs(i); void findStay(); }));
+  // Programs: changes are gathered and searched once, when the list closes (or a moment after the last tick).
+  let progTimer = 0;
+  const progsChanged = () => {
+    $('tpProgLbl').textContent = progLabel(progs());
+    clearTimeout(progTimer);
+    progTimer = window.setTimeout(() => { progTimer = 0; for (const i of active()) void findRefs(i); void findStay(); }, $<HTMLDetailsElement>('tpProgs').open ? 1500 : 0);
+  };
+  dlg.querySelectorAll('[data-tpprog]').forEach((c) => c.addEventListener('change', progsChanged));
+  const setAll = (on: boolean) => { dlg.querySelectorAll<HTMLInputElement>('[data-tpprog]').forEach((c) => { c.checked = on; }); progsChanged(); };
+  $('tpProgAll').addEventListener('click', () => setAll(true));
+  $('tpProgNone').addEventListener('click', () => setAll(false));
+  $('tpProgs').addEventListener('toggle', () => { if (!$<HTMLDetailsElement>('tpProgs').open && progTimer) { clearTimeout(progTimer); progTimer = 0; for (const i of active()) void findRefs(i); void findStay(); } });
   $('tpRadius').addEventListener('change', () => { stayFit = true; void findStay(); });
   $('tpNewOnly').addEventListener('change', draw);
   $('tpRound').addEventListener('change', () => {
@@ -961,7 +1096,8 @@ export function initTripPlanner(d: TripDeps) {
     d.flash(`Saved "${c.name}"`);
   }
   function newTrip() {
-    tripId = ''; legs = [newLeg(), newLeg()]; stay.refs = []; stay.stops = []; dayPlans = {}; cur = 0; fitDone = false;
+    tripId = ''; legs = [newLeg(), newLeg()]; stay.refs = []; stay.stops = []; dayPlans = {}; cur = 0; fitDone = false; pendingBack = false;
+    pendingBack = false;
     $<HTMLInputElement>('tpActive').checked = false;
     for (const id of ['tpName', 'tpFrom', 'tpTo']) $<HTMLInputElement>(id).value = '';
     layer?.clearLayers(); map?.setView([39, -98], 4);
@@ -1013,6 +1149,7 @@ export function initTripPlanner(d: TripDeps) {
     $<HTMLInputElement>('tpDate').value = isoDay(d0); $<HTMLInputElement>('tpTime').value = hm(d0);
     if (tl[1]) { const d1 = new Date(tl[1].depart); $<HTMLInputElement>('tpRDate').value = isoDay(d1); $<HTMLInputElement>('tpRTime').value = hm(d1); }
     dlg.querySelectorAll<HTMLInputElement>('[data-tpprog]').forEach((c) => { c.checked = t.programs.includes(c.dataset.tpprog!); });
+    $('tpProgLbl').textContent = progLabel(progs());
     ensureMap(); fitDone = false; cur = 0; syncLegUi();
     // Fresh routes and references; the saved shaping and stops are kept.
     void Promise.all(active().map((i) => routeLeg(i))).then(() => findStay());

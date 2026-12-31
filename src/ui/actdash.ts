@@ -25,7 +25,8 @@ import { pruneAreas } from '../offlinemaps';
 import { type initPlanner } from './planner';
 import { cachedRef, nearbyRefs, type NearbyRef } from '../spots/refs';
 import { nearbyCurrentHtml, nearbyHtml, refHistory } from './actnearby';
-import L from 'leaflet';
+import type * as L from 'leaflet';
+import { Lf, loadLeaflet } from '../leafletlazy';
 import { type initTripPlanner } from './tripplanner';
 import { cwHelp, showHelp, ssbHelp } from './help';
 import { type ActivateView } from '../activate';
@@ -293,11 +294,10 @@ const plannerDeps: Parameters<typeof initPlanner>[0] = {
   hasVhf: () => !$('#btnSats').classList.contains('gone'),
   showOnMap: (lat, lon, label) => {
     if (D.pane() !== 'map') D.setPane('map');
-    setTimeout(() => {
-      D.ensureMap();
-      if (!D.mappaneUi.map) return;
+    setTimeout(async () => {
+      if (!(await D.mappaneUi.mapReady()) || !D.mappaneUi.map) return;
       D.mappaneUi.map.setView([lat, lon], 12);
-      L.circleMarker([lat, lon], { radius: 7, color: '#fff', weight: 2, fillColor: '#f5a524', fillOpacity: 1 }).bindTooltip(esc(label), { permanent: true, direction: 'top' }).addTo(D.mappaneUi.map);
+      Lf().circleMarker([lat, lon], { radius: 7, color: '#fff', weight: 2, fillColor: '#f5a524', fillOpacity: 1 }).bindTooltip(esc(label), { permanent: true, direction: 'top' }).addTo(D.mappaneUi.map);
       D.flash('Map tiles you look at are kept for use without signal. For the whole area, use Save map for offline in Schedules');
     }, 150);
   },
@@ -326,7 +326,7 @@ const tripDeps: Parameters<typeof initTripPlanner>[0] = {
 let plannerP: Promise<ReturnType<typeof initPlanner>> | null = null, tripP: Promise<ReturnType<typeof initTripPlanner>> | null = null;
 // Schedules and Trips are Activate's tabs: they load the first time, then live in their panels (Close goes back to Log).
 const planner = () => (plannerP ??= import('./planner').then((m) => { const p = m.initPlanner(plannerDeps); p.embed($('#avPlanHost'), () => D.actView.showTab('log')); return p; }));
-const tripPlanner = () => (tripP ??= import('./tripplanner').then((m) => { const t = m.initTripPlanner(tripDeps); t.embed($('#avTripHost'), () => D.actView.showTab('log')); return t; }));
+const tripPlanner = () => (tripP ??= Promise.all([import('./tripplanner'), loadLeaflet()]).then(([m]) => { const t = m.initTripPlanner(tripDeps); t.embed($('#avTripHost'), () => D.actView.showTab('log')); return t; }));
 /** Open Activate on a tab (from another screen too). */
 function toActTab(t: 'plan' | 'trip') {
   if (!$('#shell').classList.contains('actmode')) $('#btnAct').click();

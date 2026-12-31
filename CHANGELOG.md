@@ -3,6 +3,13 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Unreleased
+- **Lighthouses, castles, beaches and pueblos:** WLOTA, ARLHS, WCA (World Castles Award), BOTA (Beaches On The Air) and PPOTA (Pueblos y Parajes) as programs: spots, Nearby (where Spothole has places), NEW LIGHTHOUSE / CASTLE / PUEBLO, activating, their log files and the program information window. Lighthouse numbers match however they were written (USA 640 = USA-640, 1087 = LH-1087).
+- **Trips** search every program Spothole can place (lighthouses, castles, towers, pueblos, IOTA and more), picked from a Programs list with Select all and Deselect all.
+- **Trips: travel days as rows.** Going and Coming back each have a row per day of driving; **+ Add stop** ends the day there and starts the next row from it, with its own leaving date and time.
+- **Licences for Australia and Japan** (Settings → Station → Licence): Australia's Foundation, Standard and Advanced (the ACMA class licence's bands and power) and Japan's 1st to 4th class.
+- **Faster start-up, part 2:** the map library loads the first time a map is shown, and JS8 and the keyboard modes (PSK, RTTY, Olivia, MFSK, THOR, Hell) the first time they're used: the start-up code is another 13% smaller.
+- Deleting a frequency memory asks first.
+- The MSK144 transmit marker sits at 1500 Hz, where MSK144 always transmits (and Q65's where it really goes).
 - **USI islands on Nearby:** islands within about 10 km, closest first, qualified or not, from USI's island map (kept on the device; the apps only).
 - **Towers On The Air (TOTA):** spots (Spothole and cluster comments), Nearby towers, NEW TOWER, activating, the log file for wwtota.com (MY_SIG TOTA), FT8 CQ TOTA and the program information window. TOTA in ADIF is Towers with a tower reference, Tiles with a grid square.
 - **Nearby** lists references closest first.

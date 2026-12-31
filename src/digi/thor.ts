@@ -9,13 +9,8 @@
 // fldigi's Hilbert filter and IF).
 import { ConvEncoder, Interleave, MFSK_VARICODE, variBits, Viterbi } from './mfsk';
 
-export interface ThorMode { name: string; sr: number; symlen: number; ds: number }
-export const THOR_MODES: Record<string, ThorMode> = {
-  THOR8: { name: 'THOR8', sr: 8000, symlen: 1024, ds: 2 },
-  THOR11: { name: 'THOR11', sr: 11025, symlen: 1024, ds: 1 },
-  THOR16: { name: 'THOR16', sr: 8000, symlen: 512, ds: 1 },
-  THOR22: { name: 'THOR22', sr: 11025, symlen: 512, ds: 1 },
-};
+import { THOR_MODES, type ThorMode } from './kbdmodes';
+export { THOR_MODES, type ThorMode };
 const NT = 18, PATHS = 5, EXTONES = 9, BASEF = 1500;
 const VARIDEC = new Map(MFSK_VARICODE.map((v, i) => [v, i]));
 const toneSpacing = (m: ThorMode) => m.sr * m.ds / m.symlen;

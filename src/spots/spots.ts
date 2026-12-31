@@ -3,7 +3,7 @@
 // Extra sources (e.g. HOTA) plug in through SpotSource.
 import { httpGetJson } from '../platform';
 
-import { canonRef, PROGRAMS } from '../programs';
+import { canonRef, NORMALIZED_REFS, PROGRAMS } from '../programs';
 export { PROGRAMS };
 /**
  * Programs with no spotting site of their own: their spots are DX cluster spots that name them in the comment
@@ -62,7 +62,7 @@ export function normalizeSpothole(raw: Raw): Spot | null {
       const o = (r ?? {}) as Raw;
       const id = String(o.id ?? o.ref ?? '');
       const act = o.activity ? String(o.activity) : o.sig ? String(o.sig) : undefined;
-      return id ? [{ id: act === 'USI' ? canonRef('USI', id) : id, name: o.name ? String(o.name) : undefined, sig: act }] : [];
+      return id ? [{ id: act && NORMALIZED_REFS.has(act) ? canonRef(act, id) : id, name: o.name ? String(o.name) : undefined, sig: act }] : [];
     })
     : [];
   const primary = acts.find((a) => PROGRAMS.includes(a)) ?? acts[0];

@@ -3,7 +3,8 @@
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerSrc from 'maplibre-gl/dist/maplibre-gl-worker.mjs?raw';
-import L from 'leaflet';
+import type * as L from 'leaflet';
+import { Lf } from './leafletlazy';
 import { maplibreGL } from '@maplibre/maplibre-gl-leaflet';
 import { loadCached } from './mapstore';
 import { cacheKey, OFM, styleUrl, type MapStyle } from './offlinemaps';

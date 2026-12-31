@@ -8,11 +8,8 @@
 // 45-bit traceback. The front end (a complex mixer and low-pass instead of fldigi's Hilbert and band-pass filters)
 // and the AFC are DitDahDeck's own. Pictures (MFSKpic) aren't supported.
 const SR = 8000;
-export interface MfskMode { name: 'MFSK16' | 'MFSK32'; symlen: number; basetone: number; tones: number; depth: number; preamble: number }
-export const MFSK_MODES: Record<string, MfskMode> = {
-  MFSK16: { name: 'MFSK16', symlen: 512, basetone: 64, tones: 16, depth: 10, preamble: 107 },
-  MFSK32: { name: 'MFSK32', symlen: 256, basetone: 32, tones: 16, depth: 10, preamble: 107 },
-};
+import { MFSK_MODES, type MfskMode } from './kbdmodes';
+export { MFSK_MODES, type MfskMode };
 const SYMBITS = 4, K = 7, POLY1 = 0x6d, POLY2 = 0x4f;
 
 // IZ8BLY's varicode (fldigi mfskvaricode.cxx varidecode[]): each character's code, trailing "00" included.
