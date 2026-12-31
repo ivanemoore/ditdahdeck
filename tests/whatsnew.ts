@@ -23,6 +23,11 @@ ok(real.length === 1 && real[0].items.length > 5, `the real changelog's Next ver
   ok(s2.length === 1, 'Unreleased counts as the new version');
   ok(headlines(s2, 3).join('|') === 'Frequency memories|CW contest mode|Plain item', `the notice's short list: new things first, headlines only (${headlines(s2, 3).join('|')})`);
   ok(headlines(s2, 4)[3] === 'a bug', 'fixes after, without "Fixed:"');
+  {
+    const s3 = changesSince('## 1.1.0\nSince 1.0.0:\n- Fixes from a review: ARLHS look-ups.\n- **Lighthouses and castles:** WLOTA and WCA.\n- **Trips:** travel days.\n', '1.0.0', '1.1.0');
+    const h = headlines(s3, 3).join('|');
+    ok(h === 'Lighthouses and castles|Trips|Fixes from a review', `a "Fixes from a review" line goes after the new things, and a heading's colon is left off (${h})`);
+  }
 }
 console.log(fail ? `\n${fail} failed` : "\nAll what's new tests passed");
 process.exit(fail ? 1 : 0);

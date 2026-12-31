@@ -2,6 +2,20 @@
 
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
+## Unreleased
+- **Mac review:** scrolling on a Mac trackpad tunes, zooms and pans a step per bit of scrolling, not one per event (a gentle swipe tuned dozens of steps and sent the radio a burst of frequencies); a mouse wheel is still a step per notch.
+- The waterfall's help line has a line of its own under the controls (it was squeezed to a couple of words in a small window), with the whole text as its tooltip.
+- Menus that cut their choice short now show it whole: the Digital mode menu in the top bar ("Olivia / Contestia", "MFSK / THOR", "SSTV (receive)"), Settings → Station → Licence, the alert sounds and "Play alerts on", and the theme.
+- Shortcut hints say ⌘Z and ⌘-click on the Mac (Ctrl+Z, Ctrl+click elsewhere), not "Cmd/Ctrl".
+- The desktop window opens no bigger than the screen (a size saved on a big monitor no longer opens past the edges of a laptop's screen).
+- The Mac's microphone permission says what the audio is for (FT8, CW, JS8, RTTY, SSTV and the other digital modes).
+- CW practice: "Drill my weakest letters" and "Tone (Hz)" fit on one line.
+- In a short window (a 13" MacBook's, say) the RTTY, PSK and Olivia send line stays above the log bar: the waterfall gives up some height instead.
+- The CW keyboard line has no scroll bar under it (one showed on a Mac with a mouse).
+- Spot me with nothing being activated offers to open Activate (it pointed to Settings, where that no longer is).
+- "Program", not "programme", in the activation files window and Settings, like everywhere else.
+- The update notice lists new things before fixes, without stray colons.
+
 ## 1.1.0
 Since 1.0.0:
 - Fixes from a review: ARLHS lights are looked up as Spothole writes them (USA 640), so their names show; a beach name is accepted for BOTA without a "not found"; the map draws everything waiting (Heard me, worked grids) when it first loads; F1–F5 no longer play a voice message on SSB (the voice keyer is off for now) and the contest hints no longer mention it; the Trips rows line up.

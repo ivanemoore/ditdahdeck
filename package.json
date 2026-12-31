@@ -17,6 +17,7 @@
     "android:release": "npm run android:sync && cd android && ./gradlew bundleRelease",
     "test:browser": "tsx tests/browser.ts",
     "test:layout": "tsx tests/layout.ts",
+    "test:macfit": "tsx tests/macfit.ts",
     "windows": "npm run build && electron-builder --win",
     "linux": "npm run build && electron-builder --linux"
   },
@@ -68,7 +69,7 @@
       "category": "public.app-category.utilities",
       "hardenedRuntime": true,
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "DitDahDeck listens to your radio's audio for FT8 and CW decoding.",
+        "NSMicrophoneUsageDescription": "DitDahDeck listens to your radio's audio to decode FT8, CW, JS8, RTTY, SSTV and the other digital modes.",
         "NSLocationUsageDescription": "DitDahDeck can set your grid square from your current location.",
         "NSLocationWhenInUseUsageDescription": "DitDahDeck can set your grid square from your current location.",
         "NSLocalNetworkUsageDescription": "DitDahDeck talks to logging programs (WSJT-X, JS8Call, PoLo), rig-control servers (rigctld, FLRig, fldigi) and network radios on your local network."

@@ -3,6 +3,7 @@
 import { icon } from './icons';
 import { startTour, toursHtml } from './tour';
 import { openWhatsNew } from './updatebar';
+const MOD = /Mac|iPhone|iPad/.test(navigator.platform) || /Mac OS/.test(navigator.userAgent) ? '⌘' : 'Ctrl+';
 
 export interface HelpRow { ico: string; text: string }
 export interface HelpSection { id: string; title: string; rows?: HelpRow[]; html?: string; note?: string }
@@ -95,7 +96,7 @@ function topSections(mode: 'ssb' | 'cw'): HelpSection[] {
     ] },
     { id: 'logbar', title: 'Log bar', rows: [
       { ico: tb('Enter') + tb('Log'), text: 'Log the QSO. <b>Esc</b> clears; <b>/</b> or <b>c</b> jumps to the call.' },
-      { ico: tb('Undo'), text: 'For 15 seconds after logging, editing or deleting (Cmd/Ctrl+Z too).' },
+      { ico: tb('Undo'), text: `For 15 seconds after logging, editing or deleting (${MOD}Z too).` },
     ] },
     { id: 'activate', title: 'Activate page', rows: [
       { ico: ib('help'), text: 'This help.' },

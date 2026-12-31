@@ -1,3 +1,4 @@
+import { sideways, WheelSteps } from '../wheelsteps';
 import { drawScaleBase } from '../ui/freqscale';
 import { touchZoom } from '../ui/touchzoom';
 import { icon } from '../ui/icons';
@@ -1500,12 +1501,19 @@ export function initFt8(deps: Ft8Deps) {
     setView(a - f * next, next);
   }
   const f8Touch = touchZoom(wf, { zoom: zoomStep, pan: (share) => setView(fLo - share * fSpan, fSpan) });
+  // A step per mouse notch or per bit of trackpad scrolling (wheelsteps.ts), not one per event.
+  const zoomW = new WheelSteps(), panW = new WheelSteps();
   wf.addEventListener('wheel', (e) => {
     const side = e.shiftKey ? e.deltaY : e.deltaX;
-    if (Math.abs(side) > Math.abs(e.shiftKey ? 0 : e.deltaY)) { e.preventDefault(); setView(fLo + Math.sign(side) * 0.15 * fSpan, fSpan); return; }
-    if (Math.abs(e.deltaY) < 1) return;
+    if (Math.abs(side) > Math.abs(e.shiftKey ? 0 : e.deltaY)) {
+      e.preventDefault();
+      const n = panW.step(sideways(e));
+      if (n) setView(fLo - n * 0.15 * fSpan, fSpan);
+      return;
+    }
     e.preventDefault();
-    zoomStep(e.deltaY < 0 ? 1 : -1, e.clientX);
+    const n = zoomW.step(e);
+    for (let i = 0; i < Math.abs(n); i++) zoomStep(n > 0 ? 1 : -1, e.clientX);
   }, { passive: false });
   function fit() {
     const dpr = window.devicePixelRatio || 1;

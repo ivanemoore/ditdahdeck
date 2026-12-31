@@ -486,6 +486,19 @@ async function main() {
       ok(await pg.isVisible('#privMark'), `outside a General's phone/data privileges: marked beside the frequency (${await pg.getAttribute('#privMark', 'title')})`);
       await pg.click('#freq'); await pg.fill('.freqedit', '14.074'); await pg.press('.freqedit', 'Escape'); await pg.waitForTimeout(600);
       ok(!(await pg.isVisible('.freqedit')) && /^0?14010/.test((await pg.textContent('#freq'))!.replace(/\D/g, '')), 'Esc leaves the frequency as it was');
+      // Scrolling over a digit: a trackpad swipe (40 small events) moves a few steps, not 40 (Mac review, Dec 2026).
+      {
+        const khz = () => pg.evaluate(() => Number((document.getElementById('freq')!.textContent ?? '').replace(/\D/g, '')) / 1000);
+        const before = await khz();
+        await pg.evaluate(() => { for (let i = 0; i < 40; i++) document.querySelector<HTMLElement>('#freq .d[data-place="1000"]')!.dispatchEvent(new WheelEvent('wheel', { deltaY: -3, deltaMode: 0, bubbles: true, cancelable: true })); }); // (the digits are redrawn as it tunes)
+        await pg.waitForTimeout(1500);
+        const moved = Math.round(await khz() - before);
+        ok(moved >= 3 && moved <= 5, `a trackpad swipe over the kHz digit tunes a few kHz, not 40 (${moved} kHz)`);
+        const b2 = await khz();
+        await pg.evaluate(() => { const d = document.querySelector<HTMLElement>('#freq .d[data-place="1000"]')!; d.dispatchEvent(new WheelEvent('wheel', { deltaY: 3, deltaMode: 1, bubbles: true, cancelable: true })); });
+        await pg.waitForTimeout(1200);
+        ok(Math.round(b2 - (await khz())) === 1, 'and a mouse-wheel notch tunes one step');
+      }
       // Spots outside your privileges: faded with the reason; Spot Filters → Hide leaves them out.
       await pg.evaluate(`window.__setSpots([{ id: 'p1', call: 'N0CW', freqHz: 14020000, mode: 'CW', sig: 'DX', sigs: ['DX'], refs: [], time: Date.now(), source: 'test', comment: '' },
         { id: 'p2', call: 'N0FT', freqHz: 14074000, mode: 'FT8', sig: 'DX', sigs: ['DX'], refs: [], time: Date.now(), source: 'test', comment: '' }])`);
@@ -778,6 +791,11 @@ async function main() {
       pg.once('dialog', (dl) => void dl.accept());
       await pg.click('#memMenu [data-mdel]'); await pg.waitForTimeout(200);
       ok((await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')!).memories?.length)) === 0, 'and OK deletes it');
+      // Spot me with nothing being activated: a button to open Activate (it pointed to Settings, where that no longer is).
+      await pg.evaluate("document.getElementById('btnSpotMe')?.click()"); await pg.waitForTimeout(300);
+      const spGo = await pg.isVisible('#spGoAct');
+      await pg.evaluate("document.getElementById('spGoAct')?.click()"); await pg.waitForTimeout(500);
+      ok(spGo && (await pg.evaluate(() => document.getElementById('shell')!.classList.contains('actmode'))), 'Spot me with nothing activated: Open Activate takes you there');
       await pg.context().close();
     }
     // To chase: ☆ beside a NEW reference adds it; the activation strip's goal follows the programs.

@@ -32,7 +32,8 @@ import { entriesBetween, splitSeriesEvents } from './calendar';
 import { askBatteryExempt, buildFccAndroid, isAndroid, keepingRunning, openUrl, vibrate } from './android';
 import { initStartupNotices } from './ui/startnotices';
 import { initEventsEditor } from './ui/eventseditor';
-import { crashNotice, desktopNotify, initDesktop, macChecks, showChecks } from './desktop';
+import { crashNotice, desktopNotify, initDesktop, macChecks, MOD, showChecks } from './desktop';
+import { WheelSteps } from './wheelsteps';
 import { showKeypad, typedHz } from './ui/keypad';
 import { checkUpdates, noticeUpdated } from './ui/updatebar';
 import { initPhone } from './ui/phone';
@@ -276,7 +277,7 @@ function offerUndo() {
   const e = undoStack.peek();
   if (!e) return;
   b.hidden = false;
-  b.title = `Undo: ${e.label} (Cmd/Ctrl+Z)`;
+  b.title = `Undo: ${e.label} (${MOD}Z)`;
   if (undoTimer) clearTimeout(undoTimer);
   undoTimer = setTimeout(() => { b.hidden = true; }, 15_000);
 }
@@ -349,7 +350,7 @@ function editFreqInline() {
     finish(false);
   });
 }
-freqEl.title = 'Click to type a frequency (MHz or kHz). Scroll or drag a digit up and down to tune by it; ⌘/Ctrl-click a digit to make it the step for the arrow keys.';
+freqEl.title = `Click to type a frequency (MHz or kHz). Scroll or drag a digit up and down to tune by it; ${MOD === '⌘' ? '⌘-click' : 'Ctrl+click'} a digit to make it the step for the arrow keys.`;
 /** CW, data or phone: what you'd be sending now (the radio's mode, and whether you're on the Digital screen). */
 function txKindNow(): TxKind { let bg = false; try { bg = !!bgDigi; } catch { /* not set up yet (start-up) */ } return txKindOf(st.mode, settings.ft8Mode || bg); }
 /** Beside the frequency: a warning when you're outside your privileges for the mode you're in (or the band). */
@@ -380,10 +381,26 @@ async function tuneBy(delta: number) {
   await radio.setFrequency(target).catch((e) => log('err', e.message));
 }
 function setStep(s: number) { step = s; renderFreq(st.freqHz); }
+// Scrolling tunes a step per mouse-wheel notch, or per bit of trackpad scrolling (a Mac trackpad sends dozens of
+// events for one swipe). Steps that come faster than the radio answers add up and go as one frequency.
+const freqWheel = new WheelSteps();
+let wheelTarget = 0, wheelAt = 0, wheelBusy = false;
 freqEl.addEventListener('wheel', (e) => {
   e.preventDefault();
+  if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // a sideways swipe isn't tuning
+  const n = freqWheel.step(e);
+  if (!n || !radio || !st.connected) return;
   const d = (e.target as HTMLElement).closest<HTMLElement>('.d');
-  void tuneBy((e.deltaY < 0 ? 1 : -1) * (d ? Number(d.dataset.place) : step));
+  const place = d ? Number(d.dataset.place) : step;
+  const now = performance.now();
+  if (now - wheelAt > 600 || !wheelTarget) wheelTarget = st.freqHz;
+  wheelAt = now;
+  wheelTarget = Math.round((wheelTarget + n * place) / place) * place;
+  void (async () => {
+    if (wheelBusy) return;
+    wheelBusy = true;
+    try { let sent = -1; while (radio && sent !== wheelTarget) { sent = wheelTarget; await radio.setFrequency(sent).catch((err) => log('err', err.message)); } } finally { wheelBusy = false; }
+  })();
 }, { passive: false });
 // Drag a digit up or down to tune by that digit. On a touch screen, also drag sideways anywhere on the frequency to
 // tune by the step (a little buzz per step), and press and hold for the number pad.
@@ -1825,8 +1842,9 @@ $('#btnSpotMe').addEventListener('click', () => {
         <span class="hint">${esc(cachedRef(a.sig, a.ref)?.name ?? '')}</span></span>
         <span class="hint">${r.ready ? `→ ${esc(r.via)}` : `needs ${esc(r.need ?? '')}`}</span></label>`;
     }).join('') + (settings.spotting.spottedHamOn && settings.spotting.spottedHamKey ? '<p class="hint">Also → Spotted Ham (spottedham.com)</p>' : '')
-    : '<p class="hint">Add what you are activating in ⚙︎ Settings first.</p>';
+    : '<p class="hint">Add what you are activating first: <button type="button" class="mini" id="spGoAct">Open Activate</button></p>';
   ($('#btnSendSpot') as HTMLButtonElement).disabled = !acts.length;
+  document.getElementById('spGoAct')?.addEventListener('click', () => { dlgSpot.close(); if (!$('#shell').classList.contains('actmode')) setActMode(true); });
   dlgSpot.showModal();
 });
 $('#btnSendSpot').addEventListener('click', async () => {

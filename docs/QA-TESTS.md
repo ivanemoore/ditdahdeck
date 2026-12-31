@@ -231,6 +231,10 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | Australia (Foundation/Standard/Advanced) and Japan (1st–4th class): bands, 80 m edges, power, 4th class no CW | `tests/spotpriv.ts` | Dec 2026 |
 | Start-up bundle < 1300 kB; Leaflet, JS8 varicode and the keyboard decoders not in it | `tests/bundle.ts` | Dec 2026 |
 | Reference look-ups use Spothole's spelling (ARLHS USA-640 → USA 640, WLOTA 1087 → LH-1087, USI ME015S → ME015) | `tests/reflookup.ts` | Dec 2026 |
+| Mac sizes (1024×700, 1280×800, 1470×920), in the desktop app: every screen and window checked for cut-off text and menus, wrapped button labels, windows off the screen, controls off the edge | `tests/macfit.ts` (Electron; not in npm test) | Dec 2026 |
+| Mac small window (1024 × 700), RTTY and Olivia: the send line stays above the log bar (the waterfall gives up height) | `tests/layout.ts` | Dec 2026 |
+| What's new notice: fixes after new things; a heading's colon left off | `tests/whatsnew.ts` | Dec 2026 |
+| Scroll steps: a trackpad swipe of 40 small events is a few steps, a mouse notch one, a pause starts afresh, sideways pans | `tests/wheelsteps.ts`, `tests/browser.ts` | Dec 2026 |
 | Trips: every program Spothole can place, in a programs list with Select all / Deselect all | `tests/tripprogs.ts`, `tests/browser.ts` | Dec 2026 |
 | USI on Nearby: the KMZ read, kept for a month, islands closest first with qualified/not | `tests/usiislands.ts` | Dec 2026 |
 | **Manual:** Nearby near a real USI island (desktop and Android) lists it | app | Dec 2026 |

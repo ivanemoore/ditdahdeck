@@ -218,7 +218,7 @@ export function initPractice(d: PracticeDeps) {
         <b class="hint">LICW lessons</b>
         <select id="prLesson" aria-label="LICW lesson">${LICW.map((c) => `<optgroup label="Beginners Carousel ${c.id.slice(2)}">${c.lessons.map((l, i) => `<option value="${c.id}:${i}">${c.id} lesson ${i + 1}: ${l.join(' ')}</option>`).join('')}</optgroup>`).join('')}</select>
         <button type="button" class="sm" id="prLessonGo">Practise this lesson</button>
-        <button type="button" class="sm" id="prWeak" title="A quick drill on the characters you miss most (from your lessons so far)">Warm up on my weakest characters</button>
+        <button type="button" class="sm" id="prWeak" title="A quick drill on the characters you miss most (from your lessons so far)">Drill my weakest letters</button>
         <b class="hint">Made-up QSOs</b>
         <div class="prgen"><button type="button" class="sm" data-gen="pota">POTA</button><button type="button" class="sm" data-gen="ragchew">Ragchew</button><button type="button" class="sm" data-gen="contest">Contest</button><button type="button" class="sm" data-gen="log" title="A made-up QSO with a station from your own log (call, name, state, park)">From my log</button></div>
         <b class="hint">Your key and sound</b>
@@ -229,7 +229,7 @@ export function initPractice(d: PracticeDeps) {
           <div class="prnums">
             <label>WPM <input id="prWpm" type="number" min="5" max="45" /></label>
             <label title="Letters at WPM, gaps as slow as this (Farnsworth)">Spacing <input id="prFw" type="number" min="5" max="45" /></label>
-            <label title="The tone of the QSOs played to you (your own keying uses the sidetone pitch in the CW keyer settings)">Playback tone <input id="prTone" type="number" min="300" max="1200" step="10" /></label>
+            <label title="The tone of the QSOs played to you (your own keying uses the sidetone pitch in the CW keyer settings)">Tone (Hz) <input id="prTone" type="number" min="300" max="1200" step="10" /></label>
           </div>
           <label>Volume <input id="prVol" type="range" min="0" max="1" step="0.05" /></label>
           <p class="hint" id="prKeyHint"></p>

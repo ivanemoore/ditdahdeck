@@ -40,7 +40,7 @@ export const PROG_INFO: Record<string, ProgInfo> = {
     name: 'World Wide Flora & Fauna', what: 'Operate from nature reserves and protected areas around the world.',
     refs: 'National prefix, FF and a number: KFF-1234, GFF-0012.',
     valid: '44 QSOs (they can add up over several activations of the same reference).',
-    rules: ['Be inside the area, and get there lawfully.', 'Each country\'s WWFF programme may add its own rules.'],
+    rules: ['Be inside the area, and get there lawfully.', 'Each country\'s WWFF program may add its own rules.'],
     logs: 'Logs go to WWFF (your national log manager or wwff.co\'s log upload). DitDahDeck makes the ADIF file.',
     awards: 'Activator and hunter awards, national and global.', site: 'https://wwff.co/',
   },

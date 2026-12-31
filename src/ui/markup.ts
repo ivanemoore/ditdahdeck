@@ -441,8 +441,8 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
 <dialog id="dlgPota">
   <form method="dialog">
     <h2 style="margin-top:0" id="potaTitle">Activation log files</h2>
-    <p class="hint">One file per reference per UTC day, in each programme's format: POTA ADIF (CALL@PARK-YYYYMMDD.adi), SOTA CSV V2, WWFF ADIF (CALL@REF YYYYMMDD.adi), and ADIF for the others. Most programmes don't take logs from apps, so upload these files on their websites. Tiles on the Air is the exception: send tile activations straight to Tiles below.</p>
-    <div class="row" style="margin:4px 0 8px"><label>Programme <select id="potaSig"><option value="">All</option></select></label><label title="Which activations to list, by when they were">Show <select id="potaWhen"><option value="recent">Most recent activation</option><option value="24h">Last 24 hours</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="all">All</option></select></label><span class="hint" id="potaCount"></span></div>
+    <p class="hint">One file per reference per UTC day, in each program's format: POTA ADIF (CALL@PARK-YYYYMMDD.adi), SOTA CSV V2, WWFF ADIF (CALL@REF YYYYMMDD.adi), and ADIF for the others. Most programs don't take logs from apps, so upload these files on their websites. Tiles on the Air is the exception: send tile activations straight to Tiles below.</p>
+    <div class="row" style="margin:4px 0 8px"><label>Program <select id="potaSig"><option value="">All</option></select></label><label title="Which activations to list, by when they were">Show <select id="potaWhen"><option value="recent">Most recent activation</option><option value="24h">Last 24 hours</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="all">All</option></select></label><span class="hint" id="potaCount"></span></div>
     <div id="potaList" class="potalist"></div>
     <section id="potaUp" class="potaup">
       <h3>Online logbooks</h3>
@@ -568,7 +568,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     </div>
     <div class="row">
       <label style="width:190px" title="IARU region: decides the band edges, the CW and phone segments and the usual digital frequencies (e.g. PSK and RTTY on 40 m). Auto works it out from your grid.">Region <select id="sRegion"><option value="0">Auto</option><option value="1">1 · Europe, Africa</option><option value="2">2 · the Americas</option><option value="3">3 · Asia, Pacific</option></select></label>
-      <label style="width:230px" title="Before transmitting, DitDahDeck checks you're inside the band in your region and inside what your licence allows: a US class's CW, data and phone segments; for Canada, the UK and New Zealand, the bands your class may use (they don't regulate modes). Outside them it asks first. Another country: pick Other, and only your region's band edges are checked.">Licence <select id="sLicence"><option value="">Other country or not set (band edges)</option>${LICENCE_CHOICES.map((g) => `<optgroup label="${g.country}">${g.ids.map((id) => `<option value="${id}">${licenceName(id)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+      <label style="width:290px" title="Before transmitting, DitDahDeck checks you're inside the band in your region and inside what your licence allows: a US class's CW, data and phone segments; for Canada, the UK, New Zealand, Australia and Japan, the bands (and power) your class may use. Outside them it asks first. Another country: leave it not set, and only your region's band edges are checked.">Licence <select id="sLicence"><option value="">Not set or another country (band edges)</option>${LICENCE_CHOICES.map((g) => `<optgroup label="${g.country}">${g.ids.map((id) => `<option value="${id}">${licenceName(id)}</option>`).join('')}</optgroup>`).join('')}</select></label>
     </div>
     <div id="gridHint" class="gridhint" hidden></div>
     <h3>Self-spotting</h3>
@@ -583,7 +583,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow">Default spot comment <input id="sSpotComment" placeholder="e.g. QRP 5W" /></label>
     </div>
     <div class="row">
-      <label><span><input type="checkbox" id="sClusterOn" /> Spot other programmes on a DX cluster when there's no Spothole key</span></label>
+      <label><span><input type="checkbox" id="sClusterOn" /> Spot other programs on a DX cluster when there's no Spothole key</span></label>
       <label class="grow">Cluster <input id="sClusterHost" placeholder="ve7cc.net" autocomplete="off" /></label>
       <label style="width:90px">Port <input id="sClusterPort" type="number" min="1" max="65535" /></label>
     </div>

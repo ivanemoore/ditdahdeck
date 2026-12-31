@@ -137,7 +137,7 @@ Accounts, Sync & backup, Display, Advanced), with the open page's sections under
   first three months and 50 contacts), Australia (the ACMA class licence: Foundation 10 W on 80 m (3.5–3.7), 40, 15,
   10 m, 2 m and 70 cm; Standard 100 W adds 20 m, 6 m and microwaves; Advanced 400 W, all bands, with Australia's own
   160 m and 80 m edges) and Japan (1st class 1 kW, 2nd 200 W, 3rd 50 W off 30 m and 20 m, 4th 10 W off 30, 20 and
-  17 m and no Morse). Elsewhere pick **Other country or not set**: the band edges only.
+  17 m and no Morse). Elsewhere pick **Not set or another country**: the band edges only.
 - **Radio profiles** remember a whole radio setup (radio, port, power, audio devices, TX level, **Default TX power**
   and **Ask above (W)**…) under a name, such as "Home FT-710" or "Park QMX": type a name in **Save as** and press
   **Save**. Switch with **Radio profile** at the top of Settings → Radio (Settings stays open and shows that radio's
@@ -1077,7 +1077,7 @@ Nothing in practice transmits: the sound comes from your computer or phone, and 
     with 8 WPM spacing, where the club starts.
   - Copy each prompt by keying it back or typing it. Each character shows how often you've had it right, and the
     ones you miss come up more often.
-- **Warm up on my weakest characters:** a quick drill on the characters you miss most (once you've practised a few
+- **Drill my weakest letters:** a quick drill on the characters you miss most (once you've practised a few
   lessons).
 - **Export / Import** (next to Recordings): save the selected recording, or all of them, as a `.ddcw` file to move to
   another device or share with a friend, and add recordings from one.

@@ -345,6 +345,8 @@ $('#kbdLane').addEventListener('click', () => {
   startKbdDecoder(centre);
   flash(`Moved to ${centre} Hz: clear from ${spot.lane.lo} to ${spot.lane.hi} Hz`);
 });
+// The waterfall's help line can be cut short in a small window: its whole text is also its tooltip.
+{ const info = document.getElementById('wfInfo'); if (info) new MutationObserver(() => { info.title = info.textContent ?? ''; }).observe(info, { childList: true, characterData: true, subtree: true }); }
 function startKbdDecoder(hz: number) {
   const seq = ++kbdSeq;
   if (!kbd && wfMode !== 'fldigi') { void loadKbd().then(() => { if (seq === kbdSeq) startKbdDecoder(hz); }); return; }

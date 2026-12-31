@@ -31,12 +31,14 @@ export function changesSince(md: string, from: string, to: string): ChangeSectio
 /** The headline of an item: its first **bold** part ("Fixed: " left off), or its first words. */
 export function headline(item: string): string {
   const b = /\*\*(.+?)\*\*/.exec(item)?.[1] ?? item.split(/[.:]/)[0];
-  return b.replace(/^Fixed:\s*/i, '').replace(/\.$/, '').trim().slice(0, 90);
+  return b.replace(/^Fixed:\s*/i, '').trim().replace(/[.:]$/, '').trim().slice(0, 90);
 }
 /** The first few headlines of what changed, new features before fixes. */
 export function headlines(secs: ChangeSection[], n = 3): string[] {
   const items = secs.flatMap((s) => s.items);
-  const order = [...items.filter((i) => !/^\*\*Fixed/i.test(i)), ...items.filter((i) => /^\*\*Fixed/i.test(i))];
+  // Fixes after the new things ("**Fixed: …**", "Fixes from a review: …").
+  const fix = (i: string) => /^(\*\*)?Fix(ed|es)\b/i.test(i);
+  const order = [...items.filter((i) => !fix(i)), ...items.filter(fix)];
   return order.slice(0, n).map(headline);
 }
 

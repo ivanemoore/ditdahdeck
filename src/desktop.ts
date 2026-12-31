@@ -132,7 +132,7 @@ export function initDesktop(d: DesktopDeps) {
       <ul class="credits">
         <li><b>WSJT-X</b> (Joe Taylor K1JT, Steve Franke K9AN and the WSJT team): the FT8/FT4 and WSPR algorithms DitDahDeck's decoders are derived from (GPL).</li>
         <li><b>OpenStreetMap</b> contributors (map data, ODbL) and <b>Leaflet</b> (maps).</li>
-        <li><b>Spothole</b>, <b>POTA</b>, <b>SOTA</b>, <b>WWFF</b> and the other programmes for spots and reference data.</li>
+        <li><b>Spothole</b>, <b>POTA</b>, <b>SOTA</b>, <b>WWFF</b> and the other programs for spots and reference data.</li>
         <li><b>N0NBH</b> (HamQSL) for band conditions, <b>CelesTrak</b> for satellite orbits, the <b>FCC</b> for the US licence database.</li>
         <li><b>fldigi</b> for the descriptions of the keyboard modes, and everyone who reported bugs and tested.</li>
       </ul>`);

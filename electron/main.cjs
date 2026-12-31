@@ -64,11 +64,13 @@ udp.bind(() => {
 // ---- Window size and place, remembered between launches (only if that spot is still on a screen).
 const stateFile = () => path.join(app.getPath('userData'), 'window.json');
 function loadBounds() {
+  // Never bigger than the screen it opens on (a size saved on a big monitor, then opened on a 13" MacBook's screen).
+  const fit = (b, d = screen.getPrimaryDisplay()) => ({ ...b, width: Math.min(b.width || 1200, d.workArea.width), height: Math.min(b.height || 900, d.workArea.height) });
   try {
     const b = JSON.parse(fs.readFileSync(stateFile(), 'utf8'));
-    const on = screen.getAllDisplays().some((d) => { const a = d.workArea; return b.x < a.x + a.width - 80 && b.x + b.width > a.x + 80 && b.y >= a.y - 10 && b.y < a.y + a.height - 80; });
-    return on ? b : { width: b.width, height: b.height, maximized: b.maximized, fullScreen: b.fullScreen };
-  } catch { return { width: 1200, height: 900 }; }
+    const d = screen.getAllDisplays().find((x) => { const a = x.workArea; return b.x < a.x + a.width - 80 && b.x + b.width > a.x + 80 && b.y >= a.y - 10 && b.y < a.y + a.height - 80; });
+    return d ? fit(b, d) : fit({ width: b.width, height: b.height, maximized: b.maximized, fullScreen: b.fullScreen });
+  } catch { return fit({ width: 1200, height: 900 }); }
 }
 let saveTimer = null;
 function saveBounds() {

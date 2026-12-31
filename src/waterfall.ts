@@ -1,4 +1,5 @@
 import { drawScaleBase } from './ui/freqscale';
+import { sideways, WheelSteps } from './wheelsteps';
 import { onReopen, useRadioAudio, type AudioUse } from './audiohub';
 import type { AnalyserLike } from './analyser';
 // Full-width audio waterfall strip (under the spots, above the log bar).
@@ -118,12 +119,18 @@ export class WaterfallStrip {
     wf.addEventListener('click', pick);
     scale.addEventListener('click', pick);
     // Scroll to zoom (around the pointer when not centring); sideways or with Shift to slide along the audio.
+    // A step per mouse notch or per bit of trackpad scrolling (wheelsteps.ts), not one per event.
+    const zoomW = new WheelSteps(), panW = new WheelSteps();
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       const side = e.shiftKey ? e.deltaY : e.deltaX;
-      if (Math.abs(side) > Math.abs(e.shiftKey ? 0 : e.deltaY)) { if (!this.centre || this.target() == null) this.pan(Math.sign(side) * 0.15); return; }
-      if (Math.abs(e.deltaY) < 1) return;
-      this.zoomBy(e.deltaY < 0 ? 1 : -1, this.hzAt(e.clientX));
+      if (Math.abs(side) > Math.abs(e.shiftKey ? 0 : e.deltaY)) {
+        const n = panW.step(sideways(e));
+        if (n && (!this.centre || this.target() == null)) this.pan(-n * 0.15);
+        return;
+      }
+      const n = zoomW.step(e);
+      for (let i = 0; i < Math.abs(n); i++) this.zoomBy(n > 0 ? 1 : -1, this.hzAt(e.clientX));
     };
     wf.addEventListener('wheel', wheel, { passive: false });
     scale.addEventListener('wheel', wheel, { passive: false });

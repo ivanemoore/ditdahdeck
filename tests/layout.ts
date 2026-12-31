@@ -42,6 +42,8 @@ const BAND_ROOM = `(() => { const l = document.getElementById('f8List'); if (!l 
 const LOG_ONE_ROW = `(() => { const b = document.getElementById('btnLog'), c = document.getElementById('qCall'); if (!b || !b.offsetParent) return []; return Math.abs(b.getBoundingClientRect().top - c.getBoundingClientRect().top) > 12 ? ['the Log button wrapped onto a second row of the log bar'] : []; })()`;
 const SPOTS_FIT = `(() => { const t = document.querySelector('table.spots'), p = document.querySelector('.spots-pane'); if (!t || !t.offsetParent) return []; const tw = t.getBoundingClientRect().width, pw = p.clientWidth; return tw > pw + 2 ? ['the spot table is ' + Math.round(tw) + ' px in a ' + pw + ' px pane: Log and Hide sit out of view'] : []; })()`;
 const PANE_ACROSS_TOP = `(() => { const e = document.querySelector('.map-pane'); if (!e || !e.offsetParent) return ['no map pane']; const r = e.getBoundingClientRect(); return r.width < innerWidth * 0.9 ? ['the map pane is a ' + Math.round(r.width) + ' px strip, not across the top'] : []; })()`;
+/** The keyboard modes' send line stays above the log bar (the waterfall gives up height; Mac review, Dec 2026). */
+const SEND_ABOVE_LOGBAR = `(() => { const lb = document.querySelector('.logbar'); if (!lb || !lb.offsetParent) return []; const top = lb.getBoundingClientRect().top; return [...document.querySelectorAll('.wfstrip.indigi button, .wfstrip.indigi input')].filter((e) => e.offsetParent && e.getBoundingClientRect().bottom > top + 1).slice(0, 3).map((e) => (e.id || e.textContent.trim()) + ' runs under the log bar'); })()`;
 const SCENES: Scene[] = [
   { name: 'desktop main screen', viewport: DESK },
   { name: 'desktop main, map + logbook below', viewport: DESK, steps: [mainMapAndLog], place: 'below' },
@@ -83,6 +85,8 @@ const SCENES: Scene[] = [
   // The Mac (Dec 2026 review): a small window, Split View (half the screen) and a MacBook Air full screen.
   { name: 'Mac small window CW (1024 × 700)', viewport: { width: 1024, height: 700 }, steps: [op('cw')], expect: SPOTS_FIT },
   { name: 'Mac small window main screen (1024 × 700)', viewport: { width: 1024, height: 700 }, expect: SPOTS_FIT },
+  { name: 'Mac small window RTTY (1024 × 700)', viewport: { width: 1024, height: 700 }, steps: [digi('RTTY')], expect: SEND_ABOVE_LOGBAR },
+  { name: 'Mac small window Olivia (1024 × 700)', viewport: { width: 1024, height: 700 }, steps: [digi('OLIVIA')], expect: SEND_ABOVE_LOGBAR },
   { name: 'Mac Split View (735 × 900)', viewport: { width: 735, height: 900 } },
   { name: 'Mac Split View FT8 (735 × 900)', viewport: { width: 735, height: 900 }, steps: [digi('FT8')] },
   // Windows (Dec 2026 review): common laptop screens less the taskbar, and a 1920 × 1080 screen at 150 % scaling.
