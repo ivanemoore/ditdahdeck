@@ -71,10 +71,11 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
   <div class="goalstrip" id="goalStrip" hidden title="Your goals and streak: click for details"></div>
   <div class="actstrip" id="actStrip" hidden>
     <span id="actRefs" class="actrefs"></span>
-    <span class="actcount" title="QSOs today (UTC) for this activation — 10 make a valid POTA activation"><b id="actN">0</b>/10 <i class="actbar"><b id="actBar"></b></i></span>
+    <span class="actcount" id="actCount" title="QSOs today (UTC) for this activation, toward the goal"><b id="actN">0</b>/<span id="actGoal">10</span> <i class="actbar"><b id="actBar"></b></i></span>
     <span class="hint" id="actBands"></span>
     <span class="hint" id="actTimer"></span>
     <span class="hint" id="actLast"></span>
+    <label class="hint actleave" title="Leave by: a reminder 15 minutes before and at the time (a park closing, a ride home). Clear it to turn it off.">⏰ <input type="time" id="actLeave" class="sm" aria-label="Leave by" /> <span id="actLeaveIn"></span></label>
     <span class="hint actbatt" id="actBatt" hidden></span>
     <span class="warn" id="actQueue"></span>
     <button class="sm p2pchip" id="btnP2p" hidden title="Other activators on the air now that you haven't worked on that band today: click to show only them">P2P <b id="p2pN">0</b></button>

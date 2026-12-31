@@ -8,6 +8,7 @@ import { isActivator } from '../spots/hide';
 import { adifMode, type Qso } from '../log/qso';
 import { buildSummary, initSummary, type ActSummary } from './actsummary';
 import { activationGroups, activationOutings } from '../actfiles';
+import { actGoal, hmm, leaveByMs, leaveByStage, respotReason } from '../acttimer';
 import { qsoLatLon } from '../log/logview';
 import { initProp } from './prop';
 import { httpGetText, httpGetJson } from '../platform';
@@ -86,6 +87,17 @@ let lastSelfSpotAt = 0;
 // Whether this activation (these references, this UTC day) has been spotted yet: the button says Spot me until it has.
 const SPOTTED_KEY = 'ditdahdeck.spottedActivation.v1';
 const activationSig = () => `${new Date().toISOString().slice(0, 10)}|${activeRefs(D.settings).map((a) => `${a.sig}:${a.ref.toUpperCase()}`).sort().join(',')}`;
+// When this activation started (for time on site), and its leave-by time: kept with the activation's signature.
+const START_KEY = 'ditdahdeck.actStart.v1';
+function actStart(): { sig: string; at: number; leave?: string; told?: string } {
+  const sig = activationSig();
+  let v: { sig: string; at: number; leave?: string; told?: string } | null = null;
+  try { v = JSON.parse(localStorage.getItem(START_KEY) ?? 'null'); } catch { /* none */ }
+  if (!v || v.sig.split('|')[1] !== sig.split('|')[1] || Date.now() - v.at > 20 * 3_600_000) { v = { sig, at: Date.now() }; try { localStorage.setItem(START_KEY, JSON.stringify(v)); } catch { /* full */ } }
+  return v;
+}
+const setActStart = (v: ReturnType<typeof actStart>) => { try { localStorage.setItem(START_KEY, JSON.stringify(v)); } catch { /* full */ } };
+let toldReason = '', toldAt = 0;
 function markSpotted() { lastSelfSpotAt = Date.now(); try { localStorage.setItem(SPOTTED_KEY, activationSig()); } catch { /* ignore */ } }
 const spottedThisActivation = () => { try { return localStorage.getItem(SPOTTED_KEY) === activationSig(); } catch { return lastSelfSpotAt > 0; } };
 function activationQsos() {
@@ -104,28 +116,50 @@ function renderActStrip() {
   if (!acts.length) return;
   const list = activationQsos();
   $('#actRefs').innerHTML = acts.map((a) => `<span class="sb" style="--c:${D.SIG_COLORS[a.sig] ?? '#8b9bab'}">${esc(a.sig)}</span> <b class="mono">${esc(a.ref)}</b>`).join(' ');
+  const goal = actGoal(acts.map((a) => a.sig));
   $('#actN').textContent = String(list.length);
-  ($('#actBar') as HTMLElement).style.width = `${Math.min(100, list.length * 10)}%`;
-  $('#actBar').classList.toggle('done', list.length >= 10);
+  $('#actGoal').textContent = String(goal);
+  $('#actCount').title = `QSOs today (UTC) for this activation: ${goal} make it count (${[...new Set(acts.map((a) => a.sig))].join(', ')})`;
+  ($('#actBar') as HTMLElement).style.width = `${Math.min(100, (list.length / goal) * 100)}%`;
+  $('#actBar').classList.toggle('done', list.length >= goal);
   const byBand: Record<string, number> = {};
   for (const q of list) { const b = bandOf(q.freqHz)?.name ?? '?'; byBand[b] = (byBand[b] ?? 0) + 1; }
   $('#actBands').textContent = Object.entries(byBand).map(([b, n]) => `${b}m ${n}`).join(' · ');
   const first = list[0] ? Date.parse(list[0].timeOn) : 0;
   const last = list.length ? Date.parse(list[list.length - 1].timeOn) : 0;
   const el = first ? Math.floor((Date.now() - first) / 60_000) : 0;
-  $('#actTimer').textContent = first ? `⏱ ${Math.floor(el / 60)}:${String(el % 60).padStart(2, '0')}` : 'no QSOs yet';
+  const start = actStart();
+  $('#actTimer').textContent = `⏱ ${hmm(Date.now() - start.at)}`;
+  $('#actTimer').title = `On site since ${new Date(start.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${first ? `; first QSO ${el} min ago` : '; no QSOs yet'}`;
+  // Leave by: the countdown, and a reminder 15 minutes before and at the time (once each).
+  const li = $('#actLeave') as HTMLInputElement;
+  if (document.activeElement !== li) li.value = start.leave ?? '';
+  const at = start.leave ? leaveByMs(start.leave) : null;
+  $('#actLeaveIn').textContent = at ? (at > Date.now() ? `in ${hmm(at - Date.now())}` : 'now') : '';
+  const stage = at ? leaveByStage(at, Date.now()) : null;
+  if (stage && start.told !== stage && !(stage === 'soon' && start.told === 'now')) {
+    setActStart({ ...start, told: stage });
+    leaveBar(stage === 'now' ? `Time to go: it's ${start.leave}. QRT ends the activation (log files, uploads and a summary).` : `15 minutes until you planned to leave (${start.leave}).`);
+  }
   $('#actLast').textContent = last ? `last QSO ${ago(Date.now() - last)}` : '';
   const q = queuedSpots();
   updateP2pChip();
   $('#actQueue').textContent = q ? `${q} spot${q === 1 ? '' : 's'} waiting for signal` : '';
   // Nudge: quiet for 10 minutes and no spot in the last 10 minutes.
-  const quiet = Date.now() - Math.max(last, lastSelfSpotAt) > 10 * 60_000;
   const spotted = spottedThisActivation();
+  const me = baseCall(D.settings.myCall || '').toUpperCase();
+  const mine = me ? D.spots.filter((sp) => baseCall(sp.call).toUpperCase() === me).map((sp) => sp.time) : [];
+  const why = respotReason({ now: Date.now(), qsoTimes: list.map((x) => Date.parse(x.timeOn)), lastSelfSpot: lastSelfSpotAt, myLatestSpot: mine.length ? Math.max(...mine) : null, spotted });
   const rb = $('#btnRespot');
   rb.textContent = spotted ? 'Re-spot' : 'Spot me';
-  rb.classList.toggle('nudge', !spotted || (quiet && D.st.connected));
+  rb.classList.toggle('nudge', !spotted || (!!why && D.st.connected));
   rb.title = !spotted ? 'Spot this activation: choose the frequency, mode and comment'
-    : quiet ? 'Quiet for 10 minutes — spot yourself again?' : 'Spot yourself again on the current frequency';
+    : why ? `Spot yourself again? ${why[0].toUpperCase()}${why.slice(1)}` : 'Spot yourself again on the current frequency';
+  // Say it once when a reason first appears (and not again for 15 minutes).
+  if (spotted && why && D.st.connected && (why.split(' (')[0] !== toldReason || Date.now() - toldAt > 15 * 60_000)) {
+    toldReason = why.split(' (')[0]; toldAt = Date.now();
+    D.flash(`Re-spot? ${why[0].toUpperCase()}${why.slice(1)}`);
+  }
 }
 /** Park-to-park while activating: other activators on bands the radio has, not yet worked on that band today. */
 function updateP2pChip() {
@@ -419,6 +453,7 @@ $('#btnQrt').addEventListener('click', async () => {
     try { await quickSpot(`QRT${n ? ` 73 thanks for ${n} QSOs` : ' 73'}`); } catch (e) { D.log('err', `QRT spot: ${(e as Error).message}`); }
   }
   const today = new Date().toISOString().slice(0, 10);
+  try { localStorage.removeItem(START_KEY); } catch { /* ignore */ } // the next activation starts its own clock
   D.settings.activations = []; save(D.settings); renderActStrip(); D.updateQInfo();
   D.flash('Activation ended');
   // Offer this session's log files (and uploads) straight away.
@@ -436,6 +471,23 @@ async function tryFlushSpots() {
 }
 window.addEventListener('online', () => void tryFlushSpots());
 setInterval(() => void tryFlushSpots(), 60_000);
+setInterval(() => { if (activeRefs(D.settings).length) renderActStrip(); }, 30_000);
+function leaveBar(msg: string) {
+  document.querySelector('.leavebar')?.remove();
+  const bar = document.createElement('div');
+  bar.className = 'updbar leavebar';
+  bar.innerHTML = `<span>⏰ ${esc(msg)}</span><button type="button" class="sm">OK</button>`;
+  bar.querySelector('button')!.addEventListener('click', () => bar.remove());
+  document.body.append(bar);
+  try { navigator.vibrate?.([200, 100, 200]); } catch { /* none */ }
+}
+$('#actLeave').addEventListener('change', () => {
+  const v = ($('#actLeave') as HTMLInputElement).value;
+  const s = actStart();
+  setActStart({ ...s, leave: v || undefined, told: undefined });
+  if (v) D.flash(`A reminder 15 minutes before ${v}, and at ${v}`);
+  renderActStrip();
+});
 
   return {
     activationQsos,

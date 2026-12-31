@@ -2281,3 +2281,6 @@ dialog label.ck input[type=checkbox] { width: auto; margin: 0; flex: none; }
 .memmenu .memrow { display: flex; align-items: center; gap: 4px; }
 .memmenu .memrow .menuitem { flex: 1; justify-content: space-between; }
 .memmenu .memrow.here .menuitem b { color: var(--good); }
+
+.actleave { display: inline-flex; align-items: center; gap: 4px; }
+.actleave input[type=time] { width: auto; min-height: 26px; padding: 0 4px; font-size: 12px; }
