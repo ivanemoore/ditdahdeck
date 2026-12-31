@@ -5,9 +5,9 @@ import { canonRef } from '../programs';
 // filter) and by FT8/FT4 Band activity (the program tag says NEW, and its "New references" filter).
 
 /** Programs whose spots carry references worth collecting (DX, contests, satellites and the like don't). */
-export const REF_PROGRAMS = new Set(['POTA', 'SOTA', 'WWFF', 'WWBOTA', 'LLOTA', 'HOTA', 'GMA', 'HEMA', 'Tiles', 'PARC', 'DTMBA', 'JCC', 'DFCF', 'IIA', 'USI']);
+export const REF_PROGRAMS = new Set(['POTA', 'SOTA', 'WWFF', 'WWBOTA', 'LLOTA', 'HOTA', 'GMA', 'HEMA', 'Tiles', 'PARC', 'DTMBA', 'JCC', 'DFCF', 'IIA', 'USI', 'Towers']);
 
-const NOUN: Record<string, string> = { POTA: 'PARK', SOTA: 'SUMMIT', WWFF: 'WWFF', WWBOTA: 'BUNKER', LLOTA: 'LIGHTHOUSE', HOTA: 'HUT', GMA: 'SUMMIT', HEMA: 'SUMMIT', Tiles: 'TILE', USI: 'ISLAND', IIA: 'ISLAND' };
+const NOUN: Record<string, string> = { POTA: 'PARK', SOTA: 'SUMMIT', WWFF: 'WWFF', WWBOTA: 'BUNKER', LLOTA: 'LIGHTHOUSE', HOTA: 'HUT', GMA: 'SUMMIT', HEMA: 'SUMMIT', Tiles: 'TILE', USI: 'ISLAND', IIA: 'ISLAND', Towers: 'TOWER' };
 /** "NEW PARK", "NEW SUMMIT", "NEW BUNKER"… for the program's tag. */
 export const newRefLabel = (sig: string) => `NEW ${NOUN[sig] ?? sig.toUpperCase()}`;
 

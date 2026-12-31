@@ -2,7 +2,7 @@ import { filterSpots, normalizeSpothole, PROGRAMS } from '../src/spots/spots';
 let fail = 0;
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail++; };
 const sp = (comment: string) => normalizeSpothole({ dx_call: 'I0TEST', freq: 7065000, time: 1766300000, comment, mode: 'SSB' })!;
-ok(PROGRAMS.includes('DTMBA') && PROGRAMS.includes('JCC') && PROGRAMS.includes('DFCF') && PROGRAMS.includes('IIA') && PROGRAMS.includes('USI'), 'in the Programs list');
+ok(PROGRAMS.includes('DTMBA') && PROGRAMS.includes('JCC') && PROGRAMS.includes('DFCF') && PROGRAMS.includes('IIA') && PROGRAMS.includes('USI') && PROGRAMS.includes('Towers'), 'in the Programs list');
 const cases: [string, string][] = [
   ['DTMBA I-1616 RM', 'I-1616 RM'], ['DTMBA-I 889VE +I 063', 'I-0889 VE'], ['DTMBA - I- 1561 RM +I 063', 'I-1561 RM'],
   ['DTMBA 1142RM', 'I-1142 RM'], ['DTMBA I1021VE QSY 20m', 'I-1021 VE'], ['Dtmba I 138ra', 'I-0138 RA'], ['DTMBA I-0087MS CIAO', 'I-0087 MS'],
@@ -26,6 +26,22 @@ for (const [c, ref] of [['USI ME015S Monhegan', 'ME015'], ['usi nc-001', 'NC001'
   const { isNewRef, workedRefs, newRefLabel } = await import('../src/refs/newref');
   const w = workedRefs([{ theirSig: 'USI', theirRef: 'ME015S' }]);
   ok(!isNewRef('ME015', 'USI', { worked: w, haveLog: true }) && isNewRef('ME016S', 'USI', { worked: w, haveLog: true }) && newRefLabel('USI') === 'NEW ISLAND', 'USI: worked ME015S counts for ME015; ME016 is a NEW ISLAND');
+}
+// Towers on the Air: Spothole's "Towers", a cluster comment, ADIF MY_SIG/SIG "TOTA" both ways (a grid square stays Tiles).
+{
+  const t = normalizeSpothole({ dx_call: 'OK1TRA', freq: 7032000, time: 1766300000, comment: '', mode: 'CW', activities: ['Towers'], activity_refs: [{ activity: 'Towers', id: 'OKR-1320' }] })!;
+  ok(t.sig === 'Towers' && t.refs[0].id === 'OKR-1320', `Spothole's Towers spot: ${t.sig} ${t.refs[0]?.id}`);
+  const c = sp('TOTA OKR-1320 rozhledna');
+  ok(c.sigs.includes('Towers') && c.refs.some((r) => r.sig === 'Towers' && r.id === 'OKR-1320'), `"TOTA OKR-1320" → Towers ${c.refs.find((r) => r.sig === 'Towers')?.id}`);
+  ok(!sp('UP 2 OKR-1320').sigs.includes('Towers'), 'a bare reference needs TOTA in the comment');
+  const { canonSig } = await import('../src/programs');
+  ok(canonSig('TOTA', 'OKR-1320') === 'Towers' && canonSig('TOTA', 'DM43cf') === 'Tiles' && canonSig('TOTA') === 'Tiles' && canonSig('towers') === 'Towers', 'TOTA: Towers with a tower reference, Tiles otherwise');
+  const { toAdifRecord } = await import('../src/log/qso');
+  const { parseAdif, adifToQso } = await import('../src/log/adif');
+  const rec = toAdifRecord({ id: 'x', timeOn: '2026-12-31T10:00:00Z', call: 'OK2IH', freqHz: 7032000, mode: 'CW', rstSent: '599', rstRcvd: '599', myCall: 'K7STY', myActs: [{ sig: 'POTA', ref: 'CZ-0001' }, { sig: 'Towers', ref: 'OKR-1320' }], theirSig: 'Towers', theirRef: 'OKR-0001' } as never);
+  ok(/<MY_SIG:4>TOTA /.test(rec) && /<MY_SIG_INFO:8>OKR-1320 /.test(rec) && /<SIG:4>TOTA /.test(rec), `ADIF: MY_SIG TOTA with the tower, SIG TOTA (${rec.match(/<MY_SIG[^>]*>[^ ]*|<SIG:[^>]*>[^ ]*/g)?.join(' ')})`);
+  const back = adifToQso(parseAdif(`<CALL:5>OK2IH<QSO_DATE:8>20261231<TIME_ON:4>1000<FREQ:5>7.032<MODE:2>CW<MY_SIG:4>TOTA<MY_SIG_INFO:8>OKR-1320<SIG:4>TOTA<SIG_INFO:6>DM43cf<EOR>`)[0])!;
+  ok(back.mySig === 'Towers' && back.theirSig === 'Tiles', `ADIF import: MY_SIG TOTA + tower → Towers, SIG TOTA + grid → Tiles (${back.mySig}, ${back.theirSig})`);
 }
 const j = sp('JCC 1001 cq');
 ok(j.sig === 'JCC' && j.refs[0].id === '1001', `JCC: ${j.sig} ${j.refs[0]?.id}`);

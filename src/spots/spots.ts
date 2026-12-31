@@ -9,7 +9,7 @@ export { PROGRAMS };
  * Programs with no spotting site of their own: their spots are DX cluster spots that name them in the comment
  * ("DTMBA I-1616 RM", "JCC 1001"), picked out by commentPrograms().
  */
-export const COMMENT_PROGRAMS = ['DTMBA', 'JCC', 'DFCF', 'IIA', 'USI'];
+export const COMMENT_PROGRAMS = ['DTMBA', 'JCC', 'DFCF', 'IIA', 'USI', 'Towers'];
 /** Programs you can't activate yourself (they're kinds of spot, not places). */
 export const SPOT_ONLY_PROGRAMS = ['DXpedition', 'QRP', 'Satellite', 'Contest'];
 
@@ -112,6 +112,9 @@ export function commentPrograms(s: Spot): Spot {
   // USI (US Islands): state + 3 digits, maybe a lake/river/shore letter: "USI ME015S", "USI NC-001". Kept as ME015.
   const us = /\bUSI\b[\s:#.-]*([A-Z]{2})\s*-?\s*(\d{3})[SLR]?\b/.exec(c);
   if (us) add('USI', `${us[1]}${us[2]}`);
+  // Towers on the Air: a tower reference, "TOTA OKR-1320" (or just the reference: the R-prefix form is its own).
+  const tw = /\b([A-Z0-9]{2,3}R)\s*-\s*(\d{4})\b/.exec(c);
+  if (tw && (/\b(TOTA|TOWERS?)\b/.test(c) || s.sigs.includes('Towers'))) add('Towers', `${tw[1]}-${tw[2]}`);
   return s;
 }
 

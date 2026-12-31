@@ -1,3 +1,4 @@
+import { adifSig } from '../programs';
 import { theirActs } from '../refs/newref';
 // QSO model, ADIF output and a small local log (kept as a backup on the device).
 import { bandOf } from '../bands';
@@ -80,7 +81,9 @@ function myFields(q: Qso): string {
   const acts = q.myActs?.length ? q.myActs : q.mySig && q.myRef ? [{ sig: q.mySig, ref: q.myRef }] : [];
   if (!acts.length) return '';
   const of = (sig: string) => acts.filter((a) => a.sig === sig).map((a) => a.ref);
-  let out = f('MY_SIG', acts[0].sig) + f('MY_SIG_INFO', acts[0].ref);
+  // Towers on the Air wants MY_SIG=TOTA with its tower, whatever came first in an n-fer.
+  const first = acts.find((a) => a.sig === 'Towers') ?? acts[0];
+  let out = f('MY_SIG', adifSig(first.sig)) + f('MY_SIG_INFO', first.ref);
   if (of('POTA').length) out += f('MY_POTA_REF', of('POTA').join(','));
   if (of('SOTA').length) out += f('MY_SOTA_REF', of('SOTA')[0]);
   if (of('WWFF').length) out += f('MY_WWFF_REF', of('WWFF')[0]);
@@ -100,7 +103,7 @@ export function toAdifRecord(q: Qso): string {
     const refsOf = (sig: string) => acts.filter((a) => a.sig === sig).map((a) => a.ref);
     const main = x.theirSig || acts[0].sig;
     const own = refsOf(main);
-    let out = f('SIG', main) + f('SIG_INFO', (own.length ? own : acts.map((a) => a.ref)).join(','));
+    let out = f('SIG', adifSig(main)) + f('SIG_INFO', (own.length ? own : acts.map((a) => a.ref)).join(','));
     if (refsOf('POTA').length) out += f('POTA_REF', refsOf('POTA').join(','));
     if (refsOf('SOTA').length) out += f('SOTA_REF', refsOf('SOTA')[0]);
     if (refsOf('WWFF').length) out += f('WWFF_REF', refsOf('WWFF')[0]);

@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Unreleased
+- **Towers On The Air (TOTA):** spots (Spothole and cluster comments), Nearby towers, NEW TOWER, activating, the log file for wwtota.com (MY_SIG TOTA), FT8 CQ TOTA and the program information window. TOTA in ADIF is Towers with a tower reference, Tiles with a grid square.
 - **Nearby** lists references closest first.
 - "Offer a logbook when I start an activation" moved to Settings → Logging → Logbooks.
 - **USI (US Islands Awards Program):** spots (from Spothole and DX cluster comments), NEW ISLAND, logging, activating and spotting, FT8 CQ USI, the program information window and the USI calendar link. ME015S, ME-015 and ME015 count as the same island.

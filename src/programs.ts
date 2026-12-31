@@ -1,18 +1,25 @@
 // Program names, spelled one way everywhere (as Spothole spells them; Tiles on the Air is "Tiles").
 
 /** Program names as Spothole uses them (Tiles on the Air is "Tiles"). */
-export const PROGRAMS = ['POTA', 'SOTA', 'WWFF', 'WWBOTA', 'LLOTA', 'HOTA', 'GMA', 'HEMA', 'Tiles', 'PARC', 'DTMBA', 'JCC', 'DFCF', 'IIA', 'USI', 'DXpedition', 'QRP', 'Satellite', 'Contest'];
+export const PROGRAMS = ['POTA', 'SOTA', 'WWFF', 'WWBOTA', 'LLOTA', 'HOTA', 'GMA', 'HEMA', 'Tiles', 'PARC', 'DTMBA', 'JCC', 'DFCF', 'IIA', 'USI', 'Towers', 'DXpedition', 'QRP', 'Satellite', 'Contest'];
 
-const ALIASES: Record<string, string> = { TOTA: 'Tiles' };
+const ALIASES: Record<string, string> = { WWTOTA: 'Towers', TOWERS: 'Towers' };
+/** A Towers on the Air reference: country prefix with R, and 4 digits (OKR-1320, DLR-0123). */
+export const TOWER_REF = /^[A-Z0-9]{2,3}R-\d{4}$/i;
 
 /**
  * A program name in its usual spelling, whatever the case it was typed, imported or saved in: "TILES" and "tiles"
  * are "Tiles", "pota" is "POTA". Anything else comes back trimmed and in capitals, as programs are written in ADIF.
  */
-export function canonSig(s: string): string {
+export function canonSig(s: string, ref?: string): string {
   const t = String(s ?? '').trim(), u = t.toUpperCase();
+  // "TOTA" is Towers on the Air in ADIF (MY_SIG=TOTA, as wwtota.com asks), but older DitDahDeck logs and settings used it
+  // for Tiles on the Air: a tower reference (OKR-1320) says Towers; anything else stays Tiles.
+  if (u === 'TOTA') return ref && ref.split(',').every((r) => TOWER_REF.test(r.trim())) ? 'Towers' : 'Tiles';
   return ALIASES[u] ?? PROGRAMS.find((p) => p.toUpperCase() === u) ?? u;
 }
+/** A program's name in ADIF SIG / MY_SIG: Towers on the Air is "TOTA" there (wwtota.com's log upload); the rest as they are. */
+export const adifSig = (sig: string) => (sig === 'Towers' ? 'TOTA' : sig);
 
 /** A reference in its usual form: a Tiles grid square as DM43cf, everything else in capitals. */
 export const canonRef = (sig: string, ref: string): string => {

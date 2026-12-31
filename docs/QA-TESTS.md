@@ -221,6 +221,8 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | Start-up bundle under budget; Q65 codec, MSK144 and SSTV not in it (loaded when used) | `tests/bundle.ts` | Dec 2026 |
 | NanoVNA: SWR/impedance from S11, scan and the older sweep/data 0 way, best match, 2:1 range, wide sweeps in pieces; in the app with a pretend NanoVNA (connect, sweep, save, compare) | `tests/nanovna.ts`, `tests/browser.ts` | Dec 2026 |
 | **Manual:** a real NanoVNA-H4 (NanoVNA-D and DipStick) and NanoVNA-F V2 (stock, and DipStick test build) sweep, on the Mac and on Android | NanoVNA | Dec 2026 |
+| Towers On The Air: Spothole and cluster spots, TOTA → Towers/Tiles by reference, ADIF MY_SIG/SIG TOTA both ways | `tests/programs.ts` | Dec 2026 |
+| **Manual:** upload a DitDahDeck Towers log file at wwtota.com | wwtota.com | Dec 2026 |
 | USI: from cluster comments and Spothole, kept as state + number, worked ME015S counts for ME015, NEW ISLAND | `tests/programs.ts` | Dec 2026 |
 | **Manual:** a USI self-spot through Spothole and through a DX cluster shows on Spothole as USI | Spothole | Dec 2026 |
 | Nearby: references closest first | `tests/spotting.ts` | Dec 2026 |

@@ -95,6 +95,15 @@ export const PROG_INFO: Record<string, ProgInfo> = {
     awards: 'Chaser and activator awards by number of islands and states (Worked All States\' Islands, Honor Roll…), on the honor system.',
     site: 'https://usislands.org/', rulesUrl: 'https://usislands.org/rules-and-program-information/',
   },
+  Towers: {
+    name: 'Towers On The Air (TOTA)', what: 'Lookout towers and viewpoints, started in the Czech Republic and now in about 25 countries, mostly in Europe.',
+    refs: 'Country prefix with R and a number: OKR-1320 (Czech Republic), DLR-0123 (Germany), OMR-0045 (Slovakia).',
+    valid: '13 QSOs on HF (3 on VHF) for the activator awards.',
+    rules: ['Operate from the tower or within 200 m of it.', 'Exchange call, report, name and QTH (and the tower\'s reference); no repeater QSOs, satellites are fine.', 'Calling: "CQ TOTA" on CW, "TOTA call" on phone; 7.032 / 7.118 MHz and 145.525 MHz.'],
+    logs: 'Upload the ADIF log at wwtota.com (register first). DitDahDeck makes the file with MY_SIG TOTA and your tower in MY_SIG_INFO, as it asks.',
+    awards: 'Points for activators and hunters (3 for tower-to-tower), shown at wwtota.com once the activator uploads.',
+    site: 'https://wwtota.com/', rulesUrl: 'https://wwtota.com/rules/',
+  },
   DTMBA: { name: 'DTMBA', what: 'An Italian heritage-site award; spotted on DX clusters with the reference in the comment.', refs: 'As spotted: DTMBA I-1616 RM.' },
 };
 

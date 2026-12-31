@@ -486,6 +486,11 @@ whether you've worked them before.
   Spothole or your DX cluster. Activations aren't reported to USI; the first operation from a new island qualifies it
   (15 QSOs, numbered in advance by the qualifications manager) and is reported with the form on usislands.org. A
   schedule's **Open USI calendar** adds the operation to the USI calendar. FT8 "CQ USI" calls are recognised too.
+- **Towers** (Towers On The Air, wwtota.com): lookout towers, references like OKR-1320. Spots come from Spothole and
+  from DX cluster comments with TOTA and the reference; Nearby lists towers around you. Activate it like any program
+  (from the tower or within 200 m; 13 QSOs on HF, 3 on VHF); the activation log file (Logbook ⋯ → Activation log
+  files) has MY_SIG TOTA and the tower in MY_SIG_INFO, ready for wwtota.com's upload. In ADIF, TOTA with a tower
+  reference reads as Towers, and with a grid square as Tiles on the Air (as older DitDahDeck logs wrote it).
   **DX** at the bottom is for ordinary DX cluster and RBN spots. With **All programs**, DX spots follow "Include DX
   cluster / RBN" in Spot Filters; once you pick specific programs, only spots of those programs show, plus DX spots
   if you tick DX too.

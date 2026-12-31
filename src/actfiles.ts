@@ -6,13 +6,13 @@ import { canonSig } from './programs';
 export interface ActGroup { sig: string; ref: string; date: string; qsos: Qso[] }
 
 /** QSO count each programme needs for a valid activation (shown as a hint). */
-export const ACT_GOALS: Record<string, number> = { POTA: 10, SOTA: 4, WWFF: 44, WWBOTA: 25, LLOTA: 10, HOTA: 10, GMA: 4, HEMA: 4, IOTA: 1, SIOTA: 4, PARC: 10, USI: 1 };
+export const ACT_GOALS: Record<string, number> = { POTA: 10, SOTA: 4, WWFF: 44, WWBOTA: 25, LLOTA: 10, HOTA: 10, GMA: 4, HEMA: 4, IOTA: 1, SIOTA: 4, PARC: 10, USI: 1, Towers: 13 };
 
 /** The references a QSO was logged under. */
 export function actsOf(q: Qso): { sig: string; ref: string }[] {
   // Program names in their usual spelling: a QSO saved as "TILES" still lands in the Tiles uploads.
-  if (q.myActs?.length) return q.myActs.map((a) => ({ ...a, sig: canonSig(a.sig) }));
-  if (q.mySig && q.myRef) return q.myRef.split(',').map((r) => ({ sig: canonSig(q.mySig!), ref: r.trim() })).filter((a) => a.ref);
+  if (q.myActs?.length) return q.myActs.map((a) => ({ ...a, sig: canonSig(a.sig, a.ref) }));
+  if (q.mySig && q.myRef) return q.myRef.split(',').map((r) => ({ sig: canonSig(q.mySig!, r), ref: r.trim() })).filter((a) => a.ref);
   return [];
 }
 
@@ -118,6 +118,8 @@ export function activationFile(g: ActGroup, myCall: string, version: string): Ac
       return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'parc-community.com → upload log' };
     case 'Tiles':
       return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'send to Tiles below, or tilesontheair.com → New Activation' };
+    case 'Towers':
+      return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'wwtota.com → Upload (MY_SIG TOTA; register there first)' };
     case 'LLOTA':
       return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'llota.app → upload log' };
     default:

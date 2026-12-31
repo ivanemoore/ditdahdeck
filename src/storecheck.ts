@@ -28,8 +28,9 @@ export function checkQsos(raw: unknown): { qsos: Qso[]; bad: unknown[]; repaired
     }
     for (const k of ['mode', 'rstSent', 'rstRcvd', 'myCall'] as const) if (!isStr(q[k])) { q[k] = q[k] == null ? '' : String(q[k]); fixed = true; }
     // Program names saved in another case ("TILES" from Put in an activation, before Dec 2026): the usual spelling.
-    for (const k of ['mySig', 'theirSig'] as const) if (isStr(q[k]) && canonSig(q[k]) !== q[k]) q[k] = canonSig(q[k]);
-    for (const k of ['myActs', 'theirActs'] as const) if (Array.isArray(q[k])) q[k] = (q[k] as { sig: string }[]).map((a) => (a && isStr(a.sig) ? { ...a, sig: canonSig(a.sig) } : a));
+    const refOf = { mySig: q.myRef, theirSig: q.theirRef } as Record<string, unknown>;
+    for (const k of ['mySig', 'theirSig'] as const) if (isStr(q[k])) { const c = canonSig(q[k], isStr(refOf[k]) ? refOf[k] as string : undefined); if (c !== q[k]) q[k] = c; }
+    for (const k of ['myActs', 'theirActs'] as const) if (Array.isArray(q[k])) q[k] = (q[k] as { sig: string; ref?: string }[]).map((a) => (a && isStr(a.sig) ? { ...a, sig: canonSig(a.sig, isStr(a.ref) ? a.ref : undefined) } : a));
     ids.add(q.id as string);
     if (fixed) repaired++;
     out.push(q as unknown as Qso);

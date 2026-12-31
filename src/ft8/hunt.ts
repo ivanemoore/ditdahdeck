@@ -60,7 +60,7 @@ export function customMatch(p: Parsed, ctx: HuntCtx, h: CustomHunt, snr?: number
 }
 
 /** FT8 CQ words that mean "I'm activating …" */
-export const PROGRAM_WORDS: Record<string, string> = { POTA: 'POTA', SOTA: 'SOTA', WWFF: 'WWFF', HOTA: 'HOTA', GMA: 'GMA', HEMA: 'HEMA', BOTA: 'WWBOTA', IOTA: 'IOTA', USI: 'USI' };
+export const PROGRAM_WORDS: Record<string, string> = { POTA: 'POTA', SOTA: 'SOTA', WWFF: 'WWFF', HOTA: 'HOTA', GMA: 'GMA', HEMA: 'HEMA', BOTA: 'WWBOTA', IOTA: 'IOTA', USI: 'USI', TOTA: 'Towers' };
 const CONTINENTS = new Set(['NA', 'SA', 'EU', 'AS', 'AF', 'OC', 'AN']);
 
 export interface HuntCtx {
