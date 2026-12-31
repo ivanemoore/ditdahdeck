@@ -142,6 +142,10 @@ wspr.rocks list aren't supported yet:
 9. Winlink
 10. FlexRadio meters and DAX (needs a Flex to test)
 11. Your own alert sounds
+12. Rotator control
+13. Screen reader and colour-blind checks
+14. Other languages
+15. On-air check: MSK144 and Q65 side by side with WSJT-X (a test session at the radio, not code)
 
 Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and Nearby); Settings → Advanced → Diagnostics: separate the USB sound card part (CSS only); JS8 Band activity: order by frequency or by time; Clock check; Dim spots outside your privileges; Station details in each QSO; Type a frequency straight into the display (desktop); Only show the digital modes the active radio can use; Show your privileges on the band map and frequency display; Upload QSOs to HamQTH's logbook; Log to Wavelog; Upload to Ham365 (check how it takes uploads first); Download confirmations on a schedule (eQSL and LoTW); Program information window; New references by band and mode; Event and contest progress where you edit them; Event and contest wrap-up when it ends; Waterfall zoom on the phone and the FT8 waterfall; Transmit watchdog on Android; Hunted lists for other programs; Easier moving around the Digital screen; More than one logbook; Plan a trip with several travel days each way; CW contest / run mode; More JS8 (messages, relays, timed heartbeats); Visual how-tos (guided tours); Licences and band plans for other countries (Canada, UK, New Zealand, US Pacific); What's new after an update; The radio's time-out timer over CAT (FT-710); Frequency memories; Activation timer and reminders; A to-chase list; MSK144 and Q65; MFSK16/32 and THOR built in; SSTV receive.
 
@@ -218,6 +222,18 @@ Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and
   option you choose (Settings → Sync & backup, off unless turned on), since they take space in your Google Drive app
   folder; with it off they stay on the device they were added to, and an alert set to a sound another device doesn't
   have falls back to a built-in one.
+- **Rotator control** (proposed Dec 30). Point a beam at a clicked spot, a call's grid or a place on the map, short or
+  long path, through Hamlib's rotctld (network) or a GS-232-style controller on a serial port (Yaesu, and the many
+  that copy its commands); show where it's pointing on the map, and stop / park buttons.
+- **Screen reader and colour-blind checks** (proposed Dec 30). Go through the app with VoiceOver, TalkBack and NVDA
+  (labels, focus order, announcements for new decodes and alerts), and check the colour-coded parts (spot colours,
+  NEW badges, waterfall palettes, the privilege shading) with colour-blindness simulation; add shapes or text where
+  colour alone carries the meaning.
+- **Other languages** (proposed Dec 30). Every piece of text in the app goes through one table so it can be
+  translated (Spanish, German and Japanese first), with dates, numbers and units in the user's style. A big but steady
+  job; the help and the website after the app itself.
+- **On-air check of MSK144 and Q65** (proposed Dec 30). Run DitDahDeck and WSJT-X side by side on 6 m during a meteor
+  shower and an ionoscatter or Es opening, and compare decodes; anything WSJT-X gets that DitDahDeck misses is a bug.
 - **FlexRadio meters and DAX.** The S-meter and power meter come over the radio's VITA-49 UDP stream, and DAX audio
   over the network would let a Flex work without SmartSDR's DAX; neither is done yet.
 
