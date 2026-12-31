@@ -378,7 +378,7 @@ export interface Ft8Settings {
   huntCustom?: import('./ft8/hunt').CustomHunt;
   huntProgram: string;  // '' = any program (for hunt = activators)
   autoCall: boolean;    // answer matching CQs automatically
-  mode: 'FT8' | 'FT4';
+  mode: 'FT8' | 'FT4' | 'MSK144';
   wfPalette: string;    // waterfall colours (also the Waterfall strip)
   wfBright: number;     // dB added before colouring
   wfContrast: number;   // dB range from dark to bright

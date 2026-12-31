@@ -72,6 +72,8 @@ export const OTHER_FREQS: Record<string, { audioHz: number; dials: Record<string
 /** The table for a Digital-screen mode name (PSK31/63/125 share PSK's). WSPR's is in digi/wspr.ts. */
 export const otherFreqs = (mode: string) => OTHER_FREQS[mode.startsWith('PSK') ? 'PSK' : mode];
 
+/** MSK144 (meteor scatter): WSJT-X's default frequencies. */
+export const MSK144_FREQS: Record<string, number> = { '10': 28_145_000, '6': 50_260_000, '4': 70_230_000, '2': 144_150_000, '1.25': 222_065_000, '70cm': 432_065_000 };
 export const FT4_FREQS: Record<string, number> = {
   '80': 3_575_000, '40': 7_047_500, '30': 10_140_000, '20': 14_080_000, '17': 18_104_000,
   '15': 21_140_000, '12': 24_919_000, '10': 28_180_000, '6': 50_318_000,

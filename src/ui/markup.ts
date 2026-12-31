@@ -362,7 +362,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <select id="qSig" aria-label="Their program"><option value="">—</option>${SIGS.map((x) => `<option>${x}</option>`).join('')}</select>
     <input id="qRef" class="ref" placeholder="Their ref" autocapitalize="characters" autocomplete="off" />
     <input id="qFreq" class="freqin" placeholder="kHz" inputmode="decimal" />
-    <select id="qMode" aria-label="Log mode">${['SSB', 'CW', 'FT8', 'FT4', 'AM', 'FM', 'RTTY', 'PSK31', 'PSK63', 'PSK125', 'OLIVIA', 'CONTESTI', 'HELL', 'MFSK', 'DOMINO', 'THOR', 'THRB', 'MT63', 'JS8', 'JTTY', 'WSPR'].map((m) => `<option>${m}</option>`).join('')}</select>
+    <select id="qMode" aria-label="Log mode">${['SSB', 'CW', 'FT8', 'FT4', 'MSK144', 'AM', 'FM', 'RTTY', 'PSK31', 'PSK63', 'PSK125', 'OLIVIA', 'CONTESTI', 'HELL', 'MFSK', 'DOMINO', 'THOR', 'THRB', 'MT63', 'JS8', 'JTTY', 'WSPR'].map((m) => `<option>${m}</option>`).join('')}</select>
     <label class="rst">S<input id="qSent" inputmode="numeric" /></label>
     <label class="rst">R<input id="qRcvd" inputmode="numeric" /></label>
     <label class="time">UTC<input id="qTime" inputmode="numeric" /></label>

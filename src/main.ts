@@ -1681,7 +1681,7 @@ const ft8 = initFt8({
   onDecoded: (list, mode, slot) => {
     if (settings.udp.sendDecodes) {
       const tms = slot % 86_400_000;
-      for (const d of list) udp.decode({ isNew: true, timeMs: tms, snr: d.snr, dt: (d as { dt?: number }).dt ?? 0, df: d.freq, mode: mode === 'FT4' ? '+' : '~', message: d.msg });
+      for (const d of list) udp.decode({ isNew: true, timeMs: tms, snr: d.snr, dt: (d as { dt?: number }).dt ?? 0, df: d.freq, mode: mode === 'FT4' ? '+' : mode === 'MSK144' ? '&' : '~', message: d.msg });
     }
     if (!settings.psk.upload || !st.connected) return;
     for (const d of list) {
@@ -2180,7 +2180,7 @@ async function pickAlertOutput(choice = settings.alerts.output) {
 void pickAlertOutput();
 navigator.mediaDevices?.addEventListener?.('devicechange', () => void pickAlertOutput());
 
-const LOG_MODES = ['SSB', 'CW', 'FT8', 'FT4', 'AM', 'FM', 'RTTY', 'PSK31', 'JS8', 'JTTY', 'WSPR'];
+const LOG_MODES = ['SSB', 'CW', 'FT8', 'FT4', 'MSK144', 'AM', 'FM', 'RTTY', 'PSK31', 'JS8', 'JTTY', 'WSPR'];
 /** Callbook first, then the offline database. */
 async function lookupAny(call: string): Promise<{ name?: string; qth?: string; state?: string; grid?: string; source?: string } | null> {
   if (settings.lookup.primary !== 'none' && navigator.onLine !== false) {
@@ -2197,7 +2197,7 @@ const callSuggestions = (partial: string) => checkPartial(partial, [...spots.map
 const formDeps = (): QsoFormDeps => ({
   programs: SIGS,
   modes: LOG_MODES,
-  defaultRst: (m) => defaultRst(m === 'FT4' ? 'FT8' : m),
+  defaultRst: (m) => defaultRst(m === 'FT4' || m === 'MSK144' ? 'FT8' : m),
   lookup: lookupAny,
   workedBefore: (call) => {
     const prior = workedWith(call);
@@ -2238,7 +2238,7 @@ function qsoFromFields(f: QsoFields, base?: Qso): Qso | null {
   const t = f.time.replace(/\D/g, '').padStart(4, '0').slice(0, 4);
   const d = /^\d{4}-\d{2}-\d{2}$/.test(f.date) ? f.date : new Date().toISOString().slice(0, 10);
   const timeOn = new Date(`${d}T${t.slice(0, 2)}:${t.slice(2)}:00Z`).toISOString();
-  const rst = defaultRst(f.mode === 'FT4' ? 'FT8' : f.mode);
+  const rst = defaultRst(f.mode === 'FT4' || f.mode === 'MSK144' ? 'FT8' : f.mode);
   const mode = f.mode;
   return {
     ...(base ?? {

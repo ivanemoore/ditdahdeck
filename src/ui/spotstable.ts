@@ -3,7 +3,7 @@ import { distanceMiles, latLonToGrid } from '../geo';
 import { spottedHamSource } from '../spots/spottedham';
 import { bandColor, isFresh, isHot, noteFirstSeen } from '../spots/hot';
 import { baseCall } from '../lookup/callbook';
-import { BANDS, bandOf, FT4_FREQS, FT8_FREQS, otherFreqs } from '../bands';
+import { BANDS, bandOf, FT4_FREQS, MSK144_FREQS, FT8_FREQS, otherFreqs } from '../bands';
 import { applyHide, defaultHide, hideCount, isPotaRef, type HideCtx, type WorkedScope } from '../spots/hide';
 import { dxccOf, loadDxcc } from '../dxcc';
 import { eventsFor, isActive } from '../events';
@@ -537,7 +537,7 @@ $('.spots-pane').addEventListener('click', (e) => {
 /** The Digital screen's mode for a spot, if DitDahDeck runs that mode ('' = not one of ours). */
 function digiModeForSpot(sp: Spot): string {
   const u = sp.mode.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (u === 'FT8' || u === 'FT4' || u === 'RTTY' || u === 'WSPR') return u;
+  if (u === 'FT8' || u === 'FT4' || u === 'MSK144' || u === 'RTTY' || u === 'WSPR') return u;
   if (u.startsWith('RTTY')) return 'RTTY';
   const psk = u.match(/^B?PSK(31|63|125)/);
   if (psk) return `PSK${psk[1]}`;
@@ -566,8 +566,8 @@ async function goToSpot(sp: Spot, r: Radio, m: ReturnType<typeof rigModeForSpot>
     const want = rigInfo(D.settings.rig).dataMode;
     const dataMode: Mode = r.caps.modes.includes(want) ? want : 'USB';
     D.digiRestoringUntil = Date.now() + 2000;
-    if (dm === 'FT8' || dm === 'FT4') {
-      const dials = dm === 'FT4' ? FT4_FREQS : FT8_FREQS;
+    if (dm === 'FT8' || dm === 'FT4' || dm === 'MSK144') {
+      const dials = dm === 'FT4' ? FT4_FREQS : dm === 'MSK144' ? MSK144_FREQS : FT8_FREQS;
       await r.setFrequency(band && dials[band] ? dials[band] : sp.freqHz);
       await r.setMode(dataMode);
       void D.ft8.huntCall(sp.call);

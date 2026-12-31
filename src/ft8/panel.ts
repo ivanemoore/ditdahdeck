@@ -2,7 +2,7 @@ import { drawScaleBase } from '../ui/freqscale';
 import { touchZoom } from '../ui/touchzoom';
 import { icon } from '../ui/icons';
 // FT8 screen: waterfall, band activity, my activity, TX controls, hunting and the automatic QSO sequence.
-import { bandOf, FT4_FREQS, FT8_FREQS, otherFreqs } from '../bands';
+import { bandOf, FT4_FREQS, FT8_FREQS, MSK144_FREQS, otherFreqs } from '../bands';
 import { WSPR_DIALS } from '../digi/wspr';
 import { autoSpot, bestSpot, freeLanes, occupancy, type Lane } from '../digi/lanes';
 import { ageText, Roster, type RosterSort } from './roster';
@@ -65,7 +65,7 @@ const MAX_HZ = 3000;
 export const ft8Html = (programs: string[]) => `
 <section class="ft8" id="ft8View" hidden>
   <div class="f8head">
-    <select id="f8Mode" class="sm f8title" aria-label="Mode"><optgroup label="WSJT"><option>FT8</option><option>FT4</option></optgroup><optgroup label="Keyboard"><option value="PSK31">PSK31</option><option value="PSK63">PSK63</option><option value="PSK125">PSK125</option><option value="RTTY">RTTY</option><option value="OLIVIA" title="Olivia and Contestia: pick which, and the tones/bandwidth, in the menu next to the waterfall">Olivia / Contestia</option><option value="HELL">Feld Hell</option><option value="FLDIGI" title="Any fldigi mode (MFSK, DominoEX, THOR, MT63, Throb…) through a running fldigi">fldigi…</option></optgroup><optgroup label="Messaging"><option value="JS8" title="JS8 (JS8Call's mode): keyboard chat, heartbeats and directed messages in 15-second slots">JS8</option></optgroup><optgroup label="Beacon"><option value="WSPR">WSPR</option></optgroup></select>
+    <select id="f8Mode" class="sm f8title" aria-label="Mode"><optgroup label="WSJT"><option>FT8</option><option>FT4</option><option value="MSK144" title="MSK144: meteor scatter on 6 m and 2 m (15-second periods, the whole period sent, decoded ping by ping)">MSK144</option></optgroup><optgroup label="Keyboard"><option value="PSK31">PSK31</option><option value="PSK63">PSK63</option><option value="PSK125">PSK125</option><option value="RTTY">RTTY</option><option value="OLIVIA" title="Olivia and Contestia: pick which, and the tones/bandwidth, in the menu next to the waterfall">Olivia / Contestia</option><option value="HELL">Feld Hell</option><option value="FLDIGI" title="Any fldigi mode (MFSK, DominoEX, THOR, MT63, Throb…) through a running fldigi">fldigi…</option></optgroup><optgroup label="Messaging"><option value="JS8" title="JS8 (JS8Call's mode): keyboard chat, heartbeats and directed messages in 15-second slots">JS8</option></optgroup><optgroup label="Beacon"><option value="WSPR">WSPR</option></optgroup></select>
     <select id="f8Band" class="sm" aria-label="Band"></select>
     <div class="spacer"></div>
     <span class="hint" id="f8Dt" title="Median time offset (DT) of recent decodes">DT —</span>
@@ -220,7 +220,7 @@ export function initFt8(deps: Ft8Deps) {
   // ---------------- Mode (FT8 / FT4) ----------------
   /** The keyboard or beacon mode in use instead of FT8/FT4 ('' = FT8/FT4). */
   let other = S().other ?? '';
-  const freqs = (): Record<string, number> => (other === 'WSPR' ? WSPR_DIALS : other ? otherFreqs(other)?.dials ?? {} : engine.mode === 'FT4' ? FT4_FREQS : FT8_FREQS);
+  const freqs = (): Record<string, number> => (other === 'WSPR' ? WSPR_DIALS : other ? otherFreqs(other)?.dials ?? {} : engine.mode === 'FT4' ? FT4_FREQS : engine.mode === 'MSK144' ? MSK144_FREQS : FT8_FREQS);
   function syncModeUi() {
     $<HTMLSelectElement>('f8Mode').value = other || engine.mode;
     $('ft8View').classList.toggle('kbdmode', !!other);
@@ -236,7 +236,7 @@ export function initFt8(deps: Ft8Deps) {
   syncModeUi();
   $<HTMLSelectElement>('f8Mode').addEventListener('change', async (e) => {
     const v = (e.target as HTMLSelectElement).value;
-    if (v !== 'FT8' && v !== 'FT4') {
+    if (v !== 'FT8' && v !== 'FT4' && v !== 'MSK144') {
       halt(false);
       if (engine.running) stop();
       other = v; S().other = v; deps.save();
@@ -403,7 +403,7 @@ export function initFt8(deps: Ft8Deps) {
   let energy: Float32Array | null = null;
   let energyBin = 0;
   let lanes: Lane[] = [];
-  const sigWidth = () => (engine.mode === 'FT4' ? 83 : 50);
+  const sigWidth = () => (engine.mode === 'FT4' ? 83 : engine.mode === 'MSK144' ? 2000 : 50);
   function updateLanes() {
     const now = engine.slotOf(engine.now());
     laneSigs = laneSigs.filter((x) => now - x.slot <= 4 * engine.slotMs); // the last minute (FT8), half a minute (FT4)
@@ -1552,7 +1552,7 @@ export function initFt8(deps: Ft8Deps) {
       rowDb[x] = Number.isFinite(db) ? db - floor : NaN;
     }
     // Slot lines on FT8 / FT4 (not the keyboard modes, which use the strip).
-    view.slots = engine.mode === 'FT8' || engine.mode === 'FT4' ? { ms: engine.slotMs, now: () => engine.now() } : null;
+    view.slots = engine.mode === 'FT8' || engine.mode === 'FT4' || engine.mode === 'MSK144' ? { ms: engine.slotMs, now: () => engine.now() } : null;
     view.look = lookFrom(S()); // the Waterfall strip's look menu changes it too
     view.push(rowDb);
     const mean = sum / w;

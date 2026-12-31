@@ -162,7 +162,7 @@ async function quickLookup(call: string): Promise<CallInfo | null> {
 }
 
 function setRstDefaults(force = false) {
-  const d = defaultRst(D.qMode.value === 'FT4' ? 'FT8' : D.qMode.value);
+  const d = defaultRst(D.qMode.value === 'FT4' || D.qMode.value === 'MSK144' ? 'FT8' : D.qMode.value);
   if (force || !D.qSent.value) D.qSent.placeholder = d;
   if (force || !D.qRcvd.value) D.qRcvd.placeholder = d;
 }
@@ -256,7 +256,7 @@ async function logQso() {
   const timeOn = /^\d{4}$/.test(t)
     ? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), Number(t.slice(0, 2)), Number(t.slice(2)))).toISOString()
     : now.toISOString();
-  const rst = defaultRst(mode === 'FT4' ? 'FT8' : mode);
+  const rst = defaultRst(mode === 'FT4' || mode === 'MSK144' ? 'FT8' : mode);
   const q: Qso = {
     id: newId(), timeOn, call, freqHz, mode, submode,
     rstSent: D.qSent.value.trim() || rst, rstRcvd: D.qRcvd.value.trim() || rst,

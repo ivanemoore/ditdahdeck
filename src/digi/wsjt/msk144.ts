@@ -423,10 +423,16 @@ export class Msk144Decoder {
 
 /** Decode a whole recording (12 kHz), block by block as WSJT-X does: every message heard, with its time. */
 export function decodeMsk144(samples: ArrayLike<number>, opts?: Msk144Decoder['opts']): MskDecode[] {
-  const dec = new Msk144Decoder(opts);
+  return decodeMsk144Part(new Msk144Decoder(opts), samples, 0);
+}
+
+/** Decode part of a T/R period (12 kHz samples starting `t0` seconds into it) with a decoder kept for the period. */
+export function decodeMsk144Part(dec: Msk144Decoder, samples: ArrayLike<number>, t0: number): MskDecode[] {
   const out: MskDecode[] = [];
+  const blk = new Float64Array(MSK_BLOCK);
   for (let p = 0; p + MSK_BLOCK <= samples.length; p += MSK_STEP) {
-    const r = dec.decodeBlock(Array.prototype.slice.call(samples, p, p + MSK_BLOCK) as number[], (p + 1) / MSK_RATE);
+    for (let i = 0; i < MSK_BLOCK; i++) blk[i] = samples[p + i];
+    const r = dec.decodeBlock(blk, t0 + (p + 1) / MSK_RATE);
     if (r) out.push(r);
   }
   return out;

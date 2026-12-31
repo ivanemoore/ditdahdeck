@@ -6,6 +6,7 @@ import { nativeAudio, playNative, usbAudioInfo, type NativePlayback } from '../n
 // Decoding uses ft8ts (TypeScript port of WSJT-X, GPL-3.0). Audio is resampled to 12 kHz, the rate the
 // decoder is built for; transmit audio is generated at 12 kHz and played on the chosen output device.
 import type { DecodedMessage, FT8DecoderPool, FT8History, HashCallBook } from '@e04/ft8ts';
+import { msk144Wave, type MskDecode } from '../digi/wsjt/msk144';
 
 // The FT8/FT4 library is loaded the first time it's needed (listening or sending on the Digital screen), so the
 // app opens faster.
@@ -14,7 +15,9 @@ let libP: Promise<Ft8Lib> | null = null;
 export const ft8Lib = () => (libP ??= import('@e04/ft8ts'));
 
 export const SLOT_MS = 15_000;
-export type DigiMode = 'FT8' | 'FT4';
+export type DigiMode = 'FT8' | 'FT4' | 'MSK144';
+/** MSK144 runs at 1500 Hz (its two tones are 1000 and 2000 Hz), as WSJT-X does; the decoder looks ±100 Hz around it. */
+export const MSK_HZ = 1500;
 const FT8_RATE = 12_000;
 const NATIVE_RATE = 48_000;
 
@@ -24,11 +27,15 @@ const NATIVE_RATE = 48_000;
  * quarter of the time (Android: 3 s of FT8, then PTT off).
  */
 export function txWave(L: Pick<Ft8Lib, 'encodeFT8' | 'encodeFT4'>, mode: string, msg: string, rate: number, audioHz: number): Float32Array {
+  // MSK144: the 72 ms frame over and over for the whole period (14.2 s of a 15 s one), at 1500 Hz.
+  if (mode === 'MSK144') { const w = msk144Wave(msg, 14.2, rate, MSK_HZ); if (!w) throw new Error(`MSK144 can't send "${msg}"`); return w; }
   const ft4 = mode === 'FT4';
   return (ft4 ? L.encodeFT4 : L.encodeFT8)(msg, { sampleRate: rate, samplesPerSymbol: Math.round((ft4 ? 576 : 1920) * rate / FT8_RATE), baseFrequency: audioHz });
 }
 // Decoding starts this far into the slot: FT8 signals end at ~13.1 s, FT4 at ~5.5 s.
-const DECODE_AT: Record<DigiMode, number> = { FT8: 13.4, FT4: 5.9 };
+// MSK144 is decoded in two parts (at 7.4 s and 14.3 s), since pings can come at any time in the period.
+const DECODE_AT: Record<DigiMode, number> = { FT8: 13.4, FT4: 5.9, MSK144: 14.3 };
+const MSK_FIRST_S = 7.4;
 const TX_START_S = 0.5;       // FT8 transmissions start 0.5 s into the slot
 
 export interface Ft8Decode extends DecodedMessage { slot: number }
@@ -118,7 +125,7 @@ export class Ft8Engine {
   }
 
   async start(inputId?: string) {
-    void ft8Lib(); // start loading the decoder while the audio opens
+    void ft8Lib(); // start loading the decoder while the audio opens (it also packs messages for MSK144)
     this.stop();
     this.use = await useRadioAudio(inputId ?? '', this.tap);
     this.buildNodes();
@@ -144,6 +151,7 @@ export class Ft8Engine {
     const slot = this.slotOf(t);
     const sec = (t - slot) / 1000;
     this.onTick?.(slot, sec);
+    if (this.mode === 'MSK144' && sec >= MSK_FIRST_S && sec < this.decodeAtS && this.mskFirst !== slot) void this.decodeMskFirst(slot);
     if (sec >= this.decodeAtS && sec < this.slotMs / 1000 && this.lastDecoded !== slot && !this.decoding) void this.decodeSlot(slot);
   }
 
@@ -172,9 +180,49 @@ export class Ft8Engine {
     return (await off.startRendering()).getChannelData(0);
   }
 
+  // ---- MSK144: decoded in a worker, half a period at a time ----
+  private mskWorker: Worker | null = null;
+  private mskJob = 0;
+  private mskFirst = -1;
+  private mskEarly: Promise<MskDecode[]> | null = null;
+  /** The period's audio from `fromS` to now, at 12 kHz and in WSJT-X's 16-bit units, through the MSK144 worker. */
+  private async mskDecode(slot: number, fromS: number): Promise<MskDecode[]> {
+    const raw = this.capture(slot + fromS * 1000);
+    if (raw.length < this.sampleRate * 0.7) return [];
+    const x = await this.to12k(raw, this.sampleRate);
+    const startS = Math.max(fromS, (this.lastChunkMs - slot) / 1000 - raw.length / this.sampleRate);
+    const samples = new Float32Array(x.length);
+    for (let i = 0; i < x.length; i++) samples[i] = x[i] * 32767;
+    if (!this.mskWorker) { const { default: W } = await import('../digi/msk144.worker.ts?worker&inline'); this.mskWorker = new W(); }
+    const w = this.mskWorker!, id = ++this.mskJob;
+    return new Promise<MskDecode[]>((resolve) => {
+      const on = (e: MessageEvent<{ id: number; decodes?: MskDecode[]; error?: string }>) => {
+        if (e.data.id !== id) return;
+        w.removeEventListener('message', on);
+        if (e.data.error) this.onError?.(`MSK144 decode: ${e.data.error}`);
+        resolve(e.data.decodes ?? []);
+      };
+      w.addEventListener('message', on);
+      w.postMessage({ id, slot, samples, t0: startS, rxHz: MSK_HZ, tol: 100, depth: Math.min(3, Math.max(1, this.depth)) as 1 | 2 | 3 }, [samples.buffer]);
+    });
+  }
+  private decodeMskFirst(slot: number) {
+    this.mskFirst = slot;
+    this.mskEarly = this.mskDecode(slot, 0).catch(() => []);
+  }
+  private async decodeMskSlot(slot: number) {
+    const early = this.mskFirst === slot && this.mskEarly ? await this.mskEarly : [];
+    // The second half overlaps the first by one block, so a ping across the join isn't missed.
+    const late = await this.mskDecode(slot, this.mskFirst === slot ? MSK_FIRST_S - 0.6 : 0);
+    const seen = new Set<string>();
+    const all = [...early, ...late].filter((d) => { if (seen.has(d.msg)) return false; seen.add(d.msg); return true; });
+    this.onDecodes?.(slot, all.map((d) => ({ msg: d.msg, snr: d.snr, dt: d.t, freq: d.freq, sync: 0, slot } as Ft8Decode)));
+  }
+
   private async decodeSlot(slot: number) {
     this.decoding = true;
     this.lastDecoded = slot;
+    if (this.mode === 'MSK144') { try { await this.decodeMskSlot(slot); } catch (e) { this.onError?.(`Decode failed: ${(e as Error).message}`); } finally { this.decoding = false; } return; }
     try {
       const raw = this.capture(slot);
       // Started part-way through the slot: too little audio to decode. Still report, so the UI can say so.
