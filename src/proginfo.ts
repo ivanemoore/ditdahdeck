@@ -86,6 +86,15 @@ export const PROG_INFO: Record<string, ProgInfo> = {
   JCC: { name: 'Japan Century Cities', what: 'Japanese cities, each with a number; spotted on DX clusters with the number in the comment.', refs: 'A city number: JCC 1001.' },
   DFCF: { name: 'Diplôme des Châteaux de France', what: 'French castles; spotted on DX clusters with the reference in the comment.', refs: 'Department and a number: DFCF 75-001.' },
   IIA: { name: 'Italian Islands Award', what: 'Italian islands; spotted on DX clusters with the reference in the comment.', refs: 'Province and a number: IIA NA-001.' },
+  USI: {
+    name: 'US Islands Awards Program', what: 'Islands in the 50 states, territories and protectorates: in the sea, lakes and rivers. On the honor system.',
+    refs: 'State and a number: ME015 (shown with S, L or R for shore, lake or river once qualified: ME015S).',
+    valid: 'Any QSO from a qualified island. The first operation from a new island qualifies it: 15 QSOs, one call, numbered in advance by the qualifications manager.',
+    rules: ['Part of the station (radio, antenna, feed line or power) must be on the island; operating from a boat is fine that way.', 'Activations aren\'t reported; a qualification is (the form on usislands.org).', 'Usual frequencies: 14.250–14.260 (the island corridor), 7.250, 21.350, 28.450 MHz on phone.'],
+    logs: 'No logs to send for activations. Report a qualification on usislands.org (Report an Island Qualification). Spot it on a DX cluster or Spothole with "USI ME015" in the comment.',
+    awards: 'Chaser and activator awards by number of islands and states (Worked All States\' Islands, Honor Roll…), on the honor system.',
+    site: 'https://usislands.org/', rulesUrl: 'https://usislands.org/rules-and-program-information/',
+  },
   DTMBA: { name: 'DTMBA', what: 'An Italian heritage-site award; spotted on DX clusters with the reference in the comment.', refs: 'As spotted: DTMBA I-1616 RM.' },
 };
 

@@ -6,7 +6,7 @@ import { canonSig } from './programs';
 export interface ActGroup { sig: string; ref: string; date: string; qsos: Qso[] }
 
 /** QSO count each programme needs for a valid activation (shown as a hint). */
-export const ACT_GOALS: Record<string, number> = { POTA: 10, SOTA: 4, WWFF: 44, WWBOTA: 25, LLOTA: 10, HOTA: 10, GMA: 4, HEMA: 4, IOTA: 1, SIOTA: 4, PARC: 10 };
+export const ACT_GOALS: Record<string, number> = { POTA: 10, SOTA: 4, WWFF: 44, WWBOTA: 25, LLOTA: 10, HOTA: 10, GMA: 4, HEMA: 4, IOTA: 1, SIOTA: 4, PARC: 10, USI: 1 };
 
 /** The references a QSO was logged under. */
 export function actsOf(q: Qso): { sig: string; ref: string }[] {

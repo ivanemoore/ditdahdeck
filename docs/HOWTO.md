@@ -477,8 +477,15 @@ whether you've worked them before.
   goes back to all programs, modes and bands.
 - **Programs ▾** picks which programs to show. Besides POTA, SOTA, WWFF and the rest it has **DTMBA** (an Italian
   award, references like I-1616 RM), **JCC** (Japan Century Cities, city numbers like 1001) and **DFCF** (French
-  castles and fortifications, references like 42044) and **IIA** (Italian Islands Award, references like Q001). These have no spot site of their own, so DitDahDeck finds them
-  in DX cluster spot comments ("DTMBA I-1616 RM", "JCC 1001", "DFCF-42044", "IIA-Q001").
+  castles and fortifications, references like 42044), **IIA** (Italian Islands Award, references like Q001) and
+  **USI** (US Islands Awards Program, references like ME015). These have no spot site of their own, so DitDahDeck finds
+  them in DX cluster spot comments ("DTMBA I-1616 RM", "JCC 1001", "DFCF-42044", "IIA-Q001", "USI ME015S").
+- **USI:** an island is its state and number (ME015); the S, L or R that shows it's a qualified shore, lake or river
+  island (ME015S) is left off, so ME015S, ME-015 and ME015 are the same island (as Spothole has them). Activate one
+  like any program (pick USI on the Activate page): any QSO counts, and **Spot me** sends "USI ME015" through
+  Spothole or your DX cluster. Activations aren't reported to USI; the first operation from a new island qualifies it
+  (15 QSOs, numbered in advance by the qualifications manager) and is reported with the form on usislands.org. A
+  schedule's **Open USI calendar** adds the operation to the USI calendar. FT8 "CQ USI" calls are recognised too.
   **DX** at the bottom is for ordinary DX cluster and RBN spots. With **All programs**, DX spots follow "Include DX
   cluster / RBN" in Spot Filters; once you pick specific programs, only spots of those programs show, plus DX spots
   if you tick DX too.

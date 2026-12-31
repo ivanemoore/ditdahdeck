@@ -167,7 +167,7 @@ const feed = new SpotholeFeed();
 const SIG_COLORS: Record<string, string> = {
   POTA: '#3ddc97', SOTA: '#f5a524', WWFF: '#4cc9f0', WWBOTA: '#b388ff', LLOTA: '#5aa9ff', HOTA: '#ff8fab',
   GMA: '#e9c46a', HEMA: '#c77dff', Tiles: '#90be6d', DX: '#8b9bab',
-  PARC: '#2ec4b6', DTMBA: '#e76f51', JCC: '#f4a6c0', DFCF: '#a8dadc', IIA: '#48cae4', DXpedition: '#ff595e', QRP: '#ffca3a', Satellite: '#8ac926', Contest: '#f15bb5',
+  PARC: '#2ec4b6', DTMBA: '#e76f51', JCC: '#f4a6c0', DFCF: '#a8dadc', IIA: '#48cae4', USI: '#3a86ff', DXpedition: '#ff595e', QRP: '#ffca3a', Satellite: '#8ac926', Contest: '#f15bb5',
 };
 const SIG_COLORS_BASE = { ...SIG_COLORS };
 /** A colour per band for frequencies in the spot list (low bands purple, through blue and green, to red on 6 m). */
@@ -1702,7 +1702,7 @@ placePane();
  * The word for "CQ <word> K7STY DM43". AUTO uses the program you're activating (if it fits FT8's 4 letters).
  * A program word (POTA, SOTA…) when you aren't activating that program asks you to set your activation first.
  */
-const FT8_PROGRAM_WORD: Record<string, string> = { POTA: 'POTA', SOTA: 'SOTA', WWFF: 'WWFF', HOTA: 'HOTA', GMA: 'GMA', HEMA: 'HEMA', WWBOTA: 'BOTA' };
+const FT8_PROGRAM_WORD: Record<string, string> = { POTA: 'POTA', SOTA: 'SOTA', WWFF: 'WWFF', HOTA: 'HOTA', GMA: 'GMA', HEMA: 'HEMA', WWBOTA: 'BOTA', USI: 'USI' };
 async function resolveCqWord(): Promise<string | null> {
   const word = settings.ft8.cqMod.trim().toUpperCase();
   const acts = activeRefs(settings);

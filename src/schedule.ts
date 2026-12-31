@@ -15,6 +15,7 @@ export const SCHEDULE_SITES: Record<string, ScheduleSite> = {
   HOTA: { label: 'cqhota.app', url: 'https://cqhota.app/', how: 'Sign in at cqhota.app and add it there' },
   WWBOTA: { label: 'WWBOTA', url: 'https://wwbota.org/', how: 'Post it where WWBOTA takes alerts (sign in first)' },
   GMA: { label: 'cqgma.org', url: 'https://www.cqgma.org/', how: 'Sign in at cqgma.org and add an alert' },
+  USI: { label: 'USI calendar', url: 'https://usislands.org/request-to-add-an-operation-to-the-usi-calendar/', how: 'Add the operation to the US Islands calendar (a form on usislands.org)' },
   HEMA: { label: 'HEMA', url: 'http://hema.org.uk/', how: 'Post it where HEMA takes alerts' },
   ZLOTA: { label: 'ontheair.nz', url: 'https://ontheair.nz/', how: 'Sign in at ontheair.nz and add an alert' },
   ParksnPeaks: { label: 'ParksnPeaks', url: 'https://parksnpeaks.org/alerts.php', how: 'Sign in at ParksnPeaks and add an alert' },

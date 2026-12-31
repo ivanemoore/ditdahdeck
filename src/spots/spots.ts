@@ -3,13 +3,13 @@
 // Extra sources (e.g. HOTA) plug in through SpotSource.
 import { httpGetJson } from '../platform';
 
-import { PROGRAMS } from '../programs';
+import { canonRef, PROGRAMS } from '../programs';
 export { PROGRAMS };
 /**
  * Programs with no spotting site of their own: their spots are DX cluster spots that name them in the comment
  * ("DTMBA I-1616 RM", "JCC 1001"), picked out by commentPrograms().
  */
-export const COMMENT_PROGRAMS = ['DTMBA', 'JCC', 'DFCF', 'IIA'];
+export const COMMENT_PROGRAMS = ['DTMBA', 'JCC', 'DFCF', 'IIA', 'USI'];
 /** Programs you can't activate yourself (they're kinds of spot, not places). */
 export const SPOT_ONLY_PROGRAMS = ['DXpedition', 'QRP', 'Satellite', 'Contest'];
 
@@ -61,7 +61,8 @@ export function normalizeSpothole(raw: Raw): Spot | null {
       if (typeof r === 'string') return [{ id: r }];
       const o = (r ?? {}) as Raw;
       const id = String(o.id ?? o.ref ?? '');
-      return id ? [{ id, name: o.name ? String(o.name) : undefined, sig: o.activity ? String(o.activity) : o.sig ? String(o.sig) : undefined }] : [];
+      const act = o.activity ? String(o.activity) : o.sig ? String(o.sig) : undefined;
+      return id ? [{ id: act === 'USI' ? canonRef('USI', id) : id, name: o.name ? String(o.name) : undefined, sig: act }] : [];
     })
     : [];
   const primary = acts.find((a) => PROGRAMS.includes(a)) ?? acts[0];
@@ -108,6 +109,9 @@ export function commentPrograms(s: Spot): Spot {
   // IIA (Italian Islands Award, ARI): group letter + 3 digits, "IIA-Q001"; before 2013 province + digits, "IIA-SC001".
   const ii = /\bIIA\b[\s:#.-]*([A-Z]{1,2})\s*-?\s*(\d{3})\b/.exec(c);
   if (ii) add('IIA', `${ii[1]}${ii[2]}`);
+  // USI (US Islands): state + 3 digits, maybe a lake/river/shore letter: "USI ME015S", "USI NC-001". Kept as ME015.
+  const us = /\bUSI\b[\s:#.-]*([A-Z]{2})\s*-?\s*(\d{3})[SLR]?\b/.exec(c);
+  if (us) add('USI', `${us[1]}${us[2]}`);
   return s;
 }
 

@@ -1,12 +1,13 @@
+import { canonRef } from '../programs';
 // New references for every program: a park, summit, island, lighthouse… you haven't worked yet.
 // Worked = in your log for that program (the reference in "their reference"), plus, for POTA, your imported
 // hunted-parks list. Used by the spot list (NEW PARK / NEW SUMMIT… tags and the "references I haven't worked"
 // filter) and by FT8/FT4 Band activity (the program tag says NEW, and its "New references" filter).
 
 /** Programs whose spots carry references worth collecting (DX, contests, satellites and the like don't). */
-export const REF_PROGRAMS = new Set(['POTA', 'SOTA', 'WWFF', 'WWBOTA', 'LLOTA', 'HOTA', 'GMA', 'HEMA', 'Tiles', 'PARC', 'DTMBA', 'JCC', 'DFCF', 'IIA']);
+export const REF_PROGRAMS = new Set(['POTA', 'SOTA', 'WWFF', 'WWBOTA', 'LLOTA', 'HOTA', 'GMA', 'HEMA', 'Tiles', 'PARC', 'DTMBA', 'JCC', 'DFCF', 'IIA', 'USI']);
 
-const NOUN: Record<string, string> = { POTA: 'PARK', SOTA: 'SUMMIT', WWFF: 'WWFF', WWBOTA: 'BUNKER', LLOTA: 'LIGHTHOUSE', HOTA: 'HUT', GMA: 'SUMMIT', HEMA: 'SUMMIT', Tiles: 'TILE' };
+const NOUN: Record<string, string> = { POTA: 'PARK', SOTA: 'SUMMIT', WWFF: 'WWFF', WWBOTA: 'BUNKER', LLOTA: 'LIGHTHOUSE', HOTA: 'HUT', GMA: 'SUMMIT', HEMA: 'SUMMIT', Tiles: 'TILE', USI: 'ISLAND', IIA: 'ISLAND' };
 /** "NEW PARK", "NEW SUMMIT", "NEW BUNKER"… for the program's tag. */
 export const newRefLabel = (sig: string) => `NEW ${NOUN[sig] ?? sig.toUpperCase()}`;
 
@@ -28,10 +29,10 @@ const OWN = new Map(FORMATS);
  * keep all their references.
  */
 export function theirActs(q: RefQso): { sig: string; ref: string }[] {
-  if (q.theirActs?.length) return q.theirActs.map((a) => ({ sig: a.sig, ref: a.ref.trim().toUpperCase() }));
+  if (q.theirActs?.length) return q.theirActs.map((a) => ({ sig: a.sig, ref: a.sig === 'USI' ? canonRef('USI', a.ref) : a.ref.trim().toUpperCase() }));
   if (!q.theirRef) return [];
   const sig = q.theirSig || 'POTA';
-  return q.theirRef.split(',').map((r) => r.trim().toUpperCase()).filter(Boolean).map((ref) => {
+  return q.theirRef.split(',').map((r) => (sig === 'USI' ? canonRef('USI', r) : r.trim().toUpperCase())).filter(Boolean).map((ref) => {
     const own = OWN.get(sig);
     if (!own || own.test(ref) && !(sig === 'POTA' && FORMATS.slice(0, 3).some(([, re]) => re.test(ref)))) return { sig, ref };
     const other = FORMATS.find(([, re]) => re.test(ref));
@@ -69,7 +70,7 @@ export interface NewRefCtx {
 const POTA_REF = /^[A-Z0-9]{1,4}-\d{4,5}$/;
 export function isNewRef(ref: string, sig: string, c: NewRefCtx): boolean {
   if (!REF_PROGRAMS.has(sig) || !ref) return false;
-  const id = ref.trim().toUpperCase();
+  const id = sig === 'USI' ? canonRef('USI', ref) : ref.trim().toUpperCase();
   if (sig === 'POTA') {
     if (!POTA_REF.test(id)) return false;
     const h = c.huntedParks;
