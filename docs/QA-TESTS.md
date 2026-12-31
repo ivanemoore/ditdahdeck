@@ -215,6 +215,8 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | Q65: tones match q65sim; our audio decodes (several signals, AP to MyCall); in the browser too (WebAssembly codec) | `tests/q65.ts`, `tests/browser.ts` | Dec 2026 |
 | **Manual (done Dec 30):** Q65 decodes = WSJT-X's (built from source) on 50 q65sim files, 30A and 60A–D, -18 to -28 dB, with/without Doppler spread; 4 signals in one file; AP MyCall decodes | `/tmp` harness (WSJT-X q65_decode) | Dec 2026 |
 | **Manual:** MSK144 and Q65 on the air (a 6 m opening or meteor shower; an EME or ionoscatter sked), and answering/logging through a QSO | On the air | Dec 2026 |
+| Contest mode on SSB (bar above the log bar, Say: 59 001, logged STX/SRX, serial moves on) and RTTY (bar in the panel, contest macros); report per mode; dupes per mode | `tests/cwcontest.ts`, `tests/browser.ts` | Dec 2026 |
+| **Manual:** an RTTY contest QSO on the air with the contest macros | radio | Dec 2026 |
 | Backup reminder: two weeks without backup or sync, only when the log changed; In a week; Don't remind me | `tests/backupnudge.ts`, `tests/browser.ts` | Dec 2026 |
 | Keyboard shortcuts: list from Help, change one, taken/reserved keys refused | `tests/shortcuts.ts`, `tests/browser.ts` | Dec 2026 |
 | **Manual:** a changed shortcut shows in the Mac/Windows menu bar and works there | desktop app | Dec 2026 |

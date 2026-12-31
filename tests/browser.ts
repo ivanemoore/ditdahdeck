@@ -806,6 +806,29 @@ async function main() {
       }
       await pg.context().close();
     }
+    // Contest mode on SSB and RTTY: the bar follows the panel in use, the exchange follows the mode, and it's logged.
+    {
+      const pg = await page(READY);
+      await pg.click('#btnDemo'); await pg.waitForTimeout(1200);
+      await pg.selectOption('#opMode', 'ssb'); await pg.waitForTimeout(600);
+      ok(!(await pg.isVisible('#ccOn')), 'SSB with contest mode off: no contest bar');
+      await pg.evaluate("const c = document.querySelector('#sContest'); c.checked = true; c.dispatchEvent(new Event('change'))"); await pg.waitForTimeout(300);
+      ok(await pg.evaluate("!!document.querySelector('#contestHost #cwContest')") && await pg.isVisible('#ccNow'), 'SSB: contest mode (Settings → Logging) puts its bar above the log bar');
+      ok(/Say: 59 001/.test((await pg.textContent('#ccNow')) ?? ''), `SSB: what to say (${await pg.textContent('#ccNow')})`);
+      await pg.fill('#qCall', 'N0XYZ'); await pg.fill('#ccRcvd', '123'); await pg.click('#btnLog'); await pg.waitForTimeout(400);
+      const last = await pg.evaluate("JSON.parse(localStorage.getItem('ditdahdeck.log.v1')).at(-1)") as { call: string; stx?: string; srx?: string; mode: string };
+      ok(last?.call === 'N0XYZ' && last.stx === '001' && last.srx === '123' && last.mode === 'SSB', `SSB contest QSO logged with the exchanges (${JSON.stringify(last)})`);
+      ok(/Say: 59 002/.test((await pg.textContent('#ccNow')) ?? ''), 'the serial moves on');
+      await pg.selectOption('#opMode', 'digi'); await pg.waitForTimeout(800);
+      await pg.selectOption('#f8Mode', 'RTTY'); await pg.waitForTimeout(800);
+      ok(await pg.evaluate("!!document.querySelector('#wfStrip #cwContest')"), 'contest bar in the RTTY panel');
+      const mac = await pg.$$eval('#pskMacros button', (b) => b.map((x) => x.textContent).join(','));
+      ok(mac === 'CQ,Exch,TU,AGN', `RTTY: contest macros (${mac})`);
+      await pg.selectOption('#opMode', 'ssb'); await pg.waitForTimeout(400);
+      await pg.uncheck('#ccOn');
+      ok(!(await pg.isVisible('#ccOn')), 'contest off on SSB: the bar goes away');
+      await pg.context().close();
+    }
     // Keyboard shortcuts from Help: the whole list, and changing one (Log the QSO to Ctrl+J).
     {
       const pg = await page(READY);

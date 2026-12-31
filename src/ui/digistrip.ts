@@ -22,6 +22,8 @@ import type { WsprSpot } from '../digi/wsprdec';
 import { nextWsprStart, wattsToDbm, wsprAudio, WSPR_DIALS, WSPR_POWERS, wsprPlan } from '../digi/wspr';
 import { CwDecoder } from '../digi/cwdecode';
 import { CallerWatch, kbdMacros } from '../digi/caller';
+import { DIGI_CONTEST_KEYS, exchangeFor, fmtNr } from '../cwcontest';
+import { expandMacro } from '../settings';
 import { PskReporter } from '../net/pskreporter';
 import { httpGetJson, httpRequest } from '../platform';
 import { distanceMiles, gridToLatLon } from '../geo';
@@ -579,7 +581,17 @@ setInterval(() => {
 }, 300);
 
 // ---- PSK31 transmit ----
-const PSK_MACROS = () => kbdMacros({ myCall: S().myCall, myName: S().myName, myGrid: S().myGrid, call: inp('#qCall').value, theirName: inp('#kbdName').value });
+const PSK_MACROS = () => {
+  const c = S().cwContest;
+  // Contest mode: short RTTY-contest macros with the serial number.
+  if (c?.on) {
+    const call = inp('#qCall').value.trim().toUpperCase(), nr = fmtNr(c.nr);
+    const exch = exchangeFor(expandMacro(c.sent, S(), { NR: nr }), 'digi');
+    return DIGI_CONTEST_KEYS.map((k) => ({ label: k.label, text: expandMacro(k.text, S(), { CALL: call, EXCH: exch, NR: nr }), needsCall: k.text.includes('{CALL}') && !call }));
+  }
+  return kbdMacros({ myCall: S().myCall, myName: S().myName, myGrid: S().myGrid, call: inp('#qCall').value, theirName: inp('#kbdName').value });
+};
+document.addEventListener('ddd-contest', () => renderPskMacros());
 function renderPskMacros() { $('#pskMacros').innerHTML = PSK_MACROS().map((m, i) => `<button class="sm" data-pskm="${i}">${esc(m.label)}</button>`).join(''); }
 $('#pskMacros').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-pskm]');

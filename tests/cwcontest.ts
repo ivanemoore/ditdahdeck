@@ -15,4 +15,12 @@ const log = [q('N0XYZ', '2026-12-30T01:00:00Z', 14_030_000), q('N0ABC', '2026-12
 assert.ok(contestDupe(log, c, 'n0xyz', 14_040_000), 'same call, band, mode since it started: a dupe');
 assert.equal(contestDupe(log, c, 'N0XYZ', 7_030_000), undefined, 'another band: not a dupe');
 assert.equal(contestDupe(log, c, 'N0ABC', 14_030_000), undefined, 'before the contest started: not a dupe');
-console.log('PASS  CW contest mode: presets, serials, dupes, exchange');
+// Every mode: the report in the exchange follows the mode; what's logged as sent leaves it out.
+{
+  const { exchangeFor, modeKind, stxOf } = await import('../src/cwcontest');
+  assert.equal(modeKind('SSB'), 'phone'); assert.equal(modeKind('CW-R'), 'cw'); assert.equal(modeKind('RTTY'), 'digi');
+  assert.equal(exchangeFor('5NN 042', 'phone'), '59 042'); assert.equal(exchangeFor('5NN 042', 'digi'), '599 042'); assert.equal(exchangeFor('5NN AZ', 'cw'), '5NN AZ');
+  assert.equal(stxOf('59 042'), '042'); assert.equal(stxOf('599 AZ'), 'AZ'); assert.equal(stxOf('5NN 7'), '7');
+  assert.ok(contestDupe([q('N0XYZ', '2026-12-30T01:00:00Z', 14_030_000)], c, 'N0XYZ', 14_250_000, 'SSB') === undefined, 'worked on CW, now on SSB: not a dupe');
+}
+console.log('PASS  contest mode: presets, serials, dupes, exchange; the exchange in each mode');

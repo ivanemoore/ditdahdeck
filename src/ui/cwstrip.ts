@@ -1,4 +1,4 @@
-import { CONTEST_KEYS, contestDupe, cwContestPresets, defaultContest, fmtNr, type CwContest } from '../cwcontest';
+import { CONTEST_KEYS, contestDupe, cwContestPresets, defaultContest, exchangeFor, fmtNr, modeKind, stxOf, type CwContest } from '../cwcontest';
 import { expandMacro, save, type CwKeyerSettings, type OpMode, type Settings } from '../settings';
 import { cwDurationMs } from '../radio/ft710';
 import { isRecording, loadClip, playClip, saveClip, startRecording, stopClip, stopRecording } from '../voice';
@@ -104,38 +104,65 @@ function renderMacros() {
 // ---- CW contest / run mode (cwcontest.ts) ----
 const cc = (): CwContest => (D.settings.cwContest ??= defaultContest());
 /** {NR} and {EXCH} in what's sent. */
-function contestVars(): Record<string, string> {
+function contestVars(mode = logMode()): Record<string, string> {
   if (!cc().on) return {};
   const nr = fmtNr(cc().nr);
-  return { NR: nr, EXCH: expandMacro(cc().sent, D.settings, { NR: nr }) };
+  return { NR: nr, EXCH: exchangeFor(expandMacro(cc().sent, D.settings, { NR: nr }), modeKind(mode)) };
+}
+/** The mode QSOs are being logged in (the log bar's). */
+const logMode = () => (document.querySelector('#qMode') as HTMLSelectElement | null)?.value || D.st.mode || 'CW';
+/** The contest bar sits in the panel in use: the CW panel, the voice keyer (SSB) or a keyboard digital mode. */
+function placeContest() {
+  const bar = $('#cwContest');
+  const vis = (sel: string) => { const el = document.querySelector<HTMLElement>(sel); return el && !el.hidden && el.offsetParent !== null ? el : null; };
+  // SSB (no panel of its own): above the log bar, while contest mode is on.
+  const host = vis('#cwStrip') ?? vis('#vkStrip') ?? (document.querySelector('#wfStrip.indigi .kbdwho:not([hidden])') ? vis('#wfStrip') : null)
+    ?? (cc().on && !D.settings.ft8Mode ? $('#contestHost') : $('#cwStrip'));
+  const at = host.id === 'wfStrip' ? host.querySelector('.kbdwho') : null;
+  let moved = false;
+  if (at) { if (bar.nextElementSibling !== at) { at.before(bar); moved = true; } }
+  else if (bar.parentElement !== host) { host.append(bar); moved = true; }
+  if (moved) renderContest();
+}
+{ // Follow the panels as they open and close (their hidden attribute and the Digital screen's class).
+  const mo = new MutationObserver(() => placeContest());
+  for (const sel of ['#cwStrip', '#vkStrip', '#wfStrip', '#wfStrip .kbdwho', '#ft8View', '#shell']) { const el = document.querySelector(sel); if (el) mo.observe(el, { attributes: true, attributeFilter: ['hidden', 'class'] }); }
 }
 function renderContest() {
   const c = cc();
   $('#cwContest').classList.toggle('on', c.on);
   inp('#ccOn').checked = c.on;
+  { const sc = document.querySelector<HTMLInputElement>('#sContest'); if (sc) sc.checked = c.on; }
   const presets = cwContestPresets(D.settings.myState);
   const pick = $('#ccPick') as HTMLSelectElement;
   if (!pick.options.length) pick.innerHTML = `<option value="">My own contest</option>${presets.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}`;
   pick.value = presets.some((p) => p.id === c.contestId) ? c.contestId : '';
-  inp('#ccSent').value = c.sent; inp('#ccNr').value = fmtNr(c.nr);
+  if (document.activeElement !== inp('#ccSent')) inp('#ccSent').value = c.sent;
+  if (document.activeElement !== inp('#ccNr')) inp('#ccNr').value = fmtNr(c.nr);
+  // What to send now, in this mode (on SSB: what to say).
+  const now = $('#ccNow');
+  if (now) now.textContent = c.on ? `${modeKind(logMode()) === 'phone' ? 'Say' : 'Send'}: ${contestVars().EXCH}` : '';
   const n = D.qsos.filter((q) => q.timeOn >= c.since && (!c.contestId || q.contestId === c.contestId)).length;
   $('#ccInfo').textContent = c.on ? `${n} QSO${n === 1 ? '' : 's'} since ${c.since.slice(0, 16).replace('T', ' ')}z` : '';
   renderMacros(); checkDupe();
 }
 function checkDupe() {
   const call = ((document.querySelector('#qCall') as HTMLInputElement | null)?.value ?? '').trim().toUpperCase();
-  const dupe = cc().on && call.length >= 3 ? contestDupe(D.qsos, cc(), call, D.st.freqHz) : undefined;
+  const dupe = cc().on && call.length >= 3 ? contestDupe(D.qsos, cc(), call, D.st.freqHz, logMode()) : undefined;
   $('#ccDupe').hidden = !dupe;
   if (dupe) $('#ccDupe').title = `Worked ${dupe.timeOn.slice(11, 16)}z on this band (${dupe.stx ? `sent ${dupe.stx}` : ''})`;
 }
 // main.ts hands over the log bar after this runs: listen on the element itself.
 (document.querySelector('#qCall') as HTMLInputElement).addEventListener('input', () => { if (cc().on) checkDupe(); });
+document.querySelector('#sContest')?.addEventListener('change', (e) => { inp('#ccOn').checked = (e.target as HTMLInputElement).checked; inp('#ccOn').dispatchEvent(new Event('change')); });
 inp('#ccOn').addEventListener('change', () => {
   const c = cc();
   c.on = inp('#ccOn').checked;
   if (c.on && !inp('#cwEsm').checked) { inp('#cwEsm').checked = true; D.settings.esm = true; } // contest = Enter sends
-  save(D.settings); renderContest();
-  D.flash(c.on ? `Contest mode: F1 CQ, F2 exchange (${expandMacro(c.sent, D.settings, { NR: fmtNr(c.nr) })}), F3 TU; Enter sends and logs` : 'Contest mode off: your macros are back');
+  save(D.settings); placeContest(); renderContest();
+  document.dispatchEvent(new CustomEvent('ddd-contest'));
+  const k = modeKind(logMode());
+  D.flash(c.on ? (k === 'cw' ? `Contest mode: F1 CQ, F2 exchange (${contestVars().EXCH}), F3 TU; Enter sends and logs` : k === 'phone' ? `Contest mode: say ${contestVars().EXCH}; F1–F5 play your voice messages; Enter logs` : `Contest mode: contest macros (CQ, Exch ${contestVars().EXCH}, TU); Enter logs`) : 'Contest mode off');
 });
 $('#ccPick').addEventListener('change', () => {
   const id = ($('#ccPick') as HTMLSelectElement).value, p = cwContestPresets(D.settings.myState).find((x) => x.id === id);
@@ -153,13 +180,15 @@ $('#ccRestart').addEventListener('click', () => {
 function contestFields(): { stx: string; srx?: string; contestId?: string } | null {
   if (!cc().on) return null;
   const v = contestVars();
-  return { stx: v.EXCH.replace(/^(5NN|599)\s*/i, '').trim(), srx: inp('#ccRcvd').value.trim().toUpperCase() || undefined, contestId: cc().contestId || undefined };
+  return { stx: stxOf(v.EXCH), srx: inp('#ccRcvd').value.trim().toUpperCase() || undefined, contestId: cc().contestId || undefined };
 }
 function contestLogged() {
   if (!cc().on) return;
   cc().nr++; inp('#ccRcvd').value = ''; save(D.settings); renderContest();
+  document.dispatchEvent(new CustomEvent('ddd-contest'));
 }
-setTimeout(renderContest, 0); // after main.ts has its QSOs and radio state
+setTimeout(placeContest, 0); // after main.ts has its QSOs and radio state
+(document.querySelector('#qMode') as HTMLSelectElement).addEventListener('change', () => { if (cc().on) renderContest(); });
 // ---- CW "Enter sends message" (ESM), F-keys and repeating CQ ----
 inp('#cwEsm').checked = D.settings.esm;
 inp('#cwEsm').addEventListener('change', () => { D.settings.esm = inp('#cwEsm').checked; save(D.settings); });

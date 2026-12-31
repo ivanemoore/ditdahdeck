@@ -237,12 +237,13 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <label class="hint inl" title="Enter in the call box sends CQ / exchange / TU and logs (N1MM-style). F1–F8 send the macros."><input type="checkbox" id="cwEsm" /> ESM</label>
     <label class="hint inl" title="Send the first macro over and over until you type a call"><input type="checkbox" id="cwRep" /> Repeat CQ every <input id="cwRepSec" class="sm secs" inputmode="numeric" /> s</label>
     <div class="cwcontest" id="cwContest">
-      <label class="hint inl" title="Contest / run mode: the contest's exchange with a serial number that counts up, contest keys on F1–F8, a dupe check, and the exchange logged with each QSO"><input type="checkbox" id="ccOn" /> Contest</label>
+      <label class="hint inl" title="Contest / run mode, in any mode: the contest's exchange with a serial number that counts up, a dupe check, and the exchange logged with each QSO. CW: contest keys on F1–F8. SSB: what to say, and your voice messages on F1–F5. RTTY and other keyboard modes: contest macros"><input type="checkbox" id="ccOn" /> Contest</label>
       <span class="ccbody">
         <select id="ccPick" class="sm" aria-label="Contest"></select>
         <label class="hint inl" title="What you send after their call. {NR} is the serial number; {STATE}, {MYGRID}, {MYNAME} are yours">Send <input id="ccSent" class="sm mono" size="14" /></label>
         <label class="hint inl" title="The next serial number">Nr <input id="ccNr" class="sm mono" size="4" inputmode="numeric" /></label>
         <label class="hint inl" title="What they sent (logged as the received exchange)">Rcvd <input id="ccRcvd" class="sm mono" size="10" autocapitalize="characters" /></label>
+        <b class="ccnow mono" id="ccNow"></b>
         <b class="ccdupe" id="ccDupe" hidden>DUPE</b>
         <span class="hint" id="ccInfo"></span>
         <button type="button" class="sm" id="ccRestart" title="Start the dupe check and serial numbers again (a new contest)">Restart</button>
@@ -359,6 +360,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="cwrxtext mono" id="cwRxText"></div>
   </section>
 
+  <div class="contesthost" id="contestHost"></div>
   <footer class="logbar">
     <input id="qCall" class="call" placeholder="CALLSIGN" autocapitalize="characters" autocomplete="off" spellcheck="false" />
     <div class="qinfo" id="qInfo"><span class="hint">Tap a spot or type a call</span></div>
@@ -622,6 +624,9 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <span class="hint" id="scpNote"></span>
     </div>
     <p class="hint">The US database comes from the FCC's weekly license file (about 170 MB to download, built on this device in a few minutes; it becomes a ~10 MB file). To skip the download on another device, press "Save database file" here, copy the file over and "Import" it there. Offline lookups are used when the online lookup can't be reached. The check-partial list (supercheckpartial.com) has ~50,000 active contest and DX calls worldwide.</p>
+    <h3>Contest mode</h3>
+    <div class="row"><label><span><input type="checkbox" id="sContest" /> Contest mode (any mode)</span></label></div>
+    <p class="hint">The contest's exchange with a serial number that counts up, a dupe check (same call, band and mode) and the exchanges logged with each QSO you log from the log bar. Its bar shows in the CW panel, beside RTTY and the other keyboard modes, and above the log bar on SSB, where it shows what to say. Pick the contest and the exchange there.</p>
     <h3>Logging over UDP (WSJT-X protocol, e.g. Ham2K PoLo)</h3>
     <div class="row">
       <label><span><input type="checkbox" id="sUdpOn" /> Send logged QSOs</span></label>

@@ -958,6 +958,12 @@ Pick **CW** in the SSB / CW / Digital switch at the top.
   worked on this band and mode since the contest started. Each QSO logs both exchanges and the contest (STX, SRX and
   CONTEST_ID in ADIF, ready for a Cabrillo export), and the serial counts up. **Restart** starts the serials and dupes
   again for the next contest.
+- **Contest mode in other modes:** the same contest (serial, exchange, dupe check, logging) works on SSB and in the
+  keyboard digital modes. Turn it on here, beside RTTY (and the other keyboard modes), or in Settings → Logging →
+  Contest mode. On SSB its bar sits above the log bar and shows what to say (**Say: 59 042**: the `5NN` you write
+  becomes 59 on phone and 599 on digital); beside RTTY the macros become **CQ**, **Exch** (the exchange twice),
+  **TU** and **AGN**. Dupes count per band and mode, so a station worked on CW can be worked again on SSB. The serial
+  counts every QSO you log from the log bar while contest mode is on (FT8's own QSOs aren't counted).
 - **CW decode** listens to the radio audio at your CW pitch. **AFC** follows the strongest signal nearby;
   **Squelch** stops it printing noise. Drag the border above it to make the text area taller.
 - **Settings → Radio → CW keyer:** keyer type (iambic paddle, straight key or bug), keyer mode (Iambic A, Iambic B,
