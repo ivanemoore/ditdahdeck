@@ -70,6 +70,7 @@ import { gridToLatLon, latLonToGrid } from './geo';
 import { KIND_LABEL, licenceMaxW, licenceName, privilegeProblem, privilegeRanges, txKindOf, type TxKind } from './privileges';
 import { buildSettingsNav, type SettingsNav } from './ui/settingsnav';
 import { cwHelp, showHelp, ssbHelp } from './ui/help';
+import { setTourScreens } from './ui/tour';
 import { Sidetone } from './cw/sidetone';
 import type { CwRecorder } from './ui/practice';
 import { initRigAuto, opModeKey } from './rigauto';
@@ -680,6 +681,12 @@ setInterval(() => void checkClock(), 6 * 3600_000);
 // Heartbeat for the desktop app's transmit watchdog (electron/main.cjs): transmitting = PTT asked for, or the radio says so.
 if (window.ditdahdeckNative?.txBeat) setInterval(() => window.ditdahdeckNative?.txBeat?.(!!txTimer || (st.connected && st.tx)), 1000);
 // ? help for the screen you're on: SSB or CW (the Digital screen has its own).
+setTourScreens({
+  ssb: () => { if ($('#shell').classList.contains('actmode')) returnFromAct(); if (settings.ft8Mode) setFt8Mode(false, false); void setOpMode('ssb', true); },
+  cw: () => { if ($('#shell').classList.contains('actmode')) returnFromAct(); if (settings.ft8Mode) setFt8Mode(false, false); void setOpMode('cw', true); },
+  digital: () => { if ($('#shell').classList.contains('actmode')) returnFromAct(); if (!settings.ft8Mode) setFt8Mode(true, false); },
+  activate: () => { if (!$('#shell').classList.contains('actmode')) setActMode(true); },
+});
 $('#btnHelp').addEventListener('click', () => showHelp(curOpMode() === 'cw' ? 'CW' : 'SSB', curOpMode() === 'cw' ? cwHelp() : ssbHelp()));
 $('#power').addEventListener('change', (e) => radio?.setPower(Number((e.target as HTMLInputElement).value)));
 $('#power').addEventListener('input', (e) => { $('#powerVal').textContent = `${(e.target as HTMLInputElement).value} W`; });

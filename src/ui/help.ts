@@ -1,6 +1,7 @@
 // Help pages: what every button and icon on a screen does. One window, used by the ? buttons: SSB and CW (the main
 // screen and the Activate page) and Digital (built by the Digital screen, which adds its colour key).
 import { icon } from './icons';
+import { startTour, toursHtml } from './tour';
 
 export interface HelpRow { ico: string; text: string }
 export interface HelpSection { id: string; title: string; rows?: HelpRow[]; html?: string; note?: string }
@@ -20,10 +21,13 @@ export function showHelp(title: string, sections: HelpSection[], at?: string) {
     dlg.addEventListener('click', (e) => {
       const a = (e.target as HTMLElement).closest<HTMLElement>('[data-hgo]');
       if (a) { e.preventDefault(); dlg!.querySelector(`#help-${a.dataset.hgo}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+      const t = (e.target as HTMLElement).closest<HTMLElement>('[data-tourgo]');
+      if (t) { e.preventDefault(); startTour(t.dataset.tourgo!, Number(t.dataset.tourstep ?? 0)); }
     });
   }
   dlg.innerHTML = `<form method="dialog">
     <div class="sumhead"><h2>${icon('help')} ${title}</h2><span class="spacer"></span><button value="close" class="sm">Close</button></div>
+    ${toursHtml()}
     <nav class="helpnav">${sections.map((s) => `<a href="#" data-hgo="${s.id}">${s.title}</a>`).join('')}</nav>
     <div class="helpbody">${sections.map((s) => `<section id="help-${s.id}"><h3>${s.title}</h3>
       ${s.rows ? `<table class="helptab"><tbody>${s.rows.map((r) => `<tr><td>${r.ico}</td><td>${r.text}</td></tr>`).join('')}</tbody></table>` : ''}
