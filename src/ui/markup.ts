@@ -624,6 +624,9 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <span class="hint" id="scpNote"></span>
     </div>
     <p class="hint">The US database comes from the FCC's weekly license file (about 170 MB to download, built on this device in a few minutes; it becomes a ~10 MB file). To skip the download on another device, press "Save database file" here, copy the file over and "Import" it there. Offline lookups are used when the online lookup can't be reached. The check-partial list (supercheckpartial.com) has ~50,000 active contest and DX calls worldwide.</p>
+    <h3>Logbooks</h3>
+    <div class="row"><label><span><input type="checkbox" id="sOfferBooks" /> Offer a logbook when I start an activation</span></label></div>
+    <p class="hint">When you start activating a reference, DitDahDeck offers to make a logbook for it (or use the one already made for that reference and day), so the activation's QSOs are kept together. Logbook ⋯ → Logbooks… makes, renames and deletes them.</p>
     <h3>Contest mode</h3>
     <div class="row"><label><span><input type="checkbox" id="sContest" /> Contest mode (any mode)</span></label></div>
     <p class="hint">The contest's exchange with a serial number that counts up, a dupe check (same call, band and mode) and the exchanges logged with each QSO you log from the log bar. Its bar shows in the CW panel, beside RTTY and the other keyboard modes, and above the log bar on SSB, where it shows what to say. Pick the contest and the exchange there.</p>

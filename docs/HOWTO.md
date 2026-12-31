@@ -1122,7 +1122,7 @@ change its date or its programs and references, log into or delete: a deleted
 logbook's QSOs move to the one you're logging into, they're never deleted with it. Every logbook counts for the stats,
 worked-before, references, awards and the map. ADIF import goes into the logbook you're logging into, export is what's
 shown, and logbooks sync with the rest. Once you use logbooks, starting an activation offers one for it (turn that off
-in Logbooks…).
+in Settings → Logging → Logbooks).
 
 ## 10. After the activation: log files and uploads
 

@@ -240,14 +240,13 @@ $('#btnLbManage').addEventListener('click', () => {
         <p class="hint">${counts.get(b.id) ?? 0} QSOs${what ? ` · for ${esc(what)}` : ''}${b.id === act ? ' · new QSOs go into it' : ''}</p>
         <div class="row">${b.id !== act ? '<button type="button" class="sm" data-use>Log into this one</button>' : ''}${b.id ? '<button type="button" class="sm danger" data-del>Delete…</button>' : ''}</div>
       </div>
-      <label class="ck"><input type="checkbox" class="lbOffer" ${D.settings.offerActBooks ?? (D.settings.logbooks ?? []).length > 0 ? 'checked' : ''} /> <span>Offer a logbook when I start an activation</span></label>
+      <p class="hint">Offering a logbook when an activation starts: Settings → Logging → Logbooks.</p>
       <div class="row"><button type="button" class="sm" data-new>+ New logbook…</button><span class="spacer"></span><button value="ok" class="primary">Done</button></div></form>`;
   };
   draw();
   dlg.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement;
     if (t.classList.contains('lbPick')) { pick = t.value; draw(); return; }
-    if (t.classList.contains('lbOffer')) { D.settings.offerActBooks = t.checked; save(D.settings); return; }
     const b = D.settings.logbooks?.find((x) => x.id === pick);
     if (!b) return;
     if (t.classList.contains('lbRename')) { if (t.value.trim()) { b.name = t.value.trim(); saveBooks(); draw(); } return; }
@@ -296,6 +295,14 @@ $('#btnLbManage').addEventListener('click', () => {
   document.body.append(dlg);
   dlg.showModal();
 });
+// Settings → Logging → Logbooks: offer a logbook when an activation starts (on by default once you have logbooks).
+{
+  const box = document.getElementById('sOfferBooks') as HTMLInputElement | null;
+  const sync = () => { if (box) box.checked = D.settings.offerActBooks ?? (D.settings.logbooks ?? []).length > 0; };
+  sync();
+  document.getElementById('btnSettings')?.addEventListener('click', sync);
+  box?.addEventListener('change', () => { D.settings.offerActBooks = box.checked; save(D.settings); });
+}
 /** Move the selected QSOs to a logbook (or a new one). */
 $('#btnSelBook').addEventListener('click', () => {
   const list = selectedQsos();

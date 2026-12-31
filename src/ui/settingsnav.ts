@@ -48,6 +48,7 @@ export const SECTION_PLACES: { match: RegExp; page: string; title?: string; rese
   { match: /^PSK Reporter/, page: 'digital', reset: true },
   { match: /^Uploads$/, page: 'logging' },
   { match: /^Worked references$/, page: 'logging' },
+  { match: /^Logbooks$/, page: 'logging', reset: true },
   { match: /^Contest mode/, page: 'logging', reset: true },
   { match: /^Logging over UDP/, page: 'logging', reset: true },
   { match: /^Sync between/, page: 'sync', title: 'Sync between devices' },

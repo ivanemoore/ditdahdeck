@@ -134,6 +134,6 @@ export async function nearbyRefs(lat: number, lon: number, programs: string[]): 
     const grid = latLonToGrid(lat, lon);
     out.push({ sig: 'Tiles', ref: grid, name: `Grid square ${grid}`, distM: 0, likely: true, note: 'Your 6-character grid square', lat, lon });
   }
-  // Likely ones first, then by program order, then distance.
-  return out.sort((a, b) => Number(b.likely) - Number(a.likely) || programs.indexOf(a.sig) - programs.indexOf(b.sig) || a.distM - b.distM);
+  // Closest first (your own grid square, distance 0, at the top); the same distance: by program order.
+  return out.sort((a, b) => a.distM - b.distM || programs.indexOf(a.sig) - programs.indexOf(b.sig));
 }

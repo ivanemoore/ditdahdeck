@@ -223,6 +223,7 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | **Manual:** a real NanoVNA-H4 (NanoVNA-D and DipStick) and NanoVNA-F V2 (stock, and DipStick test build) sweep, on the Mac and on Android | NanoVNA | Dec 2026 |
 | USI: from cluster comments and Spothole, kept as state + number, worked ME015S counts for ME015, NEW ISLAND | `tests/programs.ts` | Dec 2026 |
 | **Manual:** a USI self-spot through Spothole and through a DX cluster shows on Spothole as USI | Spothole | Dec 2026 |
+| Nearby: references closest first | `tests/spotting.ts` | Dec 2026 |
 | Backup reminder: two weeks without backup or sync, only when the log changed; In a week; Don't remind me | `tests/backupnudge.ts`, `tests/browser.ts` | Dec 2026 |
 | Keyboard shortcuts: list from Help, change one, taken/reserved keys refused | `tests/shortcuts.ts`, `tests/browser.ts` | Dec 2026 |
 | **Manual:** a changed shortcut shows in the Mac/Windows menu bar and works there | desktop app | Dec 2026 |

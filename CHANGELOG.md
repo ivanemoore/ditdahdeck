@@ -3,6 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Unreleased
+- **Nearby** lists references closest first.
+- "Offer a logbook when I start an activation" moved to Settings → Logging → Logbooks.
 - **USI (US Islands Awards Program):** spots (from Spothole and DX cluster comments), NEW ISLAND, logging, activating and spotting, FT8 CQ USI, the program information window and the USI calendar link. ME015S, ME-015 and ME015 count as the same island.
 - **SWR sweep with a NanoVNA** (Rig ▾ → Antenna): the H4 or F V2, stock firmware or DipStick, over USB on the computer or phone: SWR across a band, best match, the 2:1 range, too long or too short, saved and compared by antenna, CSV export.
 - **Faster start-up:** the Q65 codec, MSK144 and the SSTV decoder now load the first time they're used (the start-up code is about 10% smaller).
