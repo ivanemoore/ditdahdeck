@@ -34,7 +34,7 @@ export const TOURS: Tour[] = [
     { sel: '#btnHelp', title: 'Colour key', text: 'The ? on this screen also has the colour key for decodes: new countries, worked before, calling you.' },
   ] },
   { id: 'activate', name: 'Activating', blurb: 'A park or summit, start to finish', steps: [
-    { sel: '#btnAct', title: 'Activate', text: 'The pile-up page. Pick what you\'re activating, or use <b>Nearby</b> for the references around you.', screen: 'activate' },
+    { sel: '#avList, #avAdd', title: 'The pile-up list', text: 'This is the Activate page (the 📣 button in the toolbar). Type the calls you hear in the box above: they line up here, and you work them one by one. <b>Nearby</b> lists the references around you.', screen: 'activate' },
     { sel: '#actEditor', title: 'What you\'re activating', text: 'One reference or several (an n-fer), in any programs. The goal (10 for POTA, 4 for SOTA, 25 for WWBOTA…) shows in the bar at the top.' },
     { sel: '#avSpot, #btnRespot, #btnSpotMe', title: 'Spot yourself', text: 'This button spots you: it opens the spot window to check the frequency, mode and comment. Once you\'re spotted, the activation bar\'s <b>Re-spot</b> glows when it\'s time to spot again (and says why).' },
     { sel: '#avAdd, #qCall', title: 'Log fast', text: 'Type the calls you hear; their programs and references fill in from the spots (park-to-park).' },
