@@ -1049,7 +1049,7 @@ makes one: for an activation, a day, an event, or nothing in particular, with a 
 activation can have several programs and references, **+ Another program or reference**), and
 the first of the **Filters** picks the one the list shows (this logbook, all of them, or any). Select QSOs and ⋯ →
 **Move selected to logbook…** to move them, including to a new one. ⋯ → **Logbooks…** picks one from a list to rename,
-log into or delete: a deleted
+change its date or its programs and references, log into or delete: a deleted
 logbook's QSOs move to the one you're logging into, they're never deleted with it. Every logbook counts for the stats,
 worked-before, references, awards and the map. ADIF import goes into the logbook you're logging into, export is what's
 shown, and logbooks sync with the rest. Once you use logbooks, starting an activation offers one for it (turn that off

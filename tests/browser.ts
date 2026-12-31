@@ -741,6 +741,22 @@ async function main() {
       ok(/⏱ 0:0\d/.test((await pg.textContent('#actTimer')) ?? ''), 'Activation strip: time on site starts at 0:00');
       await pg.context().close();
     }
+    // Logbooks…: an activation logbook's programs and references can be changed.
+    {
+      const pg = await page({ ...READY, logbooks: [{ id: 'lb2', name: 'Park', basis: 'activation', date: '2026-12-31', sig: 'POTA', ref: 'US-0001' }] });
+      await pg.evaluate("document.querySelector('#btnLogbook').click()"); await pg.waitForTimeout(300);
+      await pg.evaluate("document.querySelector('#btnLbManage').click()"); await pg.waitForTimeout(300);
+      await pg.selectOption('dialog.lbdlg .lbPick', 'lb2'); await pg.waitForTimeout(200);
+      await pg.click('dialog.lbdlg .lbactadd'); await pg.waitForTimeout(200);
+      await pg.selectOption('dialog.lbdlg .lbactrow:last-child .lbSig', 'WWFF');
+      await pg.fill('dialog.lbdlg .lbactrow:last-child .lbRef', 'KFF-0001'); await pg.press('dialog.lbdlg .lbactrow:last-child .lbRef', 'Tab'); await pg.waitForTimeout(200);
+      const acts = await pg.evaluate("JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')).logbooks[0].acts?.map((a) => a.sig + ' ' + a.ref).join()");
+      ok(acts === 'POTA US-0001,WWFF KFF-0001', `Logbooks…: add a program and reference to a logbook (${acts})`);
+      await pg.click('dialog.lbdlg .lbactrow:first-child .lbactrm'); await pg.waitForTimeout(200);
+      const left = await pg.evaluate("(() => { const b = JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')).logbooks[0]; return b.sig + ' ' + b.ref + '|' + (b.acts ? b.acts.length : 0); })()");
+      ok(left === 'WWFF KFF-0001|0', `and remove one (${left})`);
+      await pg.context().close();
+    }
     // Every tour, every step in order: Next never skips a step or closes the tour early.
     {
       const pg = await page(READY);

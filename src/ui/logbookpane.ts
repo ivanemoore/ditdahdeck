@@ -231,6 +231,11 @@ $('#btnLbManage').addEventListener('click', () => {
       <label>Logbook <select class="lbPick">${books().map((x) => `<option value="${esc(x.id)}" ${x.id === pick ? 'selected' : ''}>${esc(x.name)} (${counts.get(x.id) ?? 0})${x.id === act ? ' · logging into it' : ''}</option>`).join('')}</select></label>
       <div class="lbedit">
         <label class="grow">Name <input class="lbRename" value="${esc(b.name)}" ${b.id ? '' : 'disabled title="The main logbook keeps its name"'} /></label>
+        ${b.id && b.basis !== 'generic' ? `<label>Date <input type="date" class="lbEditDate" value="${esc(b.date ?? '')}" /></label>` : ''}
+        ${b.id && b.basis === 'activation' ? `<div class="lbacts">${(bookActs(b).length ? bookActs(b) : [{ sig: 'POTA', ref: '' }]).map((a) => `<div class="row lbactrow"><label>Program <select class="lbSig">${PROGRAMS.map((p) => `<option ${p === a.sig ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
+          <label class="grow">Reference <input class="lbRef mono" value="${esc(a.ref)}" autocapitalize="characters" placeholder="e.g. US-1234" /></label>
+          <button type="button" class="sm lbactrm" title="Remove this one" aria-label="Remove">✕</button></div>`).join('')}</div>
+          <button type="button" class="sm lbactadd" title="An n-fer, or another program at the same place">+ Another program or reference</button>` : ''}
         <p class="hint">${counts.get(b.id) ?? 0} QSOs${what ? ` · for ${esc(what)}` : ''}${b.id === act ? ' · new QSOs go into it' : ''}</p>
         <div class="row">${b.id !== act ? '<button type="button" class="sm" data-use>Log into this one</button>' : ''}${b.id ? '<button type="button" class="sm danger" data-del>Delete…</button>' : ''}</div>
       </div>
@@ -242,13 +247,29 @@ $('#btnLbManage').addEventListener('click', () => {
     const t = e.target as HTMLInputElement;
     if (t.classList.contains('lbPick')) { pick = t.value; draw(); return; }
     if (t.classList.contains('lbOffer')) { D.settings.offerActBooks = t.checked; save(D.settings); return; }
-    if (!t.classList.contains('lbRename') || !pick) return;
     const b = D.settings.logbooks?.find((x) => x.id === pick);
-    if (b && t.value.trim()) { b.name = t.value.trim(); saveBooks(); draw(); }
+    if (!b) return;
+    if (t.classList.contains('lbRename')) { if (t.value.trim()) { b.name = t.value.trim(); saveBooks(); draw(); } return; }
+    if (t.classList.contains('lbEditDate')) { b.date = t.value || b.date; saveBooks(); return; }
+    if (t.classList.contains('lbSig') || t.classList.contains('lbRef')) saveActs(b);
   });
   dlg.addEventListener('click', async (e) => {
     const t = e.target as HTMLElement;
     if (t.closest('[data-new]')) { const id = await newBookDialog(); if (id) pick = id; draw(); return; }
+    const eb = D.settings.logbooks?.find((x) => x.id === pick);
+    if (eb && t.closest('.lbactadd')) {
+      saveActs(eb);
+      eb.acts = [...bookActs(eb), { sig: bookActs(eb).at(-1)?.sig ?? 'POTA', ref: '' }];
+      draw(); (dlg.querySelector('.lbactrow:last-child .lbRef') as HTMLInputElement | null)?.focus(); return;
+    }
+    if (eb && t.closest('.lbactrm')) {
+      const rows = [...dlg.querySelectorAll('.lbactrow')], i = rows.indexOf(t.closest('.lbactrow')!);
+      saveActs(eb);
+      const l = bookActs(eb).filter((_, k) => k !== i);
+      Object.assign(eb, activationBook(eb.id, eb.date ?? '', l.length ? l : [{ sig: 'POTA', ref: '' }], eb.name));
+      if (l.length < 2) delete eb.acts;
+      saveBooks(); draw(); return;
+    }
     if (t.closest('[data-use]')) { D.settings.activeBook = pick || undefined; saveBooks(); D.flash(`Logging into ${books().find((x) => x.id === pick)?.name}`); draw(); return; }
     if (!t.closest('[data-del]') || !pick) return;
     const id = pick;
@@ -262,6 +283,14 @@ $('#btnLbManage').addEventListener('click', () => {
     saveLog(D.qsos); void saveHistory(D.history);
     saveBooks(); D.offerUndo(); pick = activeBook(); draw();
   });
+  /** The programs and references typed in → the logbook (the name stays as it is). */
+  function saveActs(b: LogbookDef) {
+    const acts = [...dlg.querySelectorAll<HTMLElement>('.lbactrow')].map((r) => ({ sig: (r.querySelector('.lbSig') as HTMLSelectElement).value, ref: (r.querySelector('.lbRef') as HTMLInputElement).value.trim().toUpperCase() }))
+      .filter((a, i, all) => a.ref || all.length === 1);
+    const nb = activationBook(b.id, b.date ?? '', acts, b.name);
+    b.sig = nb.sig; b.ref = nb.ref; if (nb.acts) b.acts = nb.acts; else delete b.acts;
+    saveBooks();
+  }
   dlg.addEventListener('close', () => dlg.remove(), { once: true });
   document.body.append(dlg);
   dlg.showModal();

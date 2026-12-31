@@ -4,7 +4,7 @@
 // opens screens with the radio left as it is.
 import { viewGet, viewSet } from '../viewstate';
 
-export interface TourStep { sel: string; title: string; text: string; /** Open a screen first (see setTourScreens). */ screen?: TourScreen }
+export interface TourStep { sel: string; title: string; text: string; /** Where to point when `sel` isn't on screen yet, and what to say then. */ alt?: { sel: string; text: string }; /** Open a screen first (see setTourScreens). */ screen?: TourScreen }
 export type TourScreen = 'ssb' | 'cw' | 'digital' | 'activate';
 export interface Tour { id: string; name: string; blurb: string; steps: TourStep[] }
 
@@ -36,9 +36,10 @@ export const TOURS: Tour[] = [
   { id: 'activate', name: 'Activating', blurb: 'A park or summit, start to finish', steps: [
     { sel: '#btnAct', title: 'Activate', text: 'The pile-up page. Pick what you\'re activating, or use <b>Nearby</b> for the references around you.', screen: 'activate' },
     { sel: '#actEditor', title: 'What you\'re activating', text: 'One reference or several (an n-fer), in any programs. The goal (10 for POTA, 4 for SOTA, 25 for WWBOTA…) shows in the bar at the top.' },
-    { sel: '#btnRespot, #btnSpotMe', title: 'Spot yourself', text: '<b>Spot me</b> opens the spot window to check the frequency and comment. Afterwards it becomes <b>Re-spot</b>.' },
+    { sel: '#avSpot, #btnRespot, #btnSpotMe', title: 'Spot yourself', text: 'This button spots you: it opens the spot window to check the frequency, mode and comment. Once you\'re spotted, the activation bar\'s <b>Re-spot</b> glows when it\'s time to spot again (and says why).' },
     { sel: '#avAdd, #qCall', title: 'Log fast', text: 'Type the calls you hear; their programs and references fill in from the spots (park-to-park).' },
-    { sel: '#btnQrt', title: 'QRT', text: 'Ends the activation: a QRT spot if you want, then the log files for each program, uploads and a summary picture.' },
+    { sel: '#btnQrt', title: 'QRT', text: 'Ends the activation: a QRT spot if you want, then the log files for each program, uploads and a summary picture.',
+      alt: { sel: '#avTitle', text: '<b>QRT</b> shows up in the activation bar at the top once you\'re activating (add a reference first). It ends the activation: a QRT spot if you want, then the log files for each program, uploads and a summary picture.' } },
   ] },
 ];
 
@@ -81,7 +82,8 @@ function quit() { if (cur) viewSet(KEY, { id: cur.tour.id, step: cur.i }); cur =
 
 function place() {
   if (!cur || !box || !ring) return;
-  const el = firstVisible(cur.tour.steps[cur.i].sel);
+  const st = cur.tour.steps[cur.i];
+  const el = firstVisible(st.sel) ?? (st.alt ? firstVisible(st.alt.sel) : null);
   const bw = Math.min(340, innerWidth - 16), bh = box.offsetHeight || 160;
   if (!el) { // not on screen (not activating yet, a phone layout…): the step in the middle, nothing pointed at
     ring.style.display = 'none';
@@ -108,10 +110,12 @@ async function go(i: number) {
   if (s.screen) { try { screens[s.screen]?.(); } catch { /* stay */ } await new Promise((r) => setTimeout(r, 450)); }
   if (!cur || seq !== goSeq) return;
   cur.i = i;
-  const el = firstVisible(s.sel);
+  const main = firstVisible(s.sel);
+  const el = main ?? (s.alt ? firstVisible(s.alt.sel) : null);
+  const text = !main && s.alt ? s.alt.text : s.text;
   el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   box!.innerHTML = `<div class="tourhd"><b>${s.title}</b><span class="hint">${cur.tour.name} · ${i + 1} of ${steps.length}</span></div>
-    <p>${s.text}</p>
+    <p>${text}</p>
     <div class="row"><button type="button" class="sm" data-tour="skip">Skip tour</button><span class="spacer"></span>
     ${i > 0 ? '<button type="button" class="sm" data-tour="back">Back</button>' : ''}
     <button type="button" class="sm primary" data-tour="next">${i >= steps.length - 1 ? 'Done' : 'Next'}</button></div>`;
