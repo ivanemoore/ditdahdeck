@@ -405,7 +405,7 @@ setTimeout(() => {
   };
   if (D.actView.tab !== 'log' && $('#shell').classList.contains('actmode')) D.actView.onTab(D.actView.tab);
 }, 0);
-$('#avHelp').addEventListener('click', () => showHelp(D.curOpMode() === 'cw' ? 'CW' : 'SSB', D.curOpMode() === 'cw' ? cwHelp() : ssbHelp(), 'activate'));
+$('#avHelp').addEventListener('click', () => showHelp(D.curOpMode() === 'cw' ? 'CW screen' : 'SSB screen', D.curOpMode() === 'cw' ? cwHelp() : ssbHelp(), 'activate'));
 // The satellites window (and the orbit maths) loads the first time it's opened.
 let satWinP: Promise<{ open(): Promise<void> }> | null = null;
 $('#btnSats').addEventListener('click', async () => {

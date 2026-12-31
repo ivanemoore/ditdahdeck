@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dir = dirname(fileURLToPath(import.meta.url));
-const SKIP = new Set(['all.ts', 'browser.ts', 'layout.ts', 'macfit.ts', 'cwbench.ts', 'shots.ts']);
+const SKIP = new Set(['all.ts', 'browser.ts', 'layout.ts', 'macfit.ts', 'androidfit.ts', 'fitcheck.ts', 'cwbench.ts', 'shots.ts']);
 // run.ts first (the main suite), then the rest alphabetically.
 const files = readdirSync(dir).filter((f) => f.endsWith('.ts') && !SKIP.has(f)).sort((a, b) => (a === 'run.ts' ? -1 : b === 'run.ts' ? 1 : a.localeCompare(b)));
 const failed: string[] = [];

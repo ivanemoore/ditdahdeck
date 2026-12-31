@@ -159,6 +159,22 @@ export async function openPlay(appUrl: string, webUrl: string) {
   await openUrl(webUrl);
 }
 export interface SystemColors { accent?: string; accent2?: string; accentAlt?: string; tertiary?: string; bg?: string; panel?: string; line?: string; text?: string; dim?: string }
+/** Status and navigation bar icons to suit the theme: dark icons on a light theme, light ones on a dark theme. */
+let barsLight: boolean | null = null;
+export function setSystemBars(light: boolean) {
+  if (!isAndroid() || barsLight === light) return;
+  barsLight = light;
+  void (async () => { try { await dev().setBars({ light }); } catch { /* an older app */ } })();
+}
+/** Is a CSS colour light (its luminance over half)? */
+export function isLightColor(css: string): boolean {
+  const m = /^#?([0-9a-f]{6})$/i.exec(css.trim()) ?? /^#?([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(css.trim());
+  let r = 0, g = 0, b = 0;
+  if (m && m.length === 2) { const n = parseInt(m[1], 16); r = n >> 16; g = (n >> 8) & 255; b = n & 255; }
+  else if (m) { r = parseInt(m[1] + m[1], 16); g = parseInt(m[2] + m[2], 16); b = parseInt(m[3] + m[3], 16); }
+  else { const rgb = /rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/.exec(css); if (!rgb) return false; [r, g, b] = [+rgb[1], +rgb[2], +rgb[3]]; }
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.5;
+}
 /** Android 12+ wallpaper colors ("Material You"); empty elsewhere. */
 export async function systemColors(): Promise<SystemColors> {
   if (!isAndroid()) return {};

@@ -22,6 +22,10 @@ export interface VnaDeps {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const mhz = (hz: number) => (hz / 1e6).toFixed(3);
+/** How many gaps between the SWR chart's frequency labels: up to 6, as many as fit with room between them. */
+export function vnaTicks(width: number, labelW: number): number {
+  return Math.max(2, Math.min(6, Math.floor(width / (labelW * 1.7))));   // the end labels are pulled inside: more than a label's room
+}
 export function loadSweeps(): SavedSweep[] { try { const v = JSON.parse(localStorage.getItem(SWEEPS_KEY) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
 function storeSweeps(l: SavedSweep[]) { for (;;) { try { localStorage.setItem(SWEEPS_KEY, JSON.stringify(l.slice(0, MAX_SAVED))); return; } catch { if (!l.length) return; l.pop(); } } }
 
@@ -181,8 +185,13 @@ export function initVnaUi(d: VnaDeps) {
     g.font = '11px system-ui, sans-serif'; g.fillStyle = ink; g.strokeStyle = line; g.lineWidth = 1;
     for (const s of [1, 1.5, 2, 3, 4, 5]) { g.beginPath(); g.moveTo(x0, Y(s)); g.lineTo(x1, Y(s)); g.setLineDash(s === 2 ? [] : [2, 3]); g.stroke(); g.fillText(`${s}`, 4, Y(s) + 4); }
     g.setLineDash([]);
-    const ticks = 6;
-    for (let i = 0; i <= ticks; i++) { const hz = a + ((b - a) * i) / ticks; g.fillText((hz / 1e6).toFixed(b - a > 5e6 ? 1 : 3), Math.min(x1 - 34, X(hz) - 14), H - 6); }
+    // As many frequency labels as fit (on a phone 6 ran into each other at the right-hand end), each centred on its
+    // tick and kept inside the chart.
+    const ticks = vnaTicks(x1 - x0, g.measureText('14.000').width);
+    for (let i = 0; i <= ticks; i++) {
+      const hz = a + ((b - a) * i) / ticks, t = (hz / 1e6).toFixed(b - a > 5e6 ? 1 : 3), w = g.measureText(t).width;
+      g.fillText(t, Math.max(x0 - 4, Math.min(x1 - w, X(hz) - w / 2)), H - 6);
+    }
     const plot = (p: SwrPoint[], color: string, width: number) => {
       g.beginPath(); g.strokeStyle = color; g.lineWidth = width;
       p.forEach((pt, i) => (i ? g.lineTo(X(pt.hz), Y(pt.swr)) : g.moveTo(X(pt.hz), Y(pt.swr)))); g.stroke();

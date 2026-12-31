@@ -34,6 +34,8 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.IntentSenderRequest;
@@ -566,6 +568,17 @@ public class RigDevicePlugin extends Plugin {
         } catch (Exception e) { /* unknown: treated as not from Play */ }
         r.put("installer", src == null ? "" : src);
         call.resolve(r);
+    }
+    /** The status and navigation bar icons: dark on a light theme, light on a dark one (edge to edge, the app's colours show behind them). */
+    @PluginMethod
+    public void setBars(PluginCall call) {
+        boolean light = Boolean.TRUE.equals(call.getBoolean("light", false));
+        getActivity().runOnUiThread(() -> {
+            WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getActivity().getWindow(), getActivity().getWindow().getDecorView());
+            c.setAppearanceLightStatusBars(light);
+            c.setAppearanceLightNavigationBars(light);
+            call.resolve();
+        });
     }
     /** Android 12+ wallpaper ("Material You") colors, as #rrggbb. */
     @PluginMethod

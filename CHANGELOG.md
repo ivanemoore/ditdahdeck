@@ -15,6 +15,13 @@ The full history is in the git log; this lists what changed for users from 0.50 
 - Spot me with nothing being activated offers to open Activate (it pointed to Settings, where that no longer is).
 - "Program", not "programme", in the activation files window and Settings, like everywhere else.
 - The update notice lists new things before fixes, without stray colons.
+- **Android review:** the status and navigation bar icons follow the app's theme (a phone in light mode drew dark icons on the dark app, where they couldn't be seen).
+- The frequency ↑ ↓ buttons on a phone are full height again (36 px; a touch-screen rule had shrunk them to 26), and the waterfall zoom buttons, the Calendar's filter chips, the colour swatches, "More" under hints and Help's contents links are finger-sized.
+- Help on a phone: its Close button no longer hangs off the side of the window, and the table gives the descriptions more room. Its title says which screen it is about ("SSB screen").
+- Settings on a phone: menus with long choices (Radio, CAT port, CW sending, Audio to radio, Keyer type) take the whole row instead of cutting the name short ("Yaesu FT-71…"), and the page you opened is scrolled into view in the row of pages.
+- Trips on a phone: From and To share the width under "Going" and "Coming back" instead of sitting lopsided beside them.
+- The NanoVNA chart's frequency labels no longer run into each other on a phone; the Calendar list wraps a long exchange line; the CW decoder's message wraps instead of stopping at "Pick…"; a long web address in a hint wraps.
+- Google Play no longer treats a microphone or GPS as required (the radio's audio comes in over USB), so tablets and Chromebooks without one can install DitDahDeck.
 
 ## 1.1.0
 Since 1.0.0:

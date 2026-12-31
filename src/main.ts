@@ -720,7 +720,7 @@ setTourScreens({
   digital: () => { if ($('#shell').classList.contains('actmode')) returnFromAct(); if (!settings.ft8Mode) setFt8Mode(true, false); },
   activate: () => { if (!$('#shell').classList.contains('actmode')) setActMode(true); },
 });
-$('#btnHelp').addEventListener('click', () => showHelp(curOpMode() === 'cw' ? 'CW' : 'SSB', curOpMode() === 'cw' ? cwHelp() : ssbHelp()));
+$('#btnHelp').addEventListener('click', () => showHelp(curOpMode() === 'cw' ? 'CW screen' : 'SSB screen', curOpMode() === 'cw' ? cwHelp() : ssbHelp()));
 $('#power').addEventListener('change', (e) => radio?.setPower(Number((e.target as HTMLInputElement).value)));
 $('#power').addEventListener('input', (e) => { $('#powerVal').textContent = `${(e.target as HTMLInputElement).value} W`; });
 

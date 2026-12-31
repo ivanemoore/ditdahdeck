@@ -37,7 +37,7 @@ keys. Your log, settings and passwords are never in the project folder (they liv
    release** on the draft's edit page to skip it).
 
 Before a release: update `CHANGELOG.md`, check the How-To pictures (`npm run build && npm run shots -- /tmp/shots`
-remakes them), run `npm test`, `npm run build`, `npm run test:browser`, `npm run test:layout` and `npm run test:macfit`
+remakes them), run `npm test`, `npm run build`, `npm run test:browser`, `npm run test:layout`, `npm run test:macfit` and `npm run test:androidfit`
 (commands in [QA-TESTS.md](QA-TESTS.md)), and try the Mac app and the Android APK on real radios.
 
 ### Mac: unsigned or signed?

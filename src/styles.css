@@ -33,6 +33,7 @@ input:focus, select:focus { outline: 2px solid var(--good-line); border-color: v
 .hint, .dim { color: var(--dim); }
 .mono { font-family: var(--mono); }
 .ell { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hint code { overflow-wrap: anywhere; }   /* a long address in a hint wraps instead of running out of a phone's window */
 td.ell { max-width: 0; }
 .pill { display: inline-block; padding: 1px 7px; border-radius: 9px; background: var(--bg); font: 600 12px var(--mono); }
 .spacer { flex: 1; }
@@ -1351,7 +1352,7 @@ button.mini .ico { width: 1em; height: 1em; }
 }
 /* Activation summary */
 #dlgActSum { max-width: 980px; width: calc(100% - 24px); }
-.sumhead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.sumhead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; row-gap: 6px; }   /* wraps on a phone: Help's Close button was off the window */
 .sumhead h2 { margin: 0; font-size: 18px; }
 #dlgActSum .sumtop { margin-bottom: 6px; }
 #dlgActSum .sumtop h2 { white-space: nowrap; }
@@ -2200,7 +2201,15 @@ tr.flashrow td { animation: flashrow 2.4s ease-out; }
   button.mini { min-width: 34px; min-height: 34px; }
   .stepbtns button { min-height: 26px; min-width: 40px; }
   .linkbtn, #btnSetupAgain { padding-top: 8px; padding-bottom: 8px; }
+  /* Android review (Dec 2026): these still came out 24–27 px wide or tall on a phone. */
+  .linkbtn { padding-left: 6px; padding-right: 6px; margin-left: -6px; }
+  .wfzoom .mini { min-width: 34px; }
+  .calfilt .chip { min-height: 34px; }
+  .colortable input[type=color] { width: 36px; height: 32px; }
 }
+/* Phones: the rule above came later than the phone one, so the frequency ↑↓ arrows (the most-used buttons) were
+   26 px tall on a phone instead of 36. */
+@media (pointer: coarse) and (max-width: 700px) { .stepbtns button { min-height: 36px; } }
 @media (pointer: coarse) { .ssub { min-height: 38px; } }
 
 /* Tablet held upright (761–1100 px wide, portrait): the map / logbook pane goes across the top at full width instead
@@ -2352,3 +2361,30 @@ dialog label.ck input[type=checkbox] { width: auto; margin: 0; flex: none; }
 #dlgVna .vnrow { display: flex; gap: 8px; align-items: center; padding: 3px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 #dlgVna .vnrow.on { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 #dlgVna .vnrow .mini:first-of-type { margin-left: auto; }
+
+/* Phones (Android review, Dec 2026): Settings menus whose choices are long get the whole row, so "Yaesu FT-710",
+   "Radio's keyer memory, over CAT" and the like aren't cut short; the CW decoder's message wraps instead of
+   ending in "…" before it says what to do. */
+@media (max-width: 480px) {
+  #dlgSettings .row > label:is(:has(> #sPort), :has(> #sPort), :has(> #sCwKey), :has(> #sF8Out), :has(> #ckType), :has(> #moModes), :has(> #upWrlBook)) { flex: 1 1 100%; }
+}
+@media (max-width: 700px) {
+  #dlgSettings .row > label:has(> #sRig) { flex: 1 1 100%; }
+  /* Help: the contents links get a finger-sized row; the first column (the buttons) can wrap, leaving the words room. */
+  .helpnav { gap: 0 4px; }
+  .helpnav a { display: inline-block; padding: 7px 6px; }
+  .helptab td:first-child { white-space: normal; width: 38%; }
+  #cwRxNote { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+}
+/* Phones (Android review): Trips' From / To boxes were 164 and 222 px with "Going" beside them, so they sat
+   lopsided and the place names were cut short; now "Going" heads the row and From and To share the width.
+   Calendar list rows wrap their exchange line instead of running out of the window. */
+@media (max-width: 700px) {
+  .tprow .tprowlbl { flex-basis: 100%; min-width: 0; }
+  .tprow > label:has(#tpFrom, #tpTo, [data-tpnto], [data-tpnnew], .tpfromtxt) { flex: 1 1 140px; min-width: 0; }
+  #tpFrom, #tpTo, .tprow input[data-tpnto], .tprow input[data-tpnnew], .tpfromtxt, .tpfromtxt.tpto { width: 100%; }
+  .tprowtools { margin-left: 0; }
+  .tphead #tpName { flex: 1 1 140px; min-width: 0; }
+  .calrow { white-space: normal; }
+  .calrow > * { min-width: 0; overflow-wrap: anywhere; }
+}

@@ -345,6 +345,13 @@ export function buildSettingsNav(dlg: HTMLDialogElement, opts: { onPage(id: stri
       if (!SETTINGS_PAGES.some((p) => p.id === id)) id = 'station';
       cur = id; opts.onPage(id); show();
       content.scrollTop = 0;
+      // On a phone the page tabs scroll sideways: bring this page's tab into view (Display opened from a link sat off
+      // the right edge, so nothing showed which page this was).
+      const tb = nav.querySelector<HTMLElement>(`[data-page="${id}"]`);
+      if (tb && nav.scrollWidth > nav.clientWidth + 1) {
+        const nr = nav.getBoundingClientRect(), tr = tb.getBoundingClientRect();
+        nav.scrollLeft += tr.left - nr.left - (nr.width - tr.width) / 2;
+      }
     },
     goTo(page, section) {
       search.value = '';

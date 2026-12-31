@@ -188,6 +188,7 @@ npm test         # all the test suites
 npm run build && npm run test:browser   # browser checks (needs Chromium: npx playwright install chromium)
 npm run test:layout   # layout at every screen size (after the build)
 npm run test:macfit   # the desktop app at Mac window sizes (after the build; xvfb-run -a on Linux). See docs/QA-TESTS.md
+npm run test:androidfit   # phones, a foldable and a tablet, with tap-target sizes (after the build)
 npm run app      # build and run the computer app straight away
 npm run mac      # or build the Mac DMG in release/ (npm run windows / npm run linux for the others)
 ```

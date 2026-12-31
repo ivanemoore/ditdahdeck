@@ -17,6 +17,7 @@ month. Automate it whenever possible: a unit test in `tests/` (picked up by `npm
 | `npm run build`, then `npm run test:browser` | The app in a real browser: setup, logging, settings, Digital modes, CW keying, Hound, JS8… | Before every push (CI) |
 | `npm run build`, then `npm run test:layout` | Desktop, tablet and phone sizes, with the draggable borders at their extremes: nothing covers a control, and nothing scrolls sideways | Before every push (CI) |
 | `npm run build`, then `npm run test:macfit` (on Linux: `xvfb-run -a npm run test:macfit`) | The desktop app itself (Electron) at Mac window sizes (1024 × 700, 1280 × 800, 1470 × 920): every screen and window checked for cut-off text and menus, wrapped button labels, windows off the screen and controls off the edge. About 15 minutes | Before a release, and after changing a window or the Mac app. Not in CI (it needs the desktop app) |
+| `npm run build`, then `npm run test:androidfit` | The app at Android sizes in Chromium (Android's WebView engine) with a touch screen: a small phone (360 × 780), a Pixel (412 × 915), a phone on its side, an opened foldable and a tablet. Every tab, Digital mode, Settings page and window on the phones, the main screens on the others, checked like macfit plus buttons under 28 px on a phone. About 8 minutes | Before a release, and after changing anything a phone shows. Not in CI |
 | `npm run build`, then `npm run shots -- /tmp/shots` | Makes the How-To and store screenshots (Activate, Trips, Schedules, JS8, phone) with made-up spots, routes and weather; nothing real is reached | When a screen in the How-To changes: look them over, then copy them into `docs/howto/` or `docs/store/screenshots/` |
 | The **Manual** rows below | On the bench or on the air | Before a release, and after changing that area |
 
@@ -26,7 +27,8 @@ test:layout` also saves a screenshot of every layout scene to look over.
 `npm run test:macfit` saves a picture of every screen at every size to `/tmp/macfit` (or the folder you name after
 `--`: `npm run test:macfit -- ~/Desktop/macfit`). `SCENES=settings-display,digi-RTTY npm run test:macfit` checks only
 those screens (the names are in `tests/macfit.ts`). It starts its own copy of the app with a fresh profile, so your
-settings and log are never touched. `SHOTS=trip,schedules npm run shots -- /tmp/shots` makes only those
+settings and log are never touched. `npm run test:androidfit` works the same way (pictures in `/tmp/androidfit`,
+scene names in `tests/androidfit.ts`). `SHOTS=trip,schedules npm run shots -- /tmp/shots` makes only those
 screenshots (the names are `js8`, `activate`, `trip` and `schedules`).
 
 ## Layout and display
@@ -240,6 +242,10 @@ screenshots (the names are `js8`, `activate`, `trip` and `schedules`).
 | Start-up bundle < 1300 kB; Leaflet, JS8 varicode and the keyboard decoders not in it | `tests/bundle.ts` | Dec 2026 |
 | Reference look-ups use Spothole's spelling (ARLHS USA-640 → USA 640, WLOTA 1087 → LH-1087, USI ME015S → ME015) | `tests/reflookup.ts` | Dec 2026 |
 | Mac sizes (1024×700, 1280×800, 1470×920), in the desktop app: every screen and window checked for cut-off text and menus, wrapped button labels, windows off the screen, controls off the edge | `tests/macfit.ts` (Electron; not in npm test) | Dec 2026 |
+| Android sizes (360×780, 412×915, 915×412, 673×841, 800×1280), touch screen: cut-off text and menus, wrapped labels, windows off the screen, controls out of their window, buttons under 28 px on a phone (frequency ↑↓ were 26 px; Help's Close was off the window) | `tests/androidfit.ts` (not in npm test), `tests/fitcheck.ts` | Dec 2026 |
+| Android status and navigation bar icons follow the app's theme, not the phone's light/dark mode | `tests/systembars.ts` | Dec 2026 |
+| Android manifest: no permission makes hardware required (microphone, location, Bluetooth), so Play lists the app on every device | `tests/androidmanifest.ts` | Dec 2026 |
+| NanoVNA chart: as many frequency labels as fit, so they don't run together on a phone | `tests/vnaticks.ts` | Dec 2026 |
 | Mac small window (1024 × 700), RTTY and Olivia: the send line stays above the log bar (the waterfall gives up height) | `tests/layout.ts` | Dec 2026 |
 | What's new notice: fixes after new things; a heading's colon left off | `tests/whatsnew.ts` | Dec 2026 |
 | Scroll steps: a trackpad swipe of 40 small events is a few steps, a mouse notch one, a pause starts afresh, sideways pans | `tests/wheelsteps.ts`, `tests/browser.ts` | Dec 2026 |

@@ -8,6 +8,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import { chromium, type Page } from 'playwright';
+import { CHECK } from './fitcheck';
 
 const OUT = process.argv[2] ?? '/tmp/macfit';
 const PORT = 9341;
@@ -57,66 +58,6 @@ const SCENES: Scene[] = [
   ...['FT8', 'FT4', 'MSK144', 'Q65', 'JS8', 'RTTY', 'PSK31', 'OLIVIA', 'MFSK', 'HELL', 'SSTV', 'WSPR'].map((m) => ({ name: `digi-${m}`, steps: digi(m) })),
   { name: 'digi-JS8-messages', steps: [...digi('JS8'), "document.getElementById('js8MsgBtn')?.click()"] },
 ];
-
-/** In the page: what doesn't fit. */
-const CHECK = `(() => {
-  const out = [];
-  const W = innerWidth, H = innerHeight;
-  const vis = (el) => el.offsetParent && !el.closest('[hidden], dialog:not([open]), .leaflet-container, .tourtip');
-  const name = (el) => (el.id ? '#' + el.id : el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\\s+/)[0] : '')) + ' "' + (el.innerText || el.value || '').trim().replace(/\\s+/g, ' ').slice(0, 40) + '"';
-  // Text cut off by its own box (hidden overflow or an ellipsis), on things that are meant to show all their words.
-  for (const el of document.querySelectorAll('button, label, th, h2, h3, h4, b, .pill, .hint, summary, a, span, td, select')) {
-    if (!vis(el) || el.clientWidth < 10) continue;
-    // The spot list's columns are cut short on purpose (the whole text is in a tooltip).
-    if (el.closest('#spotRows, #logRows, .logtable tbody, .calent')) continue;
-    const cs = getComputedStyle(el);
-    if (el.tagName === 'SELECT') {
-      // A menu narrower than the option it shows: the words are cut off on the Mac.
-      const o = el.options[el.selectedIndex]; if (!o) continue;
-      const c = document.createElement('canvas').getContext('2d'); c.font = cs.font;
-      const need = c.measureText(o.text).width + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 22; // the words, padding and the arrow
-      if (el.clientWidth && need > el.clientWidth + 6) out.push('menu too narrow: ' + name(el) + ' needs ' + Math.round(need) + ' px, has ' + el.clientWidth);
-      continue;
-    }
-    if (!/(hidden|clip)/.test(cs.overflowX) && cs.textOverflow !== 'ellipsis') continue;
-    if (el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0 && (el.innerText || '').trim()) out.push('cut off: ' + name(el) + ' (' + el.scrollWidth + ' > ' + el.clientWidth + ')');
-  }
-  // Button labels that wrap onto a second line.
-  for (const el of document.querySelectorAll('button')) {
-    if (!vis(el) || el.querySelector('svg:only-child')) continue;
-    const t = (el.innerText || '').trim(); if (!t || t.includes('\\n')) continue;
-    const cs = getComputedStyle(el), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.35;
-    // Lines of its words (not icons or colour swatches beside them).
-    const tops = []; const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    for (let n = tw.nextNode(); n; n = tw.nextNode()) { if (!n.textContent.trim()) continue; const rg = document.createRange(); rg.selectNodeContents(n); for (const q of rg.getClientRects()) if (q.width > 1) tops.push(q.top); }
-    tops.sort((a, b) => a - b);
-    const lines = tops.length ? 1 + tops.slice(1).filter((t, i) => t - tops[i] > 6).length : 0;
-    const r = el.getBoundingClientRect();
-    if (lines > 1 && t.length > 3) out.push('label wraps: ' + name(el) + ' (' + Math.round(r.width) + ' px wide)');
-  }
-  // Windows bigger than the screen with no way to scroll to the rest.
-  for (const d of document.querySelectorAll('dialog[open], .pmenu, .rigpanel:not([hidden])')) {
-    if (!d.offsetParent && d.tagName !== 'DIALOG') continue;
-    const r = d.getBoundingClientRect();
-    if (r.right > W + 1 || r.left < -1) out.push('window off the side: ' + name(d) + ' ' + Math.round(r.left) + '–' + Math.round(r.right));
-    let inScroller = false;
-    for (let p = d.parentElement; p; p = p.parentElement) if (/(auto|scroll)/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight + 1) { inScroller = true; break; }
-    if (!inScroller && (r.bottom > H + 1 || r.top < -1)) {
-      const cs = getComputedStyle(d);
-      if (!/(auto|scroll)/.test(cs.overflowY)) out.push('window off the bottom: ' + name(d) + ' ' + Math.round(r.top) + '–' + Math.round(r.bottom));
-    }
-  }
-  // Controls past the right edge of the window that nothing scrolls into view.
-  for (const el of document.querySelectorAll('button, input:not([type=hidden]), select')) {
-    if (!vis(el)) continue;
-    const r = el.getBoundingClientRect(); if (!r.width) continue;
-    if (r.right <= W + 2) continue;
-    let sc = false;
-    for (let p = el.parentElement; p; p = p.parentElement) { const s = getComputedStyle(p); if (/(auto|scroll|hidden)/.test(s.overflowX) && p.getBoundingClientRect().right <= W + 2) { sc = true; break; } }
-    if (!sc) out.push('off the edge: ' + name(el) + ' at ' + Math.round(r.left));
-  }
-  return [...new Set(out)];
-})()`;
 
 async function main() {
   rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });

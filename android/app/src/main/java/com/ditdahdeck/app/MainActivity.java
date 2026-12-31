@@ -10,6 +10,8 @@ import android.os.Bundle;
 import android.webkit.WebView;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.SystemBarStyle;
+import android.graphics.Color;
 import androidx.activity.OnBackPressedCallback;
 
 import com.getcapacitor.BridgeActivity;
@@ -30,7 +32,9 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(RigAudioPlugin.class);
         registerPlugin(RigFccPlugin.class);
         super.onCreate(savedInstanceState);
-        EdgeToEdge.enable(this);
+        // The app starts dark (its default theme): light status and navigation bar icons until the page says otherwise
+        // (RigDevicePlugin.setBars). With the system's own choice, a phone in light mode drew dark icons on the dark app.
+        EdgeToEdge.enable(this, SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT));
         // Back: the app closes its top window or goes back a screen first; only then does it leave (to the background).
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
