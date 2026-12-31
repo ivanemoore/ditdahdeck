@@ -196,4 +196,10 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | **Bug:** the app started with an error (the CW contest bar reached the log bar before main.ts handed it over); the page loads with no page errors | `tests/browser.ts` (page errors are counted) | Dec 2026: caught before a build, after the push |
 | New logbook for an activation takes several programs and references; named after all of them; found again by any of them | `tests/logbooks2.ts` | Dec 2026 (K7STY): only one program and reference |
 | **Bug:** tick boxes in dialogs sit before their words on one line | **Manual** (screenshot of Logbooks… and New logbook) | Dec 2026 (K7STY): the box floated above its words |
+| CW contest: contest keys on F1–F8, exchange and serial 001, fields hidden when off; dupes by band and mode since the start; presets from the calendar | `tests/browser.ts`, `tests/cwcontest.ts` | Dec 2026 |
+| **Manual:** in contest mode, Enter on a call sends their call and the exchange, Enter again sends TU and logs with STX/SRX/CONTEST_ID, and Nr counts up | At the radio (dummy load) | Dec 2026 |
+| JS8 messages: MSG and directed text kept, relays parsed (to the next hop), a message kept for a station listed, timed heartbeats only when on (≥10 min), idle and quiet | `tests/js8store.ts`, `tests/browser.ts` | Dec 2026 |
+| Guided tours: offered in help, start, Next, Esc leaves, Resume comes back at the step | `tests/browser.ts` | Dec 2026 |
+| Trips: nights on the way order the route, restart the times next morning, and are saved | `tests/tripnights.ts` | Dec 2026 |
+| Licences: CA/UK/NZ privileges, UK power limits, US Pacific 40 m phone, split spots answerable | `tests/spotpriv.ts` | Dec 2026 (K7STY): 7.085 shown as outside for a US Extra on a NZ spot |
 | Download US database (FCC): progress from the start, and a failure's reason kept on screen and in the diagnostics | `tests/browser.ts` | Dec 2026 (K7STY, Android): OK, then nothing — the failure was overwritten by "No offline callsign database yet" |

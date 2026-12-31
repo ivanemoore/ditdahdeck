@@ -136,35 +136,25 @@ wspr.rocks list aren't supported yet:
 3. Frequency memories
 4. Activation timer and reminders
 5. A "to chase" list
-6. Plan a trip with several travel days each way
-7. Record QSO audio
-8. Focused modes, for phones and tablets
-9. CW contest / run mode
-10. Lightning nearby warning (needs a strike feed whose terms allow it)
-11. Identify the mode of a signal you click on (RxID)
-12. Desktop: more than one window, across monitors
-13. Phone and watch companion
-14. SSTV
-15. APRS and packet
-16. VarAC
-17. Winlink
-18. More JS8
-19. FlexRadio meters and DAX (needs a Flex to test)
-20. Visual how-tos (guided tours)
-21. Your own alert sounds
-22. Licences and band plans for other countries
+6. Record QSO audio
+7. Focused modes, for phones and tablets
+8. Lightning nearby warning (needs a strike feed whose terms allow it)
+9. Identify the mode of a signal you click on (RxID)
+10. Desktop: more than one window, across monitors
+11. Phone and watch companion
+12. SSTV
+13. APRS and packet
+14. VarAC
+15. Winlink
+16. FlexRadio meters and DAX (needs a Flex to test)
+17. Your own alert sounds
 
-Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and Nearby); Settings → Advanced → Diagnostics: separate the USB sound card part (CSS only); JS8 Band activity: order by frequency or by time; Clock check; Dim spots outside your privileges; Station details in each QSO; Type a frequency straight into the display (desktop); Only show the digital modes the active radio can use; Show your privileges on the band map and frequency display; Upload QSOs to HamQTH's logbook; Log to Wavelog; Upload to Ham365 (check how it takes uploads first); Download confirmations on a schedule (eQSL and LoTW); Program information window; New references by band and mode; Event and contest progress where you edit them; Event and contest wrap-up when it ends; Waterfall zoom on the phone and the FT8 waterfall; Transmit watchdog on Android; Hunted lists for other programs; Easier moving around the Digital screen; More than one logbook.
+Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and Nearby); Settings → Advanced → Diagnostics: separate the USB sound card part (CSS only); JS8 Band activity: order by frequency or by time; Clock check; Dim spots outside your privileges; Station details in each QSO; Type a frequency straight into the display (desktop); Only show the digital modes the active radio can use; Show your privileges on the band map and frequency display; Upload QSOs to HamQTH's logbook; Log to Wavelog; Upload to Ham365 (check how it takes uploads first); Download confirmations on a schedule (eQSL and LoTW); Program information window; New references by band and mode; Event and contest progress where you edit them; Event and contest wrap-up when it ends; Waterfall zoom on the phone and the FT8 waterfall; Transmit watchdog on Android; Hunted lists for other programs; Easier moving around the Digital screen; More than one logbook; Plan a trip with several travel days each way; CW contest / run mode; More JS8 (messages, relays, timed heartbeats); Visual how-tos (guided tours); Licences and band plans for other countries (Canada, UK, New Zealand, US Pacific).
 
 ## Other ideas
-- **Licences and band plans for other countries** (asked for Dec 30). The privilege check (transmit warning, dimmed
-  spots, the band map and the mark beside the frequency) knows only the US licence classes, plus the IARU region's band
-  edges. Add other countries' licences and band plans: pick your country and licence (New Zealand General / Limited,
-  Canada Basic / Advanced, UK Foundation / Intermediate / Full, Australia Foundation / Standard / Advanced, Japan and
-  others), with each one's segments and power limits; a "band edges only" choice where nobody's written it up yet.
-  Also: the US rule that lets stations in Hawaii, Alaska west of 130° W and the Pacific territories use phone on
-  7.075–7.100 MHz, and a spot you'd work split (a ZL on 7.085 phone answering a US station on 7.2xx) not counted as
-  outside your privileges, with "listening up" shown instead.
+- **More countries' licences** (after Dec 30). Canada, the UK, New Zealand and the US Pacific allowance are done;
+  Australia (Foundation / Standard / Advanced), Japan and others still check the band edges only, until each one's
+  segments and power limits are checked against its regulator.
 - **Frequency memories** (proposed Dec 30). Named frequencies recalled with one tap (your usual 40 m CW spot, a net,
   a repeater), per band and mode, in the rig bar or a ★ menu; synced between devices with the settings.
 - **Record QSO audio** (proposed Dec 30). Optionally keep the received and sent audio of each SSB / CW QSO with its

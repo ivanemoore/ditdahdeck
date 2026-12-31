@@ -663,6 +663,36 @@ async function main() {
         `Find my radio: FT-991A at 4800 baud fills in Settings (${await pg.innerText('#sFindNote')})`);
       await ctx.close();
     }
+    // CW contest bar, JS8 messages, guided tours.
+    {
+      const pg = await page({ ...READY, opMode: 'cw' });
+      await pg.selectOption('#opMode', 'cw').catch(() => undefined); await pg.waitForTimeout(500);
+      await pg.evaluate("document.querySelector('#btnCwToggle')?.classList.contains('on') || document.querySelector('#btnCwToggle')?.click()"); await pg.waitForTimeout(300);
+      await pg.check('#ccOn'); await pg.waitForTimeout(300);
+      const keys = await pg.$$eval('#macros button', (b) => b.map((x) => x.textContent).join(','));
+      ok(/^CQ,EXCH,TU/.test(keys), `Contest on: contest keys on F1–F8 (${keys})`);
+      ok(await pg.isVisible('#ccSent') && await pg.inputValue('#ccNr') === '001', 'Contest on: exchange and serial 001 shown');
+      await pg.uncheck('#ccOn'); await pg.waitForTimeout(300);
+      ok(!(await pg.isVisible('#ccSent')), 'Contest off: its fields hidden, your macros back');
+      await pg.click('#btnHelp'); await pg.waitForTimeout(300);
+      ok(await pg.isVisible('#dlgHelp .tourbar [data-tourgo="basics"]'), 'Help offers the guided tours');
+      await pg.click('#dlgHelp [data-tourgo="basics"]'); await pg.waitForTimeout(500);
+      ok(await pg.isVisible('.tourbox') && /Connect/.test((await pg.textContent('.tourbox')) ?? ''), 'A tour starts at its first step');
+      await pg.click('.tourbox [data-tour="next"]'); await pg.waitForTimeout(300);
+      ok(/frequency/i.test((await pg.textContent('.tourbox')) ?? ''), 'Next goes to the next step');
+      await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
+      ok(!(await pg.isVisible('.tourbox')), 'Esc leaves the tour');
+      await pg.click('#btnHelp'); await pg.waitForTimeout(300);
+      ok(/Resume Getting around \(2 of/.test((await pg.textContent('#dlgHelp .tourbar')) ?? ''), 'A tour left part-way can be resumed');
+      await pg.keyboard.press('Escape');
+      await pg.selectOption('#opMode', 'digi'); await pg.waitForTimeout(600);
+      await pg.selectOption('#f8Mode', 'JS8'); await pg.waitForTimeout(600);
+      await pg.click('#js8MsgBtn'); await pg.waitForTimeout(200);
+      ok(await pg.isVisible('#js8Msgs'), 'JS8 Messages opens');
+      await pg.fill('#js8HoldTo', 'N0XYZ'); await pg.fill('#js8HoldText', 'CU ON 40'); await pg.click('#js8HoldAdd'); await pg.waitForTimeout(200);
+      ok(/for N0XYZ[\s\S]*CU ON 40/.test((await pg.textContent('#js8Waiting')) ?? ''), 'A message kept for a station is listed (nothing sent)');
+      await pg.context().close();
+    }
   } finally {
     await browser.close();
     try { process.kill(-server.pid!); } catch { server.kill(); }

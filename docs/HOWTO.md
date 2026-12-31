@@ -124,12 +124,17 @@ Accounts, Sync & backup, Display, Advanced), with the open page's sections under
   The band pickers that tune the radio leave out bands that aren't amateur bands in your region (1.25 m outside the
   Americas).
 - **Licence:** before transmitting (PTT, CQ, Enable TX, CW, a beacon), DitDahDeck checks that you're inside the band in
-  your region and, with a US licence class set (Technician, General or Amateur Extra), inside that class's segments:
+  your region and, with a licence set, inside that licence's privileges. US classes (Technician, General or Amateur
+  Extra) have segments:
   CW anywhere in them, data (FT8, RTTY, PSK…) only in the CW/data segments, phone only in the phone segments. If not,
   it says why ("14.020 MHz is outside a US General's CW privileges on 20 m (14.025–14.15 MHz)") and asks before
   transmitting; once you say go ahead, it doesn't ask again about the same thing until DitDahDeck restarts. Not set:
   only the band edges are checked. The check uses the dial frequency and the passband on the sideband side (2.8 kHz),
-  so stay a few kHz inside a segment edge.
+  so stay a few kHz inside a segment edge. In the Pacific (west of 130° W or south of 20° N, from your grid) a US General
+  or Extra may also use phone on 7.075–7.100 MHz (FCC § 97.307(f)(11)). Other countries: Canada (Basic: above 30 MHz;
+  Basic with Honours or Morse, and Advanced: HF too), the UK (Foundation 25 W, Intermediate 100 W, Full 1000 W; the
+  power you set is checked against it) and New Zealand (General, and a new licence, which stays off 5–25 MHz for its
+  first three months and 50 contacts). Elsewhere pick **Other country or not set**: the band edges only.
 - **Radio profiles** remember a whole radio setup (radio, port, power, audio devices, TX level, **Default TX power**
   and **Ask above (W)**…) under a name, such as "Home FT-710" or "Park QMX": type a name in **Save as** and press
   **Save**. Switch with **Radio profile** at the top of Settings → Radio (Settings stays open and shows that radio's
@@ -363,6 +368,11 @@ computer freezes or the USB cable drops while the radio is keyed. On the FT-710 
 
 ![The main screen](howto/01-main.png)
 
+**Guided tours:** the **?** button opens help for the screen you're on, and at its top the tours: **Getting around**,
+**CW**, **Digital (FT8)** and **Activating**. Each points at the real buttons one at a time (Next, Back, Skip tour; ← →
+and Esc on a computer). Leave one part-way and **Resume** comes back where you stopped. A tour opens screens but never
+connects, tunes or transmits.
+
 From the top:
 - **Rig bar:** the frequency (scroll, drag or click the digits; ↑/↓ and ←/→ on a computer), band, mode, S / PO /
   SWR meters, power, **Rig ▾** (VFO A/B, **Tune** for the radio's antenna tuner, filters, noise reduction, notch,
@@ -413,8 +423,9 @@ for the arrow keys. On a phone, press and hold the frequency for the number pad.
 
 **Outside your privileges:** with a licence class set (Settings → Station), **⚠ Outside privileges** shows beside the
 frequency when the mode you're in isn't allowed there (point at it for why). The band map shows a green bar where you
-may transmit, shades the rest, and marks the band edges in your region with a dashed line. Only US licence classes are
-known for now; elsewhere it checks your region's band edges.
+may transmit, shades the rest, and marks the band edges in your region with a dashed line. US, Canadian, UK and New
+Zealand licences are known; elsewhere it checks your region's band edges. A spot outside your privileges marked
+**split** (QSX, "up 5", "listening 7.185" in its comment) isn't faded: you answer on their listening frequency.
 
 ## 5. Hunting: spots and the log bar
 
@@ -551,6 +562,9 @@ going (a town, an address, a grid square or coordinates); From is your home grid
 **Round trip** (on by default) adds the way back, with its own date and time. Pick how far off the road you're
 willing to go and which programs, then **Find references**: the driving route (from OpenStreetMap) is drawn and
 every reference within that distance is listed, in order along the way, marked NEW if you haven't activated it.
+**+ Night on the way** adds a stop overnight (a town or a motel's address): the route goes through it, the times after
+it start again the next morning at the set-off time you give it (8:00 to start), and it shows as 🛏 on the map and in
+the plan, in time order with the references. Add as many as the drive needs, each way.
 
 **Active trips:** tick **Active** next to Save in Trips, and the trip's activations show in Schedules, each with its
 times from the trip, ready to post. References at the same spot at the same time are one activation (a 2-fer and so
@@ -849,8 +863,14 @@ JS8Call needed (if you'd rather run JS8Call, DitDahDeck still logs its contacts:
 - **Two speeds at once:** Settings → Digital → JS8 → **Also decode** listens to a second speed (Fast, say) as well;
   its lines are tagged with the speed. You send on the speed picked on the Digital screen.
 - **PSK Reporter:** with reporting on (Settings → Digital), the stations you decode are reported as JS8.
-- Not built in: JS8Call's message storage and relays, and the rest of its heartbeat network (automatic heartbeats on a
-  timer). Those need JS8Call.
+- **Messages** (in the JS8 bar): messages sent to you are kept here, between sessions, with **Reply**. A message
+  someone asks you to relay (`N0ABC: K7STY>K9XYZ PLS QSY` asks you to pass "PLS QSY" to K9XYZ) gets **Relay to K9XYZ**,
+  which sends it on with who it's from; it's never relayed by itself. **Keep for them** leaves a message for a station
+  that isn't on: when it's heard, DitDahDeck tells you, and **Send** sends it.
+- **Heartbeat every** (Settings → Digital → JS8, off unless you set it): sends a heartbeat by itself, every 10, 15, 30
+  or 60 minutes, only while JS8 is open, the radio is idle and you haven't sent anything for that long. Like the
+  acknowledgements, it transmits by itself.
+- Not built in: JS8Call's remote message store (QUERY MSGS) and automatic relaying. Those need JS8Call.
 
 ![JS8 on the Digital screen: band activity, calls heard and an automatic SNR reply](howto/32-js8.png)
 
@@ -874,6 +894,13 @@ Pick **CW** in the SSB / CW / Digital switch at the top.
   computer); − / + change the speed; **Stop** stops sending.
 - **ESM** (Enter Sends Message): with the call box empty Enter sends CQ, with a call it sends your exchange, and
   Enter again sends TU and logs. **Repeat CQ** keeps calling until you type a call.
+- **Contest** (run mode): tick it and pick the contest (the CW contests on the calendar, or **My own contest**).
+  **Send** is your exchange after their call (`5NN {NR} {STATE}`, say: `{NR}` is the serial number, three digits);
+  **Nr** is the next serial; type what they sent in **Rcvd**. F1–F8 become contest keys: CQ, EXCH, TU, MY (your call),
+  HIS (their call), B4 ("QSO B4 TU"), AGN, NR?. ESM turns on with it. **DUPE** shows when the call in the log bar was
+  worked on this band and mode since the contest started. Each QSO logs both exchanges and the contest (STX, SRX and
+  CONTEST_ID in ADIF, ready for a Cabrillo export), and the serial counts up. **Restart** starts the serials and dupes
+  again for the next contest.
 - **CW decode** listens to the radio audio at your CW pitch. **AFC** follows the strongest signal nearby;
   **Squelch** stops it printing noise. Drag the border above it to make the text area taller.
 - **Settings → Radio → CW keyer:** keyer type (iambic paddle, straight key or bug), keyer mode (Iambic A, Iambic B,
@@ -1004,7 +1031,8 @@ saves them as ADIF (for paper QSLs or a re-upload). With a LoTW or eQSL account 
 and Android apps check for new confirmations every six hours by themselves; **Check LoTW / eQSL now** does it at once.
 
 **More than one logbook:** above the list, **Logging into** picks the logbook new QSOs go into (**+ New logbook…**
-makes one: for an activation, a day, an event, or nothing in particular, with a name like 2026-12-25-POTA-US-4432), and
+makes one: for an activation, a day, an event, or nothing in particular, with a name like 2026-12-25-POTA-US-4432; an
+activation can have several programs and references, **+ Another program or reference**), and
 **Showing** picks the one the list shows (the one you're logging into, all of them, or any). Select QSOs and ⋯ →
 **Move selected to logbook…** to move them, including to a new one. **Logbooks…** renames and deletes them: a deleted
 logbook's QSOs move to the one you're logging into, they're never deleted with it. Every logbook counts for the stats,

@@ -3,6 +3,11 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Unreleased
+- **CW contest / run mode.** Tick **Contest** in the CW strip and pick the contest: your exchange with a serial number that counts up, contest keys on F1–F8 (CQ, EXCH, TU, MY, HIS, B4, AGN, NR?), Enter sends, a **DUPE** warning for a call already worked on the band and mode, and both exchanges and the contest logged with each QSO (STX, SRX, CONTEST_ID).
+- **JS8 messages.** Messages sent to you are kept (Messages in the JS8 bar), with Reply. A relay asked of you gets a **Relay to …** button. **Keep for them** holds a message for a station until it's heard, then you send it. **Heartbeat every** 10–60 minutes in Settings → Digital → JS8 (off by default; only when idle).
+- **Guided tours** from the ? help: Getting around, CW, Digital (FT8) and Activating. They point at the real buttons, can be skipped, and resume where you stopped.
+- **Trips with nights on the way.** **+ Night on the way** in a trip adds an overnight stop: the route goes through it, the next day's times start at your set-off time, and it shows as 🛏 on the map and in the plan.
+- **Licences for Canada, the UK and New Zealand**, and the US Pacific 40 m phone allowance (7.075–7.100 MHz for General and Extra west of 130° W or south of 20° N). UK licences check your power too. Spots that work split (QSX, "up 5") aren't faded when only their listening frequency is in your privileges.
 - **An activation logbook can have several programs and references** (an n-fer, or POTA and WWFF at one place): **+ Another program or reference** in New logbook, and the offer when you start an activation takes them all. Its name lists them (2026-12-31-POTA-US-1234-WWFF-KFF-0001).
 - **Fixed: tick boxes in the logbook windows sit before their words** (Log into it now, Offer a logbook when I start an activation) instead of floating on a line of their own.
 - **Fixed: HamQTH, Wavelog / Cloudlog, Ham365 and the daily Confirmations switches are in Settings → Accounts** with the other logbooks (they had shown up in the Activation log files window). They're listed in Account status too.
