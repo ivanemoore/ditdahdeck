@@ -716,6 +716,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <p class="hint" id="rigNote"></p>
     <label><span><input type="checkbox" id="sAwake" /> Keep screen awake while connected</span></label>
     <label title="If the USB cable is bumped or RF knocks the connection off, open the radio again when it comes back, and make sure it isn't left transmitting"><span><input type="checkbox" id="sReconnect" /> Reconnect by itself if the USB connection drops</span></label>
+    <div class="row"><button type="button" class="sm" id="sTot" title="The radio's own transmit time-out timer stops it transmitting after that long, even if DitDahDeck or the cable fails (FT-710 for now; other radios: in their menu)">Radio's time-out timer…</button></div>
     <h3>Radio tuning</h3>
     <div class="row">
       <label class="grow" title="The pitch you hear a CW signal at when it's tuned in (also called CW offset). The CW decoder listens there and the waterfall marks it; set on the radio too where it takes it over CAT (FT-710).">CW offset (Hz) <input id="tnCwOff" type="number" min="300" max="1050" step="10" /></label>

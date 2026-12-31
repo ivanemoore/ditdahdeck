@@ -35,6 +35,14 @@ await rig.setControl('rit', 0); await sleep(30);
 v = await rig.readControls();
 ok(v.rit === 0 && v.xit === 1, 'reads RIT off, XIT on back');
 await rig.setControl('xit', 0); await sleep(30);
+// The radio's own TX time-out timer (EX030115, FT-710 only).
+ok(await rig.readTxTimeout() === 0, 'reads the FT-710 TX time-out timer: off');
+await rig.setTxTimeout(3);
+ok(sim.panel.EX030115 === 'EX03011503' && await rig.readTxTimeout() === 3, `sets it to 3 minutes: EX03011503 (${sim.panel.EX030115})`);
+await rig.setTxTimeout(0);
+{ const { YAESU_MODELS } = await import('../src/radio/yaesu-models');
+  const other = new Ft710(new SimFt710Transport(), { model: YAESU_MODELS.ftdx10 });
+  ok(await other.readTxTimeout() === null, 'other Yaesu models: not touched (their menus are numbered differently)'); }
 (globalThis as { __simTunes?: number[] }).__simTunes = [];
 await rig.tune(); await sleep(30);
 ok((globalThis as { __simTunes?: number[] }).__simTunes?.length === 1, 'Tune sends AC003 (the FT-710 tuner start)');

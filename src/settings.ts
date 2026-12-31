@@ -108,6 +108,8 @@ export interface Settings {
   activeBook?: string;
   /** Offer a logbook when an activation starts, even before you've made any logbooks. */
   offerActBooks?: boolean;
+  /** The offer to set the radio's own TX time-out timer: 'never', or when "Not now" was pressed (ms). */
+  totOffer?: 'never' | number;
   /** The wrap-up window after an event or contest you made QSOs in (unset = on). */
   wrapups?: boolean;
   /** How often the radio is read: fast 200 ms, normal (the radio's default), slow 500 ms, very slow 1 s. */

@@ -45,6 +45,7 @@ export class SimFt710Transport implements Transport {
     NR0: 'NR00', RL0: 'RL008', BC0: 'BC00', BP00: 'BP00000', BP01: 'BP01100', ST: 'ST0', CF000: 'CF00000000',
     CF001: 'CF001+0000', CO00: 'CO000000', CO02: 'CO020000', PB0: 'PB00',
     KR: 'KR1', SD: 'SD0200', ML0: 'ML0000', ML1: 'ML1050',
+    EX030115: 'EX03011500', // TX TIME OUT TIMER: off
   };
   private exec(c: string) {
     const pk = Object.keys(this.panel).sort((a, b) => b.length - a.length).find((k) => c.startsWith(k));

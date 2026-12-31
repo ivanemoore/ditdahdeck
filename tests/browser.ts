@@ -683,6 +683,20 @@ async function main() {
       ok(((await pg.textContent('#freq')) ?? '').includes('7.074'), 'Typing 7.074 and Enter tunes there');
       await pg.context().close();
     }
+    // The radio's own time-out timer (Settings → Radio): read from the demo FT-710, offered, set over CAT.
+    {
+      const pg = await page(READY);
+      await pg.click('#btnDemo'); await pg.waitForTimeout(1200);
+      await pg.click('#btnSettings'); await pg.waitForTimeout(300);
+      await pg.evaluate(() => document.querySelectorAll<HTMLButtonElement>('.snav button').forEach((b) => { if (/Radio/.test(b.textContent ?? '')) b.click(); }));
+      await pg.waitForTimeout(200);
+      await pg.click('#sTot'); await pg.waitForTimeout(600);
+      ok(/time-out timer is off/.test((await pg.textContent('.totbar').catch(() => '')) ?? ''), 'Time-out timer: the demo FT-710 reads off, and it offers to set it');
+      await pg.evaluate("document.querySelector('#dlgSettings')?.close()");
+      await pg.click('.totbar [data-t="3"]'); await pg.waitForTimeout(600);
+      ok(/set to 3 minutes/.test((await pg.textContent('#logHint')) ?? ''), 'Set 3 min: set over CAT and read back');
+      await pg.context().close();
+    }
     // CW contest bar, JS8 messages, guided tours.
     {
       const pg = await page({ ...READY, opMode: 'cw' });

@@ -71,6 +71,7 @@ import { KIND_LABEL, licenceMaxW, licenceName, privilegeProblem, privilegeRanges
 import { buildSettingsNav, type SettingsNav } from './ui/settingsnav';
 import { cwHelp, showHelp, ssbHelp } from './ui/help';
 import { setTourScreens } from './ui/tour';
+import { checkTot, watchTot } from './ui/totoffer';
 import { Sidetone } from './cw/sidetone';
 import type { CwRecorder } from './ui/practice';
 import { initRigAuto, opModeKey } from './rigauto';
@@ -689,6 +690,10 @@ setInterval(() => void checkClock(), 6 * 3600_000);
 // Heartbeat for the desktop app's transmit watchdog (electron/main.cjs): transmitting = PTT asked for, or the radio says so.
 if (window.ditdahdeckNative?.txBeat) setInterval(() => window.ditdahdeckNative?.txBeat?.(!!txTimer || (st.connected && st.tx)), 1000);
 // ? help for the screen you're on: SSB or CW (the Digital screen has its own).
+// The radio's own transmit time-out timer: offered once after connecting (totoffer.ts).
+const totDeps = { settings, radio: () => radio, connected: () => !!radio && !!st.connected, model: () => (st.model && st.model !== '—' ? st.model : ''), flash, log: (k: string, m: string) => log(k as 'info', m) };
+watchTot(totDeps);
+document.getElementById('sTot')?.addEventListener('click', () => void checkTot(totDeps, true));
 setTourScreens({
   ssb: () => { if ($('#shell').classList.contains('actmode')) returnFromAct(); if (settings.ft8Mode) setFt8Mode(false, false); void setOpMode('ssb', true); },
   cw: () => { if ($('#shell').classList.contains('actmode')) returnFromAct(); if (settings.ft8Mode) setFt8Mode(false, false); void setOpMode('cw', true); },

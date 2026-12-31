@@ -84,6 +84,10 @@ export interface Radio {
   setPower(w: number): Promise<void>;
   /** Ask the radio for its power setting now (it may have been changed on the radio's own knob). */
   readPower?(): Promise<void>;
+  /** The radio's own transmit time-out timer, in minutes (0 = off); null where it can't be read over CAT. */
+  readTxTimeout?(): Promise<number | null>;
+  /** Set the radio's own transmit time-out timer (minutes, 0 = off). */
+  setTxTimeout?(min: number): Promise<void>;
   selectVfo(v: 'A' | 'B'): Promise<void>;
   swapVfo(): Promise<void>;
   tune(): Promise<void>;

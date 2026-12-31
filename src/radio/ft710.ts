@@ -323,6 +323,26 @@ export class Ft710 implements Radio {
 
   async readPower(): Promise<void> { await this.link.query('PC;', 'PC'); }
 
+  /**
+   * The radio's TX TIME OUT TIMER (OPERATION SETTING → GENERAL), FT-710 only: EX menu P1=03 P2=01 P3=15, two digits,
+   * 00 = OFF, 01–30 minutes (Yaesu FT-710 CAT Operation Reference Manual, Table 2). Other Yaesu models number their
+   * menus differently, so they aren't touched.
+   */
+  static readonly TOT_EX = 'EX030115';
+  async readTxTimeout(): Promise<number | null> {
+    if (this.model.id !== 'ft710') return null;
+    const r = await this.link.query(`${Ft710.TOT_EX};`, 'EX').catch(() => '');
+    const m = new RegExp(`^${Ft710.TOT_EX}(\\d{2});?$`).exec(r.trim());
+    return m ? Number(m[1]) : null;
+  }
+  async setTxTimeout(min: number): Promise<void> {
+    if (this.model.id !== 'ft710') throw new Error('Only the FT-710\'s time-out timer is known');
+    const v = Math.max(0, Math.min(30, Math.round(min)));
+    await this.link.send(`${Ft710.TOT_EX}${String(v).padStart(2, '0')};`);
+    const back = await this.readTxTimeout();
+    if (back !== v) throw new Error(`The radio didn't take it (it reads ${back ?? 'nothing'})`);
+  }
+
   async tune(): Promise<void> {
     // Internal tuner: start tuning. The FT-710 uses AC003 (AC002 is the FTDX10/FT-991 code; the FT-710 ignores it).
     await this.link.send(this.model.tune);
