@@ -20,7 +20,7 @@ RIG CONTROL
 • Never left transmitting: time limits on every transmission, PTT off whenever it connects
 
 SPOTS AND HUNTING
-• Live spots from POTA, SOTA, WWFF, WWBOTA, HOTA, LLOTA, GMA, DX clusters and more
+• Live spots from POTA, SOTA, WWFF, WWBOTA, HOTA, LLOTA, GMA, US Islands, lighthouses, castles, DX clusters and more
 • Tap a spot to tune the radio and fill in the log
 • NEW PARK, NEW SUMMIT, NEW WWFF… marks references you haven't worked, for every program
 • Map of spots, worked grids and band activity; alerts and watch lists
@@ -30,7 +30,8 @@ DIGITAL AND CW
   Band activity filters, automatic clear-frequency finding, DXpedition Hound mode
 • Colour-coded band activity like WSJT-X, PSK Reporter "heard me" map
 • JS8 built in (chat, heartbeats and directed messages, compatible with JS8Call)
-• PSK31/63/125, RTTY, Olivia, Contestia and Feld Hell keyboard modes; the other fldigi modes through fldigi;
+• MSK144 and Q65; SSTV pictures
+• PSK31/63/125, RTTY, Olivia, Contestia, MFSK, THOR and Feld Hell keyboard modes; the other fldigi modes through fldigi;
   WSPR beacon and decoder
 • CW keyboard and macros (even on radios without CW over CAT, as a keyed tone), CW decoder
 

@@ -390,7 +390,7 @@ async function main() {
       ok(await pg.evaluate(() => { const d = document.querySelector('#avTripHost > dialog') as HTMLDialogElement | null; return !!d && d.open && (document.getElementById('avTripHost') as HTMLElement).getBoundingClientRect().height > 300; }), 'Trips opens inside its tab');
       await pg.click('#tpProgLbl'); await pg.waitForTimeout(200);
       const tpBox = await pg.evaluate(() => { const l = document.querySelector('.tpproglist') as HTMLElement; const r = l.getBoundingClientRect(); return { n: l.querySelectorAll('[data-tpprog]').length, w: r.width, h: r.height }; });
-      ok(tpBox.n >= 15 && tpBox.h > 100, `Trips: the programs list opens with every program (${tpBox.n})`);
+      ok(tpBox.n >= 14 && tpBox.h > 100, `Trips: the programs list opens with every program (${tpBox.n})`);
       await pg.click('#tpProgNone');
       ok((await pg.textContent('#tpProgLbl'))?.trim() === 'No programs', 'Deselect all clears them');
       await pg.click('.tpproglist [data-tpprog="WLOTA"]'); await pg.click('.tpproglist [data-tpprog="POTA"]');

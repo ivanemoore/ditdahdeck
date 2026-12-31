@@ -499,7 +499,7 @@ whether you've worked them before.
   files) has MY_SIG TOTA and the tower in MY_SIG_INFO, ready for wwtota.com's upload. In ADIF, TOTA with a tower
   reference reads as Towers, and with a grid square as Tiles on the Air (as older DitDahDeck logs wrote it).
 - **Lighthouses:** WLOTA (wlota.com, references like LH-1087) and ARLHS (the World List of Lights, like USA-509).
-  A light written "USA 640" or "1087" counts as USA-640 or LH-1087. Spots and Nearby come from Spothole.
+  A light written "USA-640" or "1087" counts as USA 640 or LH-1087. Spots and Nearby come from Spothole.
 - **WCA** (World Castles Award, wcagroup.org): castles and forts, references like ON-00040.
 - **BOTA** (Beaches On The Air): no references; the beachesontheair.com site gives you a 4-digit code to pass in each
   QSO. Put the beach's name as the reference. On FT8, CQ BOTA means WWBOTA bunkers, so DitDahDeck doesn't use it here.
@@ -575,7 +575,7 @@ Those references then count as worked for NEW SUMMIT, NEW WWFF… **Clear** forg
 first, then past ones. ✓ means it's scheduled, ○ means not yet, and ✕ deletes one. Activations from an **Active** trip
 are in the list too, marked with the trip's name.
 
-![Schedules: a planned activation with sun times and likely bands](howto/18-schedules.png)
+![Schedules: a planned activation with sun times, the weather forecast and likely bands](howto/18-schedules.png)
 
 - **New:** pick the program (POTA, SOTA, WWFF, LLOTA, HOTA, WWBOTA, GMA and the rest), type the reference and press
   **Look up**. Pick **None** to plan for just a grid square.
@@ -671,7 +671,7 @@ on). Saving the trip again updates them. Untick Active to take them out. **Show 
 change; saving again updates it. **Delete** removes the open trip (after asking), and **New** starts a fresh one.
 Activation plans you added from a trip are kept when it's deleted.
 
-![Planning a trip: the route, references along the way, and My trip](howto/17-trip.png)
+![Planning a trip: two travel days up and the way back, the Programs list, the route and the references along the way](howto/17-trip.png)
 
 **My trip** is in sections (Going, At the destination, Coming back) that open and close, with **Open all** / **Close
 all**. Each stop is one line (time, reference, name; ✓ when it's scheduled, a pin when you moved it, ! when its time

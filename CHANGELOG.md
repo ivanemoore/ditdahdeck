@@ -2,9 +2,11 @@
 
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
-## Unreleased
-- **Lighthouses, castles, beaches and pueblos:** WLOTA, ARLHS, WCA (World Castles Award), BOTA (Beaches On The Air) and PPOTA (Pueblos y Parajes) as programs: spots, Nearby (where Spothole has places), NEW LIGHTHOUSE / CASTLE / PUEBLO, activating, their log files and the program information window. Lighthouse numbers match however they were written (USA 640 = USA-640, 1087 = LH-1087).
-- **Trips** search every program Spothole can place (lighthouses, castles, towers, pueblos, IOTA and more), picked from a Programs list with Select all and Deselect all.
+## 1.1.0
+Since 1.0.0:
+- Fixes from a review: ARLHS lights are looked up as Spothole writes them (USA 640), so their names show; a beach name is accepted for BOTA without a "not found"; the map draws everything waiting (Heard me, worked grids) when it first loads; F1–F5 no longer play a voice message on SSB (the voice keyer is off for now) and the contest hints no longer mention it; the Trips rows line up.
+- **Lighthouses, castles, beaches and pueblos:** WLOTA, ARLHS, WCA (World Castles Award), BOTA (Beaches On The Air) and PPOTA (Pueblos y Parajes) as programs: spots, Nearby (where Spothole has places), NEW LIGHTHOUSE / CASTLE / PUEBLO, activating, their log files and the program information window. Lighthouse numbers match however they were written (USA-640 = USA 640, 1087 = LH-1087).
+- **Trips** search every program Spothole can place (lighthouses, castles, towers, pueblos, IOTA and more), picked from a Programs list with Select all and Deselect all. HEMA is no longer offered there: Spothole has no HEMA locations, so it never found any.
 - **Trips: travel days as rows.** Going and Coming back each have a row per day of driving; **+ Add stop** ends the day there and starts the next row from it, with its own leaving date and time.
 - **Licences for Australia and Japan** (Settings → Station → Licence): Australia's Foundation, Standard and Advanced (the ACMA class licence's bands and power) and Japan's 1st to 4th class.
 - **Faster start-up, part 2:** the map library loads the first time a map is shown, and JS8 and the keyboard modes (PSK, RTTY, Olivia, MFSK, THOR, Hell) the first time they're used: the start-up code is another 13% smaller.

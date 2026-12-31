@@ -45,8 +45,9 @@ logbook and uploads, with screenshots. Quick question? See the **[FAQ](docs/FAQ.
   S/PO/SWR meters, a SPLIT indicator, and a **Rig ▾** panel with the radio's filters, noise reduction, notch, split
   and RIT/XIT. Profiles remember a radio's port, power and audio settings. Optional tuning on band change (at the
   lowest power, then the power goes back) and a power setting per mode for each radio. Band plans and digital
-  frequencies for your IARU region, and a check before transmitting outside your band (and, with a US licence class
-  set, outside your privileges).
+  frequencies for your IARU region, and a check before transmitting outside your band (and, with your licence set,
+  outside your privileges: US, Canada, UK, New Zealand, Australia and Japan). **SWR sweep** with a NanoVNA (H4 or
+  F V2, stock firmware or DipStick) over USB: SWR across a band, the best match and the 2:1 range, saved by antenna.
 - **Spots:** POTA, SOTA, WWFF, HOTA, WWBOTA, LLOTA, Tiles on the Air, PARC, GMA, HEMA, DTMBA, JCC, DFCF, IIA, USI, Towers On The Air, WLOTA, ARLHS, WCA, BOTA, PPOTA and more through
   [Spothole](https://spothole.app), plus DX cluster/RBN and [Spotted Ham](https://www.spottedham.com/). Duplicate spots from different sources are merged.
   Click a spot to tune the radio and fill in the log bar (and **↩ Back** to return where you were). Filters (including
@@ -72,14 +73,16 @@ logbook and uploads, with screenshots. Quick question? See the **[FAQ](docs/FAQ.
 - **Activating:** set what you're activating (n-fers welcome), self-spot (POTA, HOTA and Tiles directly, the
   others through Spothole or a DX cluster, and also to Spotted Ham with its API key), Re-spot and QRT, a full-screen
   **Activate** page for pile-ups, **Schedules** (your planned activations for any program: where you'll set up from
-  the reference, GPS or a grid, sun times, the bands likely open through your time slot, satellite passes,
+  the reference, GPS or a grid, sun times, the weather forecast with warnings (storms, gusts, rain, heat, cold), the
+  bands likely open through your time slot, satellite passes,
   frequencies and a spot comment, posted to Spothole with your key and the program's own site a click away),
-  **Trips** (the references you could activate along a drive and at the destination, on a map, with arrival times,
-  Active trips listed in Schedules, and export to Google Maps or GPX), a
+  **Trips** (the references of every program you could activate along a drive and at the destination, on a map,
+  with arrival times, the drive split into travel days each way, Active trips listed in Schedules, and export to
+  Google Maps or GPX), a
   **P2P** count of other activators on the air, an **activation summary** card
   after QRT (QSOs, a map of your contacts, bands, modes, time on the air) to save as a picture, and activation log
   files in each program's own format (Tiles on the Air logs are sent straight from the app).
-- **FT8 / FT4:** built-in decoder and transmitter, auto-sequencing, Hound mode for DXpeditions, CQ with the program word (CQ POTA),
+- **FT8 / FT4 / MSK144 / Q65:** built-in decoder and transmitter (MSK144 for meteor scatter and Q65 for weak-signal VHF), auto-sequencing, Hound mode for DXpeditions, CQ with the program word (CQ POTA),
   hunting with auto-call (including activators at references you haven't worked), Band activity filters (new DXCC,
   new grids, new on this band, activators, new references, hide worked), a Waiting list so everyone who calls gets worked, automatic logging, a power
   check before transmitting, **Find spot** to find an open lane (by hand or automatically every few minutes), and a GridTracker-style call roster (call, grid,
@@ -94,7 +97,8 @@ logbook and uploads, with screenshots. Quick question? See the **[FAQ](docs/FAQ.
   heard, CQ, heartbeats, directed commands (SNR?, GRID?, 73…) and free text, compatible with JS8Call; optional
   automatic replies to SNR?/GRID?/INFO?, a second speed decoded at once, PSK Reporter spots and one-click logging.
 - **Keyboard modes and WSPR:** the Digital screen also reads and sends PSK31/63/125, RTTY (45.45–75 baud,
-  170–850 Hz shift), Olivia (4/125 to 32/1000), Contestia and Feld Hell, every other fldigi mode through a running fldigi, a WSPR beacon, and a WSPR decoder that lists
+  170–850 Hz shift), Olivia (4/125 to 32/1000), Contestia, MFSK16/32, THOR and Feld Hell, **SSTV** pictures (Robot,
+  Martin, Scottie and PD modes, kept in a gallery), every other fldigi mode through a running fldigi, a WSPR beacon, and a WSPR decoder that lists
   everything heard each two-minute cycle (with optional WSPRnet upload). The Band menu knows each mode's usual
   frequencies, clicking a callsign in received text fills in the log bar, and PSK Reporter gets keyboard-mode
   stations too.
@@ -103,8 +107,11 @@ logbook and uploads, with screenshots. Quick question? See the **[FAQ](docs/FAQ.
 - **In the field:** a theme that switches on by itself after dark (a dim, warm **Dusk** or the red **Night**, with optional darkening), automatic daily log backups (computer app, with an optional second copy in iCloud Drive or another synced
   folder), reconnecting by itself when the radio's USB connection drops, map tiles kept for use without signal, the radio's supply
   voltage with a low-battery warning (FT-710 and Icom; the G90 and QMX when their firmware offers it), and ☀︎ Sunlight mode (bigger text, higher contrast for outdoors).
-- **Getting started and help:** a first-run setup (callsign, grid, radio, audio) and a diagnostics report for bug
-  reports (Settings → Advanced), with passwords and keys taken out.
+- **Contest mode in every mode:** a serial number that counts up, a dupe check and the exchange logged; contest keys on
+  F1–F8 for CW, what to say on SSB, contest macros on RTTY and the other keyboard modes.
+- **Getting started and help:** a first-run setup (callsign, grid, radio, audio), keyboard shortcuts you can change,
+  a reminder when the log hasn't been backed up or synced for two weeks, an optional offer to report an error as a
+  GitHub issue, and a diagnostics report for bug reports (Settings → Advanced), with passwords and keys taken out.
 - **Also:** a waterfall strip (zoom, kept centred on your frequency), JS8Call/WSJT-X companion logging, statistics (programs,
   states by band and mode, DXCC, grids, events such as 12 Days of Christmas), a calendar of contests and
   operating events (exchange, bands, sign-up and logging for each), special-event tracking, offline callsign database, and miles or kilometres.

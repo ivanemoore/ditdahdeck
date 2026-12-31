@@ -12,6 +12,9 @@ import { COSTAS, js8Audio, js8Encode, JS8_SUBMODES } from '../src/digi/js8/js8';
 import { buildMessageFrames } from '../src/digi/js8/varicode';
 
 const OUT = process.argv[2] ?? '/tmp/shots';
+/** SHOTS=trip,schedules makes only those (default: all). */
+const ONLY = (process.env.SHOTS ?? '').split(',').filter(Boolean);
+const want = (k: string) => !ONLY.length || ONLY.includes(k);
 const PORT = 4189;
 const MSGS = [
   { call: 'KN4CRD', grid: 'EM73', text: '@ALLCALL CQ CQ CQ EM73', hz: 820, snr: 3 },
@@ -61,6 +64,57 @@ const PEOPLE: Record<string, { name: string; qth: string; grid: string }> = {
   KB1AAA: { name: 'Dana Example', qth: 'Burlington VT', grid: 'FN34' }, N2BBB: { name: 'Sam Sample', qth: 'Albany NY', grid: 'FN32' },
   W5CCC: { name: 'Lee Placeholder', qth: 'Austin TX', grid: 'EM10' }, K9DDD: { name: 'Pat Testcase', qth: 'Madison WI', grid: 'EN53' },
 };
+
+// ---- Mocked routing (I-17 and I-40, roughly), places, references and weather for the Trips and Schedules shots ----
+const ROAD: [number, number][] = [[33.306, -111.841], [33.38, -111.94], [33.45, -112.07], [33.6, -112.1], [33.8, -112.13], [34.07, -112.15], [34.2, -112.13],
+  [34.33, -112.12], [34.45, -111.98], [34.56, -111.86], [34.67, -111.8], [34.79, -111.76], [34.94, -111.64], [35.08, -111.66], [35.198, -111.651],
+  [35.23, -111.83], [35.26, -111.95], [35.255, -112.07], [35.25, -112.19]];
+const PLACES: Record<string, [number, number]> = { chandler: [33.306, -111.841], flagstaff: [35.198, -111.651], williams: [35.25, -112.19] };
+const REFS = [
+  { activity: 'SOTA', id: 'W7A/YV-077', name: 'Cherry Hill', latitude: 34.585, longitude: -112.035 },
+  { activity: 'POTA', id: 'US-10311', name: 'Fort Verde State Historic Park', latitude: 34.5653, longitude: -111.854 },
+  { activity: 'POTA', id: 'US-0948', name: 'Montezuma Castle National Monument', latitude: 34.6116, longitude: -111.835 },
+];
+const kmB = (a: [number, number], b: [number, number]) => { const R = 6371, r = Math.PI / 180; const x = Math.sin(((b[0] - a[0]) * r) / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(((b[1] - a[1]) * r) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+function mockTrip(u: string): unknown {
+  if (u.startsWith('https://router.project-osrm.org/')) {
+    const pts = decodeURIComponent(u.split('/driving/')[1].split('?')[0]).split(';').map((p) => p.split(',').map(Number)).map(([lon, lat]) => [lat, lon] as [number, number]);
+    const near = (p: [number, number]) => ROAD.reduce((bi, q, i) => (kmB(q, p) < kmB(ROAD[bi], p) ? i : bi), 0);
+    const coords: [number, number][] = [];
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const a = near(pts[k]), b = near(pts[k + 1]), step = a <= b ? 1 : -1;
+      for (let i = a; i !== b + step; i += step) coords.push(ROAD[i]);
+    }
+    let km = 0; for (let i = 1; i < coords.length; i++) km += kmB(coords[i - 1], coords[i]);
+    return { code: 'Ok', routes: [{ distance: km * 1080, duration: km * 1080 / 27, geometry: { coordinates: coords.map(([la, lo]) => [lo, la]) } }] };
+  }
+  if (u.startsWith('https://nominatim.openstreetmap.org/search')) {
+    const q = decodeURIComponent(/q=([^&]+)/.exec(u)?.[1] ?? '').toLowerCase();
+    const hit = Object.entries(PLACES).find(([k]) => q.includes(k));
+    return hit ? [{ lat: String(hit[1][0]), lon: String(hit[1][1]), display_name: q, class: 'place' }] : [];
+  }
+  if (u.startsWith('https://spothole.app/api/v3/refs?')) {
+    const [w, so, e, n] = decodeURIComponent(/bbox=([^&]+)/.exec(u)![1]).split(',').map(Number);
+    const acts = decodeURIComponent(/activity=([^&]+)/.exec(u)?.[1] ?? '').split(',');
+    return REFS.filter((x) => acts.includes(x.activity) && x.longitude >= w && x.longitude <= e && x.latitude >= so && x.latitude <= n);
+  }
+  if (u.startsWith('https://spothole.app/api/v3/lookup/activityref')) {
+    const id = decodeURIComponent(/id=([^&]+)/.exec(u)?.[1] ?? '');
+    const x = REFS.find((y) => y.id === id);
+    return x ? { name: x.name, latitude: x.latitude, longitude: x.longitude, grid: 'DM44bn' } : {};
+  }
+  if (u.startsWith('https://api.open-meteo.com/')) {
+    const t0 = Math.floor(Date.now() / 3600_000) * 3600;
+    const n = 16 * 24, time = Array.from({ length: n }, (_, i) => t0 + i * 3600);
+    const hr = (i: number) => new Date((t0 + i * 3600) * 1000).getHours();
+    return { hourly: { time,
+      temperature_2m: time.map((_, i) => Math.round(52 + 14 * Math.sin(((hr(i) - 9) / 24) * 2 * Math.PI))),
+      precipitation_probability: time.map((_, i) => (hr(i) >= 14 && hr(i) <= 17 ? 35 : 5)), precipitation: time.map(() => 0),
+      wind_speed_10m: time.map((_, i) => 6 + (hr(i) >= 12 ? 6 : 0)), wind_gusts_10m: time.map((_, i) => 12 + (hr(i) >= 12 ? 14 : 0)),
+      weather_code: time.map((_, i) => (hr(i) >= 13 && hr(i) <= 17 ? 2 : 0)) } };
+  }
+  return null;
+}
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore', detached: true });
 await new Promise((r) => setTimeout(r, 3500));
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${wav()}`] });
@@ -73,6 +127,9 @@ async function open(viewport: { width: number; height: number }, scale: number, 
     // Callsign lookups answered here with made-up people (no network).
     const m = u.match(/spothole\.app\/api\/v3\/lookup\/call\?call=([A-Z0-9/]+)/);
     if (m) { const p = PEOPLE[m[1]]; return p ? r.fulfill({ contentType: 'application/json', body: JSON.stringify({ call: m[1], country: 'United States', ...p }) }) : r.fulfill({ status: 404, body: '' }); }
+    // Trips and Schedules: routes, places, references and the weather answered here (made up, no network).
+    const fake = mockTrip(u);
+    if (fake !== null) return r.fulfill({ contentType: 'application/json', body: JSON.stringify(fake) });
     return u.includes('localhost') || u.startsWith('https://tiles.openfreemap.org/') ? r.continue() : r.abort();
   });
   await pg.addInitScript((s) => localStorage.setItem('ditdahdeck.settings.v1', s), JSON.stringify({ ...BASE, ...settings }));
@@ -96,12 +153,14 @@ async function js8(pg: Page) {
   await pg.waitForTimeout(300);
 }
 
-const d = await open({ width: 1400, height: 860 }, 1, { ft8Mode: true, pane: 'map', showMap: true });
-await js8(d);
-await d.screenshot({ path: join(OUT, '32-js8.png') });
-const p = await open({ width: 390, height: 780 }, 1080 / 390, { ft8Mode: true, activations: [{ sig: 'POTA', ref: 'US-4432' }] }, true);
-await js8(p);
-await p.screenshot({ path: join(OUT, 'phone-4-js8.png') });
+if (want('js8')) {
+  const d = await open({ width: 1400, height: 860 }, 1, { ft8Mode: true, pane: 'map', showMap: true });
+  await js8(d);
+  await d.screenshot({ path: join(OUT, '32-js8.png') });
+  const p = await open({ width: 390, height: 780 }, 1080 / 390, { ft8Mode: true, activations: [{ sig: 'POTA', ref: 'US-4432' }] }, true);
+  await js8(p);
+  await p.screenshot({ path: join(OUT, 'phone-4-js8.png') });
+}
 // Activate: a few QSOs logged, four calls waiting, the first one being worked (desktop and phone).
 async function activate(pg: Page, mobile: boolean) {
   await pg.evaluate("document.getElementById('btnAct').click()"); await pg.waitForTimeout(800);
@@ -121,14 +180,44 @@ async function activate(pg: Page, mobile: boolean) {
   await pg.waitForTimeout(400);
 }
 const ACT = { ft8Mode: false, opMode: 'ssb', activations: [{ sig: 'POTA', ref: 'US-4432' }], pane: 'map' };
-const a = await open({ width: 1400, height: 860 }, 1, ACT);
-await a.evaluate("document.querySelector('#opSwitch input[value=ssb]').click()"); await a.waitForTimeout(1500);
-await activate(a, false);
-await a.screenshot({ path: join(OUT, '06-activate.png') });
-const ap = await open({ width: 412, height: 860 }, 2, ACT, true);
-await ap.selectOption('#opMode', 'ssb'); await ap.waitForTimeout(1500);
-await activate(ap, true);
-await ap.screenshot({ path: join(OUT, '31-phone-activate.png') });
+if (want('activate')) {
+  const a = await open({ width: 1400, height: 860 }, 1, ACT);
+  await a.evaluate("document.querySelector('#opSwitch input[value=ssb]').click()"); await a.waitForTimeout(1500);
+  await activate(a, false);
+  await a.screenshot({ path: join(OUT, '06-activate.png') });
+  const ap = await open({ width: 412, height: 860 }, 2, ACT, true);
+  await ap.selectOption('#opMode', 'ssb'); await ap.waitForTimeout(1500);
+  await activate(ap, true);
+  await ap.screenshot({ path: join(OUT, '31-phone-activate.png') });
+}
+const day = (n: number) => { const t = new Date(Date.now() + n * 86_400_000); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+// Trips: a two-day drive up (Chandler → Flagstaff, then on to Williams), the Programs list, references along the way.
+if (want('trip')) {
+  const t = await open({ width: 1400, height: 860 }, 1, { ft8Mode: false, opMode: 'ssb', pane: 'map' });
+  await t.evaluate("document.getElementById('btnAct').click()"); await t.waitForTimeout(800);
+  await t.click('#avTabTrip'); await t.waitForTimeout(2000);
+  await t.fill('#tpName', 'Williams weekend');
+  await t.fill('#tpFrom', 'Chandler, AZ'); await t.fill('#tpTo', 'Flagstaff, AZ');
+  await t.fill('#tpDate', day(2)); await t.fill('#tpRDate', day(5));
+  await t.click('#tpAddGo'); await t.waitForTimeout(800);
+  await t.fill('#tpTo', 'Williams, AZ');
+  await t.click('#tpGo'); await t.waitForTimeout(6000);
+  await t.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur(); for (const e of [document.scrollingElement, ...document.querySelectorAll('*')]) if (e && e.scrollTop) e.scrollTop = 0; });
+  await t.waitForTimeout(1500);
+  await t.screenshot({ path: join(OUT, '17-trip.png') });
+}
+// Schedules: a planned activation with its weather and bands.
+if (want('schedules')) {
+  const s = await open({ width: 1400, height: 860 }, 1, { ft8Mode: false, opMode: 'ssb', pane: 'map' });
+  const start = new Date(`${day(2)}T10:30`).toISOString();
+  await s.evaluate((p) => localStorage.setItem('ditdahdeck.plans.v1', JSON.stringify([p])), { id: 'p1', sig: 'POTA', ref: 'US-10311', name: 'Fort Verde State Historic Park', lat: 34.5653, lon: -111.854, grid: 'DM44bn', start, minutes: 90, modes: ['SSB', 'CW'], comment: '', freqs: '14.285 7.185' });
+  await s.evaluate("document.getElementById('btnAct').click()"); await s.waitForTimeout(800);
+  await s.click('#avTabPlan'); await s.waitForTimeout(1500);
+  await s.click('#plList [data-plid="p1"]'); await s.waitForTimeout(3000);
+  await s.evaluate(() => document.getElementById('plWx')?.scrollIntoView({ block: 'center' }));
+  await s.waitForTimeout(800);
+  await s.screenshot({ path: join(OUT, '18-schedules.png') });
+}
 console.log(`written to ${OUT}`);
 await browser.close();
 process.kill(-server.pid!);

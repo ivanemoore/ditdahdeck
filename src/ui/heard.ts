@@ -76,6 +76,8 @@ export function initHeard(d: HeardDeps) {
     plotHeard(got.filter((h) => !h.time || h.time >= since), notes);
   }
   let lastPlot: { list: HeardBy[]; notes: string[] } | null = null;
+  // The map may still be loading when the reports come in (the map library loads when a map is first shown).
+  window.addEventListener('ddd-map-ready', () => { if (lastPlot) plotHeard(lastPlot.list, lastPlot.notes); });
   function plotHeard(list: HeardBy[], notes: string[]) {
     lastPlot = { list, notes };
     const map = d.map();

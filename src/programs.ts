@@ -22,7 +22,7 @@ export function canonSig(s: string, ref?: string): string {
 export const adifSig = (sig: string) => (sig === 'Towers' ? 'TOTA' : sig);
 
 /** A reference in its usual form: a Tiles grid square as DM43cf, everything else in capitals. */
-/** Programs whose references are written several ways (USI ME015S / ME015, ARLHS USA 640 / USA-640, WLOTA 1087 / LH-1087). */
+/** Programs whose references are written several ways (USI ME015S / ME015, ARLHS USA-640 / USA 640, WLOTA 1087 / LH-1087). */
 export const NORMALIZED_REFS = new Set(['USI', 'ARLHS', 'WLOTA']);
 export const canonRef = (sig: string, ref: string): string => {
   const r = String(ref ?? '').trim();
@@ -30,8 +30,9 @@ export const canonRef = (sig: string, ref: string): string => {
   if (s === 'Tiles') return r.slice(0, 4).toUpperCase() + r.slice(4).toLowerCase();
   // US Islands: state and number (ME015); the lake/river/shore letter (ME015S) and a dash (ME-015) aren't part of it.
   if (s === 'USI') { const m = /^([A-Z]{2})\s*-?\s*(\d{1,3})[SLR]?$/i.exec(r); if (m) return `${m[1].toUpperCase()}${m[2].padStart(3, '0')}`; }
-  // Lighthouses: ARLHS "USA 640" → USA-640; WLOTA "LH 1087" or "1087" → LH-1087.
-  if (s === 'ARLHS') { const m = /^([A-Z]{3})\s*[- ]?\s*(\d{1,4})$/i.exec(r); if (m) return `${m[1].toUpperCase()}-${m[2].padStart(3, '0')}`; }
+  // Lighthouses: ARLHS "USA-640" → "USA 640" (as Spothole writes it, so its look-ups find the light); WLOTA "LH 1087"
+  // or "1087" → LH-1087.
+  if (s === 'ARLHS') { const m = /^([A-Z]{3})\s*[- ]?\s*(\d{1,4})$/i.exec(r); if (m) return `${m[1].toUpperCase()} ${m[2].padStart(3, '0')}`; }
   if (s === 'WLOTA') { const m = /^(?:LH\s*-?\s*)?(\d{1,4})$/i.exec(r); if (m) return `LH-${m[1].padStart(4, '0')}`; }
   return r.toUpperCase();
 };

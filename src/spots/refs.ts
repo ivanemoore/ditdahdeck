@@ -2,6 +2,7 @@
 // show offline once looked up.
 import { httpGetJson } from '../platform';
 import { distanceMiles, latLonToGrid } from '../geo';
+import { canonRef, NORMALIZED_REFS } from '../programs';
 
 export interface RefInfo { status: 'found' | 'unknown' | 'invalid' | 'offline'; name?: string; grid?: string; lat?: number; lon?: number; message?: string }
 
@@ -22,7 +23,9 @@ export async function lookupRef(sig: string, ref: string): Promise<RefInfo> {
     return /^[A-R]{2}[0-9]{2}[A-X]{2}$/i.test(g) ? { status: 'found', name: `Grid square ${normGrid(g)}`, grid: normGrid(g) }
       : { status: 'invalid', message: 'Tiles uses a 6-character grid, e.g. DM43gl' };
   }
-  const id = ref.trim().toUpperCase();
+  // Beaches On The Air has no reference list: the beach's name is the reference (the site gives a code instead).
+  if (sig === 'BOTA') return { status: 'found', name: ref.trim() || 'Your beach' };
+  const id = NORMALIZED_REFS.has(sig) ? canonRef(sig, ref) : ref.trim().toUpperCase();
   const hit = cache[k(sig, id)];
   if (hit && hit.status === 'found') return hit;
   let info: RefInfo;

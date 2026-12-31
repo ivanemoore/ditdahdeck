@@ -111,7 +111,7 @@ export const PROG_INFO: Record<string, ProgInfo> = {
   },
   ARLHS: {
     name: 'Amateur Radio Lighthouse Society', what: 'Lighthouses, lightships and beacons in its World List of Lights (about 15,000).',
-    refs: 'An ARLHS prefix and a number: USA-509, NTI-004.',
+    refs: 'An ARLHS prefix and a number: USA 509, NTI 004 (also written USA-509).',
     rules: ['Announce the activation on the World List of Lights (wlol.arlhs.com) so it shows there.', 'QSLs for awards must name the light or its ARLHS number.'],
     awards: 'Awards on QSL confirmations (Worked All Call Areas – Lighthouse and others), on arlhs.com.', site: 'https://arlhs.com/', rulesUrl: 'https://arlhs.com/awards/general-rules/',
   },

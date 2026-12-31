@@ -162,7 +162,7 @@ inp('#ccOn').addEventListener('change', () => {
   save(D.settings); placeContest(); renderContest();
   document.dispatchEvent(new CustomEvent('ddd-contest'));
   const k = modeKind(logMode());
-  D.flash(c.on ? (k === 'cw' ? `Contest mode: F1 CQ, F2 exchange (${contestVars().EXCH}), F3 TU; Enter sends and logs` : k === 'phone' ? `Contest mode: say ${contestVars().EXCH}; F1–F5 play your voice messages; Enter logs` : `Contest mode: contest macros (CQ, Exch ${contestVars().EXCH}, TU); Enter logs`) : 'Contest mode off');
+  D.flash(c.on ? (k === 'cw' ? `Contest mode: F1 CQ, F2 exchange (${contestVars().EXCH}), F3 TU; Enter sends and logs` : k === 'phone' ? `Contest mode: say ${contestVars().EXCH} (shown above the log bar); Enter logs` : `Contest mode: contest macros (CQ, Exch ${contestVars().EXCH}, TU); Enter logs`) : 'Contest mode off');
 });
 $('#ccPick').addEventListener('change', () => {
   const id = ($('#ccPick') as HTMLSelectElement).value, p = cwContestPresets(D.settings.myState).find((x) => x.id === id);
@@ -221,7 +221,7 @@ document.addEventListener('keydown', (e) => {
   // Never from behind an open window (CW practice above all, which must never key the radio).
   if (document.querySelector('dialog[open]')) return;
   if (cwReady() && keys()[Number(n[1]) - 1]) { e.preventDefault(); stopRepeat(); void sendCw(keys()[Number(n[1]) - 1].text); }
-  else if (vkReady() && Number(n[1]) <= 5) { e.preventDefault(); stopRepeat(); void vkPlay(Number(n[1])); }
+  else if (VOICE_KEYER && vkReady() && Number(n[1]) <= 5) { e.preventDefault(); stopRepeat(); void vkPlay(Number(n[1])); }
 });
 
 // Repeating CQ (CW macro 1 or voice message 1) until the operator types a call or presses Stop.

@@ -1,6 +1,6 @@
 // Contest / run mode, in every mode: the contest's exchange with a serial number that counts up, a dupe check against
 // the QSOs made since it started (same call, band and mode), and the exchange logged. CW: contest keys on F1–F8 (CQ,
-// exchange, TU, my call, his call, QSO B4, AGN?, NR?). SSB: the voice messages on F1–F5 and the exchange to read out.
+// exchange, TU, my call, his call, QSO B4, AGN?, NR?). SSB: the exchange to read out.
 // Keyboard digital modes (RTTY…): contest macros.
 import { bandOf } from './bands';
 import { CAL_DEFS, cqZoneOfState } from './calendar';

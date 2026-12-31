@@ -81,7 +81,7 @@ function ensureMap() {
   if (map || !D.showMap()) return;
   if (!leafletLoaded()) {
     // First time a map is shown: load the library, then make the map and draw what's waiting.
-    void loadLeaflet().then(() => { ensureMap(); if (map && lastList) renderMap(lastList); window.dispatchEvent(new Event('ddd-map-ready')); });
+    void loadLeaflet().then(() => { ensureMap(); if (map) renderMap(lastList ?? []); window.dispatchEvent(new Event('ddd-map-ready')); });
     return;
   }
   // Where the map was last time (viewstate.ts), else the whole world.

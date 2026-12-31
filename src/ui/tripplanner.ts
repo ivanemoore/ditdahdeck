@@ -924,7 +924,7 @@ export function initTripPlanner(d: TripDeps) {
     const home = legs[0].from?.name || $<HTMLInputElement>('tpFrom').value.trim() || 'Home';
     $('tpBackFrom').textContent = dest.split(',')[0];
     const newInput = '<input data-tpnnew="1" placeholder="Town for the night" size="20" aria-label="Where this travel day ends" />';
-    const homeTxt = `<span class="tpfromtxt">${short(home)}</span>`;
+    const homeTxt = `<span class="tpfromtxt tpto">${short(home)}</span>`;
     $('tpBackTo0').innerHTML = b.length ? toInput(1, 0, b[0]) : pendingBack ? newInput : homeTxt;
     const rows: string[] = b.map((n, j) => `<div class="plform tprow"><b class="tprowlbl">Day ${j + 2}</b>
       <label>From <span class="tpfromtxt">${short(n.name)}</span></label>

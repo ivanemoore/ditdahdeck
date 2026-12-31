@@ -1,23 +1,41 @@
 > **Mac, Windows and Linux** have all been used on the air (FT-710 and G90: CAT, FT8 receive and transmit), and so
 > has **Android** (FT8, FT4, RTTY, PSK31, Olivia, JS8, Feld Hell and CW by tone from a phone).
 
-### DitDahDeck 1.0.0
-The first full release, after nine betas on the air from Mac, Windows, Linux and Android phones. Thank you to everyone
-who tested and reported problems.
+### DitDahDeck 1.1.0
+A big update after 1.0.0: more modes, more programs, better planning, and a faster start.
 
-**New since 1.0.0-beta.9**
-- **Asks before transmitting outside your privileges:** set your US licence class in Settings → Station → **Licence**
-  (Technician, General or Amateur Extra). Before PTT, CQ, Enable TX, CW or a beacon, DitDahDeck checks you're inside
-  the band in your IARU region and inside your class's CW, data or phone segments, and asks first if not.
-- **Band menus follow your region** (no 1.25 m outside the Americas), and **Heard me pauses while the map is hidden**.
-- **Fixes:** Android's **Download US database (FCC)** no longer fails with "HTTP 403"; one missed status question
-  from a Kenwood, QMX or truSDX radio is no longer an error; waterfall scale labels don't run together; the band menu
-  shows the whole frequency; tidier Settings → Station and waterfall bar.
+**New modes on the Digital screen**
+- **MSK144** (meteor scatter on 6 m and 2 m) and **Q65** (6 m ionoscatter, EME, rain scatter), answered and logged
+  like FT8.
+- **MFSK16/32 and THOR** built in (no fldigi needed, so they work on the phone too), and **SSTV receive** (Robot,
+  Martin, Scottie and PD modes) with a picture gallery.
+- **Contest mode in every mode:** serial numbers, a dupe check per band and mode and the exchange logged, on CW
+  (contest keys on F1–F8), SSB (what to say) and RTTY and the other keyboard modes (contest macros).
 
-**Recently added** (in the last betas): the waterfall kept centred on your frequency with zoom (− + ◎), WSPR
-click-to-set with its 1400–1600 Hz window marked, band plans and digital frequencies for your IARU region, FT8 working
-the next station in line while the one you're calling is busy, Heard me kept across restarts, and the offline US
-callsign database built on the phone.
+**More programs**
+- **US Islands (USI)**, **Towers On The Air**, lighthouses (**WLOTA**, **ARLHS**), castles (**WCA**), beaches
+  (**BOTA**) and **Pueblos y Parajes (PPOTA)**: spots, NEW tags, activating, log files and the program information
+  window. USI islands show on Nearby too, and Nearby lists everything closest first.
+
+**Planning and activating**
+- **Trips:** every program you can find by place, picked from a Programs list, and the drive split into **travel
+  days each way** (+ Add stop).
+- **Weather in Schedules:** the forecast for the activation's hours with warnings for storms, gusts, rain, heat
+  and cold. **Reminders** 10 minutes before a schedule starts, with Start it now.
+- **Activation timer**, a to-chase list (☆ on a NEW reference), frequency memories (★), and more than one logbook.
+
+**Radio and station**
+- **SWR sweep with a NanoVNA** (H4 or F V2, stock firmware or DipStick) over USB: Rig ▾ → Antenna.
+- **Licences for Canada, the UK, New Zealand, Australia and Japan**, as well as the US, checked before you transmit.
+- The FT-710's own **TX time-out timer**, offered after connecting (it changes nothing without your yes).
+
+**Also:** faster start-up (maps, JS8, the keyboard modes, Q65, MSK144 and SSTV load when first used), keyboard
+shortcuts you can change, a reminder when the log hasn't been backed up or synced for two weeks, an optional offer
+to report an error as a GitHub issue, guided tours from the ? help, and JS8 messages and relays.
+
+**Not yet tried on the air:** MSK144, Q65, MFSK, THOR and SSTV pass DitDahDeck's own tests (SSTV against
+pictures made by another program), and the NanoVNA sweep has only met a simulated NanoVNA. Reports from the air and
+the bench are very welcome.
 
 The full list is at [ditdahdeck.com/changes](https://www.ditdahdeck.com/changes.html). Before you start, export your
 log from any app you use now (ADIF), and in DitDahDeck use Logbook ⋯ → Export ADIF now and then.

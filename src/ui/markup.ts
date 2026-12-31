@@ -237,7 +237,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <label class="hint inl" title="Enter in the call box sends CQ / exchange / TU and logs (N1MM-style). F1–F8 send the macros."><input type="checkbox" id="cwEsm" /> ESM</label>
     <label class="hint inl" title="Send the first macro over and over until you type a call"><input type="checkbox" id="cwRep" /> Repeat CQ every <input id="cwRepSec" class="sm secs" inputmode="numeric" /> s</label>
     <div class="cwcontest" id="cwContest">
-      <label class="hint inl" title="Contest / run mode, in any mode: the contest's exchange with a serial number that counts up, a dupe check, and the exchange logged with each QSO. CW: contest keys on F1–F8. SSB: what to say, and your voice messages on F1–F5. RTTY and other keyboard modes: contest macros"><input type="checkbox" id="ccOn" /> Contest</label>
+      <label class="hint inl" title="Contest / run mode, in any mode: the contest's exchange with a serial number that counts up, a dupe check, and the exchange logged with each QSO. CW: contest keys on F1–F8. SSB: what to say. RTTY and other keyboard modes: contest macros"><input type="checkbox" id="ccOn" /> Contest</label>
       <span class="ccbody">
         <select id="ccPick" class="sm" aria-label="Contest"></select>
         <label class="hint inl" title="What you send after their call. {NR} is the serial number; {STATE}, {MYGRID}, {MYNAME} are yours">Send <input id="ccSent" class="sm mono" size="14" /></label>

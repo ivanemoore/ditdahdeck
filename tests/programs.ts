@@ -46,12 +46,12 @@ for (const [c, ref] of [['USI ME015S Monhegan', 'ME015'], ['usi nc-001', 'NC001'
 // WLOTA, ARLHS, WCA, BOTA, PPOTA: in the list; lighthouse numbers written one way; NEW LIGHTHOUSE / CASTLE / PUEBLO.
 {
   ok(['WLOTA', 'ARLHS', 'WCA', 'BOTA', 'PPOTA'].every((p) => PROGRAMS.includes(p)), 'WLOTA, ARLHS, WCA, BOTA and PPOTA in the Programs list');
-  const a = normalizeSpothole({ dx_call: 'N6AUX', freq: 14250000, time: 1766300000, comment: '', mode: 'SSB', activities: ['ARLHS', 'WLOTA'], activity_refs: [{ activity: 'ARLHS', id: 'USA 640' }, { activity: 'WLOTA', id: '1087' }] })!;
-  ok(a.refs[0].id === 'USA-640' && a.refs[1].id === 'LH-1087', `Spothole lighthouses: ${a.refs.map((r) => r.id).join(', ')}`);
+  const a = normalizeSpothole({ dx_call: 'N6AUX', freq: 14250000, time: 1766300000, comment: '', mode: 'SSB', activities: ['ARLHS', 'WLOTA'], activity_refs: [{ activity: 'ARLHS', id: 'USA-640' }, { activity: 'WLOTA', id: '1087' }] })!;
+  ok(a.refs[0].id === 'USA 640' && a.refs[1].id === 'LH-1087', `Spothole lighthouses: ${a.refs.map((r) => r.id).join(', ')}`);
   const { isNewRef, workedRefs, newRefLabel } = await import('../src/refs/newref');
   const w = workedRefs([{ theirSig: 'ARLHS', theirRef: 'USA 640' }, { theirSig: 'WLOTA', theirRef: 'LH 1087' }]);
   const c = { worked: w, haveLog: true };
-  ok(!isNewRef('USA-640', 'ARLHS', c) && !isNewRef('1087', 'WLOTA', c) && isNewRef('USA-641', 'ARLHS', c) && isNewRef('ON-00040', 'WCA', c) && isNewRef('PPAR-0319', 'PPOTA', c), 'worked lighthouses count however they were written; others are new');
+  ok(!isNewRef('USA-640', 'ARLHS', c) && !isNewRef('USA 640', 'ARLHS', c) && !isNewRef('1087', 'WLOTA', c) && isNewRef('USA-641', 'ARLHS', c) && isNewRef('ON-00040', 'WCA', c) && isNewRef('PPAR-0319', 'PPOTA', c), 'worked lighthouses count however they were written; others are new');
   ok(newRefLabel('ARLHS') === 'NEW LIGHTHOUSE' && newRefLabel('WCA') === 'NEW CASTLE' && newRefLabel('PPOTA') === 'NEW PUEBLO', 'their tags');
   ok(!isNewRef('My Beach', 'BOTA', c), 'BOTA has no references to collect (beaches give a code instead)');
 }

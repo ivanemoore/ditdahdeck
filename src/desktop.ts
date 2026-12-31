@@ -142,7 +142,7 @@ export function initDesktop(d: DesktopDeps) {
   const OTHER: [string, string][] = [
     ['↑ ↓', 'Tune up / down by the step (outside a text box)'], ['← →', 'Bigger / smaller tuning step'], ['/ or C', 'Go to the call box'],
     ['Enter', 'In the log bar: log the QSO (CW with "Enter sends": CQ, the exchange, then TU and log)'], ['Esc', 'In the log bar: clear it; elsewhere: close a menu or window'],
-    ['F1–F8', 'CW macros, or the contest keys with contest mode on (voice messages 1–5 on SSB). Not while a window is open'],
+    ['F1–F8', 'CW macros, or the contest keys with contest mode on. Not while a window is open'],
     ['Click the frequency', 'Type a frequency (MHz or kHz); double-click opens the keypad'],
     ['Wheel / pinch on a waterfall', 'Zoom in and out'], ['Shift+wheel / drag sideways', 'Slide a zoomed waterfall'],
     ['[ or Z, ] or X, Space', 'CW practice: dit, dah, straight key (only in CW practice; never keys the radio)'],
