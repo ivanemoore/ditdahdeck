@@ -71,6 +71,8 @@ export interface Settings {
   stopBits: 1 | 2;
   cwSlot: 1 | 2 | 3 | 4 | 5;
   macros: { label: string; text: string }[];
+  /** CW contest / run mode (cwcontest.ts). */
+  cwContest?: import('./cwcontest').CwContest;
   bandMemory: Record<string, { hz: number; mode: string }>;
   /** "Other radio (no CAT)": its name, bands, modes and power. */
   manualRig?: import('./radio/manual').ManualRigSettings;
@@ -553,6 +555,7 @@ export function expandMacro(text: string, s: Settings, vars: Record<string, stri
     if (key === 'PARK') return s.activations.map((a) => a.ref).join(' ');
     if (key === 'STATE') return s.myState;
     if (key === 'MYNAME') return (s.myName ?? '').trim().split(/\s+/)[0] ?? '';
+    if (key === 'MYGRID') return (s.myGrid ?? '').slice(0, 4).toUpperCase();
     return vars[key] ?? '';
   });
 }

@@ -234,6 +234,18 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <button id="btnCwSettings" class="sm" type="button" title="CW keying and macros settings" aria-label="CW settings">${icon('gear')}</button>
     <label class="hint inl" title="Enter in the call box sends CQ / exchange / TU and logs (N1MM-style). F1–F8 send the macros."><input type="checkbox" id="cwEsm" /> ESM</label>
     <label class="hint inl" title="Send the first macro over and over until you type a call"><input type="checkbox" id="cwRep" /> Repeat CQ every <input id="cwRepSec" class="sm secs" inputmode="numeric" /> s</label>
+    <div class="cwcontest" id="cwContest">
+      <label class="hint inl" title="Contest / run mode: the contest's exchange with a serial number that counts up, contest keys on F1–F8, a dupe check, and the exchange logged with each QSO"><input type="checkbox" id="ccOn" /> Contest</label>
+      <span class="ccbody">
+        <select id="ccPick" class="sm" aria-label="Contest"></select>
+        <label class="hint inl" title="What you send after their call. {NR} is the serial number; {STATE}, {MYGRID}, {MYNAME} are yours">Send <input id="ccSent" class="sm mono" size="14" /></label>
+        <label class="hint inl" title="The next serial number">Nr <input id="ccNr" class="sm mono" size="4" inputmode="numeric" /></label>
+        <label class="hint inl" title="What they sent (logged as the received exchange)">Rcvd <input id="ccRcvd" class="sm mono" size="10" autocapitalize="characters" /></label>
+        <b class="ccdupe" id="ccDupe" hidden>DUPE</b>
+        <span class="hint" id="ccInfo"></span>
+        <button type="button" class="sm" id="ccRestart" title="Start the dupe check and serial numbers again (a new contest)">Restart</button>
+      </span>
+    </div>
   </section>
 
   <section class="vkstrip" id="vkStrip" hidden>

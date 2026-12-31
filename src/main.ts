@@ -692,6 +692,7 @@ const cwLog = $('#cwlog');
 type cwstripUiT = ReturnType<typeof initCwStrip>;
 const cwstripUi: cwstripUiT = initCwStrip({
   beforeTx: () => haltBgDigiForTx(),
+  get qsos() { return qsos; },
   get cwLog() { return cwLog; },
   get flash() { return flash; },
   get getKeyer() { return getKeyer; },

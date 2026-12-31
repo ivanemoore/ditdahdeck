@@ -1,3 +1,4 @@
+import { CONTEST_KEYS, contestDupe, cwContestPresets, defaultContest, fmtNr, type CwContest } from '../cwcontest';
 import { expandMacro, save, type CwKeyerSettings, type OpMode, type Settings } from '../settings';
 import { cwDurationMs } from '../radio/ft710';
 import { isRecording, loadClip, playClip, saveClip, startRecording, stopClip, stopRecording } from '../voice';
@@ -13,6 +14,8 @@ const inp = (sel: string) => $(sel) as HTMLInputElement;
 
 /** What this part of the app uses from the rest of main.ts (read when used, so start-up order doesn't matter). */
 export interface CwStripDeps {
+  /** Your QSOs (the contest's dupe check and count). */
+  readonly qsos: import('../log/qso').Qso[];
   /** Before CW keys the radio: stop anything else using it (FT8 left running in the background). */
   readonly beforeTx?: () => void;
   readonly cwLog: HTMLElement;
@@ -49,7 +52,7 @@ async function sendCw(raw: string) {
   if (!(D.radio?.sendCw || D.lineKeying()) || !D.radio || !D.st.connected || !raw.trim()) return;
   D.beforeTx?.();
   if (!(await D.powerOk('CW'))) return;
-  const text = expandMacro(raw, D.settings, { CALL: D.qCall.value.trim().toUpperCase() });
+  const text = expandMacro(raw, D.settings, { CALL: D.qCall.value.trim().toUpperCase(), ...contestVars() });
   if (D.cwLog.querySelector('.hint')) D.cwLog.innerHTML = '';
   const line = document.createElement('span');
   line.className = 'sent';
@@ -91,18 +94,78 @@ document.querySelectorAll<HTMLButtonElement>('[data-wpm]').forEach((b) =>
     D.keyerS().wpm = w; save(D.settings);
     if (D.radio?.setKeySpeed) void D.radio.setKeySpeed(w); else $('#wpm').textContent = `${w} wpm`;
   }));
+/** The keys in use: the contest keys while the contest is on, your macros otherwise. */
+const keys = () => (cc().on ? CONTEST_KEYS : D.settings.macros);
 function renderMacros() {
-  $('#macros').innerHTML = D.settings.macros.map((m, i) => `<button class="sm" data-macro="${i}" title="${esc(m.text)}">${esc(m.label)}</button>`).join('');
+  $('#macros').innerHTML = keys().map((m, i) => `<button class="sm" data-macro="${i}" title="F${i + 1}: ${esc(m.text)}">${esc(m.label)}</button>`).join('');
   document.querySelectorAll<HTMLButtonElement>('[data-macro]').forEach((b) =>
-    b.addEventListener('click', () => void sendCw(D.settings.macros[Number(b.dataset.macro)].text)));
+    b.addEventListener('click', () => void sendCw(keys()[Number(b.dataset.macro)].text)));
 }
+// ---- CW contest / run mode (cwcontest.ts) ----
+const cc = (): CwContest => (D.settings.cwContest ??= defaultContest());
+/** {NR} and {EXCH} in what's sent. */
+function contestVars(): Record<string, string> {
+  if (!cc().on) return {};
+  const nr = fmtNr(cc().nr);
+  return { NR: nr, EXCH: expandMacro(cc().sent, D.settings, { NR: nr }) };
+}
+function renderContest() {
+  const c = cc();
+  $('#cwContest').classList.toggle('on', c.on);
+  inp('#ccOn').checked = c.on;
+  const presets = cwContestPresets(D.settings.myState);
+  const pick = $('#ccPick') as HTMLSelectElement;
+  if (!pick.options.length) pick.innerHTML = `<option value="">My own contest</option>${presets.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}`;
+  pick.value = presets.some((p) => p.id === c.contestId) ? c.contestId : '';
+  inp('#ccSent').value = c.sent; inp('#ccNr').value = fmtNr(c.nr);
+  const n = D.qsos.filter((q) => q.timeOn >= c.since && (!c.contestId || q.contestId === c.contestId)).length;
+  $('#ccInfo').textContent = c.on ? `${n} QSO${n === 1 ? '' : 's'} since ${c.since.slice(0, 16).replace('T', ' ')}z` : '';
+  renderMacros(); checkDupe();
+}
+function checkDupe() {
+  const call = D.qCall.value.trim().toUpperCase();
+  const dupe = cc().on && call.length >= 3 ? contestDupe(D.qsos, cc(), call, D.st.freqHz) : undefined;
+  $('#ccDupe').hidden = !dupe;
+  if (dupe) $('#ccDupe').title = `Worked ${dupe.timeOn.slice(11, 16)}z on this band (${dupe.stx ? `sent ${dupe.stx}` : ''})`;
+}
+D.qCall.addEventListener('input', checkDupe);
+inp('#ccOn').addEventListener('change', () => {
+  const c = cc();
+  c.on = inp('#ccOn').checked;
+  if (c.on && !inp('#cwEsm').checked) { inp('#cwEsm').checked = true; D.settings.esm = true; } // contest = Enter sends
+  save(D.settings); renderContest();
+  D.flash(c.on ? `Contest mode: F1 CQ, F2 exchange (${expandMacro(c.sent, D.settings, { NR: fmtNr(c.nr) })}), F3 TU; Enter sends and logs` : 'Contest mode off: your macros are back');
+});
+$('#ccPick').addEventListener('change', () => {
+  const id = ($('#ccPick') as HTMLSelectElement).value, p = cwContestPresets(D.settings.myState).find((x) => x.id === id);
+  const c = cc();
+  c.contestId = id; c.name = p?.name ?? ''; if (p) c.sent = p.sent;
+  save(D.settings); renderContest();
+});
+inp('#ccSent').addEventListener('change', () => { cc().sent = inp('#ccSent').value.trim() || '5NN {NR}'; save(D.settings); renderContest(); });
+inp('#ccNr').addEventListener('change', () => { cc().nr = Math.max(1, parseInt(inp('#ccNr').value, 10) || 1); save(D.settings); renderContest(); });
+$('#ccRestart').addEventListener('click', () => {
+  if (!confirm('Start again: serial numbers from 001, and dupes counted from now?')) return;
+  Object.assign(cc(), { nr: 1, since: new Date().toISOString() }); save(D.settings); renderContest();
+});
+/** For the QSO being logged: the exchanges and the contest (and the serial moves on once it's logged). */
+function contestFields(): { stx: string; srx?: string; contestId?: string } | null {
+  if (!cc().on) return null;
+  const v = contestVars();
+  return { stx: v.EXCH.replace(/^(5NN|599)\s*/i, '').trim(), srx: inp('#ccRcvd').value.trim().toUpperCase() || undefined, contestId: cc().contestId || undefined };
+}
+function contestLogged() {
+  if (!cc().on) return;
+  cc().nr++; inp('#ccRcvd').value = ''; save(D.settings); renderContest();
+}
+renderContest();
 // ---- CW "Enter sends message" (ESM), F-keys and repeating CQ ----
 inp('#cwEsm').checked = D.settings.esm;
 inp('#cwEsm').addEventListener('change', () => { D.settings.esm = inp('#cwEsm').checked; save(D.settings); });
 inp('#cwRepSec').value = String(D.settings.cwRepeatSec);
 inp('#cwRepSec').addEventListener('change', () => { D.settings.cwRepeatSec = Math.max(5, Number(inp('#cwRepSec').value) || 20); inp('#cwRepSec').value = String(D.settings.cwRepeatSec); save(D.settings); });
 const cwReady = () => !!(D.radio?.sendCw || (D.radio && D.lineKeying())) && D.st.connected && D.st.mode.startsWith('CW');
-const macroFor = (label: string, idx: number) => D.settings.macros.find((m) => m.label.toUpperCase() === label) ?? D.settings.macros[idx];
+const macroFor = (label: string, idx: number) => keys().find((m) => m.label.toUpperCase() === label) ?? keys()[idx];
 let esmSentTo = '';
 /** Enter in the log bar with ESM on: CQ when the call is empty, exchange once a call is typed, then TU + log. */
 function esmEnter(): boolean {
@@ -125,7 +188,7 @@ function esmEnter(): boolean {
 document.addEventListener('keydown', (e) => {
   const n = /^F([1-8])$/.exec(e.key);
   if (!n) return;
-  if (cwReady() && D.settings.macros[Number(n[1]) - 1]) { e.preventDefault(); stopRepeat(); void sendCw(D.settings.macros[Number(n[1]) - 1].text); }
+  if (cwReady() && keys()[Number(n[1]) - 1]) { e.preventDefault(); stopRepeat(); void sendCw(keys()[Number(n[1]) - 1].text); }
   else if (vkReady() && Number(n[1]) <= 5) { e.preventDefault(); stopRepeat(); void vkPlay(Number(n[1])); }
 });
 
@@ -275,6 +338,8 @@ pickAgain($('#rigBand') as HTMLSelectElement);
     cwFor,
     get cwManual() { return cwManual; }, set cwManual(v: typeof cwManual) { cwManual = v; },
     esmEnter,
+    contestFields,
+    contestLogged,
     get esmSentTo() { return esmSentTo; }, set esmSentTo(v: typeof esmSentTo) { esmSentTo = v; },
     pickAgain,
     renderMacros,

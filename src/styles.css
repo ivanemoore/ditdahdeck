@@ -2241,3 +2241,9 @@ dialog.proginfo { max-width: 560px; }
 .tpnight { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 4px; border-left: 3px solid #e9c46a; margin: 4px 0; background: color-mix(in srgb, #e9c46a 8%, transparent); }
 .tpnight label { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; }
 .tpnightpin { font-size: 18px; line-height: 22px; text-align: center; filter: drop-shadow(0 1px 2px #000a); }
+
+/* CW contest / run mode */
+.cwcontest { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 4px; border-top: 1px solid var(--line); }
+.cwcontest .ccbody { display: contents; }
+.cwcontest:not(.on) .ccbody > * { display: none; }
+.ccdupe { color: #0d1217; background: var(--warn); border-radius: 4px; padding: 0 6px; font-size: 12px; }

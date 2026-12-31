@@ -275,9 +275,11 @@ async function logQso() {
     myActs: activeRefs(D.settings).length ? activeRefs(D.settings).map((a) => ({ ...a })) : undefined,
     myCall: D.settings.myCall, myGrid: D.settings.myGrid || undefined, powerW: (D.st.connected && D.st.powerW != null && D.st.powerW > 0 ? D.st.powerW : D.settings.defaultPowerW) || undefined,
     comment: D.qNotes.value.trim() || undefined,
+    ...(D.cwstripUi?.contestFields() ?? {}),
   };
-  if (findDup(q) && !confirm(`${call} is already logged today on this band and mode. Log again?`)) return;
+  if (!q.contestId && findDup(q) && !confirm(`${call} is already logged today on this band and mode. Log again?`)) return; // in a contest, the DUPE badge says so
   await commitQso(q);
+  D.cwstripUi?.contestLogged();
   [D.qCall, D.qSent, D.qRcvd, D.qRef, D.qNotes].forEach((el) => { el.value = ''; });
   for (const id of ['kbdName', 'kbdQth']) { const el = document.getElementById(id) as HTMLInputElement | null; if (el) el.value = ''; }
   D.qSig.value = '';
