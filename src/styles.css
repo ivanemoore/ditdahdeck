@@ -2247,3 +2247,13 @@ dialog.proginfo { max-width: 560px; }
 .cwcontest .ccbody { display: contents; }
 .cwcontest:not(.on) .ccbody > * { display: none; }
 .ccdupe { color: #0d1217; background: var(--warn); border-radius: 4px; padding: 0 6px; font-size: 12px; }
+
+/* JS8 messages */
+.js8msgs { flex: 1 1 260px; min-width: 240px; display: flex; flex-direction: column; border-left: 1px solid var(--line); overflow: auto; max-height: 260px; }
+.js8msg { padding: 4px 8px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.js8msg.unread b { color: var(--accent); }
+.js8msg .t { display: block; font-family: var(--mono, monospace); word-break: break-word; }
+.js8msg .row { gap: 4px; margin-top: 2px; }
+.js8msg.ready { background: color-mix(in srgb, var(--good, #3c6) 14%, transparent); }
+.js8hold { padding: 4px 8px; gap: 4px; }
+#js8MsgN:not(:empty) { background: var(--accent); color: #0d1217; border-radius: 8px; padding: 0 5px; font-size: 11px; }

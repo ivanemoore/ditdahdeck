@@ -283,6 +283,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
         <label class="hint inl" title="Your transmit offset in the audio passband (click the waterfall to move it)">TX <input id="js8Hz" class="sm secs" inputmode="numeric" value="1000" /> Hz</label>
         <button class="sm" id="js8Cq" title="Call CQ (your call and grid to @ALLCALL)">CQ</button>
         <button class="sm" id="js8Hb" title="Send a heartbeat (your call and grid), so others see you're on">HB</button>
+        <button class="sm" id="js8MsgBtn" title="Messages: ones sent to you (kept between sessions), relays asked of you, and messages you've left for stations that aren't on yet">Messages <span id="js8MsgN"></span></button>
         <span class="pill mono" id="js8Clock" title="Seconds left in this JS8 cycle">—</span><span class="pill" id="js8Auto" hidden title="Answers SNR?, GRID? and INFO? sent to you, and acknowledges heartbeats, as set in Settings → Digital → JS8">Auto-reply</span>
       </span>
       <span class="wfctl" data-wfm="wspr">
@@ -309,6 +310,13 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="js8rx" data-wfm="js8">
       <div class="js8act"><div class="js8h"><b>Band activity</b><select id="js8Order" class="mini" aria-label="Order" title="By frequency: each offset with its last three messages, as JS8Call does. By time: every message in the order heard, newest at the bottom."><option value="freq">By frequency</option><option value="time">By time</option></select><button class="mini" id="js8ClearAct" title="Clear">Clear</button></div><div id="js8Act" class="mono"></div></div>
       <div class="js8calls"><div class="js8h"><b>Calls heard</b></div><div id="js8Calls"></div></div>
+      <div class="js8msgs" id="js8Msgs" hidden>
+        <div class="js8h"><b>Messages</b><button class="mini" id="js8MsgClose" title="Close">✕</button></div>
+        <div id="js8Inbox"></div>
+        <div class="js8h"><b>Waiting to send</b><span class="hint">sent when you press Send, once they're heard</span></div>
+        <div id="js8Waiting"></div>
+        <div class="row js8hold"><input id="js8HoldTo" class="sm" style="width:7em" placeholder="Call" autocapitalize="characters" autocomplete="off" aria-label="For" /><input id="js8HoldText" class="sm grow" placeholder="Message to leave for them" autocomplete="off" /><button class="sm" id="js8HoldAdd" title="Keep it until they're heard; DitDahDeck tells you, and you send it">Keep for them</button></div>
+      </div>
     </div>
     <div class="psktx js8tx" data-wfm="js8">
       <span class="hint">To</span><input id="js8To" class="sm" style="width:7em" placeholder="(everyone)" autocomplete="off" aria-label="Directed to" title="Who the message is for: click a call heard, type one, or leave empty" />
@@ -755,6 +763,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="row">
       <label><span><input type="checkbox" id="sJs8Auto" /> Answer SNR?, GRID? and INFO? automatically</span></label>
       <label><span><input type="checkbox" id="sJs8HbAck" /> Acknowledge heartbeats (HEARTBEAT SNR)</span></label>
+      <label style="width:190px" title="Send a heartbeat by itself, only while JS8 is open, the radio is idle and you haven't sent anything for this long">Heartbeat every <select id="sJs8HbEvery"><option value="0">Off</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option></select></label>
       <label style="width:190px">Also decode <select id="sJs8Also"><option value="">Nothing else</option><option value="Normal">Normal</option><option value="Fast">Fast</option><option value="Turbo">Turbo</option><option value="Slow">Slow</option></select></label>
     </div>
     <div class="row"><label class="grow">INFO reply <input id="sJs8Info" maxlength="60" placeholder="e.g. FT-710 50W EFHW, DitDahDeck" /></label></div>

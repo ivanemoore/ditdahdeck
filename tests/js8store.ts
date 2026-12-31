@@ -1,0 +1,25 @@
+// JS8 stored messages, relays and timed heartbeats.
+import assert from 'node:assert/strict';
+import { addInbox, heartbeatDue, loadStore, parseToMe, relayText, saveStore, waitingFor, type Js8Store } from '../src/digi/js8/js8store';
+assert.deepEqual(parseToMe('N0XYZ: N0CALL MSG HELLO FROM AZ ♢', 'N0CALL'), { from: 'N0XYZ', kind: 'msg', body: 'HELLO FROM AZ' });
+assert.deepEqual(parseToMe('N0XYZ: N0CALL HOW COPY? ♢', 'n0call'), { from: 'N0XYZ', kind: 'text', body: 'HOW COPY?' });
+assert.deepEqual(parseToMe('N0XYZ: N0CALL>N0ABC PLS QSY 7078 ♢', 'N0CALL'), { from: 'N0XYZ', kind: 'relay', relayTo: 'N0ABC', body: 'PLS QSY 7078' });
+assert.deepEqual(parseToMe('N0XYZ: N0CALL>N0ABC>N0DEF HI ♢', 'N0CALL'), { from: 'N0XYZ', kind: 'relay', relayTo: 'N0ABC', body: 'N0DEF> HI' });
+assert.equal(parseToMe('N0XYZ: N0ABC HELLO ♢', 'N0CALL'), null, 'not for me');
+assert.equal(parseToMe('N0XYZ: N0ABC>N0CALL HI ♢', 'N0CALL'), null, 'a relay through someone else');
+assert.equal(relayText({ from: 'N0XYZ', text: 'PLS QSY 7078' }), 'PLS QSY 7078 DE N0XYZ');
+const s: Js8Store = { inbox: [], waiting: [] };
+assert.ok(addInbox(s, { from: 'N0XYZ', to: 'N0CALL', text: 'HI', t: 1e12 }));
+assert.equal(addInbox(s, { from: 'N0XYZ', to: 'N0CALL', text: 'HI', t: 1e12 + 60_000 }), null, 'the same message repeated is kept once');
+s.waiting.push({ id: 'w', from: 'N0CALL', to: 'N0ABC', text: 'CU ON 40', t: 1 });
+assert.equal(waitingFor(s, 'n0abc/p').length, 1);
+const mem = new Map<string, string>(); const ls = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+saveStore(s, ls); assert.deepEqual(loadStore(ls), s, 'kept between sessions');
+assert.deepEqual(loadStore({ getItem: () => '{bad' }), { inbox: [], waiting: [] });
+const base = { lastTxAt: 0, now: 30 * 60_000, idle: true, listening: true };
+assert.equal(heartbeatDue({ ...base, everyMin: 0 }), false, 'off by default');
+assert.equal(heartbeatDue({ ...base, everyMin: 5 }), false, 'never more often than every 10 minutes');
+assert.equal(heartbeatDue({ ...base, everyMin: 15 }), true);
+assert.equal(heartbeatDue({ ...base, everyMin: 15, idle: false }), false, 'not while sending');
+assert.equal(heartbeatDue({ ...base, everyMin: 15, lastTxAt: 20 * 60_000 }), false, 'not soon after sending anything');
+console.log('PASS  JS8 stored messages, relays, timed heartbeats');

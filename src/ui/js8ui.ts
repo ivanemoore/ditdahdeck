@@ -9,6 +9,7 @@ import type { Radio, RadioState } from '../radio/types';
 import { save as saveSettings, type Settings } from '../settings';
 import type { WaterfallStrip } from '../waterfall';
 import { viewGet, viewSet } from '../viewstate';
+import { addInbox, heartbeatDue, loadStore, parseToMe, relayText, saveStore, waitingFor, type Js8Msg } from '../digi/js8/js8store';
 
 type SubName = 'Normal' | 'Fast' | 'Turbo' | 'Slow';
 
@@ -162,6 +163,7 @@ export function initJs8Ui(D: Js8Deps) {
     if (t.cmd && t.to === me) cur.cmd = t.cmd;
     const from = cur.from;
     if (from) {
+      noticeWaiting(from);
       const h = heard.get(from);
       heard.set(from, { call: from, snr: d.snr, grid: t.grid ?? h?.grid, freq: d.freq, t: r.start, sub: r.sub });
       // Their report of us.
@@ -175,12 +177,78 @@ export function initJs8Ui(D: Js8Deps) {
       cur.text = `${cur.text.trimEnd()} ♢`;
       if (cur.toMe && from) {
         D.flash(`JS8 from ${from}: ${cur.text.slice(0, 80)}`);
+        storeToMe(cur.text, r.start);
         if (cur.cmd && r.sub === cfg().submode) maybeAutoReply(from, cur.cmd, d.snr);
       }
       // A heartbeat (not a CQ) from someone else: acknowledge it with the SNR heard, as JS8Call's heartbeat network does.
       if (t.isHeartbeat && !t.isCq && from && from !== me && r.sub === cfg().submode) maybeAckHeartbeat(from, d.snr);
     }
   }
+
+  // ---------------- stored messages and relays (js8store.ts) ----------------
+  const store = loadStore();
+  const keep = () => { saveStore(store); renderMsgs(); };
+  /** A finished message to you: into the inbox (stored messages, relay requests and directed text alike). */
+  function storeToMe(text: string, t: number) {
+    const p = parseToMe(text, S().myCall);
+    if (!p || /^(SNR|GRID|INFO|HEARTBEAT|ACK|AGN|QSL)\b/i.test(p.body) || /^[A-Z]+\?$/.test(p.body)) return; // commands and replies aren't messages
+    const m = addInbox(store, { from: p.from, to: S().myCall.toUpperCase(), text: p.body, t, relayTo: p.relayTo });
+    if (!m) return;
+    if (p.relayTo) D.flash(`JS8: ${p.from} asks you to relay to ${p.relayTo}: open Messages to pass it on`);
+    keep();
+  }
+  /** Someone you've left a message for is on: say so once in 30 minutes. */
+  const toldWaiting = new Map<string, number>();
+  function noticeWaiting(call: string) {
+    const w = waitingFor(store, call);
+    if (!w.length || (toldWaiting.get(call) ?? 0) > now() - 30 * 60_000) return;
+    toldWaiting.set(call, now());
+    D.flash(`JS8: ${call} is on, and you have ${w.length} message${w.length > 1 ? 's' : ''} waiting for them (Messages → Send)`);
+    renderMsgs();
+  }
+  function renderMsgs() {
+    const unread = store.inbox.filter((m) => !m.read && !m.done).length;
+    $('#js8MsgN').textContent = unread ? String(unread) : '';
+    if ($('#js8Msgs').hidden) return;
+    const row = (m: Js8Msg, kind: 'in' | 'w') => {
+      const ready = kind === 'w' && heard.has(m.to.toUpperCase()) && heard.get(m.to.toUpperCase())!.t > now() - 30 * 60_000;
+      const btns = kind === 'in'
+        ? `${m.relayTo && !m.done ? `<button class="mini" data-mrelay="${m.id}" title="Send it on to ${esc(m.relayTo)}, with who it's from">Relay to ${esc(m.relayTo)}</button>` : ''}${m.relayTo && m.done ? '<span class="hint">relayed</span>' : ''}<button class="mini" data-mreply="${esc(m.from)}">Reply</button><button class="mini" data-mdel="${m.id}" title="Delete">✕</button>`
+        : `<button class="mini" data-msend="${m.id}" title="${ready ? 'They were heard in the last 30 minutes' : 'Not heard lately: it may not reach them'}">Send</button><button class="mini" data-wdel="${m.id}" title="Delete">✕</button>`;
+      return `<div class="js8msg${kind === 'in' && !m.read ? ' unread' : ''}${ready ? ' ready' : ''}"><b>${kind === 'in' ? esc(m.from) : `for ${esc(m.to)}`}</b> <span class="hint">${new Date(m.t).toISOString().slice(5, 16).replace('T', ' ')}z${m.relayTo ? ` · relay to ${esc(m.relayTo)}` : ''}</span><span class="t">${esc(m.text)}</span><span class="row">${btns}</span></div>`;
+    };
+    $('#js8Inbox').innerHTML = store.inbox.slice().reverse().map((m) => row(m, 'in')).join('') || '<p class="hint" style="padding:4px 8px">Nothing sent to you yet. Messages to you are kept here.</p>';
+    $('#js8Waiting').innerHTML = store.waiting.filter((w) => !w.done).map((m) => row(m, 'w')).join('') || '<p class="hint" style="padding:4px 8px">—</p>';
+  }
+  $('#js8MsgBtn').addEventListener('click', () => {
+    const box = $('#js8Msgs'); box.hidden = !box.hidden;
+    if (!box.hidden) { renderMsgs(); for (const m of store.inbox) m.read = true; saveStore(store); setTimeout(() => { $('#js8MsgN').textContent = ''; }, 0); }
+  });
+  $('#js8MsgClose').addEventListener('click', () => { $('#js8Msgs').hidden = true; });
+  $('#js8Msgs').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return;
+    const d = b.dataset;
+    if (d.mdel) { store.inbox = store.inbox.filter((m) => m.id !== d.mdel); keep(); }
+    else if (d.wdel) { store.waiting = store.waiting.filter((m) => m.id !== d.wdel); keep(); }
+    else if (d.mreply) { pick(d.mreply); }
+    else if (d.mrelay) {
+      const m = store.inbox.find((x) => x.id === d.mrelay); if (!m?.relayTo) return;
+      inp('#js8To').value = m.relayTo;
+      void send(relayText(m)).then(() => { if (queue.length || txPlaying || txTimer) { m.done = true; keep(); } });
+    } else if (d.msend) {
+      const m = store.waiting.find((x) => x.id === d.msend); if (!m) return;
+      inp('#js8To').value = m.to;
+      void send(m.text).then(() => { if (queue.length || txPlaying || txTimer) { m.done = true; keep(); } });
+    }
+  });
+  $('#js8HoldAdd').addEventListener('click', () => {
+    const to = inp('#js8HoldTo').value.trim().toUpperCase(), text = inp('#js8HoldText').value.trim().toUpperCase();
+    if (!CALL_RE.test(to) || !text) { D.flash('Type their call and the message', true); return; }
+    store.waiting.push({ id: Date.now().toString(36), from: S().myCall.toUpperCase(), to, text, t: Date.now() });
+    inp('#js8HoldText').value = ''; keep();
+    D.flash(`Kept for ${to}: you'll be told when they're heard`);
+  });
+  renderMsgs();
 
   // ---------------- automatic replies ----------------
   const replied = new Map<string, number>();
@@ -273,6 +341,8 @@ export function initJs8Ui(D: Js8Deps) {
 
   // ---------------- send ----------------
   const queue: Js8TxFrame[] = [];
+  /** When you last sent anything (a timed heartbeat waits this long after it). */
+  let lastTxAt = Date.now();
   let txTimer: ReturnType<typeof setTimeout> | null = null;
   let txPlaying: { stop(): void } | null = null;
   let txLine: ActLine | null = null;
@@ -298,6 +368,7 @@ export function initJs8Ui(D: Js8Deps) {
     const frames = buildMessageFrames({ mycall: call, mygrid: S().myGrid || '', selectedCall: o.directed === false ? '' : inp('#js8To').value.trim().toUpperCase(), text, submode: sub().id });
     if (!frames.length) { D.flash('JS8 can\'t send that text', true); return; }
     queue.push(...frames);
+    lastTxAt = now();
     echo(`${o.auto ? '(auto) ' : ''}${frames.map((f) => js8Text(f.frame, f.type).text).join('').trimEnd()}`);
     schedule();
   }
@@ -367,12 +438,19 @@ export function initJs8Ui(D: Js8Deps) {
   function start() {
     if (active) return;
     active = true;
+    lastTxAt = now(); // a timed heartbeat comes one interval after opening JS8, not straight away
     recs.clear();
     D.wf.taps.add(tap);
     clock = setInterval(() => {
       const cyc = sub().txSeconds * 1000;
       $('#js8Clock').textContent = `${Math.ceil((cyc - (now() % cyc)) / 1000)} s`;
       $('#js8Clock').classList.toggle('on', !!txPlaying);
+      // Heartbeats on a timer (Settings → Digital → JS8; off unless set).
+      if (heartbeatDue({ everyMin: cfg().hbEvery ?? 0, lastTxAt, now: now(), idle: !txPlaying && !txTimer && !queue.length && !!D.radio() && D.st().connected, listening: D.wf.running })) {
+        lastTxAt = now();
+        D.log('info', 'JS8 timed heartbeat');
+        void send(`@HB HEARTBEAT ${(S().myGrid || '').slice(0, 4)}`.trim(), { directed: false, auto: true });
+      }
     }, 500);
     render();
   }
