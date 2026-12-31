@@ -139,10 +139,9 @@ wspr.rocks list aren't supported yet:
 6. Phone and watch companion
 7. SSTV send (receive is done)
 8. APRS and packet
-9. VarAC
-10. Winlink
-11. FlexRadio meters and DAX (needs a Flex to test)
-12. Your own alert sounds
+9. Winlink
+10. FlexRadio meters and DAX (needs a Flex to test)
+11. Your own alert sounds
 
 Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and Nearby); Settings → Advanced → Diagnostics: separate the USB sound card part (CSS only); JS8 Band activity: order by frequency or by time; Clock check; Dim spots outside your privileges; Station details in each QSO; Type a frequency straight into the display (desktop); Only show the digital modes the active radio can use; Show your privileges on the band map and frequency display; Upload QSOs to HamQTH's logbook; Log to Wavelog; Upload to Ham365 (check how it takes uploads first); Download confirmations on a schedule (eQSL and LoTW); Program information window; New references by band and mode; Event and contest progress where you edit them; Event and contest wrap-up when it ends; Waterfall zoom on the phone and the FT8 waterfall; Transmit watchdog on Android; Hunted lists for other programs; Easier moving around the Digital screen; More than one logbook; Plan a trip with several travel days each way; CW contest / run mode; More JS8 (messages, relays, timed heartbeats); Visual how-tos (guided tours); Licences and band plans for other countries (Canada, UK, New Zealand, US Pacific); What's new after an update; The radio's time-out timer over CAT (FT-710); Frequency memories; Activation timer and reminders; A to-chase list; MSK144 and Q65; MFSK16/32 and THOR built in; SSTV receive.
 
@@ -180,10 +179,6 @@ Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and
   Direwolf / a KISS TNC (TCP or serial): positions on the map, messages, your own beacon (position, comment, symbol)
   with a smart-beaconing option, and the APRS-IS internet feed (read only unless you give your passcode). Packet:
   connecting to a BBS or node through the same modem. Beacons transmit by themselves, so off unless turned on.
-- **VarAC.** VarAC is the chat program that runs over the VARA modem (Windows; VARA is shareware). DitDahDeck could
-  show and log VarAC QSOs (VarAC can send them as ADIF over UDP, as WSJT-X does), put its stations on the map and
-  keep the radio's frequency in step. Running VARA itself isn't possible outside Windows; on a Mac or Linux it means
-  VARA under Wine or on another computer on the network.
 - **Winlink.** Email over radio: through **Pat** (open source; runs on Mac, Linux, Windows and the Raspberry Pi) with
   VARA HF / FM, packet or ARDOP, started and watched from DitDahDeck — the inbox, writing a message, finding the
   nearest gateways (RMS list) on the map, the radio tuned to the gateway picked. Winlink needs an account (your call
