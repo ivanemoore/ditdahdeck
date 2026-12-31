@@ -152,6 +152,11 @@ Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and
 Done Dec 31: Scheduled activation reminders; Backup reminder; Keyboard shortcut list (changeable); Offer to report errors; Contest mode in every mode; Weather in Schedules; Faster start-up (Q65, MSK144, SSTV, maps, JS8, keyboard modes load when first used); NanoVNA SWR sweep; USI (with islands on Nearby); Towers On The Air; Nearby closest first; WLOTA, ARLHS, WCA, BOTA and PPOTA; Trips: every program, travel days as rows; Australia and Japan licences; ask before deleting a memory; MSK144 transmit marker.
 
 ## Other ideas
+- **semver inside electron-builder** (Dec 31). `npm audit` reports a moderate issue in semver 7.x below 7.8.6 (a crafted
+  version range can tie up the CPU; GHSA-rfgr-cjwv-66j6), used by electron-builder's packaging. Build tooling only:
+  not in the shipped app. npm's own fix is a major-version change to electron-builder; try a pin in package.json's
+  overrides first (like tar, minimatch and glob), then check it with npm test and a packaging run for each platform
+  (mac, windows, linux) before pushing. Dependabot hadn't flagged it yet.
 - **More countries' licences** (after Dec 30). Canada, the UK, New Zealand, the US Pacific allowance, Australia and
   Japan are done; others still check the band edges only, until each one's segments and power limits are checked
   against its regulator. Next candidates: Germany (Klasse N/E/A), South Africa, India.
