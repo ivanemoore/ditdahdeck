@@ -219,6 +219,8 @@ test:layout` also saves a screenshot of every layout scene to look over.
 | **Manual:** an RTTY contest QSO on the air with the contest macros | radio | Dec 2026 |
 | Schedule weather: request, the activation's hours, summary, warnings (storm, gust, rain, heat, cold), units; in the app with the API mocked | `tests/weather.ts`, `tests/browser.ts` | Dec 2026 |
 | Start-up bundle under budget; Q65 codec, MSK144 and SSTV not in it (loaded when used) | `tests/bundle.ts` | Dec 2026 |
+| NanoVNA: SWR/impedance from S11, scan and the older sweep/data 0 way, best match, 2:1 range, wide sweeps in pieces; in the app with a pretend NanoVNA (connect, sweep, save, compare) | `tests/nanovna.ts`, `tests/browser.ts` | Dec 2026 |
+| **Manual:** a real NanoVNA-H4 (NanoVNA-D and DipStick) and NanoVNA-F V2 (stock, and DipStick test build) sweep, on the Mac and on Android | NanoVNA | Dec 2026 |
 | Backup reminder: two weeks without backup or sync, only when the log changed; In a week; Don't remind me | `tests/backupnudge.ts`, `tests/browser.ts` | Dec 2026 |
 | Keyboard shortcuts: list from Help, change one, taken/reserved keys refused | `tests/shortcuts.ts`, `tests/browser.ts` | Dec 2026 |
 | **Manual:** a changed shortcut shows in the Mac/Windows menu bar and works there | desktop app | Dec 2026 |

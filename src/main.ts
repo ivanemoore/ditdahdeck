@@ -19,7 +19,7 @@ import { openPullBooks } from './ui/pullbooks';
 import { mergeSpots, modeKey, PROGRAMS, rigModeForSpot, SpotholeFeed, type Spot } from './spots/spots';
 import { queueFailed, routeFor, sendSelfSpots, type SelfSpot, type SpotResult } from './spots/selfspot';
 import { cachedRef, nearbyRefs } from './spots/refs';
-import { isIcom, isNetRig, type OpMode } from './settings';
+import { isIcom, isNetRig, stationFor, type OpMode } from './settings';
 import { activeRefs, activationLabel, defaultPtt, defaultSerialLines, lineStates, methodLine } from './settings';
 import { appClosing, setAudioRate, setAudioLog } from './audiorate';
 import { baseCall, cachedCallInfo, lookupCall, type Provider } from './lookup/callbook';
@@ -1899,10 +1899,21 @@ let rigVals: Record<string, number> = {};
 let rigTouchedAt = 0;
 let rigPanelTimer: ReturnType<typeof setInterval> | null = null;
 let rigPanelMode = '';
+// The NanoVNA SWR sweep (ui/vnaui.ts), loaded the first time it's opened.
+let vnaP: Promise<{ open: () => void }> | null = null;
+async function openVna() {
+  vnaP ??= import('./ui/vnaui').then((m) => m.initVnaUi({
+    antenna: () => stationFor(settings).myAntenna ?? '', freqHz: () => st.freqHz, flash,
+    radioOnUsb: () => !!radio && !!st.connected && !settings.netRig,
+    saveText: (name, text) => void downloadText(name, text),
+  }));
+  (await vnaP).open();
+}
 function renderRigPanel() {
   const el = $('#rigPanel');
   const ctrls: RigControl[] = radio?.controls?.() ?? [];
-  if (!radio || !st.connected) { el.innerHTML = `<span class="hint">${st.connected ? 'No extra controls for this radio.' : 'Connect the radio to use these controls.'}</span>`; return; }
+  const vnaBtn = '<div class="rpgroup"><span class="rplabel">Antenna</span><button class="sm" data-vna="1" title="Sweep the antenna with a NanoVNA (H4 or F V2, stock firmware or DipStick) over USB: SWR across a band, the best match and the 2:1 range, saved by antenna">SWR sweep (NanoVNA)…</button></div>';
+  if (!radio || !st.connected) { el.innerHTML = `<span class="hint">${st.connected ? 'No extra controls for this radio.' : 'Connect the radio to use these controls.'}</span>${vnaBtn}`; return; }
   rigPanelMode = st.mode;
   const groups = ['CW', 'Receive', 'Filter', 'Noise', 'Transmit'] as const; // CW: only in CW modes, first
   const vfo = `<div class="rpgroup"><span class="rplabel">VFO</span><button class="sm" data-vfo="1" title="Switch between VFO A and B">A/B <span class="hint">(on ${esc(st.vfo ?? 'A')})</span></button>${radio.caps.hasTuner ? `<button class="sm" data-atu="1" title="Run the radio's antenna tuner (at low power, then back to your power)">${icon('tune')} Tune</button>` : ''}</div>`;
@@ -1917,7 +1928,7 @@ function renderRigPanel() {
       if (c.kind === 'select') return `<label class="rpsel"${t}>${esc(c.label)} <select class="sm" data-rc="${c.id}">${(c.options ?? []).map((o) => `<option value="${o.v}" ${o.v === v ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}${v === undefined ? '<option selected value="">—</option>' : ''}</select></label>`;
       return `<label class="rprange"${t}>${esc(c.label)} <input type="range" data-rc="${c.id}" min="${c.min}" max="${c.max}" step="${c.step ?? 1}" value="${v ?? 0}" /><output>${v === undefined ? '—' : `${v}${c.unit ? ` ${c.unit}` : ''}`}</output></label>`;
     }).join('')}</div>`;
-  }).join('') + (ctrls.some((c) => c.kind !== 'button') ? `<div class="rpgroup"><button class="sm" data-ccheck="1" title="Change each control once, say whether the radio followed, and send the results as a radio report (some radios answer OK and ignore a command)">Check controls…</button></div>` : '');
+  }).join('') + vnaBtn + (ctrls.some((c) => c.kind !== 'button') ? `<div class="rpgroup"><button class="sm" data-ccheck="1" title="Change each control once, say whether the radio followed, and send the results as a radio report (some radios answer OK and ignore a command)">Check controls…</button></div>` : '');
 }
 async function refreshRigPanel(force = false) {
   if (!radio?.readControls || !st.connected || (!force && Date.now() - rigTouchedAt < 3000)) return;
@@ -1939,6 +1950,7 @@ $('#btnRigPanel').addEventListener('click', () => {
 });
 $('#rigPanel').addEventListener('click', async (e) => {
   if ((e.target as HTMLElement).closest('[data-atu]')) { void rigAuto.tune(); return; }
+  if ((e.target as HTMLElement).closest('[data-vna]')) { void openVna(); return; }
   if ((e.target as HTMLElement).closest('[data-ccheck]')) { startControlCheck(); return; }
   if ((e.target as HTMLElement).closest('[data-vfo]')) {
     if (radio) { await radio.selectVfo(st.vfo === 'A' ? 'B' : 'A').catch((err: Error) => log('err', err.message)); setTimeout(renderRigPanel, 400); }

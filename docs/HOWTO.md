@@ -385,6 +385,15 @@ From the top:
   **BK delay**, **MONI** and **MONI level**) and **PTT** (on SSB only). **Check controls…** at the end of Rig ▾ changes
   each control once, asks whether the radio followed (some radios answer OK and ignore a command), puts it back, and
   can send the results as a radio report on GitHub.
+- **SWR sweep (NanoVNA)** (Rig ▾ → Antenna; works without the radio connected): plug in a NanoVNA (the H4 with
+  NanoVNA-D or DipStick, the F V2 with its own firmware or DipStick's test build with USB), **Connect the NanoVNA**,
+  pick a band (or All HF, or Custom) and **Sweep**. The chart shows the SWR across it with the band shaded; the line
+  under it gives the best match (frequency, SWR and impedance) and where it's under 2:1, and says when the dip is
+  below the band (antenna too long) or above it (too short). Point at the chart for the reading there. **Keep
+  sweeping** repeats while you trim or move the antenna. **Save sweep** keeps it under the antenna's name (from
+  Settings → Radio → Station details); **Compare** draws a saved one with the current sweep; **Export CSV** saves the
+  numbers. It uses the NanoVNA's own calibration: calibrate at the end of the feed line first. On a phone the NanoVNA
+  needs the USB port, so disconnect the radio first.
 - **Activation bar** (while activating): your references, QSOs toward the goal (the strictest of your programs: 10
   for POTA, 4 for SOTA, 44 for WWFF…), per-band counts, ⏱ time on site (since you started the activation), time since
   your last QSO, ⏰ **leave by** (a time: a reminder 15 minutes before and at it), **P2P** (other activators on the air),

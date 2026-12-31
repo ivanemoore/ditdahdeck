@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Unreleased
+- **SWR sweep with a NanoVNA** (Rig ▾ → Antenna): the H4 or F V2, stock firmware or DipStick, over USB on the computer or phone: SWR across a band, best match, the 2:1 range, too long or too short, saved and compared by antenna, CSV export.
 - **Faster start-up:** the Q65 codec, MSK144 and the SSTV decoder now load the first time they're used (the start-up code is about 10% smaller).
 - **Weather in Schedules:** the forecast for the activation's place and hours, with warnings for thunderstorms, strong gusts, rain, heat and cold (Open-Meteo).
 - **Contest mode in every mode:** SSB (the bar above the log bar shows what to say) and RTTY and the other keyboard modes (contest macros), as well as CW; dupes per band and mode. Settings → Logging → Contest mode turns it on too.

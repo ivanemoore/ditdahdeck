@@ -2314,3 +2314,11 @@ dialog label.ck input[type=checkbox] { width: auto; margin: 0; flex: none; }
 .lbdlg .lbedit { border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 8px 0; }
 .lbdlg .lbedit .row { gap: 6px; }
 #sstvStat { white-space: normal; text-align: left; }
+/* NanoVNA SWR sweep (ui/vnaui.ts) */
+#dlgVna { width: min(760px, 96vw); }
+#dlgVna .vnPlot { display: block; width: 100%; height: 260px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; touch-action: none; }
+#dlgVna .vnRead { min-height: 1.3em; margin: 2px 0; }
+#dlgVna .vnSum { font-weight: 600; margin: 4px 0 8px; }
+#dlgVna .vnrow { display: flex; gap: 8px; align-items: center; padding: 3px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+#dlgVna .vnrow.on { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+#dlgVna .vnrow .mini:first-of-type { margin-left: auto; }

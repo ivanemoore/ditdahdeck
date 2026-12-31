@@ -907,6 +907,25 @@ async function main() {
       ok(/latitude=33\.450/.test(asked) && /temperature_unit=fahrenheit/.test(asked), `asked for this place in °F (${asked.slice(0, 120)})`);
       await ctx.close();
     }
+    // NanoVNA SWR sweep (a pretend NanoVNA on a pretend end-fed in Demo): connect, sweep 20 m, save, compare.
+    {
+      const pg = await page(READY);
+      await pg.click('#btnDemo'); await pg.waitForTimeout(1200);
+      await pg.click('#btnRigPanel'); await pg.waitForTimeout(300);
+      await pg.click('#rigPanel [data-vna]'); await pg.waitForTimeout(600);
+      ok(await pg.isVisible('#dlgVna'), 'Rig ▾ → SWR sweep opens');
+      await pg.click('#dlgVna .vnConn'); await pg.waitForTimeout(600);
+      ok(/NanoVNA-H 4/.test((await pg.textContent('#dlgVna .vnInfo')) ?? ''), `connected (${await pg.textContent('#dlgVna .vnInfo')})`);
+      await pg.selectOption('#dlgVna .vnBand', '20');
+      await pg.click('#dlgVna .vnGo'); await pg.waitForTimeout(1500);
+      const sum = (await pg.textContent('#dlgVna .vnSum')) ?? '';
+      ok(/Best 1\.\d\d:1 at 14\.(1|2)\d\d MHz/.test(sum) && /under 2:1 from/.test(sum), `20 m sweep: best match and 2:1 range (${sum})`);
+      await pg.fill('#dlgVna .vnAnt', 'EFHW test'); await pg.click('#dlgVna .vnSave'); await pg.waitForTimeout(200);
+      ok(await pg.locator('#dlgVna .vnrow').count() === 1 && /EFHW test/.test((await pg.textContent('#dlgVna .vnSaved')) ?? ''), 'the sweep is saved under the antenna name');
+      await pg.click('#dlgVna .vnrow [data-sshow]'); await pg.waitForTimeout(200);
+      ok(await pg.evaluate("document.querySelector('#dlgVna .vnrow').classList.contains('on')"), 'Compare shows it with the current sweep');
+      await pg.context().close();
+    }
     // F1–F8 send CW, but never from behind an open window (CW practice above all, which must never key the radio).
     {
       const pg = await page(READY);
