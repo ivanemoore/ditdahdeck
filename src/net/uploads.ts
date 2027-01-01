@@ -115,6 +115,8 @@ export async function ham365Insert(s: UploadSettings, q: Qso): Promise<UploadRes
   const t = r.text;
   if (/<insert>\s*1\s*<\/insert>/i.test(t)) return { ok: true, message: 'Uploaded to Ham365' };
   const err = t.match(/<error>([\s\S]*?)<\/error>/i)?.[1]?.trim() ?? (r.status !== 200 ? `HTTP ${r.status}` : t.replace(/<[^>]+>/g, ' ').trim().slice(0, 160));
+  // No error, nothing inserted: HRDLOG already has this QSO (it answers <insert>0</insert>…; Wavelog reads it the same way).
+  if (!/<error>/i.test(t) && /<insert>\s*0\s*<\/insert>/i.test(t)) return { ok: true, dupe: true, message: 'Already in Ham365' };
   if (/already|duplicate|dupe/i.test(err)) return { ok: true, dupe: true, message: 'Already in Ham365' };
   if (/code|password|unknown user|not registered|invalid/i.test(err)) return { ok: false, message: `Ham365 refused the callsign or upload code (${err})` };
   return { ok: false, message: `Ham365: ${err || 'upload failed'}` };

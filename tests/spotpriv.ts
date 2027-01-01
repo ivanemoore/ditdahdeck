@@ -113,3 +113,32 @@ import { privilegeProblem, setPrivilegeLocation, spotAnswerable, licenceName } f
   applyRegion(2);
   console.log('PASS  India (Restricted, General) licences');
 }
+{
+  const { privilegeProblem, privilegeRanges, licenceMaxW, LICENCE_CHOICES } = await import('../src/privileges');
+  // Brazil (Anatel Ato 926/2024 Table I), IARU Region 2.
+  applyRegion(2);
+  assert.equal(privilegeProblem('BR-C', 7_030_000, 'CW', 'cw'), null, 'Classe C: 40 m below 7.047');
+  assert.match(privilegeProblem('BR-C', 7_074_000, 'USB', 'data') ?? '', /Classe C/, 'Classe C: 7.074 is Classe B and up');
+  assert.equal(privilegeProblem('BR-B', 7_074_000, 'USB', 'data'), null, 'Classe B: all of 40 m');
+  assert.ok(privilegeProblem('BR-B', 14_074_000, 'USB', 'data'), 'Classe B: no 20 m');
+  assert.equal(privilegeProblem('BR-A', 14_074_000, 'USB', 'data'), null, 'Classe A: 20 m');
+  assert.equal(privilegeProblem('BR-C', 146_520_000, 'FM', 'phone'), null, 'Classe C: 2 m');
+  assert.equal(privilegeProblem('BR-C', 432_100_000, 'USB', 'phone'), null, 'Classe C: 70 cm');
+  assert.deepEqual(privilegeRanges('BR-C', '15', 'data').ok, [[21_000_000, 21_150_000]]);
+  assert.equal(licenceMaxW('BR-C'), 100); assert.equal(licenceMaxW('BR-B'), 1000); assert.equal(licenceMaxW('BR-A'), 1500);
+  // France (ARCEP 2019-1412), Italy and Spain: Region 1.
+  applyRegion(1);
+  assert.equal(privilegeProblem('FR', 7_074_000, 'USB', 'data'), null, 'France: 40 m');
+  assert.ok(privilegeProblem('FR', 1_900_000, 'LSB', 'phone'), 'France: 160 m stops at 1.85 MHz');
+  assert.equal(privilegeProblem('FR', 5_357_000, 'USB', 'data'), null, 'France: 60 m channel');
+  assert.ok(privilegeProblem('FR-3', 14_074_000, 'USB', 'data'), 'France class 3: no HF');
+  assert.equal(privilegeProblem('FR-3', 144_300_000, 'USB', 'phone'), null, 'France class 3: 2 m');
+  assert.ok(privilegeProblem('IT-A', 1_820_000, 'CW', 'cw'), 'Italy: 160 m starts at 1.83 MHz');
+  assert.equal(privilegeProblem('IT-A', 1_840_000, 'USB', 'data'), null, 'Italy: 1.840 FT8');
+  assert.equal(privilegeProblem('ES', 14_074_000, 'USB', 'data'), null, 'Spain: 20 m');
+  assert.ok(privilegeProblem('ES', 52_500_000, 'FM', 'phone'), 'Spain: 6 m stops at 52 MHz');
+  assert.equal(licenceMaxW('FR'), 500); assert.equal(licenceMaxW('FR-3'), 10); assert.equal(licenceMaxW('IT-A'), 500); assert.equal(licenceMaxW('ES'), 1000);
+  assert.ok(['Brazil', 'France', 'Italy', 'Spain'].every((n) => LICENCE_CHOICES.some((c) => c.country === n)));
+  applyRegion(2);
+  console.log('PASS  Brazil (Classe C, B, A), France (class 3, full), Italy and Spain licences');
+}

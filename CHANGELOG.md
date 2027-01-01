@@ -3,6 +3,10 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Unreleased
+- **Licences for Brazil, France, Italy and Spain:** Brazil's Classe C, B and A (Anatel Ato 926/2024: C stops at 7.047 MHz on 40 m and 21.15 MHz on 15 m, with no 60, 30, 20 or 17 m), France (ARCEP: 500 W, 160 m at 1.81–1.85 MHz; the old class 3 is 2 m only), Italy (classe A, 160 m at 1.83–1.85 MHz) and Spain.
+- No more "The radio is still transmitting after un-keying" while the radio's tuner transmits: the second TX off only follows DitDahDeck's own transmissions, and not while tuning (it could also have cut off a microphone or foot-switch transmission).
+- Ham365 (HRDLOG) answering that it added nothing, with no error, counts as "already there" instead of an upload error.
+- Chromium's "ResizeObserver loop" notice is no longer kept in the error list.
 - **Licences for Germany, South Africa and India** (Settings → Station → Licence): Germany's Klasse N, E and A (AFuV Anlage 1: N on 10 m, 2 m and 70 cm; E adds 160, 80 and 15 m and from 23 cm up; A all bands, 750 W), South Africa's Class B (ZU) and Class A (ICASA Annexure I), and India's Restricted and General grades (WPC; Restricted is phone only on HF, with no Morse). The bands, edges and power are checked before you transmit, and spots outside them are faded.
 
 ## 1.1.0

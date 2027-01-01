@@ -10,11 +10,15 @@ import { allocation, currentRegion } from './region';
 type UsLicence = 'tech' | 'general' | 'extra';
 export type Licence = UsLicence | 'CA-basic' | 'CA-honours' | 'CA-advanced' | 'GB-foundation' | 'GB-intermediate' | 'GB-full' | 'NZ-new' | 'NZ-general'
   | 'AU-foundation' | 'AU-standard' | 'AU-advanced' | 'JP-1' | 'JP-2' | 'JP-3' | 'JP-4' | 'DE-N' | 'DE-E' | 'DE-A' | 'ZA-B' | 'ZA-A'
-  | 'IN-restricted' | 'IN-general';
+  | 'IN-restricted' | 'IN-general' | 'BR-C' | 'BR-B' | 'BR-A' | 'FR' | 'FR-3' | 'IT-A' | 'ES';
 interface OtherLicence { name: string; who: string; /** Bands below this are off limits (Canada's Basic: above 30 MHz only). */ minHz?: number; /** Ranges off limits. */ notHz?: [number, number][]; /** Only these ranges (Hz), where the licence lists its frequencies. */ onlyHz?: [number, number][]; /** No Morse (Japan's 4th class). */ noCw?: boolean; /** Phone only below this (India's Restricted grade on HF). */ phoneOnlyBelowHz?: number; why?: string; maxW?: number }
 /** Germany's bands from 23 cm up (Klassen E and A). */
 const DE_MICRO: [number, number][] = [[1240e6, 1300e6], [2320e6, 2450e6], [3400e6, 3475e6], [5650e6, 5850e6], [10e9, 10.5e9], [24e9, 24.25e9], [47e9, 47.2e9], [76e9, 81e9],
   [122.25e9, 123e9], [134e9, 141e9], [241e9, 250e9]];
+/** Brazil: everything from 6 m up is open to every class (Ato 926/2024, Table I); the region's band edges still apply. */
+const BR_UP: [number, number][] = [[50e6, 300e9]];
+/** Europe's bands from 23 cm up (France, Spain). */
+const EU_MICRO: [number, number][] = [[1240e6, 1300e6], [2300e6, 2450e6], [5650e6, 5850e6], [10e9, 10.5e9], [24e9, 24.25e9], [47e9, 47.2e9], [76e9, 81.5e9], [122.25e9, 123e9], [134e9, 141e9], [241e9, 250e9]];
 const OTHER: Record<Exclude<Licence, UsLicence>, OtherLicence> = {
   'CA-basic': { name: 'Canada Basic', who: 'a Canadian Basic operator', minHz: 30e6, why: 'Basic qualification alone is for bands above 30 MHz (Basic with Honours, Morse or Advanced opens HF)' },
   'CA-honours': { name: 'Canada Basic with Honours', who: 'a Canadian Basic with Honours operator' },
@@ -60,6 +64,29 @@ const OTHER: Record<Exclude<Licence, UsLicence>, OtherLicence> = {
   'IN-general': { name: 'India General', who: 'an Indian General grade operator', maxW: 400, why: 'India\'s 160 m is 1.8–1.825 MHz and 80 m 3.5–3.7 and 3.89–3.9 MHz',
     onlyHz: [[1.8e6, 1.825e6], [3.5e6, 3.7e6], [3.89e6, 3.9e6], [7e6, 7.2e6], [10.1e6, 10.15e6], [14e6, 14.35e6], [18.068e6, 18.168e6], [21e6, 21.45e6], [24.89e6, 24.99e6],
       [28e6, 29.7e6], [50e6, 54e6], [144e6, 146e6], [434e6, 438e6], [5725e6, 5840e6]] },
+  // Brazil (Anatel): Ato nº 926/2024, Table I (which bands each class has) and the class power limits (average power at
+  // the transmitter: C 100 W, B 1,000 W, A 1,500 W).
+  'BR-C': { name: 'Brazil Classe C', who: 'a Classe C operator', maxW: 100, why: 'Classe C has 160 m to 1.85 MHz, 80 m to 3.8 MHz, 40 m to 7.047 MHz, 15 m to 21.15 MHz, 12 m, 10 m and 6 m up (no 60, 30, 20 or 17 m)',
+    onlyHz: [[135.7e3, 137.8e3], [472e3, 479e3], [1.8e6, 1.85e6], [3.5e6, 3.8e6], [7e6, 7.047e6], [21e6, 21.15e6], [24.89e6, 24.99e6], [28e6, 29.7e6], ...BR_UP] },
+  'BR-B': { name: 'Brazil Classe B', who: 'a Classe B operator', maxW: 1000, why: 'Classe B adds the rest of 40 m and 15 m to 21.3 MHz (no 60, 30, 20 or 17 m; 160 m to 1.85 and 80 m to 3.8 MHz)',
+    onlyHz: [[135.7e3, 137.8e3], [472e3, 479e3], [1.8e6, 1.85e6], [3.5e6, 3.8e6], [7e6, 7.3e6], [21e6, 21.3e6], [24.89e6, 24.99e6], [28e6, 29.7e6], ...BR_UP] },
+  'BR-A': { name: 'Brazil Classe A', who: 'a Classe A operator', maxW: 1500, why: 'Classe A has every band' },
+  // France (ARCEP decision 2019-1412): one certificate now (the old classes 1 and 2), 500 W below 28 MHz, 250 W on 10 m,
+  // 120 W above 29.7 MHz (the highest is used); class 3 (the old novice class, still held) is 2 m only at 10 W.
+  'FR': { name: 'France', who: 'a French operator', maxW: 500, why: 'France\'s 160 m is 1.81–1.85 MHz, 80 m 3.5–3.8 MHz, 40 m 7.0–7.2 MHz and 6 m 50–52 MHz (500 W below 28 MHz, 250 W on 10 m, 120 W above)',
+    onlyHz: [[135.7e3, 137.8e3], [472e3, 479e3], [1.81e6, 1.85e6], [3.5e6, 3.8e6], [5.3515e6, 5.3665e6], [7e6, 7.2e6], [10.1e6, 10.15e6], [14e6, 14.35e6], [18.068e6, 18.168e6],
+      [21e6, 21.45e6], [24.89e6, 24.99e6], [28e6, 29.7e6], [50e6, 52e6], [144e6, 146e6], [430e6, 440e6], ...EU_MICRO] },
+  'FR-3': { name: 'France class 3 (old novice)', who: 'a French class 3 operator', maxW: 10, why: 'class 3 is 2 m only (144–146 MHz, 10 W)', onlyHz: [[144e6, 146e6]] },
+  // Italy (Codice delle comunicazioni elettroniche, allegato 26, and the national frequency plan): one class A, 500 W PEP.
+  // 160 m is 1830–1850 kHz in Italy. (A class N for new operators is in the law; its bands aren't set yet.)
+  'IT-A': { name: 'Italy classe A', who: 'an Italian operator', maxW: 500, why: 'Italy\'s 160 m is 1.83–1.85 MHz, 80 m 3.5–3.8 MHz and 40 m 7.0–7.2 MHz',
+    onlyHz: [[135.7e3, 137.8e3], [472e3, 479e3], [1.83e6, 1.85e6], [3.5e6, 3.8e6], [5.3515e6, 5.3665e6], [7e6, 7.2e6], [10.1e6, 10.15e6], [14e6, 14.35e6], [18.068e6, 18.168e6],
+      [21e6, 21.45e6], [24.89e6, 24.99e6], [28e6, 29.7e6], [50e6, 52e6], [144e6, 146e6], [430e6, 440e6], ...EU_MICRO] },
+  // Spain (Orden IET/1311/2013, Anexo I): one class, 1 kW PEP on HF. 160 m above 1.85 MHz only by a yearly
+  // authorisation (it has been renewed each year), 6 m 50–52 MHz (IR-55).
+  'ES': { name: 'Spain', who: 'a Spanish operator', maxW: 1000, why: 'Spain\'s 80 m is 3.5–3.8 MHz, 40 m 7.0–7.2 MHz and 6 m 50–52 MHz',
+    onlyHz: [[135.7e3, 137.8e3], [472e3, 479e3], [1.81e6, 2e6], [3.5e6, 3.8e6], [5.3515e6, 5.3665e6], [7e6, 7.2e6], [10.1e6, 10.15e6], [14e6, 14.35e6], [18.068e6, 18.168e6],
+      [21e6, 21.45e6], [24.89e6, 24.99e6], [28e6, 29.7e6], [50e6, 52e6], [144e6, 146e6], [430e6, 440e6], ...EU_MICRO] },
   'JP-4': { name: 'Japan 4th class', who: 'a Japanese 4th class operator', maxW: 10, noCw: true, notHz: [[8e6, 18.2e6]], why: '4th class has no 30 m, 20 m or 17 m (10 W on HF, 20 W above 30 MHz), and no Morse' },
 };
 /** The licences offered in Settings → Station, by country. */
@@ -73,6 +100,10 @@ export const LICENCE_CHOICES: { country: string; ids: Licence[] }[] = [
   { country: 'Germany', ids: ['DE-N', 'DE-E', 'DE-A'] },
   { country: 'South Africa', ids: ['ZA-B', 'ZA-A'] },
   { country: 'India', ids: ['IN-restricted', 'IN-general'] },
+  { country: 'Brazil', ids: ['BR-C', 'BR-B', 'BR-A'] },
+  { country: 'France', ids: ['FR-3', 'FR'] },
+  { country: 'Italy', ids: ['IT-A'] },
+  { country: 'Spain', ids: ['ES'] },
 ];
 export const isUsLicence = (l: string | undefined): l is UsLicence => l === 'tech' || l === 'general' || l === 'extra';
 /** A licence's power limit (W), where the licence sets one we know. */

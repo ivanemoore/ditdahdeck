@@ -128,6 +128,13 @@ async function main() {
       ok(JSON.stringify(await pg.evaluate(() => (globalThis as { __simTunes?: number[] }).__simTunes)) === '[5]', 'band change tunes at the lowest power');
       await pg.waitForTimeout(4500);
       ok((await pg.textContent('#powerVal')) === '100 W', 'power put back after tuning');
+      // A Stop while the radio's tuner transmits (it keys itself) isn't "still transmitting after un-keying" (a Jan 2027
+      // diagnostics report): DitDahDeck didn't key it, so no second TX0 and no error.
+      await pg.click('#btnRigPanel'); await pg.waitForTimeout(600); await pg.click('[data-atu]'); await pg.waitForTimeout(900);
+      await pg.evaluate(() => (document.getElementById('vkStop') as HTMLButtonElement).click()); await pg.waitForTimeout(4500);
+      ok(!/still transmitting after un-keying/.test((await pg.evaluate(() => document.getElementById('console')?.textContent)) ?? ''), 'no "still transmitting" after a Stop during a tune');
+      ok(((await pg.evaluate(() => (globalThis as { __simTuneTx0?: number }).__simTuneTx0)) ?? 0) <= 1, 'only the Stop\'s own TX0 during the tune, no second one');
+      await pg.click('#btnRigPanel'); await pg.waitForTimeout(400);
       // Keyboard CW through the radio's keyer: DitDahDeck must not send TX0 while the keyer is still sending.
       await pg.selectOption('#rigMode', 'CW'); await pg.waitForTimeout(1500);
       if (!(await pg.isVisible('#cwText'))) { await pg.evaluate(() => (document.getElementById('btnCwToggle') as HTMLButtonElement).click()); await pg.waitForTimeout(500); }

@@ -24,6 +24,8 @@ const listeners = new Set<(e: ErrEntry) => void>();
 export const onAppError = (f: (e: ErrEntry) => void) => { listeners.add(f); return () => listeners.delete(f); };
 /** Errors that aren't DitDahDeck's fault: lost networks, browser noise. */
 export const isNoise = (msg: string) => /ResizeObserver loop|^Script error\.?$|Failed to fetch|NetworkError|Load failed|network|AbortError|aborted|timed? ?out|offline/i.test(msg);
+/** Browser notices that are not errors at all. */
+export const isBrowserNotice = (msg: string) => /ResizeObserver loop/i.test(msg);
 /** Paths that name the user (/Users/ivan/…, C:\Users\ivan\…) shortened to ~. */
 export const scrubPaths = (s: string) => s.replace(/\/(Users|home)\/[^/\s]+/g, '~').replace(/[A-Za-z]:\\Users\\[^\\\s]+/g, '~');
 /** A new GitHub issue with the error filled in: the user reads it and presses Submit there (nothing is sent by itself). */
@@ -40,6 +42,9 @@ export function clearErrors() { try { localStorage.removeItem(KEY); } catch { /*
 /** Catch what the app doesn't: uncaught errors and rejected promises. */
 export function captureErrors() {
   const tell = (where: string, msg: string, stack?: string) => {
+    // Chromium's "ResizeObserver loop completed with undelivered notifications" is a notice that a layout settled over
+    // two frames, not a fault: it filled diagnostics reports' error lists (Jan 2027), so it isn't kept.
+    if (isBrowserNotice(msg)) return;
     noteError(where, msg, stack);
     if (!isNoise(msg)) for (const f of listeners) { try { f({ t: new Date().toISOString(), where, msg: String(msg).slice(0, 500), stack: stack?.split('\n').slice(0, 8).join('\n') }); } catch { /* never throw from here */ } }
   };

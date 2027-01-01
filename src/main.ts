@@ -509,6 +509,8 @@ $('#rigBand').addEventListener('change', async (e) => {
 $('#rigMode').addEventListener('change', (e) => radio?.setMode((e.target as HTMLSelectElement).value as Mode).catch((er) => log('err', er.message)));
 
 let lastPttOnAt = 0;
+/** DitDahDeck keyed the radio and hasn't un-keyed it since (not the radio's own tuner, mic or foot switch). */
+let keyedByUs = false;
 // ---- How the transmitter is keyed (Settings → Radio → Transmit (PTT)) and the CAT port's DTR/RTS ----
 /** The CAT connection's transport (for its DTR/RTS lines); null for a radio without CAT. */
 let catTransport: Transport | null = null;
@@ -589,16 +591,20 @@ async function setPtt(on: boolean, maxMs = TX_TIMEOUT_MS) {
   if (!radio || !st.connected) return;
   if (on && !privOk(txKindOf(st.mode, curOpMode() === 'digi' || !!bgDigi))) return;
   if (on) lastPttOnAt = Date.now();
+  const wasKeyed = keyedByUs;
+  keyedByUs = on;
   if (txTimer) { clearTimeout(txTimer); txTimer = null; }
   const limit = Math.min(Math.max(1000, maxMs), TX_TIMEOUT_MS);
   if (on) txTimer = setTimeout(() => { txTimer = null; log('err', `TX time limit (${Math.round(limit / 1000)} s): PTT released`); flash(`Transmitting stopped: longer than ${Math.round(limit / 1000)} s`, true); void unkeyAll(); }, limit);
   window.ditdahdeckNative?.txBeat?.(on);
   await radio.setPtt(on).catch((e) => log('err', e.message));
   // Make sure it really stopped: if the radio still reports transmitting a moment later (and nothing keyed it again), un-key again.
-  if (!on) {
+  // Only after DitDahDeck's own transmission: an un-key with nothing keyed (FT8 ending a slot, Stop) must not cut off
+  // the radio's tuner (it transmits while it tunes), the microphone's PTT or a foot switch. Not while tuning either.
+  if (!on && wasKeyed) {
     for (const ms of [1500, 4000]) {
       // Not in CW: there the radio's own keyer or the operator's paddle transmits without PTT, and TX0 would cut it off.
-      setTimeout(() => { if (st.tx && !txTimer && radio && !st.mode.startsWith('CW')) { log('err', 'The radio is still transmitting after un-keying: sending TX off again'); void radio.setPtt(false).catch(() => undefined); } }, ms);
+      setTimeout(() => { if (st.tx && !txTimer && !keyedByUs && radio && !rigAuto.tuning && !st.mode.startsWith('CW')) { log('err', 'The radio is still transmitting after un-keying: sending TX off again'); void radio.setPtt(false).catch(() => undefined); } }, ms);
     }
   }
 }

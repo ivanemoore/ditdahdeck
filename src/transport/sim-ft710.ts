@@ -17,6 +17,7 @@ export class SimFt710Transport implements Transport {
   played: string[] = [];
   /** The radio's keyer is sending a memory (KY). */
   keyerOn = false;
+  tuning = false;
   bkin = false;
   textMemory = true; // false = memory set to MESSAGE in the radio's menu
 
@@ -66,6 +67,7 @@ export class SimFt710Transport implements Transport {
       case 'MD': if (p.length === 2) { this.mode = p[1]; return; } return this.reply(`MD0${this.mode};`);
       case 'IF': return this.reply(`IF${this.ftx1 ? '00001' : '001'}${n9(this.fa)}${this.clar < 0 ? '-' : '+'}${String(Math.abs(this.clar)).padStart(4, '0')}${this.rt}${this.xt}${this.mode}00000;`);
       case 'TX':
+        if (p === '0' && this.tuning) { (globalThis as { __simTuneTx0?: number }).__simTuneTx0 = ((globalThis as { __simTuneTx0?: number }).__simTuneTx0 ?? 0) + 1; return; }
         if (p) { if (p === '0' && this.keyerOn) { this.keyerOn = false; (globalThis as { __simKeyerCut?: number }).__simKeyerCut = ((globalThis as { __simKeyerCut?: number }).__simKeyerCut ?? 0) + 1; } this.tx = +p; return; }
         return this.reply(`TX${this.tx};`);
       case 'PC':
@@ -75,10 +77,11 @@ export class SimFt710Transport implements Transport {
       case 'SV': [this.fa, this.fb] = [this.fb, this.fa]; return;
       case 'ST': if (p) { this.st = +p; return; } return this.reply(`ST${this.st};`);
       case 'AC':
-        // Tuner: AC003 starts a tune on the FT-710. Like the radio, it transmits for a couple of seconds.
+        // Tuner: AC003 starts a tune on the FT-710. Like the radio, it transmits for a few seconds.
         if (p === '003') {
           (globalThis as { __simTunes?: number[] }).__simTunes = [...((globalThis as { __simTunes?: number[] }).__simTunes ?? []), this.pc];
-          this.tx = 1; setTimeout(() => { this.tx = 0; }, 2000);
+          // The real radio carries on tuning through a TX0 (and keeps reporting TX1), so a TX0 meanwhile changes nothing.
+          this.tx = 1; this.tuning = true; setTimeout(() => { this.tx = 0; this.tuning = false; }, 3000);
           return;
         }
         return this.reply('AC001;');

@@ -158,9 +158,11 @@ Done Dec 31: Scheduled activation reminders; Backup reminder; Keyboard shortcut 
   overrides first (like tar, minimatch and glob), then check it with npm test and a packaging run for each platform
   (mac, windows, linux) before pushing. Dependabot hadn't flagged it yet.
 - **More countries' licences** (after Dec 30). Canada, the UK, New Zealand, the US Pacific allowance, Australia,
-  Japan, Germany, South Africa and India are done; others still check the band edges only, until each one's segments
-  and power limits are checked against its regulator. Next candidates: Brazil, Italy, France, Spain. To check for the
-  ones done: Germany's 70 MHz allowance for Klasse A (a yearly Verfügung, assumed still in force) and India's
+  Japan, Germany, South Africa, India, Brazil, France, Italy and Spain are done; others still check the band edges only,
+  until each one's segments and power limits are checked against its regulator. Next candidates: Argentina, Mexico,
+  the Netherlands, Poland. Still to add: Italy's classe N (in the law; its bands aren't set yet), per-band power for
+  France (250 W on 10 m, 120 W above; only 500 W is checked) and Germany. To check for the ones done: Italy's 6 m
+  (50–52 MHz assumed), Spain's 160 m above 1.85 MHz (a yearly authorisation, assumed renewed), Germany's 70 MHz allowance for Klasse A (a yearly Verfügung, assumed still in force) and India's
   Restricted grade on HF (the WPC table lists phone emissions only; old Grade II licensees may also send Morse).
 - **Record QSO audio** (proposed Dec 30). Optionally keep the received and sent audio of each SSB / CW QSO with its
   log entry (a short compressed clip from the shared radio audio), to confirm a contact or review a pile-up; play it

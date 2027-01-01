@@ -35,4 +35,7 @@ mock(200, '<?xml version="1.0"?><insert>1</insert>');
 assert.equal((await ham365Insert({ ...defaultUploads(), ham365Code: 'abc' }, q)).ok, true);
 assert.match(last!.init.body!, /Callsign=N0CALL/); assert.match(last!.init.body!, /Code=abc/); assert.match(last!.init.body!, /App=DitDahDeck/);
 mock(200, '<error>Invalid upload code</error>'); assert.match((await ham365Insert({ ...defaultUploads(), ham365Code: 'x' }, q)).message, /upload code/);
+// Nothing inserted and no error ("Ham365: 0 0" in a Jan 2027 diagnostics report): HRDLOG already has the QSO.
+mock(200, '<?xml version="1.0"?><NewEntry><insert>0</insert><update>0</update></NewEntry>');
+{ const r = await ham365Insert({ ...defaultUploads(), ham365Code: 'abc' }, q); assert.ok(r.ok && r.dupe, 'insert 0 with no error is a duplicate, not a failure'); }
 console.log('PASS  HamQTH, Wavelog and Ham365 uploads (mocked)');
