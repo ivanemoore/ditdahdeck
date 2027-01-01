@@ -160,3 +160,26 @@ import { privilegeProblem, setPrivilegeLocation, spotAnswerable, licenceName } f
   applyRegion(2);
   console.log('PASS  Netherlands (N, F) and Poland (category 3, 1) licences');
 }
+{
+  const { privilegeProblem, licenceMaxW, LICENCE_CHOICES } = await import('../src/privileges');
+  // Belgium, Austria, Switzerland and Sweden (Region 1).
+  applyRegion(1);
+  assert.equal(privilegeProblem('BE-C', 10_136_000, 'USB', 'data'), null, 'ON3: 30 m');
+  assert.ok(privilegeProblem('BE-C', 1_840_000, 'USB', 'data'), 'ON3: no 160 m');
+  assert.ok(privilegeProblem('BE-C', 50_313_000, 'USB', 'data'), 'ON3: no 6 m');
+  assert.equal(privilegeProblem('BE-B', 50_313_000, 'USB', 'data'), null, 'ON2: 6 m');
+  assert.ok(privilegeProblem('BE-B', 5_357_000, 'USB', 'data'), 'ON2: no 60 m');
+  assert.equal(privilegeProblem('BE-A', 5_357_000, 'USB', 'data'), null, 'class A: 60 m');
+  assert.ok(privilegeProblem('AT-3', 14_074_000, 'USB', 'data'), 'Austria class 3: no HF');
+  assert.equal(privilegeProblem('AT-3', 145_500_000, 'FM', 'phone'), null, 'Austria class 3: 2 m');
+  assert.equal(privilegeProblem('CH-HB3', 21_074_000, 'USB', 'data'), null, 'HB3: 15 m');
+  assert.ok(privilegeProblem('CH-HB3', 14_074_000, 'USB', 'data'), 'HB3: no 20 m');
+  assert.equal(privilegeProblem('SE-entry', 50_313_000, 'USB', 'data'), null, 'Sweden entry: 6 m');
+  assert.ok(privilegeProblem('SE-entry', 3_573_000, 'USB', 'data'), 'Sweden entry: no 80 m');
+  assert.ok(privilegeProblem('SE', 430_500_000, 'FM', 'phone'), 'Sweden: 70 cm starts at 432 MHz');
+  assert.equal(privilegeProblem('SE', 432_100_000, 'USB', 'phone'), null, 'Sweden: 432.1');
+  assert.deepEqual(['BE-C', 'BE-B', 'BE-A', 'AT-3', 'AT-1', 'CH-HB3', 'CH-HB9', 'SE-entry', 'SE'].map((l) => licenceMaxW(l as never)), [25, 100, 1500, 100, 1000, 100, 1000, 25, 200]);
+  assert.ok(['Belgium', 'Austria', 'Switzerland', 'Sweden'].every((n) => LICENCE_CHOICES.some((c) => c.country === n)));
+  applyRegion(2);
+  console.log('PASS  Belgium (ON3, ON2, A), Austria (3, 1), Switzerland (HB3, HB9) and Sweden (entry, full) licences');
+}

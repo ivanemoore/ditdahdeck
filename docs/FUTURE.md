@@ -161,8 +161,10 @@ Done Dec 31: Scheduled activation reminders; Backup reminder; Keyboard shortcut 
   Japan, Germany, South Africa, India, Brazil, France, Italy, Spain, the Netherlands and Poland are done; others still
   check the band edges only, until each one's segments and power limits are checked against its regulator. Next
   candidates: Argentina and Mexico (their class segments are in band-plan annexes published as images: need the current
-  tables), then Belgium, Austria, Switzerland, Sweden. Also to check: the Netherlands' F power (400 W, from the 2012
-  table). Still to add: Italy's classe N (in the law; its bands aren't set yet), per-band power for
+  tables), then Norway, Denmark, Finland, Czech Republic. Belgium, Austria, Switzerland and Sweden are done too; to add:
+  Austria's class 4 (CEPT novice; its bands are in FNV Anlage 4, which I couldn't read). Also to check: the
+  Netherlands' F power (400 W, from the 2012 table) and whether Switzerland's HB3 has 40 m (BAKOM's table lists 160,
+  80, 15 and 10 m). Still to add: Italy's classe N (in the law; its bands aren't set yet), per-band power for
   France (250 W on 10 m, 120 W above; only 500 W is checked) and Germany. To check for the ones done: Italy's 6 m
   (50–52 MHz assumed), Spain's 160 m above 1.85 MHz (a yearly authorisation, assumed renewed), Germany's 70 MHz allowance for Klasse A (a yearly Verfügung, assumed still in force) and India's
   Restricted grade on HF (the WPC table lists phone emissions only; old Grade II licensees may also send Morse).

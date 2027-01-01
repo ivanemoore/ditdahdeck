@@ -146,8 +146,11 @@ Accounts, Sync & backup, Display, Advanced), with the open page's sections under
   21.3 MHz; Classe A 1.5 kW, all bands), France (500 W below 28 MHz, with 160 m at 1.81–1.85 MHz; the old class 3 is 2 m
   only at 10 W), Italy (classe A, 500 W, 160 m at 1.83–1.85 MHz), Spain (1 kW), the Netherlands (N: 40, 20 and 10 m at
   100 W, 2 m and 70 cm at 25 W; F: 400 W) and Poland (category 3, class C: 100 W on its listed bands, no 60 or 6 m;
-  category 1, class A: 500 W, or 1500 W with the additional permit). Elsewhere pick **Not set or another country**: the
-  band edges only.
+  category 1, class A: 500 W, or 1500 W with the additional permit), Belgium (ON3: 80, 40, 30, 20, 15 and 10 m at 25 W;
+  ON2: 160 to 6 m at 100 W; class A: 1500 W), Austria (class 3: 2 m and 70 cm; class 1: every band), Switzerland (HB3:
+  160, 80, 15 and 10 m at 100 W, 2 m and 70 cm at 50 W; HB9: 1000 W) and Sweden (entry certificate: 40, 20, 15, 10, 6
+  and 2 m at 25 W; full: 200 W, with 70 cm at 432–438 MHz). Elsewhere pick **Not set or another country**: the band
+  edges only.
 - **Radio profiles** remember a whole radio setup (radio, port, power, audio devices, TX level, **Default TX power**
   and **Ask above (W)**…) under a name, such as "Home FT-710" or "Park QMX": type a name in **Save as** and press
   **Save**. Switch with **Radio profile** at the top of Settings → Radio (Settings stays open and shows that radio's

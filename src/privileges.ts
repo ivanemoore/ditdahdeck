@@ -10,7 +10,8 @@ import { allocation, currentRegion } from './region';
 type UsLicence = 'tech' | 'general' | 'extra';
 export type Licence = UsLicence | 'CA-basic' | 'CA-honours' | 'CA-advanced' | 'GB-foundation' | 'GB-intermediate' | 'GB-full' | 'NZ-new' | 'NZ-general'
   | 'AU-foundation' | 'AU-standard' | 'AU-advanced' | 'JP-1' | 'JP-2' | 'JP-3' | 'JP-4' | 'DE-N' | 'DE-E' | 'DE-A' | 'ZA-B' | 'ZA-A'
-  | 'IN-restricted' | 'IN-general' | 'BR-C' | 'BR-B' | 'BR-A' | 'FR' | 'FR-3' | 'IT-A' | 'ES' | 'NL-N' | 'NL-F' | 'PL-3' | 'PL-1' | 'PL-1x';
+  | 'IN-restricted' | 'IN-general' | 'BR-C' | 'BR-B' | 'BR-A' | 'FR' | 'FR-3' | 'IT-A' | 'ES' | 'NL-N' | 'NL-F' | 'PL-3' | 'PL-1' | 'PL-1x'
+  | 'BE-C' | 'BE-B' | 'BE-A' | 'AT-3' | 'AT-1' | 'CH-HB3' | 'CH-HB9' | 'SE-entry' | 'SE';
 interface OtherLicence { name: string; who: string; /** Bands below this are off limits (Canada's Basic: above 30 MHz only). */ minHz?: number; /** Ranges off limits. */ notHz?: [number, number][]; /** Only these ranges (Hz), where the licence lists its frequencies. */ onlyHz?: [number, number][]; /** No Morse (Japan's 4th class). */ noCw?: boolean; /** Phone only below this (India's Restricted grade on HF). */ phoneOnlyBelowHz?: number; why?: string; maxW?: number }
 /** Germany's bands from 23 cm up (Klassen E and A). */
 const DE_MICRO: [number, number][] = [[1240e6, 1300e6], [2320e6, 2450e6], [3400e6, 3475e6], [5650e6, 5850e6], [10e9, 10.5e9], [24e9, 24.25e9], [47e9, 47.2e9], [76e9, 81e9],
@@ -99,6 +100,31 @@ const OTHER: Record<Exclude<Licence, UsLicence>, OtherLicence> = {
       [144e6, 146e6], [430e6, 440e6], [10e9, 10.5e9]] },
   'PL-1': { name: 'Poland category 1 (class A)', who: 'a category 1 operator', maxW: 500, why: 'category 1 has every band at 500 W' },
   'PL-1x': { name: 'Poland category 1 + additional permit', who: 'a category 1 operator with the additional permit', maxW: 1500, why: 'the additional permit allows up to 1500 W' },
+  // Belgium (BIPT, as the UBA publishes it): ON3 (class C) 25 W, ON2 (class B) 100 W on HF and 6 m, 50 W on 2 m and
+  // 70 cm; class A (ON1, ON4–ON9) 1500 W on most bands.
+  'BE-C': { name: 'Belgium ON3 (class C)', who: 'an ON3 operator', maxW: 25, why: 'ON3 has 80, 40, 30, 20, 15 and 10 m at 25 W, and 2 m and 70 cm at 50 W (no 160, 17, 12 or 6 m)',
+    onlyHz: [[3.5e6, 3.8e6], [7e6, 7.2e6], [10.1e6, 10.15e6], [14e6, 14.35e6], [21e6, 21.45e6], [28e6, 29.7e6], [144e6, 146e6], [430e6, 440e6]] },
+  'BE-B': { name: 'Belgium ON2 (class B)', who: 'an ON2 operator', maxW: 100, why: 'ON2 has 160 m to 10 m and 6 m at 100 W, and 2 m and 70 cm at 50 W (no 60 m or 4 m)',
+    onlyHz: [[1.81e6, 2e6], [3.5e6, 3.8e6], [7e6, 7.2e6], [10.1e6, 10.15e6], [14e6, 14.35e6], [18.068e6, 18.168e6], [21e6, 21.45e6], [24.89e6, 24.99e6], [28e6, 29.7e6],
+      [50e6, 52e6], [144e6, 146e6], [430e6, 440e6]] },
+  'BE-A': { name: 'Belgium class A (ON4–ON9)', who: 'a Belgian class A operator', maxW: 1500, why: 'Belgium\'s 6 m is 50–52 MHz (200 W) and 4 m 70.1125–70.4125 MHz (50 W)',
+    onlyHz: [[135.7e3, 137.8e3], [472e3, 479e3], [1.81e6, 2e6], [3.5e6, 3.8e6], [5.3515e6, 5.3665e6], [7e6, 7.2e6], [10.1e6, 10.15e6], [14e6, 14.35e6], [18.068e6, 18.168e6],
+      [21e6, 21.45e6], [24.89e6, 24.99e6], [28e6, 29.7e6], [50e6, 52e6], [70.1125e6, 70.4125e6], [144e6, 146e6], [430e6, 440e6], ...EU_MICRO] },
+  // Austria (AFV § 8; Frequenznutzungsverordnung Anlage 4, 2023): class 3 is 2 m and 70 cm only; class 1 every band
+  // (400 W, 1 kW on request after a year on 80 to 10 m: the higher figure is used).
+  'AT-3': { name: 'Austria class 3', who: 'a class 3 operator', maxW: 100, why: 'class 3 is 2 m and 70 cm only', onlyHz: [[144e6, 146e6], [430e6, 440e6]] },
+  'AT-1': { name: 'Austria class 1', who: 'an Austrian class 1 operator', maxW: 1000, why: 'class 1 has every band (400 W, or 1 kW where granted)' },
+  // Switzerland (BAKOM, OUUS Art. 6): HB3 (novice) 100 W on 160, 80, 15 and 10 m and 50 W on 2 m and 70 cm; HB9 1000 W.
+  'CH-HB3': { name: 'Switzerland HB3 (novice)', who: 'an HB3 operator', maxW: 100, why: 'HB3 has 160, 80, 15 and 10 m at 100 W, and 2 m and 70 cm at 50 W',
+    onlyHz: [[1.81e6, 2e6], [3.5e6, 3.8e6], [21e6, 21.45e6], [28e6, 29.7e6], [144e6, 146e6], [430e6, 440e6]] },
+  'CH-HB9': { name: 'Switzerland HB9', who: 'an HB9 operator', maxW: 1000, why: 'HB9 has every band' },
+  // Sweden (PTS, PTSFS 2025:1): the entry certificate (instegscertifikat) is 25 W on 40, 20, 15, 10, 6 and 2 m; the
+  // full certificate 200 W PEP on most bands (70 cm is 432–438 MHz in Sweden).
+  'SE-entry': { name: 'Sweden entry certificate', who: 'an entry-certificate holder', maxW: 25, why: 'the entry certificate has 40, 20, 15, 10, 6 and 2 m at 25 W',
+    onlyHz: [[7e6, 7.2e6], [14e6, 14.35e6], [21e6, 21.45e6], [28e6, 29.7e6], [50e6, 52e6], [144e6, 146e6]] },
+  'SE': { name: 'Sweden', who: 'a Swedish operator', maxW: 200, why: 'Sweden\'s 70 cm is 432–438 MHz, 6 m 50–52 MHz (200 W PEP on most bands)',
+    onlyHz: [[135.7e3, 137.8e3], [472e3, 479e3], [1.81e6, 2e6], [3.5e6, 3.8e6], [5.3515e6, 5.3665e6], [7e6, 7.2e6], [10.1e6, 10.15e6], [14e6, 14.35e6], [18.068e6, 18.168e6],
+      [21e6, 21.45e6], [24.89e6, 24.99e6], [28e6, 29.7e6], [50e6, 52e6], [144e6, 146e6], [432e6, 438e6], [1240e6, 1300e6], [2300e6, 300e9]] },
   'JP-4': { name: 'Japan 4th class', who: 'a Japanese 4th class operator', maxW: 10, noCw: true, notHz: [[8e6, 18.2e6]], why: '4th class has no 30 m, 20 m or 17 m (10 W on HF, 20 W above 30 MHz), and no Morse' },
 };
 /** The licences offered in Settings → Station, by country. */
@@ -118,6 +144,10 @@ export const LICENCE_CHOICES: { country: string; ids: Licence[] }[] = [
   { country: 'Spain', ids: ['ES'] },
   { country: 'Netherlands', ids: ['NL-N', 'NL-F'] },
   { country: 'Poland', ids: ['PL-3', 'PL-1', 'PL-1x'] },
+  { country: 'Belgium', ids: ['BE-C', 'BE-B', 'BE-A'] },
+  { country: 'Austria', ids: ['AT-3', 'AT-1'] },
+  { country: 'Switzerland', ids: ['CH-HB3', 'CH-HB9'] },
+  { country: 'Sweden', ids: ['SE-entry', 'SE'] },
 ];
 export const isUsLicence = (l: string | undefined): l is UsLicence => l === 'tech' || l === 'general' || l === 'extra';
 /** A licence's power limit (W), where the licence sets one we know. */
