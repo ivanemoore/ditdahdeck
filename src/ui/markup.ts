@@ -1,4 +1,5 @@
 // The page: every screen and dialog, as one HTML string. main.ts puts it in #app and wires it up.
+import { bandLabel, SPOT_BANDS, SPOT_MODES } from '../spotform';
 import { myBands } from '../region';
 import { LICENCE_CHOICES, licenceName } from '../privileges';
 import { HUNTED_FORMATS } from '../refs/huntedrefs';
@@ -81,7 +82,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <span class="warn" id="actQueue"></span>
     <button class="sm p2pchip" id="btnP2p" hidden title="Other activators on the air now that you haven't worked on that band today: click to show only them">P2P <b id="p2pN">0</b></button>
     <div class="spacer"></div>
-    <button class="sm" id="btnRespot" title="Spot yourself again on the current frequency">Re-spot</button>
+    <span class="splitbtn"><button class="sm" id="btnRespot" title="Spot yourself again on the current frequency">Re-spot</button><button class="sm" id="btnRespotEdit" hidden title="Re-spot with changes: a new frequency, band, mode or comment" aria-label="Re-spot with changes">▾</button></span>
     <button class="sm" id="btnActSum" title="Summary of this activation so far: QSOs, map, bands and modes, as a picture to share">Summary</button>
     <button class="sm" id="btnQrt" title="End the activation (with a QRT spot if you want one)">QRT</button>
   </div>
@@ -540,10 +541,11 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
 
 <dialog id="dlgSpot">
   <form method="dialog">
-    <h2 style="margin-top:0">Spot me</h2>
+    <h2 style="margin-top:0" id="spTitle">Spot me</h2>
     <div class="row">
       <label style="width:120px">Frequency (kHz) <input id="spFreq" inputmode="decimal" /></label>
-      <label style="width:110px">Mode <select id="spMode">${['CW', 'SSB', 'FT8', 'FT4', 'AM', 'FM', 'RTTY'].map((m) => `<option>${m}</option>`).join('')}</select></label>
+      <label style="width:96px" title="Pick a band to fill in where you last were on it in this mode (or where the mode usually is); type over it if you're elsewhere">Band <select id="spBand"><option value="">—</option>${SPOT_BANDS.map((b) => `<option value="${b}">${bandLabel(b)}</option>`).join('')}</select></label>
+      <label style="width:110px">Mode <select id="spMode">${SPOT_MODES.map((m) => `<option>${m}</option>`).join('')}</select></label>
       <label class="grow">Comment <input id="spComment" maxlength="120" /></label>
     </div>
     <div id="spTargets" class="sptargets"></div>

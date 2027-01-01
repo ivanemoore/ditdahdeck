@@ -423,8 +423,8 @@ From the top:
   for POTA, 4 for SOTA, 44 for WWFF…), per-band counts, ⏱ time on site (since you started the activation), time since
   your last QSO, ⏰ **leave by** (a time: a reminder 15 minutes before and at it), **P2P** (other activators on the air),
   **Spot me** (until the activation's first spot; it then becomes **Re-spot**, which glows and says why when it's time:
-  quiet for 10 minutes, your spot over 30 minutes old or gone from the list, or the rate dropped to a third),
-  **Summary** and **QRT**.
+  quiet for 10 minutes, your spot over 30 minutes old or gone from the list, or the rate dropped to a third; its **▾**
+  re-spots with changes), **Summary** and **QRT**.
 - **★ beside the frequency:** frequency memories. **☆ Save** keeps the frequency and mode you're on with a name; click
   one to tune there. Grouped by band, and kept with the settings (so they sync).
 - **Filters and toolbar:** Programs, **Spot Filters** (including how old a spot can be), band (**All**, **Rig's**
@@ -572,7 +572,10 @@ Those references then count as worked for NEW SUMMIT, NEW WWFF… **Clear** forg
    references near you: **Activate** one, then **+ Add** the others; what you're activating is listed at the top of
    the tab, each with ✕. Leave it empty when you're hunting from home. Every QSO you log carries them.
 2. Pick a frequency and press **Spot me** in the activation bar. The first time, it opens the spot window to check the
-   frequency, mode and comment; after that the button is **Re-spot** and spots again at once. POTA spots go straight to pota.app, HOTA to
+   frequency, mode and comment; after that the button is **Re-spot** and spots again at once. To move (a new frequency,
+   band or mode, or a new comment), click the **▾** beside Re-spot: the same window opens filled in with what Re-spot
+   would send. Picking a **Band** fills in where you last worked that band in that mode (else where the mode usually is
+   on it); type over it if you're elsewhere. Spotting a new frequency doesn't retune the radio. POTA spots go straight to pota.app, HOTA to
    cqhota.app, and Tiles to tilesontheair.com (with your Tiles spot PIN from the Tiles Profile page; QRT clears your
    Tiles spots); the other programs go through Spothole (it needs a Spothole API key) or, without one, a DX cluster.
    The keys go in Settings → Accounts → Spotting services. With a Spotted Ham API key (get it at spottedham.com →

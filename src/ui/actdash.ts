@@ -157,6 +157,7 @@ function renderActStrip() {
   const why = respotReason({ now: Date.now(), qsoTimes: list.map((x) => Date.parse(x.timeOn)), lastSelfSpot: lastSelfSpotAt, myLatestSpot: mine.length ? Math.max(...mine) : null, spotted });
   const rb = $('#btnRespot');
   rb.textContent = spotted ? 'Re-spot' : 'Spot me';
+  ($('#btnRespotEdit') as HTMLElement).hidden = !spotted; // Spot me already opens the window
   rb.classList.toggle('nudge', !spotted || (!!why && D.st.connected));
   rb.title = !spotted ? 'Spot this activation: choose the frequency, mode and comment'
     : why ? `Spot yourself again? ${why[0].toUpperCase()}${why.slice(1)}` : 'Spot yourself again on the current frequency';
@@ -222,6 +223,8 @@ async function quickSpot(comment: string, detailed = false): Promise<void> {
 }
 // The first spot of an activation opens Spot me (frequency, mode and comment to check); after that it re-spots at once.
 $('#btnRespot').addEventListener('click', () => { if (spottedThisActivation()) void quickSpot(D.settings.spotting.comment); else $('#btnSpotMe').click(); });
+// ▾: the spot window, filled in as Re-spot would send it, to change the frequency, band, mode or comment first.
+$('#btnRespotEdit').addEventListener('click', () => $('#btnSpotMe').click());
 // ---- Activation summary (after QRT, or the Summary button while activating) ----
 const actSummary = initSummary({
   list: () => logSummaries(),
@@ -522,6 +525,8 @@ $('#actLeave').addEventListener('change', () => {
     markSpotted,
     get offlineDeps() { return offlineDeps; },
     rememberSpot,
+    lastSpot,
+    spottedThisActivation,
     renderActStrip,
     syncSatsButton,
     updateP2pChip,

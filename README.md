@@ -73,7 +73,7 @@ logbook and uploads, with screenshots. Quick question? See the **[FAQ](docs/FAQ.
   SSB / CW QSO, to play back from the logbook.
 - **Rotator control:** Hamlib rotctld or a GS-232 controller; point the beam at a spot or a call, short or long path.
 - **Activating:** set what you're activating (n-fers welcome), self-spot (POTA, HOTA and Tiles directly, the
-  others through Spothole or a DX cluster, and also to Spotted Ham with its API key), Re-spot and QRT, a full-screen
+  others through Spothole or a DX cluster, and also to Spotted Ham with its API key), Re-spot (as is, or with a new frequency, band, mode or comment) and QRT, a full-screen
   **Activate** page for pile-ups, **Schedules** (your planned activations for any program: where you'll set up from
   the reference, GPS or a grid, sun times, the weather forecast with warnings (storms, gusts, rain, heat, cold), a thunderstorm warning during the activation, the
   bands likely open through your time slot, satellite passes,

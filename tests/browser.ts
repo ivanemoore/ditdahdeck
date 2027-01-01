@@ -1039,6 +1039,30 @@ async function main() {
       ok(/for N0XYZ[\s\S]*CU ON 40/.test((await pg.textContent('#js8Waiting')) ?? ''), 'A message kept for a station is listed (nothing sent)');
       await pg.context().close();
     }
+    // Re-spot with changes (Jan 2027): ▾ opens the spot window filled in; Band fills a frequency; the spot sends what
+    // was changed. The POTA spot API is mocked: nothing is posted (fake call N0CALL).
+    {
+      const pg = await page({ ...READY, myCall: 'N0CALL', activations: [{ sig: 'POTA', ref: 'US-0001' }] });
+      const sent: { frequency: string; mode: string; comments: string }[] = [];
+      await pg.route('https://api.pota.app/spot**', (r) => { sent.push(JSON.parse(r.request().postData() ?? '{}')); return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); });
+      await pg.evaluate("document.getElementById('btnSpotMe').click()"); await pg.waitForTimeout(300);
+      ok(await pg.evaluate("document.getElementById('spTitle').textContent") === 'Spot me', 'not spotted yet: the window says Spot me');
+      await pg.fill('#spFreq', '14285'); await pg.selectOption('#spMode', 'SSB');
+      ok(await pg.inputValue('#spBand') === '20', 'the Band box follows the frequency (20 m)');
+      await pg.click('#btnSendSpot'); await pg.waitForTimeout(500);
+      await pg.evaluate("document.getElementById('dlgSpot').close()"); await pg.waitForTimeout(1200);
+      ok(await pg.evaluate("!document.getElementById('btnRespotEdit').hidden"), 'once spotted, Re-spot has its ▾');
+      await pg.evaluate("document.getElementById('btnRespotEdit').click()"); await pg.waitForTimeout(300);
+      ok(await pg.evaluate("document.getElementById('dlgSpot').open && document.getElementById('spTitle').textContent === 'Re-spot'"), '▾ opens the spot window as Re-spot');
+      ok(await pg.inputValue('#spFreq') === '14285' && await pg.inputValue('#spMode') === 'SSB', `filled in from the last spot (${await pg.inputValue('#spFreq')} ${await pg.inputValue('#spMode')})`);
+      await pg.selectOption('#spMode', 'CW'); await pg.selectOption('#spBand', '40');
+      ok(await pg.inputValue('#spFreq') === '7030', `Band 40 m in CW fills 7030 (${await pg.inputValue('#spFreq')})`);
+      await pg.fill('#spComment', 'QSY to 40 CW');
+      await pg.click('#btnSendSpot'); await pg.waitForTimeout(500);
+      const last = sent.at(-1);
+      ok(sent.length === 2 && last?.frequency === '7030.0' && last?.mode === 'CW' && last?.comments === 'QSY to 40 CW', `the re-spot sends the changes (${JSON.stringify(last)})`);
+      await pg.context().close();
+    }
     // Rotator (simulated rotctld) and the thunderstorm warning (mocked forecast).
     {
       const pg = await page({ ...READY, rotator: { kind: 'rotctld', host: 'sim', port: 4533, follow: false }, activations: [{ sig: 'POTA', ref: 'US-0001' }], thunder: { on: false, always: false } });

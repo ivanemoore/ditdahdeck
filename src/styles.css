@@ -2415,3 +2415,8 @@ dialog label.ck input[type=checkbox] { width: auto; margin: 0; flex: none; }
 /* Thunderstorm warning (Jan 2027). */
 .thunderbar { border-color: var(--warn, #c80); }
 .thunderbar span { font-weight: 600; }
+/* Re-spot and its ▾ (Re-spot with changes), joined (Jan 2027). */
+.splitbtn { display: inline-flex; }
+.splitbtn > button:first-child:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.splitbtn > button + button:not([hidden]) { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; padding: 0 8px; min-width: 28px; }
+.splitbtn > button:first-child:has(+ button[hidden]) { border-radius: 8px; }

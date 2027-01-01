@@ -63,7 +63,7 @@ function topSections(mode: 'ssb' | 'cw'): HelpSection[] {
     { id: 'act', title: 'Activation bar', rows: [
       { ico: tb('US-1234'), text: 'What you\'re activating (on the Activate page), with the QSOs toward the goal, per-band counts, time on the air and since your last QSO.' },
       { ico: tb('P2P 3'), text: 'Other activators on the air you haven\'t worked on that band today: click to show only them.' },
-      { ico: tb('Spot me') + tb('Re-spot'), text: '<b>Spot me</b> until this activation has been spotted: it opens the spot window to check the frequency, mode and comment. Then <b>Re-spot</b> spots you again at once (it glows after 10 quiet minutes).' },
+      { ico: tb('Spot me') + tb('Re-spot'), text: '<b>Spot me</b> until this activation has been spotted: it opens the spot window to check the frequency, mode and comment. Then <b>Re-spot</b> spots you again at once (it glows after 10 quiet minutes); its <b>▾</b> opens the window to change the frequency, band, mode or comment first.' },
       { ico: tb('Summary'), text: 'The activation so far as a picture: QSOs, a map or compass of your contacts, bands and modes.' },
       { ico: tb('QRT'), text: 'End the activation, with a QRT spot if you tick it (then log files, uploads and the summary). It always ends, even with no radio or no QSOs.' },
     ] },

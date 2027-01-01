@@ -15,6 +15,7 @@ import { backfillDistance } from './log/logview';
 import { normGrid as validGrid } from './log/fillin';
 import { initRotator, type RotatorUi } from './ui/rotatorui';
 import { initThunder } from './ui/thundermon';
+import { freqForBand } from './spotform';
 import { isPollRequest } from './catlog';
 import { AudioRing, defaultQsoAudio, deleteRecordings, loadIndex, RECORDED_MODES, saveRecording, wavFile } from './qsoaudio';
 import { WsjtxBroadcaster } from './net/udplog';
@@ -1891,8 +1892,17 @@ const dlgSpot = $('#dlgSpot') as HTMLDialogElement;
 $('#btnSpotMe').addEventListener('click', () => {
   if (!settings.myCall) { flash('Set your callsign in Settings first', true); return; }
   const acts = activeRefs(settings);
-  inp('#spFreq').value = st.connected ? (st.freqHz / 1000).toFixed(1) : qFreq.value;
-  ($('#spMode') as HTMLSelectElement).value = st.connected ? (adifMode(st.mode).mode === 'SSB' ? 'SSB' : adifMode(st.mode).mode) : qMode.value;
+  // Filled in as Re-spot sends it: the radio, else the log bar, else where you were last spotted.
+  const prev = actdashUi.lastSpot();
+  const typedKhz = parseFloat(qFreq.value);
+  const khz = st.connected && st.freqHz > 0 ? st.freqHz / 1000 : typedKhz > 0 ? typedKhz : prev ? prev.freqHz / 1000 : NaN;
+  inp('#spFreq').value = Number.isFinite(khz) ? String(Math.round(khz * 10) / 10) : '';
+  const mode = st.connected ? adifMode(st.mode).mode : qMode.value || prev?.mode || '';
+  const modeSel = $('#spMode') as HTMLSelectElement;
+  if (mode && ![...modeSel.options].some((o) => o.value === mode)) modeSel.add(new Option(mode));
+  modeSel.value = mode || 'SSB';
+  syncSpotBand();
+  $('#spTitle').textContent = actdashUi.spottedThisActivation() ? 'Re-spot' : 'Spot me';
   inp('#spComment').value = settings.spotting.comment;
   $('#spResults').innerHTML = '';
   $('#spTargets').innerHTML = acts.length
@@ -1907,6 +1917,14 @@ $('#btnSpotMe').addEventListener('click', () => {
   ($('#btnSendSpot') as HTMLButtonElement).disabled = !acts.length;
   document.getElementById('spGoAct')?.addEventListener('click', () => { dlgSpot.close(); if (!$('#shell').classList.contains('actmode')) setActMode(true); });
   dlgSpot.showModal();
+});
+/** The Band box follows the frequency typed. */
+function syncSpotBand() { ($('#spBand') as HTMLSelectElement).value = bandOf(parseFloat(inp('#spFreq').value.replace(',', '.')) * 1000)?.name ?? ''; }
+inp('#spFreq').addEventListener('input', syncSpotBand);
+// Picking a band fills in a frequency there (where you last were in this mode, else the usual one).
+$('#spBand').addEventListener('change', () => {
+  const hz = freqForBand(($('#spBand') as HTMLSelectElement).value, ($('#spMode') as HTMLSelectElement).value, allQsos());
+  if (hz) { inp('#spFreq').value = String(Math.round(hz / 100) / 10); inp('#spFreq').focus(); inp('#spFreq').select(); }
 });
 $('#btnSendSpot').addEventListener('click', async () => {
   const acts = activeRefs(settings);
