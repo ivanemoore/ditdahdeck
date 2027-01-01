@@ -103,6 +103,7 @@ screenshots (the names are `js8`, `activate`, `trip` and `schedules`).
 | FT-710 break-in delay is read and set as the radio's step code | `tests/radioopts.ts` | Dec 2026: 200 ms showed as "4 ms" |
 | **Manual:** when something worked in an earlier build, compare against that build's code before blaming the radio, cables or other programs | Process | Dec 2026: a regression was first put down to the antenna and other programs |
 
+| CAT log: repeated polls hidden, key and un-key (TX0 / TX1 / RX, Icom 1C 00) always shown | `tests/catlog.ts` | Jan 2027 (K7STY's diagnostics: TX1 at 01:15 on 14.080 with no TX0 after it, though the radio stopped on time) |
 | Rotator: bearings short and long path from grids, GS-232 replies, rotctld and GS-232 commands; in the app, the simulated rotctld turns to 30° from the heading menu | `tests/rotator.ts`, `tests/browser.ts` | Jan 2027 (new) |
 | **Manual:** with rotctld (e.g. `rotctld -m 1` dummy, then a real rotator) and a GS-232 controller: Turn, Point beam from a callsign card, Follow on a spot click, Stop | rotator | Jan 2027 |
 | Thunderstorm warning: thunder codes now or within two hours, NWS warnings before watches, never claims a strike; in the app, off does nothing, on while activating shows the forecast warning, OK hides it | `tests/thunder.ts`, `tests/browser.ts` | Jan 2027 (new) |

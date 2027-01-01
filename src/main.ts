@@ -15,6 +15,7 @@ import { backfillDistance } from './log/logview';
 import { normGrid as validGrid } from './log/fillin';
 import { initRotator, type RotatorUi } from './ui/rotatorui';
 import { initThunder } from './ui/thundermon';
+import { isPollRequest } from './catlog';
 import { AudioRing, defaultQsoAudio, deleteRecordings, loadIndex, RECORDED_MODES, saveRecording, wavFile } from './qsoaudio';
 import { WsjtxBroadcaster } from './net/udplog';
 import { adifToQso, parseAdif } from './log/adif';
@@ -207,7 +208,6 @@ if (!serialSupported()) {
 // ======================================================================
 const consoleEl = $('#console');
 /** A request that only asks the radio something (CI-V with at most a sub-command, or a two-letter ASCII query like "FA;"). */
-const isPollRequest = (text: string) => /^FE FE [0-9A-F]{2} E0 [0-9A-F]{2}( [0-9A-F]{2})? FD$/.test(text) || /^[A-Z]{2}[0-9]?;$/.test(text.trim());
 const polledAt = new Map<string, number>();
 let hidingReply = false;
 function log(dir: string, text: string) {

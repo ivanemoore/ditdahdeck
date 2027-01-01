@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Unreleased
+- The CAT log (and so the diagnostics report) always shows keying and un-keying: TX0, TX1 and RX were taken for polls and hidden when sent again within a minute, so a report could show a TX1 with no TX0 after it.
 - **Rotator control** (Settings → Radio → Rotator): Hamlib's rotctld over the network, or a Yaesu GS-232-style controller on a serial port. A heading button on the toolbar shows where the beam points; its menu turns to a bearing, to the call in the log bar (short or long path) or stops it. The callsign card has **Point beam** and **Long path**, and with **Follow** on, clicking a spot turns the beam to it.
 - **Thunderstorm warning while activating** (Settings → Station → What I'm activating, on by default): every 10 minutes while you're activating, thunderstorms in the forecast for your grid (Open-Meteo, now or within two hours) and, in the US, the National Weather Service's thunderstorm and tornado alerts show in a bar. It's a forecast, not a lightning detector; optionally it checks when you're not activating too.
 - **QSO recordings** (Settings → Logging, off by default): the radio's receive audio runs through a buffer while you're on SSB or CW, and logging an SSB, CW, AM or FM QSO keeps the last 30 s, 1 or 2 minutes with it. A ▶ on the QSO in the logbook plays it or saves the WAV file. Kept on this device only, up to a size you choose (the oldest go first).
