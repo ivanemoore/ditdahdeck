@@ -103,10 +103,16 @@ screenshots (the names are `js8`, `activate`, `trip` and `schedules`).
 | FT-710 break-in delay is read and set as the radio's step code | `tests/radioopts.ts` | Dec 2026: 200 ms showed as "4 ms" |
 | **Manual:** when something worked in an earlier build, compare against that build's code before blaming the radio, cables or other programs | Process | Dec 2026: a regression was first put down to the antenna and other programs |
 
+| Rotator: bearings short and long path from grids, GS-232 replies, rotctld and GS-232 commands; in the app, the simulated rotctld turns to 30° from the heading menu | `tests/rotator.ts`, `tests/browser.ts` | Jan 2027 (new) |
+| **Manual:** with rotctld (e.g. `rotctld -m 1` dummy, then a real rotator) and a GS-232 controller: Turn, Point beam from a callsign card, Follow on a spot click, Stop | rotator | Jan 2027 |
+| Thunderstorm warning: thunder codes now or within two hours, NWS warnings before watches, never claims a strike; in the app, off does nothing, on while activating shows the forecast warning, OK hides it | `tests/thunder.ts`, `tests/browser.ts` | Jan 2027 (new) |
+
 ## Audio
 
 | Check | How | Caught |
 |---|---|---|
+| QSO recordings: the ring keeps the last seconds at 8 kHz from 48 and 44.1 kHz, the WAV header is right, the oldest recordings go first past the limit | `tests/qsoaudio.ts` | Jan 2027 (new) |
+| **Manual:** recordings on, log an SSB QSO after a minute of receive: ▶ in the logbook plays it, Save gives a WAV; FT8 QSOs get none | radio | Jan 2027 |
 | **Manual:** start the Mac app with the FT-710's USB audio as the input and watch for 5 minutes: no drop-outs, no "audio reopened" lines in the log | On the bench | Dec 2026: a change to move off the default input made the FT-710's audio drop every 1–2 s (reverted) |
 | Starting with the radio off logs "The radio's sound card isn't connected…" as a note, not an error | `tests/micfallback.ts` | Dec 2026: shown as an error in the Mac diagnostics |
 | The Waterfall strip starts with the selected frequency (JS8 TX offset, receiver, CW pitch) centred; zoom steps; kept over the audio when not centring | `tests/wfzoom.ts`; browser test (JS8 + zooms, look menu remembers it) | Dec 2026: JS8 at 300 Hz sat at the left edge |

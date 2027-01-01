@@ -27,6 +27,8 @@ const inp = (sel: string) => $(sel) as HTMLInputElement;
 
 /** What this part of the app uses from the rest of main.ts (read when used, so start-up order doesn't matter). */
 export interface SpotsTableDeps {
+  /** A spot was clicked to tune to it (the rotator can follow). */
+  readonly onSpotTuned?: (sp: Spot) => void;
   readonly SIGS: string[];
   readonly SIG_COLORS: Record<string, string>;
   readonly allQsos: () => Qso[];
@@ -638,6 +640,7 @@ $('#btnBackFreq').addEventListener('click', async () => {
 });
 setInterval(() => { if (backPoint && Date.now() - backPoint.at > 30 * 60_000) { backPoint = null; showBackFreq(); } }, 60_000);
 async function tuneToSpot(sp: Spot) {
+  D.onSpotTuned?.(sp);
   D.selectedSpot = sp;
   D.qCall.value = sp.call;
   D.qSig.value = D.SIGS.includes(sp.sig) ? sp.sig : '';

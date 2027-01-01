@@ -24,6 +24,9 @@ export interface CallCardDeps {
 
 const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 let dlg: HTMLDialogElement | null = null;
+/** The rotator, when one is connected: Point beam buttons under the path (ui/rotatorui.ts sets it). */
+let beam: { connected: () => boolean; point: (az: number, label: string) => void } | null = null;
+export const setCallCardBeam = (b: typeof beam) => { beam = b; };
 let clock: ReturnType<typeof setInterval> | null = null;
 
 function ensureDialog(): HTMLDialogElement {
@@ -139,7 +142,8 @@ function render(box: HTMLDialogElement, call: string, info: CallInfo | null, min
     <section class="cc-card cc-path">
       <h4>Path from you</h4>
       ${b !== null && dist !== null ? `<div class="cc-pathrow">${compass(b)}<div><div class="cc-big">${Math.round(b)}°</div><div class="hint">short path</div></div></div>
-        <dl><dt>Long path</dt><dd>${Math.round((b + 180) % 360)}°</dd><dt>Distance</dt><dd>${fmtDist(dist, units)}</dd></dl>`
+        <dl><dt>Long path</dt><dd>${Math.round((b + 180) % 360)}°</dd><dt>Distance</dt><dd>${fmtDist(dist, units)}</dd></dl>
+        ${beam?.connected() ? '<div class="row cc-beam"><button class="sm primary" data-cc="beam">Point beam</button><button class="sm" data-cc="beamlong">Long path</button></div>' : ''}`
         : `<p class="hint">${home ? 'Their location isn\'t known.' : 'Set your grid in Settings to see the path.'}</p>`}
     </section>
     <section class="cc-card cc-time">
@@ -177,6 +181,7 @@ function render(box: HTMLDialogElement, call: string, info: CallInfo | null, min
     if (what === 'close') box.close();
     if (what === 'refresh') void openCallCard(call, d, true);
     if (what === 'map' && ll) { d.showOnMap(call, ll); box.close(); }
+    if ((what === 'beam' || what === 'beamlong') && b !== null) beam?.point(what === 'beam' ? b : (b + 180) % 360, `${call}${what === 'beamlong' ? ', long path' : ''}`);
     if (what === 'copy' && info?.address) void navigator.clipboard?.writeText(info.address.join('\n')).then(() => { btn.textContent = 'Copied'; });
   };
   if (clock) clearInterval(clock);

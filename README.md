@@ -69,11 +69,13 @@ logbook and uploads, with screenshots. Quick question? See the **[FAQ](docs/FAQ.
 - **Logbook:** your log plus imported ADIF files, with columns you choose, date separators, filters (dates,
   current activation, program, reference, band, mode), duplicate finding, per-row editing, multi-select actions (including putting contacts in an activation afterwards),
   distance, and the QSOs drawn on the map beside it. Click a callsign for its page: callbook details, beam
-  heading, their local time and every contact you've had with them.
+  heading, their local time and every contact you've had with them. Optionally keep the radio's audio with each
+  SSB / CW QSO, to play back from the logbook.
+- **Rotator control:** Hamlib rotctld or a GS-232 controller; point the beam at a spot or a call, short or long path.
 - **Activating:** set what you're activating (n-fers welcome), self-spot (POTA, HOTA and Tiles directly, the
   others through Spothole or a DX cluster, and also to Spotted Ham with its API key), Re-spot and QRT, a full-screen
   **Activate** page for pile-ups, **Schedules** (your planned activations for any program: where you'll set up from
-  the reference, GPS or a grid, sun times, the weather forecast with warnings (storms, gusts, rain, heat, cold), the
+  the reference, GPS or a grid, sun times, the weather forecast with warnings (storms, gusts, rain, heat, cold), a thunderstorm warning during the activation, the
   bands likely open through your time slot, satellite passes,
   frequencies and a spot comment, posted to Spothole with your key and the program's own site a click away),
   **Trips** (the references of every program you could activate along a drive and at the destination, on a map,

@@ -1039,6 +1039,27 @@ async function main() {
       ok(/for N0XYZ[\s\S]*CU ON 40/.test((await pg.textContent('#js8Waiting')) ?? ''), 'A message kept for a station is listed (nothing sent)');
       await pg.context().close();
     }
+    // Rotator (simulated rotctld) and the thunderstorm warning (mocked forecast).
+    {
+      const pg = await page({ ...READY, rotator: { kind: 'rotctld', host: 'sim', port: 4533, follow: false }, activations: [{ sig: 'POTA', ref: 'US-0001' }], thunder: { on: false, always: false } });
+      await pg.evaluate("document.getElementById('rotConnect')?.click()"); await pg.waitForTimeout(1200);
+      ok(await pg.isVisible('#btnRot'), 'Rotator connected: the heading button shows');
+      await pg.click('#btnRot'); await pg.waitForTimeout(200);
+      await pg.fill('.rotmenu input', '30'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(400);
+      const target = await pg.evaluate('(globalThis).__simRot?.target');
+      ok(target === 30, `Turn 30 sends the rotator to 30° (${target})`);
+      await pg.keyboard.press('Escape');
+      // Thunderstorm: the forecast says thunder now; the warning shows, then OK hides it.
+      await pg.route('https://api.open-meteo.com/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ current: { weather_code: 95 } }) }));
+      await pg.route('https://api.weather.gov/**', (r) => r.fulfill({ contentType: 'application/geo+json', body: JSON.stringify({ features: [] }) }));
+      await pg.goto(`${URL}&thunder`); await pg.waitForTimeout(1200);
+      ok(!(await pg.isVisible('.thunderbar')), 'Thunderstorm warning off: no check');
+      await pg.evaluate("document.getElementById('thOn').click()"); await pg.waitForTimeout(800);
+      ok(/Thunderstorms are forecast at your location now/.test((await pg.textContent('.thunderbar').catch(() => '')) ?? ''), 'Thunderstorm warning on while activating: the forecast warning shows');
+      await pg.click('.thunderbar button'); await pg.waitForTimeout(200);
+      ok(!(await pg.isVisible('.thunderbar')), 'OK hides the warning');
+      await pg.context().close();
+    }
   } finally {
     await browser.close();
     try { process.kill(-server.pid!); } catch { server.kill(); }

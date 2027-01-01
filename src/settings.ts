@@ -98,6 +98,11 @@ export interface Settings {
     /** Warn when the radio's supply voltage drops below this (V); 0 = off. */ lowVolts?: number;
     /** The Activate page's highlight colour (#rrggbb); empty = the theme's accent. Text on it is black or white, whichever reads. */ actColor?: string };
   filtersCollapsed: boolean;
+  /** A rotator to point the beam (rotator.ts): Hamlib rotctld over the network or a GS-232 controller on a serial port. */
+  rotator?: import('./rotator').RotatorSettings;
+  /** Keep the radio's receive audio with SSB / CW QSOs (qsoaudio.ts); off unless turned on. */
+  qsoAudio?: import('./qsoaudio').QsoAudioSettings;
+  thunder?: import('./ui/thundermon').ThunderSettings;
   /** autoFill: look QSOs logged offline up again once back online (log/fillin.ts); on unless false. */
   lookup: { primary: string; fallback: string; qrzUser: string; qrzPass: string; hamqthUser: string; hamqthPass: string; hamqthKey: string; autoFill?: boolean };
   udp: { enabled: boolean; host: string; port: number; clientId: string; sendStatus: boolean; sendDecodes?: boolean };

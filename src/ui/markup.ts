@@ -57,6 +57,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     </div>
     <div class="pwr"><input type="range" id="power" min="5" max="100" aria-label="Power" /><span id="powerVal">— W</span></div>
     <button id="btnSpotMe" class="sm" hidden title="Self-spot your activation">Spot me</button>
+    <button id="btnRot" class="sm mono" hidden title="The beam heading. Click to turn the rotator or stop it">⟲ —</button>
     <button id="btnRigPanel" class="sm" title="More rig controls: filters, noise blanker, AGC, split, RIT…">Rig ▾</button>
     <button id="btnPtt" class="ptt sm" title="Push to talk (SSB): click to transmit, click again to stop">PTT</button>
     <div class="spacer"></div>
@@ -225,6 +226,10 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button type="button" class="sm" id="btnAddAct">+ Add reference</button>
       <button type="button" class="sm" id="btnNearMe" title="Use GPS to find parks, summits and sites you can activate here">${icon('pin')} What can I activate here?</button>
       <button type="button" class="sm" id="btnMapHere" title="Download the map about 8 km around where you are, so it works if the signal goes">${icon('map')} Save map here</button>
+    </div>
+    <div class="row">
+      <label class="chk" title="Every 10 minutes while a reference is set here: thunderstorms in the forecast for your grid (Open-Meteo) and, in the US, National Weather Service thunderstorm and tornado alerts. It's a forecast, not a lightning detector: always watch the sky."><input type="checkbox" id="thOn" /> Warn me of thunderstorms while activating</label>
+      <label class="chk" title="Check even with nothing in 'What I'm activating', e.g. at a home station with an outdoor antenna"><input type="checkbox" id="thAlways" /> Also when not activating</label>
     </div>
     </div></div>
   ${activateHtml()}
@@ -635,6 +640,13 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <h3>Logbooks</h3>
     <div class="row"><label><span><input type="checkbox" id="sOfferBooks" /> Offer a logbook when I start an activation</span></label></div>
     <p class="hint">When you start activating a reference, DitDahDeck offers to make a logbook for it (or use the one already made for that reference and day), so the activation's QSOs are kept together. Logbook ⋯ → Logbooks… makes, renames and deletes them.</p>
+    <h3>QSO recordings</h3>
+    <div class="row">
+      <label class="chk" title="While you're on SSB or CW with the radio connected, its receive audio runs through a buffer; logging an SSB, CW, AM or FM QSO keeps the last seconds with it. Only what comes from the radio: your own voice is in it only if the radio monitors it. Kept on this device only (not synced)."><input type="checkbox" id="qaOn" /> Keep the radio audio with each SSB / CW QSO</label>
+      <label>Length <select id="qaSec"><option value="30">30 s</option><option value="60">1 min</option><option value="120">2 min</option></select></label>
+      <label title="The oldest recordings are deleted past this">Keep up to (MB) <input id="qaMax" type="number" min="20" max="5000" step="10" /></label>
+    </div>
+    <p class="hint" id="qaNote">A ▶ appears on the QSO in the logbook; click it to listen or save the WAV file.</p>
     <h3>Contest mode</h3>
     <div class="row"><label><span><input type="checkbox" id="sContest" /> Contest mode (any mode)</span></label></div>
     <p class="hint">The contest's exchange with a serial number that counts up, a dupe check (same call, band and mode) and the exchanges logged with each QSO you log from the log bar. Its bar shows in the CW panel, beside RTTY and the other keyboard modes, and above the log bar on SSB, where it shows what to say. Pick the contest and the exchange there.</p>
@@ -745,6 +757,15 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="grow" title="Receive filter width set when the radio goes to a data mode for FT8, FT4, PSK and the rest (FT-710, FTDX10, FTDX101). 0 = leave the radio's setting alone.">Digital filter width (Hz) <input id="tnDigiW" type="number" min="0" max="4000" step="50" /></label>
     </div>
     <p class="hint" id="tnNote">The widths are set on radios that take them over CAT (the FT-710, FTDX10 and FTDX101 pick their nearest width). You can still change the width yourself afterwards; it's set again on the next mode change.</p>
+    <h3>Rotator</h3>
+    <div class="row">
+      <label title="Hamlib's rotctld runs on this computer or another (a Raspberry Pi by the tower) and speaks to almost any rotator: Yaesu G-450/G-800/G-1000 through a GS-232 or ERC, SPID, Green Heron, Hy-Gain DCU, PstRotator… A GS-232 (or a controller that copies it) can also plug straight into a serial port.">Rotator <select id="rotKind"><option value="none">None</option><option value="rotctld">Hamlib rotctld (network)</option><option value="gs232">Yaesu GS-232 (serial port)</option></select></label>
+      <label class="grow rotNet">Host <input id="rotHost" placeholder="localhost" autocomplete="off" spellcheck="false" /></label>
+      <label class="rotNet">Port <input id="rotPort" type="number" min="1" max="65535" placeholder="4533" /></label>
+      <button type="button" id="rotConnect" class="sm">Connect</button>
+    </div>
+    <label class="chk" title="Clicking a spot also turns the beam toward that station (when its location is known)"><input type="checkbox" id="rotFollow" /> Point the beam at a spot when I click it</label>
+    <p class="hint" id="rotNote">Once connected, the beam's heading shows at the top (⟲). Click it to turn to a bearing, the station you're working (short or long path), or to stop. A call's details (click a call) have Point beam too.</p>
     <h3>CW keyer</h3>
     <div class="row">
       <label class="grow">Keyer type <select id="ckType"><option value="iambic">Iambic paddle</option><option value="straight">Straight key</option><option value="bug">Bug (automatic dits)</option></select></label>

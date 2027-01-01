@@ -30,6 +30,8 @@ const esc = (s: string | undefined | null) => String(s ?? '').replace(/[&<>"]/g,
 const kbdVal = (id: string) => { const el = document.getElementById(id) as HTMLInputElement | null; const v = el && el.offsetParent !== null ? el.value.trim() : ''; return v || undefined; };
 
 export interface LogBarDeps {
+  /** A QSO was just logged (the QSO recording keeps its audio). */
+  readonly onLogged?: (q: Qso) => void;
   readonly actGoal: () => number;
   readonly activationQsos: (...a: Parameters<ReturnType<typeof initActDash>['activationQsos']>) => ReturnType<ReturnType<typeof initActDash>['activationQsos']>;
   readonly autoUpload: (...a: Parameters<ReturnType<typeof initUploadsUi>['autoUpload']>) => ReturnType<ReturnType<typeof initUploadsUi>['autoUpload']>;
@@ -206,6 +208,7 @@ async function commitQso(q: Qso) {
     const goal = D.actGoal(), n = D.activationQsos().length;
     if (goal && before < goal && n >= goal) { D.phone?.buzz('goal'); void phoneNotify(`${activationLabel(D.settings)} is valid`, `${n} QSOs: that's the ${goal} needed. Nice work!`, 'activate'); }
   }
+  D.onLogged?.(q);
   await D.udp.logQso(q);
   void D.autoUpload(q);
   D.renderLog();

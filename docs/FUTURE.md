@@ -32,8 +32,8 @@ tuning, menus and windows that fit, tap-sized buttons, theme-coloured system bar
 **Next release (in Unreleased):** licences for 30 countries in all (Germany, South Africa, India, Brazil, France, Italy,
 Spain, the Netherlands, Poland, Belgium, Austria, Switzerland, Sweden and more); QSOs logged offline filled in once
 back online; changing my grid afterwards; fixes from a diagnostics report (no false "still transmitting" during a tune,
-Ham365 duplicates, the ResizeObserver notice); no battery-optimization permission on Android; and what's being built
-now (QSO audio recording, rotator control, a thunderstorm warning).
+Ham365 duplicates, the ResizeObserver notice); no battery-optimization permission on Android; QSO recordings; rotator
+control; a thunderstorm warning during activations.
 
 **Toward 1.0** (what was open; the rest carries on after 1.0):
 - **Testers first:** fixes for what beta testers report (Play closed test and GitHub issues).
@@ -141,22 +141,22 @@ wspr.rocks list aren't supported yet:
   LF/MF. Transmitting would follow, but few of the radios DitDahDeck supports can transmit on 2200 m or 630 m.
 - **WSPR-15** (15-minute cycles) is old and hardly used now; FST4W-900 replaced it. Not planned unless asked for.
 
-## Priority (by effort, smallest first; Dec 30)
-1. Record QSO audio
-2. Focused modes, for phones and tablets
-3. Lightning nearby warning (needs a strike feed whose terms allow it)
-4. Identify the mode of a signal you click on (RxID)
-5. Desktop: more than one window, across monitors
-6. Phone and watch companion
-7. SSTV send (receive is done)
-8. APRS and packet
-9. Winlink
-10. FlexRadio meters and DAX (needs a Flex to test)
-11. Your own alert sounds
-12. Rotator control
-13. Screen reader and colour-blind checks
-14. Other languages
-15. On-air check: MSK144 and Q65 side by side with WSJT-X (a test session at the radio, not code)
+## Priority (by effort, smallest first; Jan 1)
+1. Focused modes, for phones and tablets
+2. Identify the mode of a signal you click on (RxID)
+3. Desktop: more than one window, across monitors
+4. Phone and watch companion
+5. SSTV send (receive is done)
+6. Rotator: the beam on the map, and park
+7. APRS and packet
+8. Winlink
+9. FlexRadio meters and DAX (needs a Flex to test)
+10. Your own alert sounds
+11. Screen reader and colour-blind checks
+12. Other languages
+13. On-air check: MSK144 and Q65 side by side with WSJT-X (a test session at the radio, not code)
+
+Done Jan 1: QSO recordings (receive audio, played from the logbook); thunderstorm warning during activations (Open-Meteo forecast and NWS alerts; a strike feed isn't used: none found whose terms let an app use it); rotator control (rotctld and GS-232); licences for 30 countries; fill in QSOs logged offline; change my grid afterwards.
 
 Done Dec 30: SSB / CW / Digital as a three-way switch; Activate in tabs (Log and Nearby); Settings → Advanced → Diagnostics: separate the USB sound card part (CSS only); JS8 Band activity: order by frequency or by time; Clock check; Dim spots outside your privileges; Station details in each QSO; Type a frequency straight into the display (desktop); Only show the digital modes the active radio can use; Show your privileges on the band map and frequency display; Upload QSOs to HamQTH's logbook; Log to Wavelog; Upload to Ham365 (check how it takes uploads first); Download confirmations on a schedule (eQSL and LoTW); Program information window; New references by band and mode; Event and contest progress where you edit them; Event and contest wrap-up when it ends; Waterfall zoom on the phone and the FT8 waterfall; Transmit watchdog on Android; Hunted lists for other programs; Easier moving around the Digital screen; More than one logbook; Plan a trip with several travel days each way; CW contest / run mode; More JS8 (messages, relays, timed heartbeats); Visual how-tos (guided tours); Licences and band plans for other countries (Canada, UK, New Zealand, US Pacific); What's new after an update; The radio's time-out timer over CAT (FT-710); Frequency memories; Activation timer and reminders; A to-chase list; MSK144 and Q65; MFSK16/32 and THOR built in; SSTV receive.
 
@@ -180,12 +180,6 @@ Done Dec 31: Scheduled activation reminders; Backup reminder; Keyboard shortcut 
   France (250 W on 10 m, 120 W above; only 500 W is checked) and Germany. To check for the ones done: Italy's 6 m
   (50–52 MHz assumed), Spain's 160 m above 1.85 MHz (a yearly authorisation, assumed renewed), Germany's 70 MHz allowance for Klasse A (a yearly Verfügung, assumed still in force) and India's
   Restricted grade on HF (the WPC table lists phone emissions only; old Grade II licensees may also send Morse).
-- **Record QSO audio** (proposed Dec 30). Optionally keep the received and sent audio of each SSB / CW QSO with its
-  log entry (a short compressed clip from the shared radio audio), to confirm a contact or review a pile-up; play it
-  from the logbook, and keep only the last N days or a size limit.
-- **Lightning nearby warning for portable operating** (proposed Dec 30). During an activation, alert when lightning is
-  reported within a set distance of your grid (a public strike feed, if one allows apps to use it), with the
-  distance and direction; off unless turned on. Check the feed's terms first.
 - **Identify the mode of a signal you click on (like fldigi's RxID).** fldigi's RSID: a station sends a short
   identifying burst (a fixed MFSK tone pattern) at the start of a transmission, and the receiver recognises it,
   switches to that mode and tunes to it. DitDahDeck could (1) listen for RSID bursts across the waterfall and offer to
@@ -249,9 +243,16 @@ Done Dec 31: Scheduled activation reminders; Backup reminder; Keyboard shortcut 
   option you choose (Settings → Sync & backup, off unless turned on), since they take space in your Google Drive app
   folder; with it off they stay on the device they were added to, and an alert set to a sound another device doesn't
   have falls back to a built-in one.
-- **Rotator control** (proposed Dec 30). Point a beam at a clicked spot, a call's grid or a place on the map, short or
-  long path, through Hamlib's rotctld (network) or a GS-232-style controller on a serial port (Yaesu, and the many
-  that copy its commands); show where it's pointing on the map, and stop / park buttons.
+- **Rotator: the beam on the map, and park** (after Jan 1; control itself is done). Draw the beam's heading on the
+  map (a line or wedge from your grid, long path dashed), click the map to point there, and a Park button with a
+  heading you set. Also worth adding: the rotator's own limits (e.g. 450° rotators and overlap) and a GS-232B "W"
+  speed setting.
+- **QSO recordings: your own side** (after Jan 1). Recordings keep the radio's receive audio; adding what you send
+  would mean mixing in the microphone (SSB) or the keyer sidetone (CW) while transmitting. Also: a compressed format
+  (Opus in WebM) to keep more in the same space, and recordings in the backup file.
+- **Lightning strikes, if a feed allows it** (after Jan 1). The thunderstorm warning uses forecasts and NWS alerts;
+  strike distances would need a feed whose terms let apps use it (Blitzortung's don't; Vaisala, Earth Networks and
+  Xweather are paid). Revisit if one opens up.
 - **Screen reader and colour-blind checks** (proposed Dec 30). Go through the app with VoiceOver, TalkBack and NVDA
   (labels, focus order, announcements for new decodes and alerts), and check the colour-coded parts (spot colours,
   NEW badges, waterfall palettes, the privilege shading) with colour-blindness simulation; add shapes or text where

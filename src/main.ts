@@ -13,6 +13,9 @@ import { AndroidUsbTransport, WebSerialTransport, canSendUdp, platform, serialSu
 import { adifMode, defaultRst, loadFullLog, loadLog, logLoadReport, newId, onLogSaved, saveLog, type Qso } from './log/qso';
 import { backfillDistance } from './log/logview';
 import { normGrid as validGrid } from './log/fillin';
+import { initRotator, type RotatorUi } from './ui/rotatorui';
+import { initThunder } from './ui/thundermon';
+import { AudioRing, defaultQsoAudio, deleteRecordings, loadIndex, RECORDED_MODES, saveRecording, wavFile } from './qsoaudio';
 import { WsjtxBroadcaster } from './net/udplog';
 import { adifToQso, parseAdif } from './log/adif';
 import { addToHistory, saveHistory, type History } from './log/history';
@@ -117,6 +120,8 @@ const inp = (sel: string) => $(sel) as HTMLInputElement;
 
 // The demo radio is kept for development only (open the app with ?demo).
 const DEV_DEMO = new URLSearchParams(location.search).has('demo');
+/** The rotator (ui/rotatorui.ts), set up once the screens are built. */
+let rotatorUi: RotatorUi | null = null;
 let settings: Settings = load();
 setAudioRate(settings.audioRate);
 setTimeout(() => { if (platform === 'android') void chooseUsbSoundCard(settings.phone.usbCard ?? null); setAudioLog((d, t) => log(d, t)); setHubLog((m) => log('err', m), (m) => log('info', m)); setNativeAudioLog((d, m) => log(d, m)); if (platform === 'android') void watchAndroidUsb((d, t) => log(d, t)); }, 0);
@@ -1001,6 +1006,39 @@ function feedCwDecoder(d: Float32Array, rate: number) {
 async function stopCwRxAudio() {
   cwRxAudio?.release(); cwRxAudio = null;
 }
+// ---- QSO recordings (qsoaudio.ts): the radio's receive audio in a ring buffer while on SSB or CW ----
+let recRing: AudioRing | null = null;
+let recUse: { release(): void } | null = null;
+let recStarting = false;
+setInterval(async () => {
+  const c = settings.qsoAudio ?? defaultQsoAudio();
+  const want = c.on && !settings.ft8Mode && st.connected;
+  if (!want) { if (recUse) { recUse.release(); recUse = null; recRing = null; } return; }
+  if (recUse || recStarting) return;
+  recStarting = true;
+  try {
+    const ring = new AudioRing(c.seconds + 5);
+    recUse = await useRadioAudio(radioAudioDevice(settings), (d, rate) => ring.push(d, rate));
+    recRing = ring;
+  } catch { recUse = null; recRing = null; } finally { recStarting = false; }
+}, 3000);
+/** A QSO was logged: keep the last seconds of audio with it (SSB, CW, AM, FM). */
+async function keepQsoAudio(q: Qso) {
+  const c = settings.qsoAudio ?? defaultQsoAudio();
+  if (!c.on || !recRing || !RECORDED_MODES.has(q.mode) || recRing.heldSeconds < 3) return;
+  try { await saveRecording(q.id, wavFile(recRing.take(c.seconds)), c.maxMb); renderLog(); }
+  catch (e) { log('err', `Couldn't keep the QSO recording: ${(e as Error).message}`); }
+}
+// Recordings whose QSO was deleted (kept until now for Undo) go at start-up.
+void loadIndex().then((list) => { if (list.length) renderLog(); }).catch(() => undefined);
+setTimeout(() => {
+  if (!logReady || !histReady) return; // only once the whole log is in: a part of it would look like deletions
+  void loadIndex().then(async (list) => {
+    const ids = new Set([...qsos, ...history.qsos].map((q) => q.id));
+    const orphans = list.filter((e) => !ids.has(e.id)).map((e) => e.id);
+    if (orphans.length && qsos.length) await deleteRecordings(orphans);
+  }).catch(() => undefined);
+}, 90_000);
 async function updateCwRx(cwShown: boolean) {
   const show = cwShown && !settings.ft8Mode;
   ($('#cwRx') as HTMLElement).hidden = !show;
@@ -1361,6 +1399,7 @@ $('#f8Mode').addEventListener('change', () => setTimeout(() => { if (settings.ft
 // spotstable: src/ui/spotstable.ts
 type spotstableUiT = ReturnType<typeof initSpotsTable>;
 const spotstableUi: spotstableUiT = initSpotsTable({
+  onSpotTuned: (sp) => rotatorUi?.spotClicked(sp.call, sp.lat !== undefined && sp.lon !== undefined ? [sp.lat, sp.lon] : cachedCallInfo(sp.call)?.grid ?? null),
   get SIGS() { return SIGS; },
   get SIG_COLORS() { return SIG_COLORS; },
   get allQsos() { return allQsos; },
@@ -1434,6 +1473,7 @@ qFreq.addEventListener('input', () => { qFreqTouched = true; });
 // logbar: src/ui/logbar.ts
 type logbarUiT = ReturnType<typeof initLogBar>;
 const logbarUi: logbarUiT = initLogBar({
+  onLogged: (q) => void keepQsoAudio(q),
   get actGoal() { return actGoal; },
   get activationQsos() { return activationQsos; },
   get autoUpload() { return autoUpload; },
@@ -1479,6 +1519,17 @@ function syncLogBar(...a: Parameters<logbarUiT['syncLogBar']>): ReturnType<logba
 function updateQInfo(...a: Parameters<logbarUiT['updateQInfo']>): ReturnType<logbarUiT['updateQInfo']> { return logbarUi.updateQInfo(...a); }
 // logbookpane: src/ui/logbookpane.ts
 type logbookpaneUiT = ReturnType<typeof initLogbookPane>;
+if (!DEV_DEMO || new URLSearchParams(location.search).has("thunder")) initThunder({ settings, log: (d, t) => log(d, t) });
+rotatorUi = initRotator({
+  settings, flash, log: (dir, m) => log(dir, m),
+  target: () => {
+    const call = (document.getElementById('qCall') as HTMLInputElement | null)?.value.trim().toUpperCase();
+    if (!call) return null;
+    const sp = spots.find((x) => x.call === call && x.lat !== undefined && x.lon !== undefined);
+    const info = cachedCallInfo(call);
+    return { call, ll: sp ? [sp.lat!, sp.lon!] : info?.lat !== undefined && info?.lon !== undefined ? [info.lat, info.lon] : null, grid: info?.grid };
+  },
+});
 const logbookpaneUi: logbookpaneUiT = initLogbookPane({
   openWrapup: (e) => wrapupUi.open(e),
   get SIG_COLORS() { return SIG_COLORS; },

@@ -9,6 +9,7 @@ import { theirActsOf, dateRange, dayLabel, findDuplicates, groupByDay, matchesFi
 import { activeRefs, activationLabel, defaultLogView, LOG_COLUMNS, save, type Settings } from '../settings';
 import { saveLog, toAdifFile, type Qso } from '../log/qso';
 import { isUploaded } from '../net/uploads';
+import { defaultQsoAudio, getRecording, hasRecording, recordingsSize } from '../qsoaudio';
 import { autoFillCandidates, fillMissing, missingDetails, normGrid as validGrid, qsosUnderOldGrid, withMyGrid, type FillAnswer } from '../log/fillin';
 import { lookupCall, type Provider } from '../lookup/callbook';
 import { lookupOffline } from '../callsigns';
@@ -419,7 +420,7 @@ function renderLog() {
       if (shown++ >= logLimit) break;
       const cls = [logSel.has(q.id) ? 'sel' : '', logDupes?.has(q.id) ? 'dupe' : ''].join(' ');
       body.push(`<tr class="logr ${cls}" data-id="${q.id}"><td class="lsel"><input type="checkbox" data-pick="${q.id}" ${logSel.has(q.id) ? 'checked' : ''} aria-label="Select" /><button class="mini ledit" data-edit="${q.id}" title="Edit this QSO">✎</button></td>${cols.map((c) => logCell(c, q)).join('')}
-        <td class="lacts"><button class="mini" data-del="${q.id}" title="Delete this QSO">✕</button></td></tr>`);
+        <td class="lacts">${hasRecording(q.id) ? `<button class="mini" data-play="${q.id}" title="Play the recording of this QSO">▶</button>` : ''}<button class="mini" data-del="${q.id}" title="Delete this QSO">✕</button></td></tr>`);
     }
   }
   const more = list.length > logLimit ? `<div class="logmore"><button class="sm" id="logMoreRows">Show ${Math.min(400, list.length - logLimit)} more (${list.length - logLimit} older)</button></div>` : '';
@@ -468,6 +469,8 @@ function logRowAction(e: Event): boolean {
   if (callA) { e.preventDefault(); void openCallCard(callA.dataset.call!); return true; }
   const ed = t.closest<HTMLElement>('[data-edit]');
   if (ed) { D.openEditWindow(ed.dataset.edit!); return true; }
+  const pl = t.closest<HTMLElement>('[data-play]');
+  if (pl) { void playRecording(pl.dataset.play!); return true; }
   const del = t.closest<HTMLElement>('[data-del]');
   if (del) {
     if (!confirm('Delete this QSO from DitDahDeck\'s log? (It stays in your logger if it was already sent.)')) return true;
@@ -831,6 +834,45 @@ $('#btnClearLog').addEventListener('click', () => {
   D.remember('Cleared the log', false);
   D.qsos = []; saveLog(D.qsos); renderLog(); D.offerUndo();
 });
+
+// ---- QSO recordings (qsoaudio.ts): a small player at the bottom, with Save ----
+let playUrl = '';
+async function playRecording(id: string) {
+  const wav = await getRecording(id);
+  const q = findQso(id);
+  if (!wav) { D.flash('That recording is gone (deleted to make room?)', true); return; }
+  document.querySelector('.qaplayer')?.remove();
+  if (playUrl) URL.revokeObjectURL(playUrl);
+  playUrl = URL.createObjectURL(new Blob([wav as BlobPart], { type: 'audio/wav' }));
+  const bar = document.createElement('div');
+  bar.className = 'updbar qaplayer';
+  const name = `${q?.call ?? 'qso'}-${(q?.timeOn ?? '').slice(0, 16).replace(/[-:T]/g, '')}.wav`.replace(/[^A-Za-z0-9._-]/g, '_');
+  bar.innerHTML = `<span><b>${esc(q?.call ?? '')}</b> ${esc((q?.timeOn ?? '').slice(0, 16).replace('T', ' '))}z ${esc(q?.mode ?? '')}</span>
+    <audio controls autoplay src="${playUrl}"></audio><a class="btn sm" href="${playUrl}" download="${esc(name)}">Save</a><button type="button" class="sm" data-qa="x" aria-label="Close">✕</button>`;
+  bar.querySelector('[data-qa=x]')!.addEventListener('click', () => { bar.remove(); URL.revokeObjectURL(playUrl); playUrl = ''; });
+  document.body.append(bar);
+}
+
+// Settings → Logging → QSO recordings.
+{
+  const on = document.getElementById('qaOn') as HTMLInputElement | null;
+  const sec = document.getElementById('qaSec') as HTMLSelectElement | null;
+  const max = document.getElementById('qaMax') as HTMLInputElement | null;
+  const fill = () => {
+    const c = D.settings.qsoAudio ?? defaultQsoAudio();
+    if (!on || !sec || !max) return;
+    on.checked = c.on; sec.value = String(c.seconds); max.value = String(c.maxMb);
+    void recordingsSize().then((r) => { const n = document.getElementById('qaNote'); if (n) n.textContent = `A ▶ appears on the QSO in the logbook; click it to listen or save the WAV file. ${r.count ? `${r.count} recording${r.count === 1 ? '' : 's'}, ${(r.bytes / 1048576).toFixed(1)} MB.` : ''}`; });
+  };
+  const read = () => {
+    if (!on || !sec || !max) return;
+    D.settings.qsoAudio = { on: on.checked, seconds: Number(sec.value) as 30 | 60 | 120, maxMb: Math.max(20, Number(max.value) || 250) };
+    save(D.settings);
+  };
+  fill();
+  document.getElementById('btnSettings')?.addEventListener('click', () => setTimeout(fill, 0));
+  [on, sec, max].forEach((el) => el?.addEventListener('change', read));
+}
 
 // ---- Fill in missing details after the fact, and change my grid (Jan 2027) ----
 /** Put changed QSOs back where they live (this device's log or the imported log) and save. */

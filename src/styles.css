@@ -2393,3 +2393,14 @@ dialog label.ck input[type=checkbox] { width: auto; margin: 0; flex: none; }
 /* Edit QSO: "Look up again" and My grid under the form (Jan 2027). */
 .lqedit { align-items: flex-end; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
 .lqedit label.gr input { width: 7.5em; }
+/* Rotator (Jan 2027): the heading menu under the ⟲ button, and Point beam in a call's details. */
+.rotmenu { display: flex; flex-direction: column; gap: 2px; padding: 8px; }
+.rotmenu .rotgo { gap: 6px; flex-wrap: nowrap; margin-bottom: 4px; }
+.rotmenu .rotAz { width: 7em; }
+.cc-beam { gap: 6px; margin-top: 8px; }
+/* QSO recording player (Jan 2027). */
+.qaplayer audio { height: 32px; max-width: 320px; }
+.qaplayer a.btn { text-decoration: none; }
+/* Thunderstorm warning (Jan 2027). */
+.thunderbar { border-color: var(--warn, #c80); }
+.thunderbar span { font-weight: 600; }
