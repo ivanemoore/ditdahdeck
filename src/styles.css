@@ -2390,3 +2390,6 @@ dialog label.ck input[type=checkbox] { width: auto; margin: 0; flex: none; }
 }
 /* Settings → Display, Spots shown: "Same as the spot list" was cut short on a tablet, a foldable and a phone on its side. */
 #dlgSettings .row > label:has(> #moModes) { flex: 1 1 210px; }
+/* Edit QSO: "Look up again" and My grid under the form (Jan 2027). */
+.lqedit { align-items: flex-end; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+.lqedit label.gr input { width: 7.5em; }

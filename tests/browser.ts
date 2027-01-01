@@ -100,6 +100,19 @@ async function main() {
       const st2 = await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.settings.v1')!) as { activations: { sig: string; ref: string }[] });
       ok(log2.length === 2 && log2.every((x) => x.mySig === 'POTA' && x.myRef === 'US-4432'), 'both QSOs are now in POTA US-4432');
       ok(st2.activations.length === 1 && st2.activations[0].ref === 'US-4432', '…and it became the activation set now');
+      // Jan 2027: my grid forgotten before the first contacts. Change it on the selected QSOs, then on one in Edit QSO.
+      {
+        if (!(await pg.isChecked('#logSelAll'))) await pg.check('#logSelAll');
+        await pg.evaluate(() => (document.querySelector('#btnSelMyGrid') as HTMLButtonElement).click()); await pg.waitForTimeout(200);
+        await pg.fill('dialog .mgGrid', 'dm43gl'); await pg.click('dialog .mgGrid >> xpath=ancestor::form//button[@value="ok"]'); await pg.waitForTimeout(300);
+        const lg = await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.log.v1') ?? '[]') as { myGrid?: string }[]);
+        ok(lg.length === 2 && lg.every((x) => x.myGrid === 'DM43gl'), 'Change my grid… puts DM43gl on the selected QSOs');
+        await pg.click('#logList [data-edit] >> nth=0'); await pg.waitForTimeout(300);
+        ok(await pg.isVisible('#lqLook') && (await pg.inputValue('#lqMyGrid')) === 'DM43gl', 'Edit QSO shows Look up again and My grid');
+        await pg.fill('#lqMyGrid', 'DM33'); await pg.click('#lqSubmit'); await pg.waitForTimeout(300);
+        const lg2 = await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.log.v1') ?? '[]') as { myGrid?: string }[]);
+        ok(lg2.filter((x) => x.myGrid === 'DM33').length === 1, 'My grid changed on the edited QSO only');
+      }
       await pg.click('#btnSettings'); await pg.click('.snav [data-page=sync]');
       ok(await pg.isVisible('.ssearch') && (await pg.$$('.snav .spage')).length === 9, 'Settings: search and 9 pages');
       ok(await pg.evaluate(() => !!document.getElementById('sParcKey')?.closest('label')?.classList.contains('gone')), 'the PARC API key is hidden while PARC\'s API is switched off');

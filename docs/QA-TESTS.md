@@ -240,6 +240,7 @@ screenshots (the names are `js8`, `activate`, `trip` and `schedules`).
 | A travel day sets off on its picked date (never before arriving), else the next morning | `tests/tripnights.ts` | Dec 2026 |
 | Australia (Foundation/Standard/Advanced) and Japan (1st–4th class): bands, 80 m edges, power, 4th class no CW | `tests/spotpriv.ts` | Dec 2026 |
 | Brazil (Classe C/B/A), France (class 3/full), Italy and Spain: bands, class cuts in 40 m and 15 m, power | `tests/spotpriv.ts` | Dec 2026 |
+| QSOs logged offline filled in later (empty fields only, one look-up per call, stops while offline, automatic once back online) and my grid changed afterwards (selected QSOs, Edit QSO, offer after a grid change) | `tests/fillin.ts`, `tests/browser.ts` | Jan 2027 |
 | Diagnostics report (Jan 2027): no "still transmitting after un-keying" when the radio's tuner is transmitting; Ham365 `<insert>0</insert>` is a duplicate; the ResizeObserver notice isn't an error | `tests/browser.ts`, `tests/morelogbooks.ts`, `tests/errreport.ts` | Jan 2027 |
 | Germany (Klasse N/E/A), South Africa (Class B/A) and India (Restricted/General): bands, power, India Restricted phone only on HF and no CW | `tests/spotpriv.ts` | Dec 2026 |
 | Start-up bundle < 1300 kB; Leaflet, JS8 varicode and the keyboard decoders not in it | `tests/bundle.ts` | Dec 2026 |

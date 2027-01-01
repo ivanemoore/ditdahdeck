@@ -9,6 +9,10 @@ import { theirActsOf, dateRange, dayLabel, findDuplicates, groupByDay, matchesFi
 import { activeRefs, activationLabel, defaultLogView, LOG_COLUMNS, save, type Settings } from '../settings';
 import { saveLog, toAdifFile, type Qso } from '../log/qso';
 import { isUploaded } from '../net/uploads';
+import { autoFillCandidates, fillMissing, missingDetails, normGrid as validGrid, qsosUnderOldGrid, withMyGrid, type FillAnswer } from '../log/fillin';
+import { lookupCall, type Provider } from '../lookup/callbook';
+import { lookupOffline } from '../callsigns';
+import { backfillDistance } from '../log/logview';
 import { bandOf } from '../bands';
 import { modeClass, PROGRAMS, type Spot } from '../spots/spots';
 import { actsLabel, assignActivation, cleanActs, inOtherActivation, pastActivations, type Act } from '../log/assignact';
@@ -828,12 +832,126 @@ $('#btnClearLog').addEventListener('click', () => {
   D.qsos = []; saveLog(D.qsos); renderLog(); D.offerUndo();
 });
 
+// ---- Fill in missing details after the fact, and change my grid (Jan 2027) ----
+/** Put changed QSOs back where they live (this device's log or the imported log) and save. */
+function putBack(changed: Qso[]) {
+  if (!changed.length) return;
+  const byId = new Map(changed.map((q) => [q.id, q]));
+  let hist = false;
+  D.qsos = D.qsos.map((q) => byId.get(q.id) ?? q);
+  if (D.history.qsos.some((q) => byId.has(q.id))) { hist = true; D.history.qsos = D.history.qsos.map((q) => byId.get(q.id) ?? q); }
+  backfillDistance(changed.map((q) => (D.qsos.find((x) => x.id === q.id) ?? D.history.qsos.find((x) => x.id === q.id))!).filter(Boolean), D.settings.myGrid);
+  saveLog(D.qsos); if (hist) void saveHistory(D.history);
+  renderLog();
+}
+/** The callbook (or, with none set, the offline call database) for one call. */
+async function lookForFill(call: string): Promise<FillAnswer> {
+  const lk = D.settings.lookup;
+  if (lk.primary !== 'none') {
+    if (navigator.onLine === false) return 'failed';
+    const r = await lookupCall(call, lk.primary as Provider, lk.fallback as Provider, lk, true);
+    if (r.ok) return { name: r.info.name, qth: r.info.qth, state: r.info.state, county: r.info.county, country: r.info.country, grid: r.info.grid, lat: r.info.lat, lon: r.info.lon, dxcc: r.info.dxcc };
+    if (!r.notFound) return 'failed';
+  }
+  const o = await lookupOffline(call).catch(() => null);
+  return o ? { name: o.name, qth: o.qth, state: o.state } : 'notfound';
+}
+let filling = false;
+/** Look the calls up again and fill what's empty. `quiet`: the automatic run (a line only when something changed). */
+async function runFill(list: Qso[], quiet: boolean) {
+  if (filling || !list.length) return;
+  filling = true;
+  const changed: Qso[] = [];
+  try {
+    if (!quiet) D.remember(`Filled in details for ${list.length} QSO${list.length === 1 ? '' : 's'}`, list.some(isImportedQso));
+    const r = await fillMissing(list, lookForFill, (q) => changed.push(q), {
+      gapMs: 350, onStep: (i, n) => { if (!quiet) $('#logHint').textContent = `Looking up ${i} of ${n}…`; },
+    });
+    putBack(changed);
+    const msg = r.filled ? `Filled in details for ${r.filled} QSO${r.filled === 1 ? '' : 's'}` : 'Nothing new to fill in';
+    const more = [r.notFound ? `${r.notFound} not in the callbook` : '', r.stopped ? 'stopped: can\'t reach the callbook (offline?)' : r.failed ? `${r.failed} couldn't be looked up` : ''].filter(Boolean).join(' · ');
+    if (!quiet || r.filled) D.flash(more ? `${msg} · ${more}` : msg, !quiet && r.stopped);
+    if (!quiet && r.filled) D.offerUndo();
+  } finally { filling = false; }
+}
+$('#btnSelFill').addEventListener('click', () => { void runFill(selectedQsos(), false); });
+$('#btnFillAll').addEventListener('click', () => {
+
+  const list = filteredLog().filter(missingDetails);
+  if (!list.length) { D.flash('Every QSO shown has its name, place and grid'); return; }
+  if (list.length > 50 && !confirm(`Look up ${list.length} QSOs with missing details? It takes about ${Math.ceil(list.length * 0.4 / 60)} min, one call at a time.`)) return;
+  void runFill(list, false);
+});
+/** Automatically, once back online (and a minute after start-up): this device's QSOs of the last two weeks still waiting. */
+function autoFill() {
+  if (D.settings.lookup.autoFill === false || navigator.onLine === false || navigator.webdriver) return;
+  const list = autoFillCandidates(D.qsos).slice(0, 100);
+  if (list.length) void runFill(list, true);
+}
+window.addEventListener('online', () => setTimeout(autoFill, 5000));
+setTimeout(autoFill, 60_000);
+
+/** Change my grid on the selected QSOs. */
+function changeMyGrid(list: Qso[], suggest: string) {
+  if (!list.length) return;
+  const dlg = document.createElement('dialog');
+  dlg.className = 'deskdlg lbdlg';
+  const had = [...new Set(list.map((q) => q.myGrid || '(none)'))].slice(0, 4).join(', ');
+  dlg.innerHTML = `<form method="dialog"><h2>My grid for ${list.length} QSO${list.length === 1 ? '' : 's'}</h2>
+    <p class="hint">Where you were for these contacts. Now: ${esc(had)}. Distances are worked out again; QSOs already sent to online logbooks keep the old grid there until you send them again.</p>
+    <label>Grid <input class="mgGrid mono" value="${esc(suggest)}" maxlength="8" autocomplete="off" spellcheck="false" /></label>
+    <div class="row" style="justify-content:flex-end"><button value="cancel">Cancel</button><button value="ok" class="primary">Change</button></div></form>`;
+  document.body.append(dlg);
+  const box = dlg.querySelector<HTMLInputElement>('.mgGrid')!;
+  dlg.querySelector('form')!.addEventListener('submit', (e) => {
+    if ((e.submitter as HTMLButtonElement | null)?.value === 'ok' && !validGrid(box.value)) { e.preventDefault(); box.setCustomValidity('A grid like DM43 or DM43cf'); box.reportValidity(); }
+  });
+  box.addEventListener('input', () => box.setCustomValidity(''));
+  dlg.addEventListener('close', () => {
+    const g = validGrid(box.value);
+    dlg.remove();
+    if (dlg.returnValue !== 'ok' || !g) return;
+    D.remember(`Changed my grid on ${list.length} QSO${list.length === 1 ? '' : 's'}`, list.some(isImportedQso));
+    putBack(list.map((q) => withMyGrid(q, g)!));
+    D.flash(`My grid is ${g} on ${list.length} QSO${list.length === 1 ? '' : 's'}`);
+    D.offerUndo();
+  }, { once: true });
+  dlg.showModal(); box.select();
+}
+/** My grid changed (Settings, or a park's grid): offer it to the QSOs of the last 12 hours logged under the old one. */
+function offerGridFix(oldGrid: string) {
+  const g = validGrid(D.settings.myGrid);
+  if (!g) return;
+  const list = qsosUnderOldGrid(D.qsos, oldGrid, Date.now() - 12 * 3_600_000).filter((q) => (q.myGrid ?? '').toUpperCase() !== g.toUpperCase());
+  document.querySelector('.gridfixbar')?.remove();
+  if (!list.length) return;
+  const bar = document.createElement('div');
+  bar.className = 'updbar gridfixbar';
+  bar.innerHTML = `<span>Your grid is now <b>${esc(g)}</b>. ${list.length} QSO${list.length === 1 ? '' : 's'} from the last 12 hours ${list.length === 1 ? 'has' : 'have'} ${oldGrid ? `<b>${esc(oldGrid)}</b>` : 'no grid'}. Were they made here?</span>
+    <button type="button" class="sm primary" data-g="yes">Change ${list.length === 1 ? 'it' : 'them'} to ${esc(g)}</button><button type="button" class="sm" data-g="pick">Choose…</button><button type="button" class="sm" data-g="no">No</button>`;
+  bar.addEventListener('click', (e) => {
+    const k = (e.target as HTMLElement).closest<HTMLElement>('[data-g]')?.dataset.g;
+    if (!k) return;
+    bar.remove();
+    if (k === 'yes') {
+      D.remember(`Changed my grid on ${list.length} QSO${list.length === 1 ? '' : 's'}`, false);
+      putBack(list.map((q) => withMyGrid(q, g)!));
+      D.flash(`My grid is ${g} on ${list.length} QSO${list.length === 1 ? '' : 's'}`); D.offerUndo();
+    } else if (k === 'pick') { logSel.clear(); list.forEach((q) => logSel.add(q.id)); renderLog(); D.flash(`Selected the ${list.length}: untick any made elsewhere, then Log ⋯ → Change my grid…`); }
+  });
+  document.body.append(bar);
+  setTimeout(() => bar.remove(), 120_000);
+}
+$('#btnSelMyGrid').addEventListener('click', () => { changeMyGrid(selectedQsos(), D.settings.myGrid); });
+
   return {
     openCabrilloNow,
     downloadText,
     get filteredLog() { return filteredLog; },
     logRowAction,
     get logSel() { return logSel; },
+    changeMyGrid,
+    offerGridFix,
     miniLogTable,
     openCallCard,
     renderLog,

@@ -12,6 +12,7 @@ import { defaultCwKeyer, defaultTuning, load, save, settingsLoadNote, rigInfo, t
 import { AndroidUsbTransport, WebSerialTransport, canSendUdp, platform, serialSupported } from './platform';
 import { adifMode, defaultRst, loadFullLog, loadLog, logLoadReport, newId, onLogSaved, saveLog, type Qso } from './log/qso';
 import { backfillDistance } from './log/logview';
+import { normGrid as validGrid } from './log/fillin';
 import { WsjtxBroadcaster } from './net/udplog';
 import { adifToQso, parseAdif } from './log/adif';
 import { addToHistory, saveHistory, type History } from './log/history';
@@ -1768,6 +1769,7 @@ function askActivation(program: string, word: string): Promise<'set' | 'plain' |
 type settingsdialogUiT = ReturnType<typeof initSettingsDialog>;
 const settingsdialogUi: settingsdialogUiT = initSettingsDialog({
   applyProfile: (name) => applyProfile(name),
+  offerGridFix: (old) => logbookpaneUi.offerGridFix(old),
   pickAlertOutput: () => void pickAlertOutput(),
   restyleHeard: () => restyleHeard(),
   get HUNTED_KEY() { return HUNTED_KEY; },
@@ -2307,11 +2309,14 @@ async function logFromFields(f: QsoFields, extra: Partial<Qso> = {}): Promise<Qs
   renderSpots();
   return q;
 }
-async function updateQso(id: string, f: QsoFields): Promise<boolean> {
+/** `myGrid`: the Edit window's My grid ('' clears it, undefined leaves it: not a grid). */
+async function updateQso(id: string, f: QsoFields, myGrid?: string): Promise<boolean> {
+  const setMy = (q: Qso, was: Qso) => { if (myGrid === undefined) return; const g = myGrid || undefined; if ((g ?? '') !== (was.myGrid ?? '')) { q.myGrid = g; delete q.distKm; } };
   const hi = history.qsos.findIndex((q) => q.id === id);
   if (hi >= 0) {
     const q = qsoFromFields(f, history.qsos[hi]);
     if (!q) return false;
+    setMy(q, history.qsos[hi]);
     if (q.grid !== history.qsos[hi].grid || q.call !== history.qsos[hi].call) { delete q.distKm; delete q.lat; delete q.lon; }
     remember(`Edited ${q.call}`, true);
     history.qsos = history.qsos.slice(); history.qsos[hi] = q; await saveHistory(history); wbIndex = null;
@@ -2322,6 +2327,7 @@ async function updateQso(id: string, f: QsoFields): Promise<boolean> {
   if (i < 0) return false;
   const q = qsoFromFields(f, qsos[i]);
   if (!q) return false;
+  setMy(q, qsos[i]);
   if (q.grid !== qsos[i].grid || q.call !== qsos[i].call) { delete q.distKm; delete q.lat; delete q.lon; }
   backfillDistance([q], settings.myGrid);
   remember(`Edited ${q.call}`, false);
@@ -2352,15 +2358,20 @@ function openEditWindow(id: string) {
   const q = qsos.find((x) => x.id === id) ?? history.qsos.find((x) => x.id === id);
   if (!q) return;
   editId = id; logSpot = null;
-  logForm = new QsoForm($('#lqForm'), { ...formDeps(), lookup: undefined }, qsoToFields(q));
+  // Looked up only on "Look up again" or a changed call: what's there is kept either way.
+  logForm = new QsoForm($('#lqForm'), formDeps(), qsoToFields(q));
+  ($('#lqEdit') as HTMLElement).hidden = false;
+  (($('#lqMyGrid') as HTMLInputElement)).value = q.myGrid ?? '';
   $('#dlgLogQso h2').firstChild!.textContent = 'Edit QSO ';
   $('#lqSub').textContent = `logged ${q.timeOn.slice(0, 16).replace('T', ' ')}z`;
   $('#lqSubmit').textContent = 'Save';
   dlgLog.showModal();
   setTimeout(() => logForm?.focus('call'), 30);
 }
+$('#lqLook').addEventListener('click', () => logForm?.lookUp());
 function openLogWindow(sp: Spot | null) {
   logSpot = sp; editId = null;
+  ($('#lqEdit') as HTMLElement).hidden = true;
   $('#dlgLogQso h2').firstChild!.textContent = 'Log QSO ';
   $('#lqSubmit').textContent = 'Submit';
   const init: Partial<QsoFields> = { ...rigFields() };
@@ -2383,7 +2394,12 @@ $('#lqForm').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key =
 dlgLog.addEventListener('close', async () => {
   if (dlgLog.returnValue !== 'ok' || !logForm) { editId = null; return; }
   const f = logForm.read();
-  if (editId) { const id = editId; editId = null; await updateQso(id, f); renderSpots(); return; }
+  if (editId) {
+    const id = editId; editId = null;
+    const mg = ($('#lqMyGrid') as HTMLInputElement).value.trim();
+    await updateQso(id, f, mg ? validGrid(mg) || undefined : '');
+    renderSpots(); return;
+  }
   const q = await logFromFields(f, logSpot?.lat !== undefined && !f.grid && logSpot.lon !== undefined ? { grid: latLonToGrid(logSpot.lat, logSpot.lon).slice(0, 6) } : {});
   if (!q && f.call) { logForm = null; } // dupe declined or no call: nothing logged
 });

@@ -161,6 +161,8 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
               <button type="button" id="btnSelLogger" data-needsel>Send selected to the logger (UDP)</button>
               <button type="button" id="btnSelAct" data-needsel title="Put the selected QSOs in an activation: the one set now, one from your log, or a new one (for contacts made before you set it up)">Put selected in an activation…</button>
               <button type="button" id="btnSelUpload" data-needsel>Send selected to online logbooks</button>
+              <button type="button" id="btnSelFill" data-needsel title="Look the calls up in your callbook again and fill in empty name, QTH, state and grid (for QSOs logged offline). What you typed is kept">Fill in missing details</button>
+              <button type="button" id="btnSelMyGrid" data-needsel title="Change your own grid on the selected QSOs (if you logged before setting your location)">Change my grid…</button>
               <button type="button" id="btnSelBook" data-needsel title="Move the selected QSOs to another logbook (or a new one)">Move selected to logbook…</button>
               <button type="button" id="btnSelExport" data-needsel>Export selected as ADIF</button>
               <button type="button" id="btnSelCabrillo" data-needsel title="A Cabrillo log (the format contest sponsors ask for) of the selected QSOs">Export selected as Cabrillo (contest log)…</button>
@@ -183,6 +185,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
               <button type="button" id="btnGoals">Goals and streak…</button>
               <button type="button" id="btnQslNeed">Still to confirm…</button>
               <button type="button" id="btnFindDupes">Find duplicates</button>
+              <button type="button" id="btnFillAll" title="QSOs shown that have no name, place or grid (logged offline, say): look them up in your callbook again and fill in what's empty">Fill in missing details</button>
               <button type="button" id="btnLogCols">Columns…</button>
               <button type="button" id="btnAwards" hidden>Statistics…</button>
               <hr />
@@ -523,6 +526,10 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
   <form method="dialog">
     <h2>Log QSO <span class="hint" id="lqSub"></span></h2>
     <div id="lqForm"></div>
+    <div class="row lqedit" id="lqEdit" hidden>
+      <button type="button" id="lqLook" title="Look the call up in your callbook again and fill in the empty name, QTH, state and grid (for a QSO logged offline). What's filled in is kept">Look up again</button>
+      <label class="gr" title="Where you were for this contact (if you logged before setting your location)">My grid <input id="lqMyGrid" class="mono" maxlength="8" autocomplete="off" spellcheck="false" /></label>
+    </div>
     <div class="row" style="justify-content:flex-end;margin-top:10px">
       <button value="cancel" formnovalidate>Cancel</button>
       <button value="ok" class="primary" id="lqSubmit">Submit</button>
@@ -600,6 +607,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button type="button" class="sm" id="btnLkTest">Test</button>
     </div>
     <p class="hint" id="lkNote"></p>
+    <label class="chk" title="QSOs logged without internet get no name, QTH or grid. When the connection comes back, DitDahDeck looks those calls up and fills in what's empty (QSOs of the last two weeks; what you typed is kept). Log ⋯ → Fill in missing details does it for any QSOs"><input type="checkbox" id="lkAutoFill" /> Fill in QSOs logged offline once back online</label>
     <div class="row lk-qrz">
       <label class="grow">QRZ.com username <input id="lkQrzUser" autocapitalize="characters" autocomplete="off" /></label>
       <label class="grow">QRZ.com password <input id="lkQrzPass" type="password" autocomplete="off" /></label>

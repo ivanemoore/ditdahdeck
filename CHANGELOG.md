@@ -3,6 +3,8 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Unreleased
+- **Fill in QSOs logged offline:** once back online, DitDahDeck looks up the calls of QSOs logged without internet (the last two weeks) and fills in the empty name, QTH, state and grid, keeping what you typed. For others: **⋯ → Fill in missing details** (selected, or every QSO shown), or **Look up again** in Edit QSO. Settings → Accounts → Callsign lookup turns the automatic part off.
+- **Change my grid afterwards:** select QSOs and **⋯ → Change my grid…**, or **My grid** in Edit QSO. Change your grid in Settings and DitDahDeck offers it to the QSOs of the last 12 hours logged under the old one. Distances are worked out again.
 - **Licences for Brazil, France, Italy and Spain:** Brazil's Classe C, B and A (Anatel Ato 926/2024: C stops at 7.047 MHz on 40 m and 21.15 MHz on 15 m, with no 60, 30, 20 or 17 m), France (ARCEP: 500 W, 160 m at 1.81–1.85 MHz; the old class 3 is 2 m only), Italy (classe A, 160 m at 1.83–1.85 MHz) and Spain.
 - No more "The radio is still transmitting after un-keying" while the radio's tuner transmits: the second TX off only follows DitDahDeck's own transmissions, and not while tuning (it could also have cut off a microphone or foot-switch transmission).
 - Ham365 (HRDLOG) answering that it added nothing, with no error, counts as "already there" instead of an upload error.

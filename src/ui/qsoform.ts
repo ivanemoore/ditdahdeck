@@ -247,6 +247,9 @@ export class QsoForm {
     }, now ? 50 : 500);
   }
 
+  /** Look the call up now and fill the empty fields (Edit QSO's "Look up again"). */
+  lookUp(): void { this.callChanged(true); }
+
   read(): QsoFields { return Object.fromEntries((Object.keys(emptyFields()) as (keyof QsoFields)[]).map((k) => [k, this.get(k)])) as unknown as QsoFields; }
   valid(): boolean { return /^[A-Z0-9/]{3,}$/.test(this.get('call')); }
 }

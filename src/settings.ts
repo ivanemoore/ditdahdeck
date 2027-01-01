@@ -98,7 +98,8 @@ export interface Settings {
     /** Warn when the radio's supply voltage drops below this (V); 0 = off. */ lowVolts?: number;
     /** The Activate page's highlight colour (#rrggbb); empty = the theme's accent. Text on it is black or white, whichever reads. */ actColor?: string };
   filtersCollapsed: boolean;
-  lookup: { primary: string; fallback: string; qrzUser: string; qrzPass: string; hamqthUser: string; hamqthPass: string; hamqthKey: string };
+  /** autoFill: look QSOs logged offline up again once back online (log/fillin.ts); on unless false. */
+  lookup: { primary: string; fallback: string; qrzUser: string; qrzPass: string; hamqthUser: string; hamqthPass: string; hamqthKey: string; autoFill?: boolean };
   udp: { enabled: boolean; host: string; port: number; clientId: string; sendStatus: boolean; sendDecodes?: boolean };
   spots: { sigs: string[]; includeDx: boolean; /** Hide spots on bands the radio doesn't have (missing = on). */ rigBandsOnly?: boolean; /** Hide spots you couldn't answer (outside your privileges); otherwise they're dimmed. */ privHide?: boolean; currentBandOnly: boolean; modes: string[]; maxAgeMin: number; hideQrt: boolean; hide: HideOpts;
     /** How often spots are fetched (s); default 60. */ refreshSec?: number;

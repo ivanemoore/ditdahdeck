@@ -50,6 +50,8 @@ const inp = (sel: string) => $(sel) as HTMLInputElement;
 
 /** What this part of the app uses from the rest of main.ts (read when used, so start-up order doesn't matter). */
 export interface SettingsDialogDeps {
+  /** My grid changed: offer it to the QSOs logged lately under the old one. */
+  readonly offerGridFix?: (oldGrid: string) => void;
   /** Switch to a saved radio profile (from Settings → Radio). */
   readonly applyProfile: (name: string) => Promise<void>;
   /** Re-choose the output alert sounds play on. */
@@ -139,6 +141,7 @@ function fillSettingsForm() {
     ($('#phBattBtn') as HTMLButtonElement).disabled = !isAndroid();
     $('#phBattState').textContent = isAndroid() ? '' : 'Background running needs the Android app.';
     if (isAndroid()) void batteryExempt().then((ok) => { $('#phBattState').textContent = ok ? 'Android lets DitDahDeck run in the background.' : 'Android may stop DitDahDeck in the background to save battery. Open battery settings, find DitDahDeck and choose "Don\'t optimize" (or "Unrestricted"; the words differ between phones).'; ($('#phBattBtn') as HTMLButtonElement).hidden = ok; }); }
+  gridAtOpen = D.settings.myGrid;
   inp('#sCall').value = D.settings.myCall; inp('#sState').value = D.settings.myState; inp('#sGrid').value = D.settings.myGrid; ($('#sRegion') as HTMLSelectElement).value = String(D.settings.region ?? 0); ($('#sLicence') as HTMLSelectElement).value = D.settings.licence ?? ''; bindRegion(); autoRegionLabel(); inp('#sMyName').value = D.settings.myName ?? '';
   inp('#sHotaKey').value = D.settings.spotting.hotaKey; inp('#sSpotholeKey').value = D.settings.spotting.spotholeKey;
   inp('#sClusterOn').checked = D.settings.spotting.clusterOn; inp('#sClusterHost').value = D.settings.spotting.clusterHost; inp('#sClusterPort').value = String(D.settings.spotting.clusterPort);
@@ -176,7 +179,7 @@ function fillSettingsForm() {
   ($('#lkPrimary') as HTMLSelectElement).value = D.settings.lookup.primary;
   ($('#lkFallback') as HTMLSelectElement).value = D.settings.lookup.fallback;
   inp('#lkQrzUser').value = D.settings.lookup.qrzUser; inp('#lkQrzPass').value = D.settings.lookup.qrzPass;
-  inp('#lkHqUser').value = D.settings.lookup.hamqthUser; inp('#lkHqPass').value = D.settings.lookup.hamqthPass; inp('#lkHqKey').value = D.settings.lookup.hamqthKey;
+  inp('#lkHqUser').value = D.settings.lookup.hamqthUser; inp('#lkHqPass').value = D.settings.lookup.hamqthPass; inp('#lkHqKey').value = D.settings.lookup.hamqthKey; inp('#lkAutoFill').checked = D.settings.lookup.autoFill !== false;
   $('#lkTestOut').textContent = '';
   updateLkNote();
   inp('#sUdpOn').checked = D.settings.udp.enabled; inp('#sUdpHost').value = D.settings.udp.host;
@@ -319,7 +322,12 @@ dlg.querySelector('form')!.addEventListener('change', (e) => {
   clearTimeout(settingsApplyT);
   settingsApplyT = setTimeout(() => { applySettingsForm(false); D.settingsNav?.saved(); }, 350);
 });
-dlg.addEventListener('close', () => { clearTimeout(settingsApplyT); applySettingsForm(true); });
+dlg.addEventListener('close', () => {
+  clearTimeout(settingsApplyT); applySettingsForm(true);
+  // A new grid: offer it to the QSOs just logged under the old one (logged before the location was set).
+  if (gridAtOpen !== null && D.settings.myGrid && D.settings.myGrid.toUpperCase() !== gridAtOpen.toUpperCase()) D.offerGridFix?.(gridAtOpen);
+  gridAtOpen = null;
+});
 // Switch radio profiles without leaving Settings: keep what's been changed so far, switch, then show the new radio's settings.
 $('#sProfPick').addEventListener('change', async (e) => {
   const name = (e.target as HTMLSelectElement).value;
@@ -378,6 +386,8 @@ function resetSettingsSection(sec: HTMLElement) {
   D.settingsNav?.saved();
 }
 /** Read the form into the settings and apply them. final = the window is closing (asks about the grid). */
+/** My grid when Settings opened (to offer a changed grid to the QSOs just logged). */
+let gridAtOpen: string | null = null;
 function applySettingsForm(final: boolean) {
   queueMicrotask(D.syncSatsButton);
   D.settings.phone = { ...D.settings.phone, keepRunning: inp('#phKeep').checked, unkeyOnBackground: inp('#phUnkey').checked,
@@ -1029,6 +1039,7 @@ const readLookup = (): Settings['lookup'] => ({
   primary: ($('#lkPrimary') as HTMLSelectElement).value, fallback: ($('#lkFallback') as HTMLSelectElement).value,
   qrzUser: inp('#lkQrzUser').value.trim(), qrzPass: inp('#lkQrzPass').value,
   hamqthUser: inp('#lkHqUser').value.trim(), hamqthPass: inp('#lkHqPass').value, hamqthKey: inp('#lkHqKey').value.trim(),
+  autoFill: inp('#lkAutoFill').checked,
 });
 function updateLkNote() {
   const l = readLookup();
@@ -1103,7 +1114,9 @@ $('#btnUseNear').addEventListener('click', () => {
   updateGridHint();
   dlgNear.close();
   if (D.actEditorOnActivate()) {
-    if (!($('#nearGridRow') as HTMLElement).hidden && inp('#nearGrid').checked && nearGridValue) D.settings.myGrid = nearGridValue;
+    if (!($('#nearGridRow') as HTMLElement).hidden && inp('#nearGrid').checked && nearGridValue && nearGridValue.toUpperCase() !== D.settings.myGrid.toUpperCase()) {
+      const was = D.settings.myGrid; D.settings.myGrid = nearGridValue; D.offerGridFix?.(was);
+    }
     D.applyActEdits();
     D.flash(`Activating ${chosen.map((r) => r.ref).join(', ')}`);
   } else D.flash(`Activating ${chosen.map((r) => r.ref).join(', ')} — press Save to keep it`);

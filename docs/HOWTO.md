@@ -1111,6 +1111,15 @@ narrow, its filters fold away behind **Filters ▾**, which shows how many are s
   program and reference (hunted, activated or either), and call/name/notes. ✕ clears them.
 - **Select** with the checkboxes (Shift-click for a range). Clicking a row selects it and highlights it on the
   map. **✎** edits a QSO, **✕** deletes it.
+- **QSOs logged offline:** with no internet the callbook can't be asked, so the name, QTH, state and grid stay empty.
+  When the connection comes back, DitDahDeck looks those calls up (QSOs of the last two weeks) and fills in what's
+  empty; what you typed is kept (Settings → Accounts → Callsign lookup: **Fill in QSOs logged offline once back online**).
+  For any others: select them and **⋯ → Fill in missing details**, or use **⋯ → Fill in missing details** under Review
+  for every QSO shown, or **Look up again** in Edit QSO.
+- **Forgot to set your grid first?** Change it in Settings (or take a park's grid) and DitDahDeck offers to put the new
+  grid on the QSOs of the last 12 hours that have the old one. Otherwise select QSOs and **⋯ → Change my grid…**, or set
+  **My grid** in Edit QSO. QSOs already sent to online logbooks keep the old grid there until you send them again
+  (**⋯ → Send selected to online logbooks**).
 - **⋯ menu:** with QSOs selected, send them to the logger (UDP) or the online logbooks, export them or delete
   them. Also Import / Export ADIF, **Columns…**, **Find duplicates**, Activation log files, Upload pending.
 - **Put selected in an activation…** (⋯ menu): for contacts made before you set up the activation. Pick the
