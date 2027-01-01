@@ -239,6 +239,7 @@ screenshots (the names are `js8`, `activate`, `trip` and `schedules`).
 | Trips: + Add stop makes a travel-day row starting where the last ended, with its own date/time; Coming back too; ✕ removes | `tests/browser.ts` | Dec 2026 |
 | A travel day sets off on its picked date (never before arriving), else the next morning | `tests/tripnights.ts` | Dec 2026 |
 | Australia (Foundation/Standard/Advanced) and Japan (1st–4th class): bands, 80 m edges, power, 4th class no CW | `tests/spotpriv.ts` | Dec 2026 |
+| Denmark (D/B/A) and Finland (basic/general): bands and power | `tests/spotpriv.ts` | Jan 2027 |
 | Belgium (ON3/ON2/A), Austria (3/1), Switzerland (HB3/HB9) and Sweden (entry/full): bands and power, Sweden's 70 cm at 432–438 MHz | `tests/spotpriv.ts` | Jan 2027 |
 | Netherlands (N/F) and Poland (category 3/1/1 + additional permit): bands and power | `tests/spotpriv.ts` | Jan 2027 |
 | Brazil (Classe C/B/A), France (class 3/full), Italy and Spain: bands, class cuts in 40 m and 15 m, power | `tests/spotpriv.ts` | Dec 2026 |

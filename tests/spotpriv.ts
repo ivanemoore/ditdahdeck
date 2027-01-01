@@ -183,3 +183,18 @@ import { privilegeProblem, setPrivilegeLocation, spotAnswerable, licenceName } f
   applyRegion(2);
   console.log('PASS  Belgium (ON3, ON2, A), Austria (3, 1), Switzerland (HB3, HB9) and Sweden (entry, full) licences');
 }
+{
+  const { privilegeProblem, licenceMaxW, LICENCE_CHOICES } = await import('../src/privileges');
+  applyRegion(1);
+  // Denmark (BEK 1423/2025) and Finland (Traficom 2025).
+  assert.ok(privilegeProblem('DK-D', 14_074_000, 'USB', 'data'), 'Denmark D: no HF');
+  assert.equal(privilegeProblem('DK-D', 50_313_000, 'USB', 'data'), null, 'Denmark D: 6 m');
+  assert.equal(privilegeProblem('DK-B', 5_357_000, 'USB', 'data'), null, 'Denmark B: 60 m');
+  assert.ok(privilegeProblem('DK-A', 431_000_000, 'FM', 'phone'), 'Denmark: 70 cm from 432 MHz');
+  assert.equal(privilegeProblem('FI-basic', 14_074_000, 'USB', 'data'), null, 'Finland basic: 20 m');
+  assert.equal(privilegeProblem('FI-general', 50_313_000, 'USB', 'data'), null, 'Finland: 6 m');
+  assert.deepEqual(['DK-D', 'DK-B', 'DK-A', 'FI-basic', 'FI-general'].map((l) => licenceMaxW(l as never)), [50, 100, 1000, 120, 1500]);
+  assert.ok(['Denmark', 'Finland'].every((n) => LICENCE_CHOICES.some((c) => c.country === n)));
+  applyRegion(2);
+  console.log('PASS  Denmark (D, B, A) and Finland (basic, general) licences');
+}

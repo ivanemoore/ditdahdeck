@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Unreleased
+- **Licences for Denmark and Finland:** Denmark's categories D (6 m and up, 50 W), B (100 W) and A (1000 W); Finland's basic (120 W below 30 MHz) and general (1500 W) classes.
 - **Licences for Belgium, Austria, Switzerland and Sweden:** Belgium's ON3, ON2 and class A; Austria's class 3 (2 m and 70 cm) and class 1; Switzerland's HB3 and HB9; Sweden's entry certificate (25 W on 40, 20, 15, 10, 6 and 2 m) and full certificate (200 W, 70 cm at 432–438 MHz).
 - **Licences for the Netherlands and Poland:** N and F registrations (N: 40, 20 and 10 m at 100 W, 2 m and 70 cm at 25 W), and Poland's category 3 (class C: 100 W, no 60 or 6 m) and category 1 (class A: 500 W, 1500 W with the additional permit; UKE regulation of 2026).
 - **Fill in QSOs logged offline:** once back online, DitDahDeck looks up the calls of QSOs logged without internet (the last two weeks) and fills in the empty name, QTH, state and grid, keeping what you typed. For others: **⋯ → Fill in missing details** (selected, or every QSO shown), or **Look up again** in Edit QSO. Settings → Accounts → Callsign lookup turns the automatic part off.

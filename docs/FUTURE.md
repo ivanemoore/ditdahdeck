@@ -24,6 +24,17 @@ diagnostics.
 **1.0.0** (Dec 30): the first full release: the transmit privilege check (licence class), band menus by region, the
 FCC download's HTTP 403 fixed.
 
+**1.1.0** (built Dec 31, draft release): MSK144, Q65, MFSK, THOR and SSTV receive; contest mode in every mode; USI,
+TOTA, WLOTA, ARLHS, WCA, BOTA and PPOTA; Trips across every program with travel days each way; weather and reminders
+for schedules; NanoVNA SWR sweep; Australia and Japan licences; faster start-up; the Mac and Android reviews (trackpad
+tuning, menus and windows that fit, tap-sized buttons, theme-coloured system bars).
+
+**Next release (in Unreleased):** licences for 30 countries in all (Germany, South Africa, India, Brazil, France, Italy,
+Spain, the Netherlands, Poland, Belgium, Austria, Switzerland, Sweden and more); QSOs logged offline filled in once
+back online; changing my grid afterwards; fixes from a diagnostics report (no false "still transmitting" during a tune,
+Ham365 duplicates, the ResizeObserver notice); no battery-optimization permission on Android; and what's being built
+now (QSO audio recording, rotator control, a thunderstorm warning).
+
 **Toward 1.0** (what was open; the rest carries on after 1.0):
 - **Testers first:** fixes for what beta testers report (Play closed test and GitHub issues).
 - **Linux: done** (Dec 26): CAT and FT8 (heard on PSK Reporter) with the G90 on a real Linux laptop; the "early" notice is gone.
@@ -161,7 +172,8 @@ Done Dec 31: Scheduled activation reminders; Backup reminder; Keyboard shortcut 
   Japan, Germany, South Africa, India, Brazil, France, Italy, Spain, the Netherlands and Poland are done; others still
   check the band edges only, until each one's segments and power limits are checked against its regulator. Next
   candidates: Argentina and Mexico (their class segments are in band-plan annexes published as images: need the current
-  tables), then Norway, Denmark, Finland, Czech Republic. Belgium, Austria, Switzerland and Sweden are done too; to add:
+  tables); Norway (a beginner licence was proposed in Nov 2025: add it once it's in force) and the Czech Republic
+  (class N's bands to find). Belgium, Austria, Switzerland, Sweden, Denmark and Finland are done too; to add:
   Austria's class 4 (CEPT novice; its bands are in FNV Anlage 4, which I couldn't read). Also to check: the
   Netherlands' F power (400 W, from the 2012 table) and whether Switzerland's HB3 has 40 m (BAKOM's table lists 160,
   80, 15 and 10 m). Still to add: Italy's classe N (in the law; its bands aren't set yet), per-band power for

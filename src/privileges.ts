@@ -11,7 +11,7 @@ type UsLicence = 'tech' | 'general' | 'extra';
 export type Licence = UsLicence | 'CA-basic' | 'CA-honours' | 'CA-advanced' | 'GB-foundation' | 'GB-intermediate' | 'GB-full' | 'NZ-new' | 'NZ-general'
   | 'AU-foundation' | 'AU-standard' | 'AU-advanced' | 'JP-1' | 'JP-2' | 'JP-3' | 'JP-4' | 'DE-N' | 'DE-E' | 'DE-A' | 'ZA-B' | 'ZA-A'
   | 'IN-restricted' | 'IN-general' | 'BR-C' | 'BR-B' | 'BR-A' | 'FR' | 'FR-3' | 'IT-A' | 'ES' | 'NL-N' | 'NL-F' | 'PL-3' | 'PL-1' | 'PL-1x'
-  | 'BE-C' | 'BE-B' | 'BE-A' | 'AT-3' | 'AT-1' | 'CH-HB3' | 'CH-HB9' | 'SE-entry' | 'SE';
+  | 'BE-C' | 'BE-B' | 'BE-A' | 'AT-3' | 'AT-1' | 'CH-HB3' | 'CH-HB9' | 'SE-entry' | 'SE' | 'DK-D' | 'DK-B' | 'DK-A' | 'FI-basic' | 'FI-general';
 interface OtherLicence { name: string; who: string; /** Bands below this are off limits (Canada's Basic: above 30 MHz only). */ minHz?: number; /** Ranges off limits. */ notHz?: [number, number][]; /** Only these ranges (Hz), where the licence lists its frequencies. */ onlyHz?: [number, number][]; /** No Morse (Japan's 4th class). */ noCw?: boolean; /** Phone only below this (India's Restricted grade on HF). */ phoneOnlyBelowHz?: number; why?: string; maxW?: number }
 /** Germany's bands from 23 cm up (Klassen E and A). */
 const DE_MICRO: [number, number][] = [[1240e6, 1300e6], [2320e6, 2450e6], [3400e6, 3475e6], [5650e6, 5850e6], [10e9, 10.5e9], [24e9, 24.25e9], [47e9, 47.2e9], [76e9, 81e9],
@@ -20,6 +20,12 @@ const DE_MICRO: [number, number][] = [[1240e6, 1300e6], [2320e6, 2450e6], [3400e
 const BR_UP: [number, number][] = [[50e6, 300e9]];
 /** Europe's bands from 23 cm up (France, Spain). */
 const EU_MICRO: [number, number][] = [[1240e6, 1300e6], [2300e6, 2450e6], [5650e6, 5850e6], [10e9, 10.5e9], [24e9, 24.25e9], [47e9, 47.2e9], [76e9, 81.5e9], [122.25e9, 123e9], [134e9, 141e9], [241e9, 250e9]];
+/** Denmark's bands (BEK 1423/2025 bilag 4), for categories A and B. */
+const DK_ALL: [number, number][] = [[135.7e3, 137.8e3], [472e3, 479e3], [1.81e6, 2e6], [3.5e6, 3.8e6], [5.25e6, 5.45e6], [7e6, 7.2e6], [10.1e6, 10.15e6], [14e6, 14.35e6],
+  [18.068e6, 18.168e6], [21e6, 21.45e6], [24.89e6, 24.99e6], [28e6, 29.7e6], [50e6, 52e6], [69.8875e6, 70.0625e6], [70.0875e6, 70.5125e6], [144e6, 146e6], [432e6, 438e6], [1240e6, 300e9]];
+/** Finland's bands (Traficom's summary of regulation 4, 15 Aug 2025). */
+const FI_ALL: [number, number][] = [[135.7e3, 137.8e3], [472e3, 479e3], [1.81e6, 2e6], [3.5e6, 3.8e6], [5.3515e6, 5.3665e6], [7e6, 7.2e6], [10.1e6, 10.15e6], [14e6, 14.35e6],
+  [18.068e6, 18.168e6], [21e6, 21.45e6], [24.89e6, 24.99e6], [28e6, 29.7e6], [50e6, 52e6], [70e6, 70.3e6], [144e6, 146e6], [432e6, 438e6], [1240e6, 1300e6], [2300e6, 300e9]];
 const OTHER: Record<Exclude<Licence, UsLicence>, OtherLicence> = {
   'CA-basic': { name: 'Canada Basic', who: 'a Canadian Basic operator', minHz: 30e6, why: 'Basic qualification alone is for bands above 30 MHz (Basic with Honours, Morse or Advanced opens HF)' },
   'CA-honours': { name: 'Canada Basic with Honours', who: 'a Canadian Basic with Honours operator' },
@@ -125,6 +131,18 @@ const OTHER: Record<Exclude<Licence, UsLicence>, OtherLicence> = {
   'SE': { name: 'Sweden', who: 'a Swedish operator', maxW: 200, why: 'Sweden\'s 70 cm is 432–438 MHz, 6 m 50–52 MHz (200 W PEP on most bands)',
     onlyHz: [[135.7e3, 137.8e3], [472e3, 479e3], [1.81e6, 2e6], [3.5e6, 3.8e6], [5.3515e6, 5.3665e6], [7e6, 7.2e6], [10.1e6, 10.15e6], [14e6, 14.35e6], [18.068e6, 18.168e6],
       [21e6, 21.45e6], [24.89e6, 24.99e6], [28e6, 29.7e6], [50e6, 52e6], [144e6, 146e6], [432e6, 438e6], [1240e6, 1300e6], [2300e6, 300e9]] },
+  // Denmark (Digitaliseringsstyrelsen, BEK nr. 1423 of 25 Nov 2025, bilag 4): category D is 6 m up (50 W; 4 m 25 W);
+  // B 100 W and A 1000 W on every band (160 m above 1.85 MHz at 10 W; 60 m 5250–5450 kHz).
+  'DK-D': { name: 'Denmark category D', who: 'a category D operator', maxW: 50, why: 'category D is 6 m and up (50 W; 25 W on 4 m)',
+    onlyHz: [[50e6, 52e6], [69.8875e6, 70.0625e6], [70.0875e6, 70.5125e6], [144e6, 146e6], [432e6, 438e6], [1240e6, 300e9]] },
+  'DK-B': { name: 'Denmark category B', who: 'a category B operator', maxW: 100, why: 'category B has every band at 100 W (10 W above 1.85 MHz on 160 m)',
+    onlyHz: [...DK_ALL] },
+  'DK-A': { name: 'Denmark category A', who: 'a category A operator', maxW: 1000, why: 'Denmark\'s 70 cm is 432–438 MHz and 60 m 5250–5450 kHz',
+    onlyHz: [...DK_ALL] },
+  // Finland (Traficom, radio frequency regulation 4 and its summary of 15 Aug 2025): both classes have every band; the
+  // basic class is 120 W below 30 MHz (30 W above, 120 W SSB), the general class 1500 W. 70 cm is 432–438 MHz.
+  'FI-basic': { name: 'Finland basic class', who: 'a basic-class operator', maxW: 120, why: 'the basic class is 120 W below 30 MHz, 30 W above (120 W with SSB)', onlyHz: [...FI_ALL] },
+  'FI-general': { name: 'Finland general class', who: 'a general-class operator', maxW: 1500, why: 'Finland\'s 6 m is 50–52 MHz, 4 m 70–70.3 MHz and 70 cm 432–438 MHz', onlyHz: [...FI_ALL] },
   'JP-4': { name: 'Japan 4th class', who: 'a Japanese 4th class operator', maxW: 10, noCw: true, notHz: [[8e6, 18.2e6]], why: '4th class has no 30 m, 20 m or 17 m (10 W on HF, 20 W above 30 MHz), and no Morse' },
 };
 /** The licences offered in Settings → Station, by country. */
@@ -148,6 +166,8 @@ export const LICENCE_CHOICES: { country: string; ids: Licence[] }[] = [
   { country: 'Austria', ids: ['AT-3', 'AT-1'] },
   { country: 'Switzerland', ids: ['CH-HB3', 'CH-HB9'] },
   { country: 'Sweden', ids: ['SE-entry', 'SE'] },
+  { country: 'Denmark', ids: ['DK-D', 'DK-B', 'DK-A'] },
+  { country: 'Finland', ids: ['FI-basic', 'FI-general'] },
 ];
 export const isUsLicence = (l: string | undefined): l is UsLicence => l === 'tech' || l === 'general' || l === 'extra';
 /** A licence's power limit (W), where the licence sets one we know. */
