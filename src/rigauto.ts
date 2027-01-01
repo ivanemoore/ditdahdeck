@@ -188,7 +188,7 @@ export function initRigAuto(d: RigAutoDeps) {
     if (d.st().tx) { d.flash('Not tuning while transmitting', true); return; }
     tuning = true;
     const prev = r.state.powerW;
-    let lowered = false;
+    let lowered = false, failed = false;
     try {
       if (A().tuneLow && prev != null && prev > r.caps.minPowerW) {
         await r.setPower(r.caps.minPowerW);
@@ -208,12 +208,27 @@ export function initRigAuto(d: RigAutoDeps) {
         if (!sawTx && Date.now() - t0 > 6000) break;
       }
     } catch (e) {
+      failed = true;
       d.log('err', `Tune: ${(e as Error).message}`);
     } finally {
       if (lowered && prev != null) {
-        // Put the power back only once the radio is receiving again.
-        for (let i = 0; i < 20 && r.state.tx; i++) await sleep(250);
-        await r.setPower(prev).catch((e) => d.log('err', `Power: ${(e as Error).message}`));
+        // Put the power back only once the tune has surely finished and the radio answers. Jan 2027 (K7STY): 1 s into
+        // a tune the power went back to 100 W, and the radio then didn't answer for two minutes (its USB dropped as
+        // it began transmitting): the tune may still have been running. So: no transmitting for 2 s, and a fresh
+        // answer to "what's your power?"; otherwise the power stays low and the person is told.
+        for (let i = 0; i < 40 && r.state.tx; i++) await sleep(250);
+        await sleep(2000);
+        for (let i = 0; i < 40 && r.state.tx; i++) await sleep(250);
+        const answers = await Promise.race([
+          (r.readPower ? r.readPower() : Promise.resolve()).then(() => true, () => false),
+          sleep(3000).then(() => false),
+        ]);
+        if (failed || !answers || r.state.tx || !d.st().connected) {
+          const why = failed ? 'the tune didn\'t start properly' : r.state.tx ? 'the radio still shows transmitting' : 'the radio didn\'t answer afterwards';
+          const msg = `Tune: ${why}, so the power stays at ${r.state.powerW ?? r.caps.minPowerW} W. Check the radio, then set the power (it was ${prev} W).`;
+          d.log('err', msg);
+          d.flash(msg, true);
+        } else await r.setPower(prev).catch((e) => d.log('err', `Power: ${(e as Error).message}`));
       }
       tuning = false;
     }

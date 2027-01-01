@@ -139,7 +139,8 @@ async function main() {
       ok((await pg.textContent('#powerVal')) === '100 W', 'SSB power from the per-mode list');
       await pg.selectOption('#rigBand', '40'); await pg.waitForTimeout(2200);
       ok(JSON.stringify(await pg.evaluate(() => (globalThis as { __simTunes?: number[] }).__simTunes)) === '[5]', 'band change tunes at the lowest power');
-      await pg.waitForTimeout(4500);
+      // The power comes back once the tune is over, 2 s of receiving and the radio answering (Jan 2027).
+      for (let i = 0; i < 20 && (await pg.textContent('#powerVal')) !== '100 W'; i++) await pg.waitForTimeout(500);
       ok((await pg.textContent('#powerVal')) === '100 W', 'power put back after tuning');
       // A Stop while the radio's tuner transmits (it keys itself) isn't "still transmitting after un-keying" (a Jan 2027
       // diagnostics report): DitDahDeck didn't key it, so no second TX0 and no error.

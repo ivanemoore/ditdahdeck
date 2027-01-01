@@ -219,7 +219,9 @@ In **Settings → Radio**:
     G90; the QMX has no tuner).
   - **Tune at the lowest power** drops to the radio's minimum (5 W on the FT-710, 1 W on the G90) while it tunes,
     then puts your power back. It's used for the **Tune** button too, and if the radio doesn't take the lower
-    setting nothing is keyed.
+    setting nothing is keyed. The power goes back only once the radio has stopped transmitting for 2 seconds and
+    answers again; if the tune fails or the radio stops answering (a USB cable that drops when it transmits), the
+    power stays low and DitDahDeck says so: check the radio, then set the power yourself.
   - **Power per mode** sets the power when you change mode, on the radio or on the Digital screen. Each radio
     model has its own list, filled in with recommended powers when you first set the radio up: full power for SSB
     and CW, about half for FT8, RTTY and the other modes that transmit continuously (FT-710 40 W, G90 10 W), the
