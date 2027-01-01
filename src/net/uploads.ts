@@ -1,5 +1,6 @@
 // Online logbooks: QRZ Logbook (API key) and Club Log (real-time API). Both need the desktop/Android app,
 // because neither service allows uploads from a web page.
+import { theirActs } from '../refs/newref';
 import { httpRequest } from '../platform';
 import { adifHeader, adifModeOf, toAdifRecord, type Qso } from '../log/qso';
 import { bandOf } from '../bands';
@@ -154,7 +155,8 @@ export function wrlContact(q: Qso, logbookId = ''): Record<string, unknown> {
   for (const [k, v] of Object.entries(opt)) if (v !== undefined && v !== '') body[k] = v;
   if (body.band === undefined) delete body.band;
   const mine = wrlActs(q.myActs?.length ? q.myActs : splitRefs(q.mySig, q.myRef));
-  const theirs = wrlActs(splitRefs(q.theirSig, q.theirRef));
+  // Each of their references with its own program (Jan 2027: a POTA + PARC hunter's PARC ref went as POTA and was refused).
+  const theirs = wrlActs(theirActs(q));
   if (mine.length) body.myActivities = mine;
   if (theirs.length) body.theirActivities = theirs;
   return body;
@@ -169,10 +171,24 @@ function wrlError(status: number, text: string): { code: string; message: string
 }
 
 export async function wrlInsert(s: UploadSettings, q: Qso): Promise<UploadResult> {
-  const r = await httpRequest('POST', `${WRL}/contacts`, wrlHeaders(s.wrlKey), JSON.stringify(wrlContact(q, s.wrlLogbook)));
-  if (r.status === 201 || r.status === 200) return { ok: true, message: 'Uploaded to World Radio League' };
+  const body = wrlContact(q, s.wrlLogbook);
+  const dropped: string[] = [];
+  let r = await httpRequest('POST', `${WRL}/contacts`, wrlHeaders(s.wrlKey), JSON.stringify(body));
+  // A reference WRL doesn't know (422, field theirActivities[n].ref): send the contact without it rather than retry
+  // the same refusal every 10 minutes for ever (at most 3 such references).
+  for (let i = 0; i < 3 && r.status === 422; i++) {
+    const m = /^\s*\(?(myActivities|theirActivities)\[(\d+)\]/.exec(wrlError(r.status, r.text).message.match(/\(((?:my|their)Activities\[\d+\][^)]*)\)/)?.[1] ?? '');
+    const list = m ? (body[m[1]] as { ref: string }[] | undefined) : undefined;
+    if (!m || !list?.[+m[2]]) break;
+    dropped.push(list[+m[2]].ref);
+    const rest = list.filter((_, k) => k !== +m[2]).map((a, k) => ({ ...a, isPrimary: k === 0 ? true : undefined }));
+    if (rest.length) body[m[1]] = rest; else delete body[m[1]];
+    r = await httpRequest('POST', `${WRL}/contacts`, wrlHeaders(s.wrlKey), JSON.stringify(body));
+  }
+  const without = dropped.length ? ` without ${dropped.join(', ')} (World Radio League doesn't know ${dropped.length === 1 ? 'it' : 'them'})` : '';
+  if (r.status === 201 || r.status === 200) return { ok: true, message: `Uploaded to World Radio League${without}` };
   const e = wrlError(r.status, r.text);
-  if (r.status === 409 && e.code === 'DUPLICATE_CONTACT') return { ok: true, dupe: true, message: 'Already in World Radio League' };
+  if (r.status === 409 && e.code === 'DUPLICATE_CONTACT') return { ok: true, dupe: true, message: `Already in World Radio League${without}` };
   if (e.code === 'LOGBOOK_REQUIRED') return { ok: false, message: 'World Radio League needs a logbook: pick one in Settings → Accounts' };
   if (r.status === 401) return { ok: false, message: `World Radio League refused the API key (${e.code || 401})` };
   if (r.status === 403) return { ok: false, message: `World Radio League: ${e.code === 'MEMBERSHIP_REQUIRED' ? 'API access needs a WRL membership' : e.message}` };

@@ -91,7 +91,7 @@ import { initDigiStrip, radioAudioDevice } from './ui/digistrip';
 import { bandModeLabel, isNewRef, newOnBandMode, newRefLabel, newRefsOf, spotActs, theirActs, workedRefs, workedRefsBandMode, type NewRefCtx } from './refs/newref';
 import { openControlCheck } from './ui/controlcheck';
 import { toneTxBusy } from './cwtone';
-import { errText, hubState, onAudioHealth, reopen as reopenRadioAudio, setHubLog, useRadioAudio, type AudioUse } from './audiohub';
+import { errText, hubState, onAudioHealth, onInputFlapping, reopen as reopenRadioAudio, setHubLog, useRadioAudio, type AudioUse } from './audiohub';
 import { audioNotes, chooseUsbSoundCard, setNativeAudioLog, usbAudioInfo, usbSoundCards, usbSoundCardVolume } from './nativeaudio';
 import { appHtml, RIG_MODES, type Pane } from './ui/markup';
 import { initSetup } from './ui/setup';
@@ -251,16 +251,29 @@ $('#conCopy').addEventListener('click', async (e) => {
 $('#conClear').addEventListener('click', () => { consoleEl.textContent = ''; polledAt.clear(); });
 captureErrors();
 // "No audio" bar over the waterfalls when the radio's sound card delivers only silence (audiohub watchdog).
+let silentShown = false;
 onAudioHealth((silent, device) => {
+  silentShown = silent;
   document.querySelectorAll<HTMLElement>('.noaudiobar').forEach((b) => {
     b.hidden = !silent;
     (b.querySelector('span') as HTMLElement).textContent = `No audio from ${device || 'the radio\'s sound card'}: check the USB cable and the radio's USB audio output level, or reopen it.`;
   });
   if (silent) log('info', `No audio from ${device || 'the radio audio input'}`);
 });
+// The sound card cut off over and over (audiohub.ts inputFlapping): the same bar, saying why and what to change.
+let flapSaid = '';
+onInputFlapping((msg) => {
+  document.querySelectorAll<HTMLElement>('.noaudiobar').forEach((b) => {
+    if (!msg) { if (!silentShown) b.hidden = true; return; }
+    b.hidden = false;
+    (b.querySelector('span') as HTMLElement).textContent = msg;
+  });
+  if (msg && msg !== flapSaid) { flapSaid = msg; log('err', msg); }
+  if (!msg) flapSaid = '';
+});
 document.addEventListener('click', (e) => {
   if (!(e.target as HTMLElement).closest('[data-reopen-audio]')) return;
-  void reopenRadioAudio().catch((err: Error) => log('err', `Reopening the radio audio failed: ${err.message}`));
+  void reopenRadioAudio(undefined, true).catch((err: Error) => log('err', `Reopening the radio audio failed: ${err.message}`));
 });
 let flashTimer: ReturnType<typeof setTimeout> | null = null;
 function flash(msg: string, bad = false) {

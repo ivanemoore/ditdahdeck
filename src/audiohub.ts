@@ -215,7 +215,8 @@ export async function useRadioAudio(deviceId: string, tap: SampleTap | null, for
 }
 
 /** Reopen the shared input (another device, or a new sample rate), keeping every listener attached. */
-export async function reopen(deviceId?: string): Promise<void> {
+export async function reopen(deviceId?: string, byHand = false): Promise<void> {
+  if (byHand) { endTimes.length = 0; flapListener?.(null); }
   if (!cur) return;
   const old = cur;
   // Android has one native recorder: let go of the old recording before starting the new one.
@@ -234,9 +235,36 @@ export async function reopen(deviceId?: string): Promise<void> {
  * device change and every 5 s.
  */
 let watching: (() => void) | null = null;
+/**
+ * An input the system keeps cutting off (Jan 2027: the FT-710's sound card ended about 2 s after each opening, every
+ * 3 s, while the Mac's default input was the built-in microphone; FT8 had no waterfall). Three ends in a minute is
+ * "cut off over and over": say why if the default input is something else, and stop reopening after four (the
+ * No audio bar's Reopen tries again once it's fixed). `defaultLabel`: the system default input's name, if known.
+ */
+export function inputFlapping(ends: number[], now: number, name: string, defaultLabel: string | null): { stop: boolean; message: string } | null {
+  const recent = ends.filter((t) => now - t < 60_000);
+  if (recent.length < 3) return null;
+  const dflt = (defaultLabel ?? '').replace(/^(default|communications)\s*-\s*/i, '');
+  const notDefault = !!dflt && dflt !== name;
+  const mac = typeof navigator !== 'undefined' && /Mac/.test(navigator.userAgent ?? '');
+  const message = notDefault
+    ? `${name} keeps being cut off (${recent.length} times in a minute). It isn't the ${mac ? 'Mac' : 'computer'}'s default input (that's ${dflt}), and ${mac ? 'macOS' : 'the system'} has been seen doing this then: choose ${name} as the input in ${mac ? 'System Settings → Sound → Input' : 'the system sound settings'}, then Reopen.`
+    : `${name} keeps being cut off (${recent.length} times in a minute): check the USB cable (straight to the computer, not through a hub) and the radio's power, then Reopen.`;
+  return { stop: recent.length >= 4, message };
+}
+const endTimes: number[] = [];
+let flapListener: ((message: string | null) => void) | null = null;
+/** The input is being cut off over and over (message), or fine again (null). */
+export function onInputFlapping(f: (message: string | null) => void) { flapListener = f; }
+async function defaultInputLabel(): Promise<string | null> {
+  try { return (await navigator.mediaDevices.enumerateDevices()).find((d) => d.kind === 'audioinput' && d.deviceId === 'default')?.label ?? null; } catch { return null; }
+}
 function comeBack(label: string) {
   watching?.();
   const name = label.replace(/^(default|communications)\s*-\s*/i, '');
+  endTimes.push(Date.now());
+  while (endTimes.length > 10) endTimes.shift();
+  const flapCheck = defaultInputLabel().then((d) => inputFlapping(endTimes, Date.now(), name, d));
   const until = Date.now() + 120_000;
   let busy = false;
   const tryNow = async () => {
@@ -250,7 +278,7 @@ function comeBack(label: string) {
     } catch (e) { log?.(`Reopening the radio audio failed: ${errText(e)}`); }
     busy = false;
   };
-  const onChange = () => void tryNow();
+  const onChange = () => void flapCheck.then((f) => { if (f) { flapListener?.(f.message); if (f.stop) { stop(); log?.(`Stopped reopening ${name}: ${f.message}`); return; } } void tryNow(); });
   const timer = setInterval(onChange, 5000);
   navigator.mediaDevices.addEventListener?.('devicechange', onChange);
   const stop = () => { clearInterval(timer); navigator.mediaDevices.removeEventListener?.('devicechange', onChange); watching = null; };

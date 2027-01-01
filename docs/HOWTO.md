@@ -183,6 +183,11 @@ In **Settings → Radio**:
   CODEC (the first time, if the chosen card is another radio's, it picks the one that looks like this radio's). If the
   sound card goes silent, it's reopened by itself; if it stays silent, a red **No audio** bar shows over the waterfall
   with a **Reopen audio** button.
+  **On a Mac, make the radio's sound card the Mac's input** (System Settings → Sound → Input → USB Audio Device, or
+  your radio's card). When another input (the built-in microphone) is the Mac's default, macOS has been seen cutting
+  the radio's card off a couple of seconds after each opening: no waterfall, no FT8 decodes. If the card is cut off
+  three times in a minute, the No audio bar says so and names the Mac's current default input; after four it stops
+  reopening, so change the input and press **Reopen audio**.
 - **CAT port DTR / RTS:** what those two lines of the CAT port do while DitDahDeck is connected. *Radio's usual*
   is right for nearly everyone: both off (many radios and interfaces transmit when one of them is on), except the
   (tr)uSDX, which needs DTR on and RTS off. Turn one **On** only if your interface takes power from it.

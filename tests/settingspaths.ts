@@ -56,7 +56,9 @@ for (const f of files) {
   lines.forEach((line, n) => {
     for (const m of line.matchAll(/Settings → ([^→\n]+?)(?: → ([^→\n]+))?(?=$|[).,;:"'`<*\]]| (?:to|and|if|for|is|has|shows|sets|lists|goes|must|can|says|first|too|before|on|or|so|until|then|where|when|with|in)\b)/g)) {
       const context = lines.slice(Math.max(0, n - 1), n + 2).join(' ');
-      if (OTHER.test(m[0]) || OTHER.test(context.slice(Math.max(0, context.indexOf(m[0]) - 80), context.indexOf(m[0])))) continue;
+      // The 80 characters before it, and the match itself ("System Settings → Sound" on a Mac: "System " came just before).
+      const at = line.indexOf(m[0], m.index ?? 0);
+      if (OTHER.test(m[0]) || OTHER.test(line.slice(Math.max(0, at - 80), at + 'Settings'.length)) || OTHER.test(context.slice(Math.max(0, context.indexOf(m[0]) - 80), context.indexOf(m[0])))) continue;
       if (HISTORY.test(f) && !/^(Next version|Unreleased)\b/.test(text.slice(0, text.indexOf(line)).split('\n## ').slice(-1)[0] ?? '')) continue;
       const a = clean(m[1]).replace(/\*+/g, '').toLowerCase();
       const page = pages.find((p) => a.startsWith(p.label) || p.label.startsWith(a.split(' ')[0] + ' ') && a.split(' ')[0].length > 3 || p.label === a.split(' ')[0]);
