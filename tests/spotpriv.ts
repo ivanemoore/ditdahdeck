@@ -142,3 +142,21 @@ import { privilegeProblem, setPrivilegeLocation, spotAnswerable, licenceName } f
   applyRegion(2);
   console.log('PASS  Brazil (Classe C, B, A), France (class 3, full), Italy and Spain licences');
 }
+{
+  const { privilegeProblem, licenceMaxW, LICENCE_CHOICES } = await import('../src/privileges');
+  // Netherlands (RDI) and Poland (UKE 2026), Region 1.
+  applyRegion(1);
+  assert.equal(privilegeProblem('NL-N', 14_300_000, 'USB', 'phone'), null, 'N: all of 20 m since 2024');
+  assert.equal(privilegeProblem('NL-N', 7_074_000, 'USB', 'data'), null, 'N: 40 m');
+  assert.ok(privilegeProblem('NL-N', 3_573_000, 'USB', 'data'), 'N: no 80 m');
+  assert.ok(privilegeProblem('NL-N', 21_074_000, 'USB', 'data'), 'N: no 15 m');
+  assert.equal(privilegeProblem('NL-F', 3_573_000, 'USB', 'data'), null, 'F: 80 m');
+  assert.equal(privilegeProblem('PL-3', 10_136_000, 'USB', 'data'), null, 'category 3: 30 m');
+  assert.ok(privilegeProblem('PL-3', 50_313_000, 'USB', 'data'), 'category 3: no 6 m');
+  assert.ok(privilegeProblem('PL-3', 5_357_000, 'USB', 'data'), 'category 3: no 60 m');
+  assert.equal(privilegeProblem('PL-1', 50_313_000, 'USB', 'data'), null, 'category 1: 6 m');
+  assert.equal(licenceMaxW('NL-N'), 100); assert.equal(licenceMaxW('NL-F'), 400); assert.equal(licenceMaxW('PL-3'), 100); assert.equal(licenceMaxW('PL-1'), 500); assert.equal(licenceMaxW('PL-1x'), 1500);
+  assert.ok(['Netherlands', 'Poland'].every((n) => LICENCE_CHOICES.some((c) => c.country === n)));
+  applyRegion(2);
+  console.log('PASS  Netherlands (N, F) and Poland (category 3, 1) licences');
+}

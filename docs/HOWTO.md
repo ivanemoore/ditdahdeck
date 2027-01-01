@@ -144,8 +144,10 @@ Accounts, Sync & backup, Display, Advanced), with the open page's sections under
   with India's 160 m (1.8–1.825) and 80 m (3.5–3.7 and 3.89–3.9) edges), Brazil (Classe C 100 W: 160 m to 1.85,
   80 m to 3.8, 40 m to 7.047, 15 m to 21.15 MHz, 12 m, 10 m and 6 m up; Classe B 1 kW adds the rest of 40 m and 15 m to
   21.3 MHz; Classe A 1.5 kW, all bands), France (500 W below 28 MHz, with 160 m at 1.81–1.85 MHz; the old class 3 is 2 m
-  only at 10 W), Italy (classe A, 500 W, 160 m at 1.83–1.85 MHz) and Spain (1 kW). Elsewhere pick **Not set or another
-  country**: the band edges only.
+  only at 10 W), Italy (classe A, 500 W, 160 m at 1.83–1.85 MHz), Spain (1 kW), the Netherlands (N: 40, 20 and 10 m at
+  100 W, 2 m and 70 cm at 25 W; F: 400 W) and Poland (category 3, class C: 100 W on its listed bands, no 60 or 6 m;
+  category 1, class A: 500 W, or 1500 W with the additional permit). Elsewhere pick **Not set or another country**: the
+  band edges only.
 - **Radio profiles** remember a whole radio setup (radio, port, power, audio devices, TX level, **Default TX power**
   and **Ask above (W)**…) under a name, such as "Home FT-710" or "Park QMX": type a name in **Save as** and press
   **Save**. Switch with **Radio profile** at the top of Settings → Radio (Settings stays open and shows that radio's

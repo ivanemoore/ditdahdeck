@@ -3,6 +3,7 @@
 The full history is in the git log; this lists what changed for users from 0.50 on.
 
 ## Unreleased
+- **Licences for the Netherlands and Poland:** N and F registrations (N: 40, 20 and 10 m at 100 W, 2 m and 70 cm at 25 W), and Poland's category 3 (class C: 100 W, no 60 or 6 m) and category 1 (class A: 500 W, 1500 W with the additional permit; UKE regulation of 2026).
 - **Fill in QSOs logged offline:** once back online, DitDahDeck looks up the calls of QSOs logged without internet (the last two weeks) and fills in the empty name, QTH, state and grid, keeping what you typed. For others: **⋯ → Fill in missing details** (selected, or every QSO shown), or **Look up again** in Edit QSO. Settings → Accounts → Callsign lookup turns the automatic part off.
 - **Change my grid afterwards:** select QSOs and **⋯ → Change my grid…**, or **My grid** in Edit QSO. Change your grid in Settings and DitDahDeck offers it to the QSOs of the last 12 hours logged under the old one. Distances are worked out again.
 - **Licences for Brazil, France, Italy and Spain:** Brazil's Classe C, B and A (Anatel Ato 926/2024: C stops at 7.047 MHz on 40 m and 21.15 MHz on 15 m, with no 60, 30, 20 or 17 m), France (ARCEP: 500 W, 160 m at 1.81–1.85 MHz; the old class 3 is 2 m only), Italy (classe A, 160 m at 1.83–1.85 MHz) and Spain.

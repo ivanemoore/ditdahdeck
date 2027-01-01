@@ -10,7 +10,7 @@ import { allocation, currentRegion } from './region';
 type UsLicence = 'tech' | 'general' | 'extra';
 export type Licence = UsLicence | 'CA-basic' | 'CA-honours' | 'CA-advanced' | 'GB-foundation' | 'GB-intermediate' | 'GB-full' | 'NZ-new' | 'NZ-general'
   | 'AU-foundation' | 'AU-standard' | 'AU-advanced' | 'JP-1' | 'JP-2' | 'JP-3' | 'JP-4' | 'DE-N' | 'DE-E' | 'DE-A' | 'ZA-B' | 'ZA-A'
-  | 'IN-restricted' | 'IN-general' | 'BR-C' | 'BR-B' | 'BR-A' | 'FR' | 'FR-3' | 'IT-A' | 'ES';
+  | 'IN-restricted' | 'IN-general' | 'BR-C' | 'BR-B' | 'BR-A' | 'FR' | 'FR-3' | 'IT-A' | 'ES' | 'NL-N' | 'NL-F' | 'PL-3' | 'PL-1' | 'PL-1x';
 interface OtherLicence { name: string; who: string; /** Bands below this are off limits (Canada's Basic: above 30 MHz only). */ minHz?: number; /** Ranges off limits. */ notHz?: [number, number][]; /** Only these ranges (Hz), where the licence lists its frequencies. */ onlyHz?: [number, number][]; /** No Morse (Japan's 4th class). */ noCw?: boolean; /** Phone only below this (India's Restricted grade on HF). */ phoneOnlyBelowHz?: number; why?: string; maxW?: number }
 /** Germany's bands from 23 cm up (Klassen E and A). */
 const DE_MICRO: [number, number][] = [[1240e6, 1300e6], [2320e6, 2450e6], [3400e6, 3475e6], [5650e6, 5850e6], [10e9, 10.5e9], [24e9, 24.25e9], [47e9, 47.2e9], [76e9, 81e9],
@@ -87,6 +87,18 @@ const OTHER: Record<Exclude<Licence, UsLicence>, OtherLicence> = {
   'ES': { name: 'Spain', who: 'a Spanish operator', maxW: 1000, why: 'Spain\'s 80 m is 3.5–3.8 MHz, 40 m 7.0–7.2 MHz and 6 m 50–52 MHz',
     onlyHz: [[135.7e3, 137.8e3], [472e3, 479e3], [1.81e6, 2e6], [3.5e6, 3.8e6], [5.3515e6, 5.3665e6], [7e6, 7.2e6], [10.1e6, 10.15e6], [14e6, 14.35e6], [18.068e6, 18.168e6],
       [21e6, 21.45e6], [24.89e6, 24.99e6], [28e6, 29.7e6], [50e6, 52e6], [144e6, 146e6], [430e6, 440e6], ...EU_MICRO] },
+  // Netherlands (RDI, Regeling gebruik van frequentieruimte zonder vergunning en zonder meldingsplicht 2015): N since
+  // the 2021 review has all of 40 m and 10 m and, from 2024, all of 20 m at 100 W PEP, and 2 m and 70 cm at 25 W. F: 400 W.
+  'NL-N': { name: 'Netherlands N (novice)', who: 'an N-registration holder', maxW: 100, why: 'N has 40 m, 20 m and 10 m (100 W PEP), 2 m and 70 cm (25 W)',
+    onlyHz: [[7e6, 7.2e6], [14e6, 14.35e6], [28e6, 29.7e6], [144e6, 146e6], [430e6, 440e6]] },
+  'NL-F': { name: 'Netherlands F (full)', who: 'an F-registration holder', maxW: 400, why: 'F has every band' },
+  // Poland (UKE; Rozporządzenie Ministra Cyfryzacji 2026, poz. 406): category 3 (class C or D certificate) is 100 W on
+  // the bands it lists; category 1 (class A or B) is 500 W on every band, 1500 W with the additional permit.
+  'PL-3': { name: 'Poland category 3 (class C)', who: 'a category 3 operator', maxW: 100, why: 'category 3 has 160 m, 80 m, 40 m, 30 m, 20 m, 17 m, 15 m, 12 m, 10 m, 2 m, 70 cm and 3 cm (no 60 m or 6 m)',
+    onlyHz: [[1.81e6, 2e6], [3.5e6, 3.8e6], [7e6, 7.2e6], [10.1e6, 10.15e6], [14e6, 14.35e6], [18.068e6, 18.168e6], [21e6, 21.45e6], [24.89e6, 24.99e6], [28e6, 29.7e6],
+      [144e6, 146e6], [430e6, 440e6], [10e9, 10.5e9]] },
+  'PL-1': { name: 'Poland category 1 (class A)', who: 'a category 1 operator', maxW: 500, why: 'category 1 has every band at 500 W' },
+  'PL-1x': { name: 'Poland category 1 + additional permit', who: 'a category 1 operator with the additional permit', maxW: 1500, why: 'the additional permit allows up to 1500 W' },
   'JP-4': { name: 'Japan 4th class', who: 'a Japanese 4th class operator', maxW: 10, noCw: true, notHz: [[8e6, 18.2e6]], why: '4th class has no 30 m, 20 m or 17 m (10 W on HF, 20 W above 30 MHz), and no Morse' },
 };
 /** The licences offered in Settings → Station, by country. */
@@ -104,6 +116,8 @@ export const LICENCE_CHOICES: { country: string; ids: Licence[] }[] = [
   { country: 'France', ids: ['FR-3', 'FR'] },
   { country: 'Italy', ids: ['IT-A'] },
   { country: 'Spain', ids: ['ES'] },
+  { country: 'Netherlands', ids: ['NL-N', 'NL-F'] },
+  { country: 'Poland', ids: ['PL-3', 'PL-1', 'PL-1x'] },
 ];
 export const isUsLicence = (l: string | undefined): l is UsLicence => l === 'tech' || l === 'general' || l === 'extra';
 /** A licence's power limit (W), where the licence sets one we know. */

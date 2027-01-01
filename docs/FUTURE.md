@@ -158,9 +158,11 @@ Done Dec 31: Scheduled activation reminders; Backup reminder; Keyboard shortcut 
   overrides first (like tar, minimatch and glob), then check it with npm test and a packaging run for each platform
   (mac, windows, linux) before pushing. Dependabot hadn't flagged it yet.
 - **More countries' licences** (after Dec 30). Canada, the UK, New Zealand, the US Pacific allowance, Australia,
-  Japan, Germany, South Africa, India, Brazil, France, Italy and Spain are done; others still check the band edges only,
-  until each one's segments and power limits are checked against its regulator. Next candidates: Argentina, Mexico,
-  the Netherlands, Poland. Still to add: Italy's classe N (in the law; its bands aren't set yet), per-band power for
+  Japan, Germany, South Africa, India, Brazil, France, Italy, Spain, the Netherlands and Poland are done; others still
+  check the band edges only, until each one's segments and power limits are checked against its regulator. Next
+  candidates: Argentina and Mexico (their class segments are in band-plan annexes published as images: need the current
+  tables), then Belgium, Austria, Switzerland, Sweden. Also to check: the Netherlands' F power (400 W, from the 2012
+  table). Still to add: Italy's classe N (in the law; its bands aren't set yet), per-band power for
   France (250 W on 10 m, 120 W above; only 500 W is checked) and Germany. To check for the ones done: Italy's 6 m
   (50–52 MHz assumed), Spain's 160 m above 1.85 MHz (a yearly authorisation, assumed renewed), Germany's 70 MHz allowance for Klasse A (a yearly Verfügung, assumed still in force) and India's
   Restricted grade on HF (the WPC table lists phone emissions only; old Grade II licensees may also send Morse).

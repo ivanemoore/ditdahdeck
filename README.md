@@ -46,7 +46,7 @@ logbook and uploads, with screenshots. Quick question? See the **[FAQ](docs/FAQ.
   and RIT/XIT. Profiles remember a radio's port, power and audio settings. Optional tuning on band change (at the
   lowest power, then the power goes back) and a power setting per mode for each radio. Band plans and digital
   frequencies for your IARU region, and a check before transmitting outside your band (and, with your licence set,
-  outside your privileges: US, Canada, UK, New Zealand, Australia, Japan, Germany, South Africa, India, Brazil, France, Italy and Spain). **SWR sweep** with a NanoVNA (H4 or
+  outside your privileges: US, Canada, UK, New Zealand, Australia, Japan, Germany, South Africa, India, Brazil, France, Italy, Spain, the Netherlands and Poland). **SWR sweep** with a NanoVNA (H4 or
   F V2, stock firmware or DipStick) over USB: SWR across a band, the best match and the 2:1 range, saved by antenna.
 - **Spots:** POTA, SOTA, WWFF, HOTA, WWBOTA, LLOTA, Tiles on the Air, PARC, GMA, HEMA, DTMBA, JCC, DFCF, IIA, USI, Towers On The Air, WLOTA, ARLHS, WCA, BOTA, PPOTA and more through
   [Spothole](https://spothole.app), plus DX cluster/RBN and [Spotted Ham](https://www.spottedham.com/). Duplicate spots from different sources are merged.
