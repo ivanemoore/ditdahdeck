@@ -227,10 +227,6 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button type="button" class="sm" id="btnNearMe" title="Use GPS to find parks, summits and sites you can activate here">${icon('pin')} What can I activate here?</button>
       <button type="button" class="sm" id="btnMapHere" title="Download the map about 8 km around where you are, so it works if the signal goes">${icon('map')} Save map here</button>
     </div>
-    <div class="row">
-      <label class="chk" title="Every 10 minutes while a reference is set here: thunderstorms in the forecast for your grid (Open-Meteo) and, in the US, National Weather Service thunderstorm and tornado alerts. It's a forecast, not a lightning detector: always watch the sky."><input type="checkbox" id="thOn" /> Warn me of thunderstorms while activating</label>
-      <label class="chk" title="Check even with nothing in 'What I'm activating', e.g. at a home station with an outdoor antenna"><input type="checkbox" id="thAlways" /> Also when not activating</label>
-    </div>
     </div></div>
   ${activateHtml()}
 
@@ -583,6 +579,11 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label style="width:290px" title="Before transmitting, DitDahDeck checks you're inside the band in your region and inside what your licence allows: a US class's CW, data and phone segments; for Canada, the UK, New Zealand, Australia, Japan, Germany, South Africa, India, Brazil, France, Italy, Spain, the Netherlands, Poland, Belgium, Austria, Switzerland, Sweden, Denmark and Finland, the bands (and power) your class may use (and for India's Restricted grade, the modes). Outside them it asks first. Another country: leave it not set, and only your region's band edges are checked.">Licence <select id="sLicence"><option value="">Not set or another country (band edges)</option>${LICENCE_CHOICES.map((g) => `<optgroup label="${g.country}">${g.ids.map((id) => `<option value="${id}">${licenceName(id)}</option>`).join('')}</optgroup>`).join('')}</select></label>
     </div>
     <div id="gridHint" class="gridhint" hidden></div>
+    <h3>Thunderstorm warning</h3>
+    <div class="row">
+      <label title="Every 10 minutes while something is set in What I'm activating (the Activate page): thunderstorms in the forecast for your grid (Open-Meteo) and, in the US, National Weather Service thunderstorm and tornado alerts. It's a forecast, not a lightning detector: always watch the sky."><span><input type="checkbox" id="thOn" /> Warn me of thunderstorms while activating</span></label>
+      <label title="Check even with nothing set to activate, e.g. at a home station with an outdoor antenna"><span><input type="checkbox" id="thAlways" /> Also when not activating</span></label>
+    </div>
     <h3>Self-spotting</h3>
     <div class="row">
       <label class="grow">HOTA integration key <input id="sHotaKey" type="password" placeholder="from cqhota.app → My account" autocomplete="off" /></label>
@@ -612,7 +613,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button type="button" class="sm" id="btnLkTest">Test</button>
     </div>
     <p class="hint" id="lkNote"></p>
-    <label class="chk" title="QSOs logged without internet get no name, QTH or grid. When the connection comes back, DitDahDeck looks those calls up and fills in what's empty (QSOs of the last two weeks; what you typed is kept). Log ⋯ → Fill in missing details does it for any QSOs"><input type="checkbox" id="lkAutoFill" /> Fill in QSOs logged offline once back online</label>
+    <div class="row"><label title="QSOs logged without internet get no name, QTH or grid. When the connection comes back, DitDahDeck looks those calls up and fills in what's empty (QSOs of the last two weeks; what you typed is kept). Log ⋯ → Fill in missing details does it for any QSOs"><span><input type="checkbox" id="lkAutoFill" /> Fill in QSOs logged offline once back online</span></label></div>
     <div class="row lk-qrz">
       <label class="grow">QRZ.com username <input id="lkQrzUser" autocapitalize="characters" autocomplete="off" /></label>
       <label class="grow">QRZ.com password <input id="lkQrzPass" type="password" autocomplete="off" /></label>
@@ -642,7 +643,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <p class="hint">When you start activating a reference, DitDahDeck offers to make a logbook for it (or use the one already made for that reference and day), so the activation's QSOs are kept together. Logbook ⋯ → Logbooks… makes, renames and deletes them.</p>
     <h3>QSO recordings</h3>
     <div class="row">
-      <label class="chk" title="While you're on SSB or CW with the radio connected, its receive audio runs through a buffer; logging an SSB, CW, AM or FM QSO keeps the last seconds with it. Only what comes from the radio: your own voice is in it only if the radio monitors it. Kept on this device only (not synced)."><input type="checkbox" id="qaOn" /> Keep the radio audio with each SSB / CW QSO</label>
+      <label title="While you're on SSB or CW with the radio connected, its receive audio runs through a buffer; logging an SSB, CW, AM or FM QSO keeps the last seconds with it. Only what comes from the radio: your own voice is in it only if the radio monitors it. Kept on this device only (not synced)."><span><input type="checkbox" id="qaOn" /> Keep the radio audio with each SSB / CW QSO</span></label>
       <label>Length <select id="qaSec"><option value="30">30 s</option><option value="60">1 min</option><option value="120">2 min</option></select></label>
       <label title="The oldest recordings are deleted past this">Keep up to (MB) <input id="qaMax" type="number" min="20" max="5000" step="10" /></label>
     </div>
@@ -764,7 +765,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="rotNet">Port <input id="rotPort" type="number" min="1" max="65535" placeholder="4533" /></label>
       <button type="button" id="rotConnect" class="sm">Connect</button>
     </div>
-    <label class="chk" title="Clicking a spot also turns the beam toward that station (when its location is known)"><input type="checkbox" id="rotFollow" /> Point the beam at a spot when I click it</label>
+    <div class="row"><label title="Clicking a spot also turns the beam toward that station (when its location is known)"><span><input type="checkbox" id="rotFollow" /> Point the beam at a spot when I click it</span></label></div>
     <p class="hint" id="rotNote">Once connected, the beam's heading shows at the top (⟲). Click it to turn to a bearing, the station you're working (short or long path), or to stop. A call's details (click a call) have Point beam too.</p>
     <h3>CW keyer</h3>
     <div class="row">

@@ -21,7 +21,7 @@ import { toUnit } from '../units';
 import { icon } from './icons';
 import { addToHistory, clearHistory, loadHistory, saveHistory, type History } from '../log/history';
 import { activationGroups, type ActGroup } from '../actfiles';
-import { isAndroid, notify as phoneNotify, shareFiles } from '../android';
+import { isAndroid, notify as phoneNotify, shareBinary, shareFiles } from '../android';
 import { contestQsos, entriesBetween, type CalEntry } from '../calendar';
 import { newEvent, type EventDef } from '../events';
 import { adifToQso, parseAdif } from '../log/adif';
@@ -849,6 +849,12 @@ async function playRecording(id: string) {
   const name = `${q?.call ?? 'qso'}-${(q?.timeOn ?? '').slice(0, 16).replace(/[-:T]/g, '')}.wav`.replace(/[^A-Za-z0-9._-]/g, '_');
   bar.innerHTML = `<span><b>${esc(q?.call ?? '')}</b> ${esc((q?.timeOn ?? '').slice(0, 16).replace('T', ' '))}z ${esc(q?.mode ?? '')}</span>
     <audio controls autoplay src="${playUrl}"></audio><a class="btn sm" href="${playUrl}" download="${esc(name)}">Save</a><button type="button" class="sm" data-qa="x" aria-label="Close">✕</button>`;
+  // The Android app's web view ignores download links: there, Save goes through the share sheet (Files, Drive, email…).
+  if (isAndroid()) bar.querySelector('a[download]')!.addEventListener('click', (e) => {
+    e.preventDefault();
+    let bin = ''; for (let i = 0; i < wav.length; i += 0x8000) bin += String.fromCharCode(...wav.subarray(i, i + 0x8000));
+    void shareBinary(name, btoa(bin), 'audio/wav').catch((er) => D.flash((er as Error).message, true));
+  });
   bar.querySelector('[data-qa=x]')!.addEventListener('click', () => { bar.remove(); URL.revokeObjectURL(playUrl); playUrl = ''; });
   document.body.append(bar);
 }
@@ -905,10 +911,11 @@ async function runFill(list: Qso[], quiet: boolean) {
   filling = true;
   const changed: Qso[] = [];
   try {
-    if (!quiet) D.remember(`Filled in details for ${list.length} QSO${list.length === 1 ? '' : 's'}`, list.some(isImportedQso));
     const r = await fillMissing(list, lookForFill, (q) => changed.push(q), {
       gapMs: 350, onStep: (i, n) => { if (!quiet) $('#logHint').textContent = `Looking up ${i} of ${n}…`; },
     });
+    // Undo only when something was filled (the "looked up" marks alone aren't worth an Undo step).
+    if (!quiet && r.filled) D.remember(`Filled in details for ${r.filled} QSO${r.filled === 1 ? '' : 's'}`, list.some(isImportedQso));
     putBack(changed);
     const msg = r.filled ? `Filled in details for ${r.filled} QSO${r.filled === 1 ? '' : 's'}` : 'Nothing new to fill in';
     const more = [r.notFound ? `${r.notFound} not in the callbook` : '', r.stopped ? 'stopped: can\'t reach the callbook (offline?)' : r.failed ? `${r.failed} couldn't be looked up` : ''].filter(Boolean).join(' · ');

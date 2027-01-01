@@ -1013,6 +1013,8 @@ let recStarting = false;
 setInterval(async () => {
   const c = settings.qsoAudio ?? defaultQsoAudio();
   const want = c.on && !settings.ft8Mode && st.connected;
+  // A new length needs a new buffer (a longer one would only fill the old length).
+  if (recUse && recRing && recRing.seconds !== c.seconds + 5) { recUse.release(); recUse = null; recRing = null; }
   if (!want) { if (recUse) { recUse.release(); recUse = null; recRing = null; } return; }
   if (recUse || recStarting) return;
   recStarting = true;
@@ -1519,7 +1521,7 @@ function syncLogBar(...a: Parameters<logbarUiT['syncLogBar']>): ReturnType<logba
 function updateQInfo(...a: Parameters<logbarUiT['updateQInfo']>): ReturnType<logbarUiT['updateQInfo']> { return logbarUi.updateQInfo(...a); }
 // logbookpane: src/ui/logbookpane.ts
 type logbookpaneUiT = ReturnType<typeof initLogbookPane>;
-if (!DEV_DEMO || new URLSearchParams(location.search).has("thunder")) initThunder({ settings, log: (d, t) => log(d, t) });
+initThunder({ settings, log: (d, t) => log(d, t), live: !DEV_DEMO || new URLSearchParams(location.search).has('thunder') });
 rotatorUi = initRotator({
   settings, flash, log: (dir, m) => log(dir, m),
   target: () => {
@@ -2448,6 +2450,7 @@ dlgLog.addEventListener('close', async () => {
   if (editId) {
     const id = editId; editId = null;
     const mg = ($('#lqMyGrid') as HTMLInputElement).value.trim();
+    if (mg && !validGrid(mg)) flash(`My grid "${mg}" isn't a grid (like DM43 or DM43cf): the rest was saved, my grid left as it was`, true);
     await updateQso(id, f, mg ? validGrid(mg) || undefined : '');
     renderSpots(); return;
   }

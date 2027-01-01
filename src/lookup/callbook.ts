@@ -181,6 +181,7 @@ export const clearCallbookSession = () => { qrzKey = ''; hqToken = ''; };
 /** Base callsign for lookups: strips /P, /QRP, /M and country prefixes like VE3/ or /7. */
 export function baseCall(call: string): string {
   const parts = call.toUpperCase().split('/').filter(Boolean);
+  if (!parts.length) return ''; // no call (not set yet, or cleared): '' rather than undefined
   if (parts.length === 1) return parts[0];
   return parts.reduce((a, b) => (b.length > a.length && /\d/.test(b) && /[A-Z]/.test(b) ? b : a), parts[0]);
 }

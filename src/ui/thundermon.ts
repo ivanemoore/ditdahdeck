@@ -1,5 +1,5 @@
 // Thunderstorm warning while activating (thunder.ts has the sources and wording). Checks every 10 minutes while a
-// reference is set in "What I'm activating" (or always, if chosen), online, with a grid. A bar shows the warning;
+// reference is set in "What I'm activating" on the Activate page (or always, if chosen), online, with a grid. A bar shows the warning;
 // the same warning isn't shown again once dismissed.
 import { activeRefs, save, type Settings } from '../settings';
 import { gridToLatLon } from '../geo';
@@ -9,7 +9,8 @@ export interface ThunderSettings { on: boolean; always: boolean }
 export const defaultThunder = (): ThunderSettings => ({ on: true, always: false });
 const EVERY = 10 * 60_000;
 
-export function initThunder(D: { settings: Settings; log: (dir: 'err' | 'info', t: string) => void; fetchJson?: (url: string) => Promise<unknown> }) {
+/** `live`: false in the demo (the settings work, nothing is fetched). */
+export function initThunder(D: { settings: Settings; log: (dir: 'err' | 'info', t: string) => void; fetchJson?: (url: string) => Promise<unknown>; live?: boolean }) {
   const get = D.fetchJson ?? (async (url: string) => {
     const r = await fetch(url, { headers: { Accept: 'application/geo+json, application/json' } });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -40,9 +41,12 @@ export function initThunder(D: { settings: Settings; log: (dir: 'err' | 'info', 
   }
 
   async function check(force = false) {
+    if (D.live === false) return;
     const c = cfg();
     const ll = gridToLatLon(D.settings.myGrid);
-    if (!c.on || !ll || (!c.always && !activeRefs(D.settings).length) || (typeof navigator !== 'undefined' && navigator.onLine === false)) { if (!c.on) show(null); return; }
+    // Not checking (off, no grid, not activating): no old warning either. Offline: the last one stays.
+    if (!c.on || !ll || (!c.always && !activeRefs(D.settings).length)) { show(null); last = 0; return; }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     if (!force && Date.now() - last < EVERY - 5000) return;
     last = Date.now();
     const [lat, lon] = ll;
@@ -54,7 +58,7 @@ export function initThunder(D: { settings: Settings; log: (dir: 'err' | 'info', 
     show(thunderMessage(f, alerts));
   }
 
-  // Settings: Station → What I'm activating.
+  // Settings → Station → Thunderstorm warning.
   const on = document.getElementById('thOn') as HTMLInputElement | null;
   const always = document.getElementById('thAlways') as HTMLInputElement | null;
   const fill = () => { const c = cfg(); if (on) on.checked = c.on; if (always) { always.checked = c.always; always.disabled = !c.on; } };

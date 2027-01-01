@@ -23,6 +23,8 @@ export const DEVICE_KEYS = new Set([
   // The waterfall's sound card is a device id that only means something on this computer (another one's id, or
   // "default", made the Mac listen to its own microphone).
   'waterfall',
+  // The rotator is the shack's (a phone would try its host), and QSO recordings stay on the device that made them.
+  'rotator', 'qsoAudio',
 ]);
 
 /** Other saved lists that are shared, and how two copies combine. */

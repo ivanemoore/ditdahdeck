@@ -1,8 +1,9 @@
 // Rotator control (Jan 2027): rotctld and GS-232 over a fake link, bearings from my grid, parsing.
 import assert from 'node:assert/strict';
-import { beamTo, Gs232Rotator, gs232Turn, longPath, normAz, parseGs232, RotctldRotator } from '../src/rotator';
+import { azGap, beamTo, Gs232Rotator, gs232Turn, longPath, normAz, parseGs232, RotctldRotator } from '../src/rotator';
 import { SimRotctld } from '../src/transport/sim-rotator';
 import type { Transport } from '../src/radio/types';
+import { publicSettings } from '../src/sync/state';
 
 assert.equal(normAz(-10), 350); assert.equal(normAz(360), 0); assert.equal(normAz(725.4), 5);
 assert.equal(longPath(45), 225); assert.equal(longPath(300), 120);
@@ -37,5 +38,12 @@ assert.equal(gs232Turn(5), 'M005'); assert.equal(gs232Turn(360), 'M000');
   assert.equal(await g.azimuth(), 271);
   await g.turnTo(33); await g.stop();
   assert.deepEqual(sent, ['C\r', 'M033\r', 'S\r']);
+}
+// Review (Jan 2027): "turning to 0°" stayed up at 359°; the rotator (and QSO recordings) synced to other devices.
+assert.equal(azGap(359, 0), 1); assert.equal(azGap(10, 350), 20); assert.equal(azGap(90, 270), 180); assert.equal(azGap(361, 1), 0);
+{
+  const pub = publicSettings({ myCall: 'N0CALL', rotator: { kind: 'rotctld', host: 'shack-pi', port: 4533 }, qsoAudio: { on: true, seconds: 60, maxMb: 250 }, thunder: { on: true, always: false } });
+  assert.ok(!('rotator' in pub) && !('qsoAudio' in pub), 'rotator and recordings stay on this device');
+  assert.ok('thunder' in pub && 'myCall' in pub);
 }
 console.log('PASS  rotator: rotctld and GS-232 commands, headings, short and long path from my grid');

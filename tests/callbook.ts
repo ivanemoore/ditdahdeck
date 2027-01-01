@@ -10,6 +10,7 @@ let route: (url: string, init?: any) => { status: number; body: string } = () =>
 g.fetch = async (url: string, init?: any) => { calls.push({ url, init }); const r = route(url, init); return { status: r.status, ok: r.status < 300, text: async () => r.body }; };
 const none = { qrzUser: '', qrzPass: '', hamqthUser: '', hamqthPass: '', hamqthKey: '' };
 
+ok(baseCall('') === '' && baseCall('/') === '', 'no call: empty, not undefined (Jan 2027: the activation strip crashed with the callsign cleared)');
 ok(baseCall('K7STY/P') === 'K7STY' && baseCall('VE3/K7STY') === 'K7STY' && baseCall('W1AW/7') === 'W1AW', 'base call strips prefixes/suffixes');
 
 route = () => ({ status: 200, body: '{"call": "K7STY", "home_call": "K7STY", "name": "Ivan E Moore, II", "qth": "Chandler", "grid": "DM43CF", "latitude": 33.235041, "longitude": -111.807191, "country": "United States of America"}' });

@@ -357,7 +357,8 @@ another; both are kept per radio profile (make a profile for your portable setup
 its commands (9600 baud), then **Connect**. A heading button appears on the toolbar: click it to type a bearing and
 **Turn**, to point at the call in the log bar (short or long path, worked out from your grid and theirs), or **Stop**.
 A callsign card has **Point beam** and **Long path**, and with **Follow spots** on, clicking a spot turns the beam to
-it. rotctld reconnects by itself when DitDahDeck starts.
+it. DitDahDeck connects to rotctld by itself when it starts (if rotctld isn't running then, it notes it in the log:
+press Connect once it is). The rotator settings stay on this device; they don't sync to your phone.
 
 ### How DitDahDeck talks to the radio
 
@@ -1181,7 +1182,8 @@ in Settings → Logging → Logbooks).
 
 **QSO recordings** (Settings → Logging → QSO recordings, off by default): while you're on SSB or CW with the radio
 connected, its receive audio runs through a buffer, and logging an SSB, CW, AM or FM QSO keeps the last 30 seconds,
-1 or 2 minutes with it. The QSO gets a ▶ in the logbook: click it to listen, or **Save** for a WAV file. It's the
+1 or 2 minutes with it. The QSO gets a ▶ in the logbook: click it to listen, or **Save** for a WAV file (on a phone,
+Save opens the share sheet: Files, Drive, email). It's the
 radio's audio only (your own voice only if the radio monitors it). Recordings stay on this device (they don't sync)
 and the oldest are deleted past the size you set; deleting a QSO deletes its recording the next time the app starts.
 
@@ -1341,12 +1343,13 @@ opens it again.
 - **USB drops:** with **Reconnect by itself if the USB connection drops** on (Settings → Radio, on by default), the
   app opens the radio again when it comes back, and un-keys it. After three drops in 90 seconds it stops and asks
   you to check the cable.
-- **Thunderstorm warning:** while something is set in **What I'm activating** (Settings → Station), DitDahDeck
+- **Thunderstorm warning** (Settings → Station → Thunderstorm warning, on by default): while something is set in
+  **What I'm activating** on the Activate page, DitDahDeck
   checks every 10 minutes for thunderstorms in the forecast for your grid (Open-Meteo: now, or within the next two
   hours) and, in the US, National Weather Service thunderstorm and tornado warnings, watches and lightning
   statements. A bar says what's coming and from whom; **OK** hides it until a new warning. It needs internet and
-  it's a forecast, not a lightning detector, so keep watching the sky. Turn it off there, or tick **Also when not
-  activating** for a home station with an outdoor antenna.
+  it's a forecast, not a lightning detector, so keep watching the sky. Turn it off in Settings, or tick **Also when
+  not activating** for a home station with an outdoor antenna.
 - **Satellites** (**Sats** on the toolbar, shown when the radio has 2 m or 70 cm, for example a UV-K5 set up as
   "Other radio"): FM satellite passes over your grid in the next day (ISS, SO-50, AO-27, LilacSat-2). Click a pass
   for its sky track and five pairs of listen/send frequencies, Doppler-corrected and rounded to 5 kHz steps, to save

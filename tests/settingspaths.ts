@@ -47,6 +47,8 @@ const OTHER = /WSJT|JS8Call|fldigi|macOS|System Settings|Android|Windows|iPhone|
 // Old names kept on purpose in the changelog (it records what things were called then).
 const HISTORY = /^CHANGELOG\.md$/;
 
+/** Moved out of Settings: [name, where it is now]. "What I'm activating" moved to the Activate page (Dec 2026). */
+const NOT_IN_SETTINGS: [string, string][] = [["what i'm activating", 'on the Activate page']];
 let checked = 0;
 for (const f of files) {
   const text = read(f);
@@ -55,7 +57,7 @@ for (const f of files) {
     for (const m of line.matchAll(/Settings → ([^→\n]+?)(?: → ([^→\n]+))?(?=$|[).,;:"'`<*\]]| (?:to|and|if|for|is|has|shows|sets|lists|goes|must|can|says|first|too|before|on|or|so|until|then|where|when|with|in)\b)/g)) {
       const context = lines.slice(Math.max(0, n - 1), n + 2).join(' ');
       if (OTHER.test(m[0]) || OTHER.test(context.slice(Math.max(0, context.indexOf(m[0]) - 80), context.indexOf(m[0])))) continue;
-      if (HISTORY.test(f) && !/## Next version/.test(text.slice(0, text.indexOf(line)).split('\n## ').slice(-1)[0] ?? '')) continue;
+      if (HISTORY.test(f) && !/^(Next version|Unreleased)\b/.test(text.slice(0, text.indexOf(line)).split('\n## ').slice(-1)[0] ?? '')) continue;
       const a = clean(m[1]).replace(/\*+/g, '').toLowerCase();
       const page = pages.find((p) => a.startsWith(p.label) || p.label.startsWith(a.split(' ')[0] + ' ') && a.split(' ')[0].length > 3 || p.label === a.split(' ')[0]);
       const where = `${f}:${n + 1} "${m[0].trim()}"`;
@@ -72,6 +74,9 @@ for (const f of files) {
       // The longest known section or field the text starts with.
       const sec = [...sections.keys()].filter((s) => b.startsWith(s)).sort((x, y) => y.length - x.length)[0];
       if (sec) { const on = sections.get(sec)!; if (on !== page.id) ok(false, `${where}: "${sec}" is on the ${SETTINGS_PAGES.find((p) => p.id === on)?.label} page, not ${SETTINGS_PAGES.find((p) => p.id === page.id)?.label}`); continue; }
+      // Sections that moved out of Settings (their names still appear elsewhere in the app, so the field check passes them).
+      const moved = NOT_IN_SETTINGS.find(([n]) => b.startsWith(n));
+      if (moved) { ok(false, `${where}: "${m[2].trim()}" isn't in Settings any more: it's ${moved[1]}`); continue; }
       const fld = [...fields].some((x) => x.length > 2 && b.startsWith(x));
       if (!fld) ok(false, `${where}: no section or setting called "${m[2].trim()}" in Settings`);
     }

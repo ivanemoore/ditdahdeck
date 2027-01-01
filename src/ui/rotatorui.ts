@@ -1,6 +1,6 @@
 // Rotator: Settings → Radio → Rotator, the heading button at the top (⟲ 123°) and its menu, and point() for the
 // call details and clicked spots (Jan 2027). The protocol side is in ../rotator.ts.
-import { beamTo, defaultRotator, Gs232Rotator, longPath, normAz, RotctldRotator, type Rotator, type RotatorSettings } from '../rotator';
+import { azGap, beamTo, defaultRotator, Gs232Rotator, longPath, normAz, RotctldRotator, type Rotator, type RotatorSettings } from '../rotator';
 import { canTcp, pickSerial, TcpTransport } from '../platform';
 import { save, type Settings } from '../settings';
 import { SimRotctld } from '../transport/sim-rotator';
@@ -28,7 +28,7 @@ export function initRotator(d: RotatorDeps) {
 
   function paint() {
     btn.hidden = !rot;
-    const arrive = goal !== null && az !== null && Math.abs(normAz(az) - goal) > 2;
+    const arrive = goal !== null && az !== null && azGap(az, goal) > 2;
     btn.textContent = `⟲ ${az === null ? '—' : `${Math.round(az)}°`}${arrive ? ` → ${goal}°` : ''}`;
     btn.title = rot ? `${rot.label}: heading ${az === null ? 'unknown' : `${Math.round(az)}°`}${arrive ? `, turning to ${goal}° (${goalLabel})` : ''}. Click to turn or stop` : '';
     const c = document.getElementById('rotConnect'); if (c) c.textContent = rot ? 'Disconnect' : 'Connect';
@@ -36,11 +36,12 @@ export function initRotator(d: RotatorDeps) {
   async function read() {
     if (!rot) return;
     try { az = await rot.azimuth(); } catch { az = null; }
-    if (goal !== null && az !== null && Math.abs(normAz(az) - goal) <= 2) goal = null;
+    if (goal !== null && az !== null && azGap(az, goal) <= 2) goal = null;
     paint();
   }
 
-  async function connect() {
+  /** `quiet`: the automatic try at start-up (a line in the log, not an error, if rotctld isn't running). */
+  async function connect(quiet = false) {
     const c = cfg();
     if (c.kind === 'none') { d.flash('Choose a rotator in Settings → Radio → Rotator first', true); return false; }
     await disconnect();
@@ -52,11 +53,12 @@ export function initRotator(d: RotatorDeps) {
         const t = sim ? new SimRotctld() : new TcpTransport(c.host || 'localhost', c.port || 4533);
         await t.open();
         r = new RotctldRotator(t);
-        t.onClose = () => { if (rot === r) { rot = null; d.flash('The rotator connection closed', true); stopPoll(); paint(); } };
+        t.onClose = () => lost(r);
       } else {
         const t = await pickSerial({ baudRate: 9600, stopBits: 1 });
         await t.open();
         r = new Gs232Rotator(t);
+        t.onClose = () => lost(r); // unplugged
       }
       const first = await r.azimuth();
       rot = r; az = first;
@@ -65,10 +67,12 @@ export function initRotator(d: RotatorDeps) {
       paint();
       return true;
     } catch (e) {
-      d.flash(`Couldn't connect to the rotator: ${(e as Error).message}`, true);
+      const m = `Couldn't connect to the rotator: ${(e as Error).message}`;
+      if (quiet) d.log('info', `${m} (Settings → Radio → Rotator → Connect to try again)`); else d.flash(m, true);
       return false;
     }
   }
+  function lost(r: Rotator) { if (rot === r) { rot = null; az = null; goal = null; d.flash('The rotator connection closed', true); stopPoll(); paint(); } }
   function stopPoll() { if (poll) clearInterval(poll); poll = null; }
   async function disconnect() {
     stopPoll();
@@ -114,7 +118,7 @@ export function initRotator(d: RotatorDeps) {
       <button type="button" data-r="off">Disconnect</button>`;
     document.body.append(menu);
     const r = btn.getBoundingClientRect();
-    menu.style.cssText = `position:fixed;top:${Math.round(r.bottom + 4)}px;left:${Math.round(Math.max(4, Math.min(innerWidth - 260, r.left)))}px;z-index:60;min-width:220px`;
+    menu.style.cssText = `position:fixed;top:${Math.round(r.bottom + 4)}px;left:${Math.round(Math.max(4, Math.min(innerWidth - 284, r.left)))}px`;
     const inp = menu.querySelector<HTMLInputElement>('.rotAz')!;
     inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); menu!.querySelector<HTMLElement>('[data-r=go]')!.click(); } });
     menu.addEventListener('click', (ev) => {
@@ -159,7 +163,7 @@ export function initRotator(d: RotatorDeps) {
   document.getElementById('rotConnect')?.addEventListener('click', () => { readForm(); void (rot ? disconnect() : connect()); });
 
   // Connect by itself at start-up when a network rotator is set (a serial one needs the port chosen).
-  if (cfg().kind === 'rotctld' && canTcp() && !navigator.webdriver) setTimeout(() => void connect(), 4000);
+  if (cfg().kind === 'rotctld' && canTcp() && !navigator.webdriver) setTimeout(() => void connect(true), 4000);
 
   setCallCardBeam({ connected: () => !!rot, point: (deg, label) => void point(deg, label) });
 

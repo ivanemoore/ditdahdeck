@@ -129,7 +129,10 @@ function openSettings(page?: string, section?: string) {
   if (page) D.settingsNav?.goTo(page, section); else D.settingsNav?.showPage(D.settings.settingsTab);
 }
 /** Put the current settings into the form's fields. */
+/** The form has been filled from the settings at least once (until then there's nothing in it to apply). */
+let formFilled = false;
 function fillSettingsForm() {
+  formFilled = true;
   { const ph = D.settings.phone;
     inp('#phKeep').checked = ph.keepRunning; inp('#phUnkey').checked = ph.unkeyOnBackground; ($('#phSaver') as HTMLSelectElement).value = ph.batterySaver;
     inp('#phTabs').checked = ph.tabs; inp('#phHaptic').checked = ph.haptics; inp('#phNear').checked = ph.nearbyOnActivate; inp('#phBt').checked = ph.useBluetooth;
@@ -318,12 +321,14 @@ let settingsApplyT: ReturnType<typeof setTimeout> | undefined;
 let settingsApplying = false;
 dlg.querySelector('form')!.addEventListener('change', (e) => {
   const t = e.target as HTMLElement;
-  if (settingsApplying || t.closest('.ssearch') || !t.closest('.ssec')) return;
+  // Not before the form has been filled from the settings: reading an empty form would save blanks (Jan 2027 review:
+  // a box changed from outside the open window cleared the callsign).
+  if (settingsApplying || !formFilled || t.closest('.ssearch') || !t.closest('.ssec')) return;
   clearTimeout(settingsApplyT);
   settingsApplyT = setTimeout(() => { applySettingsForm(false); D.settingsNav?.saved(); }, 350);
 });
 dlg.addEventListener('close', () => {
-  clearTimeout(settingsApplyT); applySettingsForm(true);
+  clearTimeout(settingsApplyT); if (formFilled) applySettingsForm(true);
   // A new grid: offer it to the QSOs just logged under the old one (logged before the location was set).
   if (gridAtOpen !== null && D.settings.myGrid && D.settings.myGrid.toUpperCase() !== gridAtOpen.toUpperCase()) D.offerGridFix?.(gridAtOpen);
   gridAtOpen = null;

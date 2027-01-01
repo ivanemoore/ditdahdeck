@@ -106,6 +106,13 @@ screenshots (the names are `js8`, `activate`, `trip` and `schedules`).
 | CAT log: repeated polls hidden, key and un-key (TX0 / TX1 / RX, Icom 1C 00) always shown | `tests/catlog.ts` | Jan 2027 (K7STY's diagnostics: TX1 at 01:15 on 14.080 with no TX0 after it, though the radio stopped on time) |
 | Rotator: bearings short and long path from grids, GS-232 replies, rotctld and GS-232 commands; in the app, the simulated rotctld turns to 30° from the heading menu | `tests/rotator.ts`, `tests/browser.ts` | Jan 2027 (new) |
 | **Manual:** with rotctld (e.g. `rotctld -m 1` dummy, then a real rotator) and a GS-232 controller: Turn, Point beam from a callsign card, Follow on a spot click, Stop | rotator | Jan 2027 |
+| Rotator "turning to" ends at 0° from 359° (the short way round); rotator and QSO recording settings stay on their device (not synced) | `tests/rotator.ts` | Jan 2027 (review: a phone would have tried the shack's rotctld) |
+| **Manual:** rotctld not running at start-up: one line in the log, no error; unplug a GS-232 interface: "The rotator connection closed" and the heading button goes | rotator | Jan 2027 (review) |
+| A Settings box changed before the window has been opened saves nothing else (the form is empty until filled); no callsign doesn't crash the activation strip | `tests/browser.ts`, `tests/callbook.ts` | Jan 2027 (review: clicking the thunderstorm box from outside the window cleared the callsign and threw two errors) |
+| Every Settings checkbox uses a layout the stylesheet has (no unstyled classes) | `tests/settingscheckboxes.ts` | Jan 2027 (review: four new checkboxes sat alone mid-line, their words underneath) |
+| "Settings → …" paths in the Unreleased part of the changelog are checked too; names moved out of Settings ("What I'm activating") fail | `tests/settingspaths.ts` | Jan 2027 (review: the changelog was never checked, and "Settings → Station → What I'm activating" passed) |
+| The rotator menu is narrow and above the map's controls; the thunderstorm setting is in Settings and shows what's saved | `tests/browser.ts` | Jan 2027 (review: the menu stretched across the window with the map's zoom buttons showing through) |
+| **Manual:** Thunderstorm warning shown, then empty "What I'm activating": the bar goes at the next check | app | Jan 2027 (review: it stayed) |
 | Thunderstorm warning: thunder codes now or within two hours, NWS warnings before watches, never claims a strike; in the app, off does nothing, on while activating shows the forecast warning, OK hides it | `tests/thunder.ts`, `tests/browser.ts` | Jan 2027 (new) |
 
 ## Audio
@@ -113,6 +120,9 @@ screenshots (the names are `js8`, `activate`, `trip` and `schedules`).
 | Check | How | Caught |
 |---|---|---|
 | QSO recordings: the ring keeps the last seconds at 8 kHz from 48 and 44.1 kHz, the WAV header is right, the oldest recordings go first past the limit | `tests/qsoaudio.ts` | Jan 2027 (new) |
+| **Manual:** recordings at 1 min, change to 2 min, wait 2 min, log: the recording is 2 min long (the buffer is rebuilt) | radio | Jan 2027 (review: it stayed 65 s) |
+| **Manual (Android):** a recording's Save opens the share sheet (Files, Drive) and the WAV plays from there | phone | Jan 2027 (review: download links do nothing in the app) |
+| **Manual:** Edit QSO with My grid "DM4" says it isn't a grid and saves the rest; Fill in missing details with nothing found adds no Undo step | app | Jan 2027 (review) |
 | **Manual:** recordings on, log an SSB QSO after a minute of receive: ▶ in the logbook plays it, Save gives a WAV; FT8 QSOs get none | radio | Jan 2027 |
 | **Manual:** start the Mac app with the FT-710's USB audio as the input and watch for 5 minutes: no drop-outs, no "audio reopened" lines in the log | On the bench | Dec 2026: a change to move off the default input made the FT-710's audio drop every 1–2 s (reverted) |
 | Starting with the radio off logs "The radio's sound card isn't connected…" as a note, not an error | `tests/micfallback.ts` | Dec 2026: shown as an error in the Mac diagnostics |

@@ -1045,6 +1045,9 @@ async function main() {
       await pg.evaluate("document.getElementById('rotConnect')?.click()"); await pg.waitForTimeout(1200);
       ok(await pg.isVisible('#btnRot'), 'Rotator connected: the heading button shows');
       await pg.click('#btnRot'); await pg.waitForTimeout(200);
+      // Review (Jan 2027): the menu stretched across the window and the map's zoom buttons showed through it.
+      const rm = await pg.evaluate(() => { const m = document.querySelector('.rotmenu')!; const b = m.getBoundingClientRect(); const pts = [[b.right - 10, b.top + 20], [b.left + b.width / 2, b.bottom - 10]]; return { w: b.width, top: pts.every(([x, y]) => m.contains(document.elementFromPoint(x, y))) }; });
+      ok(rm.w <= 320 && rm.top, `the rotator menu is narrow and on top of the map (${Math.round(rm.w)} px, on top: ${rm.top})`);
       await pg.fill('.rotmenu input', '30'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(400);
       const target = await pg.evaluate('(globalThis).__simRot?.target');
       ok(target === 30, `Turn 30 sends the rotator to 30° (${target})`);
@@ -1054,7 +1057,9 @@ async function main() {
       await pg.route('https://api.weather.gov/**', (r) => r.fulfill({ contentType: 'application/geo+json', body: JSON.stringify({ features: [] }) }));
       await pg.goto(`${URL}&thunder`); await pg.waitForTimeout(1200);
       ok(!(await pg.isVisible('.thunderbar')), 'Thunderstorm warning off: no check');
+      ok(await pg.evaluate(() => !!document.querySelector('#dlgSettings #thOn') && !(document.getElementById('thOn') as HTMLInputElement).checked), 'the thunderstorm setting is in the Settings window and shows what is saved (off)');
       await pg.evaluate("document.getElementById('thOn').click()"); await pg.waitForTimeout(800);
+      ok(await pg.evaluate(() => JSON.parse(localStorage.getItem('ditdahdeck.settings.v1') ?? '{}').myCall) === 'K7STY', 'a Settings box changed before the window was opened saves nothing else (the callsign stays)');
       ok(/Thunderstorms are forecast at your location now/.test((await pg.textContent('.thunderbar').catch(() => '')) ?? ''), 'Thunderstorm warning on while activating: the forecast warning shows');
       await pg.click('.thunderbar button'); await pg.waitForTimeout(200);
       ok(!(await pg.isVisible('.thunderbar')), 'OK hides the warning');

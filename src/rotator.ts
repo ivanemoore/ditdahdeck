@@ -24,6 +24,8 @@ export interface Rotator {
 
 /** 0 ≤ az < 360, whole degrees. */
 export const normAz = (az: number) => Math.round(((az % 360) + 360) % 360) % 360;
+/** How far apart two headings are, the short way round (0–180). */
+export const azGap = (a: number, b: number) => { const d = Math.abs(normAz(a) - normAz(b)); return Math.min(d, 360 - d); };
 /** The long-path bearing. */
 export const longPath = (az: number) => normAz(az + 180);
 

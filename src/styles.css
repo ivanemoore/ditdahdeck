@@ -2394,7 +2394,9 @@ dialog label.ck input[type=checkbox] { width: auto; margin: 0; flex: none; }
 .lqedit { align-items: flex-end; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
 .lqedit label.gr input { width: 7.5em; }
 /* Rotator (Jan 2027): the heading menu under the ⟲ button, and Point beam in a call's details. */
-.rotmenu { display: flex; flex-direction: column; gap: 2px; padding: 8px; }
+/* Fixed under the ⟲ button, above the map's own controls (Leaflet's are at 1000), not stretched by .pmenu's right: 0. */
+.rotmenu { display: flex; flex-direction: column; gap: 2px; padding: 8px; right: auto; width: 280px; min-width: 0; z-index: 3000; }
+.rotmenu button.primary { background: var(--good); color: #052; font-weight: 700; text-align: center; padding: 0 14px; }
 .rotmenu .rotgo { gap: 6px; flex-wrap: nowrap; margin-bottom: 4px; }
 .rotmenu .rotAz { width: 7em; }
 .cc-beam { gap: 6px; margin-top: 8px; }

@@ -25,7 +25,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
 /** `hideOn`: platforms where the section is left out (the desktop app has no phone settings; only it has desktop ones). */
 export const SECTION_PLACES: { match: RegExp; page: string; title?: string; reset?: boolean; hideOn?: string[] }[] = [
   { match: /^My station/, page: 'station' },
-  { match: /^What I'm activating/, page: 'station' },
+  { match: /^Thunderstorm warning/, page: 'station' },
   { match: /^Radio profiles/, page: 'radio' },
   { match: /^Radio$/, page: 'radio', title: 'Connection' },
   { match: /^Audio/, page: 'radio', reset: true },
