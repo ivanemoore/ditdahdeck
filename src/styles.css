@@ -105,6 +105,9 @@ select.oob { border-color: var(--bad); color: var(--bad-text); }
 .map-pane { display: grid; grid-template-rows: minmax(0, 1fr); border-left: 1px solid var(--line); min-height: 0; overflow: hidden; }
 .view-map { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
 .view-log { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; background: var(--panel); }
+/* One column no wider than the pane: with the grid's default (auto) column, the open Filters row's controls made it wider
+   than its space, and the header's buttons, the filters and the log's right side went off the window (Jan 2027). */
+.view-log { grid-template-columns: minmax(0, 1fr); }
 .pane-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .pane-head .sm { padding: 4px 8px; font-size: 13px; }
 #map { min-height: 200px; background: var(--bg2); }
@@ -949,7 +952,7 @@ body.resizing-x iframe, body.resizing-x .leaflet-container { pointer-events: non
 .view-log { grid-template-rows: auto auto auto minmax(0, 1fr); }
 .logfilt { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 5px 10px; border-bottom: 1px solid var(--line); background: var(--panel3); }
 .logfilt input { width: 110px; min-width: 0; flex: 1 1 90px; }
-.logfilt select { flex: 0 1 auto; }
+.logfilt select { flex: 0 1 auto; min-width: 0; max-width: 100%; } /* the logbook menu lists long logbook names: never wider than the row */
 .logfilt .on, #lfDupes.on { background: var(--warn); color: #241a00; border-color: var(--warn); }
 .dupnote { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 10px; font-size: 12px; background: color-mix(in srgb, var(--warn) 14%, var(--panel)); border-bottom: 1px solid var(--line); }
 .pmh { font: 600 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); padding: 6px 10px 2px; }
@@ -1101,6 +1104,9 @@ button.on .pill { background: #111; color: var(--accent); }
 /* Logbook below the map */
 .map-pane.dual.stack { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(120px, var(--maplog-v, 50%)) minmax(160px, 1fr); }
 .map-pane.dual.stack > .view-log { border-left: 0; border-top: 1px solid var(--line); }
+/* Too narrow for both at their usual widths (mappane.ts): side by side still (stacking hid the logbook below the
+   bottom of a phone on its side), the map giving up room so the logbook gets 60% and nothing runs off the edge. */
+.map-pane.dual.narrowdual:not(.stack) { grid-template-columns: minmax(150px, 40%) minmax(0, 1fr); } /* 150 px keeps the map's Heard me button whole */
 .map-pane.dual.stack > .view-log > .sp-left, .map-pane:not(.stack) > .view-log > .sp-top { display: none; }
 .upb.imp { background: var(--panel2); color: var(--dim); }
 .myat { color: var(--dim); font-size: 12px; margin-left: 4px; }
@@ -2284,6 +2290,9 @@ dialog.proginfo { max-width: 560px; }
 .lbbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 4px 8px; font-size: 12px; color: var(--dim); border-bottom: 1px solid var(--line); }
 .lbbar label { display: flex; align-items: center; gap: 4px; margin: 0; }
 .lbbar select { max-width: 220px; }
+/* The logbook you log into uses the whole row (a long activation name was cut at 220 px with room to spare). */
+.lbbar label:first-child { flex: 1 1 auto; min-width: 0; }
+.lbbar label:first-child select { flex: 1 1 auto; min-width: 0; max-width: none; }
 .lbbar.one label:nth-child(2) { display: none; }
 .lblist { display: grid; gap: 4px; margin: 8px 0; }
 .lbrow { align-items: center; }

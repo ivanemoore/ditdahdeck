@@ -1,6 +1,13 @@
 // The fit checks shared by tests/macfit.ts (the desktop app at Mac sizes) and tests/androidfit.ts (phones and tablets):
 // a page script returning what doesn't fit (cut-off text and menus, wrapped button labels, windows off the screen,
 // controls off the edge, and with window.__fitTouch set, things too small to tap).
+/** A busy logbook for the fit scenes: today's QSOs in a logbook with a long name (Jan 2027: with the filters open
+ * and QSOs selected, the logbook pane grew past the window and its menu went off the edge). */
+export const BUSY_BOOKS = { logbooks: [{ id: 'b1', name: '2027-01-01-POTA-US-1061-WWFF-KFF-1061-Tiles-DM43gl', basis: 'activation', date: '2027-01-01', sig: 'POTA', ref: 'US-1061' }], activeBook: 'b1' };
+export const busyLog = () => Array.from({ length: 36 }, (_, i) => ({ id: `fit${i}`, call: `N${i}XYZ`, freqHz: 14077000, mode: 'FT8', rstSent: '-09', rstRcvd: '+04',
+  timeOn: new Date(Date.now() - i * 60_000).toISOString(), state: 'MI', country: 'United States', name: 'A Longish Name', qth: 'Somewhere City', grid: 'EN82', mySig: 'POTA', myRef: 'US-1061', book: 'b1' }));
+/** The busy scene's steps: open the filters and select two QSOs. */
+export const BUSY_STEPS = ["document.getElementById('btnLogFilt')?.click()", "{ const c = document.querySelectorAll('[data-pick]'); c[0]?.click(); c[1]?.click(); }"];
 /** In the page: what doesn't fit. */
 export const CHECK = `(() => {
   const out = [];
@@ -14,6 +21,8 @@ export const CHECK = `(() => {
     if (el.closest('#spotRows, #logRows, .logtable tbody, .calent')) continue;
     const cs = getComputedStyle(el);
     if (el.tagName === 'SELECT') {
+      // Names the user typed, of any length (logbooks): the box uses its whole row and the open list shows them whole.
+      if (el.hasAttribute('data-fitlong')) continue;
       // A menu narrower than the option it shows: the words are cut off on the Mac.
       const o = el.options[el.selectedIndex]; if (!o) continue;
       const c = document.createElement('canvas').getContext('2d'); c.font = cs.font;
@@ -57,6 +66,17 @@ export const CHECK = `(() => {
     let sc = false;
     for (let p = el.parentElement; p; p = p.parentElement) { const s = getComputedStyle(p); if (/(auto|scroll|hidden)/.test(s.overflowX) && p.getBoundingClientRect().right <= W + 2) { sc = true; break; } }
     if (!sc) out.push('off the edge: ' + name(el) + ' at ' + Math.round(r.left));
+  }
+  // Controls cut off by a pane that hides its overflow and doesn't scroll sideways (Jan 2027: the open log filters
+  // widened the logbook pane past the window; the clipping counted as "scrolls" above, so nothing was reported).
+  for (const el of document.querySelectorAll('button, input:not([type=hidden]), select')) {
+    if (!vis(el) || el.closest('#spotRows, .logtable, .loglist, table, .leaflet-container, .chips, .tabs, .spagebar, .snav')) continue;
+    const r = el.getBoundingClientRect(); if (!r.width) continue;
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const s = getComputedStyle(p);
+      if (/(auto|scroll)/.test(s.overflowX)) break; // it scrolls into view
+      if (/(hidden|clip)/.test(s.overflowX)) { const pr = p.getBoundingClientRect(); if (r.right > pr.right + 2 && r.left < pr.right) out.push('cut off by its pane: ' + name(el) + ' at ' + Math.round(r.left) + '–' + Math.round(r.right) + ' (pane ends at ' + Math.round(pr.right) + ')'); break; }
+    }
   }
   // Controls hanging out of the side of their window (dialog), cut off by it, unless they sit in a row that scrolls
   // sideways on purpose. Help's Close button was past the right edge of the window on a phone.

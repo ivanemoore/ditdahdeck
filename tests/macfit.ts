@@ -8,7 +8,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import { chromium, type Page } from 'playwright';
-import { CHECK } from './fitcheck';
+import { BUSY_BOOKS, BUSY_STEPS, busyLog, CHECK } from './fitcheck';
 
 const OUT = process.argv[2] ?? '/tmp/macfit';
 const PORT = 9341;
@@ -24,10 +24,12 @@ const digi = (mode: string) => [`document.querySelector('#opSwitch input[value=d
   `{ const m = document.getElementById('f8Mode'); if (m) { m.value = '${mode}'; m.dispatchEvent(new Event('change')); } }`];
 const act = (tab?: string) => [click('btnAct'), ...(tab ? [click(tab)] : [])];
 
-interface Scene { name: string; steps: string[]; settings?: object }
+interface Scene { name: string; steps: string[]; settings?: object; log?: object[] }
 const SCENES: Scene[] = [
   { name: 'main', steps: [] },
   { name: 'main-log', steps: [], settings: { pane: 'log' } },
+  { name: 'log-busy', steps: BUSY_STEPS, settings: { pane: 'log', ...BUSY_BOOKS }, log: busyLog() },
+  { name: 'digi-log-busy', steps: BUSY_STEPS, settings: { pane: 'log', ft8Mode: true, opMode: 'digi', ...BUSY_BOOKS }, log: busyLog() },
   ...['station', 'radio', 'spots', 'digital', 'logging', 'accounts', 'sync', 'display', 'advanced'].map((p) => ({ name: `settings-${p}`, steps: settingsPage(p) })),
   { name: 'help', steps: [click('btnHelp')] },
   { name: 'shortcuts', steps: ["document.dispatchEvent(new Event('ddd-shortcuts'))"] },
@@ -75,7 +77,7 @@ async function main() {
       await pg.setViewportSize(size);
       for (const sc of SCENES) {
         if (ONLY.length && !ONLY.includes(sc.name)) continue;
-        await pg.evaluate((s) => { localStorage.clear(); localStorage.setItem('ditdahdeck.settings.v1', s); }, JSON.stringify({ ...READY, ...sc.settings }));
+        await pg.evaluate(([s, l]) => { localStorage.clear(); localStorage.setItem('ditdahdeck.settings.v1', s); if (l) localStorage.setItem('ditdahdeck.log.v1', l); }, [JSON.stringify({ ...READY, ...sc.settings }), sc.log ? JSON.stringify(sc.log) : '']);
         await pg.reload(); await pg.waitForTimeout(1500);
         await pg.evaluate("document.querySelectorAll('dialog[open]').forEach((d) => d.close()); document.querySelectorAll('.updbar').forEach((b) => b.remove())");
         // The desktop app's own start-up check ("Checking this computer") opens a moment after start: close it first.

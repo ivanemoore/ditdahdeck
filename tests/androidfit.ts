@@ -7,7 +7,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { CHECK } from './fitcheck';
+import { BUSY_BOOKS, BUSY_STEPS, busyLog, CHECK } from './fitcheck';
 
 const OUT = process.argv[2] ?? '/tmp/androidfit';
 const PORT = 4187;
@@ -30,7 +30,7 @@ const op = (m: string) => `{ const s = document.getElementById('opMode'); s.valu
 const digi = (mode: string) => [op('digi'), `{ const m = document.getElementById('f8Mode'); if (m) { m.value = '${mode}'; m.dispatchEvent(new Event('change')); } }`];
 const settingsPage = (p: string) => [click('btnSettings'), `document.querySelector('#dlgSettings [data-page=${p}]')?.click()`];
 
-interface Scene { name: string; steps: string[]; settings?: object; main?: boolean }
+interface Scene { name: string; steps: string[]; settings?: object; main?: boolean; log?: object[] }
 const SCENES: Scene[] = [
   { name: 'spots', steps: [], main: true },
   { name: 'more-menu', steps: [tab('more')], main: true },
@@ -39,6 +39,7 @@ const SCENES: Scene[] = [
   { name: 'activate-schedules', steps: [tab('activate'), click('avTabPlan')] },
   { name: 'activate-trips', steps: [tab('activate'), click('avTabTrip')], main: true },
   { name: 'log', steps: [tab('log')], main: true },
+  { name: 'log-busy', steps: [tab('log'), ...BUSY_STEPS], settings: BUSY_BOOKS, log: busyLog(), main: true },
   { name: 'cw', steps: [op('cw')], main: true },
   { name: 'cw-contest', steps: [op('cw'), "{ const c = document.getElementById('ccOn'); if (c && !c.checked) c.click(); }"] },
   ...['FT8', 'MSK144', 'Q65', 'JS8', 'RTTY', 'PSK31', 'OLIVIA', 'MFSK', 'HELL', 'SSTV', 'WSPR'].map((m) => ({ name: `digi-${m}`, steps: digi(m), main: m === 'FT8' || m === 'JS8' || m === 'RTTY' })),
@@ -71,7 +72,7 @@ async function main() {
       pg.on('pageerror', (e) => errors.push(`${size.name}: ${e}`));
       for (const sc of SCENES) {
         if (ONLY.length ? !ONLY.includes(sc.name) : !size.all && !sc.main) continue;
-        await pg.evaluate((s) => { localStorage.clear(); localStorage.setItem('ditdahdeck.settings.v1', s); }, JSON.stringify({ ...READY, ...sc.settings })).catch(() => undefined);
+        await pg.evaluate(([s, l]) => { localStorage.clear(); localStorage.setItem('ditdahdeck.settings.v1', s); if (l) localStorage.setItem('ditdahdeck.log.v1', l); }, [JSON.stringify({ ...READY, ...sc.settings }), sc.log ? JSON.stringify(sc.log) : '']).catch(() => undefined);
         await pg.goto(`http://localhost:${PORT}/?demo`); await pg.waitForTimeout(1200);
         await pg.evaluate((s) => { if (!localStorage.getItem('ditdahdeck.settings.v1')?.includes('K7STY')) { localStorage.setItem('ditdahdeck.settings.v1', s); location.reload(); } }, JSON.stringify({ ...READY, ...sc.settings }));
         await pg.waitForTimeout(800);

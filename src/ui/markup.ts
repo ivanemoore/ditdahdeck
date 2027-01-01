@@ -197,7 +197,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
           <input type="file" id="fImport" accept=".adi,.adif,.ADI,.ADIF,.txt,text/plain" multiple hidden />
         </div>
         <div class="lbbar">
-          <label title="New QSOs go into this logbook (every logbook counts for stats, worked-before and awards)">Logbook <select id="lbActive" class="sm"></select></label>
+          <label title="New QSOs go into this logbook (every logbook counts for stats, worked-before and awards)">Logbook <select id="lbActive" class="sm" data-fitlong></select></label>
         </div>
         <div class="logfilt">
           <select id="lfWhen" class="sm" aria-label="When"><option value="">All dates</option><option value="act" id="lfWhenAct">Current activation</option><option value="today">Today (UTC)</option><option value="yesterday">Yesterday</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="year">This year</option><option value="lastyear">Last year</option><option value="custom">Dates…</option></select>

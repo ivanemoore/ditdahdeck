@@ -370,6 +370,12 @@ function setPane(p: Pane) {
   save(D.settings);
   applyPane();
 }
+// Map and Logbook side by side need 160 + 220 px: in a narrower pane (a phone on its side, a small window) the
+// logbook column ran past the edge (Jan 2027), so there the map gives up room (styles.css, .narrowdual).
+{
+  const mp = document.querySelector<HTMLElement>('.map-pane');
+  if (mp && typeof ResizeObserver !== 'undefined') new ResizeObserver(() => mp.classList.toggle('narrowdual', mp.clientWidth > 0 && mp.clientWidth < 400)).observe(mp);
+}
 function applyPane() {
   const next = D.pane();
   const shell = $('#shell');
