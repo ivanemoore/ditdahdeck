@@ -834,6 +834,10 @@ one beside it):
   stops calling (the QSO line says **Waiting for …**), calls again after their 73 / RR73 or next CQ, and gives up
   after 3 minutes. If someone else is waiting in the line and free, it works them meanwhile and puts the busy station
   back at the front of the line (faded, busy) to call once it's free. **Right away** keeps calling, as WSJT-X does.
+- **Late answers:** a QSO that already had reports exchanged is kept for 30 minutes when DitDahDeck gives up on it
+  (no answer after the set number of tries) or when you click another station. If its RR73, RRR or 73 arrives later,
+  the QSO is logged, even while you're working someone else; clicking one of that station's later messages picks
+  the QSO back up where it was.
 - **Hunt** picks stations for you: Anyone, DX, Activators, **New references** (activators at a park, summit… you
   haven't worked), New grids, New countries, or **Custom…** (your own
   rules and lists of calls, countries and grids; tick **New references** there to mix new parks, summits… with your other

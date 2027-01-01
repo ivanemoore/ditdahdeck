@@ -193,6 +193,26 @@ async function main() {
       ok(!(await pg.evaluate(() => !!document.querySelector('#f8List .f8row[data-msg="CQ W9OLD EN52"]'))), 'decodes older than 5 minutes are dropped');
       await pg.context().close();
     }
+    // ---- FT8: moving on from a half-done QSO keeps it; its late RR73 logs it (Jan 2027, K7STY: W3ALT's RR73 came
+    // after a click on another caller, got a 73 and was never logged). Fake calls; the demo radio. ----
+    {
+      const pg = await page({ ...READY, ft8Mode: true, ft8: { autoLog: true, holdTx: true } });
+      await pg.click('#btnDemo'); await pg.waitForTimeout(2500);
+      const slot = await pg.evaluate(() => Math.floor(Date.now() / 15000) * 15000);
+      const feed = (s: number, d: unknown) => pg.evaluate(([a, b]) => (window as unknown as { __ft8feed: (s: number, d: unknown) => void }).__ft8feed(a as number, b), [s, d] as const);
+      const click = (msg: string) => pg.evaluate((m) => ([...document.querySelectorAll<HTMLElement>('#f8Mine .mrow, #f8Mine > div, #f8List .f8row')].reverse().find((e) => (e.dataset.msg ?? e.textContent ?? '').includes(m)))?.click(), msg);
+      const logged = () => pg.evaluate(() => (JSON.parse(localStorage.getItem('ditdahdeck.log.v1') ?? '[]') as { call: string }[]).map((q) => q.call));
+      await feed(slot - 45_000, [{ msg: 'K7STY N0ALT -13', freq: 2479, snr: -10, dt: 0.1 }]);
+      await pg.waitForTimeout(500); await click('K7STY N0ALT -13'); await pg.waitForTimeout(500);
+      ok(/N0ALT/.test((await pg.textContent('#f8Qso')) ?? ''), 'clicked N0ALT\'s report: in QSO with N0ALT');
+      await feed(slot - 30_000, [{ msg: 'K7STY N5XYZ EM26', freq: 2659, snr: -10, dt: 0.1 }]);
+      await pg.waitForTimeout(500); await click('K7STY N5XYZ EM26'); await pg.waitForTimeout(500);
+      ok(/N5XYZ/.test((await pg.textContent('#f8Qso')) ?? '') && /N0ALT: set aside/.test((await pg.textContent('#f8Mine')) ?? ''), 'moved on to N5XYZ: N0ALT set aside');
+      await feed(slot - 15_000, [{ msg: 'K7STY N0ALT RR73', freq: 2479, snr: -7, dt: 0.1 }]);
+      await pg.waitForTimeout(1200);
+      ok((await logged()).includes('N0ALT') && /N0ALT confirmed late \(RR73\) — logged/.test((await pg.textContent('#f8Mine')) ?? ''), `N0ALT's late RR73 while busy with N5XYZ logs N0ALT (${(await logged()).join(', ')})`);
+      await pg.context().close();
+    }
     // ---- Leaving Digital while hunting: asks; "Keep it running" leaves the radio alone (Dec 2026) ----
     {
       const pg = await page({ ...READY, ft8Mode: true, ft8: { hunt: 'any', autoCall: true } });

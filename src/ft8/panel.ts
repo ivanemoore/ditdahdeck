@@ -1395,9 +1395,27 @@ export function initFt8(deps: Ft8Deps) {
     }
     const run = qso.cqMode && qso.stage !== 'idle'; // clicking a caller during a CQ run: back to CQ after it
     partnerBusy = null;
-    qso = answer(p, d.snr, d.freq, deps.settings().myCall);
-    qso.cqMode = run;
-    qsoStart = d.slot;
+    const my = deps.settings().myCall.toUpperCase();
+    // Moving on from a QSO with reports already exchanged: set it aside like a give-up, so a late RR73 still logs it
+    // (Jan 2027, K7STY: W3ALT's RR73 came after a click on another caller, got a 73, and was never logged).
+    if (qso.partner && qso.partner !== p.from && !qso.logged && (qso.stage === 'report' || qso.stage === 'rreport')) {
+      unfinished.set(qso.partner, { q: { ...qso, repeats: 0 }, start: qsoStart, even: txEven, at: Date.now() });
+      mineNote(`${qso.partner}: set aside (kept for 30 min — a late answer still completes it)`);
+    }
+    // Clicking a set-aside station's message: carry on from where that QSO was, not from the start.
+    const u = p.from ? unfinished.get(p.from) : undefined;
+    if (u) {
+      unfinished.delete(p.from!);
+      gaveUp.delete(p.from!);
+      qso = p.to === my ? onDecode({ ...u.q }, p, d.snr, d.freq, my) : { ...u.q };
+      qso.cqMode = run || u.q.cqMode;
+      qsoStart = u.start || d.slot;
+      mineNote(`${p.from}: picking the QSO back up`);
+    } else {
+      qso = answer(p, d.snr, d.freq, deps.settings().myCall);
+      qso.cqMode = run;
+      qsoStart = d.slot;
+    }
     txEven = !engine.isEven(d.slot);
     $<HTMLSelectElement>('f8Even').value = txEven ? '1' : '0';
     if (houndOn()) houndCallHz();
