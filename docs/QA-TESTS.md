@@ -321,3 +321,6 @@ screenshots (the names are `js8`, `activate`, `trip` and `schedules`).
 | **Manual:** N1MM messages reach a program that listens on port 12060 (e.g. an online score reporter) | computer | Jan 2027 |
 | Logbook header one row in a 25% pane: ⋯ on the title's row | `tests/browser.ts` | Jan 2027 (Mac review: ⋯ wrapped onto its own row) |
 | Activation files: Upload page ↗ per program; WWFF Email… asks for the log manager's address first, then saves the file and opens an email | manual | Jan 2027 |
+| Digital screen contest bar: no second CQ box or Send box, the serial only for PRO DIGI, "CQ PDC K7STY DM43 · sends 5x9 005", FT4 Field Day a plain CQ with the CQ Program box greyed (not POTA); a contest picked for SSB shown as "not a CW contest" in the CW list | `tests/browser.ts` | Jan 2027 (K7STY's screenshot: two CQ boxes, "Say: 59 DM43"; PRO SSB in the digital list) |
+| Logbook summary wraps in its own space (fit checks: not cut off); activation rows wrap their buttons on a small phone | `tests/macfit.ts`, `tests/androidfit.ts` | Jan 2027 |
+| Program information for every program, the spot-only tags and PGA | `tests/proginfo.ts` | Jan 2027 (K7STY: PGA and DXpedition showed "No details") |

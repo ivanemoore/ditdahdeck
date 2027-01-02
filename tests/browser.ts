@@ -221,6 +221,16 @@ async function main() {
       ok(await pg.evaluate("!!document.querySelector('#f8ContestHost #cwContest.on')") && await pg.evaluate("document.getElementById('f8Contest').classList.contains('on')"), 'Digital screen: the contest bar under its controls, and its 🏆 lit');
       const opts = await pg.$$eval('#ccPick option', (o) => o.map((x) => x.textContent));
       ok(opts.includes('FT4 Field Day') && opts.includes('PRO DIGI Contest (PDC)') && !opts.includes('PRO CW Contest (PCC)'), `FT8/FT4 contests in the list (${opts.length})`);
+      // What the bar shows on the Digital screen (K7STY's screenshot: two CQ boxes, and "Call: CQ TEST · Say: 59 DM43" as on SSB).
+      const shown = (sel: string) => pg.evaluate((s) => { const l = document.querySelector(s)?.closest('label') as HTMLElement | null; return !!l && !l.hidden && l.offsetParent !== null; }, sel);
+      ok(!(await shown('#ccCq')) && !(await shown('#ccSent')) && await shown('#ccNr'), 'PRO DIGI on the Digital screen: no second CQ box and no Send box; the serial shows');
+      ok((await pg.inputValue('#f8CqWord')) === 'PDC' && await pg.isDisabled('#f8CqWord'), 'the CQ Program box shows PDC, greyed out');
+      ok(/^CQ PDC K7STY DM43 · sends 5x9 005$/.test((await pg.textContent('#ccNow')) ?? ''), `what FT4 will send (${await pg.textContent('#ccNow')})`);
+      await pg.selectOption('#ccPick', 'FT4-FIELD-DAY'); await pg.waitForTimeout(300);
+      const now = (await pg.textContent('#ccNow')) ?? '';
+      ok(/^CQ K7STY DM43 · sends your grid and a dB report$/.test(now) && !/Say|Call:/.test(now) && !(await shown('#ccNr')), `FT4 Field Day: a plain CQ, grid and report, no serial (${now})`);
+      ok((await pg.inputValue('#f8CqWord')) === '' && await pg.isDisabled('#f8CqWord'), 'FT4 Field Day: the CQ Program box shows a plain CQ (not POTA)');
+      await pg.selectOption('#ccPick', 'PRO-DIGI-CONTEST'); await pg.waitForTimeout(300);
       const slot = await pg.evaluate(() => Math.floor(Date.now() / 15000) * 15000);
       const feed = (s: number, d: unknown) => pg.evaluate(([a, b]) => (window as unknown as { __ft8feed: (s: number, d: unknown) => void }).__ft8feed(a as number, b), [s, d] as const);
       const click = (msg: string) => pg.evaluate((m) => ([...document.querySelectorAll<HTMLElement>('#f8Mine .mrow, #f8Mine > div, #f8List .f8row')].reverse().find((e) => (e.dataset.msg ?? e.textContent ?? '').includes(m)))?.click(), msg);
@@ -241,7 +251,8 @@ async function main() {
       const rows = await pg.evaluate(() => {
         const head = document.querySelector<HTMLElement>('#logView > .pane-head')!;
         const b = head.querySelector('b'), m = document.getElementById('btnLogMore');
-        return { title: b ? Math.round(b.getBoundingClientRect().top) : -1, more: m ? Math.round(m.getBoundingClientRect().top) : -1, w: Math.round(head.getBoundingClientRect().width), over: head.scrollWidth - head.clientWidth };
+        const rb = b?.getBoundingClientRect(), rm = m?.getBoundingClientRect();
+        return { title: rb ? Math.round(rb.top + rb.height / 2) : -1, more: rm ? Math.round(rm.top + rm.height / 2) : -1, w: Math.round(head.getBoundingClientRect().width), over: head.scrollWidth - head.clientWidth };
       });
       ok(rows.title > 0 && Math.abs(rows.more - rows.title) < 8 && rows.over <= 1, `a ${rows.w} px logbook: ⋯ on the title's row, nothing cut off (${JSON.stringify(rows)})`);
       await pg.context().close();
@@ -990,6 +1001,12 @@ async function main() {
       await pg.selectOption('#ccPick', 'PRO-CW-CONTEST'); await pg.waitForTimeout(300);
       const run = await pg.$$eval('#macros button', (b) => b.map((x) => x.textContent).join(','));
       ok(run.startsWith('CQ,EXCH,TU') && /CQ PCC/.test((await pg.getAttribute('#macros button', 'title')) ?? ''), `CW Run keys, CQ PCC (${run})`);
+      // A contest picked on SSB isn't listed for CW: the list says so instead (K7STY: PRO SSB showed in another list).
+      await pg.selectOption('#ccPick', 'PRO-SSB-CONTEST').catch(() => undefined);
+      await pg.selectOption('#opMode', 'ssb'); await pg.waitForTimeout(400); await pg.selectOption('#ccPick', 'PRO-SSB-CONTEST'); await pg.selectOption('#opMode', 'cw'); await pg.waitForTimeout(600);
+      const cwOpts = await pg.$$eval('#ccPick option', (o) => o.map((x) => `${x.value}${(x as HTMLOptionElement).disabled ? '!' : ''}`));
+      ok(cwOpts[0] === '__other!' && !cwOpts.includes('PRO-SSB-CONTEST') && (await pg.inputValue('#ccPick')) === '__other', `PRO SSB picked, CW panel: not listed, "not a CW contest" shown (${cwOpts.slice(0, 3).join(' ')})`);
+      await pg.selectOption('#ccPick', 'PRO-CW-CONTEST'); await pg.waitForTimeout(200);
       await pg.selectOption('#ccRun', 'sp'); await pg.waitForTimeout(200);
       const sp = await pg.$$eval('#macros button', (b) => b.map((x) => x.textContent).join(','));
       ok(sp.startsWith('MY,EXCH,TU'), `CW S&P keys: your call first (${sp})`);

@@ -134,6 +134,27 @@ export const PROG_INFO: Record<string, ProgInfo> = {
     logs: 'Send the ADIF log the PPOTA way (one file per UTC day); DitDahDeck makes the file.',
   },
   DTMBA: { name: 'DTMBA', what: 'An Italian heritage-site award; spotted on DX clusters with the reference in the comment.', refs: 'As spotted: DTMBA I-1616 RM.' },
+  PGA: {
+    name: 'Polish Gmina Award', what: 'Poland\'s gminas (municipalities, about 2,500 of them): work stations in as many as you can. Polish stations often give their gmina, and the monthly PGA-TEST contest on 80 m is built around them.',
+    refs: 'A gmina\'s PGA abbreviation, as spotted (TS06).',
+    rules: ['PGA-TEST: on 80 m (CW 3510–3560 kHz, SSB 3700–3775 kHz) on Saturday mornings, with RS(T), a serial number and the PGA abbreviation.'],
+    site: 'https://pga-zawody.pzk.pl/articles.php?article_id=26',
+  },
+  DXpedition: {
+    name: 'DXpedition', what: 'An expedition to a place hams rarely hear from, because it\'s remote, hard to get permission for, or has few active hams (an island, a country, a grid square). Many are for the ARRL\'s DXCC award (340 entities), others for IOTA islands or VHF grid squares.',
+    refs: 'The DXCC entity (or island or grid) they\'re in; the callsign is often a special one.',
+    rules: [
+      'Expect pile-ups, with hundreds of stations calling at once: listen first, and call only when you can hear them.',
+      'Many work split: they transmit on one frequency and listen on another (usually up). Check the spot\'s comment and call where they\'re listening.',
+      'Big ones run round the clock, on many bands with several stations, often around contests. On FT8 many use Fox/Hound mode (Hound in DitDahDeck\'s Digital screen).',
+      'Logs and QSLs are usually online: check their website for Club Log, LoTW or a QSL manager.',
+    ],
+    awards: 'DXCC (ARRL), IOTA (RSGB). Club Log\'s DXCC Most Wanted list shows which entities are rarest.',
+    site: 'https://clublog.org/mostwanted.php',
+  },
+  QRP: { name: 'QRP (low power)', what: 'A station on low power: 5 W or less on CW and digital modes, 10 W on SSB, by the usual definition. Signals can be weak: listen carefully and keep it short.', refs: 'None: a tag on the spot.' },
+  Satellite: { name: 'Satellite', what: 'A contact through an amateur satellite (or the ISS). Passes are short, so QSOs are quick: calls, grid and 73. DitDahDeck\'s Satellites window lists passes over you with the Doppler-corrected frequencies.', refs: 'Usually a grid square.' },
+  Contest: { name: 'Contest', what: 'A station in a contest: they want a quick exchange (a report and the contest\'s exchange, such as a serial number or a state). DitDahDeck\'s Calendar has the contests coming up, with their exchange, and contest mode (🏆 in the log bar) logs them.', refs: 'None: a tag on the spot.' },
 };
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);

@@ -1834,8 +1834,9 @@ function ft8Contest(): { id: string; exch: string | null } | null {
   return { id: c.contestId, exch: /^\d{1,4}$/.test(ex) && Number(ex) >= 1 && Number(ex) <= 7999 ? ex : /^[A-Z]{2,3}$/.test(ex) ? ex : fmtNr(c.nr) };
 }
 async function resolveCqWord(): Promise<string | null> {
-  // Contest mode with an FT8/FT4 contest: its call (CQ PDC, CQ RU), whatever the CQ Program box says.
-  { const w = ft8Contest() ? ft8ContestWord(settings.cwContest) : ''; if (w) return w; }
+  // Contest mode with an FT8/FT4 contest: its call (CQ PDC, CQ RU), or a plain CQ for one without its own (FT4 Field
+  // Day), whatever the CQ Program box says (the box shows it, greyed out).
+  if (ft8Contest()) return ft8ContestWord(settings.cwContest);
   const word = settings.ft8.cqMod.trim().toUpperCase();
   const acts = activeRefs(settings);
   if (word === 'AUTO' || word === '') {
@@ -3218,3 +3219,20 @@ async function suggestNearby() {
 }
 
 document.addEventListener('ddd-contest', () => renderSpots()); // contest on or off, or another contest: dupe and multiplier colours
+
+// The CQ Program box while an FT8/FT4 contest is on: it shows the contest's CQ (or a plain CQ), greyed out, and goes
+// back to your own word after.
+function syncCqWordBox() {
+  const box = document.getElementById('f8CqWord') as HTMLInputElement | null;
+  if (!box) return;
+  const on = !!ft8Contest();
+  if (on) {
+    box.disabled = true; box.value = ft8ContestWord(settings.cwContest); box.placeholder = 'CQ';
+    box.title = box.value ? `Contest mode: your CQ is CQ ${box.value}` : 'Contest mode: a plain CQ (this contest has no call of its own)';
+  } else if (box.disabled) {
+    box.disabled = false; box.value = settings.ft8.cqMod; box.placeholder = 'POTA'; box.title = '';
+  }
+}
+document.addEventListener('ddd-contest', syncCqWordBox);
+document.addEventListener('ddd-contest-cq', syncCqWordBox);
+setTimeout(syncCqWordBox, 0);

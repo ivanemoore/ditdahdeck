@@ -532,6 +532,10 @@ i.upb { font-style: normal; font-size: 9.5px; font-weight: 800; background: var(
 .potalist { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow: auto; }
 .potarow { display: flex; gap: 10px; align-items: center; padding: 4px 2px; border-bottom: 1px solid var(--line); margin: 0; }
 .potarow .ok { color: var(--good); } .potarow .warn { color: var(--warn); }
+/* The upload-page and email buttons wrap under the row on a narrow screen instead of pushing it sideways. */
+.potarow { flex-wrap: wrap; }
+.potarow .hint { flex: 1 1 160px; min-width: 0; }
+.potarow [data-upurl], .potarow [data-upmail] { flex: none; }
 dialog.wide { width: min(900px, 96vw); }
 .awbody { max-height: 65vh; overflow: auto; }
 .awbody section { margin: 12px 0 16px; }
@@ -2452,11 +2456,12 @@ dialog .row > label:has(#dLogBar) { white-space: nowrap; flex: 0 0 auto; }
 .f8contest:empty { display: none; }
 .f8contest .cwcontest { border-top: 0; padding-top: 0; }
 .f8contest .ccfields, .f8contest #ccRun, .f8contest #ccRestart + .ccscore ~ .ccwarn:empty { display: none; }
-/* The logbook's header stays one row when the pane is narrow: the summary shrinks (…), the buttons keep their place
+/* The logbook's header stays one row when the pane is narrow: the summary wraps in its own space, the buttons keep their place
    (the ⋯ menu used to wrap onto a row of its own). */
-.view-log > .pane-head { flex-wrap: nowrap; }
 .view-log > .pane-head > * { flex: none; }
-.view-log > .pane-head > #logSummary, .view-log > .pane-head > #logSelN { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.view-log > .pane-head > .spacer { flex: 1 1 0; min-width: 0; }
+.view-log > .pane-head > #logSummary { flex: 1 1 0; min-width: 40px; white-space: normal; line-height: 1.25; }
+.view-log > .pane-head > #logSelN { white-space: nowrap; }
+.view-log > .pane-head > .spacer { flex: 0 0 0; min-width: 0; }
+/* Still too narrow for the buttons alone: they wrap (and stay reachable) rather than being cut off. */
 /* A small phone's Digital header has no room for Band conditions and the Calendar: they stay on the main screen. */
 @media (max-width: 380px) { .f8head > #propPill, .f8head > #btnCal { display: none !important; } }

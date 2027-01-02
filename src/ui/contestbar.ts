@@ -3,7 +3,7 @@
 // as you type, the claimed score and rate, the time-on-band and operating-time rules, and the bands a call was
 // worked on. It sits in the panel in use: the CW panel, the voice keyer (SSB), RTTY and the keyboard modes, or
 // above the log bar.
-import { CONTEST_KEYS, CONTEST_KEYS_SP, contestCq, cwContestPresets, defaultContest, exchangeFor, fmtNr, modeKind, stxOf, type CwContest } from '../cwcontest';
+import { CONTEST_KEYS, CONTEST_KEYS_SP, contestCq, cwContestPresets, defaultContest, exchangeFor, fmtNr, ft8ContestWord, modeKind, stxOf, type CwContest } from '../cwcontest';
 import { loadDxcc, dxccReady } from '../dxcc';
 import { expandMacro, save, type Settings } from '../settings';
 import type { Qso } from '../log/qso';
@@ -54,6 +54,11 @@ export function initContestBar(D: ContestDeps) {
     return Number.isFinite(khz) && khz > 0 ? (khz < 100 ? khz * 1e6 : khz * 1000) : D.st.freqHz;
   };
 
+  /** Our exchange in the RTTY Roundup message: the serial, or the state (RTTY Roundup in the US and Canada). */
+  function ft8Exch(): string {
+    const ex = stxOf(exchangeFor(expandMacro(cc().sent, D.settings, { NR: fmtNr(cc().nr) }), 'digi')).split(/\s+/)[0] ?? '';
+    return /^\d{1,4}$/.test(ex) || /^[A-Z]{2,3}$/.test(ex) ? ex : fmtNr(cc().nr);
+  }
   /** {NR}, {CQ} and {EXCH} in what's sent. */
   function contestVars(mode = logMode()): Record<string, string> {
     if (!cc().on) return {};
@@ -224,23 +229,40 @@ export function initContestBar(D: ContestDeps) {
     // plus the one picked (so it never vanishes when you change mode mid-contest).
     const host = $('#cwContest').parentElement?.closest('#cwStrip, #vkStrip, #wfStrip, #contestHost, #f8ContestHost')?.id;
     const kind = host === 'cwStrip' ? 'cw' : host === 'vkStrip' || host === 'contestHost' ? 'phone' : host === 'wfStrip' ? 'digi' : host === 'f8ContestHost' ? 'ft8' : modeKind(logMode());
-    const mine = new Set(cwContestPresets(D.settings.myState, kind).map((x) => x.id));
-    const presets = cwContestPresets(D.settings.myState).filter((p) => mine.has(p.id) || p.id === c.contestId);
+    // Only this mode's contests. One picked for another mode isn't listed: the list says so, and the contest stays
+    // as it is (its serials and dupes) until another is picked.
+    const presets = cwContestPresets(D.settings.myState, kind);
     const pick = $('#ccPick') as HTMLSelectElement;
+    const elsewhere = c.contestId && !presets.some((p) => p.id === c.contestId) ? (c.name || c.contestId) : '';
+    const modeName = kind === 'cw' ? 'CW' : kind === 'phone' ? 'SSB' : kind === 'ft8' ? 'FT8/FT4' : 'RTTY/PSK';
     const key = `${kind}|${c.contestId}`;
     if (pick.dataset.key !== key) {
-      pick.innerHTML = `<option value="">My own contest</option>${presets.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}`;
+      pick.innerHTML = `${elsewhere ? `<option value="__other" disabled>${esc(elsewhere)}: not a ${modeName} contest</option>` : ''}<option value="">My own contest</option>${presets.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}`;
       pick.dataset.key = key;
     }
-    pick.value = presets.some((p) => p.id === c.contestId) ? c.contestId : '';
+    pick.value = elsewhere ? '__other' : presets.some((p) => p.id === c.contestId) ? c.contestId : '';
     if (document.activeElement !== inp('#ccSent')) inp('#ccSent').value = c.sent;
     if (document.activeElement !== inp('#ccNr')) inp('#ccNr').value = fmtNr(c.nr);
     if (document.activeElement !== inp('#ccCq')) inp('#ccCq').value = contestCq(c);
     ($('#ccRun') as HTMLSelectElement).value = c.sp ? 'sp' : 'run';
     renderFields();
-    // What to send now, in this mode (on SSB: how to call and what to say).
+    // The Digital screen (FT8/FT4): the sequencer sends the exchange and the CQ Program box carries the CQ, so only
+    // the serial (RTTY Roundup message) is shown, with what will be sent.
+    const ft8 = kind === 'ft8';
+    const style = ft8 ? rules().ft8 : undefined;
+    for (const [id, show] of [['ccCq', !ft8], ['ccSent', !ft8], ['ccNr', !ft8 || style === 'ru']] as const) {
+      const l = document.getElementById(id)?.closest('label') as HTMLElement | null; if (l) l.hidden = !show;
+    }
+    const call = (D.settings.myCall || '').toUpperCase(), grid = (D.settings.myGrid || '').slice(0, 4).toUpperCase();
+    const w = ft8ContestWord(c);
     const now = $('#ccNow');
-    if (now) now.textContent = c.on ? (modeKind(logMode()) === 'phone' ? `${c.sp ? '' : `Call: CQ ${contestCq(c)} ${(D.settings.myCall || '').toUpperCase()} · `}Say: ${contestVars().EXCH}` : `Send: ${contestVars().EXCH}`) : '';
+    if (now) now.textContent = !c.on ? ''
+      : ft8 ? (style === 'ru' ? `CQ ${w ? `${w} ` : ''}${call} ${grid} · sends 5x9 ${ft8Exch()}`
+        : style === 'grid' ? `CQ ${w ? `${w} ` : ''}${call} ${grid} · sends your grid and a dB report`
+        : c.contestId ? 'Not an FT8/FT4 contest: pick one here' : 'Pick the contest')
+      : kind === 'phone' ? `${c.sp ? '' : `Call: CQ ${contestCq(c)} ${call} · `}Say: ${contestVars('SSB').EXCH}`
+      : `Send: ${contestVars(kind === 'cw' ? 'CW' : kind === 'digi' ? 'RTTY' : logMode()).EXCH}`;
+    document.dispatchEvent(new CustomEvent('ddd-contest-cq'));
     renderLive(); renderScore();
     D.renderMacros();
   }
