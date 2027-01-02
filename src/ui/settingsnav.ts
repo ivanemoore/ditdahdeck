@@ -28,15 +28,16 @@ export const SECTION_PLACES: { match: RegExp; page: string; title?: string; rese
   { match: /^Thunderstorm warning/, page: 'station' },
   { match: /^Radio profiles/, page: 'radio' },
   { match: /^Radio$/, page: 'radio', title: 'Connection' },
+  // Radio, in the order you set a radio up: connect, audio, what changes automatically, meters, then CW and the rest.
   { match: /^Audio/, page: 'radio', reset: true },
-  { match: /^CW keying/, page: 'radio' },
-  { match: /^Radio tuning/, page: 'radio', reset: true },
-  { match: /^Rotator/, page: 'radio' },
-  { match: /^CW keyer/, page: 'radio', reset: true },
   { match: /^Tuning and power/, page: 'radio', title: 'Automation', reset: true },
   { match: /^Meters$/, page: 'radio' },
-  { match: /^Phone and radio$/, page: 'radio', hideOn: ['electron'] },
+  { match: /^Radio tuning/, page: 'radio', reset: true },
+  { match: /^CW keying/, page: 'radio' },
+  { match: /^CW keyer/, page: 'radio', reset: true },
   { match: /^Voice keyer/, page: 'radio' },
+  { match: /^Rotator/, page: 'radio' },
+  { match: /^Phone and radio$/, page: 'radio', hideOn: ['electron'] },
   { match: /^Self-spotting/, page: 'spots', reset: true },
   { match: /^Spot list/, page: 'spots', reset: true },
   { match: /^Alerts/, page: 'spots', reset: true },
@@ -45,14 +46,15 @@ export const SECTION_PLACES: { match: RegExp; page: string; title?: string; rese
   { match: /^Band activity colours/, page: 'digital' },
   { match: /^PSK, RTTY/, page: 'digital' },
   { match: /^JS8$/, page: 'digital' },
-  { match: /^Companion apps/, page: 'logging', reset: true },
   { match: /^PSK Reporter/, page: 'digital', reset: true },
+  // Logging: where QSOs go and how, then what's sent elsewhere, then other apps.
+  { match: /^Logbooks$/, page: 'logging', reset: true },
+  { match: /^Contest mode/, page: 'logging', reset: true },
+  { match: /^QSO recordings/, page: 'logging' },
   { match: /^Uploads$/, page: 'logging' },
   { match: /^Worked references$/, page: 'logging' },
-  { match: /^Logbooks$/, page: 'logging', reset: true },
-  { match: /^QSO recordings/, page: 'logging' },
-  { match: /^Contest mode/, page: 'logging', reset: true },
   { match: /^Logging over UDP/, page: 'logging', reset: true },
+  { match: /^Companion apps/, page: 'logging', reset: true },
   { match: /^Sync between/, page: 'sync', title: 'Sync between devices' },
   { match: /^Log backups/, page: 'sync' },
   { match: /^Settings file/, page: 'sync' },
@@ -167,7 +169,7 @@ export function buildSettingsNav(dlg: HTMLDialogElement, opts: { onPage(id: stri
   void cw;
   // Self-spotting: the keys and passwords move to Accounts.
   const keyRow = document.createElement('div');
-  keyRow.className = 'row';
+  keyRow.className = 'row keyrow';
   for (const id of ['sSpotholeKey', 'sHotaKey', 'sShKey', 'sGmaPw', 'sTilesPin', 'sParcKey']) {
     const l = form.ownerDocument.getElementById(id)?.closest('label');
     if (l) keyRow.append(l);
@@ -181,7 +183,8 @@ export function buildSettingsNav(dlg: HTMLDialogElement, opts: { onPage(id: stri
   const logUdp = byTitle(/^Logging over UDP/);
   const hold = take('upHold', 'label', true);
   const uploads = add('Uploads', hold, logUdp);
-  const refs = [...take('btnHunted'), ...take('btnActivated')];
+  // Every program's worked-references import together (the other programs' one was under Alerts, with a POTA note).
+  const refs = [...take('btnHunted'), ...take('btnHuntRefs'), ...take('btnActivated', '.row', true)];
   add('Worked references', refs, uploads);
   // Radio: the meters (PO scale, watts or percent, supply voltage warning) out of Display.
   const meterRow = document.createElement('div');

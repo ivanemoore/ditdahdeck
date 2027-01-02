@@ -67,6 +67,17 @@ export const CHECK = `(() => {
     for (let p = el.parentElement; p; p = p.parentElement) { const s = getComputedStyle(p); if (/(auto|scroll|hidden)/.test(s.overflowX) && p.getBoundingClientRect().right <= W + 2) { sc = true; break; } }
     if (!sc) out.push('off the edge: ' + name(el) + ' at ' + Math.round(r.left));
   }
+  // A dialog's page that scrolls sideways (Jan 2027: Settings → Spots and Display had a sideways scroll bar; a long
+  // option kept a drop-down wider than its row). Lists and tables may scroll; a page of settings shouldn't.
+  for (const d of document.querySelectorAll('dialog[open]')) {
+    for (const el of [d, ...d.querySelectorAll('*')]) {
+      if (el.closest('table, pre, .logtable, .loglist, .colortable, .leaflet-container, .chips, .tabs, .snav, .cathex, textarea')) continue;
+      const s = getComputedStyle(el);
+      if (!/(auto|scroll)/.test(s.overflowX) || el.clientWidth < 200 || el.scrollWidth <= el.clientWidth + 2) continue;
+      const kids = [...el.querySelectorAll('input, select, button, label')].filter((k) => vis(k) && k.getBoundingClientRect().right > el.getBoundingClientRect().left + el.clientWidth + 2);
+      if (kids.length) out.push('scrolls sideways by ' + (el.scrollWidth - el.clientWidth) + ' px: ' + kids.slice(0, 3).map(name).join(', '));
+    }
+  }
   // Controls cut off by a pane that hides its overflow and doesn't scroll sideways (Jan 2027: the open log filters
   // widened the logbook pane past the window; the clipping counted as "scrolls" above, so nothing was reported).
   for (const el of document.querySelectorAll('button, input:not([type=hidden]), select')) {

@@ -295,6 +295,9 @@ dialog h3 { font-size: 13px; color: var(--accent); margin: 16px 0 2px; }
 #spResults .ok { color: var(--good); } #spResults .bad { color: var(--bad); }
 dialog label input:not([type=checkbox]), dialog label select { width: 100%; }
 dialog .row > label { min-width: 0; }
+/* A drop-down or box shrinks with its label: a long option ("Automatic (not the radio's sound card)") kept its own width and
+   pushed Settings → Spots and Display sideways, with a scroll bar (Jan 2027, Mac review). */
+dialog .row > label > select, dialog .row > label > input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]) { max-width: 100%; }
 
 .actrow { display: grid; grid-template-columns: 110px 140px minmax(0, 1fr) 32px; gap: 8px; align-items: center; }
 .actrow .actref { text-transform: uppercase; width: 100%; }
@@ -467,6 +470,8 @@ dialog .row > label { min-width: 0; }
 .vkstrip .chips button.empty { opacity: .5; border-style: dashed; }
 label.inl { display: inline-flex; align-items: center; gap: 4px; margin: 0; white-space: nowrap; }
 label.inl input[type=checkbox] { min-height: 0; }
+/* In Settings a long one wraps ("Show a wrap-up when an event or contest I took part in ends" ran off a phone's screen). */
+dialog label.inl { white-space: normal; max-width: 100%; }
 input.secs { width: 48px; min-height: 28px; padding: 2px 6px; }
 b.p2p { background: #b388ff; color: #160830; font-size: 10px; font-weight: 800; padding: 0 5px; border-radius: 4px; }
 @media (max-width: 760px) { #actBands, #actTimer { display: none; } }
@@ -654,6 +659,8 @@ i.upb.conf { background: var(--good); color: #04170e; }
 #alOut { min-width: 290px; }
 #dMenu { min-width: 130px; }
 #dTheme { min-width: 140px; }
+/* …and its label keeps that room, so the row wraps rather than the box poking out (Settings → Display). */
+dialog .row > label:has(> #dTheme) { min-width: 150px; }
 .wfctl { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; max-width: 100%; } /* wraps on a phone instead of widening the page */
 .wfctl[hidden], .wfstrip [data-wfm][hidden] { display: none !important; }
 .wfscale { width: 100%; height: 22px; display: block; color: var(--dim); cursor: crosshair; background: var(--panel2); }
@@ -2420,3 +2427,12 @@ dialog label.ck input[type=checkbox] { width: auto; margin: 0; flex: none; }
 .splitbtn > button:first-child:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .splitbtn > button + button:not([hidden]) { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; padding: 0 8px; min-width: 28px; }
 .splitbtn > button:first-child:has(+ button[hidden]) { border-radius: 8px; }
+/* Advanced → Diagnostics: "Bug reports" is a sub-heading, not squeezed under the clock button (Jan 2027). */
+.row.diagrep { margin-top: 14px; }
+/* Accounts → Spotting services: each key box wide enough for its hint (five in a row cut them off), wrapping to two rows. */
+.row.keyrow > label { flex: 1 1 240px; }
+/* Spots → Alerts: the sound pickers and "Play alerts on" wrap rather than squeeze. */
+.row.sndrow > label.grow { flex: 1 1 190px; }
+/* Settings → Display: the size menus keep room for "Same as text", and "Show the log bar" stays on one line. */
+dialog .row > label:has(> #dBase), dialog .row > label:has(> #dMenu), dialog .row > label:has(> #dTable), dialog .row > label:has(> #dLog), dialog .row > label:has(> #dFreq) { min-width: 104px; }
+dialog .row > label:has(#dLogBar) { white-space: nowrap; flex: 0 0 auto; }

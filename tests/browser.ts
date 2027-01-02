@@ -244,6 +244,13 @@ async function main() {
       await pg.click('#f8Lane');
       const tx = Number(await pg.inputValue('#f8TxHz'));
       ok(tx >= 1450 && tx + 50 <= 2485, `clear spot between the signals (${tx} Hz)`);
+      // Band conditions and Calendar are in the Digital screen's header (their tools row is hidden there), and go back.
+      const where = () => pg.evaluate(() => ['#propPill', '#btnCal'].map((s) => { const e = document.querySelector<HTMLElement>(s)!; return `${e.parentElement!.className.split(' ')[0]}:${e.getBoundingClientRect().width > 0}:${e.style.order}`; }).join(' '));
+      const inDigi = await where();
+      ok(inDigi === 'f8head:true: f8head:true:', `Digital screen: Band conditions and Calendar in its header and showing (${inDigi})`);
+      await pg.click('#opSwitch input[value=ssb]', { force: true }); await pg.waitForTimeout(500);
+      const back = await where();
+      ok(/^tools:true:\d+ tools:true:\d+$/.test(back), `Back from Digital: both in the tools row with their places (${back})`);
       await pg.context().close();
     }
     // ---- Not-worked grids hidden at a wide zoom: a small ? by Heard me (no note across the map) ----

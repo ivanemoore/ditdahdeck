@@ -34,6 +34,15 @@ for (const [id, t] of want) { const got = first(id); ok(got.includes(t), `${id} 
 ok(first('na-sprint-cw').includes('2027-09-12T00:00'), 'NA Sprint September: Sunday 12 Sep 0000Z');
 ok(first('pota-syp').includes('2027-01-16T00:00') && first('pota-syp').includes('2027-04-17T00:00'), 'POTA Support Your Parks: 3rd full weekends');
 ok(first('w7p').includes('2027-02-13T00:00') && runsOf(CAL_DEFS.find((x) => x.id === 'w7p')!, new Date('2030-01-01T00:00:00Z'), new Date('2031-01-01T00:00:00Z'))[0]?.end.toISOString() === '2030-02-25T00:00:00.000Z', 'W7P Pluto: listed dates, 9 days (2030: 16–24 Feb)');
+// PRO Radio Contest Club: PDC third full weekend of January, PSC first of November, PCC first of December; 12:00 UTC, 24 h.
+for (const [id, want] of [['pdc', '2027-01-16T12:00'], ['psc', '2027-11-06T12:00'], ['pcc', '2027-12-04T12:00']] as const) {
+  const r = runsOf(CAL_DEFS.find((x) => x.id === id)!, new Date('2027-01-01T00:00:00Z'), new Date('2028-01-01T00:00:00Z'));
+  ok(r.length === 1 && iso(r[0].start) === want && r[0].end.getTime() - r[0].start.getTime() === 24 * 3600_000, `${id.toUpperCase()} 2027: ${want}Z for 24 hours (${r.map((x) => iso(x.start)).join(', ')})`);
+}
+// FT4 Field Day (ft4fd.com/rules): first full weekend of Jan, Jul, Oct and the last of Apr, Saturday 12:00 UTC, 24 h.
+{ const runs = runsOf(CAL_DEFS.find((x) => x.id === 'ft4fd')!, Y0, Y1);
+  ok(runs.map((r) => iso(r.start)).join(' ') === '2027-01-02T12:00 2027-04-24T12:00 2027-07-03T12:00 2027-10-02T12:00' && runs.every((r) => r.end.getTime() - r.start.getTime() === 24 * 3600_000),
+    `FT4 Field Day 2027: 2 Jan, 24 Apr, 3 Jul, 2 Oct, 24 hours from 12:00 UTC (${runs.map((r) => iso(r.start)).join(', ')})`); }
 { const r = runsOf(CAL_DEFS.find((x) => x.id === 'rt66')!, Y0, Y1)[0]; ok(iso(r.start) === '2027-09-11T00:01' && r.end.toISOString() === '2027-09-20T00:00:00.000Z', `Route 66: 0001Z Sep 11 – 2359Z Sep 19 (${iso(r.start)} – ${iso(r.end)})`); }
 // weekly and monthly
 const wk = entriesBetween(new Date('2026-12-21T00:00:00Z'), new Date('2026-12-28T00:00:00Z')).filter((e) => e.def?.id === 'cwt').map((e) => iso(e.start));
@@ -82,6 +91,17 @@ ok(L.includes('QSO: 14085 RY 2027-01-02 1807 K7STY         599 AZ     DL1ABC    
 ok(L.includes('QSO: 7074  DG 2027-01-02 1900 K7STY         559 AZ     K1ABC         599 MA'), `FT8 line, a dB report written as 599: ${L.find((l) => l.includes('K1ABC'))}`);
 const dx = cabrillo(counted.slice(0, 2), { call: 'DL9ZZ', contest: 'ARRL-RTTY', sentExch: '{SERIAL}', operator: 'SINGLE-OP', assisted: 'NON-ASSISTED', power: 'LOW', mode: 'RTTY', station: 'FIXED', version: '1' });
 ok(/DL9ZZ +599 001 +W1AW/.test(dx) && /DL9ZZ +599 002 +DL1ABC/.test(dx), 'serial numbers in time order');
+{ const ft4 = cabrillo([mk('N0XYZ', '2027-01-02T12:05:00Z', 'FT4', { rstSent: '-10', rstRcvd: '-07', grid: 'EN34', freqHz: 14_080_000 })], { call: 'K7STY', contest: 'FT4-FIELD-DAY', sentExch: 'DM43', operator: 'SINGLE-OP', assisted: 'NON-ASSISTED', power: 'LOW', mode: 'DIGI', station: 'PORTABLE', version: '1', grid: 'DM43gl', dbRst: true, rcvdGrid: true });
+  ok(/CONTEST: FT4-FIELD-DAY/.test(ft4) && /QSO:\s+14080 DG 2027-01-02 1205 K7STY\s+-10\s+DM43\s+N0XYZ\s+-07\s+EN34/.test(ft4), 'FT4 Field Day Cabrillo: contest name and a DG line with the dB report + grid both ways'); }
+{ const d = cabrillo([mk('N0XYZ', '2027-06-05T18:05:00Z', 'FT8', { rstSent: '-3', rstRcvd: '+5', grid: 'fn31pr' })], { call: 'K7STY', contest: 'ARRL-DIGI', sentExch: 'DM43', noRst: true, rcvdGrid: true, operator: 'SINGLE-OP', assisted: 'NON-ASSISTED', power: 'LOW', mode: 'DIGI', station: 'FIXED', version: '1' });
+  ok(/K7STY\s+DM43\s+N0XYZ\s+FN31\s*$/m.test(d), 'Grid contests: the logged grid is the received exchange when the exchange field is empty'); }
+{ const d = cabrillo([mk('N0XYZ', '2027-01-02T12:05:00Z', 'FT4', { rstSent: '-3', rstRcvd: '+5', grid: 'EN34' })], { call: 'K7STY', contest: 'FT4-FIELD-DAY', sentExch: 'DM43', dbRst: true, rcvdGrid: true, operator: 'SINGLE-OP', assisted: 'NON-ASSISTED', power: 'LOW', mode: 'DIGI', station: 'FIXED', version: '1' });
+  ok(/K7STY\s+-03\s+DM43\s+N0XYZ\s+\+05\s+EN34/.test(d), 'dB reports are written as -03 / +05 when the contest keeps them'); }
+{ const d = CAL_DEFS.find((x) => x.id === 'pdc')!;
+  const log = cabrillo([mk('N0XYZ', '2027-01-16T12:05:00Z', 'PSK63', { stx: '001', srx: '014' }), mk('N0ABC', '2027-01-16T12:15:00Z', 'FT4', { stx: '002', srx: '007', rstSent: '-05' }), mk('N0DEF', '2027-01-16T12:25:00Z', 'RTTY', { stx: '003', srx: '031' }), mk('N0GHI', '2027-01-16T12:35:00Z', 'PSK', { submode: 'PSK63', stx: '004', srx: '002' })],
+    { call: 'K7STY', contest: d.cabrillo!, sentExch: d.cab!.sent!, qsoModes: d.cab!.qsoModes, operator: 'SINGLE-OP', assisted: 'NON-ASSISTED', power: 'LOW', mode: 'MIXED', station: 'FIXED', version: '1' });
+  const modes = log.split('\r\n').filter((l) => l.startsWith('QSO:')).map((l) => l.split(/\s+/)[2]);
+  ok(modes.join(' ') === 'PK FT4 RY PK' && /K7STY\s+599 001\s+N0XYZ\s+599 014/.test(log) && /599 002\s+N0ABC/.test(log), `PRO DIGI Cabrillo: PK, FT4 and RY mode codes, RST + serial (${modes.join(' ')})`); }
 const naqp = cabrillo([mk('W1AW', '2027-01-09T18:05:00Z', 'CW', { srx: 'JOE CT' })], { call: 'K7STY', contest: 'NAQP-CW', sentExch: 'IVAN AZ', noRst: true, operator: 'SINGLE-OP', assisted: 'NON-ASSISTED', power: 'LOW', mode: 'CW', station: 'FIXED', version: '1' });
 ok(naqp.includes('QSO: 14085 CW 2027-01-09 1805 K7STY         IVAN AZ    W1AW          JOE CT'), 'no-report exchanges (NAQP)');
 ok(cqZoneOfState('AZ') === '3' && cqZoneOfState('TX') === '4' && cqZoneOfState('NY') === '5', 'CQ zones by state');

@@ -12,16 +12,26 @@ export interface CwContest {
   name: string; contestId: string;
   /** What you send after their call: "5NN {NR}", "5NN {STATE}"… ({NR} is the serial number). */
   sent: string;
+  /** The contest call, after CQ: TEST, or the contest's own (PDC, PCC, PRO CONTEST). {CQ} in the keys. */
+  cq?: string;
   /** The next serial number. */
   nr: number;
   /** When it started (ISO): dupes count from here. */
   since: string;
 }
-export const defaultContest = (): CwContest => ({ on: false, name: '', contestId: '', sent: '5NN {NR}', nr: 1, since: new Date().toISOString() });
+export const defaultContest = (): CwContest => ({ on: false, name: '', contestId: '', sent: '5NN {NR}', cq: 'TEST', nr: 1, since: new Date().toISOString() });
+/** The contest call in use: the contest's own, else TEST. */
+export const contestCq = (c: CwContest | undefined) => (c?.cq ?? '').trim().toUpperCase() || 'TEST';
 
+/** The word after CQ in FT8/FT4 for the contest in progress: its contest call when FT8/FT4 can carry it (1–4 letters,
+ *  e.g. CQ PDC); '' when contest mode is off or the call is TEST or too long (CQ PRO CONTEST). */
+export const ft8ContestWord = (c: CwContest | undefined): string => {
+  const w = c?.on ? contestCq(c) : '';
+  return w !== 'TEST' && /^[A-Z]{1,4}$/.test(w) ? w : '';
+};
 /** F1–F8 while the contest is on. */
 export const CONTEST_KEYS: { label: string; text: string }[] = [
-  { label: 'CQ', text: 'CQ TEST {MYCALL} {MYCALL} TEST' },
+  { label: 'CQ', text: 'CQ {CQ} {MYCALL} {MYCALL} {CQ}' },
   { label: 'EXCH', text: '{CALL} {EXCH}' },
   { label: 'TU', text: 'TU {MYCALL}' },
   { label: 'MY', text: '{MYCALL}' },
@@ -30,13 +40,14 @@ export const CONTEST_KEYS: { label: string; text: string }[] = [
   { label: 'AGN', text: 'AGN?' },
   { label: 'NR?', text: 'NR?' },
 ];
-/** Contests on the calendar that have CW, with their exchange (the Cabrillo export's), for the contest picker. */
-export function cwContestPresets(state: string): { id: string; name: string; sent: string }[] {
-  return CAL_DEFS.filter((c) => c.cabrillo && c.modes.includes('CW')).map((c) => {
+/** Contests on the calendar (any mode: contest mode works on CW, SSB and the keyboard digital modes), with their
+ *  exchange (the Cabrillo export's) and contest call, for the contest picker. */
+export function cwContestPresets(state: string): { id: string; name: string; sent: string; cq: string }[] {
+  return CAL_DEFS.filter((c) => c.cabrillo && c.kind !== 'mine').map((c) => {
     const tpl = (state ? c.cab?.sent : c.cab?.dxSent ?? c.cab?.sent) ?? '{SERIAL}';
     const ex = tpl.replace(/\{SERIAL\}/g, '{NR}').replace(/\{CALL\}/g, '{MYCALL}').replace(/\{NAME\}/g, '{MYNAME}').replace(/\{GRID\}/g, '{MYGRID}')
       .replace(/\{CQZ\}/g, cqZoneOfState(state) || '{CQZ}');
-    return { id: c.cabrillo!, name: c.name, sent: `${c.cab?.noRst ? '' : '5NN '}${ex}`.trim() };
+    return { id: c.cabrillo!, name: c.name, sent: `${c.cab?.noRst ? '' : '5NN '}${ex}`.trim(), cq: (c.cq ?? 'TEST').toUpperCase() };
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 /** Phone, CW or digital (for the report in the exchange: 59, 5NN, 599). */
@@ -48,9 +59,9 @@ export const exchangeFor = (sent: string, kind: ModeKind) => (kind === 'cw' ? se
 export const stxOf = (exch: string) => exch.replace(/^(5NN|599|59)\s*/i, '').trim();
 /** Contest macros for the keyboard digital modes (RTTY contest style: short, the exchange twice). */
 export const DIGI_CONTEST_KEYS = [
-  { label: 'CQ', text: 'CQ TEST {MYCALL} {MYCALL} CQ' },
+  { label: 'CQ', text: 'CQ {CQ} {MYCALL} {MYCALL} CQ' },
   { label: 'Exch', text: '{CALL} {EXCH} {EXCH} {CALL}' },
-  { label: 'TU', text: 'TU {MYCALL} TEST' },
+  { label: 'TU', text: 'TU {MYCALL} {CQ}' },
   { label: 'AGN', text: 'AGN AGN' },
 ];
 /** A serial number as sent: at least three digits (001). */

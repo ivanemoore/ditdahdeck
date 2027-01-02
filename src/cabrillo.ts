@@ -14,6 +14,12 @@ export interface CabrilloOpts {
   sentExch: string;
   /** Leave the report out of the exchange (contests without RST: Sweepstakes, NAQP, grid contests). */
   noRst?: boolean;
+  /** Keep FT8/FT4 dB reports (-10, +03) as logged instead of 599 (contests whose exchange is the dB report). */
+  dbRst?: boolean;
+  /** The exchange is a grid: use the QSO's grid for what they sent when the exchange field is empty. */
+  rcvdGrid?: boolean;
+  /** The contest's own QSO-line mode codes, by logged mode (PRO DIGI: PSK63 → PK, FT4 → FT4); others use cabMode. */
+  qsoModes?: Record<string, string>;
   location?: string;            // LOCATION: ARRL section, state or DX
   operator: 'SINGLE-OP' | 'MULTI-OP' | 'CHECKLOG';
   assisted: 'NON-ASSISTED' | 'ASSISTED';
@@ -32,14 +38,16 @@ export interface CabrilloOpts {
   version: string;
 }
 
-/** The report as logged, or 599/59 when the log has a dB report (FT8 outside contest mode) or nothing. */
-export function cabRst(r: string | undefined, mode: string): string {
+/** The report as logged, or 599/59 when the log has a dB report (FT8 outside contest mode) or nothing.
+ *  With `db`, a dB report is kept as is (e.g. -10, +03), for contests whose exchange is the dB report. */
+export function cabRst(r: string | undefined, mode: string, db = false): string {
   const v = (r ?? '').trim();
   if (/^\d{2,3}$/.test(v)) return v;
+  if (db && /^[+-]?\d{1,2}$/.test(v)) { const n = parseInt(v, 10); return `${n < 0 ? '-' : '+'}${String(Math.abs(n)).padStart(2, '0')}`; }
   return cabMode(mode) === 'PH' || cabMode(mode) === 'FM' ? '59' : '599';
 }
 /** What they sent after the report: their serial, state/province, or whatever's in the notes. */
-export const rcvdExch = (q: Qso) => (q.srx?.trim() || q.state?.trim() || q.comment?.trim() || '').toUpperCase();
+export const rcvdExch = (q: Qso, grid = false) => (q.srx?.trim() || (grid ? q.grid?.trim().slice(0, 4) : '') || q.state?.trim() || q.comment?.trim() || '').toUpperCase();
 
 /** Best Cabrillo mode category for a set of QSOs. */
 export function cabCategory(list: Qso[]): CabCat {
@@ -66,13 +74,13 @@ export function cabrillo(list: Qso[], o: CabrilloOpts): string {
     const khz = String(Math.round(q.freqHz / 1000));
     const t = q.timeOn;
     const serial = String(i + 1).padStart(3, '0');
-    const sent = [o.noRst ? '' : cabRst(q.rstSent, q.mode), (q.stx && /\{SERIAL\}/.test(o.sentExch) ? o.sentExch.replace(/\{SERIAL\}/g, q.stx) : o.sentExch.replace(/\{SERIAL\}/g, serial)).toUpperCase()].filter(Boolean).join(' ');
-    const rcvd = [o.noRst ? '' : cabRst(q.rstRcvd, q.mode), rcvdExch(q)].filter(Boolean).join(' ');
-    lines.push(`QSO: ${pad(khz, 5)} ${cabMode(q.mode)} ${t.slice(0, 10)} ${t.slice(11, 13)}${t.slice(14, 16)} ${pad(o.call.toUpperCase(), 13)} ${pad(sent, 10)} ${pad(q.call.toUpperCase(), 13)} ${rcvd}`.trimEnd());
+    const sent = [o.noRst ? '' : cabRst(q.rstSent, q.mode, o.dbRst), (q.stx && /\{SERIAL\}/.test(o.sentExch) ? o.sentExch.replace(/\{SERIAL\}/g, q.stx) : o.sentExch.replace(/\{SERIAL\}/g, serial)).toUpperCase()].filter(Boolean).join(' ');
+    const rcvd = [o.noRst ? '' : cabRst(q.rstRcvd, q.mode, o.dbRst), rcvdExch(q, o.rcvdGrid)].filter(Boolean).join(' ');
+    lines.push(`QSO: ${pad(khz, 5)} ${o.qsoModes?.[(q.mode ?? '').toUpperCase()] ?? o.qsoModes?.[(q.submode ?? '').toUpperCase()] ?? cabMode(q.mode)} ${t.slice(0, 10)} ${t.slice(11, 13)}${t.slice(14, 16)} ${pad(o.call.toUpperCase(), 13)} ${pad(sent, 10)} ${pad(q.call.toUpperCase(), 13)} ${rcvd}`.trimEnd());
   });
   lines.push('END-OF-LOG:');
   return lines.join('\r\n') + '\r\n';
 }
 
 /** QSOs whose exchange looks incomplete (nothing received after the report), so the user can fix them before sending. */
-export const missingExch = (list: Qso[]) => list.filter((q) => !rcvdExch(q));
+export const missingExch = (list: Qso[], grid = false) => list.filter((q) => !rcvdExch(q, grid));

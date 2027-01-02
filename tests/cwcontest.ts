@@ -23,4 +23,24 @@ assert.equal(contestDupe(log, c, 'N0ABC', 14_030_000), undefined, 'before the co
   assert.equal(stxOf('59 042'), '042'); assert.equal(stxOf('599 AZ'), 'AZ'); assert.equal(stxOf('5NN 7'), '7');
   assert.ok(contestDupe([q('N0XYZ', '2026-12-30T01:00:00Z', 14_030_000)], c, 'N0XYZ', 14_250_000, 'SSB') === undefined, 'worked on CW, now on SSB: not a dupe');
 }
-console.log('PASS  contest mode: presets, serials, dupes, exchange; the exchange in each mode');
+// Contest calls: the contest's own CQ (CQ PDC, CQ PRO CONTEST) from the calendar, in the keys; TEST otherwise.
+{
+  const { CONTEST_KEYS, DIGI_CONTEST_KEYS, ft8ContestWord, contestCq } = await import('../src/cwcontest');
+  const pdc = p.find((x) => x.id === 'PRO-DIGI-CONTEST'), psc = p.find((x) => x.id === 'PRO-SSB-CONTEST'), pcc = p.find((x) => x.id === 'PRO-CW-CONTEST');
+  assert.equal(pdc?.cq, 'PDC'); assert.equal(psc?.cq, 'PRO CONTEST'); assert.equal(pcc?.cq, 'PCC');
+  assert.equal(pdc?.sent, '5NN {NR}', 'PDC: RST + serial');
+  assert.ok(psc, 'the picker lists SSB and digital contests too (contest mode works in every mode)');
+  assert.equal(p.find((x) => x.id === 'ARRL-RTTY')?.cq, 'TEST', 'a contest without its own call: CQ TEST');
+  const cq = (k: { label: string; text: string }[], cc: object | undefined, vars: Record<string, string> = {}) => expandMacro(k.find((x) => x.label === 'CQ')!.text, { ...s, cwContest: cc as never }, vars);
+  assert.equal(cq(CONTEST_KEYS, { ...defaultContest(), on: true, cq: 'PCC' }), 'CQ PCC N0CALL N0CALL PCC');
+  assert.equal(cq(CONTEST_KEYS, { ...defaultContest(), on: true }), 'CQ TEST N0CALL N0CALL TEST', 'no contest call: CQ TEST as before');
+  assert.equal(cq(CONTEST_KEYS, undefined), 'CQ TEST N0CALL N0CALL TEST', 'old settings without a contest: CQ TEST');
+  assert.equal(cq(DIGI_CONTEST_KEYS, { ...defaultContest(), on: true, cq: 'PDC' }), 'CQ PDC N0CALL N0CALL CQ');
+  assert.equal(expandMacro(DIGI_CONTEST_KEYS.find((x) => x.label === 'TU')!.text, { ...s, cwContest: { ...defaultContest(), on: true, cq: 'pdc' } }, {}), 'TU N0CALL PDC');
+  assert.equal(contestCq({ ...defaultContest(), cq: ' ' }), 'TEST');
+  assert.equal(ft8ContestWord({ ...defaultContest(), on: true, cq: 'PDC' }), 'PDC', 'FT8/FT4 AUTO: CQ PDC');
+  assert.equal(ft8ContestWord({ ...defaultContest(), on: true, cq: 'PRO CONTEST' }), '', 'too long for FT8: plain CQ');
+  assert.equal(ft8ContestWord({ ...defaultContest(), on: true }), '', 'TEST: not used as the FT8 CQ word');
+  assert.equal(ft8ContestWord({ ...defaultContest(), on: false, cq: 'PDC' }), '', 'contest mode off: nothing');
+}
+console.log('PASS  contest mode: presets, serials, dupes, exchange; the exchange in each mode; contest calls');

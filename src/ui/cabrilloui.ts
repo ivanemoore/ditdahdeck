@@ -18,6 +18,8 @@ export interface CabrilloPreset {
   /** Sent exchange for stations outside the US and Canada (no state set). */
   dxSent?: string;
   noRst?: boolean;
+  dbRst?: boolean;          // keep dB reports (FT4 Field Day)
+  qsoModes?: Record<string, string>; // the contest's own QSO-line mode codes
   modes?: CabCat[];         // the categories that make sense for this contest
 }
 
@@ -36,8 +38,9 @@ export function openCabrillo(d: CabrilloDeps, list: Qso[], p: CabrilloPreset) {
   const sent = fill(me.state ? p.sent ?? '{STATE}' : p.dxSent ?? p.sent ?? '{SERIAL}');
   const cat = cabCategory(qsos);
   const cats: CabCat[] = p.modes?.length ? (p.modes.includes(cat) ? p.modes : [cat, ...p.modes]) : ['CW', 'SSB', 'RTTY', 'DIGI', 'FM', 'MIXED'];
-  const noRpt = qsos.filter((q) => !p.noRst && (cabRst(q.rstSent, q.mode) !== (q.rstSent ?? '').trim() || cabRst(q.rstRcvd, q.mode) !== (q.rstRcvd ?? '').trim()));
-  const noEx = missingExch(qsos);
+  const rcvdGrid = /\{GRID\}/.test(p.sent ?? '');
+  const noRpt = qsos.filter((q) => !p.noRst && (cabRst(q.rstSent, q.mode, p.dbRst).replace(/^\+/, '') !== (q.rstSent ?? '').trim().replace(/^\+/, '') || cabRst(q.rstRcvd, q.mode, p.dbRst).replace(/^\+/, '') !== (q.rstRcvd ?? '').trim().replace(/^\+/, '')));
+  const noEx = missingExch(qsos, rcvdGrid);
   const opt = (v: string, cur: string, label = v) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(label)}</option>`;
   const dlg = document.createElement('dialog');
   dlg.className = 'cabdlg';
@@ -84,7 +87,7 @@ export function openCabrillo(d: CabrilloDeps, list: Qso[], p: CabrilloPreset) {
     location: v('cbLoc'), operator: v('cbOp') as CabrilloOpts['operator'], assisted: v('cbAs') as CabrilloOpts['assisted'], power: v('cbPw') as CabrilloOpts['power'],
     mode: v('cbMode') as CabCat, station: v('cbSt') as CabrilloOpts['station'], operators: v('cbOps'), name: v('cbName'), email: v('cbEmail'), club: v('cbClub'),
     address: (dlg.querySelector('#cbAddr') as HTMLTextAreaElement).value, soapbox: (dlg.querySelector('#cbSoap') as HTMLTextAreaElement).value,
-    grid: me.grid, version: d.version,
+    grid: me.grid, version: d.version, dbRst: p.dbRst, rcvdGrid, qsoModes: p.qsoModes,
   });
   const text = () => cabrillo(qsos, opts());
   const preview = () => {

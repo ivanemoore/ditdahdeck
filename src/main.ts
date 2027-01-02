@@ -35,6 +35,7 @@ import { listAudioDevices } from './ft8/engine';
 import { CVD_COLORS } from './themes';
 import { isUploaded } from './net/uploads';
 import { entriesBetween, splitSeriesEvents } from './calendar';
+import { ft8ContestWord } from './cwcontest';
 import { askBatteryExempt, buildFccAndroid, isAndroid, keepingRunning, openUrl, vibrate } from './android';
 import { initStartupNotices } from './ui/startnotices';
 import { initEventsEditor } from './ui/eventseditor';
@@ -1378,6 +1379,22 @@ function placeDigiSelectors(on: boolean) {
   mode.style.order = band.style.order = on ? rigMode.style.order : '';
   syncDigiBand();
 }
+/** The Digital screen's header gets the Band conditions pill and the Calendar button while it's open (the
+ *  tools row they live in is hidden there). The real buttons move, so their dots and the popup's place stay right. */
+let digiToolsHome: { el: HTMLElement; parent: Node; next: Node | null }[] | null = null;
+function placeDigiTools(on: boolean) {
+  const prop = $('#propPill') as HTMLElement | null, cal = $('#btnCal') as HTMLElement | null, help = $('#f8Help'), gear = $('#f8Gear');
+  if (!prop || !cal || !help || !gear) return;
+  if (on && !digiToolsHome) {
+    digiToolsHome = [prop, cal].map((el) => ({ el, parent: el.parentNode!, next: el.nextSibling }));
+    help.after(prop);
+    gear.before(cal);
+    for (const el of [prop, cal]) { el.dataset.lorder = el.style.order; el.style.order = ''; }
+  } else if (!on && digiToolsHome) {
+    for (const h of [...digiToolsHome].reverse()) { h.parent.insertBefore(h.el, h.next); h.el.style.order = h.el.dataset.lorder ?? ''; delete h.el.dataset.lorder; }
+    digiToolsHome = null;
+  }
+}
 /** The Digital band menu shows the band the radio is on (it's the only band menu on that screen). */
 function syncDigiBand() {
   const sel = $('#f8Band') as HTMLSelectElement | null;
@@ -1399,6 +1416,7 @@ function setFt8Mode(on: boolean, setMode = true) {
   void updateCwRx(isCwStripShown());
   ($('#ft8View') as HTMLElement).hidden = !on;
   placeDigiSelectors(on);
+  placeDigiTools(on);
   ft8.setVisible(on);
   rigAuto.check();
   syncKbdLog();
@@ -1784,6 +1802,7 @@ const ft8 = initFt8({
 });
 ($('#ft8View') as HTMLElement).hidden = !settings.ft8Mode;
 placeDigiSelectors(settings.ft8Mode);
+placeDigiTools(settings.ft8Mode);
 // Again once the toolbar layout has been applied (it can rebuild the rig bar).
 setTimeout(() => placeDigiSelectors(settings.ft8Mode), 0);
 ft8.setVisible(settings.ft8Mode);
@@ -1799,6 +1818,9 @@ async function resolveCqWord(): Promise<string | null> {
   const acts = activeRefs(settings);
   if (word === 'AUTO' || word === '') {
     if (word === '') return '';
+    // Contest mode with a contest call FT8/FT4 can carry (1–4 letters, e.g. CQ PDC): that first.
+    const ccq = ft8ContestWord(settings.cwContest);
+    if (ccq) return ccq;
     const a = acts.find((x) => FT8_PROGRAM_WORD[x.sig]);
     return a ? FT8_PROGRAM_WORD[a.sig] : '';
   }
@@ -3103,6 +3125,13 @@ const desktop = initDesktop({
       case 'view-wf': return showView('wf');
       case 'view-act': return showView('act');
       case 'view-digi': return showView('digi');
+      // SSB and CW: the same as clicking them at the top (the radio's mode and frequency, the spot filter, the screen).
+      case 'view-ssb': case 'view-cw': {
+        const el = document.querySelector<HTMLInputElement>(`#opSwitch input[value=${a === 'view-ssb' ? 'ssb' : 'cw'}]`);
+        if (!el) return false;
+        if ($('#shell').classList.contains('actmode')) setActMode(false);
+        el.click(); return true;
+      }
       case 'sunlight': return click('btnField');
       case 'howto': void openUrl('https://github.com/ivanemoore/ditdahdeck/blob/main/docs/HOWTO.md'); return true;
       case 'check-updates': void updateCheck(true); return true;

@@ -96,7 +96,10 @@ export function applyLayout(l: LayoutSettings) {
     });
     ids.forEach((id, n) => {
       const el = document.querySelector<HTMLElement>(`[data-lid="${id}"]`);
-      if (el) { el.style.order = String(n); el.classList.toggle('lhidden', l.hidden.includes(id) && !el.dataset.locked); }
+      if (!el) return;
+      // Moved out of its bar for now (the Digital screen's header): keep its place for when it goes back.
+      if (el.closest(c.sel)) el.style.order = String(n); else el.dataset.lorder = String(n);
+      el.classList.toggle('lhidden', l.hidden.includes(id) && !el.dataset.locked);
     });
   }
   const shell = document.getElementById('shell');

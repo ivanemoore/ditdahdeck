@@ -1,4 +1,4 @@
-import { CONTEST_KEYS, contestDupe, cwContestPresets, defaultContest, exchangeFor, fmtNr, modeKind, stxOf, type CwContest } from '../cwcontest';
+import { CONTEST_KEYS, contestCq, contestDupe, cwContestPresets, defaultContest, exchangeFor, fmtNr, modeKind, stxOf, type CwContest } from '../cwcontest';
 import { expandMacro, save, type CwKeyerSettings, type OpMode, type Settings } from '../settings';
 import { cwDurationMs } from '../radio/ft710';
 import { isRecording, loadClip, playClip, saveClip, startRecording, stopClip, stopRecording } from '../voice';
@@ -107,7 +107,7 @@ const cc = (): CwContest => (D.settings.cwContest ??= defaultContest());
 function contestVars(mode = logMode()): Record<string, string> {
   if (!cc().on) return {};
   const nr = fmtNr(cc().nr);
-  return { NR: nr, EXCH: exchangeFor(expandMacro(cc().sent, D.settings, { NR: nr }), modeKind(mode)) };
+  return { NR: nr, CQ: contestCq(cc()), EXCH: exchangeFor(expandMacro(cc().sent, D.settings, { NR: nr }), modeKind(mode)) };
 }
 /** The mode QSOs are being logged in (the log bar's). */
 const logMode = () => (document.querySelector('#qMode') as HTMLSelectElement | null)?.value || D.st.mode || 'CW';
@@ -139,9 +139,10 @@ function renderContest() {
   pick.value = presets.some((p) => p.id === c.contestId) ? c.contestId : '';
   if (document.activeElement !== inp('#ccSent')) inp('#ccSent').value = c.sent;
   if (document.activeElement !== inp('#ccNr')) inp('#ccNr').value = fmtNr(c.nr);
+  if (document.activeElement !== inp('#ccCq')) inp('#ccCq').value = contestCq(c);
   // What to send now, in this mode (on SSB: what to say).
   const now = $('#ccNow');
-  if (now) now.textContent = c.on ? `${modeKind(logMode()) === 'phone' ? 'Say' : 'Send'}: ${contestVars().EXCH}` : '';
+  if (now) now.textContent = c.on ? (modeKind(logMode()) === 'phone' ? `Call: CQ ${contestCq(c)} ${(D.settings.myCall || '').toUpperCase()} · Say: ${contestVars().EXCH}` : `Send: ${contestVars().EXCH}`) : '';
   const n = D.qsos.filter((q) => q.timeOn >= c.since && (!c.contestId || q.contestId === c.contestId)).length;
   $('#ccInfo').textContent = c.on ? `${n} QSO${n === 1 ? '' : 's'} since ${c.since.slice(0, 16).replace('T', ' ')}z` : '';
   renderMacros(); checkDupe();
@@ -167,10 +168,11 @@ inp('#ccOn').addEventListener('change', () => {
 $('#ccPick').addEventListener('change', () => {
   const id = ($('#ccPick') as HTMLSelectElement).value, p = cwContestPresets(D.settings.myState).find((x) => x.id === id);
   const c = cc();
-  c.contestId = id; c.name = p?.name ?? ''; if (p) c.sent = p.sent;
+  c.contestId = id; c.name = p?.name ?? ''; if (p) { c.sent = p.sent; c.cq = p.cq; }
   save(D.settings); renderContest();
 });
 inp('#ccSent').addEventListener('change', () => { cc().sent = inp('#ccSent').value.trim() || '5NN {NR}'; save(D.settings); renderContest(); });
+inp('#ccCq').addEventListener('change', () => { cc().cq = inp('#ccCq').value.trim().toUpperCase().replace(/^CQ\s+/, '') || 'TEST'; save(D.settings); renderContest(); });
 inp('#ccNr').addEventListener('change', () => { cc().nr = Math.max(1, parseInt(inp('#ccNr').value, 10) || 1); save(D.settings); renderContest(); });
 $('#ccRestart').addEventListener('click', () => {
   if (!confirm('Start again: serial numbers from 001, and dupes counted from now?')) return;

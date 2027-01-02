@@ -245,6 +245,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label class="hint inl" title="Contest / run mode, in any mode: the contest's exchange with a serial number that counts up, a dupe check, and the exchange logged with each QSO. CW: contest keys on F1–F8. SSB: what to say. RTTY and other keyboard modes: contest macros"><input type="checkbox" id="ccOn" /> Contest</label>
       <span class="ccbody">
         <select id="ccPick" class="sm" aria-label="Contest"></select>
+        <label class="hint inl" title="The contest call: what you send after CQ (CQ TEST, or the contest's own: CQ PDC, CQ PCC, CQ PRO CONTEST). Picking a contest fills it in; {CQ} in your own macros">CQ <input id="ccCq" class="sm mono" size="8" autocapitalize="characters" /></label>
         <label class="hint inl" title="What you send after their call. {NR} is the serial number; {STATE}, {MYGRID}, {MYNAME} are yours">Send <input id="ccSent" class="sm mono" size="14" /></label>
         <label class="hint inl" title="The next serial number">Nr <input id="ccNr" class="sm mono" size="4" inputmode="numeric" /></label>
         <label class="hint inl" title="What they sent (logged as the received exchange)">Rcvd <input id="ccRcvd" class="sm mono" size="10" autocapitalize="characters" /></label>
@@ -788,7 +789,6 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <button type="button" class="sm" id="ckTest" style="align-self:flex-end" title="Play a short test with the sidetone (nothing is transmitted)">Test sidetone</button>
     </div>
     <p class="hint">Keyboard: [ or Z = dit, ] or X = dah, Space = straight key. MIDI: note 1 = dit, note 2 = dah, other notes = straight key. Your key keys the sidetone and CW practice; DitDahDeck doesn't key the radio from a paddle, so plug the paddle into the radio for on-air sending (its own keyer).</p>
-    <div class="row"><label class="inl" title="Normally modes the radio in Settings → Radio can't use are greyed out in the Digital screen's mode menu (the QMX can't send PSK, say), with the reason on hover"><input type="checkbox" id="sAllModes" /> Show every digital mode, even ones this radio can't use</label></div>
     <h3>FT8</h3>
     <div class="row">
       <label class="grow">Decode depth <select id="sF8Depth"><option value="1">Fast</option><option value="2">Normal</option><option value="3">Deep</option></select></label>
@@ -798,13 +798,14 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <div class="row"><label><span><input type="checkbox" id="sF8CmtOn" /> Comment on FT8/FT4 QSOs</span></label><label class="grow">Comment <input id="sF8Cmt" placeholder="DitDahDeck FT8" maxlength="80" /></label></div>
     <div class="row"><label><span><input type="checkbox" id="sF8Queue" /> Work everyone who calls: stations calling while I'm in a QSO wait in line and are answered in turn</span></label></div>
     <div class="row"><label title="A station on the Waiting list may be in a QSO with someone else when it's their turn">Call waiting stations <select id="sF8QWhen"><option value="now">right away, even if they're in another QSO</option><option value="free">when they're free (calling CQ, or done with their other QSO)</option></select></label></div>
-    <div class="row"><button type="button" class="sm" id="btnGpsTime">Set FT8 clock from GPS</button><span class="hint" id="gpsTimeNote">For the field without internet. Works where the device reports satellite time (most Android phones); computers don't.</span></div>
+    <div class="row" data-only="android"><button type="button" class="sm" id="btnGpsTime">Set FT8 clock from GPS</button><span class="hint" id="gpsTimeNote">For the field without internet. Works where the device reports satellite time (most Android phones); computers don't.</span></div>
     <p class="hint" id="sF8Note"></p>
     <h3>Band activity colours <span class="hint">(first matching line wins, like WSJT-X)</span></h3>
     <div class="colortable" id="sF8Colors"></div>
     <div class="row"><button type="button" class="sm" id="btnF8ColorReset">Reset colours</button></div>
     <h3>PSK, RTTY, Olivia, Contestia, Feld Hell, fldigi and WSPR</h3>
     <p class="hint">Pick them from the mode menu at the top left of the Digital screen (where FT8 and FT4 are). They use the radio audio devices (Settings → Radio) and the TX level above. Keyboard modes: click a signal on the waterfall to read it, type to reply. WSPR: decodes every even minute and lists who was heard; Start beacon sends your call, grid and power, and "Heard me" shows who reported you on wspr.live.</p>
+    <div class="row"><label class="inl" title="Normally modes the radio in Settings → Radio can't use are greyed out in the Digital screen's mode menu (the QMX can't send PSK, say), with the reason on hover"><input type="checkbox" id="sAllModes" /> Show every digital mode, even ones this radio can't use</label></div>
     <h3>JS8</h3>
     <div class="row">
       <label><span><input type="checkbox" id="sJs8Auto" /> Answer SNR?, GRID? and INFO? automatically</span></label>
@@ -1018,7 +1019,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <p class="hint">Battery saver refreshes spots a third as often. The phone's battery shows in the activation strip.</p>
     <label><span><input type="checkbox" id="phTabs" /> Tabs along the bottom on a phone (Spots, Activate, Digital, Log, More)</span></label>
     <label><span><input type="checkbox" id="phHaptic" /> Vibrate when a QSO is logged, an activation is valid, and on swipes</span></label>
-    <label><span><input type="checkbox" id="phNear" /> Suggest nearby parks and summits when Activate opens with nothing set (uses the phone's location)</span></label>
+    <label><span><input type="checkbox" id="phNear" /> Suggest nearby parks and summits when Activate opens with nothing set (uses this device's location)</span></label>
     <label><span><input type="checkbox" id="phBt" /> Connect to the radio over Bluetooth (a Bluetooth serial adapter for CAT, paired in Android's settings)</span></label>
     <div class="row"><span class="hint grow" id="phBtName"></span><button type="button" class="sm" id="phBtPick">Choose the adapter…</button></div>
     <label><span><input type="checkbox" id="phUsb" /> Connect when the radio's USB cable is plugged in</span></label>
@@ -1096,7 +1097,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <textarea id="sMacros" rows="5"></textarea>
     </label>
     <details><summary class="hint">CAT traffic</summary><div class="row" style="align-items:center;gap:8px"><label style="display:flex;align-items:center;gap:6px;margin:0" title="The radio is asked for its frequency, meters and so on several times a second. Off: each of those is shown once, so the commands you send stand out"><input type="checkbox" id="conPolls" /> Show repeated polling</label><button type="button" class="sm" id="conCopy">Copy</button><button type="button" class="sm" id="conClear">Clear</button></div><div class="console" id="console"></div></details>
-    <p class="hint about">DitDahDeck ${__APP_VERSION__} · © 2026 Ivan Moore · <a href="https://github.com/ivanemoore/ditdahdeck/blob/main/docs/HOWTO.md" target="_blank" rel="noopener">How-To guide</a> · <button type="button" class="linkbtn" id="btnSetupAgain">Run setup again</button></p>
+    <p class="hint about">DitDahDeck ${__APP_VERSION__} · © ${new Date().getFullYear() > 2026 ? `2026–${new Date().getFullYear()}` : 2026} Ivan Moore · <a href="https://github.com/ivanemoore/ditdahdeck/blob/main/docs/HOWTO.md" target="_blank" rel="noopener">How-To guide</a> · <button type="button" class="linkbtn" id="btnSetupAgain">Run setup again</button></p>
     <div class="row" style="justify-content:flex-end;margin-top:10px">
       <button value="cancel">Cancel</button>
       <button value="ok" class="primary">Save</button>

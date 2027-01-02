@@ -299,11 +299,12 @@ export function initRigAuto(d: RigAutoDeps) {
       </div>
       <p class="hint">Power for each mode on the <b>${info.label}</b> (W). It's set when you change to that mode, on the radio or on the Digital screen. Leave a box empty to leave the power alone. Each radio model keeps its own list: pick another radio above to set its powers.${RECOMMENDED_POWER[rig as Settings['rig']] ? '' : ` The ${info.label}'s power ${rig === 'manual' ? 'is set on the radio' : 'follows its supply voltage, so DitDahDeck can\'t set it'}.`}</p>
       <div class="row wraprow" id="raPowers">${row}</div>
+      ${RECOMMENDED_POWER[rig as Settings['rig']] ? `<div class="row"><button type="button" class="sm" id="raRec" title="${esc(Object.entries(RECOMMENDED_POWER[rig as Settings['rig']]!).map(([k, v]) => `${k} ${v} W`).join(', '))}">Use recommended powers</button><span class="hint">Full power for SSB and CW, about half for FT8, RTTY and the other modes that transmit continuously, the radio's AM limit, and 5 W for WSPR.</span></div>` : ''}
       <h3>Band and mode presets</h3>
       <p class="hint">Settings applied when you change to a band, a mode, or both on the <b>${info.label}</b>: power, preamp, attenuator, AGC, noise blanker and noise reduction, and the tuner. The closest match wins (band and mode, then band, then mode); anything left at "—" is left alone. A preset's power replaces the power per mode.${d.radio() && d.settings().rig === rig ? '' : ' Connect this radio to choose its receive settings here.'}</p>
       <div id="raPresets" class="presets"></div>
       <div class="row"><button type="button" class="sm" id="raAddPreset">Add a preset</button></div>
-      ${RECOMMENDED_POWER[rig as Settings['rig']] ? `<div class="row"><button type="button" class="sm" id="raRec" title="${esc(Object.entries(RECOMMENDED_POWER[rig as Settings['rig']]!).map(([k, v]) => `${k} ${v} W`).join(', '))}">Use recommended powers</button><span class="hint">Full power for SSB and CW, about half for FT8, RTTY and the other modes that transmit continuously, the radio's AM limit, and 5 W for WSPR.</span></div>` : ''}`;
+`;
   }
   /** Fill the settings section for a radio model (the one picked in Settings, which may not be saved yet). */
   function bind(root: HTMLElement, rig: string = d.settings().rig, picked = false) {

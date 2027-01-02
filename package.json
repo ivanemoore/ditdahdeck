@@ -82,7 +82,7 @@
       "notarize": true,
       "icon": "build/icon.png"
     },
-    "copyright": "Copyright © 2026 Ivan Moore",
+    "copyright": "Copyright © 2026–2027 Ivan Moore",
     "dmg": {
       "artifactName": "DitDahDeck-${version}-${arch}.dmg"
     },

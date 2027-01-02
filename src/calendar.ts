@@ -39,8 +39,10 @@ export interface CalDef {
   log: string;            // what to log
   submit: string;         // how, where and by when
   cabrillo?: string;      // CONTEST: name in a Cabrillo log
+  /** The contest call: what goes after CQ ("PDC" for CQ PDC). Contest mode sends CQ TEST when it's not given. */
+  cq?: string;
   /** Cabrillo export: the exchange you send after the report ({STATE} {SERIAL} {GRID} {NAME} {CQZ} {CALL}), for US/Canada and for DX. */
-  cab?: { sent?: string; dxSent?: string; noRst?: boolean; modes?: CabCat[] };
+  cab?: { sent?: string; dxSent?: string; noRst?: boolean; dbRst?: boolean; modes?: CabCat[]; qsoModes?: Record<string, string> };
   url: string;            // official rules / page
   registerUrl?: string;   // where to sign up, when it's needed
   /** An Events template (events.ts) with its station list: one click adds it to your Events for spot alerts. */
@@ -97,6 +99,56 @@ export const CAL_DEFS: CalDef[] = [
     scoring: '1 point per contact × states, provinces and countries (the US and Canada count only as states/provinces).',
     register: NO_REG, log: BASIC_LOG, submit: ARRL_UP, cabrillo: 'ARRL-RTTY', cab: { sent: '{STATE}', dxSent: '{SERIAL}', modes: ['RTTY', 'DIGI', 'MIXED'] }, url: 'https://www.arrl.org/rtty-roundup',
     tips: 'In FT8/FT4 the exchange is sent with the "ARRL RTTY Roundup" mode in WSJT-X (it sends state/province or serial).' },
+  // FT4 Field Day (ft4fd.com/rules, read Jan 2027): first full weekend of January, July and October and the last of April,
+  // Saturday 12:00 UTC for 24 hours.
+  { id: 'ft4fd', name: 'FT4 Field Day', kind: 'contest', sponsor: 'FT4 Field Day (sponsored by Unicom Radio)', modes: ['FT8/FT4', 'Digital'], bands: '160, 80, 40, 20, 15, 10 m',
+    when: { t: 'fw', m: [1, 4, 7, 10], n: [1, -1, 1, 1], h: 12, dur: 24 },
+    about: 'A 24-hour FT4-only contest four times a year (winter, spring, summer, autumn), for single operators at up to 100 W, portable or at home.',
+    exchange: ['Signal report in dB + your 4-character grid square (a normal FT4 QSO sends both)'],
+    work: 'Everyone works everyone: each station once per band (a mobile station again on the same band after it moves to another grid square).',
+    hours: 'Score your best 12 or 24 clock-hours (whichever category you enter); they needn\'t be in a row and you don\'t have to say which.',
+    categories: 'Single operator only: portable/mobile or fixed; QRP (5 W) or low power (100 W); 12 or 24 hours.',
+    scoring: '1 point per kilometre between the centres of the two grid squares (10 points in the same square); no multipliers.',
+    register: NO_REG, log: BASIC_LOG,
+    submit: 'Upload a Cabrillo file on ft4fd.com (its upload page) from the start until 48 hours after the end.',
+    cabrillo: 'FT4-FIELD-DAY', cab: { sent: '{GRID}', dbRst: true, modes: ['DIGI'] }, url: 'https://ft4fd.com/rules/',
+    tips: 'FT4 frequencies: 1.843, 3.575, 7.0475, 14.080, 21.140 and 28.180 MHz. Distance scores, so far-away grid squares count most; in the Cabrillo header set the station (portable or fixed), power (QRP or low) and time (12 or 24 hours).' },
+  // PRO Radio Contest Club (YO2RR): PRO DIGI (January), PRO SSB (November), PRO CW (December); rules read Jan 2027.
+  // Their rules name no Cabrillo CONTEST: value; the log goes by email with the contest and category in the subject.
+  { id: 'pdc', name: 'PRO DIGI Contest (PDC)', kind: 'contest', sponsor: 'PRO Radio Contest Club (YO2RR)', modes: ['RTTY', 'FT8/FT4', 'Digital'], bands: '80, 40, 20, 15, 10 m',
+    when: { t: 'fw', m: 1, n: 3, h: 12, dur: 24 },
+    about: 'A 24-hour digital contest in three modes: PSK63, FT4 and RTTY (45 baud). Part of the PRO Radio Contest Club\'s yearly ranking (PRCC) with PRO SSB and PRO CW.',
+    exchange: ['RST + serial number from 001 (599 001)'],
+    work: 'Everyone works everyone: each station once per mode on each band. After changing band or mode, stay at least 5 minutes (not SO2R); each break of this costs 1% of the score.',
+    categories: 'SO2R; single operator high power or low power (100 W); single mode (PSK63, FT4, RTTY45); single band (80–10 m); club & team; SWL.',
+    scoring: '1 point a QSO in your own DXCC country, 2 in another × WPX prefixes per band (not your own country\'s).',
+    register: NO_REG, log: BASIC_LOG,
+    submit: 'Email the log (Cabrillo, named with your call only) to pdc@proradiocontestclub.com within a week (by the next Sunday, 24:00 UTC), subject "PRO DIGI Contest (your call, category)". No .zip or .adi.',
+    cabrillo: 'PRO-DIGI-CONTEST', cq: 'PDC', cab: { sent: '{SERIAL}', modes: ['DIGI', 'RTTY', 'MIXED'], qsoModes: { PSK63: 'PK', FT4: 'FT4', RTTY: 'RY' } },
+    url: 'https://www.proradiocontestclub.com/pdc-rules.html',
+    tips: 'The contest call is CQ PDC. PSK63 and RTTY: use the contest bar (serial numbers count up). FT4: the sponsor suggests MSHV with its DX exchange (RST + serial), which DitDahDeck\'s FT8/FT4 doesn\'t send yet.' },
+  { id: 'psc', name: 'PRO SSB Contest (PSC)', kind: 'contest', sponsor: 'PRO Radio Contest Club (YO2RR)', modes: ['SSB'], bands: '80, 40, 20, 15, 10 m',
+    when: { t: 'fw', m: 11, n: 1, h: 12, dur: 24 },
+    about: 'A 24-hour SSB contest. Part of the PRO Radio Contest Club\'s yearly ranking (PRCC) with PRO DIGI and PRO CW.',
+    exchange: ['RS + serial number from 001 (59 001)'],
+    work: 'Everyone works everyone, once per band. After changing band, stay at least 5 minutes (not SO2R); each break of this costs 1% of the score.',
+    categories: 'SO2R; single operator high power or low power (100 W); single band (80–10 m); club & team; SWL.',
+    scoring: '1 point a QSO in your own DXCC country, 2 in another × prefixes per band (not your own country\'s).',
+    register: NO_REG, log: BASIC_LOG,
+    submit: 'Email the log (Cabrillo, named with your call only) to psc@proradiocontestclub.com within a week (by the next Sunday, 24:00 UTC), subject "PRO SSB Contest (your call, category)".',
+    cabrillo: 'PRO-SSB-CONTEST', cq: 'PRO CONTEST', cab: { sent: '{SERIAL}', modes: ['SSB'] }, url: 'https://www.proradiocontestclub.com/psc-rules.html',
+    tips: 'The contest call is CQ PRO CONTEST.' },
+  { id: 'pcc', name: 'PRO CW Contest (PCC)', kind: 'contest', sponsor: 'PRO Radio Contest Club (YO2RR)', modes: ['CW'], bands: '80, 40, 20, 15, 10 m',
+    when: { t: 'fw', m: 12, n: 1, h: 12, dur: 24 },
+    about: 'A 24-hour CW contest. Part of the PRO Radio Contest Club\'s yearly ranking (PRCC) with PRO DIGI and PRO SSB.',
+    exchange: ['RST + serial number from 001 (599 001)'],
+    work: 'Everyone works everyone, once per band. After changing band, stay at least 5 minutes (not SO2R); each break of this costs 1% of the score.',
+    categories: 'SO2R; single operator high power or low power (100 W); single band (80–10 m); club & team; SWL.',
+    scoring: '1 point a QSO in your own DXCC country, 2 in another × WPX prefixes per band (not your own country\'s).',
+    register: NO_REG, log: BASIC_LOG,
+    submit: 'Email the log (Cabrillo, named with your call only) to pcc@proradiocontestclub.com within a week (by the next Sunday, 24:00 UTC), subject "PRO CW Contest (your call, category)".',
+    cabrillo: 'PRO-CW-CONTEST', cq: 'PCC', cab: { sent: '{SERIAL}', modes: ['CW'] }, url: 'https://www.proradiocontestclub.com/pcc-rules.html',
+    tips: 'The contest call is CQ PCC.' },
   ...NAQP('CW', 'CW', [1, 8], [2, 1]),
   ...NAQP('SSB', 'SSB', [1, 8], [3, 3]),
   ...NAQP('RTTY', 'RTTY', [2, 7], [-1, 3]),

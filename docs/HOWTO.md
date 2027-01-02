@@ -568,7 +568,7 @@ reason when you point at them; Spot Filters → Hide → **Spots outside my priv
 (CW, phone, digital), for POTA's band and mode awards; Spot Filters → Only show → **Show references new on this band and
 mode** lists just those. Click a program tag (POTA, SOTA…) for what the program is.
 
-**Hunted lists for other programs:** Settings → Spots & alerts → **Other programs**: pick the program and **Import
+**Hunted lists for other programs:** Settings → Logging → Worked references → **Other programs**: pick the program and **Import
 worked references…** with its own export (SOTA's chaser CSV from SOTAdata, WWFF Logsearch, WWBOTA, GMA, HEMA, PARC).
 Those references then count as worked for NEW SUMMIT, NEW WWFF… **Clear** forgets the list (logged ones still count).
 
@@ -771,6 +771,8 @@ how logs are sent and what DitDahDeck does about it, with links to its site and 
 Pick **Digital** in the SSB / CW / Digital switch at the top. Listening starts by itself when the radio is connected.
 **Spots** shows the spots for the selected mode in a window beside it (like **Map** and **Logbook**). The mode menu at the
 top left picks FT8 or FT4 (described first) or one of the [other digital modes](#other-digital-modes-psk-rtty-olivia-contestia-mfsk-thor-feld-hell-fldigi-and-wspr), [SSTV](#sstv-receiving-pictures) or [JS8](#js8).
+The top bar also has **Band conditions** (solar flux, K-index and how the radio's band is doing) and the **Calendar**
+(contests and events such as FT4 Field Day and the ARRL Digital contest), as on the spots screen.
 
 ![The Digital screen](howto/05-digital.png)
 
@@ -1032,8 +1034,9 @@ Pick **CW** in the SSB / CW / Digital switch at the top.
   computer); − / + change the speed; **Stop** stops sending.
 - **ESM** (Enter Sends Message): with the call box empty Enter sends CQ, with a call it sends your exchange, and
   Enter again sends TU and logs. **Repeat CQ** keeps calling until you type a call.
-- **Contest** (run mode): tick it and pick the contest (the CW contests on the calendar, or **My own contest**).
-  **Send** is your exchange after their call (`5NN {NR} {STATE}`, say: `{NR}` is the serial number, three digits);
+- **Contest** (run mode): tick it and pick the contest (the contests on the calendar, or **My own contest**).
+  **CQ** is the contest call, what follows CQ: TEST, or the contest's own (PDC, PCC, PRO CONTEST), filled in when you
+  pick the contest; the CQ and TU keys send it (`{CQ}` in your own macros). **Send** is your exchange after their call (`5NN {NR} {STATE}`, say: `{NR}` is the serial number, three digits);
   **Nr** is the next serial; type what they sent in **Rcvd**. F1–F8 become contest keys: CQ, EXCH, TU, MY (your call),
   HIS (their call), B4 ("QSO B4 TU"), AGN, NR?. ESM turns on with it. **DUPE** shows when the call in the log bar was
   worked on this band and mode since the contest started. Each QSO logs both exchanges and the contest (STX, SRX and
@@ -1041,10 +1044,11 @@ Pick **CW** in the SSB / CW / Digital switch at the top.
   again for the next contest.
 - **Contest mode in other modes:** the same contest (serial, exchange, dupe check, logging) works on SSB and in the
   keyboard digital modes. Turn it on here, beside RTTY (and the other keyboard modes), or in Settings → Logging →
-  Contest mode. On SSB its bar sits above the log bar and shows what to say (**Say: 59 042**: the `5NN` you write
+  Contest mode. On SSB its bar sits above the log bar and shows how to call and what to say (**Call: CQ PRO CONTEST K7STY · Say: 59 042**: the `5NN` you write
   becomes 59 on phone and 599 on digital); beside RTTY the macros become **CQ**, **Exch** (the exchange twice),
   **TU** and **AGN**. Dupes count per band and mode, so a station worked on CW can be worked again on SSB. The serial
-  counts every QSO you log from the log bar while contest mode is on (FT8's own QSOs aren't counted).
+  counts every QSO you log from the log bar while contest mode is on (FT8's own QSOs aren't counted). With the FT8
+  **CQ Program** box on AUTO, a contest call of up to four letters goes in FT8 and FT4 CQs too (**CQ PDC K7STY DM43**).
 - **CW decode** listens to the radio audio at your CW pitch. **AFC** follows the strongest signal nearby;
   **Squelch** stops it printing noise. Drag the border above it to make the text area taller.
 - **Settings → Radio → CW keyer:** keyer type (iambic paddle, straight key or bug), keyer mode (Iambic A, Iambic B,
@@ -1486,6 +1490,7 @@ and the activation count flashes on the taskbar instead of the Dock.
 | ⌘↓ / ⌘↑ | Next / previous spot (tunes to it). In a text box they stay in the text (to its end / start), and ⌘] / ⌘[ do nothing there, so typing never retunes the radio |
 | ⌘F | Find a call or reference |
 | ⌘1 … ⌘7 | Spots, Map, Logbook, Calendar, Waterfall, Activate, Digital |
+| ⌘8 / ⌘9 | SSB / CW (as clicking them at the top) |
 | ⌘I / ⌘E / ⌘⇧E | Import ADIF / export ADIF / export Cabrillo |
 | ⌘⇧A | Activation log files |
 | ⌘Z | Undo the last change to the log (in a text box it undoes your typing) |

@@ -703,6 +703,8 @@ function buildMenu() {
       { label: 'Waterfall', accelerator: 'CmdOrCtrl+5', click: a('view-wf') },
       { label: 'Activate', accelerator: 'CmdOrCtrl+6', click: a('view-act') },
       { label: 'Digital', accelerator: 'CmdOrCtrl+7', click: a('view-digi') },
+      { label: 'SSB', accelerator: 'CmdOrCtrl+8', click: a('view-ssb') },
+      { label: 'CW', accelerator: 'CmdOrCtrl+9', click: a('view-cw') },
       { type: 'separator' },
       { label: 'Sunlight Mode', click: a('sunlight') },
       { type: 'separator' },

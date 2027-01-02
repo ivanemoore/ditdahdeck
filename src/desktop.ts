@@ -46,6 +46,8 @@ export const SHORTCUTS: [string, string, string][] = [
   ['5', 'view-wf', 'Waterfall'],
   ['6', 'view-act', 'Activate'],
   ['7', 'view-digi', 'Digital'],
+  ['8', 'view-ssb', 'SSB'],
+  ['9', 'view-cw', 'CW'],
   ['I', 'import', 'Import ADIF'],
   ['E', 'export', 'Export ADIF'],
   ['Shift+E', 'cabrillo', 'Export Cabrillo'],
@@ -127,7 +129,7 @@ export function initDesktop(d: DesktopDeps) {
     dialog('dlgAbout', `<div class="aboutbox"><img src="./icon.svg" alt="" width="72" height="72" />
       <div><h2>DitDahDeck</h2><p>Version ${d.version}${platform === 'electron' ? ` for ${desktopOsName()}` : platform === 'android' ? ' for Android' : ''}</p>
       <p class="hint">CAT control, spots, logging, digital modes and CW for portable and home operating.</p></div></div>
-      <p>© 2026 Ivan Moore (K7STY). Free software under the <b>GNU General Public License v3</b>: you may use, share and change it under its terms. The source is at <a href="https://github.com/ivanemoore/ditdahdeck" target="_blank" rel="noopener">github.com/ivanemoore/ditdahdeck</a>.</p>
+      <p>© ${new Date().getFullYear() > 2026 ? `2026–${new Date().getFullYear()}` : 2026} Ivan Moore (K7STY). Free software under the <b>GNU General Public License v3</b>: you may use, share and change it under its terms. The source is at <a href="https://github.com/ivanemoore/ditdahdeck" target="_blank" rel="noopener">github.com/ivanemoore/ditdahdeck</a>.</p>
       <h4>With thanks to</h4>
       <ul class="credits">
         <li><b>WSJT-X</b> (Joe Taylor K1JT, Steve Franke K9AN and the WSJT team): the FT8/FT4 and WSPR algorithms DitDahDeck's decoders are derived from (GPL).</li>

@@ -1149,9 +1149,11 @@ export function initFt8(deps: Ft8Deps) {
         { ico: tb('DT') + ib('sync'), text: 'How far off the decodes\' timing is; <b>Time sync</b> shifts DitDahDeck\'s FT8 clock to match.' },
         { ico: ib('palette'), text: 'Waterfall look: layout (waterfall only, a spectrum above it like Icom radios, a filled spectrum with peak hold, or spectrum only), colours (including Icom, Yaesu, SmartSDR and SDR++ looks), brightness, contrast, spectrum height (or drag the line between them), speed, smoothing, and slot lines with the time. Shared with the Waterfall strip.' },
         { ico: ib('help'), text: 'This help.' },
+        { ico: ib('prop'), text: 'Band conditions: solar flux and K-index; the dot shows how the radio\'s band is doing now. Click for day and night conditions and the greyline.' },
         { ico: ib('spots'), text: 'Spots beside the Digital screen (with Spot Filters there). Click again to hide.' },
         { ico: ib('megaphone'), text: 'Activate: your activation and the hunter pile-up.' },
         { ico: ib('map') + ib('book'), text: 'Map or Logbook beside the Digital screen. Click again to hide.' },
+        { ico: ib('calendar'), text: 'Calendar: contests and operating events coming up (FT4 Field Day, the ARRL Digital contest, WW Digi…), with their rules and exchange. A green dot means one is on now.' },
         { ico: ib('gear'), text: 'Digital settings.' },
       ] },
       { id: 'send', title: 'Sending', rows: [

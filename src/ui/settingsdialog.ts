@@ -632,6 +632,8 @@ $('#btnSaveRefs').addEventListener('click', async () => {
   } catch (e) { $('#offRefsNote').textContent = `Couldn't save: ${(e as Error).message}`; }
   b.disabled = false; b.textContent = 'Save parks & summits near my grid';
 });
+// Rows for one platform only (data-only="android"): the GPS clock needs a phone's satellite time; computers have none.
+document.querySelectorAll<HTMLElement>('#dlgSettings [data-only]').forEach((el) => { if (el.dataset.only !== platform) el.hidden = true; });
 $('#btnGpsTime').addEventListener('click', () => {
   if (!navigator.geolocation) { $('#gpsTimeNote').textContent = 'No location services on this device.'; return; }
   if (platform === 'electron') { $('#gpsTimeNote').textContent = 'This computer has no GPS receiver. Use Sync on the FT8 screen (internet time) instead.'; return; }

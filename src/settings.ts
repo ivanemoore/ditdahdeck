@@ -575,6 +575,7 @@ export function expandMacro(text: string, s: Settings, vars: Record<string, stri
     if (key === 'STATE') return s.myState;
     if (key === 'MYNAME') return (s.myName ?? '').trim().split(/\s+/)[0] ?? '';
     if (key === 'MYGRID') return (s.myGrid ?? '').slice(0, 4).toUpperCase();
+    if (key === 'CQ' && vars.CQ === undefined) return s.cwContest?.on ? (s.cwContest.cq ?? '').trim().toUpperCase() || 'TEST' : 'TEST';
     return vars[key] ?? '';
   });
 }
