@@ -19,8 +19,8 @@ const ETX = [0x95, 0x75, 0x85, 0x37];
 export const CEC_FT8_MS = 79 * 160;
 /** What to do on the radio, shown in the bar under the rig bar until it's in its FT8 screen. */
 export const UVK5_GUIDE = {
-  setup: '1) Menu → DIG.M → ON, then turn the radio off and on again. 2) Set the VFO to the band you\'ll use (2 m or 70 cm) and, on the main screen, long-press MENU: the FT8 screen opens, and DitDahDeck sets its frequency.',
-  open: 'Set the VFO to the band you\'ll use, then long-press MENU on the main screen to open the FT8 screen (DIG.M is on). DitDahDeck then sets its frequency.',
+  setup: '1) Menu → DIG.M → ON, then turn the radio off and on again. 2) Set the VFO to the band you\'ll use (2 m or 70 cm) and to SSB, then on the main screen, long-press MENU: the FT8 screen opens, and DitDahDeck sets its frequency.',
+  open: 'Set the VFO to the band you\'ll use and to SSB, then long-press MENU on the main screen to open the FT8 screen (DIG.M is on). DitDahDeck then sets its frequency.',
   reopen: 'The FT8 screen was closed: long-press MENU on the main screen to open it again.',
   band: (b: string) => `Band changed to ${b}: on the radio, leave the FT8 screen, set the VFO to ${b}, and long-press MENU again. The radio transmits through the filter and amplifier of the band its VFO is on, so nothing is sent until then.`,
 };

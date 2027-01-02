@@ -1,6 +1,7 @@
 # Future features
 
-Things that have been asked for or considered but aren't in DitDahDeck yet, and why.
+Things that have been asked for or considered but aren't in DitDahDeck yet, and why. Radio firmware changes are in
+[FIRMWARE-TODO.md](FIRMWARE-TODO.md).
 
 ## Roadmap
 **1.0.0-beta.4** was released Dec 26 (Windows confirmed on the air; G90 and FT-710 CW confirmed; Android Drive sync

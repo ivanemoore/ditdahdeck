@@ -325,6 +325,8 @@ DitDahDeck talks to it directly: no DigiManager and no special WSJT-X.
 - **Cable:** an AIOC (All-In-One Cable) on its K-plug gives the computer the radio's serial line and a USB sound
   card for receive. Pick **Quansheng UV-K5 with CEC firmware (FT8, WSPR)** in Settings → Radio, the AIOC's serial
   port when you connect, and its sound card (AIOC Audio) as the audio input.
+- **Set the radio's VFO to SSB** (not FM) before opening the FT8 screen: the screen receives in the VFO's
+  modulation, and FT8 needs SSB (upper sideband) to decode. Transmitting works either way.
 - **Frequencies:** FT8 on 144.174 MHz (2 m) and 432.065 MHz (70 cm), where the firmware is calibrated to transmit;
   WSPR on 144.489 MHz.
 - **The radio's VFO sets the band it transmits on.** The radio sends through the filter and power amplifier of the
