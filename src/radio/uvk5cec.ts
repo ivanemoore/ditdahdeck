@@ -196,7 +196,6 @@ export class UvK5Cec implements Radio {
   private checkBand() {
     if (this.state.freqHz < 100e6 && !this.opts.hfBands) throw new Error('10 m and 6 m on the UV-K5 need an external low-pass or band-pass filter: turn them on in Settings → Radio once one is fitted. Nothing was sent');
   }
-  /** One WSPR transmission (162 symbols, 110.6 s; call 1 s into an even minute). */
   /** Store a WSPR beacon in the radio's slot 1 (needs its FT8 screen); the radio then sends it from Menu → T.WSPR. */
   async saveWspr(symbols: number[], audioHz: number, name: string): Promise<void> {
     this.checkBand();
@@ -204,7 +203,7 @@ export class UvK5Cec implements Radio {
     await this.ensureReady();
     await this.send(cecWsprSave(0, name, symbols, audioHz), `WSPR beacon stored in slot 1 (${name})`);
   }
-  /** One WSPR transmission from the FT8 screen (call at the start of the cycle). */
+  /** One WSPR transmission from the FT8 screen (162 symbols, 110.6 s; call 1 s into an even minute). */
   async sendWspr(symbols: number[], audioHz: number): Promise<void> {
     if (Date.now() < this.txUntil) throw new Error('The UV-K5 is still sending the last transmission');
     this.checkBand();

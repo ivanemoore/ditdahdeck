@@ -2,7 +2,7 @@
 // CEC_ReceiveRemoteCommand and ProcessRemoteControl, phdlee/uvk5cec, Apache-2.0), the radio's answers, and the driver.
 import assert from 'node:assert/strict';
 import { CecReader, UVK5_GUIDE, UvK5Cec, cecFreq, cecFt8, cecModeFt8, cecPacket, cecWspr, cecWsprSave } from '../src/radio/uvk5cec';
-import { wsprPressIn, wsprSymbols } from '../src/digi/wspr';
+import { mss, wsprPressIn, wsprSymbols } from '../src/digi/wspr';
 import { ft8Tones } from '../src/digi/wsjt/ft8tones';
 import type { Transport } from '../src/radio/types';
 
@@ -128,6 +128,7 @@ assert.equal(firmwareRead(cecModeFt8())!.cmd, 0x31); assert.equal(firmwareRead(c
   assert.equal(wsprPressIn(Date.UTC(2027, 0, 2, 9, 21, 30)), 31_000, '09:21:30 → press at 09:22:01');
   assert.equal(wsprPressIn(Date.UTC(2027, 0, 2, 9, 22, 1)), 0, 'at 09:22:01: now');
   assert.equal(wsprPressIn(Date.UTC(2027, 0, 2, 9, 22, 2)), 119_000, 'just missed: the next even minute');
+  assert.deepEqual([mss(119_000), mss(60_500), mss(59_500), mss(59_000), mss(400), mss(0)], ['1:59', '1:01', '1:00', '0:59', '0:01', '0:00'], 'the countdown as m:ss (59.5 s is 1:00, not 0:00)');
 }
 // 10 m and 6 m: off unless the filter setting is on (harmonics without an external filter); the guide for the radio.
 {

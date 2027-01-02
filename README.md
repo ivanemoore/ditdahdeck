@@ -139,7 +139,7 @@ logbook and uploads, with screenshots. Quick question? See the **[FAQ](docs/FAQ.
 - **Elecraft KX2, KX3, K3/K3S, K4:** Kenwood-style CAT; FT8 uses DATA A. The K3S and K4 have USB sound cards; the
   KX2, KX3 and K3 need an interface on their audio jacks. Keyboard CW through the radio's keyer, ATU tap, power.
 - **QRP Labs QMX/QMX+:** one USB cable gives CAT and a sound card. Power follows the supply voltage.
-- **Quansheng UV-K5 with KD8CEC's CEC firmware:** FT8 on 2 m and 70 cm. The radio makes the FT8 signal from the tones DitDahDeck sends over its serial line (an AIOC gives that and a sound card for receive); no DigiManager needed.
+- **Quansheng UV-K5 with KD8CEC's CEC firmware:** FT8 on 2 m and 70 cm (10 m and 6 m with an external filter), and a WSPR beacon. The radio makes the signal from the tones DitDahDeck sends over its serial line (an AIOC gives that and a sound card for receive); no DigiManager needed.
 - **(tr)uSDX:** CAT over its USB port at 115200 baud (38400 before firmware 2.00t). It has no sound card: connect
   its audio jacks to the computer or an interface for FT8. No CAT command for CW text or power.
 - **Hamlib rigctld / FLRig:** enter the host and port (4532 / 12345) of a running rigctld or FLRig, on this computer

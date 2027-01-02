@@ -20,7 +20,7 @@ let kbdLoading: Promise<KbdCodecs> | null = null;
 const loadKbd = () => (kbdLoading ??= import('../digi/kbdcodecs').then((m) => (kbd = m)));
 let kbdSeq = 0;
 import type { WsprSpot } from '../digi/wsprdec';
-import { nextWsprStart, wattsToDbm, wsprAudio, WSPR_DIALS, WSPR_POWERS, wsprPlan, wsprPressIn } from '../digi/wspr';
+import { nextWsprStart, wattsToDbm, wsprAudio, WSPR_DIALS, WSPR_POWERS, wsprPlan, wsprPressIn, mss } from '../digi/wspr';
 import { CwDecoder } from '../digi/cwdecode';
 import { CallerWatch, kbdMacros } from '../digi/caller';
 import { DIGI_CONTEST_KEYS, DIGI_CONTEST_KEYS_SP, exchangeFor, fmtNr } from '../cwcontest';
@@ -886,15 +886,18 @@ async function startRadioWspr(r: NonNullable<ReturnType<typeof D.radio>>, dial: 
   const plan = wsprPlan(S().myCall, S().myGrid, Number(($('#wsprPwr') as HTMLSelectElement).value));
   if (plan[0].type !== 1) { flash('The UV-K5 beacon holds one message, and a call with a prefix or suffix needs two: it sends plain calls only', true); return; }
   const hz = Math.max(1400, Math.min(1600, Number(inp('#wsprHz').value) || 1500));
+  const go = $('#wsprGo') as HTMLButtonElement;
+  go.disabled = true; // storing it takes a moment: one click, one store
   try {
     if (Math.abs(D.st().freqHz - dial) > 10) await r.setFrequency(dial);
     await r.saveWspr!(plan[0].symbols, hz, S().myCall);
   } catch (e) { flash((e as Error).message, true); return; }
+  finally { go.disabled = false; }
   $('#wsprGo').textContent = 'Stop countdown'; $('#wsprGo').classList.add('on');
   const tick = () => {
     const ms = wsprPressIn(Date.now() + S().ft8.clockMs);
     const steps = 'Stored in the radio\'s WSPR slot 1. On the radio: Menu → T.WSPR, MENU, MENU; then press 1';
-    wsprStatus(ms > 118_000 ? `${steps} NOW` : `${steps} in ${Math.floor(ms / 60_000)}:${String(Math.ceil(ms / 1000) % 60).padStart(2, '0')} (1 s after the even minute). It sends once per press (110.6 s).`);
+    wsprStatus(ms > 118_000 ? `${steps} NOW` : `${steps} in ${mss(ms)} (1 s after the even minute). It sends once per press (110.6 s).`);
   };
   tick();
   wsprTimer = setInterval(tick, 250) as unknown as ReturnType<typeof setTimeout>;

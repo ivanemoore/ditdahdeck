@@ -332,8 +332,11 @@ DitDahDeck talks to it directly: no DigiManager and no special WSJT-X.
   are for 2 m and 70 cm, and without one its harmonics on those bands can be louder than the signal.
 - **Transmitting:** each FT8 transmission goes to the radio as its 79 tones at the start of the slot, and the radio
   keys itself, sends them (12.6 s) and goes back to receive. Nothing is sent until the radio has said it's in its FT8
-  screen. Halt can't stop a transmission that has started: the radio finishes it. No FT4 or the other modes, no
-  Test TX, and power is set on the radio.
+  screen. Halt can't stop a transmission that has started: the radio finishes it. No FT4 or the other modes, and no
+  Test TX.
+- **Power** can't be set over the cable: the radio uses its VFO's Low / Mid / High. Set it before opening the FT8
+  screen (Low suits FT8 and WSPR); to change it, leave the screen, change it, and open the screen again
+  (DitDahDeck sends the frequency again).
 - **WSPR** (the Digital screen's WSPR mode): a box next to Start beacon picks how the UV-K5 sends it.
   - **T.WSPR: press 1** (the default): with the radio in its FT8 screen, press Start beacon. DitDahDeck stores your
     beacon in the radio's WSPR slot 1 (it shows "WSPR SAVED"). Set the radio's VFO to the band, open **Menu →

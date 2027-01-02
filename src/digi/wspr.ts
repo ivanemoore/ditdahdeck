@@ -178,3 +178,8 @@ export function wsprPressIn(nowMs: number): number {
   const next = Math.ceil((nowMs - 1000) / 120_000) * 120_000 + 1000;
   return next - nowMs;
 }
+/** A countdown as m:ss, rounded up to the whole second. */
+export function mss(ms: number): string {
+  const t = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+}
