@@ -172,3 +172,9 @@ export const WSPR_DIALS: Record<string, number> = {
   '17': 18_104_600, '15': 21_094_600, '12': 24_924_600, '10': 28_124_600, '6': 50_293_000,
   '2': 144_489_000,
 };
+
+/** Milliseconds until the next WSPR start (1 s after an even minute), for a radio started by hand (UV-K5 T.WSPR). */
+export function wsprPressIn(nowMs: number): number {
+  const next = Math.ceil((nowMs - 1000) / 120_000) * 120_000 + 1000;
+  return next - nowMs;
+}

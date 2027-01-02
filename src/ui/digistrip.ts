@@ -20,7 +20,7 @@ let kbdLoading: Promise<KbdCodecs> | null = null;
 const loadKbd = () => (kbdLoading ??= import('../digi/kbdcodecs').then((m) => (kbd = m)));
 let kbdSeq = 0;
 import type { WsprSpot } from '../digi/wsprdec';
-import { nextWsprStart, wattsToDbm, wsprAudio, WSPR_DIALS, WSPR_POWERS, wsprPlan } from '../digi/wspr';
+import { nextWsprStart, wattsToDbm, wsprAudio, WSPR_DIALS, WSPR_POWERS, wsprPlan, wsprPressIn } from '../digi/wspr';
 import { CwDecoder } from '../digi/cwdecode';
 import { CallerWatch, kbdMacros } from '../digi/caller';
 import { DIGI_CONTEST_KEYS, DIGI_CONTEST_KEYS_SP, exchangeFor, fmtNr } from '../cwcontest';
@@ -866,25 +866,32 @@ async function wsprTransmit() {
     if (D.radio()!.caps.modes.includes('DATA-U') && D.st().mode !== 'DATA-U') await D.radio()!.setMode('DATA-U');
     if (Math.abs(D.st().freqHz - dial) > 10) await D.radio()!.setFrequency(dial);
     const hz = Math.max(1400, Math.min(1600, Number(inp('#wsprHz').value) || 1500));
-    // A radio that makes WSPR itself from the symbols (UV-K5 CEC): they go to it, and it keys itself.
-    const r = D.radio();
-    if (r?.sendWspr) {
-      await r.sendWspr(syms, hz);
-      wsprStatus(`Transmitting WSPR (Type ${type}) on ${((dial + hz) / 1e6).toFixed(6)} MHz: the radio sends it (110.6 s)…`);
-      wsprRadioUntil = Date.now() + 110_600;
-      setTimeout(() => { wsprRadioUntil = 0; wsprStatus('Sent. Check "Heard me" in a few minutes.'); }, 110_800);
-      return;
-    }
     await D.setPtt(true, 130_000); // a WSPR transmission is 110.6 s
     wsprStatus(`Transmitting WSPR (Type ${type}) on ${((dial + hz) / 1e6).toFixed(6)} MHz…`);
     wsprTx = await playTx(wsprAudio(syms, hz, 12000), 12000, () => { wsprTx = null; void D.setPtt(false).catch(() => undefined); wsprStatus('Sent. Check "Heard me" in a few minutes.'); });
   } catch (e) { wsprTx = null; await D.setPtt(false).catch(() => undefined); wsprStatus((e as Error).message); }
 }
-/** A WSPR transmission the radio itself is sending (UV-K5 CEC): it can't be stopped from here. */
-let wsprRadioUntil = 0;
+/** The UV-K5 (CEC) beacons WSPR from a stored message that the operator starts on the radio: store it in slot 1,
+ * then count down to one second after the next even minute, when to press 1 on the radio (Menu → T.WSPR). */
+async function startRadioWspr(r: NonNullable<ReturnType<typeof D.radio>>, dial: number) {
+  const plan = wsprPlan(S().myCall, S().myGrid, Number(($('#wsprPwr') as HTMLSelectElement).value));
+  if (plan[0].type !== 1) { flash('The UV-K5 beacon holds one message, and a call with a prefix or suffix needs two: it sends plain calls only', true); return; }
+  const hz = Math.max(1400, Math.min(1600, Number(inp('#wsprHz').value) || 1500));
+  try {
+    if (Math.abs(D.st().freqHz - dial) > 10) await r.setFrequency(dial);
+    await r.saveWspr!(plan[0].symbols, hz, S().myCall);
+  } catch (e) { flash((e as Error).message, true); return; }
+  $('#wsprGo').textContent = 'Stop countdown'; $('#wsprGo').classList.add('on');
+  const tick = () => {
+    const ms = wsprPressIn(Date.now() + S().ft8.clockMs);
+    const steps = 'Stored in the radio\'s WSPR slot 1. On the radio: Menu → T.WSPR, MENU, MENU; then press 1';
+    wsprStatus(ms > 118_000 ? `${steps} NOW` : `${steps} in ${Math.floor(ms / 60_000)}:${String(Math.ceil(ms / 1000) % 60).padStart(2, '0')} (1 s after the even minute). It sends once per press (110.6 s).`);
+  };
+  tick();
+  wsprTimer = setInterval(tick, 250) as unknown as ReturnType<typeof setTimeout>;
+}
 function stopWspr() {
-  if (Date.now() < wsprRadioUntil) flash('The radio finishes the WSPR transmission it has started (it can\'t be stopped from the computer)', true);
-  if (wsprTimer) clearTimeout(wsprTimer);
+  if (wsprTimer) { clearTimeout(wsprTimer); clearInterval(wsprTimer as unknown as ReturnType<typeof setInterval>); }
   wsprTimer = null;
   if (wsprTx) { try { wsprTx.stop(); } catch { /* ended */ } }
   $('#wsprGo').textContent = 'Start beacon';
@@ -895,6 +902,8 @@ $('#wsprGo').addEventListener('click', () => {
   try { wsprPlan(S().myCall, S().myGrid, Number(($('#wsprPwr') as HTMLSelectElement).value)); } catch (e) { flash((e as Error).message, true); return; }
   const band = bandOf(D.st().freqHz)?.name;
   if (!D.st().connected || !band || !WSPR_DIALS[band]) { flash('Connect the radio and pick a band first (DitDahDeck moves to that band\'s WSPR frequency)', true); return; }
+  const r = D.radio();
+  if (r?.saveWspr) { void startRadioWspr(r, WSPR_DIALS[band]); return; }
   wsprCycle = 0; wsprSent = 0;
   $('#wsprGo').textContent = 'Stop beacon'; $('#wsprGo').classList.add('on');
   scheduleWspr();

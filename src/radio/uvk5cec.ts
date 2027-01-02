@@ -17,8 +17,6 @@ import { emptyState, type Mode, type Radio, type RadioCapabilities, type RadioSt
 const STX = [0x59, 0x57, 0x58, 0x73];
 const ETX = [0x95, 0x75, 0x85, 0x37];
 export const CEC_FT8_MS = 79 * 160;
-/** A WSPR transmission: 162 symbols of 8192/12000 s. */
-export const CEC_WSPR_MS = 162 * 8192 / 12;
 /** What to do on the radio, shown in the bar under the rig bar until it's in its FT8 screen. */
 export const UVK5_GUIDE = {
   setup: '1) Menu → DIG.M → ON, then turn the radio off and on again. 2) On the main screen, long-press MENU: the FT8 screen opens, and DitDahDeck sets its frequency.',
@@ -50,23 +48,24 @@ export function cecFt8(tones: number[], audioHz: number): Uint8Array {
   return cecPacket(0x35, [sub >> 8, sub, 0, 0, 0], tones);
 }
 
-/** Filler sent ahead of a WSPR message (see cecWspr). */
-export const CEC_WSPR_LEAD = 40;
-/** WSPR: data 5 = 2, the 162 symbols (0–3) four to a byte, lowest bits first (the firmware's unpacking).
- * The firmware keeps the message in its 128-byte receive buffer and transmits it from there, but in WSPR mode it first
- * redraws its screen, which reads its three stored WSPR slots from memory into the first 48 bytes of that same buffer
- * (cecdigital.c: SendDigitalMode → DisplayDigitalMode → ReadWSPRData). A message at the start of the buffer would go
- * out with its first 128 symbols replaced. The firmware reads bytes until it sees a header, so 40 filler bytes
- * (zeros: never part of the end marker) ahead of the message put it at bytes 40–96, clear of that. FT8 isn't affected. */
-export function cecWspr(symbols: number[], audioHz: number): Uint8Array {
+/** WSPR, stored in one of the radio's three WSPR slots (command 0x38; the radio shows "WSPR SAVED"). The radio
+ * sends a slot itself in its stand-alone WSPR mode (Menu → T.WSPR): press 1, 2 or 3 one second after an even minute.
+ * Sending WSPR straight from the computer (0x35 with mode 2) doesn't work on v0.3V: before transmitting, its screen
+ * redraw loads the stored slots over the buffer the message is in (cecdigital.c: SendDigitalMode → DisplayDigitalMode
+ * → ReadWSPRData), and the message can't be placed clear of that, since the firmware drops any message whose header
+ * isn't in its first 16 bytes. Layout (cecdigital.c, cmd 0x38; no CRC in the release build): data 1 = the slot (0–2);
+ * payload = a 10-byte name (shown on the radio), then the 48 bytes it stores: 58 57, the audio offset in 10 Hz steps
+ * (one byte), the 162 symbols (0–3) four to a byte with the lowest bits first, then padding. */
+export function cecWsprSave(slot: number, name: string, symbols: number[], audioHz: number): Uint8Array {
   if (symbols.length !== 162 || symbols.some((t) => t < 0 || t > 3)) throw new Error('WSPR needs 162 symbols of 0–3');
-  const packed = new Array<number>(41).fill(0);
-  symbols.forEach((s, i) => { packed[i >> 2] |= s << ((i & 3) * 2); });
-  const sub = Math.max(0, Math.min(0xffff, Math.round(audioHz / 10)));
-  const msg = cecPacket(0x35, [sub >> 8, sub, 0, 0, 2], packed);
-  const out = new Uint8Array(CEC_WSPR_LEAD + msg.length);
-  out.set(msg, CEC_WSPR_LEAD);
-  return out;
+  if (slot < 0 || slot > 2) throw new Error('The UV-K5 has WSPR slots 1 to 3');
+  const payload = new Array<number>(58).fill(0);
+  const nm = name.toUpperCase().replace(/[^ -~]/g, '').slice(0, 9); // nine characters and a 0 to end it
+  for (let i = 0; i < nm.length; i++) payload[i] = nm.charCodeAt(i);
+  payload[10] = 0x58; payload[11] = 0x57;
+  payload[12] = Math.max(0, Math.min(255, Math.round(audioHz / 10)));
+  symbols.forEach((v, i) => { payload[13 + (i >> 2)] |= v << ((i & 3) * 2); });
+  return cecPacket(0x38, [slot, 0, 0, 0, 0], payload);
 }
 
 /** Split what the radio sends into its 16-byte messages (command, data 1, data 2); partial ones wait for more. */
@@ -185,13 +184,12 @@ export class UvK5Cec implements Radio {
     if (this.state.freqHz < 100e6 && !this.opts.hfBands) throw new Error('10 m and 6 m on the UV-K5 need an external low-pass or band-pass filter: turn them on in Settings → Radio once one is fitted. Nothing was sent');
   }
   /** One WSPR transmission (162 symbols, 110.6 s; call 1 s into an even minute). */
-  async sendWspr(symbols: number[], audioHz: number): Promise<void> {
-    if (Date.now() < this.txUntil) throw new Error('The UV-K5 is still sending the last transmission');
+  /** Store a WSPR beacon in the radio's slot 1 (needs its FT8 screen); the radio then sends it from Menu → T.WSPR. */
+  async saveWspr(symbols: number[], audioHz: number, name: string): Promise<void> {
     this.checkBand();
-    if (this.state.freqHz >= 400e6) throw new Error('The UV-K5 sends WSPR on 10 m, 6 m and 2 m only (its firmware has no 70 cm WSPR). Nothing was sent');
+    if (this.state.freqHz >= 400e6) throw new Error('The UV-K5 sends WSPR on 10 m, 6 m and 2 m only (its firmware has no 70 cm WSPR)');
     await this.ensureReady();
-    await this.send(cecWspr(symbols, audioHz), `WSPR at ${Math.round(audioHz)} Hz`);
-    this.keyedFor(CEC_WSPR_MS);
+    await this.send(cecWsprSave(0, name, symbols, audioHz), `WSPR beacon stored in slot 1 (${name})`);
   }
   private async ensureReady() {
     if (this.ready) return;

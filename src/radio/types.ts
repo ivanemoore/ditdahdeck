@@ -108,8 +108,8 @@ export interface Radio {
   setControl?(id: string, value: number): Promise<void>;
   /** Radios that make the FT8 signal themselves from its 79 tones (UV-K5 CEC): one transmission, sent at once. */
   sendFt8Tones?(tones: number[], audioHz: number): Promise<void>;
-  /** The same for WSPR: its 162 symbols (0–3), one 110.6 s transmission sent at once. */
-  sendWspr?(symbols: number[], audioHz: number): Promise<void>;
+  /** A radio that beacons WSPR itself from a stored message (UV-K5 CEC): store it; the operator starts it on the radio. */
+  saveWspr?(symbols: number[], audioHz: number, name: string): Promise<void>;
 }
 
 export interface SerialSettings {

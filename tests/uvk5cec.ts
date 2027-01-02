@@ -1,8 +1,8 @@
 // Quansheng UV-K5 with the CEC firmware: DitDahDeck's messages, read the way the firmware reads them (a copy of its
 // CEC_ReceiveRemoteCommand and ProcessRemoteControl, phdlee/uvk5cec, Apache-2.0), the radio's answers, and the driver.
 import assert from 'node:assert/strict';
-import { CecReader, UVK5_GUIDE, UvK5Cec, cecFreq, cecFt8, cecModeFt8, cecPacket, cecWspr } from '../src/radio/uvk5cec';
-import { wsprSymbols } from '../src/digi/wspr';
+import { CecReader, UVK5_GUIDE, UvK5Cec, cecFreq, cecFt8, cecModeFt8, cecPacket, cecWsprSave } from '../src/radio/uvk5cec';
+import { wsprPressIn, wsprSymbols } from '../src/digi/wspr';
 import { ft8Tones } from '../src/digi/wsjt/ft8tones';
 import type { Transport } from '../src/radio/types';
 
@@ -23,24 +23,10 @@ function firmwareRead(bytes: Uint8Array) {
       if (h[4] < 0x50) for (let k = 0; k < h[5]; k++) payload.push(bytes[i++]);
       return { cmd: h[4], len: h[5] + (h[6] << 8), d: h.slice(7, 12), payload, start: n - 16 };
     }
+    if (n > 15) return null; // no end marker in the first 16 bytes: the firmware drops it (ceccommon.c)
   }
   return null;
 }
-/** What the radio actually transmits for a WSPR message: it sends from its 128-byte receive buffer (the message at
- * `start`, the payload 16 bytes on), after its screen redraw has loaded its stored WSPR slots over bytes 0–47. */
-function firmwareWsprOnAir(bytes: Uint8Array) {
-  const f = firmwareRead(bytes)!;
-  const comm = new Array<number>(128).fill(0);
-  f.payload.forEach((b, k) => { comm[f.start + 16 + k] = b; });
-  assert.ok(f.start + 16 + f.payload.length <= 128, 'fits the radio\'s 128-byte buffer');
-  for (let k = 0; k < 48; k++) comm[k] = 0xff; // stored slots (empty memory reads 0xFF)
-  const tx = comm.slice(f.start + 16, f.start + 16 + 41);
-  const out: number[] = [];
-  let byte = 0, bit = 0;
-  for (let i = 0; i < 162; i++) { out.push((tx[byte] >> bit) & 3); bit += 2; if (bit > 6) { bit = 0; byte++; } }
-  return out;
-}
-
 // Frequency: the firmware's BasicFreq (10 Hz steps) = data1 + data2<<8 + data3<<16 + data4<<24.
 {
   const f = firmwareRead(cecFreq(144_174_000))!;
@@ -114,20 +100,29 @@ assert.equal(firmwareRead(cecModeFt8())!.cmd, 0x31); assert.equal(firmwareRead(c
   await assert.rejects(() => r.sendFt8Tones(ft8Tones('CQ K7STY DM43')!, 1500), /DIG\.M.*Nothing was sent/);
   await r.disconnect();
 }
-// WSPR: data5 = 2, the 162 symbols unpacked the firmware's way (2 bits at a time, lowest first, 4 to a byte).
+// WSPR: stored in slot 1 with 0x38 (data 1 = slot); the radio writes payload bytes 10–57 to its memory, and in
+// T.WSPR sends them: 58 57 check, byte 2 = audio offset (10 Hz steps), bytes 3–43 the symbols (2 bits, lowest first).
 {
   const syms = wsprSymbols('K7STY', 'DM43', 37);
-  const f = firmwareRead(cecWspr(syms, 1500))!;
-  assert.equal(f.cmd, 0x35); assert.equal(f.d[4], 2, 'mode 2: WSPR'); assert.equal((f.d[0] << 8) + f.d[1], 150); assert.equal(f.len, 41);
+  const f = firmwareRead(cecWsprSave(0, 'k7sty', syms, 1500))!;
+  assert.ok(f, 'the firmware reads the message (header within its first 16 bytes)');
+  assert.equal(f.cmd, 0x38); assert.equal(f.d[0], 0, 'slot 1'); assert.equal(f.len, 58);
+  assert.equal(String.fromCharCode(...f.payload.slice(0, 5)), 'K7STY'); assert.equal(f.payload[5], 0, 'the name ends with a 0');
+  const stored = f.payload.slice(10, 58);
+  assert.deepEqual([stored[0], stored[1]], [0x58, 0x57], 'the stored slot\'s check bytes');
+  assert.equal(stored[2], 150, '1500 Hz');
   const out: number[] = [];
-  let byte = 0, bit = 0;
-  for (let i = 0; i < 162; i++) { out.push((f.payload[byte] >> bit) & 3); bit += 2; if (bit > 6) { bit = 0; byte++; } }
-  assert.deepEqual(out, syms, 'the firmware unpacks the same 162 symbols');
-  // Its screen redraw loads the stored WSPR slots over the first 48 bytes of the buffer the message sits in: the
-  // message must sit past them, or the first 128 symbols go out wrong (computer-sent WSPR on v0.3V).
-  assert.ok(f.start >= 32, 'the message starts past the 48 bytes the redraw overwrites');
-  assert.deepEqual(firmwareWsprOnAir(cecWspr(syms, 1500)), syms, 'what goes on the air is the 162 symbols sent');
-  assert.throws(() => cecWspr([0, 1], 1500), /162 symbols/);
+  let byte = 3, bit = 0;
+  for (let i = 0; i < 162; i++) { out.push((stored[byte] >> bit) & 3); bit += 2; if (bit > 6) { bit = 0; byte++; } }
+  assert.deepEqual(out, syms, 'T.WSPR sends the same 162 symbols');
+  assert.throws(() => cecWsprSave(0, 'K7STY', [0, 1], 1500), /162 symbols/);
+  assert.throws(() => cecWsprSave(3, 'K7STY', syms, 1500), /slots 1 to 3/);
+  // Filler ahead of a message (tried in c8e87a5) makes the firmware drop it.
+  const lead = new Uint8Array(40 + 16); lead.set(cecFreq(144_489_000), 40);
+  assert.equal(firmwareRead(lead), null, 'a message not at the start is dropped');
+  assert.equal(wsprPressIn(Date.UTC(2027, 0, 2, 9, 21, 30)), 31_000, '09:21:30 → press at 09:22:01');
+  assert.equal(wsprPressIn(Date.UTC(2027, 0, 2, 9, 22, 1)), 0, 'at 09:22:01: now');
+  assert.equal(wsprPressIn(Date.UTC(2027, 0, 2, 9, 22, 2)), 119_000, 'just missed: the next even minute');
 }
 // 10 m and 6 m: off unless the filter setting is on (harmonics without an external filter); the guide for the radio.
 {
@@ -144,12 +139,12 @@ assert.equal(firmwareRead(cecModeFt8())!.cmd, 0x31); assert.equal(firmwareRead(c
   assert.equal(a.r.state.guide, undefined, 'in the FT8 screen: no guide');
   await a.r.setFrequency(28_074_000);
   await assert.rejects(() => a.r.sendFt8Tones(ft8Tones('CQ K7STY DM43')!, 1500), /external low-pass or band-pass filter/, 'FT8 on 10 m refused');
-  await assert.rejects(() => a.r.sendWspr(wsprSymbols('K7STY', 'DM43', 37), 1500), /external/, 'WSPR on 10 m refused');
+  await assert.rejects(() => a.r.saveWspr(wsprSymbols('K7STY', 'DM43', 37), 1500, 'K7STY'), /external/, 'WSPR on 10 m refused');
   await a.r.setFrequency(432_065_000);
-  await assert.rejects(() => a.r.sendWspr(wsprSymbols('K7STY', 'DM43', 37), 1500), /no 70 cm WSPR/);
+  await assert.rejects(() => a.r.saveWspr(wsprSymbols('K7STY', 'DM43', 37), 1500, 'K7STY'), /no 70 cm WSPR/);
   await a.r.setFrequency(144_489_000);
-  await a.r.sendWspr(wsprSymbols('K7STY', 'DM43', 37), 1500);
-  assert.equal(firmwareRead(a.sent.at(-1)!)!.d[4], 2, 'WSPR on 2 m sent'); assert.ok(a.r.state.tx);
+  await a.r.saveWspr(wsprSymbols('K7STY', 'DM43', 37), 1500, 'K7STY');
+  assert.equal(firmwareRead(a.sent.at(-1)!)!.cmd, 0x38, 'WSPR on 2 m stored in the radio');
   await a.r.disconnect();
   const b = mk(2, true);
   assert.deepEqual(b.r.caps.bands, ['10', '6', '2', '70c'], 'filter setting on: 10 m and 6 m too');

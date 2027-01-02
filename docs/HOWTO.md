@@ -334,10 +334,15 @@ DitDahDeck talks to it directly: no DigiManager and no special WSJT-X.
   keys itself, sends them (12.6 s) and goes back to receive. Nothing is sent until the radio has said it's in its FT8
   screen. Halt can't stop a transmission that has started: the radio finishes it. No FT4 or the other modes, no
   Test TX, and power is set on the radio.
-- **WSPR** (the Digital screen's WSPR mode, Start beacon): the 162 symbols go to the radio at the start of the
-  cycle, and it sends the 110.6 s transmission. **The radio must be in its WSPR mode, not FT8 mode**: in FT8 mode
-  it takes the symbols but doesn't transmit. Its firmware calibrates WSPR for the band its VFO was on when you
-  opened the FT8 screen, so set the radio to that band's WSPR frequency first, then long-press MENU. No 70 cm WSPR.
+- **WSPR** (the Digital screen's WSPR mode): the radio beacons from a message stored in it, started on the radio.
+  1. With the radio in its FT8 screen, press **Start beacon**: DitDahDeck stores your beacon in the radio's WSPR
+     slot 1 (the radio shows "WSPR SAVED"). Plain calls only: a call with a prefix or suffix needs two messages.
+  2. Set the radio's VFO to the band (2 m, or 10 m / 6 m with the filter setting), then **Menu → T.WSPR, MENU,
+     MENU**.
+  3. Press **1** on the radio when DitDahDeck's countdown says (1 s after an even minute). It sends once per press
+     (110.6 s) on that band's WSPR frequency. DitDahDeck can't start it: in T.WSPR the radio doesn't listen to the
+     computer. Sending WSPR from the FT8 screen doesn't work on this firmware (it overwrites the message first).
+  No 70 cm WSPR.
 
 **Pebble HF:** its firmware has CAT turned off, so pick **Other radio, no CAT** and **Fill in for → Pebble HF**
 (20 m, 5 W, VOX). Set the radio to the frequency DitDahDeck shows. For FT8 and the other digital modes, connect
