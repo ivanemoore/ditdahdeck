@@ -94,10 +94,20 @@ function adifFor(g: ActGroup, version: string): string {
   return adifHeader('DitDahDeck', version) + g.qsos.map(rec).join('\n') + '\n';
 }
 
-export interface ActFile { name: string; text: string; how: string }
+/** url: where the programme takes the file (opened in the browser: sign in and upload it there). email: the log goes by
+ *  email instead (WWFF: to your country's log manager). */
+export interface ActFile { name: string; text: string; how: string; url?: string; email?: boolean }
+const UPLOAD_URL: Record<string, string> = {
+  POTA: 'https://pota.app/#/user/logs', SOTA: 'https://sotadata.org.uk/', LLOTA: 'https://llota.app/', HOTA: 'https://cqhota.app/',
+  WWBOTA: 'https://wwbota.org/', GMA: 'https://www.cqgma.org/', Towers: 'https://wwtota.com/',
+};
 
 /** The file a programme wants for one activation group. */
 export function activationFile(g: ActGroup, myCall: string, version: string): ActFile {
+  const f = activationFile0(g, myCall, version);
+  return { ...f, url: UPLOAD_URL[g.sig], email: g.sig === 'WWFF' || undefined };
+}
+function activationFile0(g: ActGroup, myCall: string, version: string): ActFile {
   const call = safe(myCall || g.qsos[0]?.myCall || 'CALL');
   const ref = safe(g.ref);
   switch (g.sig) {
@@ -107,7 +117,7 @@ export function activationFile(g: ActGroup, myCall: string, version: string): Ac
       return { name: `${call}_${ref}_${ymd(g.date)}.csv`, text: sotaCsv(g, myCall), how: 'sotadata.org.uk → Upload log (CSV)' };
     case 'WWFF':
       // WWFF log naming: callsign@reference YYYYMMDD.adi
-      return { name: `${call}@${ref} ${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'your national WWFF log manager / wwff.co log upload' };
+      return { name: `${call}@${ref} ${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'email it to your country\'s WWFF log manager (KFF in the US)' };
     case 'WWBOTA':
       return { name: `${call}@${ref}-${ymd(g.date)}.adi`, text: adifFor(g, version), how: 'wwbota.org → Upload log' };
     case 'HOTA':

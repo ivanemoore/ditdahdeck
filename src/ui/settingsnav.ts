@@ -54,6 +54,7 @@ export const SECTION_PLACES: { match: RegExp; page: string; title?: string; rese
   { match: /^Uploads$/, page: 'logging' },
   { match: /^Worked references$/, page: 'logging' },
   { match: /^Logging over UDP/, page: 'logging', reset: true },
+  { match: /^N1MM-style UDP/, page: 'logging' },
   { match: /^Companion apps/, page: 'logging', reset: true },
   { match: /^Sync between/, page: 'sync', title: 'Sync between devices' },
   { match: /^Log backups/, page: 'sync' },

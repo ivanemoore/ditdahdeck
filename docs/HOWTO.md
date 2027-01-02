@@ -914,6 +914,22 @@ call to answer it, CQ, auto-sequencing and logging.
 The decoders are ports of WSJT-X's (Q65's codec is WSJT-X's own code, compiled to WebAssembly) and give the same
 decodes as WSJT-X on its own test signals.
 
+### FT8 and FT4 contests
+
+Press 🏆 in the Digital screen's controls (or turn contest mode on anywhere) and pick an FT8/FT4 contest in the bar
+that appears under the controls. The sequencer then works it the contest's way, and each QSO is logged with the
+contest and both exchanges, ready for the Cabrillo export. Your CQ carries the contest call (**CQ PDC K7STY DM43**,
+**CQ RU K7STY DM43**) whatever the CQ Program box says.
+
+- **RST + serial or state** (the PRO DIGI Contest in FT4, the ARRL RTTY Roundup in FT8/FT4): the RTTY Roundup
+  message, as in WSJT-X's RTTY Roundup mode and MSHV's contest exchange. Answering: **YO2RR K7STY 579 001** (your
+  RST of them and your serial, or your state in the Roundup); they reply **K7STY YO2RR R 589 0013**; you send RR73 and
+  it's logged. Running: their exchange gets **R 5x9** and yours, and their RR73 logs it and goes back to CQ. The
+  serial counts up with each QSO logged. Both calls must be standard ones (no /P or portable prefixes: the message
+  has no room for them).
+- **Grids** (FT4 Field Day, WW Digi, ARRL Digital, the VHF contests): the normal QSO already sends both grids, so it
+  runs as usual and the grids are logged as the exchange.
+
 ### Other digital modes: PSK, RTTY, Olivia, Contestia, MFSK, THOR, Feld Hell, fldigi and WSPR
 These are on the Digital screen too: pick one from the mode menu at the top left, where FT8 and FT4 are. The FT8
 controls give way to a waterfall, that mode's settings, the received text and a box to type in. Pick FT8 or FT4
@@ -1034,21 +1050,46 @@ Pick **CW** in the SSB / CW / Digital switch at the top.
   computer); − / + change the speed; **Stop** stops sending.
 - **ESM** (Enter Sends Message): with the call box empty Enter sends CQ, with a call it sends your exchange, and
   Enter again sends TU and logs. **Repeat CQ** keeps calling until you type a call.
-- **Contest** (run mode): tick it and pick the contest (the contests on the calendar, or **My own contest**).
-  **CQ** is the contest call, what follows CQ: TEST, or the contest's own (PDC, PCC, PRO CONTEST), filled in when you
-  pick the contest; the CQ and TU keys send it (`{CQ}` in your own macros). **Send** is your exchange after their call (`5NN {NR} {STATE}`, say: `{NR}` is the serial number, three digits);
-  **Nr** is the next serial; type what they sent in **Rcvd**. F1–F8 become contest keys: CQ, EXCH, TU, MY (your call),
-  HIS (their call), B4 ("QSO B4 TU"), AGN, NR?. ESM turns on with it. **DUPE** shows when the call in the log bar was
-  worked on this band and mode since the contest started. Each QSO logs both exchanges and the contest (STX, SRX and
-  CONTEST_ID in ADIF, ready for a Cabrillo export), and the serial counts up. **Restart** starts the serials and dupes
-  again for the next contest.
-- **Contest mode in other modes:** the same contest (serial, exchange, dupe check, logging) works on SSB and in the
-  keyboard digital modes. Turn it on here, beside RTTY (and the other keyboard modes), or in Settings → Logging →
-  Contest mode. On SSB its bar sits above the log bar and shows how to call and what to say (**Call: CQ PRO CONTEST K7STY · Say: 59 042**: the `5NN` you write
-  becomes 59 on phone and 599 on digital); beside RTTY the macros become **CQ**, **Exch** (the exchange twice),
-  **TU** and **AGN**. Dupes count per band and mode, so a station worked on CW can be worked again on SSB. The serial
-  counts every QSO you log from the log bar while contest mode is on (FT8's own QSOs aren't counted). With the FT8
-  **CQ Program** box on AUTO, a contest call of up to four letters goes in FT8 and FT4 CQs too (**CQ PDC K7STY DM43**).
+- **Contest** (run mode): tick it here, or press 🏆 in the log bar (any mode), and pick the contest. Each panel lists
+  its own mode's contests: CW contests here, phone contests on SSB, RTTY/PSK contests beside RTTY, FT8/FT4 contests
+  on the Digital screen (see [FT8 and FT4 contests](#ft8-and-ft4-contests)), or **My own contest**.
+  - **CQ** is the contest call, what follows CQ: TEST, or the contest's own (CQ PDC, CQ PCC, CQ PRO CONTEST, CQ RU),
+    filled in when you pick the contest. **Send** is your exchange after their call (`5NN {NR} {STATE}`, say: `{NR}`
+    is the serial number, three digits); **Nr** is the next serial.
+  - **Run** or **S&P**: Run (calling CQ) makes F1–F8 CQ, EXCH, TU, MY (your call), HIS (their call), B4, AGN, NR?, and
+    with ESM, Enter sends CQ, then the exchange, then TU and logs. S&P (search and pounce, answering others' CQs)
+    makes them MY, EXCH (TU + exchange), TU, HIS, AGN, NR?, B4, CQ, and Enter sends your call, then the exchange, and
+    logs. The keys' tooltips show what will be sent.
+  - **The exchange boxes**: one per part of what they send, as the contest asks (serial; name and state in NAQP;
+    class and section in Field Day; number, precedence, check and section in Sweepstakes…). **Space** in the call box
+    puts in the usual reports (599, 59) and moves to the first box; Space moves on, Enter logs (or does ESM), Esc
+    clears. A box turns red when the entry doesn't fit (a serial with a letter, a state that doesn't exist, a CQ
+    zone over 40); logging with a red box, or with a box left empty, asks first. A name, state or grid goes into the
+    QSO too. With a call history file (Settings → Logging → Contest mode; N1MM's format) the boxes fill in from what
+    the station sent last time, in grey until you change them; without one, an earlier QSO in the same contest fills
+    in its name or state.
+  - **DUPE** when the call was worked already under the contest's own rule (once per band in the PRO CW, once per
+    band and mode in PRO DIGI, once per band whatever the mode in the RTTY Roundup, once in Sweepstakes), with when
+    and what was exchanged in its tooltip. **NEW** and the multiplier (a WPX prefix, a state, a country, a zone, a
+    grid) when the call and what's in the boxes would add one. Below them: the bands the call was worked on in this
+    contest ("Worked: 40 CW, 20 CW").
+  - **The score line**: QSOs, dupes, multipliers, the claimed score (QSO points × multipliers, by the contest's
+    rules; "about" where it's an estimate, its tooltip says why), and the rate over the last 10 and 60 minutes.
+    Contests without scoring worked out here show QSOs and multipliers only.
+  - **The rules that bite**: the PRO contests want 5 minutes on a band (PRO DIGI: band and mode) before changing, or
+    1% of the score each time: the bar shows how long you've been on the band, a warning before you log on another
+    one too soon, and logging asks first. Contests with operating-hour limits (RTTY Roundup 24 of 30 hours, NAQP 10
+    of 12, WPX 36 of 48) show the time on the air so far, counting off times of at least 30 or 60 minutes.
+  - **Spots** in contest mode: dupes are faded and struck through, and a spot that would be a new multiplier (from
+    its call: a prefix or a country) has a green mark and ★, in the spot list and on the band map.
+  - Each QSO logs both exchanges and the contest (STX, SRX, CONTEST_ID, and CQZ/ITUZ from a zone, in ADIF, ready for
+    the Cabrillo export), and the serial counts up. **Restart** starts the serials and dupes again for the next contest.
+- **Contest mode in other modes:** the same contest works on SSB and in the keyboard digital modes. Turn it on with 🏆
+  in the log bar, beside RTTY (and the other keyboard modes), or in Settings → Logging → Contest mode. On SSB its bar
+  sits above the log bar and shows how to call and what to say (**Call: CQ PRO CONTEST K7STY · Say: 59 042**: the
+  `5NN` you write becomes 59 on phone and 599 on digital); beside RTTY the macros become **CQ**, **Exch** (the
+  exchange twice), **TU** and **AGN** (S&P: **Call**, **Exch**, **TU**, **AGN**). The serial counts every QSO you log
+  from the log bar, and FT8/FT4 QSOs in an FT8/FT4 contest.
 - **CW decode** listens to the radio audio at your CW pitch. **AFC** follows the strongest signal nearby;
   **Squelch** stops it printing noise. Drag the border above it to make the text area taller.
 - **Settings → Radio → CW keyer:** keyer type (iambic paddle, straight key or bug), keyer mode (Iambic A, Iambic B,
@@ -1217,7 +1258,11 @@ if a file is already there you choose to replace it or keep both.
 
 - One file per reference per UTC day, in each program's own format: POTA ADIF (`CALL@PARK-YYYYMMDD.adi`), SOTA
   CSV, WWFF ADIF, and ADIF for HOTA, LLOTA, WWBOTA and the others. Upload them on each program's website
-  (pota.app → My Logs → Upload, and so on): most programs don't take logs from apps.
+  (pota.app → My Logs → Upload, and so on): most programs don't take logs from apps. **Upload page ↗** beside an
+  activation opens its program's site (POTA, SOTA, LLOTA, HOTA, WWBOTA, GMA, Towers) to sign in and upload the file.
+- **WWFF** logs go by email to your country's log manager (wwff.co → Directory; KFF in the US). Put their address in
+  the WWFF box once; **Email…** beside a WWFF activation saves its file and opens an email to them with the subject
+  and a note filled in: attach the file and send it.
 - **PARC Community** logs: save the PARC file and upload it on parc-community.com (sending them straight from
   DitDahDeck is switched off for now).
 - **Tiles on the Air** takes activations straight from the app. Add your Tiles API key (tilesontheair.com → Profile)
@@ -1234,6 +1279,9 @@ if a file is already there you choose to replace it or keep both.
 - QSOs logged without signal wait, and go up when the connection comes back.
 - If some QSOs don't go up when you press **Upload pending** or **Send selected**, a bar stays on screen with how many went and why for each service ("couldn't reach it" means no connection or a blocked network). They stay unsent, so you can try again later.
 - **UDP logging** (Settings → Logging → Logging over UDP) sends each QSO to Ham2K PoLo or another logger as you log it.
+- **N1MM-style UDP messages** (Settings → Logging, off by default; the computer and phone apps): each QSO as N1MM
+  Logger+'s *contactinfo* and the radio's frequency and mode as *RadioInfo*, to port 12060, for programs made for N1MM
+  (online score boards, rotator and amplifier control, packet and skimmer tools).
 - **Log backups** (Settings → Sync & backup): the computer app saves your log as ADIF files once a day (when it changed)
   and when you press QRT, in Documents/DitDahDeck Backups or a folder you choose (put it in iCloud Drive, OneDrive,
   Dropbox or Google Drive to keep a copy off the computer). On a phone, Logbook ⋯ → **Back up the log now** saves through the share sheet, and you can turn

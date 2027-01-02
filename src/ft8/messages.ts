@@ -1,5 +1,7 @@
 // FT8 message parsing and a WSJT-X-style QSO sequencer (pure logic, no audio).
-export type Kind = 'CQ' | 'GRID' | 'CALLS' | 'REPORT' | 'RREPORT' | 'RRR' | 'RR73' | '73' | 'OTHER';
+// XCH / RXCH: a contest exchange, the RTTY Roundup message ("K7STY YO2RR 579 0013", "YO2RR K7STY R 589 AZ"): an RST
+// and a serial number or a state/province, as WSJT-X's RTTY Roundup mode and MSHV's contest exchange send it.
+export type Kind = 'CQ' | 'GRID' | 'CALLS' | 'REPORT' | 'RREPORT' | 'XCH' | 'RXCH' | 'RRR' | 'RR73' | '73' | 'OTHER';
 
 export interface Parsed {
   raw: string;
@@ -9,6 +11,9 @@ export interface Parsed {
   grid?: string;
   report?: number;    // dB in REPORT / RREPORT
   cqMod?: string;     // e.g. POTA, DX, NA
+  /** Contest exchange (XCH / RXCH): their RST (579) and exchange (a serial number without its zeros, or a state). */
+  rst?: string;
+  exch?: string;
   /** A DXpedition (Fox) message carries two: "K7STY RR73; W6CZ <W1AW/5AR> -10". Both parts, in order. */
   parts?: Parsed[];
 }
@@ -42,7 +47,8 @@ export function parse(msg: string, me?: string): Parsed {
 
 function parseOne(msg: string): Parsed {
   const raw = msg;
-  const t = raw.toUpperCase().split(' ');
+  // "TU; W9XYZ K1ABC R 589 MA": the runner thanking the last station as it answers the next.
+  const t = raw.toUpperCase().replace(/^TU;\s*/, '').split(' ');
   if (t[0] === 'CQ') {
     let i = 1, cqMod: string | undefined;
     if (t.length >= 3 && !isCall(t[1]) && (/^[A-Z]{1,4}$/.test(t[1]) || /^\d{3}$/.test(t[1]))) { cqMod = t[1]; i = 2; }
@@ -59,6 +65,10 @@ function parseOne(msg: string): Parsed {
   if (/^[+-]\d{2}$/.test(x)) return { raw, kind: 'REPORT', to, from, report: Number(x) };
   if (/^R[+-]\d{2}$/.test(x)) return { raw, kind: 'RREPORT', to, from, report: Number(x.slice(1)) };
   if (isGrid(x)) return { raw, kind: 'GRID', to, from, grid: x };
+  // Contest exchange: [R] 5x9 serial-or-state.
+  { const r = x === 'R' ? 1 : 0, rst = t[2 + r], ex = t[3 + r];
+    if (rst && ex && t.length === 4 + r && /^5[2-9]9$/.test(rst) && /^(\d{1,4}|[A-Z]{2,3})$/.test(ex))
+      return { raw, kind: r ? 'RXCH' : 'XCH', to, from, rst, exch: /^\d+$/.test(ex) ? String(Number(ex)) : ex }; }
   return { raw, kind: 'OTHER', to, from };
 }
 
@@ -82,11 +92,19 @@ export interface Qso {
   logged: boolean;
   rxFreq?: number;
   note?: string;
+  /** Contest exchange: what they sent (RST and serial or state), and what we sent (our serial or state). */
+  rcvdRst?: string;
+  rcvdExch?: string;
+  sentExch?: string;
 }
 
 export const newQso = (): Qso => ({ stage: 'idle', cqMode: false, repeats: 0, logReady: false, logged: false });
 
-export interface Me { call: string; grid: string; cqMod?: string }
+/** exch: in a contest with the RTTY Roundup exchange (PRO DIGI, RTTY Roundup), our serial number or state: the QSO
+ *  sends "RST exchange" instead of a grid and a dB report. */
+export interface Me { call: string; grid: string; cqMod?: string; exch?: string }
+/** The RST sent in a contest exchange, from the signal-to-noise ratio: 529 (weakest) to 599. */
+export const contestRst = (snr: number) => `5${Math.max(2, Math.min(9, Math.round((snr + 24) / 4) + 2))}9`;
 const grid4 = (g: string) => g.slice(0, 4).toUpperCase();
 
 /**
@@ -132,6 +150,15 @@ export function txMessage(q: Qso, me: Me): string | null {
       default: return null;
     }
   }
+  // Contest exchange (both calls standard: the RTTY Roundup message has no room for a hash).
+  const ex = q.sentExch ?? me.exch;
+  if (ex && P && isStdCall(P) && isStdCall(M)) {
+    switch (q.stage) {
+      case 'call': case 'report': return `${P} ${M} ${contestRst(q.sentSnr ?? -10)} ${ex}`;
+      case 'rreport': return `${P} ${M} R ${contestRst(q.sentSnr ?? -10)} ${ex}`;
+      default: break;
+    }
+  }
   switch (q.stage) {
     case 'cq': return `CQ ${me.cqMod ? `${me.cqMod} ` : ''}${M} ${grid4(me.grid)}`.trim();
     case 'call': return `${P} ${M} ${grid4(me.grid)}`;
@@ -153,6 +180,8 @@ export function answer(p: Parsed, snr: number, freq: number, myCall = ''): Qso {
     if (p.kind === 'GRID' || p.kind === 'CALLS') q.stage = 'report';
     else if (p.kind === 'REPORT') { q.rcvdReport = p.report; q.stage = 'rreport'; }
     else if (p.kind === 'RREPORT') { q.rcvdReport = p.report; q.stage = 'rr73'; q.logReady = true; }
+    else if (p.kind === 'XCH') { q.rcvdRst = p.rst; q.rcvdExch = p.exch; q.stage = 'rreport'; }
+    else if (p.kind === 'RXCH') { q.rcvdRst = p.rst; q.rcvdExch = p.exch; q.stage = 'rr73'; q.logReady = true; }
   } else if (p.kind === 'REPORT' && !myCall) { q.rcvdReport = p.report; q.stage = 'rreport'; }
   return q;
 }
@@ -169,7 +198,7 @@ export function onDecode(q: Qso, p: Parsed, snr: number, freq: number, myCall: s
   if (q.partner && p.from !== q.partner) return q;
   // Calling CQ, only a new caller starts a QSO: a 73 / RR73 / RRR (or R-report) is the end of an earlier QSO arriving
   // late (the last station's 73 after our RR73), and taking it would end the CQ run.
-  if (q.stage === 'cq' && (p.kind === '73' || p.kind === 'RR73' || p.kind === 'RRR' || p.kind === 'RREPORT')) return q;
+  if (q.stage === 'cq' && (p.kind === '73' || p.kind === 'RR73' || p.kind === 'RRR' || p.kind === 'RREPORT' || p.kind === 'RXCH')) return q;
   const n: Qso = { ...q, repeats: 0, partner: p.from, rxFreq: freq };
   if (n.sentSnr === undefined || q.stage === 'cq') n.sentSnr = snr;
   switch (p.kind) {
@@ -186,7 +215,19 @@ export function onDecode(q: Qso, p: Parsed, snr: number, freq: number, myCall: s
       n.stage = 'rr73';
       n.logReady = true;
       break;
+    // Contest exchange: their exchange calls for ours with an R; ours with an R calls for RR73, which ends it (no 73:
+    // the runner goes straight back to CQ, as in WSJT-X's contest modes).
+    case 'XCH':
+      n.rcvdRst = p.rst; n.rcvdExch = p.exch;
+      n.stage = 'rreport';
+      break;
+    case 'RXCH':
+      n.rcvdRst = p.rst; n.rcvdExch = p.exch;
+      n.stage = 'rr73';
+      n.logReady = true;
+      break;
     case 'RRR': case 'RR73':
+      if (n.rcvdExch !== undefined) { n.stage = 'done'; n.logReady = true; break; }
       n.stage = '73';
       n.logReady = n.rcvdReport !== undefined || n.logReady;
       break;

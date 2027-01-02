@@ -23,7 +23,7 @@ import type { WsprSpot } from '../digi/wsprdec';
 import { nextWsprStart, wattsToDbm, wsprAudio, WSPR_DIALS, WSPR_POWERS, wsprPlan } from '../digi/wspr';
 import { CwDecoder } from '../digi/cwdecode';
 import { CallerWatch, kbdMacros } from '../digi/caller';
-import { DIGI_CONTEST_KEYS, exchangeFor, fmtNr } from '../cwcontest';
+import { DIGI_CONTEST_KEYS, DIGI_CONTEST_KEYS_SP, exchangeFor, fmtNr } from '../cwcontest';
 import { expandMacro } from '../settings';
 import { PskReporter } from '../net/pskreporter';
 import { httpGetJson, httpRequest } from '../platform';
@@ -593,7 +593,7 @@ const PSK_MACROS = () => {
   if (c?.on) {
     const call = inp('#qCall').value.trim().toUpperCase(), nr = fmtNr(c.nr);
     const exch = exchangeFor(expandMacro(c.sent, S(), { NR: nr }), 'digi');
-    return DIGI_CONTEST_KEYS.map((k) => ({ label: k.label, text: expandMacro(k.text, S(), { CALL: call, EXCH: exch, NR: nr }), needsCall: k.text.includes('{CALL}') && !call }));
+    return (c.sp ? DIGI_CONTEST_KEYS_SP : DIGI_CONTEST_KEYS).map((k) => ({ label: k.label, text: expandMacro(k.text, S(), { CALL: call, EXCH: exch, NR: nr }), needsCall: k.text.includes('{CALL}') && !call }));
   }
   return kbdMacros({ myCall: S().myCall, myName: S().myName, myGrid: S().myGrid, call: inp('#qCall').value, theirName: inp('#kbdName').value });
 };

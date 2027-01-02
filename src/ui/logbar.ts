@@ -1,3 +1,4 @@
+import { dxccOf } from '../dxcc';
 import { noteQso } from '../usage';
 import { activeRefs, activationLabel, stationFor, type Settings } from '../settings';
 import { bearing, distanceMiles, gridToLatLon } from '../geo';
@@ -65,6 +66,8 @@ export interface LogBarDeps {
   readonly stopRepeat: (...a: Parameters<ReturnType<typeof initCwStrip>['stopRepeat']>) => ReturnType<ReturnType<typeof initCwStrip>['stopRepeat']>;
   readonly strip: ReturnType<typeof initDigiStrip>;
   readonly udp: WsjtxBroadcaster;
+  /** N1MM-style UDP messages (off unless turned on). */
+  readonly n1mm?: import('../net/n1mmudp').N1mmBroadcaster;
   readonly workedWith: (call: string) => Qso[];
 }
 
@@ -210,6 +213,10 @@ async function commitQso(q: Qso) {
   }
   D.onLogged?.(q);
   await D.udp.logQso(q);
+  if (D.n1mm) {
+    const c = D.cwstripUi?.contest, sc = c?.scoreOf(q) ?? { isMult: false }, dx = dxccOf(q.call);
+    D.n1mm.contact(q, { contestName: q.contestId || 'DXLOG', points: sc.points, isMult: sc.isMult, isRun: c?.on ? !c.cc().sp : false, station: 'DitDahDeck', continent: dx?.continent, countryPrefix: dx?.prefix });
+  }
   void D.autoUpload(q);
   D.renderLog();
   D.flash(`✓ Logged ${q.call}${q.theirRef ? ` · ${q.theirSig ?? ''} ${q.theirRef}` : ''}`);
@@ -239,11 +246,13 @@ async function logFt8(c: Ft8Contact): Promise<Qso | null> {
     myActs: activeRefs(D.settings).length ? activeRefs(D.settings).map((a) => ({ ...a })) : undefined,
     myCall: D.settings.myCall, myGrid: D.settings.myGrid || undefined, powerW: (D.st.connected && D.st.powerW != null && D.st.powerW > 0 ? D.st.powerW : D.settings.defaultPowerW) || undefined,
     comment: D.settings.ft8.logCommentOn !== false ? (D.settings.ft8.logComment ?? 'DitDahDeck FT8').trim() || undefined : undefined,
+    stx: c.stx, srx: c.srx, contestId: c.contestId,
   };
   // The sequencer can see the same exchange twice (e.g. the partner repeats after our RR73): log once.
   const dup = findDup(q);
   if (dup && Math.abs(Date.parse(dup.timeOn) - Date.parse(q.timeOn)) < 10 * 60_000) return null;
   await commitQso(q);
+  if (c.contestId) D.cwstripUi?.contestLogged(); // the serial number moves on
   return q;
 }
 async function logQso() {
@@ -280,6 +289,8 @@ async function logQso() {
     comment: D.qNotes.value.trim() || undefined,
     ...(D.cwstripUi?.contestFields() ?? {}),
   };
+  // Contest mode: an exchange that doesn't fit the contest, or a band change too soon (PRO contests' 5 minutes).
+  { const why = D.cwstripUi?.contest?.contestCheck(freqHz, mode); if (why && !confirm(`${why}\n\nLog it anyway?`)) return; }
   if (!q.contestId && findDup(q) && !confirm(`${call} is already logged today on this band and mode. Log again?`)) return; // in a contest, the DUPE badge says so
   await commitQso(q);
   D.cwstripUi?.contestLogged();

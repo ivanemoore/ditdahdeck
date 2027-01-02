@@ -312,3 +312,12 @@ screenshots (the names are `js8`, `activate`, `trip` and `schedules`).
 | Contest calls: the calendar's contest call (PDC, PCC, PRO CONTEST) in the picker and the CQ/TU keys, CQ TEST without one; FT8 AUTO uses one of 1–4 letters only; the picker lists SSB and digital contests | `tests/cwcontest.ts` | Jan 2027: the keys always sent CQ TEST |
 | PRO DIGI/SSB/CW dates (16 Jan, 6 Nov, 4 Dec 2027, 24 h from 12:00 UTC) and the PDC Cabrillo's PK / FT4 / RY mode codes | `tests/calendar.ts` | Jan 2027: every digital QSO was written as DG |
 | **Manual:** contest mode on CW with PRO CW picked: F1 sends CQ PCC K7STY K7STY PCC (into a dummy load, or with the keyer's monitor) | radio | Jan 2027 |
+| Contest engine: WPX prefixes, each exchange field's check, dupes by each contest's rule, multipliers (PRO CW prefixes per band not own country; RTTY Roundup states/provinces + countries once), points (PRO 1/2, CQ WW 0/2/3, FT4 Field Day km), score, rate, the 5-minute band rule, operating time, call history, N1MM messages | `tests/contest.ts` | Jan 2027 |
+| Contest QSOs in the contest's first minute count (the log bar logs whole minutes) | `tests/contest.ts`, `tests/browser.ts` | Jan 2027: a QSO at 06:16:00 after a start at 06:16:40 wasn't counted or dupe-checked |
+| Contest bar on SSB from the log bar's 🏆: phone contests only, PRO SSB's CQ PRO CONTEST, one Nr box, Space to it with 59, a bad serial marked and asked about, NEW YO2, score 2 pts × 1, DUPE and "Worked: 20 SSB"; CW Run and S&P keys with CQ PCC | `tests/browser.ts` | Jan 2027 |
+| FT8/FT4 contest exchange: parsing XCH/RXCH (with TU;), RST from SNR, running and answering PRO DIGI, the serial kept per QSO, a stray R-exchange ignored while calling CQ | `tests/ft8seq.ts` | Jan 2027 |
+| Digital screen: PRO DIGI contest bar under the controls, FT8/FT4 contests listed, answering YO2RR's 579 0013 with R 5x9 005, RR73 logs both serials and the contest, the serial moves on | `tests/browser.ts` | Jan 2027 |
+| **Manual:** PRO DIGI in FT4 against WSJT-X in RTTY Roundup mode (or MSHV): both sides decode each other's exchange and log it | radio | Jan 2027 |
+| **Manual:** N1MM messages reach a program that listens on port 12060 (e.g. an online score reporter) | computer | Jan 2027 |
+| Logbook header one row in a 25% pane: ⋯ on the title's row | `tests/browser.ts` | Jan 2027 (Mac review: ⋯ wrapped onto its own row) |
+| Activation files: Upload page ↗ per program; WWFF Email… asks for the log manager's address first, then saves the file and opens an email | manual | Jan 2027 |

@@ -51,6 +51,7 @@ export interface MapPaneDeps {
   readonly showMap: () => boolean;
   readonly spotOf: (call: string) => Spot | undefined;
   readonly spotTags: (sp: Spot) => string;
+  readonly contestSpotClass?: (call: string, freqHz: number, mode: string) => string;
   readonly st: RadioState;
   readonly tuneToSpot: (...a: Parameters<ReturnType<typeof initSpotsTable>['tuneToSpot']>) => ReturnType<ReturnType<typeof initSpotsTable>['tuneToSpot']>;
   readonly visibleSpots: (...a: Parameters<ReturnType<typeof initSpotsTable>['visibleSpots']>) => ReturnType<ReturnType<typeof initSpotsTable>['visibleSpots']>;
@@ -414,7 +415,7 @@ function renderBand() {
   $('#bmInfo').textContent = `${band.name}m · ${list.length} spot${list.length === 1 ? '' : 's'}`;
   renderBandMap($('#bandMap'), {
     band, vfoHz: D.st.connected ? D.st.freqHz : null, spots: list, pxPerKhz: D.settings.bandMapZoom, colors: D.SIG_COLORS,
-    tags: D.spotTags, worked: (sp) => workedToday.has(sp.call),
+    tags: D.spotTags, worked: (sp) => workedToday.has(sp.call), cls: (sp) => D.contestSpotClass?.(sp.call, sp.freqHz, sp.mode || 'CW') ?? '',
     onTune: (hz) => { if (D.radio && D.st.connected) void D.radio.setFrequency(hz).catch((e) => D.log('err', e.message)); },
     onSpot: (sp) => void D.tuneToSpot(sp),
     priv: D.privFor?.(band.name),

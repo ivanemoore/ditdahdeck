@@ -430,11 +430,15 @@ function renderActFiles() {
     const goal = FILE_GOALS[g.sig] ?? 0;
     const okN = !goal || g.qsos.length >= goal;
     const checked = actPreselect ? actPreselect.has(groupKey(g)) : (i < 4 && g.date === actG[0].date);
+    const f = activationFile(g, D.settings.myCall, __APP_VERSION__);
     return `<label class="potarow"><input type="checkbox" data-pg="${i}" ${checked ? 'checked' : ''} />
       <b class="pill">${esc(g.sig)}</b> <b class="mono">${esc(g.ref)}</b> <span class="mono">${g.date}</span>
       <span class="${okN ? 'ok' : 'warn'}">${g.qsos.length} QSO${g.qsos.length === 1 ? '' : 's'}${goal ? (okN ? ' ✓' : ` (needs ${goal})`) : ''}</span>
-      <span class="hint">${esc(cachedRef(g.sig, g.ref)?.name ?? '')} · ${esc(activationFile(g, D.settings.myCall, __APP_VERSION__).how)}</span></label>`;
+      <span class="hint">${esc(cachedRef(g.sig, g.ref)?.name ?? '')} · ${esc(f.how)}</span>
+      ${f.url ? `<button type="button" class="sm" data-upurl="${esc(f.url)}" title="Open ${esc(f.url)} to sign in and upload the file">Upload page ↗</button>` : ''}${f.email ? `<button type="button" class="sm" data-upmail="${i}" title="Save the file and open an email to your WWFF log manager">Email…</button>` : ''}</label>`;
   }).join('') : '<p class="hint">No activations in DitDahDeck\'s log yet. Set what you\'re activating before logging.</p>';
+  ($('#potaWwff') as HTMLElement).hidden = !list.some((g) => g.sig === 'WWFF');
+  ($('#potaWwffTo') as HTMLInputElement).value = D.settings.wwffLogEmail ?? '';
 }
 function renderUploadNote() {
   const u = D.settings.uploads;
@@ -463,6 +467,26 @@ function openActFiles(opts: { preselect?: ActGroup[]; title?: string } = {}) {
 $('#btnPotaFiles').addEventListener('click', () => openActFiles());
 $('#potaSig').addEventListener('change', renderActFiles);
 $('#potaList').addEventListener('change', () => actUploads.renderNotes());
+// Upload page ↗ (the programme's site, to sign in and upload the file) and WWFF's Email… step.
+$('#potaList').addEventListener('click', (e) => {
+  const t = e.target as HTMLElement;
+  const url = t.closest<HTMLElement>('[data-upurl]')?.dataset.upurl;
+  if (url) { e.preventDefault(); window.open(url, '_blank', 'noopener'); return; }
+  const mi = t.closest<HTMLElement>('[data-upmail]')?.dataset.upmail;
+  if (mi === undefined) return;
+  e.preventDefault();
+  const to = (D.settings.wwffLogEmail ?? '').trim();
+  if (!to) { D.flash('Put your WWFF log manager\'s email address in the box below first', true); ($('#potaWwffTo') as HTMLInputElement).focus(); return; }
+  const g = actG[Number(mi)];
+  const f = activationFile(g, D.settings.myCall, __APP_VERSION__);
+  const call = (D.settings.myCall || '').toUpperCase();
+  void saveFiles([{ name: f.name, text: f.text, about: { sig: g.sig, ref: g.ref, name: cachedRef(g.sig, g.ref)?.name ?? '', date: g.date, qsos: g.qsos.length, how: f.how } }]).then(() => {
+    const body = `Hello,\n\nAttached is my WWFF log for ${g.ref} on ${g.date}: ${g.qsos.length} QSOs, in the file ${f.name}.\n\n73,\n${call}`;
+    window.open(`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(`WWFF log ${g.ref} ${call} ${g.date}`)}&body=${encodeURIComponent(body)}`, '_blank');
+    D.flash(`Saved ${f.name}: attach it to the email`);
+  });
+});
+$('#potaWwffTo').addEventListener('change', () => { D.settings.wwffLogEmail = ($('#potaWwffTo') as HTMLInputElement).value.trim() || undefined; save(D.settings); });
 $('#potaWhen').addEventListener('change', renderActFiles);
 $('#btnPotaSave').addEventListener('click', async () => {
   const chosen = [...document.querySelectorAll<HTMLInputElement>('[data-pg]')].filter((c) => c.checked).map((c) => actG[Number(c.dataset.pg)]);

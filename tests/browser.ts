@@ -213,6 +213,39 @@ async function main() {
       ok((await logged()).includes('N0ALT') && /N0ALT confirmed late \(RR73\) — logged/.test((await pg.textContent('#f8Mine')) ?? ''), `N0ALT's late RR73 while busy with N5XYZ logs N0ALT (${(await logged()).join(', ')})`);
       await pg.context().close();
     }
+    // ---- FT8/FT4 contest exchange: PRO DIGI in contest mode. YO2RR calls with RST + serial; our R + serial;
+    // his RR73 logs it with both serials and the contest, and the serial moves on. Fake calls; the demo radio. ----
+    {
+      const pg = await page({ ...READY, ft8Mode: true, ft8: { autoLog: true, holdTx: true }, cwContest: { on: true, name: 'PRO DIGI Contest (PDC)', contestId: 'PRO-DIGI-CONTEST', sent: '5NN {NR}', cq: 'PDC', nr: 5, since: '2020-01-01T00:00:00.000Z' } });
+      await pg.click('#btnDemo'); await pg.waitForTimeout(2500);
+      ok(await pg.evaluate("!!document.querySelector('#f8ContestHost #cwContest.on')") && await pg.evaluate("document.getElementById('f8Contest').classList.contains('on')"), 'Digital screen: the contest bar under its controls, and its 🏆 lit');
+      const opts = await pg.$$eval('#ccPick option', (o) => o.map((x) => x.textContent));
+      ok(opts.includes('FT4 Field Day') && opts.includes('PRO DIGI Contest (PDC)') && !opts.includes('PRO CW Contest (PCC)'), `FT8/FT4 contests in the list (${opts.length})`);
+      const slot = await pg.evaluate(() => Math.floor(Date.now() / 15000) * 15000);
+      const feed = (s: number, d: unknown) => pg.evaluate(([a, b]) => (window as unknown as { __ft8feed: (s: number, d: unknown) => void }).__ft8feed(a as number, b), [s, d] as const);
+      const click = (msg: string) => pg.evaluate((m) => ([...document.querySelectorAll<HTMLElement>('#f8Mine .mrow, #f8Mine > div, #f8List .f8row')].reverse().find((e) => (e.dataset.msg ?? e.textContent ?? '').includes(m)))?.click(), msg);
+      await feed(slot - 30_000, [{ msg: 'K7STY YO2RR 579 0013', freq: 1400, snr: -8, dt: 0.1 }]);
+      await pg.waitForTimeout(500); await click('K7STY YO2RR 579 0013'); await pg.waitForTimeout(700);
+      ok(/YO2RR K7STY R 5\d9 005/.test((await pg.textContent('#f8Qso')) ?? ''), `answering with R + RST + our serial (${(await pg.textContent('#f8Qso'))?.slice(0, 120)})`);
+      await feed(slot - 15_000, [{ msg: 'K7STY YO2RR RR73', freq: 1400, snr: -8, dt: 0.1 }]);
+      await pg.waitForTimeout(1500);
+      const last = await pg.evaluate("JSON.parse(localStorage.getItem('ditdahdeck.log.v1') || '[]').at(-1)") as { call?: string; stx?: string; srx?: string; contestId?: string; rstRcvd?: string };
+      ok(last?.call === 'YO2RR' && last.stx === '005' && last.srx === '013' && last.contestId === 'PRO-DIGI-CONTEST' && last.rstRcvd === '579', `logged with both serials and the contest (${JSON.stringify(last)})`);
+      ok((await pg.inputValue('#ccNr')) === '006', 'the serial moves on');
+      await pg.context().close();
+    }
+    // ---- The logbook's header stays one row in a narrow pane: the ⋯ menu doesn't wrap onto its own row (Mac review) ----
+    {
+      const pg = await page({ ...READY, ft8Mode: false, pane: 'log', layout: { order: {}, hidden: [], paneSide: 'right', paneWidth: 25, ft8Swap: false, wfHeight: 120 } });
+      await pg.waitForTimeout(600);
+      const rows = await pg.evaluate(() => {
+        const head = document.querySelector<HTMLElement>('#logView > .pane-head')!;
+        const b = head.querySelector('b'), m = document.getElementById('btnLogMore');
+        return { title: b ? Math.round(b.getBoundingClientRect().top) : -1, more: m ? Math.round(m.getBoundingClientRect().top) : -1, w: Math.round(head.getBoundingClientRect().width), over: head.scrollWidth - head.clientWidth };
+      });
+      ok(rows.title > 0 && Math.abs(rows.more - rows.title) < 8 && rows.over <= 1, `a ${rows.w} px logbook: ⋯ on the title's row, nothing cut off (${JSON.stringify(rows)})`);
+      await pg.context().close();
+    }
     // ---- Leaving Digital while hunting: asks; "Keep it running" leaves the radio alone (Dec 2026) ----
     {
       const pg = await page({ ...READY, ft8Mode: true, ft8: { hunt: 'any', autoCall: true } });
@@ -911,7 +944,7 @@ async function main() {
       await pg.evaluate("const c = document.querySelector('#sContest'); c.checked = true; c.dispatchEvent(new Event('change'))"); await pg.waitForTimeout(300);
       ok(await pg.evaluate("!!document.querySelector('#contestHost #cwContest')") && await pg.isVisible('#ccNow'), 'SSB: contest mode (Settings → Logging) puts its bar above the log bar');
       ok(/Say: 59 001/.test((await pg.textContent('#ccNow')) ?? ''), `SSB: what to say (${await pg.textContent('#ccNow')})`);
-      await pg.fill('#qCall', 'N0XYZ'); await pg.fill('#ccRcvd', '123'); await pg.click('#btnLog'); await pg.waitForTimeout(400);
+      await pg.fill('#qCall', 'N0XYZ'); await pg.fill('#ccFields .ccf', '123'); await pg.click('#btnLog'); await pg.waitForTimeout(400);
       const last = await pg.evaluate("JSON.parse(localStorage.getItem('ditdahdeck.log.v1')).at(-1)") as { call: string; stx?: string; srx?: string; mode: string };
       ok(last?.call === 'N0XYZ' && last.stx === '001' && last.srx === '123' && last.mode === 'SSB', `SSB contest QSO logged with the exchanges (${JSON.stringify(last)})`);
       ok(/Say: 59 002/.test((await pg.textContent('#ccNow')) ?? ''), 'the serial moves on');
@@ -923,6 +956,43 @@ async function main() {
       await pg.selectOption('#opMode', 'ssb'); await pg.waitForTimeout(400);
       await pg.uncheck('#ccOn');
       ok(!(await pg.isVisible('#ccOn')), 'contest off on SSB: the bar goes away');
+      await pg.context().close();
+    }
+    // Contest mode from the log bar's 🏆 on SSB, with PRO SSB: its exchange box, Space to it, a bad serial caught,
+    // NEW MULT, the score, DUPE, the contest call, and a dupe spot faded.
+    {
+      const pg = await page(READY);
+      await pg.click('#btnDemo'); await pg.waitForTimeout(1200);
+      await pg.selectOption('#opMode', 'ssb'); await pg.waitForTimeout(600);
+      await pg.click('#btnContest'); await pg.waitForTimeout(400);
+      ok(await pg.evaluate("!!document.querySelector('#contestHost #cwContest.on')") && await pg.evaluate("document.getElementById('btnContest').classList.contains('on')"), 'the log bar\'s Contest button turns contest mode on, with its bar above the log bar on SSB');
+      const opts = await pg.$$eval('#ccPick option', (o) => o.map((x) => x.textContent));
+      ok(opts.includes('PRO SSB Contest (PSC)') && !opts.includes('PRO CW Contest (PCC)') && !opts.includes('FT4 Field Day'), `SSB: phone contests only in the list (${opts.length})`);
+      await pg.selectOption('#ccPick', 'PRO-SSB-CONTEST'); await pg.waitForTimeout(1500); // the country data loads
+      ok((await pg.inputValue('#ccCq')) === 'PRO CONTEST' && /CQ PRO CONTEST K7STY/.test((await pg.textContent('#ccNow')) ?? ''), `PRO SSB: its contest call (${await pg.textContent('#ccNow')})`);
+      ok((await pg.$$('#ccFields .ccf')).length === 1 && (await pg.getAttribute('#ccFields .ccf', 'placeholder')) === 'Nr', 'one exchange box: the serial number');
+      await pg.fill('#qCall', 'YO2RR'); await pg.press('#qCall', ' ');
+      ok(await pg.evaluate("document.activeElement?.classList.contains('ccf')") && (await pg.inputValue('#qRcvd')) === '59', 'Space: on to the exchange box, with 59 put in');
+      await pg.keyboard.type('01X'); await pg.waitForTimeout(100);
+      ok(await pg.evaluate("document.querySelector('#ccFields .ccf').classList.contains('bad')"), 'a serial with a letter is marked');
+      ok(await pg.isVisible('#ccMult') && /YO2/.test((await pg.textContent('#ccMult')) ?? ''), `NEW MULT for YO2 (${await pg.textContent('#ccMult')})`);
+      pg.once('dialog', (d) => void d.dismiss());
+      await pg.click('#btnLog'); await pg.waitForTimeout(300);
+      ok(!(await pg.evaluate("JSON.parse(localStorage.getItem('ditdahdeck.log.v1') || '[]').some((q) => q.call === 'YO2RR')")), 'the bad exchange asks first (and Cancel doesn\'t log)');
+      await pg.fill('#ccFields .ccf', '017'); await pg.click('#btnLog'); await pg.waitForTimeout(400);
+      const q1 = await pg.evaluate("JSON.parse(localStorage.getItem('ditdahdeck.log.v1')).at(-1)") as { call: string; srx?: string; contestId?: string };
+      ok(q1.call === 'YO2RR' && q1.srx === '017' && q1.contestId === 'PRO-SSB-CONTEST', `logged with the exchange and the contest (${JSON.stringify(q1)})`);
+      ok(/1 QSO · 1 mult · 2 pts/.test((await pg.textContent('#ccScore')) ?? ''), `score: a DX QSO is 2 points × 1 prefix (${await pg.textContent('#ccScore')})`);
+      await pg.fill('#qCall', 'YO2RR'); await pg.dispatchEvent('#qCall', 'input'); await pg.waitForTimeout(100);
+      ok(await pg.isVisible('#ccDupe') && /Worked: \d+ SSB/.test((await pg.textContent('#ccInfo')) ?? ''), `the same call on the same band: DUPE, and where it was worked (${await pg.textContent('#ccInfo')})`);
+      // CW: the contest keys, Run and then search-and-pounce (your call first).
+      await pg.fill('#qCall', ''); await pg.selectOption('#opMode', 'cw'); await pg.waitForTimeout(600);
+      await pg.selectOption('#ccPick', 'PRO-CW-CONTEST'); await pg.waitForTimeout(300);
+      const run = await pg.$$eval('#macros button', (b) => b.map((x) => x.textContent).join(','));
+      ok(run.startsWith('CQ,EXCH,TU') && /CQ PCC/.test((await pg.getAttribute('#macros button', 'title')) ?? ''), `CW Run keys, CQ PCC (${run})`);
+      await pg.selectOption('#ccRun', 'sp'); await pg.waitForTimeout(200);
+      const sp = await pg.$$eval('#macros button', (b) => b.map((x) => x.textContent).join(','));
+      ok(sp.startsWith('MY,EXCH,TU'), `CW S&P keys: your call first (${sp})`);
       await pg.context().close();
     }
     // Keyboard shortcuts from Help: the whole list, and changing one (Log the QSO to Ctrl+J).

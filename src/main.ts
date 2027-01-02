@@ -19,13 +19,14 @@ import { freqForBand } from './spotform';
 import { isPollRequest } from './catlog';
 import { AudioRing, defaultQsoAudio, deleteRecordings, loadIndex, RECORDED_MODES, saveRecording, wavFile } from './qsoaudio';
 import { WsjtxBroadcaster } from './net/udplog';
+import { N1mmBroadcaster } from './net/n1mmudp';
 import { adifToQso, parseAdif } from './log/adif';
 import { addToHistory, saveHistory, type History } from './log/history';
 import { openPullBooks } from './ui/pullbooks';
 import { mergeSpots, modeKey, PROGRAMS, rigModeForSpot, SpotholeFeed, type Spot } from './spots/spots';
 import { queueFailed, routeFor, sendSelfSpots, type SelfSpot, type SpotResult } from './spots/selfspot';
 import { cachedRef, nearbyRefs } from './spots/refs';
-import { isIcom, isNetRig, stationFor, type OpMode } from './settings';
+import { expandMacro, isIcom, isNetRig, stationFor, type OpMode } from './settings';
 import { activeRefs, activationLabel, defaultPtt, defaultSerialLines, lineStates, methodLine } from './settings';
 import { appClosing, setAudioRate, setAudioLog } from './audiorate';
 import { baseCall, cachedCallInfo, lookupCall, type Provider } from './lookup/callbook';
@@ -35,7 +36,8 @@ import { listAudioDevices } from './ft8/engine';
 import { CVD_COLORS } from './themes';
 import { isUploaded } from './net/uploads';
 import { entriesBetween, splitSeriesEvents } from './calendar';
-import { ft8ContestWord } from './cwcontest';
+import { exchangeFor, fmtNr, ft8ContestWord, stxOf } from './cwcontest';
+import { rulesFor } from './contest/rules';
 import { askBatteryExempt, buildFccAndroid, isAndroid, keepingRunning, openUrl, vibrate } from './android';
 import { initStartupNotices } from './ui/startnotices';
 import { initEventsEditor } from './ui/eventseditor';
@@ -136,6 +138,7 @@ let txTimer: ReturnType<typeof setTimeout> | null = null;
 const TX_TIMEOUT_MS = 3 * 60 * 1000;
 const SILABS = 0x10c4;
 const udp = new WsjtxBroadcaster(() => settings.udp);
+const n1mm = new N1mmBroadcaster(() => ({ enabled: false, host: '127.0.0.1', port: 12060, radio: true, ...settings.n1mm }), (h, p, d) => (canSendUdp() ? udpSend(h, p, d) : undefined));
 /** Auto-tune on band change, and the power for each mode on each radio (rigauto.ts). */
 const rigAuto = initRigAuto({
   settings: () => settings, save: () => save(settings), radio: () => radio, st: () => st,
@@ -1110,6 +1113,7 @@ const mappaneUi: mappaneUiT = initMapPane({
   get showMap() { return showMap; },
   get spotOf() { return logbarUi.spotOf; },
   get spotTags() { return spotTags; },
+  contestSpotClass: (call: string, hz: number, mode: string) => cwstripUi?.contest?.spotClass(call, hz, mode) ?? '',
   get st() { return st; },
   get tuneToSpot() { return tuneToSpot; },
   get visibleSpots() { return visibleSpots; },
@@ -1472,6 +1476,7 @@ const spotstableUi: spotstableUiT = initSpotsTable({
   get setRstDefaults() { return setRstDefaults; },
   get settings() { return settings; },
   get spotTags() { return spotTags; },
+  contestSpotClass: (call: string, hz: number, mode: string) => cwstripUi?.contest?.spotClass(call, hz, mode) ?? '',
   get spots() { return spots; }, set spots(v) { spots = v; },
   get st() { return st; },
   get strip() { return strip; },
@@ -1541,6 +1546,7 @@ const logbarUi: logbarUiT = initLogBar({
   get stopRepeat() { return stopRepeat; },
   get strip() { return strip; },
   get udp() { return udp; },
+  get n1mm() { return n1mm; },
   get workedWith() { return workedWith; },
 });
 function commitQso(...a: Parameters<logbarUiT['commitQso']>): ReturnType<logbarUiT['commitQso']> { return logbarUi.commitQso(...a); }
@@ -1701,6 +1707,8 @@ function render(s: RadioState) {
     udp.status({ dialHz: s.freqHz, mode: um, dxCall: qCall.value.trim().toUpperCase(), report: '', txMode: um, decoding: settings.ft8Mode && ft8.running,
       txEnabled: s.tx, transmitting: s.tx, deCall: settings.myCall, deGrid: settings.myGrid, dxGrid: '' });
   }
+  n1mm.radio({ freqHz: s.freqHz, mode: settings.ft8Mode ? mappaneUi.digiMode() : s.mode, tx: !!s.tx, call: settings.myCall, station: 'DitDahDeck', radioName: s.model && s.model !== '—' ? s.model : 'Radio',
+    connected: !!s.connected, running: !!settings.cwContest?.on && !settings.cwContest.sp });
 }
 // Re-mark the tuned spot when the frequency moves (cheap: only class toggles).
 let lastMarkedHz = 0;
@@ -1772,6 +1780,7 @@ const ft8 = initFt8({
   isNewRef: (ref, sig) => isNewRefAny(ref, sig),
   isNewRefBandMode: (ref, sig, band) => newOnBandMode([{ id: ref, sig }], sig, band, 'FT8', newRefCtx()).length > 0,
   cqWord: resolveCqWord,
+  contest: () => ft8Contest(),
   powerOk: () => powerOk('digital'),
   stateOf: (call) => rosterState(call),
   heardMe: () => rosterHeard(),
@@ -1813,14 +1822,24 @@ placePane();
  * A program word (POTA, SOTA…) when you aren't activating that program asks you to set your activation first.
  */
 const FT8_PROGRAM_WORD: Record<string, string> = { POTA: 'POTA', SOTA: 'SOTA', WWFF: 'WWFF', HOTA: 'HOTA', GMA: 'GMA', HEMA: 'HEMA', WWBOTA: 'BOTA', USI: 'USI', Towers: 'TOTA' };
+/** Contest mode with an FT8/FT4 contest: its id, and our exchange for the RTTY Roundup message (serial or state; null
+ *  in a grid contest, where a normal QSO's grids are the exchange). */
+function ft8Contest(): { id: string; exch: string | null } | null {
+  const c = settings.cwContest;
+  if (!c?.on) return null;
+  const r = rulesFor(c.contestId, c.sent);
+  if (!r.ft8) return null;
+  if (r.ft8 === 'grid') return { id: c.contestId, exch: null };
+  const ex = stxOf(exchangeFor(expandMacro(c.sent, settings, { NR: fmtNr(c.nr) }), 'digi')).split(/\s+/)[0] ?? '';
+  return { id: c.contestId, exch: /^\d{1,4}$/.test(ex) && Number(ex) >= 1 && Number(ex) <= 7999 ? ex : /^[A-Z]{2,3}$/.test(ex) ? ex : fmtNr(c.nr) };
+}
 async function resolveCqWord(): Promise<string | null> {
+  // Contest mode with an FT8/FT4 contest: its call (CQ PDC, CQ RU), whatever the CQ Program box says.
+  { const w = ft8Contest() ? ft8ContestWord(settings.cwContest) : ''; if (w) return w; }
   const word = settings.ft8.cqMod.trim().toUpperCase();
   const acts = activeRefs(settings);
   if (word === 'AUTO' || word === '') {
     if (word === '') return '';
-    // Contest mode with a contest call FT8/FT4 can carry (1–4 letters, e.g. CQ PDC): that first.
-    const ccq = ft8ContestWord(settings.cwContest);
-    if (ccq) return ccq;
     const a = acts.find((x) => FT8_PROGRAM_WORD[x.sig]);
     return a ? FT8_PROGRAM_WORD[a.sig] : '';
   }
@@ -3198,3 +3217,4 @@ async function suggestNearby() {
   } catch { box.remove(); }
 }
 
+document.addEventListener('ddd-contest', () => renderSpots()); // contest on or off, or another contest: dupe and multiplier colours

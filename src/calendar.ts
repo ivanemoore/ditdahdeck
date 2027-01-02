@@ -97,7 +97,7 @@ export const CAL_DEFS: CalDef[] = [
     hours: 'Single operators: 24 of the 30 hours; off times at least 30 minutes.',
     categories: 'Single operator (high, low 150 W, QRP 5 W), single operator unlimited, multi-operator; RTTY-only and mixed digital entries.',
     scoring: '1 point per contact × states, provinces and countries (the US and Canada count only as states/provinces).',
-    register: NO_REG, log: BASIC_LOG, submit: ARRL_UP, cabrillo: 'ARRL-RTTY', cab: { sent: '{STATE}', dxSent: '{SERIAL}', modes: ['RTTY', 'DIGI', 'MIXED'] }, url: 'https://www.arrl.org/rtty-roundup',
+    register: NO_REG, log: BASIC_LOG, submit: ARRL_UP, cabrillo: 'ARRL-RTTY', cq: 'RU', cab: { sent: '{STATE}', dxSent: '{SERIAL}', modes: ['RTTY', 'DIGI', 'MIXED'] }, url: 'https://www.arrl.org/rtty-roundup',
     tips: 'In FT8/FT4 the exchange is sent with the "ARRL RTTY Roundup" mode in WSJT-X (it sends state/province or serial).' },
   // FT4 Field Day (ft4fd.com/rules, read Jan 2027): first full weekend of January, July and October and the last of April,
   // Saturday 12:00 UTC for 24 hours.

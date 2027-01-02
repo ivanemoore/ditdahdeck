@@ -69,6 +69,8 @@ export interface SpotsTableDeps {
   readonly setRstDefaults: (force?: boolean) => void;
   readonly settings: Settings;
   readonly spotTags: (sp: Spot) => string;
+  /** Contest mode: 'cdupe' for a dupe, 'cmult' for a new multiplier (contestbar.ts). */
+  readonly contestSpotClass?: (call: string, freqHz: number, mode: string) => string;
   spots: Spot[];
   readonly st: RadioState;
   readonly strip: ReturnType<typeof initDigiStrip>;
@@ -479,7 +481,7 @@ function renderSpots() {
     const d = spotDist(sp);
     const onFreq = D.st.connected && Math.abs(D.st.freqHz - sp.freqHz) < 600;
     const cls = [onFreq ? 'tuned' : '', worked.has(sp.call) ? 'worked' : '', D.selectedSpot?.id === sp.id ? 'sel' : '',
-      myRefActive && sp.sig !== 'DX' ? 'p2p' : '', isFresh(sp) ? 'fresh' : '', isHot(sp) ? 'hot' : ''];
+      myRefActive && sp.sig !== 'DX' ? 'p2p' : '', isFresh(sp) ? 'fresh' : '', isHot(sp) ? 'hot' : '', D.contestSpotClass?.(sp.call, sp.freqHz, sp.mode || 'CW') ?? ''];
     // Outside your privileges: faded, with the reason on hover (Spot Filters → Hide can leave them out).
     const why = privWhy(sp);
     if (why) cls.push('nopriv');

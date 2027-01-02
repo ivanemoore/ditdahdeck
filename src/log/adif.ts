@@ -74,5 +74,6 @@ export function adifToQso(r: Record<string, string>): Qso | null {
     powerW: Number(r.TX_PWR) > 0 ? Number(r.TX_PWR) : undefined,
     myRig: r.MY_RIG || undefined, myAntenna: r.MY_ANTENNA || undefined,
     dxcc: r.DXCC ? Number(r.DXCC) : undefined,
+    cqz: Number(r.CQZ) > 0 ? Number(r.CQZ) : undefined, ituz: Number(r.ITUZ) > 0 ? Number(r.ITUZ) : undefined,
   };
 }

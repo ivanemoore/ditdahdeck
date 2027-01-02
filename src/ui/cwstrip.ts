@@ -1,4 +1,4 @@
-import { CONTEST_KEYS, contestCq, contestDupe, cwContestPresets, defaultContest, exchangeFor, fmtNr, modeKind, stxOf, type CwContest } from '../cwcontest';
+import { initContestBar } from './contestbar';
 import { expandMacro, save, type CwKeyerSettings, type OpMode, type Settings } from '../settings';
 import { cwDurationMs } from '../radio/ft710';
 import { isRecording, loadClip, playClip, saveClip, startRecording, stopClip, stopRecording } from '../voice';
@@ -94,103 +94,23 @@ document.querySelectorAll<HTMLButtonElement>('[data-wpm]').forEach((b) =>
     D.keyerS().wpm = w; save(D.settings);
     if (D.radio?.setKeySpeed) void D.radio.setKeySpeed(w); else $('#wpm').textContent = `${w} wpm`;
   }));
-/** The keys in use: the contest keys while the contest is on, your macros otherwise. */
-const keys = () => (cc().on ? CONTEST_KEYS : D.settings.macros);
+/** The keys in use: the contest keys (Run or S&P) while the contest is on, your macros otherwise. */
+const keys = () => (contest.on ? contest.keys() : D.settings.macros);
 function renderMacros() {
-  $('#macros').innerHTML = keys().map((m, i) => `<button class="sm" data-macro="${i}" title="F${i + 1}: ${esc(m.text)}">${esc(m.label)}</button>`).join('');
+  // The title shows what will be sent (the contest call, serial and exchange filled in; their call as {CALL}).
+  $('#macros').innerHTML = keys().map((m, i) => `<button class="sm" data-macro="${i}" title="F${i + 1}: ${esc(expandMacro(m.text, D.settings, { CALL: '{CALL}', ...contestVars() }))}">${esc(m.label)}</button>`).join('');
   document.querySelectorAll<HTMLButtonElement>('[data-macro]').forEach((b) =>
     b.addEventListener('click', () => void sendCw(keys()[Number(b.dataset.macro)].text)));
 }
-// ---- CW contest / run mode (cwcontest.ts) ----
-const cc = (): CwContest => (D.settings.cwContest ??= defaultContest());
-/** {NR} and {EXCH} in what's sent. */
-function contestVars(mode = logMode()): Record<string, string> {
-  if (!cc().on) return {};
-  const nr = fmtNr(cc().nr);
-  return { NR: nr, CQ: contestCq(cc()), EXCH: exchangeFor(expandMacro(cc().sent, D.settings, { NR: nr }), modeKind(mode)) };
-}
-/** The mode QSOs are being logged in (the log bar's). */
-const logMode = () => (document.querySelector('#qMode') as HTMLSelectElement | null)?.value || D.st.mode || 'CW';
-/** The contest bar sits in the panel in use: the CW panel, the voice keyer (SSB) or a keyboard digital mode. */
-function placeContest() {
-  const bar = $('#cwContest');
-  const vis = (sel: string) => { const el = document.querySelector<HTMLElement>(sel); return el && !el.hidden && el.offsetParent !== null ? el : null; };
-  // SSB (no panel of its own): above the log bar, while contest mode is on.
-  const host = vis('#cwStrip') ?? vis('#vkStrip') ?? (document.querySelector('#wfStrip.indigi .kbdwho:not([hidden])') ? vis('#wfStrip') : null)
-    ?? (cc().on && !D.settings.ft8Mode ? $('#contestHost') : $('#cwStrip'));
-  const at = host.id === 'wfStrip' ? host.querySelector('.kbdwho') : null;
-  let moved = false;
-  if (at) { if (bar.nextElementSibling !== at) { at.before(bar); moved = true; } }
-  else if (bar.parentElement !== host) { host.append(bar); moved = true; }
-  if (moved) renderContest();
-}
-{ // Follow the panels as they open and close (their hidden attribute and the Digital screen's class).
-  const mo = new MutationObserver(() => placeContest());
-  for (const sel of ['#cwStrip', '#vkStrip', '#wfStrip', '#wfStrip .kbdwho', '#ft8View', '#shell']) { const el = document.querySelector(sel); if (el) mo.observe(el, { attributes: true, attributeFilter: ['hidden', 'class'] }); }
-}
-function renderContest() {
-  const c = cc();
-  $('#cwContest').classList.toggle('on', c.on);
-  inp('#ccOn').checked = c.on;
-  { const sc = document.querySelector<HTMLInputElement>('#sContest'); if (sc) sc.checked = c.on; }
-  const presets = cwContestPresets(D.settings.myState);
-  const pick = $('#ccPick') as HTMLSelectElement;
-  if (!pick.options.length) pick.innerHTML = `<option value="">My own contest</option>${presets.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}`;
-  pick.value = presets.some((p) => p.id === c.contestId) ? c.contestId : '';
-  if (document.activeElement !== inp('#ccSent')) inp('#ccSent').value = c.sent;
-  if (document.activeElement !== inp('#ccNr')) inp('#ccNr').value = fmtNr(c.nr);
-  if (document.activeElement !== inp('#ccCq')) inp('#ccCq').value = contestCq(c);
-  // What to send now, in this mode (on SSB: what to say).
-  const now = $('#ccNow');
-  if (now) now.textContent = c.on ? (modeKind(logMode()) === 'phone' ? `Call: CQ ${contestCq(c)} ${(D.settings.myCall || '').toUpperCase()} · Say: ${contestVars().EXCH}` : `Send: ${contestVars().EXCH}`) : '';
-  const n = D.qsos.filter((q) => q.timeOn >= c.since && (!c.contestId || q.contestId === c.contestId)).length;
-  $('#ccInfo').textContent = c.on ? `${n} QSO${n === 1 ? '' : 's'} since ${c.since.slice(0, 16).replace('T', ' ')}z` : '';
-  renderMacros(); checkDupe();
-}
-function checkDupe() {
-  const call = ((document.querySelector('#qCall') as HTMLInputElement | null)?.value ?? '').trim().toUpperCase();
-  const dupe = cc().on && call.length >= 3 ? contestDupe(D.qsos, cc(), call, D.st.freqHz, logMode()) : undefined;
-  $('#ccDupe').hidden = !dupe;
-  if (dupe) $('#ccDupe').title = `Worked ${dupe.timeOn.slice(11, 16)}z on this band (${dupe.stx ? `sent ${dupe.stx}` : ''})`;
-}
-// main.ts hands over the log bar after this runs: listen on the element itself.
-(document.querySelector('#qCall') as HTMLInputElement).addEventListener('input', () => { if (cc().on) checkDupe(); });
-document.querySelector('#sContest')?.addEventListener('change', (e) => { inp('#ccOn').checked = (e.target as HTMLInputElement).checked; inp('#ccOn').dispatchEvent(new Event('change')); });
-inp('#ccOn').addEventListener('change', () => {
-  const c = cc();
-  c.on = inp('#ccOn').checked;
-  if (c.on && !inp('#cwEsm').checked) { inp('#cwEsm').checked = true; D.settings.esm = true; } // contest = Enter sends
-  save(D.settings); placeContest(); renderContest();
-  document.dispatchEvent(new CustomEvent('ddd-contest'));
-  const k = modeKind(logMode());
-  D.flash(c.on ? (k === 'cw' ? `Contest mode: F1 CQ, F2 exchange (${contestVars().EXCH}), F3 TU; Enter sends and logs` : k === 'phone' ? `Contest mode: say ${contestVars().EXCH} (shown above the log bar); Enter logs` : `Contest mode: contest macros (CQ, Exch ${contestVars().EXCH}, TU); Enter logs`) : 'Contest mode off');
+// ---- Contest / run mode, in every mode: contestbar.ts ----
+const contest = initContestBar({
+  get settings() { return D.settings; }, get qsos() { return D.qsos; }, get st() { return D.st; },
+  flash: (m, bad) => D.flash(m, bad), renderMacros: () => renderMacros(),
+  enter: () => { if (!esmEnter()) void D.logQso(); },
 });
-$('#ccPick').addEventListener('change', () => {
-  const id = ($('#ccPick') as HTMLSelectElement).value, p = cwContestPresets(D.settings.myState).find((x) => x.id === id);
-  const c = cc();
-  c.contestId = id; c.name = p?.name ?? ''; if (p) { c.sent = p.sent; c.cq = p.cq; }
-  save(D.settings); renderContest();
-});
-inp('#ccSent').addEventListener('change', () => { cc().sent = inp('#ccSent').value.trim() || '5NN {NR}'; save(D.settings); renderContest(); });
-inp('#ccCq').addEventListener('change', () => { cc().cq = inp('#ccCq').value.trim().toUpperCase().replace(/^CQ\s+/, '') || 'TEST'; save(D.settings); renderContest(); });
-inp('#ccNr').addEventListener('change', () => { cc().nr = Math.max(1, parseInt(inp('#ccNr').value, 10) || 1); save(D.settings); renderContest(); });
-$('#ccRestart').addEventListener('click', () => {
-  if (!confirm('Start again: serial numbers from 001, and dupes counted from now?')) return;
-  Object.assign(cc(), { nr: 1, since: new Date().toISOString() }); save(D.settings); renderContest();
-});
-/** For the QSO being logged: the exchanges and the contest (and the serial moves on once it's logged). */
-function contestFields(): { stx: string; srx?: string; contestId?: string } | null {
-  if (!cc().on) return null;
-  const v = contestVars();
-  return { stx: stxOf(v.EXCH), srx: inp('#ccRcvd').value.trim().toUpperCase() || undefined, contestId: cc().contestId || undefined };
-}
-function contestLogged() {
-  if (!cc().on) return;
-  cc().nr++; inp('#ccRcvd').value = ''; save(D.settings); renderContest();
-  document.dispatchEvent(new CustomEvent('ddd-contest'));
-}
-setTimeout(placeContest, 0); // after main.ts has its QSOs and radio state
-(document.querySelector('#qMode') as HTMLSelectElement).addEventListener('change', () => { if (cc().on) renderContest(); });
+const contestVars = (mode?: string) => contest.contestVars(mode);
+const contestFields = () => contest.contestFields();
+const contestLogged = () => contest.contestLogged();
 // ---- CW "Enter sends message" (ESM), F-keys and repeating CQ ----
 inp('#cwEsm').checked = D.settings.esm;
 inp('#cwEsm').addEventListener('change', () => { D.settings.esm = inp('#cwEsm').checked; save(D.settings); });
@@ -204,7 +124,16 @@ function esmEnter(): boolean {
   if (!D.settings.esm || !cwReady()) return false;
   const call = D.qCall.value.trim().toUpperCase();
   stopRepeat();
-  if (!call) { const m = macroFor('CQ', 0); if (m) void sendCw(m.text); return true; }
+  // Search and pounce: Enter sends your call, then the exchange and logs (nothing with the call box empty).
+  const sp = contest.on && !!contest.cc().sp;
+  if (!call) { if (sp) return true; const m = macroFor('CQ', 0); if (m) void sendCw(m.text); return true; }
+  if (sp) {
+    if (esmSentTo !== call) { const m = macroFor('MY', 0); if (m) void sendCw(m.text); esmSentTo = call; return true; }
+    const m = macroFor('EXCH', 1); if (m) void sendCw(m.text);
+    esmSentTo = '';
+    void D.logQso();
+    return true;
+  }
   if (esmSentTo !== call) {
     const m = macroFor('EXCH', 1);
     if (m) void sendCw(m.text.includes('{CALL}') ? m.text : `{CALL} ${m.text}`);
@@ -374,6 +303,7 @@ pickAgain($('#rigBand') as HTMLSelectElement);
     esmEnter,
     contestFields,
     contestLogged,
+    contest,
     get esmSentTo() { return esmSentTo; }, set esmSentTo(v: typeof esmSentTo) { esmSentTo = v; },
     pickAgain,
     renderMacros,

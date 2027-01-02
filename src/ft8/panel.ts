@@ -18,9 +18,11 @@ import { BAND_KEEP, BAND_ONLY, bandTrim, cqIsForMe, DEFAULT_BAND_KEEP, customMat
 import { bindLookMenu, lookFrom, lookMenuHtml, placeMenu, WfView } from '../wfview';
 import { categoryOf, colorCss, colorsWithDefaults, COLOR_CATS } from './colors';
 import { ib, showHelp, tb, type HelpSection } from '../ui/help';
-import { afterTx, answer, callCq, fmtReport, isStdCall, newQso, onDecode, parse, txMessage, type Parsed, type Qso as SeqQso } from './messages';
+import { afterTx, answer, callCq, contestRst, fmtReport, isStdCall, newQso, onDecode, parse, txMessage, type Parsed, type Qso as SeqQso } from './messages';
 
-export interface Ft8Contact { mode: DigiMode; call: string; grid?: string; rstSent: string; rstRcvd: string; freqHz: number; timeOn: string; country?: string }
+export interface Ft8Contact { mode: DigiMode; call: string; grid?: string; rstSent: string; rstRcvd: string; freqHz: number; timeOn: string; country?: string;
+  /** Contest: the exchanges (our serial or state / theirs; or the grids in a grid contest) and the contest. */
+  stx?: string; srx?: string; contestId?: string }
 export interface Ft8Deps {
   settings: () => Settings;
   save: () => void;
@@ -33,6 +35,8 @@ export interface Ft8Deps {
   logContact: (c: Ft8Contact) => Promise<LogQso | null>;
   /** The whole log (for worked-before checks). */
   qsos: () => LogQso[];
+  /** Contest mode with an FT8/FT4 contest: its id, and our exchange for the RTTY Roundup message (null in a grid contest). */
+  contest?: () => { id: string; exch: string | null } | null;
   /** Is this call a spotted activator? */
   activatorOf: (call: string) => { sig: string; refs: string[] } | undefined;
   /** A reference you haven't worked, any program. */
@@ -102,6 +106,7 @@ export const ft8Html = (programs: string[]) => `
       <label class="hint">Hunt <select id="f8Hunt" class="sm" aria-label="Hunt">${HUNT_MODES.map((m) => `<option value="${m.id}">${m.label}</option>`).join('')}</select></label>
       <select id="f8HuntProg" class="sm" aria-label="Program"><option value="">Any program</option>${programs.map((p) => `<option>${p}</option>`).join('')}</select>
       <button class="sm" id="f8HuntEdit" title="Choose what the custom hunt answers" hidden>Edit…</button>
+      <button class="sm icob" id="f8Contest" title="Contest mode: pick an FT8/FT4 contest (PRO DIGI and RTTY Roundup send RST + serial or state; FT4 Field Day, WW Digi and ARRL Digital the grids), with its CQ, dupes, multipliers and score" aria-label="Contest mode">${icon('trophy')}</button>
     </div>
     <div class="grp">
       <label class="hint">Tx <input id="f8TxHz" class="sm" inputmode="numeric" /> Hz</label>
@@ -113,6 +118,7 @@ export const ft8Html = (programs: string[]) => `
       <label class="hint f8lvlset" title="Transmit audio level: raise until power stops rising (no ALC)">TX level <input type="range" id="f8Level" min="0.02" max="1" step="0.01" /> <span id="f8LevelV" class="mono"></span></label>
     </div>
   </div>
+  <div class="f8contest" id="f8ContestHost"></div>
   <div class="f8qso" id="f8Qso"><span class="hint">Click a CQ to answer it, or press CQ.</span></div>
   <div class="f8queue" id="f8Queue" hidden></div>
   <div class="f8statusbar">
@@ -207,7 +213,8 @@ export function initFt8(deps: Ft8Deps) {
   };
   const placeholders = new Set<string>(['f8List', 'f8Mine']);
   let cqWordNow = '';
-  const me = () => ({ call: deps.settings().myCall.toUpperCase(), grid: deps.settings().myGrid || 'AA00', cqMod: cqWordNow || undefined });
+  // In a contest with the RTTY Roundup exchange (PRO DIGI, RTTY Roundup in FT8/FT4): our serial number or state.
+  const me = () => ({ call: deps.settings().myCall.toUpperCase(), grid: deps.settings().myGrid || 'AA00', cqMod: cqWordNow || undefined, exch: deps.contest?.()?.exch ?? undefined });
 
   engine.mode = S().mode;
   { const q = parseQ65(S().q65 ?? '30A'); if (q) engine.q65 = q; }
@@ -797,6 +804,8 @@ export function initFt8(deps: Ft8Deps) {
       return; // not this slot: they're still working someone else
     }
     if (qso.cqMode && qso.stage === 'done' && !houndOn()) { qso = callCq(); qsoStart = 0; } // a CQ run goes back to CQ
+    // The exchange we send is fixed once the QSO starts (the serial moves on only when a QSO is logged).
+    if (qso.partner && !qso.sentExch && me().exch) qso = { ...qso, sentExch: me().exch };
     const msg = txMessage(qso, me());
     if (!msg) { txEnabled = false; renderQso(); return; }
     scheduledSlot = slot;
@@ -906,7 +915,7 @@ export function initFt8(deps: Ft8Deps) {
         mineNote(`${p.from} answered late — picking the QSO back up`);
         break;
       }
-      if ((p.kind === 'RRR' || p.kind === 'RR73' || p.kind === '73') && u.q.rcvdReport !== undefined && !u.q.logged) {
+      if ((p.kind === 'RRR' || p.kind === 'RR73' || p.kind === '73') && (u.q.rcvdReport !== undefined || u.q.rcvdExch !== undefined) && !u.q.logged) {
         unfinished.delete(p.from);
         finishQso({ ...u.q, logReady: true }, u.start);
         mineNote(`${p.from} confirmed late (${p.kind}) — logged`);
@@ -991,9 +1000,15 @@ export function initFt8(deps: Ft8Deps) {
     const start = other ? otherStart : qsoStart;
     const dial = deps.state().freqHz;
     const call = q.partner!;
+    const ct = deps.contest?.();
+    const exq = q.rcvdExch !== undefined;
     const c: Ft8Contact = {
-      mode: engine.mode, call, grid: q.partnerGrid, rstSent: fmtReport(q.sentSnr ?? -10), rstRcvd: fmtReport(q.rcvdReport ?? -10),
+      mode: engine.mode, call, grid: q.partnerGrid,
+      rstSent: exq ? contestRst(q.sentSnr ?? -10) : fmtReport(q.sentSnr ?? -10), rstRcvd: exq ? (q.rcvdRst ?? '599') : fmtReport(q.rcvdReport ?? -10),
       freqHz: dial ? dial + S().txHz : 0, timeOn: new Date(start || engine.now()).toISOString(), country: dxccOf(call)?.name,
+      // Contest: the exchanges (RTTY Roundup message: serial or state; a grid contest: the grids) and the contest.
+      ...(ct ? { contestId: ct.id || undefined, stx: exq ? (q.sentExch ?? ct.exch ?? undefined) : (deps.settings().myGrid || '').slice(0, 4).toUpperCase() || undefined,
+        srx: exq ? (/^\d+$/.test(q.rcvdExch!) ? q.rcvdExch!.padStart(3, '0') : q.rcvdExch) : q.partnerGrid } : {}),
     };
     void deps.logContact(c).then((logged) => {
       if (!logged) return;
@@ -1266,7 +1281,7 @@ export function initFt8(deps: Ft8Deps) {
   interface Waiting { call: string; p: Parsed; snr: number; freq: number; slot: number; at: number; last?: Parsed; lastAt?: number; busySince?: number }
   const waiting: Waiting[] = [];
   const FRESH_MS = 45_000; // a caller heard this recently is still in their exchange with us
-  const CALLING_KINDS = new Set(['GRID', 'CALLS', 'REPORT', 'RREPORT']);
+  const CALLING_KINDS = new Set(['GRID', 'CALLS', 'REPORT', 'RREPORT', 'XCH', 'RXCH']);
   const queueOn = () => S().queueCallers !== false;
   function queueCaller(d: Ft8Decode, p: Parsed, picked = false) {
     if (!p.from || (!picked && !queueOn())) return;

@@ -30,7 +30,8 @@ assert.equal(contestDupe(log, c, 'N0ABC', 14_030_000), undefined, 'before the co
   assert.equal(pdc?.cq, 'PDC'); assert.equal(psc?.cq, 'PRO CONTEST'); assert.equal(pcc?.cq, 'PCC');
   assert.equal(pdc?.sent, '5NN {NR}', 'PDC: RST + serial');
   assert.ok(psc, 'the picker lists SSB and digital contests too (contest mode works in every mode)');
-  assert.equal(p.find((x) => x.id === 'ARRL-RTTY')?.cq, 'TEST', 'a contest without its own call: CQ TEST');
+  assert.equal(p.find((x) => x.id === 'CQ-WW-CW')?.cq, 'TEST', 'a contest without its own call: CQ TEST');
+  assert.equal(p.find((x) => x.id === 'ARRL-RTTY')?.cq, 'RU', 'RTTY Roundup: CQ RU (as WSJT-X)');
   const cq = (k: { label: string; text: string }[], cc: object | undefined, vars: Record<string, string> = {}) => expandMacro(k.find((x) => x.label === 'CQ')!.text, { ...s, cwContest: cc as never }, vars);
   assert.equal(cq(CONTEST_KEYS, { ...defaultContest(), on: true, cq: 'PCC' }), 'CQ PCC N0CALL N0CALL PCC');
   assert.equal(cq(CONTEST_KEYS, { ...defaultContest(), on: true }), 'CQ TEST N0CALL N0CALL TEST', 'no contest call: CQ TEST as before');
@@ -43,4 +44,12 @@ assert.equal(contestDupe(log, c, 'N0ABC', 14_030_000), undefined, 'before the co
   assert.equal(ft8ContestWord({ ...defaultContest(), on: true }), '', 'TEST: not used as the FT8 CQ word');
   assert.equal(ft8ContestWord({ ...defaultContest(), on: false, cq: 'PDC' }), '', 'contest mode off: nothing');
 }
-console.log('PASS  contest mode: presets, serials, dupes, exchange; the exchange in each mode; contest calls');
+// Each panel lists its own mode's contests (the CW panel listed FT4 Field Day and PRO SSB).
+{
+  const ids = (k: 'cw' | 'phone' | 'digi') => cwContestPresets('AZ', k).map((x) => x.id);
+  const cw = ids('cw'), ph = ids('phone'), dg = ids('digi');
+  assert.ok(cw.includes('PRO-CW-CONTEST') && !cw.includes('PRO-SSB-CONTEST') && !cw.includes('FT4-FIELD-DAY') && !cw.includes('PRO-DIGI-CONTEST'), `CW panel: CW contests only (${cw.join(' ')})`);
+  assert.ok(ph.includes('PRO-SSB-CONTEST') && !ph.includes('PRO-CW-CONTEST') && !ph.includes('FT4-FIELD-DAY'), 'SSB: phone contests only');
+  assert.ok(dg.includes('PRO-DIGI-CONTEST') && dg.includes('ARRL-RTTY') && !dg.includes('FT4-FIELD-DAY') && !dg.includes('PRO-CW-CONTEST'), `keyboard digital: RTTY/PSK contests, not FT4-only ones (${dg.join(' ')})`);
+}
+console.log('PASS  contest mode: presets, serials, dupes, exchange; the exchange in each mode; contest calls; per-mode lists');

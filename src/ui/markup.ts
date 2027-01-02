@@ -248,11 +248,15 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
         <label class="hint inl" title="The contest call: what you send after CQ (CQ TEST, or the contest's own: CQ PDC, CQ PCC, CQ PRO CONTEST). Picking a contest fills it in; {CQ} in your own macros">CQ <input id="ccCq" class="sm mono" size="8" autocapitalize="characters" /></label>
         <label class="hint inl" title="What you send after their call. {NR} is the serial number; {STATE}, {MYGRID}, {MYNAME} are yours">Send <input id="ccSent" class="sm mono" size="14" /></label>
         <label class="hint inl" title="The next serial number">Nr <input id="ccNr" class="sm mono" size="4" inputmode="numeric" /></label>
-        <label class="hint inl" title="What they sent (logged as the received exchange)">Rcvd <input id="ccRcvd" class="sm mono" size="10" autocapitalize="characters" /></label>
+        <select id="ccRun" class="sm" aria-label="Run or search and pounce" title="Run: you call CQ (F1 CQ, Enter sends the exchange, then TU and logs). S&amp;P, search and pounce: you answer others' CQs (F1 your call; Enter sends your call, then the exchange and logs)"><option value="run">Run</option><option value="sp">S&amp;P</option></select>
+        <span class="ccfields" id="ccFields" title="What they sent, one box per part of the exchange (Space moves to the next box). Red: it doesn't look right for this contest"></span>
         <b class="ccnow mono" id="ccNow"></b>
         <b class="ccdupe" id="ccDupe" hidden>DUPE</b>
+        <b class="ccmult" id="ccMult" hidden></b>
         <span class="hint" id="ccInfo"></span>
         <button type="button" class="sm" id="ccRestart" title="Start the dupe check and serial numbers again (a new contest)">Restart</button>
+        <span class="ccscore mono" id="ccScore"></span>
+        <span class="ccwarn" id="ccWarn" hidden></span>
       </span>
     </div>
   </section>
@@ -378,6 +382,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <label class="rst">R<input id="qRcvd" inputmode="numeric" /></label>
     <label class="time">UTC<input id="qTime" inputmode="numeric" /></label>
     <input id="qNotes" class="notes" placeholder="Notes" />
+    <button id="btnContest" type="button" class="sm icob" title="Contest mode: the contest's exchange, serial numbers, dupes, multipliers and score, on CW, SSB and the digital modes" aria-label="Contest mode">${icon('trophy')}</button>
     <button id="btnLog" class="primary">Log</button>
     <div class="logstatus"><span id="logHint"></span> <button type="button" class="sm undobtn" id="btnUndo" hidden>Undo</button></div>
   </footer>
@@ -447,13 +452,18 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
 <dialog id="dlgPota">
   <form method="dialog">
     <h2 style="margin-top:0" id="potaTitle">Activation log files</h2>
-    <p class="hint">One file per reference per UTC day, in each program's format: POTA ADIF (CALL@PARK-YYYYMMDD.adi), SOTA CSV V2, WWFF ADIF (CALL@REF YYYYMMDD.adi), and ADIF for the others. Most programs don't take logs from apps, so upload these files on their websites. Tiles on the Air is the exception: send tile activations straight to Tiles below.</p>
+    <p class="hint">One file per reference per UTC day, in each program's format: POTA ADIF (CALL@PARK-YYYYMMDD.adi), SOTA CSV V2, WWFF ADIF (CALL@REF YYYYMMDD.adi), and ADIF for the others. Most programs don't take logs from apps, so upload these files on their websites (<b>Upload page ↗</b> opens it). Tiles on the Air is the exception: send tile activations straight to Tiles below.</p>
     <div class="row" style="margin:4px 0 8px"><label>Program <select id="potaSig"><option value="">All</option></select></label><label title="Which activations to list, by when they were">Show <select id="potaWhen"><option value="recent">Most recent activation</option><option value="24h">Last 24 hours</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="all">All</option></select></label><span class="hint" id="potaCount"></span></div>
     <div id="potaList" class="potalist"></div>
     <section id="potaUp" class="potaup">
       <h3>Online logbooks</h3>
       <p class="hint" id="potaUpNote"></p>
       <div class="row"><button type="button" class="sm" id="btnPotaUpload">Upload pending now</button></div>
+    </section>
+    <section id="potaWwff" class="potaup" hidden>
+      <h3>WWFF</h3>
+      <p class="hint">WWFF logs go by email to your country's log manager (wwff.co → Directory → your country; KFF in the US). <b>Email…</b> on a WWFF activation saves its file and opens an email to them: attach the file and send it.</p>
+      <div class="row"><label class="grow">Log manager's email <input id="potaWwffTo" type="email" placeholder="e.g. the address on your country's WWFF page" autocomplete="off" /></label></div>
     </section>
     <section id="potaParc" class="potaup" hidden>
       <h3>PARC Community</h3>
@@ -653,7 +663,11 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     <p class="hint" id="qaNote">A ▶ appears on the QSO in the logbook; click it to listen or save the WAV file.</p>
     <h3>Contest mode</h3>
     <div class="row"><label><span><input type="checkbox" id="sContest" /> Contest mode (any mode)</span></label></div>
-    <p class="hint">The contest's exchange with a serial number that counts up, a dupe check (same call, band and mode) and the exchanges logged with each QSO you log from the log bar. Its bar shows in the CW panel, beside RTTY and the other keyboard modes, and above the log bar on SSB, where it shows what to say. Pick the contest and the exchange there.</p>
+    <p class="hint">Also the 🏆 button in the log bar. Pick the contest in its bar, and it knows the exchange (a box for each part, checked as you type), the dupe rule, the multipliers and the score. Its bar shows in the CW panel, beside RTTY and the other keyboard modes, and above the log bar on SSB.</p>
+    <div class="row">
+      <label class="grow">Call history <span class="profrow"><span class="hint" id="chInfo">None loaded</span><button type="button" class="sm" id="btnChLoad">Load a file…</button><button type="button" class="sm" id="btnChClear">Remove</button></span></label>
+    </div>
+    <p class="hint">A call history file (N1MM's format, such as those for NAQP, Sweepstakes or CWT from n1mmwp.hamdocs.com) fills in what each station sent last time as you type its call. Without one, an earlier QSO in the same contest fills in its name or state. Shown in grey until you change it.</p>
     <h3>Logging over UDP (WSJT-X protocol, e.g. Ham2K PoLo)</h3>
     <div class="row">
       <label><span><input type="checkbox" id="sUdpOn" /> Send logged QSOs</span></label>
@@ -666,6 +680,14 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <label><span><input type="checkbox" id="sUdpDecodes" /> Send FT8/FT4 decodes (GridTracker)</span></label>
     </div>
     <p class="hint" id="udpNote"></p>
+    <h3>N1MM-style UDP messages</h3>
+    <div class="row">
+      <label><span><input type="checkbox" id="sN1On" /> Send N1MM Logger+ messages</span></label>
+      <label class="grow">Address <input id="sN1Host" placeholder="127.0.0.1" /></label>
+      <label style="width:100px">Port <input id="sN1Port" inputmode="numeric" placeholder="12060" /></label>
+      <label><span><input type="checkbox" id="sN1Radio" /> Radio info</span></label>
+    </div>
+    <p class="hint">For programs made to work with N1MM Logger+ (online score boards, rotator and amplifier control, packet and skimmer tools): each QSO as N1MM's <i>contactinfo</i>, and the radio's frequency and mode as <i>RadioInfo</i>. Not in the browser version.</p>
     <h3>Radio</h3>
     <div class="row">
       <label id="sProfPickL" hidden>Radio profile <select id="sProfPick" title="Switch to another saved radio; its settings show below"></select></label>

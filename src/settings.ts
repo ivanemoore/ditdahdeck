@@ -106,6 +106,10 @@ export interface Settings {
   /** autoFill: look QSOs logged offline up again once back online (log/fillin.ts); on unless false. */
   lookup: { primary: string; fallback: string; qrzUser: string; qrzPass: string; hamqthUser: string; hamqthPass: string; hamqthKey: string; autoFill?: boolean };
   udp: { enabled: boolean; host: string; port: number; clientId: string; sendStatus: boolean; sendDecodes?: boolean };
+  /** N1MM Logger+-style UDP broadcasts (contactinfo for each QSO, RadioInfo), for programs made for N1MM. Off by default. */
+  n1mm?: { enabled: boolean; host: string; port: number; radio: boolean };
+  /** Your country's WWFF log manager (the activation files' Email… step). */
+  wwffLogEmail?: string;
   spots: { sigs: string[]; includeDx: boolean; /** Hide spots on bands the radio doesn't have (missing = on). */ rigBandsOnly?: boolean; /** Hide spots you couldn't answer (outside your privileges); otherwise they're dimmed. */ privHide?: boolean; currentBandOnly: boolean; modes: string[]; maxAgeMin: number; hideQrt: boolean; hide: HideOpts;
     /** How often spots are fetched (s); default 60. */ refreshSec?: number;
     /** Hide spots farther than this (in the units picked: mi or km); 0 = no limit. */ maxDist?: number };

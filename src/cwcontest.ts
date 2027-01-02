@@ -14,6 +14,8 @@ export interface CwContest {
   sent: string;
   /** The contest call, after CQ: TEST, or the contest's own (PDC, PCC, PRO CONTEST). {CQ} in the keys. */
   cq?: string;
+  /** Search and pounce (answering others' CQs) instead of running (calling CQ): other keys, and Enter sends your call. */
+  sp?: boolean;
   /** The next serial number. */
   nr: number;
   /** When it started (ISO): dupes count from here. */
@@ -40,15 +42,41 @@ export const CONTEST_KEYS: { label: string; text: string }[] = [
   { label: 'AGN', text: 'AGN?' },
   { label: 'NR?', text: 'NR?' },
 ];
+/** F1–F8 in search-and-pounce: your call first, then the exchange (N1MM's S&P keys). */
+export const CONTEST_KEYS_SP: { label: string; text: string }[] = [
+  { label: 'MY', text: '{MYCALL}' },
+  { label: 'EXCH', text: 'TU {EXCH}' },
+  { label: 'TU', text: 'TU' },
+  { label: 'HIS', text: '{CALL}' },
+  { label: 'AGN', text: 'AGN?' },
+  { label: 'NR?', text: 'NR?' },
+  { label: 'B4', text: 'QSO B4' },
+  { label: 'CQ', text: 'CQ {CQ} {MYCALL} {MYCALL} {CQ}' },
+];
+/** The contest macros beside RTTY and the keyboard modes, in search-and-pounce. */
+export const DIGI_CONTEST_KEYS_SP = [
+  { label: 'Call', text: '{CALL} DE {MYCALL} {MYCALL}' },
+  { label: 'Exch', text: '{CALL} TU {EXCH} {EXCH}' },
+  { label: 'TU', text: 'TU {MYCALL}' },
+  { label: 'AGN', text: 'AGN AGN' },
+];
 /** Contests on the calendar (any mode: contest mode works on CW, SSB and the keyboard digital modes), with their
  *  exchange (the Cabrillo export's) and contest call, for the contest picker. */
-export function cwContestPresets(state: string): { id: string; name: string; sent: string; cq: string }[] {
-  return CAL_DEFS.filter((c) => c.cabrillo && c.kind !== 'mine').map((c) => {
+export function cwContestPresets(state: string, kind?: ModeKind | 'ft8'): { id: string; name: string; sent: string; cq: string }[] {
+  return CAL_DEFS.filter((c) => c.cabrillo && c.kind !== 'mine' && (!kind || contestFitsKind(c.modes, kind))).map((c) => {
     const tpl = (state ? c.cab?.sent : c.cab?.dxSent ?? c.cab?.sent) ?? '{SERIAL}';
     const ex = tpl.replace(/\{SERIAL\}/g, '{NR}').replace(/\{CALL\}/g, '{MYCALL}').replace(/\{NAME\}/g, '{MYNAME}').replace(/\{GRID\}/g, '{MYGRID}')
       .replace(/\{CQZ\}/g, cqZoneOfState(state) || '{CQZ}');
     return { id: c.cabrillo!, name: c.name, sent: `${c.cab?.noRst ? '' : '5NN '}${ex}`.trim(), cq: (c.cq ?? 'TEST').toUpperCase() };
   }).sort((a, b) => a.name.localeCompare(b.name));
+}
+/** A contest's modes take in this kind of mode: CW, phone, or the keyboard digital modes (RTTY, PSK…). FT8/FT4-only
+ *  contests (FT4 Field Day, WW Digi) belong to the FT8/FT4 screen, not to the CW panel or the RTTY macros. */
+export function contestFitsKind(modes: readonly string[], kind: ModeKind | 'ft8'): boolean {
+  if (kind === 'cw') return modes.includes('CW');
+  if (kind === 'phone') return modes.includes('SSB') || modes.includes('FM');
+  if (kind === 'ft8') return modes.includes('FT8/FT4');
+  return modes.includes('RTTY') || (modes.includes('Digital') && !(modes.includes('FT8/FT4') && modes.length === 2));
 }
 /** Phone, CW or digital (for the report in the exchange: 59, 5NN, 599). */
 export type ModeKind = 'phone' | 'cw' | 'digi';
@@ -70,5 +98,5 @@ export const fmtNr = (n: number) => String(Math.max(1, n)).padStart(3, '0');
 export function contestDupe(qsos: Qso[], c: CwContest, call: string, freqHz: number, mode = 'CW'): Qso | undefined {
   const band = bandOf(freqHz)?.name;
   const u = call.trim().toUpperCase();
-  return u ? qsos.find((q) => q.timeOn >= c.since && q.call.toUpperCase() === u && bandOf(q.freqHz)?.name === band && q.mode === mode) : undefined;
+  return u ? qsos.find((q) => q.timeOn >= c.since.slice(0, 16) && q.call.toUpperCase() === u && bandOf(q.freqHz)?.name === band && q.mode === mode) : undefined;
 }

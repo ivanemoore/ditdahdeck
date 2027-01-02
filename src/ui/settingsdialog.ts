@@ -1,3 +1,4 @@
+import { callHistoryInfo, clearCallHistory, loadCallHistory, saveCallHistory } from '../contest/callhistory';
 import { regionOfGrid } from '../region';
 import { HUNTED_FORMATS, loadHuntedRefs, parseHuntedRefs, saveHuntedRefs } from '../refs/huntedrefs';
 import { inkFor } from '../colors';
@@ -189,6 +190,8 @@ function fillSettingsForm() {
   inp('#sUdpPort').value = String(D.settings.udp.port); inp('#sUdpId').value = D.settings.udp.clientId;
   inp('#sUdpStatus').checked = D.settings.udp.sendStatus;
   inp('#sUdpDecodes').checked = !!D.settings.udp.sendDecodes;
+  { const n = D.settings.n1mm; inp('#sN1On').checked = !!n?.enabled; inp('#sN1Host').value = n?.host ?? '127.0.0.1'; inp('#sN1Port').value = String(n?.port ?? 12060); inp('#sN1Radio').checked = n?.radio ?? true; }
+  void callHistoryLoaded().then(showCh);
   const u = D.settings.uploads;
   inp('#upQrzKey').value = u.qrzKey; inp('#upQrzAuto').checked = u.qrzAuto;
   inp('#upClEmail').value = u.clublogEmail; inp('#upClPass').value = u.clublogPassword; inp('#upClCall').value = u.clublogCall;
@@ -437,6 +440,7 @@ function applySettingsForm(final: boolean) {
     port: Number(inp('#sUdpPort').value) || 2237, clientId: inp('#sUdpId').value.trim() || 'DitDahDeck',
     sendStatus: inp('#sUdpStatus').checked, sendDecodes: inp('#sUdpDecodes').checked,
   };
+  D.settings.n1mm = { enabled: inp('#sN1On').checked, host: inp('#sN1Host').value.trim() || '127.0.0.1', port: Number(inp('#sN1Port').value) || 12060, radio: inp('#sN1Radio').checked };
   D.settings.uploads = { qrzKey: inp('#upQrzKey').value.trim(), qrzAuto: inp('#upQrzAuto').checked,
     clublogEmail: inp('#upClEmail').value.trim(), clublogPassword: inp('#upClPass').value, clublogCall: inp('#upClCall').value.trim().toUpperCase(),
     clublogApi: inp('#upClApi').value.trim(), clublogAuto: inp('#upClAuto').checked,
@@ -1214,6 +1218,27 @@ $('#alChase').addEventListener('click', (e) => {
   D.settings.chase = (D.settings.chase ?? []).filter((c: import('../chase').ChaseRef) => `${c.sig}|${c.ref}` !== k); save(D.settings); renderChaseList();
 });
 
+// ---- Call history file (Settings → Logging → Contest mode) ----
+const callHistoryLoaded = () => loadCallHistory();
+function showCh(m = callHistoryInfo()) {
+  const el = document.getElementById('chInfo');
+  if (el) el.textContent = m.count ? `${m.name || 'Loaded'}: ${m.count.toLocaleString()} calls` : 'None loaded';
+  const rm = document.getElementById('btnChClear') as HTMLButtonElement | null; if (rm) rm.disabled = !m.count;
+}
+document.getElementById('btnChLoad')?.addEventListener('click', () => {
+  const f = document.createElement('input');
+  f.type = 'file'; f.accept = '.txt,.csv,text/plain';
+  f.addEventListener('change', async () => {
+    const file = f.files?.[0];
+    if (!file) return;
+    const m = await saveCallHistory(file.name, await file.text());
+    showCh(m);
+    if (!m.count) alert('No calls found in that file. A call history file has a line starting !!Order!!,Call,… naming its columns, then one line per call.');
+  });
+  f.click();
+});
+document.getElementById('btnChClear')?.addEventListener('click', () => { void clearCallHistory().then(() => showCh()); });
+
   return {
     applyDisplay,
     get dlg() { return dlg; },
@@ -1241,5 +1266,6 @@ function bindRegion() {
   regionBound = true;
   document.getElementById('sGrid')?.addEventListener('input', autoRegionLabel);
 }
+
 
 

@@ -9,6 +9,8 @@ export interface BandMapOpts {
   colors: Record<string, string>;
   tags: (sp: Spot) => string;           // extra HTML (e.g. NEW PARK, ★ alert)
   worked: (sp: Spot) => boolean;
+  /** Extra classes (a contest's dupes and new multipliers). */
+  cls?: (sp: Spot) => string;
   onTune: (hz: number) => void;
   onSpot: (sp: Spot) => void;
   /** Where you may transmit now (your privileges for the current mode), and the band's edges in your region. */
@@ -69,7 +71,7 @@ export function renderBandMap(el: HTMLElement, o: BandMapOpts) {
     const c = o.colors[sp.sig] ?? '#8b9bab';
     const ref = sp.refs[0]?.id ?? '';
     const lead = Math.abs(ly + LABEL_H / 2 - ty) > 2 ? `<i class="bm-lead" style="top:${Math.min(ty, ly + LABEL_H / 2)}px;height:${Math.abs(ly + LABEL_H / 2 - ty)}px"></i>` : '';
-    return `${lead}<div class="bm-spot ${o.worked(sp) ? 'wkd' : ''}" data-id="${esc(sp.id)}" style="top:${ly}px;--c:${c}" title="${esc(`${sp.call} ${(sp.freqHz / 1000).toFixed(1)} ${sp.mode} ${ref} ${sp.refs[0]?.name ?? ''} ${sp.comment}`)}">
+    return `${lead}<div class="bm-spot ${o.worked(sp) ? 'wkd' : ''} ${o.cls?.(sp) ?? ''}" data-id="${esc(sp.id)}" style="top:${ly}px;--c:${c}" title="${esc(`${sp.call} ${(sp.freqHz / 1000).toFixed(1)} ${sp.mode} ${ref} ${sp.refs[0]?.name ?? ''} ${sp.comment}`)}">
       <i class="bm-dot" style="top:${ty - ly - 3}px"></i><b>${esc(sp.call)}</b> <span class="mono">${(sp.freqHz / 1000).toFixed(1)}</span> <span class="bm-mode">${esc(sp.mode)}</span>${sp.sig !== 'DX' ? ` <span class="bm-sig">${esc(sp.sig)}${ref ? ` ${esc(ref)}` : ''}</span>` : ''}${o.tags(sp)}</div>`;
   }).join('');
   const vfo = o.vfoHz && o.vfoHz >= lo && o.vfoHz <= hi

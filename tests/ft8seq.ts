@@ -74,5 +74,36 @@ for (const m of ['K7STY N0XYZ EM12', 'K7STY N0XYZ R-09', 'K7STY N0XYZ -05']) {
   while (q.stage !== 'done' && q.stage !== 'idle') { q = onDecode(q, parse('K7STY N0XYZ RR73'), -9, 700, 'K7STY'); q = afterTx(q, 5); }
   ok(!q.cqMode, `…and after the QSO ends there's no CQ to go back to ("${m}")`);
 }
+// Contest exchange (RTTY Roundup message: RST + serial or state), PRO DIGI in FT4 and RTTY Roundup in FT8.
+{
+  const { contestRst } = await import('../src/ft8/messages');
+  const c = parse('K7STY YO2RR 579 0013');
+  ok(c.kind === 'XCH' && c.rst === '579' && c.exch === '13', `their exchange: RST and serial (${JSON.stringify(c)})`);
+  const r = parse('TU; K7STY W1AW R 589 CT');
+  ok(r.kind === 'RXCH' && r.to === 'K7STY' && r.from === 'W1AW' && r.exch === 'CT', 'R + exchange, with TU; in front');
+  ok(parse('K7STY W1AW R 589').kind === 'OTHER', 'no exchange after the RST: not an exchange');
+  ok(contestRst(-24) === '529' && contestRst(0) === '589' && contestRst(10) === '599', 'RST from the SNR');
+  const mc = { call: 'K7STY', grid: 'DM43cf', cqMod: 'PDC', exch: '001' };
+  // Running: CQ PDC; YO2RR sends his exchange; we send R + ours; his RR73 logs it and we go back to CQ (no 73).
+  let k: Qso = callCq();
+  ok(txMessage(k, mc) === 'CQ PDC K7STY DM43', 'CQ PDC');
+  k = onDecode(k, c, -8, 900, 'K7STY');
+  ok(k.stage === 'rreport' && k.rcvdExch === '13' && txMessage(k, mc) === 'YO2RR K7STY R 569 001', `runner: R + RST + our serial (${txMessage(k, mc)})`);
+  k = afterTx(k, 5);
+  k = onDecode(k, parse('K7STY YO2RR RR73'), -8, 900, 'K7STY');
+  ok(k.stage === 'done' && k.logReady && k.cqMode, 'RR73 ends it, ready to log, back to CQ');
+  // Answering: we send RST + serial; their R + exchange → RR73 and log.
+  let a = answer(parse('CQ PDC YO2RR KN05'), -16, 1200, 'K7STY');
+  ok(txMessage(a, mc) === 'YO2RR K7STY 549 001', `answering: RST + our serial instead of a grid (${txMessage(a, mc)})`);
+  a = afterTx(a, 5);
+  a = onDecode(a, parse('K7STY YO2RR R 579 0042'), -16, 1200, 'K7STY');
+  ok(a.stage === 'rr73' && a.logReady && a.rcvdExch === '42' && txMessage(a, mc) === 'YO2RR K7STY RR73', 'their R + exchange → RR73, ready to log');
+  // The serial we sent stays with the QSO, even if ours moves on meanwhile.
+  ok(txMessage({ ...k, stage: 'rreport', sentExch: '001' }, { ...mc, exch: '002' }) === 'YO2RR K7STY R 569 001', 'the serial sent is kept for the QSO');
+  // Without a contest exchange, the normal sequence.
+  ok(txMessage(answer(parse('CQ W1AW FN31'), -12, 1500), me) === 'W1AW K7STY DM43', 'no contest: grids and dB reports as before');
+  // A late late "73" after our CQ restarted doesn't stop the CQ; an RXCH doesn't either.
+  ok(onDecode(callCq(), parse('K7STY YO2RR R 579 0042'), -10, 900, 'K7STY').stage === 'cq', 'calling CQ: a stray R + exchange is ignored');
+}
 console.log(failed ? `\n${failed} FAILED` : '\nAll FT8 sequencer tests passed');
 (globalThis as any).process.exit(failed ? 1 : 0);

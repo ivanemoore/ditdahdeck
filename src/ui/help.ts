@@ -96,6 +96,7 @@ function topSections(mode: 'ssb' | 'cw'): HelpSection[] {
     ] },
     { id: 'logbar', title: 'Log bar', rows: [
       { ico: tb('Enter') + tb('Log'), text: 'Log the QSO. <b>Esc</b> clears; <b>/</b> or <b>c</b> jumps to the call.' },
+      { ico: ib('trophy'), text: 'Contest mode (CW, SSB and the digital modes): pick the contest, and its exchange, serial numbers, dupe check, multipliers, score and rate appear above the log bar (or in the CW or RTTY panel).' },
       { ico: tb('Undo'), text: `For 15 seconds after logging, editing or deleting (${MOD}Z too).` },
     ] },
     { id: 'activate', title: 'Activate page', rows: [
