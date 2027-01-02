@@ -70,8 +70,22 @@ assert.equal(firmwareRead(cecModeFt8())!.cmd, 0x31); assert.equal(firmwareRead(c
   await r.connect();
   assert.ok(logs.some((l) => /in its FT8 screen/.test(l)), `connect: the radio said FT8 screen (${logs.join(' | ')})`);
   assert.deepEqual(sent.map((b) => b[4]), [0x21, 0x31, 0x32], 'asked the mode, set FT8, set the frequency');
+  await r.sendFt8Tones(ft8Tones('CQ K7STY DM43')!, 1200);
+  assert.equal(sent.at(-1)![4], 0x35, 'FT8 on 2 m, the band the screen was opened on');
+  await new Promise((res) => setTimeout(res, 13_000));
   await r.setFrequency(432_065_000);
   assert.equal(r.state.freqHz, 432_065_000); assert.equal(remembered, 432_065_000);
+  // It transmits through the filter and amplifier of its VFO's band (K7STY on 70 cm, Jan 2027, screen opened on 2 m):
+  // another band needs the VFO changed and the screen opened again; nothing goes out until then.
+  assert.match(r.state.guide ?? '', /Band changed to 70 cm.*VFO to 70 cm/, 'the guide says what to do on the radio');
+  const n0 = sent.length;
+  await assert.rejects(() => r.sendFt8Tones(ft8Tones('CQ K7STY DM43')!, 1200), /opened on 2 m.*70 cm.*Nothing was sent/);
+  assert.equal(sent.length, n0, 'nothing sent');
+  t.onData?.(cecPacket(0x21, [0xb1, 1])); // reopened with the VFO on 70 cm
+  await new Promise((res) => setTimeout(res, 50));
+  assert.equal(r.state.guide, undefined, 'screen reopened: the guide clears');
+  await r.setFrequency(432_065_000);
+  assert.equal(r.state.guide, undefined, 'same band: no band warning');
   await assert.rejects(() => r.setPtt(true), /keys itself/);
   await r.sendFt8Tones(ft8Tones('CQ K7STY DM43')!, 1200);
   assert.equal(sent.at(-1)![4], 0x35); assert.ok(r.state.tx && r.sending, 'sending: TX shown');

@@ -327,6 +327,10 @@ DitDahDeck talks to it directly: no DigiManager and no special WSJT-X.
   port when you connect, and its sound card (AIOC Audio) as the audio input.
 - **Frequencies:** FT8 on 144.174 MHz (2 m) and 432.065 MHz (70 cm), where the firmware is calibrated to transmit;
   WSPR on 144.489 MHz.
+- **The radio's VFO sets the band it transmits on.** The radio sends through the filter and power amplifier of the
+  band its VFO is on when you open the FT8 screen, whatever frequency DitDahDeck sets. To change band (2 m ↔ 70 cm):
+  pick it in DitDahDeck, then on the radio leave the FT8 screen, set the VFO to that band, and long-press MENU
+  again. DitDahDeck says so in the bar under the rig bar and sends nothing until the screen has been reopened.
 - **10 m and 6 m** (FT8 28.074 / 50.313, WSPR 28.1246 / 50.293) are off until you turn on **Allow 10 m and 6 m**
   in Settings → Radio. Only do that with an external low-pass or band-pass filter fitted: the radio's own filters
   are for 2 m and 70 cm, and without one its harmonics on those bands can be louder than the signal.

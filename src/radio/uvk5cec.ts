@@ -19,10 +19,15 @@ const ETX = [0x95, 0x75, 0x85, 0x37];
 export const CEC_FT8_MS = 79 * 160;
 /** What to do on the radio, shown in the bar under the rig bar until it's in its FT8 screen. */
 export const UVK5_GUIDE = {
-  setup: '1) Menu → DIG.M → ON, then turn the radio off and on again. 2) On the main screen, long-press MENU: the FT8 screen opens, and DitDahDeck sets its frequency.',
-  open: 'Long-press MENU on the main screen to open the FT8 screen (DIG.M is on). DitDahDeck then sets its frequency.',
+  setup: '1) Menu → DIG.M → ON, then turn the radio off and on again. 2) Set the VFO to the band you\'ll use (2 m or 70 cm) and, on the main screen, long-press MENU: the FT8 screen opens, and DitDahDeck sets its frequency.',
+  open: 'Set the VFO to the band you\'ll use, then long-press MENU on the main screen to open the FT8 screen (DIG.M is on). DitDahDeck then sets its frequency.',
   reopen: 'The FT8 screen was closed: long-press MENU on the main screen to open it again.',
+  band: (b: string) => `Band changed to ${b}: on the radio, leave the FT8 screen, set the VFO to ${b}, and long-press MENU again. The radio transmits through the filter and amplifier of the band its VFO is on, so nothing is sent until then.`,
 };
+/** The UV-K5's band for a frequency, as its filters and power amplifier see it. */
+export function uvk5Band(hz: number): string {
+  return hz >= 400e6 ? '70 cm' : hz >= 100e6 ? '2 m' : hz >= 40e6 ? '6 m' : '10 m';
+}
 
 /** One message to the radio: the 16-byte header, then the payload. */
 export function cecPacket(cmd: number, data: number[], payload: ArrayLike<number> = []): Uint8Array {
@@ -120,6 +125,10 @@ export class UvK5Cec implements Radio {
   private powerNoted = false;
   /** The radio said it's in its FT8 screen (asked, or it told us when it opened it). */
   private ready = false;
+  /** The band DitDahDeck was on when the FT8 screen was opened, taken as the band of the radio's VFO: it transmits
+   * through that band's filter and power amplifier (its VFO's TX frequency, radio.c RADIO_SetTxParameters), whatever
+   * frequency DitDahDeck sets. Another band needs the VFO changed and the screen opened again. */
+  private screenBand: string | null = null;
 
   constructor(private transport: Transport, private opts: UvK5Options = {}) {
     this.caps = { modes: ['USB'], maxPowerW: 5, minPowerW: 0, hasTuner: false, hasCwTextSend: false, bands: opts.hfBands ? ['10', '6', '2', '70c'] : ['2', '70c'] };
@@ -136,6 +145,7 @@ export class UvK5Cec implements Radio {
       else if (m.d1 === 0xb1) {
         // Opening its FT8 screen puts the radio back on its own VFO frequency: DitDahDeck's goes to it again.
         this.ready = !!m.d2;
+        if (m.d2) this.screenBand = uvk5Band(this.state.freqHz);
         this.update({ guide: m.d2 ? undefined : UVK5_GUIDE.reopen });
         this.onLog?.('rx', m.d2 ? 'The UV-K5 opened its FT8 screen' : 'The UV-K5 left its FT8 screen');
         if (m.d2 && this.state.connected) void this.send(cecModeFt8(), 'FT8 mode').then(() => this.setFrequency(this.state.freqHz)).catch(() => undefined);
@@ -158,6 +168,7 @@ export class UvK5Cec implements Radio {
     this.update({ connected: true, model: 'UV-K5 (CEC)', mode: 'USB', freqHz, powerW: 5 });
     const m = await this.askMode();
     this.ready = m === 2;
+    if (m === 2) this.screenBand = uvk5Band(freqHz);
     this.update({ guide: m === 2 ? undefined : m === 1 ? UVK5_GUIDE.open : UVK5_GUIDE.setup });
     if (m === 2) this.onLog?.('info', 'UV-K5 is in its FT8 screen');
     else this.onLog?.('err', m === 1
@@ -175,6 +186,11 @@ export class UvK5Cec implements Radio {
     await this.send(cecFreq(hz), `Frequency ${(hz / 1e6).toFixed(4)} MHz`);
     this.update({ freqHz: Math.round(hz / 10) * 10 });
     this.opts.remember?.(this.state.freqHz);
+    const b = uvk5Band(hz);
+    if (this.ready && this.screenBand && b !== this.screenBand) {
+      this.update({ guide: UVK5_GUIDE.band(b) });
+      this.onLog?.('err', `Band changed to ${b}: set the radio's VFO to ${b} and open its FT8 screen again before transmitting`);
+    } else if (this.ready && this.state.guide?.startsWith('Band changed')) this.update({ guide: undefined });
   }
   /** It receives USB (DSB) in its FT8 screen; there's nothing else to choose over this line. */
   async setMode(m: Mode): Promise<void> { this.update({ mode: m === 'DATA-U' ? 'USB' : m }); }
@@ -213,9 +229,13 @@ export class UvK5Cec implements Radio {
     this.keyedFor(CEC_WSPR_MS);
   }
   private async ensureReady() {
+    if (this.ready && this.screenBand && uvk5Band(this.state.freqHz) !== this.screenBand) {
+      throw new Error(`The radio's FT8 screen was opened on ${this.screenBand}: set its VFO to ${uvk5Band(this.state.freqHz)} and long-press MENU again (it transmits through the band its VFO is on). Nothing was sent`);
+    }
     if (this.ready) return;
     const m = await this.askMode(500);
     this.ready = m === 2;
+    if (this.ready) this.screenBand = uvk5Band(this.state.freqHz);
     this.update({ guide: this.ready ? undefined : m === 1 ? UVK5_GUIDE.open : UVK5_GUIDE.setup });
     if (!this.ready) throw new Error(m === 1 ? 'The UV-K5 isn\'t in its FT8 screen: long-press MENU on the radio. Nothing was sent' : 'No answer from the UV-K5: turn DIG.M on in its menu and long-press MENU to open its FT8 screen. Nothing was sent');
   }

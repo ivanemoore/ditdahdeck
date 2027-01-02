@@ -335,3 +335,5 @@ screenshots (the names are `js8`, `activate`, `trip` and `schedules`).
 | UV-K5 WSPR: the beacon stored with 0x38 reads back as the firmware stores and sends it (slot, name, 58 57, offset, 162 symbols); the firmware emulation drops a message whose header isn't in its first 16 bytes (filler ahead broke it); the T.WSPR countdown lands 1 s after an even minute | `tests/uvk5cec.ts` | Jan 2027 (K7STY: no WSPR from the FT8 screen; the filler build ignored entirely) |
 | Every endpoint constant in `src` is https (the desktop app refuses http); WSPRnet posts to https | `tests/qsotext.ts` | Jan 2027 (diagnostics: "WSPRnet: … Only https URLs are allowed" every cycle) |
 | UV-K5 T.WSPR countdown as m:ss (59.5 s shows 1:00, not 0:00) | `tests/uvk5cec.ts` | Jan 2027 (review) |
+| UV-K5 band change (2 m → 70 cm) after the FT8 screen opened: guide says to set the VFO and reopen; FT8 refused, nothing sent; reopening clears it and FT8 goes | `tests/uvk5cec.ts` | Jan 2027 (K7STY diagnostics on 70 cm) |
+| **Manual:** UV-K5 FT8 on 70 cm with the VFO on 70 cm when the screen is opened: decoded by another station | radio | Jan 2027 |
