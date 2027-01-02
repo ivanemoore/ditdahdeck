@@ -130,7 +130,7 @@ async function handleDrop() {
       const t = await AndroidUsbTransport.reopen(lastUsbDev.dev, { baudRate: lastUsbDev.baudRate, stopBits: lastUsbDev.stopBits, ...D.catLines() });
       if (!t) continue;
       lastUsbDev = { ...lastUsbDev, dev: t.dev };
-      if (await attach(makeRadio(t), true)) {
+      if (await attach(await makeRadio(t), true)) {
         await D.radio?.setPtt(false).catch(() => undefined);
         D.flash('Radio reconnected (and un-keyed)');
         // Reopen the radio audio a little later, once the USB connection has settled.
@@ -161,7 +161,7 @@ async function desktopReconnect(duringTx: boolean) {
           // Still open from before the drop (the cable wasn't pulled): close it so it can be opened again.
           if (port.readable || port.writable) await port.close().catch(() => undefined);
           const t = new WebSerialTransport({ baudRate: D.settings.baudRate, stopBits: D.settings.stopBits, ...D.catLines() }, port);
-          if (await attach(makeRadio(t), true)) {
+          if (await attach(await makeRadio(t), true)) {
             await D.radio?.setPtt(false).catch(() => undefined);
             D.flash('Radio reconnected (and un-keyed)');
             setTimeout(() => void D.updateCwRx(D.isCwStripShown()), 3000);
@@ -291,7 +291,7 @@ async function connectRadioNow(ask: boolean): Promise<void> {
     if (t instanceof AndroidUsbTransport) portChosen = { key: usbKey(t.dev), label: usbLabel(t.dev), auto: t.autoPicked };
     lastUsbDev = t instanceof AndroidUsbTransport ? { dev: t.dev, baudRate: D.settings.baudRate, stopBits: D.settings.stopBits } : null;
     lastSerialInfo = t instanceof WebSerialTransport ? t.portInfo : null;
-    const ok = await attach(makeRadio(t), !!portChosen?.auto);
+    const ok = await attach(await makeRadio(t), !!portChosen?.auto);
     if (ok && portChosen && cp.mode === 'auto') { D.settings.catPort = { ...cp, key: portChosen.key, label: portChosen.label }; save(D.settings); }
     // The remembered port didn't answer: ask which port to use.
     if (!ok && portChosen?.auto) { D.flash(`No answer on ${portChosen.label} — choose the radio's port`, true); await connectRadioNow(true); }
@@ -306,12 +306,12 @@ $('#btnDemo').addEventListener('click', () => {
   if (ic) { void attach(new Icom(Object.assign(new SimG90Transport(), { vd: 130 }), ic, { address: 0x70 })); return; }
   // Other Xiegus: the same CI-V simulator, at its address. FT-817 family: the binary-CAT simulator.
   if (isXiegu(D.settings.rig) && D.settings.rig !== 'g90') { D.catTransport = new SimG90Transport(); void attach(new G90(D.catTransport, { model: XIEGU_MODELS[D.settings.rig as XieguModelId], address: 0x70 })); return; }
-  if (isFt817Family(D.settings.rig)) { void attach(makeRadio(new SimFt817Transport())); return; }
-  if (isKenwoodFamily(D.settings.rig)) { void attach(makeRadio(new SimKenwoodTransport(D.settings.rig))); return; }
-  if (isYaesuNew(D.settings.rig) && D.settings.rig !== 'ft710') { const m = yaesuModel(D.settings.rig); void attach(makeRadio(Object.assign(new SimFt710Transport(), { id: m.ids[0], ftx1: m.id === 'ftx1', pc: Math.min(50, m.maxW) }))); return; }
-  void attach(D.settings.rig === 'manual' ? makeManual() : makeRadio(D.settings.rig === 'g90' ? new SimG90Transport() : D.settings.rig === 'qmx' ? new SimQmxTransport() : D.settings.rig === 'trusdx' ? new SimTrUsdxTransport() : new SimFt710Transport()));
+  if (isFt817Family(D.settings.rig)) { void makeRadio(new SimFt817Transport()).then((r) => attach(r)); return; }
+  if (isKenwoodFamily(D.settings.rig)) { void makeRadio(new SimKenwoodTransport(D.settings.rig)).then((r) => attach(r)); return; }
+  if (isYaesuNew(D.settings.rig) && D.settings.rig !== 'ft710') { const m = yaesuModel(D.settings.rig); void makeRadio(Object.assign(new SimFt710Transport(), { id: m.ids[0], ftx1: m.id === 'ftx1', pc: Math.min(50, m.maxW) })).then((r) => attach(r)); return; }
+  void (D.settings.rig === 'manual' ? Promise.resolve(makeManual()) : makeRadio(D.settings.rig === 'g90' ? new SimG90Transport() : D.settings.rig === 'qmx' ? new SimQmxTransport() : D.settings.rig === 'trusdx' ? new SimTrUsdxTransport() : new SimFt710Transport())).then((r) => attach(r));
 });
-function makeRadio(t: Transport): Radio & { stopCw?: () => void } {
+async function makeRadio(t: Transport): Promise<Radio & { stopCw?: () => void }> {
   D.catTransport = t;
   const pollMs = pollMsFor(D.settings.pollRate);
   const ic = icomModel(D.settings.rig);
@@ -319,6 +319,8 @@ function makeRadio(t: Transport): Radio & { stopCw?: () => void } {
   if (isXiegu(D.settings.rig)) { const m = XIEGU_MODELS[D.settings.rig as XieguModelId]; return new G90(t, { model: m, address: D.settings.civAddr ?? m.address, pollMs }); }
   if (isFt817Family(D.settings.rig)) return new Ft817(t, D.settings.rig, { pollMs });
   if (isKenwoodFamily(D.settings.rig)) return new Kenwood(t, { model: D.settings.rig, pollMs });
+  // The UV-K5 (CEC) driver loads only when that radio is picked.
+  if (D.settings.rig === 'uvk5cec') return new (await import('../radio/uvk5cec')).UvK5Cec(t, { freqHz: D.settings.uvk5Freq, remember: (hz) => { D.settings.uvk5Freq = hz; save(D.settings); } });
   return D.settings.rig === 'qmx' ? new Qmx(t, { pollMs }) : D.settings.rig === 'trusdx' ? new TrUsdx(t, { pollMs }) : new Ft710(t, { cwMemorySlot: D.settings.cwSlot, model: yaesuModel(isYaesuNew(D.settings.rig) ? D.settings.rig : 'ft710'), pollMs });
 }
 /** Fit the rig bar to what the connected radio can do. */
@@ -327,7 +329,7 @@ function applyCaps(r: Radio) {
   const pw = inp('#power');
   pw.min = String(r.caps.minPowerW); pw.max = String(r.caps.maxPowerW);
   // Radios whose power is set on the radio, not over CAT
-  const fixedPower = r instanceof Ft817 || r instanceof Qmx || r instanceof TrUsdx;
+  const fixedPower = r instanceof Ft817 || r instanceof Qmx || r instanceof TrUsdx || !!r.sendFt8Tones;
   pw.disabled = fixedPower;
   pw.title = fixedPower ? 'Power is set on the radio itself' : 'Power';
   const sel = $('#rigMode') as HTMLSelectElement;
@@ -382,6 +384,7 @@ const portHint = () => D.settings.rig === 'g90'
   : isKenwoodFamily(D.settings.rig) ? (kenwoodModel(D.settings.rig).usbAudio ? `Pick the ${rigInfo(D.settings.rig).label}'s USB serial port (not its sound card).` : `Pick the USB serial port of the ${rigInfo(D.settings.rig).label}'s CAT cable.`)
   : isYaesuNew(D.settings.rig) && D.settings.rig !== 'ft710' ? `The ${rigInfo(D.settings.rig).label} shows two ports. Pick the Enhanced COM port, usually the first.`
   : D.settings.rig === 'qmx' ? 'Pick the QMX\'s USB serial port (it appears with a USB sound card; pick the serial one).'
+  : D.settings.rig === 'uvk5cec' ? 'Pick the AIOC\'s (or the programming cable\'s) USB serial port. On the radio: DIG.M on in its menu, then long-press MENU to open its FT8 screen.'
   : D.settings.rig === 'trusdx' ? 'Pick the (tr)uSDX\'s USB serial port (usually CH340 / USB-SERIAL).'
   : isIcom(D.settings.rig) ? `Pick the ${rigInfo(D.settings.rig).label}'s USB serial port (Silicon Labs CP210x).`
   : 'The FT-710 shows two ports. Pick the Enhanced COM port (CAT-1), usually the first.';

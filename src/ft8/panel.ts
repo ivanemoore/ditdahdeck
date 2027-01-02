@@ -246,7 +246,7 @@ export function initFt8(deps: Ft8Deps) {
     // Fox/Hound is an FT8-only convention.
     (document.querySelector('.f8houndset') as HTMLElement | null)?.toggleAttribute('hidden', engine.mode !== 'FT8');
     const ok = deps.radio()?.caps.bands;
-    $('f8Band').innerHTML = `<option value="" hidden>—</option>${Object.entries(freqs()).filter(([b]) => !ok || ok.includes(b)).sort((x, y) => x[1] - y[1]).map(([b, hz]) => `<option value="${b}">${b}m · ${(hz / 1e6).toFixed(4).replace(/0$/, '')}</option>`).join('')}`;
+    $('f8Band').innerHTML = `<option value="" hidden>—</option>${Object.entries(freqs()).filter(([b]) => (ok ? ok.includes(b) : b !== '2' && b !== '70c')).sort((x, y) => x[1] - y[1]).map(([b, hz]) => `<option value="${b}">${b}m · ${(hz / 1e6).toFixed(4).replace(/0$/, '')}</option>`).join('')}`;
     { const cur = bandOf(deps.state().freqHz)?.name ?? ''; const sel = $<HTMLSelectElement>('f8Band'); sel.value = [...sel.options].some((o) => o.value === cur) ? cur : ''; }
     $('f8Q65').hidden = engine.mode !== 'Q65' || !!other;
     const sl = engine.slotMs / 1000;
@@ -717,6 +717,7 @@ export function initFt8(deps: Ft8Deps) {
   }
   $('f8Test').addEventListener('click', async () => {
     if (!deps.radio() || !deps.state().connected) { deps.flash('Connect the radio first', true); return; }
+    if (deps.radio()?.sendFt8Tones) { deps.flash('This radio makes the FT8 signal itself and keys itself: there\'s no test tone. Call CQ to try it (into a dummy load, or on a clear frequency)', true); return; }
     if (transmitting) return;
     if (!engine.running) await start();
     halt(false);
@@ -812,6 +813,8 @@ export function initFt8(deps: Ft8Deps) {
     transmitting = true;
     txMsg = msg; txSlot = slot;
     try {
+      // A radio that makes FT8 itself from the tones (UV-K5 CEC) gets them instead of audio.
+      { const r = deps.radio(); engine.toneTx = r?.sendFt8Tones ? (t, hz) => r.sendFt8Tones!(t, hz) : null; }
       const sent = await engine.transmit(msg, S().txHz, slot);
       if (!sent) {
         // Halted or replaced before it finished: nothing was sent for the sequence.

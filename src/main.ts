@@ -19,7 +19,6 @@ import { freqForBand } from './spotform';
 import { isPollRequest } from './catlog';
 import { AudioRing, defaultQsoAudio, deleteRecordings, loadIndex, RECORDED_MODES, saveRecording, wavFile } from './qsoaudio';
 import { WsjtxBroadcaster } from './net/udplog';
-import { N1mmBroadcaster } from './net/n1mmudp';
 import { adifToQso, parseAdif } from './log/adif';
 import { addToHistory, saveHistory, type History } from './log/history';
 import { openPullBooks } from './ui/pullbooks';
@@ -138,7 +137,17 @@ let txTimer: ReturnType<typeof setTimeout> | null = null;
 const TX_TIMEOUT_MS = 3 * 60 * 1000;
 const SILABS = 0x10c4;
 const udp = new WsjtxBroadcaster(() => settings.udp);
-const n1mm = new N1mmBroadcaster(() => ({ enabled: false, host: '127.0.0.1', port: 12060, radio: true, ...settings.n1mm }), (h, p, d) => (canSendUdp() ? udpSend(h, p, d) : undefined));
+// N1MM-style UDP messages: the module loads only once they're turned on (Settings → Logging).
+const n1mmCfg = () => ({ enabled: false, host: '127.0.0.1', port: 12060, radio: true, ...settings.n1mm });
+let n1mmReal: import('./net/n1mmudp').N1mmBroadcaster | null = null;
+const n1mmGet = () => {
+  if (!n1mmCfg().enabled) return Promise.resolve(null);
+  return n1mmReal ? Promise.resolve(n1mmReal) : import('./net/n1mmudp').then((m) => (n1mmReal ??= new m.N1mmBroadcaster(n1mmCfg, (h, p, d) => (canSendUdp() ? udpSend(h, p, d) : undefined))));
+};
+const n1mm = {
+  contact: (...a: Parameters<import('./net/n1mmudp').N1mmBroadcaster['contact']>) => { void n1mmGet().then((b) => b?.contact(...a)); },
+  radio: (...a: Parameters<import('./net/n1mmudp').N1mmBroadcaster['radio']>) => { if (n1mmCfg().enabled) void n1mmGet().then((b) => b?.radio(...a)); },
+};
 /** Auto-tune on band change, and the power for each mode on each radio (rigauto.ts). */
 const rigAuto = initRigAuto({
   settings: () => settings, save: () => save(settings), radio: () => radio, st: () => st,

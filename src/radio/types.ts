@@ -104,6 +104,8 @@ export interface Radio {
   controls?(): RigControl[];
   readControls?(): Promise<Record<string, number>>;
   setControl?(id: string, value: number): Promise<void>;
+  /** Radios that make the FT8 signal themselves from its 79 tones (UV-K5 CEC): one transmission, sent at once. */
+  sendFt8Tones?(tones: number[], audioHz: number): Promise<void>;
 }
 
 export interface SerialSettings {

@@ -35,6 +35,7 @@ const RADIO_NOTES: Record<RigModel, string> = {
   ft710: 'Use the Enhanced COM port for CAT, and set the radio\'s CAT-1 RATE to 38400. For FT8 and the other data modes set DATA MOD SOURCE to USB (rear).',
   g90: 'CAT goes to the COMM port (CI-V 0x70, 19200 baud). FT8 and the other data modes need an audio interface such as a Digirig. Turn the radio on before pressing Connect.',
   qmx: 'One USB cable gives CAT and a sound card. Power follows the supply voltage.',
+  uvk5cec: 'FT8 with KD8CEC\'s CEC firmware (0.3Q or later), through an AIOC: its serial port for the radio, its sound card for receive. On the radio, turn DIG.M on in the menu and long-press MENU to open its FT8 screen. The radio makes the FT8 signal itself; set its power on the radio.',
   manual: 'For a radio DitDahDeck can\'t control: give it a name and its bands, modes and power in Settings → Radio. You set the radio to match the frequency DitDahDeck shows.',
   ic7300: ICOM_NOTE, ic705: ICOM_NOTE, ic7610: ICOM_NOTE, ic9700: ICOM_NOTE, ic7100: ICOM_NOTE,
   rigctld: 'Run Hamlib\'s rigctld for your radio (on this computer or another one on the network), then enter its address and port (4532) in Settings → Radio. Audio comes from the radio\'s USB sound card or an interface on this device.',

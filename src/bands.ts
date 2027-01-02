@@ -53,6 +53,8 @@ export const bandOf = (hz: number) => BANDS.find((b) => hz >= b.lo && hz <= b.hi
 export const FT8_FREQS: Record<string, number> = {
   '160': 1_840_000, '80': 3_573_000, '60': 5_357_000, '40': 7_074_000, '30': 10_136_000, '20': 14_074_000,
   '17': 18_100_000, '15': 21_074_000, '12': 24_915_000, '10': 28_074_000, '6': 50_313_000,
+  // 2 m and 70 cm: WSJT-X's defaults (and where the UV-K5's CEC firmware is calibrated to transmit).
+  '2': 144_174_000, '70c': 432_065_000,
 };
 
 /**

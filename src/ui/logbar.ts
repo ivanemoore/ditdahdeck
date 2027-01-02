@@ -67,7 +67,7 @@ export interface LogBarDeps {
   readonly strip: ReturnType<typeof initDigiStrip>;
   readonly udp: WsjtxBroadcaster;
   /** N1MM-style UDP messages (off unless turned on). */
-  readonly n1mm?: import('../net/n1mmudp').N1mmBroadcaster;
+  readonly n1mm?: Pick<import('../net/n1mmudp').N1mmBroadcaster, 'contact'>;
   readonly workedWith: (call: string) => Qso[];
 }
 

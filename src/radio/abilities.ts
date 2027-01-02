@@ -21,6 +21,11 @@ export function digiModeNotes(o: { rig: RigModel; manualModes?: string[]; platfo
     for (const m of DIGI_MENU_MODES) set(m, { off: 'This radio has no SSB or data mode (Settings → Radio → modes), so it can\'t send digital modes' });
     return out;
   }
+  // UV-K5 (CEC firmware): it makes the FT8 signal itself from the tones; other modes would need audio, which it can't send.
+  if (o.rig === 'uvk5cec') {
+    for (const m of DIGI_MENU_MODES) if (m !== 'FT8') set(m, { off: 'The UV-K5 (CEC firmware) transmits FT8 only: it makes the FT8 signal itself and can\'t send audio' });
+    return out;
+  }
   if (SINGLE_TONE.has(o.rig)) {
     for (const m of ['PSK31', 'PSK63', 'PSK125', 'HELL'] as DigiMenuMode[]) set(m, { off: 'The QMX sends one tone at a time, so it can\'t send PSK or Feld Hell (FT8, FT4, JS8, WSPR, RTTY and Olivia work)' });
     set('FLDIGI', { warn: 'Only fldigi\'s single-tone modes (MFSK, DominoEX, THOR, Olivia) work on the QMX' });

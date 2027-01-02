@@ -108,6 +108,8 @@ export interface Settings {
   udp: { enabled: boolean; host: string; port: number; clientId: string; sendStatus: boolean; sendDecodes?: boolean };
   /** N1MM Logger+-style UDP broadcasts (contactinfo for each QSO, RadioInfo), for programs made for N1MM. Off by default. */
   n1mm?: { enabled: boolean; host: string; port: number; radio: boolean };
+  /** UV-K5 (CEC): where it was last (its VFO isn't read over the cable). */
+  uvk5Freq?: number;
   /** Your country's WWFF log manager (the activation files' Email… step). */
   wwffLogEmail?: string;
   spots: { sigs: string[]; includeDx: boolean; /** Hide spots on bands the radio doesn't have (missing = on). */ rigBandsOnly?: boolean; /** Hide spots you couldn't answer (outside your privileges); otherwise they're dimmed. */ privHide?: boolean; currentBandOnly: boolean; modes: string[]; maxAgeMin: number; hideQrt: boolean; hide: HideOpts;
@@ -230,7 +232,7 @@ export const defaultLogView = (): LogViewSettings => ({
   cols: ['time', 'call', 'freq', 'mode', 'sent', 'rcvd', 'dist', 'ref', 'status', 'notes'], together: true, dualLog: false, dupBandMode: false,
 });
 
-export type RigModel = 'ft710' | 'ft891' | 'ft991' | 'ftdx10' | 'ftdx101d' | 'ftdx101mp' | 'ftx1' | 'ft817' | 'ft857' | 'ft897' | 'g90' | 'x6100' | 'x6200' | 'g106' | 'x5105' | 'ts480' | 'ts590' | 'ts890' | 'ts990' | 'kx2' | 'kx3' | 'k3' | 'k4' | 'qmx' | 'trusdx' | 'ic7300' | 'ic705' | 'ic7610' | 'ic9700' | 'ic7100' | 'rigctld' | 'flrig' | 'flex' | 'manual';
+export type RigModel = 'ft710' | 'ft891' | 'ft991' | 'ftdx10' | 'ftdx101d' | 'ftdx101mp' | 'ftx1' | 'ft817' | 'ft857' | 'ft897' | 'g90' | 'x6100' | 'x6200' | 'g106' | 'x5105' | 'ts480' | 'ts590' | 'ts890' | 'ts990' | 'kx2' | 'kx3' | 'k3' | 'k4' | 'qmx' | 'trusdx' | 'ic7300' | 'ic705' | 'ic7610' | 'ic9700' | 'ic7100' | 'rigctld' | 'flrig' | 'flex' | 'uvk5cec' | 'manual';
 export interface NetRig { host: string; port: number; maxW: number }
 export const NET_PORTS: Record<string, number> = { rigctld: 4532, flrig: 12345, flex: 4992 };
 /** Radios reached over the network (rigctld, FLRig) rather than a serial port. */
@@ -360,6 +362,7 @@ export const RIG_MODELS: { id: RigModel; label: string; baud: number; stopBits: 
   { id: 'rigctld', label: 'Hamlib rigctld (network: any Hamlib radio)', baud: 0, stopBits: 1, dataMode: 'DATA-U' },
   { id: 'flrig', label: 'FLRig (network: any FLRig radio)', baud: 0, stopBits: 1, dataMode: 'DATA-U' },
   { id: 'flex', label: 'FlexRadio 6000 / 8000 (network)', baud: 0, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
+  { id: 'uvk5cec', label: 'Quansheng UV-K5 with CEC firmware (FT8)', baud: 57600, stopBits: 1, dataMode: 'USB', bands: ['10', '6', '2', '70c'] },
   { id: 'manual', label: 'Other radio, no CAT (Pebble HF, handhelds…)', baud: 9600, stopBits: 1, dataMode: 'USB' },
 ];
 export const rigInfo = (id: RigModel) => RIG_MODELS.find((r) => r.id === id) ?? RIG_MODELS[0];

@@ -58,6 +58,7 @@ export async function listAudioDevices(): Promise<{ inputs: AudioDevice[]; outpu
 export const guessRadioDevice = (list: AudioDevice[], rig = '') => {
   const order: RegExp[] = ['g90', 'trusdx', 'ft891', 'ft817', 'ft857', 'ft897', 'g106', 'x5105', 'ts480', 'kx2', 'kx3', 'k3'].includes(rig) ? [/digirig|usb pnp|pnp sound|c-media|usb audio device/i, /usb audio(?! codec)/i, /codec/i]
     : rig === 'qmx' ? [/qmx/i, /usb audio(?! codec)/i, /usb pnp|digirig/i, /codec/i]
+    : rig === 'uvk5cec' ? [/all.?in.?one|aioc/i, /usb audio(?! codec)/i, /usb pnp|digirig|c-media/i, /codec/i]
     : [/usb audio codec|ft-?710|codec/i, /usb audio/i, /digirig|usb pnp/i];
   // Never a digital (S/PDIF, IEC958) or HDMI output: Linux offers a USB sound card's digital profile too, and the radio
   // doesn't take its audio from it.
@@ -75,6 +76,10 @@ export class Ft8Engine {
   onTick: ((slot: number, sec: number) => void) | null = null;
   onPtt: ((on: boolean) => void) | null = null;
   onTx: ((msg: string | null) => void) | null = null;
+  /** A radio that makes the FT8 signal itself from the 79 tones (UV-K5 CEC): FT8 goes to it instead of to the sound
+   *  card, at the start of the slot, and the radio keys itself. */
+  toneTx: ((tones: number[], audioHz: number) => Promise<void>) | null = null;
+  private toneUntil = 0;
   onError: ((msg: string) => void) | null = null;
 
   analyser: AnalyserLike | null = null;
@@ -327,6 +332,7 @@ export class Ft8Engine {
   /** Schedule `msg` at `audioHz` for the slot starting at `slot` (ms). Resolves true when it was sent, false if halted. */
   async transmit(msg: string, audioHz: number, slot: number): Promise<boolean> {
     this.haltTx();
+    if (this.toneTx) return this.transmitTones(msg, audioHz, slot);
     const L = await ft8Lib();
     const make = async (rate: number) => {
       if (this.mode === 'MSK144') {
@@ -371,6 +377,31 @@ export class Ft8Engine {
       src.onended = () => undefined;
     });
   }
+
+  // ---- Radios that make FT8 from its tones (UV-K5 CEC) ----
+  private async transmitTones(msg: string, audioHz: number, slot: number): Promise<boolean> {
+    if (this.mode !== 'FT8') throw new Error(`This radio transmits FT8 only (not ${this.mode})`);
+    const { ft8Tones } = await import('../digi/wsjt/ft8tones');
+    const tones = ft8Tones(msg);
+    if (!tones) throw new Error(`FT8 can't send "${msg}"`);
+    const startAt = slot + this.txStartS * 1000;
+    // The radio always sends all 79 tones (12.64 s) from when it gets them: late by more than a second would run into
+    // the next slot.
+    if (this.now() - startAt > 1000) throw new Error('Too late to transmit in this slot');
+    const lead = Math.max(0, startAt - this.now());
+    const send = this.toneTx!;
+    return new Promise<boolean>((resolve) => {
+      this.txDone = resolve;
+      this.txTimers.push(setTimeout(() => {
+        this.toneUntil = Date.now() + 79 * 160;
+        this.onTx?.(msg);
+        void send(tones, audioHz).catch((e) => { this.toneUntil = 0; this.onError?.(`Transmit: ${(e as Error).message}`); this.onTx?.(null); this.txDone = null; resolve(false); });
+      }, lead));
+      this.txTimers.push(setTimeout(() => { this.onTx?.(null); this.txDone = null; resolve(true); }, lead + 79 * 160 + 250));
+    });
+  }
+  /** A tone transmission the radio is still sending (it can't be stopped from here). */
+  get toneSending() { return Date.now() < this.toneUntil; }
 
   // ---- Android: transmit audio through Android's own audio system, straight to the radio's USB sound card ----
   private nativePb: NativePlayback | null = null;
@@ -445,6 +476,7 @@ export class Ft8Engine {
   }
 
   haltTx() {
+    if (this.toneSending) { this.onError?.('The radio finishes the transmission it has started (it can\'t be stopped from the computer)'); this.toneUntil = 0; this.onTx?.(null); }
     this.txTimers.forEach(clearTimeout);
     this.txTimers = [];
     if (this.txSrc) { try { this.txSrc.stop(); } catch { /* not started */ } this.txSrc = null; this.onPtt?.(false); this.onTx?.(null); }

@@ -292,6 +292,7 @@ function fillSettingsForm() {
     ? 'G90: use an audio interface (e.g. Digirig) on the G90\'s audio jacks; DitDahDeck keys the radio over CI-V.'
     : D.settings.rig === 'trusdx' ? '(tr)uSDX: it has no USB sound card. Connect its audio jacks to the computer or an interface (e.g. Digirig) and pick that for input and output; DitDahDeck sets USB mode and keys over CAT.'
     : D.settings.rig === 'qmx' ? 'QMX: pick the QMX USB sound card for input and output. DitDahDeck sets USB mode with USB audio as the source and keys over CAT.'
+    : D.settings.rig === 'uvk5cec' ? 'UV-K5 (CEC firmware): pick the AIOC\'s sound card (AllInOneCable) for input. Transmit doesn\'t use audio: DitDahDeck sends the FT8 tones over the cable and the radio makes the signal. TX level doesn\'t apply.'
     : isIcom(D.settings.rig) ? `${rigInfo(D.settings.rig).label}: pick its USB sound card ("USB Audio CODEC") for input and output and set DATA MOD to USB in the radio's menu. DitDahDeck uses USB-D and keys over CI-V.`
     : D.settings.rig === 'flex' ? 'FlexRadio: pick the DAX audio devices (SmartSDR DAX on Windows) or the interface on the radio\'s rear audio jacks; DitDahDeck sets DIGU and keys the radio over the network.'
     : isNetRig(D.settings.rig) ? 'rigctld / FLRig: the audio isn\'t carried over the network. Pick the radio\'s USB sound card (or an interface) plugged into this device; DitDahDeck sets the data mode and keys through rigctld / FLRig.'
@@ -696,7 +697,7 @@ function updateRigNote() {
   ($('#sSlotWrap') as HTMLElement).hidden = !isYaesuNew(id);
   // Baud and stop bits don't matter over the QMX's USB; a radio without CAT has no port at all.
   const manual = id === 'manual', net = isNetRig(id);
-  for (const sel of ['#sBaud', '#sStop']) ($(sel).closest('label') as HTMLElement).hidden = id === 'qmx' || manual || net;
+  for (const sel of ['#sBaud', '#sStop']) ($(sel).closest('label') as HTMLElement).hidden = id === 'qmx' || id === 'uvk5cec' || manual || net;
   ($('#sPoll').closest('label') as HTMLElement).hidden = manual || net; // network radios and no-CAT have their own pace
   $('#manualBox').hidden = !manual;
   $('#netBox').hidden = !net;
@@ -721,6 +722,7 @@ function updateRigNote() {
     ? 'G90: CI-V at 19200 bps, 1 stop bit, address 0x70, cable into the display head\'s COMM port. FT8 uses USB mode; CW text sending is not available over CAT.'
     : id === 'manual' ? 'A radio without CAT: DitDahDeck uses the name, bands, modes and power you give it for the spot filters, band menus and log. Connect just starts using it; set the radio to the frequency and mode DitDahDeck shows (click a spot, use the band menu, or double-click the frequency to type it). Transmitting is up to you (PTT or VOX).'
     : id === 'trusdx' ? '(tr)uSDX: CAT over its USB port at 115200 bps (38400 on firmware before 2.00t); DitDahDeck holds DTR high and RTS low, as it needs. It has no sound card, so for FT8 and the other data modes connect its speaker and mic jacks to the computer or an audio interface. Output power follows the supply voltage; CW text can\'t be sent over CAT.'
+    : id === 'uvk5cec' ? 'Quansheng UV-K5 with KD8CEC\'s CEC firmware (0.3Q or later): FT8 on 2 m (144.174) and 70 cm (432.065), where its firmware is calibrated. Connect an AIOC (or the programming cable plus an audio interface). On the radio, turn DIG.M on in the menu, then long-press MENU to open its FT8 screen; DitDahDeck then sets its frequency and sends each transmission as FT8 tones, which the radio turns into the signal (57600 bps, no DigiManager or special WSJT-X needed). FT8 only; power is set on the radio. A transmission can\'t be stopped once it has started.'
     : id === 'qmx' ? 'QMX / QMX+: one USB cable gives CAT and audio. Keyboard CW uses the QMX\'s text buffer (KY); output power is set by its supply voltage. Leave "TS-480 KY mode" off in the QMX System menu. Baud rate doesn\'t matter over USB.'
     : `FT-710: set CAT-1 RATE to match (OPERATION SETTING → GENERAL). For keyboard CW, set CW memory ${($('#sSlot') as HTMLSelectElement).value} to TEXT in the radio's keyer menu (CW SETTING → KEYER); DitDahDeck turns BK-IN on when it sends. FT8 uses DATA-U.`;
 }

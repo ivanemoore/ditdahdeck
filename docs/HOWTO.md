@@ -314,6 +314,20 @@ list.
 
 **QMX / QMX+:** one USB cable gives CAT and a sound card. Leave "TS-480 KY mode" off in its System menu.
 
+**Quansheng UV-K5 with the CEC firmware (FT8):** KD8CEC's CEC firmware (0.3Q or later) lets the UV-K5 send FT8,
+making the signal itself from the FT8 tones (it can't transmit SSB). DitDahDeck talks to it directly: no
+DigiManager and no special WSJT-X.
+- **Cable:** an AIOC (All-In-One Cable) on its K-plug gives the computer the radio's serial line and a USB sound
+  card for receive. Pick **Quansheng UV-K5 with CEC firmware (FT8)** in Settings → Radio, the AIOC's serial port
+  when you connect, and its sound card (AllInOneCable) as the audio input.
+- **On the radio:** turn **DIG.M** on in its menu, then long-press **MENU** to open its FT8 screen. DitDahDeck asks
+  the radio which screen it's in when it connects and says if it isn't the FT8 one.
+- **Frequencies:** 2 m FT8 on 144.174 MHz and 70 cm on 432.065 MHz, where the firmware is calibrated to transmit.
+  The firmware also lists 28.000–28.100 and 50.000–50.330 MHz.
+- **Transmitting:** each transmission goes to the radio as its 79 FT8 tones at the start of the slot, and the
+  radio keys itself, sends them (12.6 s) and goes back to receive. Halt can't stop a transmission that has started:
+  the radio finishes it. FT8 only (no FT4 or the other modes), no Test TX, and power is set on the radio.
+
 **Pebble HF:** its firmware has CAT turned off, so pick **Other radio, no CAT** and **Fill in for → Pebble HF**
 (20 m, 5 W, VOX). Set the radio to the frequency DitDahDeck shows. For FT8 and the other digital modes, connect
 its audio to this device, turn VOX on in its menu, and leave **Transmit (PTT)** on VOX: DitDahDeck plays the audio
