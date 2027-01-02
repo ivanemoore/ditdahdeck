@@ -25,11 +25,12 @@ export const defaultContest = (): CwContest => ({ on: false, name: '', contestId
 /** The contest call in use: the contest's own, else TEST. */
 export const contestCq = (c: CwContest | undefined) => (c?.cq ?? '').trim().toUpperCase() || 'TEST';
 
-/** The word after CQ in FT8/FT4 for the contest in progress: its contest call when FT8/FT4 can carry it (1–4 letters,
- *  e.g. CQ PDC); '' when contest mode is off or the call is TEST or too long (CQ PRO CONTEST). */
+/** The word after CQ in FT8/FT4 for the contest in progress: its contest call when FT8/FT4 can carry it (1–4 letters:
+ *  PDC, RU), else TEST (the usual contest CQ); '' when contest mode is off. */
 export const ft8ContestWord = (c: CwContest | undefined): string => {
-  const w = c?.on ? contestCq(c) : '';
-  return w !== 'TEST' && /^[A-Z]{1,4}$/.test(w) ? w : '';
+  if (!c?.on) return '';
+  const w = contestCq(c);
+  return /^[A-Z]{1,4}$/.test(w) ? w : 'TEST';
 };
 /** F1–F8 while the contest is on. */
 export const CONTEST_KEYS: { label: string; text: string }[] = [

@@ -2465,3 +2465,4 @@ dialog .row > label:has(#dLogBar) { white-space: nowrap; flex: 0 0 auto; }
 /* Still too narrow for the buttons alone: they wrap (and stay reachable) rather than being cut off. */
 /* A small phone's Digital header has no room for Band conditions and the Calendar: they stay on the main screen. */
 @media (max-width: 380px) { .f8head > #propPill, .f8head > #btnCal { display: none !important; } }
+.f8ctl .cqw.contest { border-color: var(--accent); color: var(--accent); }

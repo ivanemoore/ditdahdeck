@@ -39,9 +39,9 @@ assert.equal(contestDupe(log, c, 'N0ABC', 14_030_000), undefined, 'before the co
   assert.equal(cq(DIGI_CONTEST_KEYS, { ...defaultContest(), on: true, cq: 'PDC' }), 'CQ PDC N0CALL N0CALL CQ');
   assert.equal(expandMacro(DIGI_CONTEST_KEYS.find((x) => x.label === 'TU')!.text, { ...s, cwContest: { ...defaultContest(), on: true, cq: 'pdc' } }, {}), 'TU N0CALL PDC');
   assert.equal(contestCq({ ...defaultContest(), cq: ' ' }), 'TEST');
-  assert.equal(ft8ContestWord({ ...defaultContest(), on: true, cq: 'PDC' }), 'PDC', 'FT8/FT4 AUTO: CQ PDC');
-  assert.equal(ft8ContestWord({ ...defaultContest(), on: true, cq: 'PRO CONTEST' }), '', 'too long for FT8: plain CQ');
-  assert.equal(ft8ContestWord({ ...defaultContest(), on: true }), '', 'TEST: not used as the FT8 CQ word');
+  assert.equal(ft8ContestWord({ ...defaultContest(), on: true, cq: 'PDC' }), 'PDC', 'FT8/FT4: CQ PDC');
+  assert.equal(ft8ContestWord({ ...defaultContest(), on: true, cq: 'PRO CONTEST' }), 'TEST', 'too long for FT8: CQ TEST');
+  assert.equal(ft8ContestWord({ ...defaultContest(), on: true }), 'TEST', 'no call of its own: CQ TEST');
   assert.equal(ft8ContestWord({ ...defaultContest(), on: false, cq: 'PDC' }), '', 'contest mode off: nothing');
 }
 // Each panel lists its own mode's contests (the CW panel listed FT4 Field Day and PRO SSB).

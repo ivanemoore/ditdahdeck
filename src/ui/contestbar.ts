@@ -237,7 +237,7 @@ export function initContestBar(D: ContestDeps) {
     const modeName = kind === 'cw' ? 'CW' : kind === 'phone' ? 'SSB' : kind === 'ft8' ? 'FT8/FT4' : 'RTTY/PSK';
     const key = `${kind}|${c.contestId}`;
     if (pick.dataset.key !== key) {
-      pick.innerHTML = `${elsewhere ? `<option value="__other" disabled>${esc(elsewhere)}: not a ${modeName} contest</option>` : ''}<option value="">My own contest</option>${presets.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}`;
+      pick.innerHTML = `${elsewhere ? `<option value="__other" disabled title="${esc(elsewhere)} is for another mode">Pick a ${modeName} contest…</option>` : ''}<option value="">My own contest</option>${presets.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}`;
       pick.dataset.key = key;
     }
     pick.value = elsewhere ? '__other' : presets.some((p) => p.id === c.contestId) ? c.contestId : '';
@@ -262,6 +262,7 @@ export function initContestBar(D: ContestDeps) {
         : c.contestId ? 'Not an FT8/FT4 contest: pick one here' : 'Pick the contest')
       : kind === 'phone' ? `${c.sp ? '' : `Call: CQ ${contestCq(c)} ${call} · `}Say: ${contestVars('SSB').EXCH}`
       : `Send: ${contestVars(kind === 'cw' ? 'CW' : kind === 'digi' ? 'RTTY' : logMode()).EXCH}`;
+    if (now && c.on && elsewhere && !ft8) now.textContent = `${elsewhere} is for another mode: pick a ${modeName} contest here`;
     document.dispatchEvent(new CustomEvent('ddd-contest-cq'));
     renderLive(); renderScore();
     D.renderMacros();

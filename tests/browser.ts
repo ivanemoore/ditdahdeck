@@ -224,12 +224,18 @@ async function main() {
       // What the bar shows on the Digital screen (K7STY's screenshot: two CQ boxes, and "Call: CQ TEST · Say: 59 DM43" as on SSB).
       const shown = (sel: string) => pg.evaluate((s) => { const l = document.querySelector(s)?.closest('label') as HTMLElement | null; return !!l && !l.hidden && l.offsetParent !== null; }, sel);
       ok(!(await shown('#ccCq')) && !(await shown('#ccSent')) && await shown('#ccNr'), 'PRO DIGI on the Digital screen: no second CQ box and no Send box; the serial shows');
-      ok((await pg.inputValue('#f8CqWord')) === 'PDC' && await pg.isDisabled('#f8CqWord'), 'the CQ Program box shows PDC, greyed out');
+      ok((await pg.inputValue('#f8CqWord')) === 'PDC' && !(await pg.isDisabled('#f8CqWord')), 'the CQ Program box shows PDC (the one place for the CQ word)');
       ok(/^CQ PDC K7STY DM43 · sends 5x9 005$/.test((await pg.textContent('#ccNow')) ?? ''), `what FT4 will send (${await pg.textContent('#ccNow')})`);
       await pg.selectOption('#ccPick', 'FT4-FIELD-DAY'); await pg.waitForTimeout(300);
       const now = (await pg.textContent('#ccNow')) ?? '';
-      ok(/^CQ K7STY DM43 · sends your grid and a dB report$/.test(now) && !/Say|Call:/.test(now) && !(await shown('#ccNr')), `FT4 Field Day: a plain CQ, grid and report, no serial (${now})`);
-      ok((await pg.inputValue('#f8CqWord')) === '' && await pg.isDisabled('#f8CqWord'), 'FT4 Field Day: the CQ Program box shows a plain CQ (not POTA)');
+      ok(/^CQ TEST K7STY DM43 · sends your grid and a dB report$/.test(now) && !/Say|Call:/.test(now) && !(await shown('#ccNr')), `FT4 Field Day: CQ TEST, grid and report, no serial (${now})`);
+      ok((await pg.inputValue('#f8CqWord')) === 'TEST', 'FT4 Field Day: the CQ Program box shows TEST (not POTA)');
+      await pg.fill('#f8CqWord', 'fd'); await pg.dispatchEvent('#f8CqWord', 'change'); await pg.waitForTimeout(200);
+      const saved = await pg.evaluate("JSON.parse(localStorage.getItem('ditdahdeck.settings.v1'))") as { cwContest: { cq: string }; ft8: { cqMod: string } };
+      ok(/^CQ FD K7STY/.test((await pg.textContent('#ccNow')) ?? '') && saved.cwContest.cq === 'FD' && saved.ft8.cqMod !== 'FD', `typing in the box during a contest changes the contest's CQ, not your own word (${saved.cwContest.cq}/${saved.ft8.cqMod})`);
+      await pg.click('#f8Contest'); await pg.waitForTimeout(300);
+      ok((await pg.inputValue('#f8CqWord')) === saved.ft8.cqMod, `contest mode off: your own word is back ("${saved.ft8.cqMod}")`);
+      await pg.click('#f8Contest'); await pg.waitForTimeout(300);
       await pg.selectOption('#ccPick', 'PRO-DIGI-CONTEST'); await pg.waitForTimeout(300);
       const slot = await pg.evaluate(() => Math.floor(Date.now() / 15000) * 15000);
       const feed = (s: number, d: unknown) => pg.evaluate(([a, b]) => (window as unknown as { __ft8feed: (s: number, d: unknown) => void }).__ft8feed(a as number, b), [s, d] as const);
@@ -1005,7 +1011,10 @@ async function main() {
       await pg.selectOption('#ccPick', 'PRO-SSB-CONTEST').catch(() => undefined);
       await pg.selectOption('#opMode', 'ssb'); await pg.waitForTimeout(400); await pg.selectOption('#ccPick', 'PRO-SSB-CONTEST'); await pg.selectOption('#opMode', 'cw'); await pg.waitForTimeout(600);
       const cwOpts = await pg.$$eval('#ccPick option', (o) => o.map((x) => `${x.value}${(x as HTMLOptionElement).disabled ? '!' : ''}`));
-      ok(cwOpts[0] === '__other!' && !cwOpts.includes('PRO-SSB-CONTEST') && (await pg.inputValue('#ccPick')) === '__other', `PRO SSB picked, CW panel: not listed, "not a CW contest" shown (${cwOpts.slice(0, 3).join(' ')})`);
+      const cwText = await pg.$$eval('#ccPick option', (o) => o.map((x) => x.textContent ?? '').join('|'));
+      ok(cwOpts[0] === '__other!' && !cwOpts.includes('PRO-SSB-CONTEST') && !/PRO SSB|PRO DIGI/.test(cwText) && (await pg.inputValue('#ccPick')) === '__other' && /Pick a CW contest/.test(cwText),
+        `PRO SSB picked, CW panel: no PRO SSB (or PRO DIGI) anywhere in the list, "Pick a CW contest…" shown (${cwText.slice(0, 60)})`);
+      ok(/PRO SSB Contest \(PSC\) is for another mode/.test((await pg.textContent('#ccNow')) ?? ''), 'and the bar says why');
       await pg.selectOption('#ccPick', 'PRO-CW-CONTEST'); await pg.waitForTimeout(200);
       await pg.selectOption('#ccRun', 'sp'); await pg.waitForTimeout(200);
       const sp = await pg.$$eval('#macros button', (b) => b.map((x) => x.textContent).join(','));

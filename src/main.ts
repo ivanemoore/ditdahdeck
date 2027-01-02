@@ -1834,8 +1834,8 @@ function ft8Contest(): { id: string; exch: string | null } | null {
   return { id: c.contestId, exch: /^\d{1,4}$/.test(ex) && Number(ex) >= 1 && Number(ex) <= 7999 ? ex : /^[A-Z]{2,3}$/.test(ex) ? ex : fmtNr(c.nr) };
 }
 async function resolveCqWord(): Promise<string | null> {
-  // Contest mode with an FT8/FT4 contest: its call (CQ PDC, CQ RU), or a plain CQ for one without its own (FT4 Field
-  // Day), whatever the CQ Program box says (the box shows it, greyed out).
+  // Contest mode with an FT8/FT4 contest: its call (CQ PDC, CQ RU, else CQ TEST), which the CQ Program box shows and
+  // edits while the contest is on.
   if (ft8Contest()) return ft8ContestWord(settings.cwContest);
   const word = settings.ft8.cqMod.trim().toUpperCase();
   const acts = activeRefs(settings);
@@ -3220,19 +3220,32 @@ async function suggestNearby() {
 
 document.addEventListener('ddd-contest', () => renderSpots()); // contest on or off, or another contest: dupe and multiplier colours
 
-// The CQ Program box while an FT8/FT4 contest is on: it shows the contest's CQ (or a plain CQ), greyed out, and goes
-// back to your own word after.
+// The CQ Program box while an FT8/FT4 contest is on: it shows the contest's word (PDC, RU, TEST) and typing in it
+// changes the contest's CQ; your own word (POTA…) comes back when contest mode goes off.
+let cqBoxContest = false;
 function syncCqWordBox() {
   const box = document.getElementById('f8CqWord') as HTMLInputElement | null;
   if (!box) return;
   const on = !!ft8Contest();
   if (on) {
-    box.disabled = true; box.value = ft8ContestWord(settings.cwContest); box.placeholder = 'CQ';
-    box.title = box.value ? `Contest mode: your CQ is CQ ${box.value}` : 'Contest mode: a plain CQ (this contest has no call of its own)';
-  } else if (box.disabled) {
-    box.disabled = false; box.value = settings.ft8.cqMod; box.placeholder = 'POTA'; box.title = '';
+    box.value = ft8ContestWord(settings.cwContest); box.placeholder = 'TEST';
+    box.title = `Contest mode (${settings.cwContest?.name || 'contest'}): your CQ is CQ ${box.value}. Change it here; your own word comes back when contest mode is off.`;
+  } else if (cqBoxContest) {
+    box.value = settings.ft8.cqMod; box.placeholder = 'POTA'; box.title = '';
   }
+  box.classList.toggle('contest', on);
+  cqBoxContest = on;
 }
+// Typing in the box during a contest: the contest's CQ, not your own word (ahead of the panel's own handler).
+document.addEventListener('change', (e) => {
+  const box = e.target as HTMLInputElement;
+  if (box?.id !== 'f8CqWord' || !ft8Contest() || !settings.cwContest) return;
+  e.stopImmediatePropagation();
+  settings.cwContest.cq = box.value.trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4) || 'TEST';
+  save(settings);
+  box.value = settings.cwContest.cq;
+  cwstripUi.contest.renderContest();
+}, true);
 document.addEventListener('ddd-contest', syncCqWordBox);
 document.addEventListener('ddd-contest-cq', syncCqWordBox);
 setTimeout(syncCqWordBox, 0);
