@@ -2,7 +2,7 @@
 // request; a "wsprstat" report when a cycle decoded nothing, so the receiver still shows as active).
 import type { WsprSpot } from '../digi/wsprdec';
 
-export const WSPRNET_URL = 'http://wsprnet.org/post/';
+export const WSPRNET_URL = 'https://wsprnet.org/post/'; // https: the desktop app only makes https requests
 
 export interface WsprnetMe { call: string; grid: string; version: string }
 

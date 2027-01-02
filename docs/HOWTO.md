@@ -335,7 +335,8 @@ DitDahDeck talks to it directly: no DigiManager and no special WSJT-X.
   screen. Halt can't stop a transmission that has started: the radio finishes it. No FT4 or the other modes, no
   Test TX, and power is set on the radio.
 - **WSPR** (the Digital screen's WSPR mode, Start beacon): the 162 symbols go to the radio at the start of the
-  cycle, and it sends the 110.6 s transmission. Its firmware calibrates WSPR for the band its VFO was on when you
+  cycle, and it sends the 110.6 s transmission. **The radio must be in its WSPR mode, not FT8 mode**: in FT8 mode
+  it takes the symbols but doesn't transmit. Its firmware calibrates WSPR for the band its VFO was on when you
   opened the FT8 screen, so set the radio to that band's WSPR frequency first, then long-press MENU. No 70 cm WSPR.
 
 **Pebble HF:** its firmware has CAT turned off, so pick **Other radio, no CAT** and **Fill in for → Pebble HF**

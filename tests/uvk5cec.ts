@@ -21,10 +21,24 @@ function firmwareRead(bytes: Uint8Array) {
       const h = buf.slice(n - 16);
       const payload: number[] = [];
       if (h[4] < 0x50) for (let k = 0; k < h[5]; k++) payload.push(bytes[i++]);
-      return { cmd: h[4], len: h[5] + (h[6] << 8), d: h.slice(7, 12), payload };
+      return { cmd: h[4], len: h[5] + (h[6] << 8), d: h.slice(7, 12), payload, start: n - 16 };
     }
   }
   return null;
+}
+/** What the radio actually transmits for a WSPR message: it sends from its 128-byte receive buffer (the message at
+ * `start`, the payload 16 bytes on), after its screen redraw has loaded its stored WSPR slots over bytes 0–47. */
+function firmwareWsprOnAir(bytes: Uint8Array) {
+  const f = firmwareRead(bytes)!;
+  const comm = new Array<number>(128).fill(0);
+  f.payload.forEach((b, k) => { comm[f.start + 16 + k] = b; });
+  assert.ok(f.start + 16 + f.payload.length <= 128, 'fits the radio\'s 128-byte buffer');
+  for (let k = 0; k < 48; k++) comm[k] = 0xff; // stored slots (empty memory reads 0xFF)
+  const tx = comm.slice(f.start + 16, f.start + 16 + 41);
+  const out: number[] = [];
+  let byte = 0, bit = 0;
+  for (let i = 0; i < 162; i++) { out.push((tx[byte] >> bit) & 3); bit += 2; if (bit > 6) { bit = 0; byte++; } }
+  return out;
 }
 
 // Frequency: the firmware's BasicFreq (10 Hz steps) = data1 + data2<<8 + data3<<16 + data4<<24.
@@ -109,6 +123,10 @@ assert.equal(firmwareRead(cecModeFt8())!.cmd, 0x31); assert.equal(firmwareRead(c
   let byte = 0, bit = 0;
   for (let i = 0; i < 162; i++) { out.push((f.payload[byte] >> bit) & 3); bit += 2; if (bit > 6) { bit = 0; byte++; } }
   assert.deepEqual(out, syms, 'the firmware unpacks the same 162 symbols');
+  // Its screen redraw loads the stored WSPR slots over the first 48 bytes of the buffer the message sits in: the
+  // message must sit past them, or the first 128 symbols go out wrong (computer-sent WSPR on v0.3V).
+  assert.ok(f.start >= 32, 'the message starts past the 48 bytes the redraw overwrites');
+  assert.deepEqual(firmwareWsprOnAir(cecWspr(syms, 1500)), syms, 'what goes on the air is the 162 symbols sent');
   assert.throws(() => cecWspr([0, 1], 1500), /162 symbols/);
 }
 // 10 m and 6 m: off unless the filter setting is on (harmonics without an external filter); the guide for the radio.
@@ -131,7 +149,7 @@ assert.equal(firmwareRead(cecModeFt8())!.cmd, 0x31); assert.equal(firmwareRead(c
   await assert.rejects(() => a.r.sendWspr(wsprSymbols('K7STY', 'DM43', 37), 1500), /no 70 cm WSPR/);
   await a.r.setFrequency(144_489_000);
   await a.r.sendWspr(wsprSymbols('K7STY', 'DM43', 37), 1500);
-  assert.equal(a.sent.at(-1)![11], 2, 'WSPR on 2 m sent'); assert.ok(a.r.state.tx);
+  assert.equal(firmwareRead(a.sent.at(-1)!)!.d[4], 2, 'WSPR on 2 m sent'); assert.ok(a.r.state.tx);
   await a.r.disconnect();
   const b = mk(2, true);
   assert.deepEqual(b.r.caps.bands, ['10', '6', '2', '70c'], 'filter setting on: 10 m and 6 m too');

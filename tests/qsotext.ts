@@ -1,5 +1,7 @@
 import { detailsFrom, isCall, sendersIn } from '../src/digi/qsotext';
-import { wsprnetBodies } from '../src/net/wsprnet';
+import { wsprnetBodies, WSPRNET_URL } from '../src/net/wsprnet';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 let fail = 0;
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${m}`); if (!c) fail++; };
 ok(isCall('K7STY') && isCall('W1AW') && isCall('VE3/K7STY') && isCall('K7STY/P') && isCall('3D2AA'), 'calls');
@@ -22,4 +24,13 @@ ok(st.get('function') === 'wsprstat' && st.get('tpct') === '0', 'status report w
   ok(two.length === 1 && new URLSearchParams(two[0]).get('tcall') === 'PJ4/K1ABC', 'WSPRnet: a Type 3 with no known call is left out');
 }
 console.log(fail ? `${fail} FAILED` : 'All QSO-text and WSPRnet tests passed');
+
+// The desktop app refuses plain-http requests ("Only https URLs are allowed"), so every address the app posts to or
+// fetches from must be https. WSPRnet reports failed every cycle on http (seen in diagnostics, 2027-01-02).
+ok(WSPRNET_URL.startsWith('https://'), 'WSPRnet reports go to an https address');
+{
+  const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : /\.ts$/.test(f) ? [p] : []; });
+  const bad = walk('src').flatMap((f) => readFileSync(f, 'utf8').split('\n').filter((l) => /URL\s*=\s*['"`]http:\/\/(?!localhost|127\.)/.test(l)).map((l) => `${f}: ${l.trim()}`));
+  ok(!bad.length, `no endpoint constant uses plain http${bad.length ? ': ' + bad.join(' | ') : ''}`);
+}
 process.exit(fail ? 1 : 0);

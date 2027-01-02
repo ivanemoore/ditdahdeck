@@ -50,13 +50,23 @@ export function cecFt8(tones: number[], audioHz: number): Uint8Array {
   return cecPacket(0x35, [sub >> 8, sub, 0, 0, 0], tones);
 }
 
-/** WSPR: data 5 = 2, the 162 symbols (0–3) four to a byte, lowest bits first (the firmware's unpacking). */
+/** Filler sent ahead of a WSPR message (see cecWspr). */
+export const CEC_WSPR_LEAD = 40;
+/** WSPR: data 5 = 2, the 162 symbols (0–3) four to a byte, lowest bits first (the firmware's unpacking).
+ * The firmware keeps the message in its 128-byte receive buffer and transmits it from there, but in WSPR mode it first
+ * redraws its screen, which reads its three stored WSPR slots from memory into the first 48 bytes of that same buffer
+ * (cecdigital.c: SendDigitalMode → DisplayDigitalMode → ReadWSPRData). A message at the start of the buffer would go
+ * out with its first 128 symbols replaced. The firmware reads bytes until it sees a header, so 40 filler bytes
+ * (zeros: never part of the end marker) ahead of the message put it at bytes 40–96, clear of that. FT8 isn't affected. */
 export function cecWspr(symbols: number[], audioHz: number): Uint8Array {
   if (symbols.length !== 162 || symbols.some((t) => t < 0 || t > 3)) throw new Error('WSPR needs 162 symbols of 0–3');
   const packed = new Array<number>(41).fill(0);
   symbols.forEach((s, i) => { packed[i >> 2] |= s << ((i & 3) * 2); });
   const sub = Math.max(0, Math.min(0xffff, Math.round(audioHz / 10)));
-  return cecPacket(0x35, [sub >> 8, sub, 0, 0, 2], packed);
+  const msg = cecPacket(0x35, [sub >> 8, sub, 0, 0, 2], packed);
+  const out = new Uint8Array(CEC_WSPR_LEAD + msg.length);
+  out.set(msg, CEC_WSPR_LEAD);
+  return out;
 }
 
 /** Split what the radio sends into its 16-byte messages (command, data 1, data 2); partial ones wait for more. */
