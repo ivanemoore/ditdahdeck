@@ -866,12 +866,24 @@ async function wsprTransmit() {
     if (D.radio()!.caps.modes.includes('DATA-U') && D.st().mode !== 'DATA-U') await D.radio()!.setMode('DATA-U');
     if (Math.abs(D.st().freqHz - dial) > 10) await D.radio()!.setFrequency(dial);
     const hz = Math.max(1400, Math.min(1600, Number(inp('#wsprHz').value) || 1500));
+    // A radio that makes WSPR itself from the symbols (UV-K5 CEC): they go to it, and it keys itself.
+    const r = D.radio();
+    if (r?.sendWspr) {
+      await r.sendWspr(syms, hz);
+      wsprStatus(`Transmitting WSPR (Type ${type}) on ${((dial + hz) / 1e6).toFixed(6)} MHz: the radio sends it (110.6 s)…`);
+      wsprRadioUntil = Date.now() + 110_600;
+      setTimeout(() => { wsprRadioUntil = 0; wsprStatus('Sent. Check "Heard me" in a few minutes.'); }, 110_800);
+      return;
+    }
     await D.setPtt(true, 130_000); // a WSPR transmission is 110.6 s
     wsprStatus(`Transmitting WSPR (Type ${type}) on ${((dial + hz) / 1e6).toFixed(6)} MHz…`);
     wsprTx = await playTx(wsprAudio(syms, hz, 12000), 12000, () => { wsprTx = null; void D.setPtt(false).catch(() => undefined); wsprStatus('Sent. Check "Heard me" in a few minutes.'); });
   } catch (e) { wsprTx = null; await D.setPtt(false).catch(() => undefined); wsprStatus((e as Error).message); }
 }
+/** A WSPR transmission the radio itself is sending (UV-K5 CEC): it can't be stopped from here. */
+let wsprRadioUntil = 0;
 function stopWspr() {
+  if (Date.now() < wsprRadioUntil) flash('The radio finishes the WSPR transmission it has started (it can\'t be stopped from the computer)', true);
   if (wsprTimer) clearTimeout(wsprTimer);
   wsprTimer = null;
   if (wsprTx) { try { wsprTx.stop(); } catch { /* ended */ } }

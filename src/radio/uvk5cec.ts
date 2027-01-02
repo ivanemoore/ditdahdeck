@@ -17,6 +17,14 @@ import { emptyState, type Mode, type Radio, type RadioCapabilities, type RadioSt
 const STX = [0x59, 0x57, 0x58, 0x73];
 const ETX = [0x95, 0x75, 0x85, 0x37];
 export const CEC_FT8_MS = 79 * 160;
+/** A WSPR transmission: 162 symbols of 8192/12000 s. */
+export const CEC_WSPR_MS = 162 * 8192 / 12;
+/** What to do on the radio, shown in the bar under the rig bar until it's in its FT8 screen. */
+export const UVK5_GUIDE = {
+  setup: '1) Menu → DIG.M → ON, then turn the radio off and on again. 2) On the main screen, long-press MENU: the FT8 screen opens, and DitDahDeck sets its frequency.',
+  open: 'Long-press MENU on the main screen to open the FT8 screen (DIG.M is on). DitDahDeck then sets its frequency.',
+  reopen: 'The FT8 screen was closed: long-press MENU on the main screen to open it again.',
+};
 
 /** One message to the radio: the 16-byte header, then the payload. */
 export function cecPacket(cmd: number, data: number[], payload: ArrayLike<number> = []): Uint8Array {
@@ -42,6 +50,15 @@ export function cecFt8(tones: number[], audioHz: number): Uint8Array {
   return cecPacket(0x35, [sub >> 8, sub, 0, 0, 0], tones);
 }
 
+/** WSPR: data 5 = 2, the 162 symbols (0–3) four to a byte, lowest bits first (the firmware's unpacking). */
+export function cecWspr(symbols: number[], audioHz: number): Uint8Array {
+  if (symbols.length !== 162 || symbols.some((t) => t < 0 || t > 3)) throw new Error('WSPR needs 162 symbols of 0–3');
+  const packed = new Array<number>(41).fill(0);
+  symbols.forEach((s, i) => { packed[i >> 2] |= s << ((i & 3) * 2); });
+  const sub = Math.max(0, Math.min(0xffff, Math.round(audioHz / 10)));
+  return cecPacket(0x35, [sub >> 8, sub, 0, 0, 2], packed);
+}
+
 /** Split what the radio sends into its 16-byte messages (command, data 1, data 2); partial ones wait for more. */
 export class CecReader {
   private buf: number[] = [];
@@ -63,11 +80,14 @@ export class CecReader {
 export interface UvK5Options {
   /** Where it was last, to start there (its VFO isn't read over this line). */
   freqHz?: number;
+  /** 10 m and 6 m allowed: the user has an external low-pass / band-pass filter (the radio's own are for 2 m and 70 cm,
+   *  and its harmonics there can be louder than the signal). Off unless turned on in Settings → Radio. */
+  hfBands?: boolean;
   remember?: (hz: number) => void;
 }
 
 export class UvK5Cec implements Radio {
-  readonly caps: RadioCapabilities = { modes: ['USB'], maxPowerW: 5, minPowerW: 0, hasTuner: false, hasCwTextSend: false, bands: ['10', '6', '2', '70c'] };
+  readonly caps: RadioCapabilities;
   state: RadioState = emptyState();
   onState: ((s: RadioState) => void) | null = null;
   onLog: ((dir: 'tx' | 'rx' | 'info' | 'err', text: string) => void) | null = null;
@@ -76,8 +96,11 @@ export class UvK5Cec implements Radio {
   private txUntil = 0;
   private txTimer: ReturnType<typeof setTimeout> | null = null;
   private powerNoted = false;
+  /** The radio said it's in its FT8 screen (asked, or it told us when it opened it). */
+  private ready = false;
 
   constructor(private transport: Transport, private opts: UvK5Options = {}) {
+    this.caps = { modes: ['USB'], maxPowerW: 5, minPowerW: 0, hasTuner: false, hasCwTextSend: false, bands: opts.hfBands ? ['10', '6', '2', '70c'] : ['2', '70c'] };
     transport.onData = (c) => this.onData(c);
     transport.onClose = () => { this.update({ connected: false, tx: false }); this.onLog?.('err', 'Radio disconnected'); };
   }
@@ -88,7 +111,13 @@ export class UvK5Cec implements Radio {
     for (const m of this.reader.push(c)) {
       if (m.cmd !== 0x21) continue;
       if (m.d1 === 0x02) { this.modeWait?.(m.d2); this.modeWait = null; }
-      else if (m.d1 === 0xb1) this.onLog?.('rx', m.d2 ? 'The radio opened its digital mode' : 'The radio left its digital mode');
+      else if (m.d1 === 0xb1) {
+        // Opening its FT8 screen puts the radio back on its own VFO frequency: DitDahDeck's goes to it again.
+        this.ready = !!m.d2;
+        this.update({ guide: m.d2 ? undefined : UVK5_GUIDE.reopen });
+        this.onLog?.('rx', m.d2 ? 'The UV-K5 opened its FT8 screen' : 'The UV-K5 left its FT8 screen');
+        if (m.d2 && this.state.connected) void this.send(cecModeFt8(), 'FT8 mode').then(() => this.setFrequency(this.state.freqHz)).catch(() => undefined);
+      }
       else if (m.d1 >= 200) this.onLog?.('rx', `Key ${m.d1 - 200} on the radio`);
     }
   }
@@ -102,9 +131,12 @@ export class UvK5Cec implements Radio {
 
   async connect(): Promise<void> {
     await this.transport.open();
-    const freqHz = this.opts.freqHz || 144_174_000;
+    let freqHz = this.opts.freqHz || 144_174_000;
+    if (freqHz < 100e6 && !this.opts.hfBands) freqHz = 144_174_000; // 10 m / 6 m only with the filter setting
     this.update({ connected: true, model: 'UV-K5 (CEC)', mode: 'USB', freqHz, powerW: 5 });
     const m = await this.askMode();
+    this.ready = m === 2;
+    this.update({ guide: m === 2 ? undefined : m === 1 ? UVK5_GUIDE.open : UVK5_GUIDE.setup });
     if (m === 2) this.onLog?.('info', 'UV-K5 is in its FT8 screen');
     else this.onLog?.('err', m === 1
       ? 'The UV-K5 is in digital mode but not its FT8 screen: long-press MENU on the radio to open it'
@@ -138,14 +170,40 @@ export class UvK5Cec implements Radio {
   async swapVfo(): Promise<void> { /* its other VFO isn't reachable over this line */ }
   async tune(): Promise<void> { throw new Error('The UV-K5 has no tuner'); }
 
+  /** Transmitting below 2 m needs the filter setting. */
+  private checkBand() {
+    if (this.state.freqHz < 100e6 && !this.opts.hfBands) throw new Error('10 m and 6 m on the UV-K5 need an external low-pass or band-pass filter: turn them on in Settings → Radio once one is fitted. Nothing was sent');
+  }
+  /** One WSPR transmission (162 symbols, 110.6 s; call 1 s into an even minute). */
+  async sendWspr(symbols: number[], audioHz: number): Promise<void> {
+    if (Date.now() < this.txUntil) throw new Error('The UV-K5 is still sending the last transmission');
+    this.checkBand();
+    if (this.state.freqHz >= 400e6) throw new Error('The UV-K5 sends WSPR on 10 m, 6 m and 2 m only (its firmware has no 70 cm WSPR). Nothing was sent');
+    await this.ensureReady();
+    await this.send(cecWspr(symbols, audioHz), `WSPR at ${Math.round(audioHz)} Hz`);
+    this.keyedFor(CEC_WSPR_MS);
+  }
+  private async ensureReady() {
+    if (this.ready) return;
+    const m = await this.askMode(500);
+    this.ready = m === 2;
+    this.update({ guide: this.ready ? undefined : m === 1 ? UVK5_GUIDE.open : UVK5_GUIDE.setup });
+    if (!this.ready) throw new Error(m === 1 ? 'The UV-K5 isn\'t in its FT8 screen: long-press MENU on the radio. Nothing was sent' : 'No answer from the UV-K5: turn DIG.M on in its menu and long-press MENU to open its FT8 screen. Nothing was sent');
+  }
+  private keyedFor(ms: number) {
+    this.txUntil = Date.now() + ms;
+    this.update({ tx: true });
+    if (this.txTimer) clearTimeout(this.txTimer);
+    this.txTimer = setTimeout(() => { this.txTimer = null; this.update({ tx: false }); }, ms + 200);
+  }
   /** One FT8 transmission (the radio sends it at once: call at the start of the slot). */
   async sendFt8Tones(tones: number[], audioHz: number): Promise<void> {
     if (Date.now() < this.txUntil) throw new Error('The UV-K5 is still sending the last transmission');
+    this.checkBand();
+    // Not known to be in its FT8 screen: ask (quickly) before sending, so nothing goes out to a radio that isn't listening.
+    await this.ensureReady();
     await this.send(cecFt8(tones, audioHz), `FT8 at ${Math.round(audioHz)} Hz`);
-    this.txUntil = Date.now() + CEC_FT8_MS;
-    this.update({ tx: true });
-    if (this.txTimer) clearTimeout(this.txTimer);
-    this.txTimer = setTimeout(() => { this.txTimer = null; this.update({ tx: false }); }, CEC_FT8_MS + 200);
+    this.keyedFor(CEC_FT8_MS);
   }
   /** Still sending (it can't be stopped partway). */
   get sending() { return Date.now() < this.txUntil; }

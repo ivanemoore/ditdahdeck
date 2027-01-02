@@ -229,6 +229,7 @@ function fillSettingsForm() {
   { const n = D.settings.netRig ?? { host: 'localhost', port: NET_PORTS[D.settings.rig] ?? 4532, maxW: 100 };
     inp('#nrHost').value = n.host; inp('#nrPort').value = String(n.port); inp('#nrMaxW').value = String(n.maxW);
     inp('#civAddr').value = D.settings.civAddr ? D.settings.civAddr.toString(16).toUpperCase() : ''; }
+  inp('#sUvK5Hf').checked = !!D.settings.uvk5HfBands;
   { const m = D.settings.manualRig ?? defaultManualRig();
     inp('#mrName').value = m.name; inp('#mrMaxW').value = String(m.maxW);
     document.querySelectorAll<HTMLInputElement>('[data-mrband]').forEach((c) => { c.checked = m.bands.includes(c.dataset.mrband!); });
@@ -482,6 +483,7 @@ function applySettingsForm(final: boolean) {
   D.settings.rig = ($('#sRig') as HTMLSelectElement).value as RigModel;
   if (isNetRig(D.settings.rig)) D.settings.netRig = { host: inp('#nrHost').value.trim() || 'localhost', port: Number(inp('#nrPort').value) || NET_PORTS[D.settings.rig], maxW: Math.max(1, Number(inp('#nrMaxW').value) || 100) };
   { const a = parseInt(inp('#civAddr').value.replace(/^0x|h$/gi, ''), 16); D.settings.civAddr = a > 0 && a < 0xe0 ? a : undefined; }
+  D.settings.uvk5HfBands = inp('#sUvK5Hf').checked || undefined;
   { const old = D.settings.manualRig ?? defaultManualRig();
     const bands = [...document.querySelectorAll<HTMLInputElement>('[data-mrband]:checked')].map((c) => c.dataset.mrband!);
     const modes = [...document.querySelectorAll<HTMLInputElement>('[data-mrmode]:checked')].map((c) => c.dataset.mrmode as Mode);
@@ -700,6 +702,7 @@ function updateRigNote() {
   for (const sel of ['#sBaud', '#sStop']) ($(sel).closest('label') as HTMLElement).hidden = id === 'qmx' || id === 'uvk5cec' || manual || net;
   ($('#sPoll').closest('label') as HTMLElement).hidden = manual || net; // network radios and no-CAT have their own pace
   $('#manualBox').hidden = !manual;
+  $('#uvk5Box').hidden = id !== 'uvk5cec';
   $('#netBox').hidden = !net;
   $('#civBox').hidden = !isIcom(id) && !isXiegu(id);
   for (const sel of ['#sPortRow', '#sPortNote', '#sLinesRow', '#sLinesNote']) ($(sel) as HTMLElement).hidden = manual || net;
@@ -722,7 +725,7 @@ function updateRigNote() {
     ? 'G90: CI-V at 19200 bps, 1 stop bit, address 0x70, cable into the display head\'s COMM port. FT8 uses USB mode; CW text sending is not available over CAT.'
     : id === 'manual' ? 'A radio without CAT: DitDahDeck uses the name, bands, modes and power you give it for the spot filters, band menus and log. Connect just starts using it; set the radio to the frequency and mode DitDahDeck shows (click a spot, use the band menu, or double-click the frequency to type it). Transmitting is up to you (PTT or VOX).'
     : id === 'trusdx' ? '(tr)uSDX: CAT over its USB port at 115200 bps (38400 on firmware before 2.00t); DitDahDeck holds DTR high and RTS low, as it needs. It has no sound card, so for FT8 and the other data modes connect its speaker and mic jacks to the computer or an audio interface. Output power follows the supply voltage; CW text can\'t be sent over CAT.'
-    : id === 'uvk5cec' ? 'Quansheng UV-K5 with KD8CEC\'s CEC firmware (0.3Q or later): FT8 on 2 m (144.174) and 70 cm (432.065), where its firmware is calibrated. Connect an AIOC (or the programming cable plus an audio interface). On the radio, turn DIG.M on in the menu, then long-press MENU to open its FT8 screen; DitDahDeck then sets its frequency and sends each transmission as FT8 tones, which the radio turns into the signal (57600 bps, no DigiManager or special WSJT-X needed). FT8 only; power is set on the radio. A transmission can\'t be stopped once it has started.'
+    : id === 'uvk5cec' ? 'Quansheng UV-K5 with KD8CEC\'s CEC firmware (0.3Q or later): FT8 on 2 m (144.174) and 70 cm (432.065), where its firmware is calibrated, and WSPR on 2 m (144.489). 10 m and 6 m need an external filter (the setting below). Connect an AIOC (or the programming cable plus an audio interface). On the radio, turn DIG.M on in the menu, then long-press MENU to open its FT8 screen; DitDahDeck then sets its frequency and sends each transmission as FT8 tones, which the radio turns into the signal (57600 bps, no DigiManager or special WSJT-X needed). FT8 and WSPR only; power is set on the radio. A transmission can\'t be stopped once it has started.'
     : id === 'qmx' ? 'QMX / QMX+: one USB cable gives CAT and audio. Keyboard CW uses the QMX\'s text buffer (KY); output power is set by its supply voltage. Leave "TS-480 KY mode" off in the QMX System menu. Baud rate doesn\'t matter over USB.'
     : `FT-710: set CAT-1 RATE to match (OPERATION SETTING → GENERAL). For keyboard CW, set CW memory ${($('#sSlot') as HTMLSelectElement).value} to TEXT in the radio's keyer menu (CW SETTING → KEYER); DitDahDeck turns BK-IN on when it sends. FT8 uses DATA-U.`;
 }

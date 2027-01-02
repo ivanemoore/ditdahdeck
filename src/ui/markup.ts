@@ -67,6 +67,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
       <span class="batt mono" id="batt" hidden title="Radio supply voltage"></span>
     </div>
   </header>
+  <div class="rigguidebar" id="rigGuide" hidden role="status"><b>On the radio:</b> <span></span></div>
 
   <div class="rigpanel" id="rigPanel" hidden></div>
 
@@ -720,6 +721,10 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
     </div>
     <div id="civBox" class="row" hidden>
       <label style="width:220px" title="Leave blank for the model's usual address">CI-V address (hex) <input id="civAddr" placeholder="model default" autocapitalize="characters" spellcheck="false" /></label>
+    </div>
+    <div id="uvk5Box" hidden>
+      <div class="row"><label><span><input type="checkbox" id="sUvK5Hf" /> Allow 10 m and 6 m: an external low-pass or band-pass filter is fitted</span></label></div>
+      <p class="warnbox">The UV-K5's own filters are for 2 m and 70 cm. On 10 m (28.074) and 6 m (50.313), without an external filter, its harmonics can be louder than the signal itself, so these bands stay off until you turn this on.</p>
     </div>
     <div id="manualBox" class="manualbox" hidden>
       <div class="row"><label class="grow">Fill in for <select id="mrPreset"><option value="">—</option><option value="pebble">Pebble HF (20 m, 5 W, VOX)</option><option value="uvk5">Quansheng UV-K5 / Baofeng (2 m + 70 cm FM)</option></select></label></div>

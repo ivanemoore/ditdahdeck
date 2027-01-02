@@ -23,7 +23,8 @@ export function digiModeNotes(o: { rig: RigModel; manualModes?: string[]; platfo
   }
   // UV-K5 (CEC firmware): it makes the FT8 signal itself from the tones; other modes would need audio, which it can't send.
   if (o.rig === 'uvk5cec') {
-    for (const m of DIGI_MENU_MODES) if (m !== 'FT8') set(m, { off: 'The UV-K5 (CEC firmware) transmits FT8 only: it makes the FT8 signal itself and can\'t send audio' });
+    for (const m of DIGI_MENU_MODES) if (m !== 'FT8' && m !== 'WSPR') set(m, { off: 'The UV-K5 (CEC firmware) transmits FT8 and WSPR only: it makes those signals itself and can\'t send audio' });
+    set('WSPR', { warn: 'The UV-K5 calibrates WSPR for the band it was on when you opened its FT8 screen (2 m, or 10 m / 6 m with a filter): open the FT8 screen on the band you beacon on' });
     return out;
   }
   if (SINGLE_TONE.has(o.rig)) {

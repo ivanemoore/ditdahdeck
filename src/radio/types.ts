@@ -25,6 +25,8 @@ export interface RadioState {
   keySpeedWpm: number | null;
   /** CW pitch (sidetone / receive offset) in Hz, when the radio reports it. */
   cwPitchHz?: number;
+  /** What to do on the radio before it can work, shown in a bar under the rig bar (UV-K5: open its FT8 screen). */
+  guide?: string;
 }
 
 /** Drop keys whose value is undefined, so `{ ...defaults, ...defined(opts) }` keeps the defaults for them. */
@@ -106,6 +108,8 @@ export interface Radio {
   setControl?(id: string, value: number): Promise<void>;
   /** Radios that make the FT8 signal themselves from its 79 tones (UV-K5 CEC): one transmission, sent at once. */
   sendFt8Tones?(tones: number[], audioHz: number): Promise<void>;
+  /** The same for WSPR: its 162 symbols (0–3), one 110.6 s transmission sent at once. */
+  sendWspr?(symbols: number[], audioHz: number): Promise<void>;
 }
 
 export interface SerialSettings {

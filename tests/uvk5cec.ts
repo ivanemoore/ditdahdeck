@@ -1,7 +1,8 @@
 // Quansheng UV-K5 with the CEC firmware: DitDahDeck's messages, read the way the firmware reads them (a copy of its
 // CEC_ReceiveRemoteCommand and ProcessRemoteControl, phdlee/uvk5cec, Apache-2.0), the radio's answers, and the driver.
 import assert from 'node:assert/strict';
-import { CecReader, UvK5Cec, cecFreq, cecFt8, cecModeFt8, cecPacket } from '../src/radio/uvk5cec';
+import { CecReader, UVK5_GUIDE, UvK5Cec, cecFreq, cecFt8, cecModeFt8, cecPacket, cecWspr } from '../src/radio/uvk5cec';
+import { wsprSymbols } from '../src/digi/wspr';
 import { ft8Tones } from '../src/digi/wsjt/ft8tones';
 import type { Transport } from '../src/radio/types';
 
@@ -75,6 +76,15 @@ assert.equal(firmwareRead(cecModeFt8())!.cmd, 0x31); assert.equal(firmwareRead(c
   await r.sendFt8Tones(ft8Tones('CQ K7STY DM43')!, 1200);
   assert.equal(sent.at(-1)![4], 0x35); assert.ok(r.state.tx && r.sending, 'sending: TX shown');
   await assert.rejects(() => r.sendFt8Tones(ft8Tones('CQ K7STY DM43')!, 1200), /still sending/, 'not twice at once');
+  // The FT8 screen opened on the radio (K7STY, Jan 2027: it came back on its own VFO frequency): FT8 mode and
+  // DitDahDeck's frequency go to it again.
+  await new Promise((res) => setTimeout(res, 13_000)); // the last transmission ends
+  const before = sent.length;
+  t.onData?.(cecPacket(0x21, [0xb1, 1]));
+  await new Promise((res) => setTimeout(res, 50));
+  const again = sent.slice(before).map((b) => b[4]);
+  assert.deepEqual(again, [0x31, 0x32], `FT8 screen opened: mode and frequency sent again (${again.join(',')})`);
+  assert.equal(firmwareRead(sent.at(-1)!)!.d[0] + (firmwareRead(sent.at(-1)!)!.d[1] << 8) + (firmwareRead(sent.at(-1)!)!.d[2] << 16) + (firmwareRead(sent.at(-1)!)!.d[3] << 24), 43_206_500, 'the frequency it was on (432.065)');
   await r.disconnect();
 }
 // No answer: connected, with what to do on the radio.
@@ -86,7 +96,61 @@ assert.equal(firmwareRead(cecModeFt8())!.cmd, 0x31); assert.equal(firmwareRead(c
   await r.connect();
   assert.ok(r.state.connected && logs.some((l) => /DIG\.M/.test(l) && /long-press MENU/.test(l)), 'no answer: says how to open the FT8 screen');
   assert.equal(r.state.freqHz, 144_174_000, 'starts on 2 m FT8');
+  // Not in its FT8 screen: nothing is sent, and it says why (K7STY: tones went to a radio that wasn't listening).
+  await assert.rejects(() => r.sendFt8Tones(ft8Tones('CQ K7STY DM43')!, 1500), /DIG\.M.*Nothing was sent/);
   await r.disconnect();
 }
-console.log('PASS  UV-K5 (CEC): messages read as the firmware reads them, its answers, the driver');
+// WSPR: data5 = 2, the 162 symbols unpacked the firmware's way (2 bits at a time, lowest first, 4 to a byte).
+{
+  const syms = wsprSymbols('K7STY', 'DM43', 37);
+  const f = firmwareRead(cecWspr(syms, 1500))!;
+  assert.equal(f.cmd, 0x35); assert.equal(f.d[4], 2, 'mode 2: WSPR'); assert.equal((f.d[0] << 8) + f.d[1], 150); assert.equal(f.len, 41);
+  const out: number[] = [];
+  let byte = 0, bit = 0;
+  for (let i = 0; i < 162; i++) { out.push((f.payload[byte] >> bit) & 3); bit += 2; if (bit > 6) { bit = 0; byte++; } }
+  assert.deepEqual(out, syms, 'the firmware unpacks the same 162 symbols');
+  assert.throws(() => cecWspr([0, 1], 1500), /162 symbols/);
+}
+// 10 m and 6 m: off unless the filter setting is on (harmonics without an external filter); the guide for the radio.
+{
+  const mk = (answer: number | null, hfBands = false) => {
+    const sent: Uint8Array[] = [];
+    const t: Transport = { label: 'fake', onData: null, onClose: null, open: async () => undefined, close: async () => undefined,
+      write: async (b) => { sent.push(b); if (answer !== null && b[4] === 0x21 && b[7] === 0x01) setTimeout(() => t.onData?.(cecPacket(0x21, [0x02, answer])), 5); } };
+    return { r: new UvK5Cec(t, { freqHz: 28_074_000, hfBands }), t, sent };
+  };
+  const a = mk(2);
+  assert.deepEqual(a.r.caps.bands, ['2', '70c'], 'no filter setting: 2 m and 70 cm only');
+  await a.r.connect();
+  assert.equal(a.r.state.freqHz, 144_174_000, 'a 10 m frequency from before: back to 2 m without the filter setting');
+  assert.equal(a.r.state.guide, undefined, 'in the FT8 screen: no guide');
+  await a.r.setFrequency(28_074_000);
+  await assert.rejects(() => a.r.sendFt8Tones(ft8Tones('CQ K7STY DM43')!, 1500), /external low-pass or band-pass filter/, 'FT8 on 10 m refused');
+  await assert.rejects(() => a.r.sendWspr(wsprSymbols('K7STY', 'DM43', 37), 1500), /external/, 'WSPR on 10 m refused');
+  await a.r.setFrequency(432_065_000);
+  await assert.rejects(() => a.r.sendWspr(wsprSymbols('K7STY', 'DM43', 37), 1500), /no 70 cm WSPR/);
+  await a.r.setFrequency(144_489_000);
+  await a.r.sendWspr(wsprSymbols('K7STY', 'DM43', 37), 1500);
+  assert.equal(a.sent.at(-1)![11], 2, 'WSPR on 2 m sent'); assert.ok(a.r.state.tx);
+  await a.r.disconnect();
+  const b = mk(2, true);
+  assert.deepEqual(b.r.caps.bands, ['10', '6', '2', '70c'], 'filter setting on: 10 m and 6 m too');
+  await b.r.connect();
+  assert.equal(b.r.state.freqHz, 28_074_000);
+  await b.r.sendFt8Tones(ft8Tones('CQ K7STY DM43')!, 1500);
+  assert.equal(b.sent.at(-1)![4], 0x35, 'FT8 on 10 m with the filter setting: sent');
+  await b.r.disconnect();
+  // The guide: no answer → the setup steps; digital mode but not FT8 → long-press MENU; opened → gone; closed → reopen.
+  const c = mk(null); await c.r.connect();
+  assert.equal(c.r.state.guide, UVK5_GUIDE.setup); assert.match(UVK5_GUIDE.setup, /DIG\.M → ON.*off and on.*long-press MENU/);
+  c.t.onData?.(cecPacket(0x21, [0xb1, 1])); await new Promise((res) => setTimeout(res, 20));
+  assert.equal(c.r.state.guide, undefined, 'FT8 screen opened: the guide goes');
+  c.t.onData?.(cecPacket(0x21, [0xb1, 0])); await new Promise((res) => setTimeout(res, 20));
+  assert.equal(c.r.state.guide, UVK5_GUIDE.reopen, 'closed again: says to reopen it');
+  await c.r.disconnect();
+  const d = mk(1); await d.r.connect();
+  assert.equal(d.r.state.guide, UVK5_GUIDE.open, 'DIG.M on, not the FT8 screen: long-press MENU');
+  await d.r.disconnect();
+}
+console.log('PASS  UV-K5 (CEC): messages read as the firmware reads them, its answers, the driver, WSPR, the 10 m / 6 m filter setting, the guide');
 process.exit(0);

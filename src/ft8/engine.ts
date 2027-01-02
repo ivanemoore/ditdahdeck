@@ -385,9 +385,9 @@ export class Ft8Engine {
     const tones = ft8Tones(msg);
     if (!tones) throw new Error(`FT8 can't send "${msg}"`);
     const startAt = slot + this.txStartS * 1000;
-    // The radio always sends all 79 tones (12.64 s) from when it gets them: late by more than a second would run into
-    // the next slot.
-    if (this.now() - startAt > 1000) throw new Error('Too late to transmit in this slot');
+    // The radio always sends all 79 tones (12.64 s) from when it gets them: up to 1.8 s late still ends inside the slot
+    // (0.5 + 1.8 + 12.64 < 15 s).
+    if (this.now() - startAt > 1800) throw new Error('Too late to transmit in this slot');
     const lead = Math.max(0, startAt - this.now());
     const send = this.toneTx!;
     return new Promise<boolean>((resolve) => {

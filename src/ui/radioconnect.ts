@@ -86,6 +86,10 @@ let reconnecting = false;
 /** Mac / desktop: the radio's USB IDs, to open it again when it comes back. */
 let lastSerialInfo: { usbVendorId?: number; usbProductId?: number } | null = null;
 function onRadioState(s: RadioState) {
+  { // What to do on the radio (UV-K5: open its FT8 screen), until the radio is ready.
+    const g = document.getElementById('rigGuide');
+    if (g) { const show = !!(s.connected && s.guide); g.hidden = !show; if (show) (g.querySelector('span') as HTMLElement).textContent = s.guide!; }
+  }
   const dropped = D.st.connected && !s.connected && !userDisconnect;
   const changed = D.st.connected !== s.connected;
   D.render(s);
@@ -320,7 +324,7 @@ async function makeRadio(t: Transport): Promise<Radio & { stopCw?: () => void }>
   if (isFt817Family(D.settings.rig)) return new Ft817(t, D.settings.rig, { pollMs });
   if (isKenwoodFamily(D.settings.rig)) return new Kenwood(t, { model: D.settings.rig, pollMs });
   // The UV-K5 (CEC) driver loads only when that radio is picked.
-  if (D.settings.rig === 'uvk5cec') return new (await import('../radio/uvk5cec')).UvK5Cec(t, { freqHz: D.settings.uvk5Freq, remember: (hz) => { D.settings.uvk5Freq = hz; save(D.settings); } });
+  if (D.settings.rig === 'uvk5cec') return new (await import('../radio/uvk5cec')).UvK5Cec(t, { freqHz: D.settings.uvk5Freq, hfBands: !!D.settings.uvk5HfBands, remember: (hz) => { D.settings.uvk5Freq = hz; save(D.settings); } });
   return D.settings.rig === 'qmx' ? new Qmx(t, { pollMs }) : D.settings.rig === 'trusdx' ? new TrUsdx(t, { pollMs }) : new Ft710(t, { cwMemorySlot: D.settings.cwSlot, model: yaesuModel(isYaesuNew(D.settings.rig) ? D.settings.rig : 'ft710'), pollMs });
 }
 /** Fit the rig bar to what the connected radio can do. */
@@ -384,7 +388,7 @@ const portHint = () => D.settings.rig === 'g90'
   : isKenwoodFamily(D.settings.rig) ? (kenwoodModel(D.settings.rig).usbAudio ? `Pick the ${rigInfo(D.settings.rig).label}'s USB serial port (not its sound card).` : `Pick the USB serial port of the ${rigInfo(D.settings.rig).label}'s CAT cable.`)
   : isYaesuNew(D.settings.rig) && D.settings.rig !== 'ft710' ? `The ${rigInfo(D.settings.rig).label} shows two ports. Pick the Enhanced COM port, usually the first.`
   : D.settings.rig === 'qmx' ? 'Pick the QMX\'s USB serial port (it appears with a USB sound card; pick the serial one).'
-  : D.settings.rig === 'uvk5cec' ? 'Pick the AIOC\'s (or the programming cable\'s) USB serial port. On the radio: DIG.M on in its menu, then long-press MENU to open its FT8 screen.'
+  : D.settings.rig === 'uvk5cec' ? 'Pick the AIOC\'s (or the programming cable\'s) USB serial port. On the radio: Menu → DIG.M → ON (then turn it off and on), and long-press MENU on the main screen to open its FT8 screen.'
   : D.settings.rig === 'trusdx' ? 'Pick the (tr)uSDX\'s USB serial port (usually CH340 / USB-SERIAL).'
   : isIcom(D.settings.rig) ? `Pick the ${rigInfo(D.settings.rig).label}'s USB serial port (Silicon Labs CP210x).`
   : 'The FT-710 shows two ports. Pick the Enhanced COM port (CAT-1), usually the first.';

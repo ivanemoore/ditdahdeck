@@ -110,6 +110,8 @@ export interface Settings {
   n1mm?: { enabled: boolean; host: string; port: number; radio: boolean };
   /** UV-K5 (CEC): where it was last (its VFO isn't read over the cable). */
   uvk5Freq?: number;
+  /** UV-K5 (CEC): 10 m and 6 m allowed (an external low-pass / band-pass filter is fitted). Off by default. */
+  uvk5HfBands?: boolean;
   /** Your country's WWFF log manager (the activation files' Email… step). */
   wwffLogEmail?: string;
   spots: { sigs: string[]; includeDx: boolean; /** Hide spots on bands the radio doesn't have (missing = on). */ rigBandsOnly?: boolean; /** Hide spots you couldn't answer (outside your privileges); otherwise they're dimmed. */ privHide?: boolean; currentBandOnly: boolean; modes: string[]; maxAgeMin: number; hideQrt: boolean; hide: HideOpts;
@@ -362,7 +364,7 @@ export const RIG_MODELS: { id: RigModel; label: string; baud: number; stopBits: 
   { id: 'rigctld', label: 'Hamlib rigctld (network: any Hamlib radio)', baud: 0, stopBits: 1, dataMode: 'DATA-U' },
   { id: 'flrig', label: 'FLRig (network: any FLRig radio)', baud: 0, stopBits: 1, dataMode: 'DATA-U' },
   { id: 'flex', label: 'FlexRadio 6000 / 8000 (network)', baud: 0, stopBits: 1, dataMode: 'DATA-U', bands: ['160', '80', '60', '40', '30', '20', '17', '15', '12', '10', '6'] },
-  { id: 'uvk5cec', label: 'Quansheng UV-K5 with CEC firmware (FT8)', baud: 57600, stopBits: 1, dataMode: 'USB', bands: ['10', '6', '2', '70c'] },
+  { id: 'uvk5cec', label: 'Quansheng UV-K5 with CEC firmware (FT8, WSPR)', baud: 57600, stopBits: 1, dataMode: 'USB', bands: ['2', '70c'] },
   { id: 'manual', label: 'Other radio, no CAT (Pebble HF, handhelds…)', baud: 9600, stopBits: 1, dataMode: 'USB' },
 ];
 export const rigInfo = (id: RigModel) => RIG_MODELS.find((r) => r.id === id) ?? RIG_MODELS[0];

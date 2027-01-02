@@ -250,6 +250,15 @@ async function main() {
       ok((await pg.inputValue('#ccNr')) === '006', 'the serial moves on');
       await pg.context().close();
     }
+    // ---- UV-K5 (CEC): Settings → Radio has the 10 m / 6 m filter setting, off by default, only for that radio ----
+    {
+      const pg = await page({ ...READY, rig: 'uvk5cec' });
+      await pg.click('#btnSettings'); await pg.click('.snav [data-page=radio]'); await pg.waitForTimeout(300);
+      ok(await pg.isVisible('#sUvK5Hf') && !(await pg.isChecked('#sUvK5Hf')) && /harmonics/.test((await pg.textContent('#uvk5Box')) ?? ''), 'UV-K5: "Allow 10 m and 6 m" shown, off, with why');
+      await pg.selectOption('#sRig', 'ft710'); await pg.waitForTimeout(200);
+      ok(!(await pg.isVisible('#sUvK5Hf')), 'another radio: not shown');
+      await pg.context().close();
+    }
     // ---- The logbook's header stays one row in a narrow pane: the ⋯ menu doesn't wrap onto its own row (Mac review) ----
     {
       const pg = await page({ ...READY, ft8Mode: false, pane: 'log', layout: { order: {}, hidden: [], paneSide: 'right', paneWidth: 25, ft8Swap: false, wfHeight: 120 } });

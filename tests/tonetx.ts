@@ -27,6 +27,13 @@ assert.equal(await p, false, 'halted: not counted as sent');
 e.mode = 'FT4';
 await assert.rejects(() => e.transmit('CQ K7STY DM43', 1500, now + 15000), /FT8 only/);
 e.mode = 'FT8';
-await assert.rejects(() => e.transmit('CQ K7STY DM43', 1500, Date.now() - 5000), /Too late/);
+await assert.rejects(() => e.transmit('CQ K7STY DM43', 1500, Date.now() - 2400), /Too late/, 'more than 1.8 s late: refused');
+{ // 1.2 s late (K7STY, after a band change): still sent, ending inside the slot
+  calls.length = 0;
+  const late = e.transmit('CQ K7STY DM43', 1500, Date.now() - 1700);
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(calls.length, 1, '1.2 s late: sent');
+  e.haltTx(); await late;
+}
 console.log('PASS  FT8 to a tone radio: on time, the right tones, FT8 only, not late, Halt explained');
 process.exit(0);

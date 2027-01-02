@@ -314,19 +314,29 @@ list.
 
 **QMX / QMX+:** one USB cable gives CAT and a sound card. Leave "TS-480 KY mode" off in its System menu.
 
-**Quansheng UV-K5 with the CEC firmware (FT8):** KD8CEC's CEC firmware (0.3Q or later) lets the UV-K5 send FT8,
-making the signal itself from the FT8 tones (it can't transmit SSB). DitDahDeck talks to it directly: no
-DigiManager and no special WSJT-X.
+**Quansheng UV-K5 with the CEC firmware (FT8 and WSPR):** KD8CEC's CEC firmware (0.3Q or later; 0.3V for
+10 m and 6 m) lets the UV-K5 send FT8 and WSPR, making the signal itself from the tones (it can't transmit SSB).
+DitDahDeck talks to it directly: no DigiManager and no special WSJT-X.
+
+> **On the radio, every time:** (1) the first time only, **Menu → DIG.M → ON**, then turn the radio off and on
+> again. (2) On the main screen, **long-press MENU**: the FT8 screen opens. DitDahDeck shows these steps in a bar
+> under the rig bar until the radio says its FT8 screen is open, then sets its frequency.
+
 - **Cable:** an AIOC (All-In-One Cable) on its K-plug gives the computer the radio's serial line and a USB sound
-  card for receive. Pick **Quansheng UV-K5 with CEC firmware (FT8)** in Settings → Radio, the AIOC's serial port
-  when you connect, and its sound card (AllInOneCable) as the audio input.
-- **On the radio:** turn **DIG.M** on in its menu, then long-press **MENU** to open its FT8 screen. DitDahDeck asks
-  the radio which screen it's in when it connects and says if it isn't the FT8 one.
-- **Frequencies:** 2 m FT8 on 144.174 MHz and 70 cm on 432.065 MHz, where the firmware is calibrated to transmit.
-  The firmware also lists 28.000–28.100 and 50.000–50.330 MHz.
-- **Transmitting:** each transmission goes to the radio as its 79 FT8 tones at the start of the slot, and the
-  radio keys itself, sends them (12.6 s) and goes back to receive. Halt can't stop a transmission that has started:
-  the radio finishes it. FT8 only (no FT4 or the other modes), no Test TX, and power is set on the radio.
+  card for receive. Pick **Quansheng UV-K5 with CEC firmware (FT8, WSPR)** in Settings → Radio, the AIOC's serial
+  port when you connect, and its sound card (AIOC Audio) as the audio input.
+- **Frequencies:** FT8 on 144.174 MHz (2 m) and 432.065 MHz (70 cm), where the firmware is calibrated to transmit;
+  WSPR on 144.489 MHz.
+- **10 m and 6 m** (FT8 28.074 / 50.313, WSPR 28.1246 / 50.293) are off until you turn on **Allow 10 m and 6 m**
+  in Settings → Radio. Only do that with an external low-pass or band-pass filter fitted: the radio's own filters
+  are for 2 m and 70 cm, and without one its harmonics on those bands can be louder than the signal.
+- **Transmitting:** each FT8 transmission goes to the radio as its 79 tones at the start of the slot, and the radio
+  keys itself, sends them (12.6 s) and goes back to receive. Nothing is sent until the radio has said it's in its FT8
+  screen. Halt can't stop a transmission that has started: the radio finishes it. No FT4 or the other modes, no
+  Test TX, and power is set on the radio.
+- **WSPR** (the Digital screen's WSPR mode, Start beacon): the 162 symbols go to the radio at the start of the
+  cycle, and it sends the 110.6 s transmission. Its firmware calibrates WSPR for the band its VFO was on when you
+  opened the FT8 screen, so set the radio to that band's WSPR frequency first, then long-press MENU. No 70 cm WSPR.
 
 **Pebble HF:** its firmware has CAT turned off, so pick **Other radio, no CAT** and **Fill in for → Pebble HF**
 (20 m, 5 W, VOX). Set the radio to the frequency DitDahDeck shows. For FT8 and the other digital modes, connect
