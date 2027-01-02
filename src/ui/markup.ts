@@ -306,6 +306,7 @@ export function appHtml(settings: Settings, pane: () => Pane, logShown: () => bo
         <select id="wsprPwr" class="sm" aria-label="Reported power"></select>
         <label class="hint inl">TX <select id="wsprEvery" class="sm"><option value="1">every cycle</option><option value="3">1 in 3</option><option value="5" selected>1 in 5</option><option value="10">1 in 10</option></select></label>
         <input id="wsprHz" class="sm secs" inputmode="numeric" value="1500" title="Audio frequency (1400–1600)" />
+        <select id="wsprHow" class="sm" hidden aria-label="How the UV-K5 sends WSPR" title="How the UV-K5 sends WSPR. From the FT8 screen: DitDahDeck times every transmission, but the firmware may overwrite most of the message before sending it (not yet confirmed on the air). T.WSPR: stored in the radio's slot 1; you press 1 on the radio when the countdown says."><option value="tw">T.WSPR: press 1</option><option value="ft8">From the FT8 screen</option></select>
         <button class="sm" id="wsprGo">Start beacon</button>
         <label class="hint inl" title="Decode WSPR signals every 2 minutes"><input type="checkbox" id="wsprDec" checked /> Decode</label>
         <label class="hint inl" title="Report the stations you decode to WSPRnet.org (needs your callsign and grid). Turn this off if WSJT-X is also uploading from this radio."><input type="checkbox" id="wsprNet" /> Upload</label>

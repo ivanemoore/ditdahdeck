@@ -110,6 +110,8 @@ export interface Radio {
   sendFt8Tones?(tones: number[], audioHz: number): Promise<void>;
   /** A radio that beacons WSPR itself from a stored message (UV-K5 CEC): store it; the operator starts it on the radio. */
   saveWspr?(symbols: number[], audioHz: number, name: string): Promise<void>;
+  /** The same radio, sending one WSPR transmission at once (UV-K5 CEC from its FT8 screen: call at the start of the cycle). */
+  sendWspr?(symbols: number[], audioHz: number): Promise<void>;
 }
 
 export interface SerialSettings {

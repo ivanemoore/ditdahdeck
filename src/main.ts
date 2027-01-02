@@ -78,7 +78,6 @@ import { clockFixHint, clockIsOff, describeOffset, measureClock, type ClockResul
 import { gridToLatLon, latLonToGrid } from './geo';
 import { KIND_LABEL, licenceMaxW, licenceName, privilegeProblem, privilegeRanges, txKindOf, type TxKind } from './privileges';
 import { buildSettingsNav, type SettingsNav } from './ui/settingsnav';
-import { cwHelp, showHelp, ssbHelp } from './ui/help';
 import { setTourScreens } from './ui/tour';
 import { checkTot, watchTot } from './ui/totoffer';
 import { initMemMenu } from './ui/memmenu';
@@ -759,7 +758,7 @@ setTourScreens({
   digital: () => { if ($('#shell').classList.contains('actmode')) returnFromAct(); if (!settings.ft8Mode) setFt8Mode(true, false); },
   activate: () => { if (!$('#shell').classList.contains('actmode')) setActMode(true); },
 });
-$('#btnHelp').addEventListener('click', () => showHelp(curOpMode() === 'cw' ? 'CW screen' : 'SSB screen', curOpMode() === 'cw' ? cwHelp() : ssbHelp()));
+$('#btnHelp').addEventListener('click', () => void import('./ui/help').then(({ cwHelp, showHelp, ssbHelp }) => showHelp(curOpMode() === 'cw' ? 'CW screen' : 'SSB screen', curOpMode() === 'cw' ? cwHelp() : ssbHelp())));
 $('#power').addEventListener('change', (e) => radio?.setPower(Number((e.target as HTMLInputElement).value)));
 $('#power').addEventListener('input', (e) => { $('#powerVal').textContent = `${(e.target as HTMLInputElement).value} W`; });
 

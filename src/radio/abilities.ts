@@ -24,7 +24,7 @@ export function digiModeNotes(o: { rig: RigModel; manualModes?: string[]; platfo
   // UV-K5 (CEC firmware): it makes the FT8 signal itself from the tones; other modes would need audio, which it can't send.
   if (o.rig === 'uvk5cec') {
     for (const m of DIGI_MENU_MODES) if (m !== 'FT8' && m !== 'WSPR') set(m, { off: 'The UV-K5 (CEC firmware) transmits FT8 and WSPR only: it makes those signals itself and can\'t send audio' });
-    set('WSPR', { warn: 'The UV-K5 beacons from a stored message: Start beacon stores yours in its WSPR slot 1 (from its FT8 screen), then on the radio open Menu → T.WSPR (MENU, MENU) and press 1 when the countdown says. T.WSPR uses the band the radio\'s VFO is on (2 m, or 10 m / 6 m with a filter)' });
+    set('WSPR', { warn: 'The UV-K5 sends WSPR two ways (the box next to Start beacon): T.WSPR, where you press 1 on the radio on the countdown, or straight from its FT8 screen (not yet confirmed to decode). 2 m, or 10 m / 6 m with a filter' });
     return out;
   }
   if (SINGLE_TONE.has(o.rig)) {

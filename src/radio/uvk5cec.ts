@@ -68,6 +68,19 @@ export function cecWsprSave(slot: number, name: string, symbols: number[], audio
   return cecPacket(0x38, [slot, 0, 0, 0, 0], payload);
 }
 
+/** WSPR sent straight from the FT8 screen (0x35, data 5 = 2): the radio transmits at once. K7STY confirmed it keys,
+ * but in the v0.3V source its screen redraw loads the stored slots over bytes 0–47 of the buffer first, which would
+ * replace the first 128 symbols (see cecWsprSave); whether it decodes is still to be tested. */
+export function cecWspr(symbols: number[], audioHz: number): Uint8Array {
+  if (symbols.length !== 162 || symbols.some((t) => t < 0 || t > 3)) throw new Error('WSPR needs 162 symbols of 0–3');
+  const packed = new Array<number>(41).fill(0);
+  symbols.forEach((v, i) => { packed[i >> 2] |= v << ((i & 3) * 2); });
+  const sub = Math.max(0, Math.min(0xffff, Math.round(audioHz / 10)));
+  return cecPacket(0x35, [sub >> 8, sub, 0, 0, 2], packed);
+}
+/** A WSPR transmission: 162 symbols of 8192/12000 s. */
+export const CEC_WSPR_MS = 162 * 8192 / 12;
+
 /** Split what the radio sends into its 16-byte messages (command, data 1, data 2); partial ones wait for more. */
 export class CecReader {
   private buf: number[] = [];
@@ -190,6 +203,15 @@ export class UvK5Cec implements Radio {
     if (this.state.freqHz >= 400e6) throw new Error('The UV-K5 sends WSPR on 10 m, 6 m and 2 m only (its firmware has no 70 cm WSPR)');
     await this.ensureReady();
     await this.send(cecWsprSave(0, name, symbols, audioHz), `WSPR beacon stored in slot 1 (${name})`);
+  }
+  /** One WSPR transmission from the FT8 screen (call at the start of the cycle). */
+  async sendWspr(symbols: number[], audioHz: number): Promise<void> {
+    if (Date.now() < this.txUntil) throw new Error('The UV-K5 is still sending the last transmission');
+    this.checkBand();
+    if (this.state.freqHz >= 400e6) throw new Error('The UV-K5 sends WSPR on 10 m, 6 m and 2 m only (its firmware has no 70 cm WSPR). Nothing was sent');
+    await this.ensureReady();
+    await this.send(cecWspr(symbols, audioHz), `WSPR at ${Math.round(audioHz)} Hz`);
+    this.keyedFor(CEC_WSPR_MS);
   }
   private async ensureReady() {
     if (this.ready) return;

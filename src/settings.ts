@@ -112,6 +112,8 @@ export interface Settings {
   uvk5Freq?: number;
   /** UV-K5 (CEC): 10 m and 6 m allowed (an external low-pass / band-pass filter is fitted). Off by default. */
   uvk5HfBands?: boolean;
+  /** How the UV-K5 sends WSPR: 'tw' its own T.WSPR beacon (default) or 'ft8' straight from its FT8 screen. */
+  uvk5WsprWay?: 'tw' | 'ft8';
   /** Your country's WWFF log manager (the activation files' Email… step). */
   wwffLogEmail?: string;
   spots: { sigs: string[]; includeDx: boolean; /** Hide spots on bands the radio doesn't have (missing = on). */ rigBandsOnly?: boolean; /** Hide spots you couldn't answer (outside your privileges); otherwise they're dimmed. */ privHide?: boolean; currentBandOnly: boolean; modes: string[]; maxAgeMin: number; hideQrt: boolean; hide: HideOpts;

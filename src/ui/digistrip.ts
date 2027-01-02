@@ -866,6 +866,15 @@ async function wsprTransmit() {
     if (D.radio()!.caps.modes.includes('DATA-U') && D.st().mode !== 'DATA-U') await D.radio()!.setMode('DATA-U');
     if (Math.abs(D.st().freqHz - dial) > 10) await D.radio()!.setFrequency(dial);
     const hz = Math.max(1400, Math.min(1600, Number(inp('#wsprHz').value) || 1500));
+    // The UV-K5 (CEC), sending from its FT8 screen: the symbols go to it, and it keys itself.
+    const r = D.radio();
+    if (r?.sendWspr) {
+      await r.sendWspr(syms, hz);
+      wsprStatus(`Transmitting WSPR (Type ${type}) on ${((dial + hz) / 1e6).toFixed(6)} MHz: the radio sends it (110.6 s)…`);
+      wsprRadioUntil = Date.now() + 110_600;
+      setTimeout(() => { wsprRadioUntil = 0; wsprStatus('Sent. Check "Heard me" in a few minutes.'); }, 110_800);
+      return;
+    }
     await D.setPtt(true, 130_000); // a WSPR transmission is 110.6 s
     wsprStatus(`Transmitting WSPR (Type ${type}) on ${((dial + hz) / 1e6).toFixed(6)} MHz…`);
     wsprTx = await playTx(wsprAudio(syms, hz, 12000), 12000, () => { wsprTx = null; void D.setPtt(false).catch(() => undefined); wsprStatus('Sent. Check "Heard me" in a few minutes.'); });
@@ -890,7 +899,15 @@ async function startRadioWspr(r: NonNullable<ReturnType<typeof D.radio>>, dial: 
   tick();
   wsprTimer = setInterval(tick, 250) as unknown as ReturnType<typeof setTimeout>;
 }
+/** A WSPR transmission the radio itself is sending (UV-K5 from its FT8 screen): it can't be stopped from here. */
+let wsprRadioUntil = 0;
+/** The UV-K5's choice of WSPR method, shown only for it. */
+const wsprHow = $('#wsprHow') as HTMLSelectElement;
+const showWsprHow = () => { const on = !!D.radio()?.saveWspr; if (wsprHow.hidden === on) wsprHow.hidden = !on; if (on) wsprHow.value = S().uvk5WsprWay ?? 'tw'; };
+wsprHow.addEventListener('change', () => { S().uvk5WsprWay = wsprHow.value === 'ft8' ? 'ft8' : undefined; save(S()); });
+setInterval(showWsprHow, 1500);
 function stopWspr() {
+  if (Date.now() < wsprRadioUntil) flash('The radio finishes the WSPR transmission it has started (it can\'t be stopped from the computer)', true);
   if (wsprTimer) { clearTimeout(wsprTimer); clearInterval(wsprTimer as unknown as ReturnType<typeof setInterval>); }
   wsprTimer = null;
   if (wsprTx) { try { wsprTx.stop(); } catch { /* ended */ } }
@@ -903,7 +920,7 @@ $('#wsprGo').addEventListener('click', () => {
   const band = bandOf(D.st().freqHz)?.name;
   if (!D.st().connected || !band || !WSPR_DIALS[band]) { flash('Connect the radio and pick a band first (DitDahDeck moves to that band\'s WSPR frequency)', true); return; }
   const r = D.radio();
-  if (r?.saveWspr) { void startRadioWspr(r, WSPR_DIALS[band]); return; }
+  if (r?.saveWspr && (S().uvk5WsprWay ?? 'tw') === 'tw') { void startRadioWspr(r, WSPR_DIALS[band]); return; }
   wsprCycle = 0; wsprSent = 0;
   $('#wsprGo').textContent = 'Stop beacon'; $('#wsprGo').classList.add('on');
   scheduleWspr();

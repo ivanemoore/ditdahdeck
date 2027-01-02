@@ -28,7 +28,6 @@ import { nearbyCurrentHtml, nearbyHtml, refHistory } from './actnearby';
 import type * as L from 'leaflet';
 import { Lf, loadLeaflet } from '../leafletlazy';
 import { type initTripPlanner } from './tripplanner';
-import { cwHelp, showHelp, ssbHelp } from './help';
 import { type ActivateView } from '../activate';
 import { type initLogbookPane } from './logbookpane';
 import { type initMapPane } from './mappane';
@@ -408,7 +407,7 @@ setTimeout(() => {
   };
   if (D.actView.tab !== 'log' && $('#shell').classList.contains('actmode')) D.actView.onTab(D.actView.tab);
 }, 0);
-$('#avHelp').addEventListener('click', () => showHelp(D.curOpMode() === 'cw' ? 'CW screen' : 'SSB screen', D.curOpMode() === 'cw' ? cwHelp() : ssbHelp(), 'activate'));
+$('#avHelp').addEventListener('click', () => void import('./help').then(({ cwHelp, showHelp, ssbHelp }) => showHelp(D.curOpMode() === 'cw' ? 'CW screen' : 'SSB screen', D.curOpMode() === 'cw' ? cwHelp() : ssbHelp(), 'activate')));
 // The satellites window (and the orbit maths) loads the first time it's opened.
 let satWinP: Promise<{ open(): Promise<void> }> | null = null;
 $('#btnSats').addEventListener('click', async () => {

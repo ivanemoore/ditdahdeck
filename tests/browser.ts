@@ -257,6 +257,7 @@ async function main() {
       ok(await pg.isVisible('#sUvK5Hf') && !(await pg.isChecked('#sUvK5Hf')) && /harmonics/.test((await pg.textContent('#uvk5Box')) ?? ''), 'UV-K5: "Allow 10 m and 6 m" shown, off, with why');
       await pg.selectOption('#sRig', 'ft710'); await pg.waitForTimeout(200);
       ok(!(await pg.isVisible('#sUvK5Hf')), 'another radio: not shown');
+      ok(await pg.$eval('#wsprHow', (e) => (e as HTMLSelectElement).hidden && (e as HTMLSelectElement).value === 'tw'), 'UV-K5 WSPR method: hidden with no UV-K5 connected; T.WSPR first');
       await pg.context().close();
     }
     // ---- The logbook's header stays one row in a narrow pane: the ⋯ menu doesn't wrap onto its own row (Mac review) ----

@@ -1,7 +1,7 @@
 // Quansheng UV-K5 with the CEC firmware: DitDahDeck's messages, read the way the firmware reads them (a copy of its
 // CEC_ReceiveRemoteCommand and ProcessRemoteControl, phdlee/uvk5cec, Apache-2.0), the radio's answers, and the driver.
 import assert from 'node:assert/strict';
-import { CecReader, UVK5_GUIDE, UvK5Cec, cecFreq, cecFt8, cecModeFt8, cecPacket, cecWsprSave } from '../src/radio/uvk5cec';
+import { CecReader, UVK5_GUIDE, UvK5Cec, cecFreq, cecFt8, cecModeFt8, cecPacket, cecWspr, cecWsprSave } from '../src/radio/uvk5cec';
 import { wsprPressIn, wsprSymbols } from '../src/digi/wspr';
 import { ft8Tones } from '../src/digi/wsjt/ft8tones';
 import type { Transport } from '../src/radio/types';
@@ -120,6 +120,11 @@ assert.equal(firmwareRead(cecModeFt8())!.cmd, 0x31); assert.equal(firmwareRead(c
   // Filler ahead of a message (tried in c8e87a5) makes the firmware drop it.
   const lead = new Uint8Array(40 + 16); lead.set(cecFreq(144_489_000), 40);
   assert.equal(firmwareRead(lead), null, 'a message not at the start is dropped');
+  // Straight from the FT8 screen (0x35, mode 2), as in 2c682c6: header at the start, 41 bytes, same packing.
+  const g = firmwareRead(cecWspr(syms, 1500))!;
+  assert.ok(g && g.start === 0, 'read as the firmware reads it');
+  assert.equal(g.cmd, 0x35); assert.equal(g.d[4], 2); assert.equal((g.d[0] << 8) + g.d[1], 150); assert.equal(g.len, 41);
+  assert.deepEqual(g.payload, f.payload.slice(13, 54), 'the same 41 symbol bytes as the stored slot');
   assert.equal(wsprPressIn(Date.UTC(2027, 0, 2, 9, 21, 30)), 31_000, '09:21:30 → press at 09:22:01');
   assert.equal(wsprPressIn(Date.UTC(2027, 0, 2, 9, 22, 1)), 0, 'at 09:22:01: now');
   assert.equal(wsprPressIn(Date.UTC(2027, 0, 2, 9, 22, 2)), 119_000, 'just missed: the next even minute');
@@ -145,6 +150,8 @@ assert.equal(firmwareRead(cecModeFt8())!.cmd, 0x31); assert.equal(firmwareRead(c
   await a.r.setFrequency(144_489_000);
   await a.r.saveWspr(wsprSymbols('K7STY', 'DM43', 37), 1500, 'K7STY');
   assert.equal(firmwareRead(a.sent.at(-1)!)!.cmd, 0x38, 'WSPR on 2 m stored in the radio');
+  await a.r.sendWspr(wsprSymbols('K7STY', 'DM43', 37), 1500);
+  assert.equal(firmwareRead(a.sent.at(-1)!)!.cmd, 0x35, 'or sent straight from the FT8 screen'); assert.ok(a.r.state.tx);
   await a.r.disconnect();
   const b = mk(2, true);
   assert.deepEqual(b.r.caps.bands, ['10', '6', '2', '70c'], 'filter setting on: 10 m and 6 m too');

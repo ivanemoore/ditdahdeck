@@ -17,7 +17,7 @@ import { Ft8Engine, guessRadioDevice, listAudioDevices, MSK_HZ, q65TxHz, type Di
 import { BAND_KEEP, BAND_ONLY, bandTrim, cqIsForMe, DEFAULT_BAND_KEEP, customMatch, DEFAULT_CUSTOM_HUNT, doneToday, HUNT_MODES, matches, passesBandFilter, pickTarget, tagsFor, type BandOnly, type HideWorked, type HuntCtx, type HuntMode } from './hunt';
 import { bindLookMenu, lookFrom, lookMenuHtml, placeMenu, WfView } from '../wfview';
 import { categoryOf, colorCss, colorsWithDefaults, COLOR_CATS } from './colors';
-import { ib, showHelp, tb, type HelpSection } from '../ui/help';
+import type { HelpSection } from '../ui/help';
 import { afterTx, answer, callCq, contestRst, fmtReport, isStdCall, newQso, onDecode, parse, txMessage, type Parsed, type Qso as SeqQso } from './messages';
 
 export interface Ft8Contact { mode: DigiMode; call: string; grid?: string; rstSent: string; rstRcvd: string; freqHz: number; timeOn: string; country?: string;
@@ -1156,7 +1156,8 @@ export function initFt8(deps: Ft8Deps) {
   applyRosterUi();
 
   // ---------------- Help: every button on the Digital screen, and what the labels and colours mean ----------------
-  function openHelp(at?: string) {
+  async function openHelp(at?: string) {
+    const { ib, showHelp, tb } = await import('../ui/help'); // help text loads on first use
     const b = huntCtx().band ? `${huntCtx().band}m` : '40m';
     const c = rowColors();
     const tag = (kind: string, text: string, what: string) => ({ ico: `<b class="tag ${kind}">${esc(text)}</b>`, text: what });
@@ -1233,9 +1234,9 @@ export function initFt8(deps: Ft8Deps) {
     ];
     showHelp('Digital screen', sections, at);
   }
-  $('f8Key').addEventListener('click', () => openHelp('band'));
-  $('f8Help').addEventListener('click', () => openHelp());
-  $('f8HelpMine').addEventListener('click', () => openHelp('mine'));
+  $('f8Key').addEventListener('click', () => void openHelp('band'));
+  $('f8Help').addEventListener('click', () => void openHelp());
+  $('f8HelpMine').addEventListener('click', () => void openHelp('mine'));
 
   function decorate(el: HTMLElement, p: Parsed, ctx: HuntCtx) {
     const tags = tagsFor(p, ctx);
